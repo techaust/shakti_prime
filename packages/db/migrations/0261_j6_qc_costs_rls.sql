@@ -238,7 +238,7 @@ create or replace function app.qc_step_clear(p_project uuid, p_step text) return
                     and i.state = 'signed_off')
 $$;
 --> statement-breakpoint
-revoke execute on function app.qc_step_clear(uuid, text) from public, readonly_reporter;
+revoke execute on function app.qc_step_clear(uuid, text) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
 --    The same answer for a request (the guard qc_not_signed_off of projects.milestone.complete and
@@ -262,12 +262,12 @@ revoke execute on function app.project_qc_signed_off(uuid, text) from public, re
 grant execute on function app.project_qc_signed_off(uuid, text) to app_user, app_reader;
 --> statement-breakpoint
 
--- 7. The database holds the same line on every path: a step with a checklist is marked done only
---    once its inspection is signed off.
+-- 7. The database holds the same line on every path: a step with a checklist is closed, marked
+--    done or skipped, only once its inspection is signed off.
 create or replace function app.project_milestones_qc_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
-  if new.state = 'done' and old.state <> 'done'
+  if old.state = 'open' and new.state <> 'open'
      and not app.qc_step_clear(new.project_id, new.key) then
     raise exception 'the step''s quality check is not signed off'
       using errcode = 'check_violation', constraint = 'qc_not_signed_off';

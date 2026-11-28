@@ -298,6 +298,24 @@ describe('a step with a checklist is done only once its inspection is signed off
       ]),
     ).toBe(1);
   });
+
+  it('a step is not skipped past its check either (review L2)', async () => {
+    const skip = sql`update project_milestones set state = 'skipped', skip_reason = 'not needed'
+        where id = ${step(1)} returning id`;
+    expect(causeOf(await trial(actingAs('project_manager', 1), [skip]))).toContain('quality check');
+  });
+
+  it('the guard’s own answer is the owner’s alone: no request role runs it (review L3)', async () => {
+    for (const role of ['executive', 'project_manager'] as const) {
+      expect(
+        causeOf(
+          await trial(actingAs(role, 1), [
+            sql`select app.qc_step_clear(${project(1)}::uuid, 'survey') as ok`,
+          ]),
+        ),
+      ).toContain('permission denied');
+    }
+  });
 });
 
 describe('the QC photo', () => {
