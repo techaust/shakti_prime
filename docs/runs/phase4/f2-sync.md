@@ -193,7 +193,7 @@ Two findings block the merge (1 and 2, both high). The cursor, the pull's scope,
 
 ## Integration
 
-**The lead's triage (28-11-2026 16:35 UTC): fix all eight in one round; findings 1 and 2 are high, so the reviewer re-checks the fix diff.**
+**The lead's triage (28-11-2026 16:25 UTC): fix all eight in one round; findings 1 and 2 are high, so the reviewer re-checks the fix diff.**
 - **1:** date only the fields the person changed. The outbox row records which site fields the person edited, the push sends only those fields' times (per-field `editedAt` in the sync input, or `type` optional on an update with `siteId`, whichever keeps `crm.site.upsert`'s other callers unchanged), and `dated()` never dates a field that was not edited. Add the web-suite case: the office changes the type after the phone's pull, the phone edits the village, the office's type is kept; and the reverse, no false conflict on an unedited field.
 - **2:** never delete another person's unsent commands or open conflicts. Each outbox row keeps its owner; a sign-in pushes only its own rows, the pulled records of another person are wiped, and their commands wait (shown as waiting for that person) until they sign in again. Change the test to prove the first person's commands survive and go out under their own sign-in.
 - **3:** clamp to the server's time of receipt (`min(clientTime, now)`) in `dated()`, with a unit test.
