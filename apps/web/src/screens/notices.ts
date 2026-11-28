@@ -37,6 +37,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'enquiry_routed':
       return '/inbox';
     case 'order_credit_held':
+    case 'reservation_expiring':
     case 'loan_rejected':
       return orderHref(notice.entityId, notice.subjectId);
     case 'project_order_cancelled':

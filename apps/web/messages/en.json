@@ -133,15 +133,6 @@
     "self_lock_clear": "You can't lift the sign-in lock on your own account. Ask another Executive.",
     "gstin_state_mismatch": "The GSTIN must start with the company's GST state code. Check both and try again.",
     "session_missing": "This sign-in has already ended.",
-    "device_missing": "This phone is already signed out.",
-    "app_update_required": "This version of the field app is too old. Update it from the Play Store to carry on.",
-    "invalid_credentials": "That email and password don't match. Check them and try again.",
-    "totp_invalid": "That code didn't work. Check the authenticator app and type the new code.",
-    "totp_setup_required": "Your role needs an authenticator app. Set it up on the website first, then sign in here.",
-    "account_suspended": "This account is not active. Ask your manager to check it.",
-    "refresh_expired": "You've been away for a while. Please sign in again.",
-    "refresh_reused": "For your safety this phone was signed out. Please sign in again.",
-    "device_revoked": "This phone was signed out. Please sign in again.",
     "account_missing": "We couldn't find this customer. Check the customer and try again.",
     "self_role_change": "You can't change your own roles. Ask another Executive.",
     "user_roles_outside_scope": "This person also works in a company you are not viewing. Switch to all companies and try again.",
@@ -560,6 +551,19 @@
     "stock_insufficient": "There isn't enough of this item in that bin. Check the stock and enter a smaller quantity.",
     "opening_stock_posted": "Opening stock has already been entered for this company. Reverse the earlier entry first if it was wrong.",
     "serial_transition_not_allowed": "This serial number can't be moved that way from where it is now. Refresh the page to see where it stands.",
+    "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
+    "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
+    "reservation_need_missing": "We couldn't find what this order line needs. Refresh the page and try again.",
+    "reservation_stock_short": "That hub doesn't have enough free stock of this item. Choose another hub, or wait for stock to arrive.",
+    "reservation_order_not_open": "Stock can only be set aside for a confirmed order.",
+    "reservation_order_reserved": "Stock has already been set aside for this order.",
+    "reservation_order_not_cancelled": "Holds are only released this way when the order is cancelled.",
+    "reservation_missing": "We couldn't find that hold. Refresh the page to see the current holds.",
+    "reservation_not_active": "This hold has already ended. Refresh the page to see the current holds.",
+    "reservation_already_extended": "This hold has already been extended once. Release it, or let it end on its date.",
+    "reservation_move_same_hub": "The stock is already held in that hub. Choose a different hub.",
+    "reservation_hub_missing": "That hub is no longer in use. Choose another hub.",
+    "reservation_transition_not_allowed": "This hold can't be changed that way now. Refresh the page to see where it stands.",
     "hub_code_taken": "Another hub already uses that code. Choose a different code.",
     "hub_site_missing": "A godown or factory needs its state code and PIN code.",
     "hub_holds_stock": "This hub still holds stock. Move or adjust the stock out of its bins first.",
@@ -574,14 +578,6 @@
     "bin_archived": "This bin is no longer in use, so it can't be changed.",
     "bin_required": "Every hub keeps its receiving and dispatch bins, so this bin can't be archived.",
     "item_barcode_taken": "Another item already has this barcode. Check the barcode, or open the item that has it.",
-    "project_missing": "We couldn't find this project. It may belong to another company, or you may not be on it.",
-    "project_exists": "This order already has a project. Open it from the order page.",
-    "project_order_not_confirmed": "Only a confirmed order can have a project. Confirm the order first.",
-    "project_segment_missing": "Choose the business line for this project before you start it.",
-    "project_subsidy_flow": "This project follows the PM Surya Ghar subsidy steps, so it can't be changed here.",
-    "milestone_missing": "We couldn't find this step on the project. Refresh the page to see its steps.",
-    "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
-    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again.",
     "stock_serial_state": "That serial number can't be moved this way from where it is now. Check where it is and try again.",
     "stock_customer_missing": "We couldn't find that customer or site. Choose the customer again, then try again.",
     "label_target_missing": "We couldn't find one of the serial numbers or bins to label. Refresh the page and try again.",
@@ -593,7 +589,24 @@
     "loan_lender_missing": "This lender is no longer on the company's list. Choose another lender.",
     "loan_lender_from_list": "Choose the lender from the list. Ask an Executive to add a lender that is missing.",
     "lender_name_taken": "This company already has a lender with this name.",
-    "lender_missing": "We couldn't find this lender. Refresh the page and try again."
+    "lender_missing": "We couldn't find this lender. Refresh the page and try again.",
+    "device_missing": "This phone is already signed out.",
+    "app_update_required": "This version of the field app is too old. Update it from the Play Store to carry on.",
+    "invalid_credentials": "That email and password don't match. Check them and try again.",
+    "totp_invalid": "That code didn't work. Check the authenticator app and type the new code.",
+    "totp_setup_required": "Your role needs an authenticator app. Set it up on the website first, then sign in here.",
+    "account_suspended": "This account is not active. Ask your manager to check it.",
+    "refresh_expired": "You've been away for a while. Please sign in again.",
+    "refresh_reused": "For your safety this phone was signed out. Please sign in again.",
+    "device_revoked": "This phone was signed out. Please sign in again.",
+    "project_missing": "We couldn't find this project. It may belong to another company, or you may not be on it.",
+    "project_exists": "This order already has a project. Open it from the order page.",
+    "project_order_not_confirmed": "Only a confirmed order can have a project. Confirm the order first.",
+    "project_segment_missing": "Choose the business line for this project before you start it.",
+    "project_subsidy_flow": "This project follows the PM Surya Ghar subsidy steps, so it can't be changed here.",
+    "milestone_missing": "We couldn't find this step on the project. Refresh the page to see its steps.",
+    "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
+    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again."
   },
   "auth": {
     "signIn": {
@@ -701,9 +714,9 @@
     "inventoryStock": "Stock",
     "inventoryHubs": "Hubs and bins",
     "inventoryValuation": "Stock valuation",
+    "settingsLenders": "Lenders",
     "projects": "Projects",
-    "settingsProjectSteps": "Project steps",
-    "settingsLenders": "Lenders"
+    "settingsProjectSteps": "Project steps"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -804,9 +817,9 @@
       "inventoryStock": "See what each hub and bin holds, and adjust or move stock.",
       "inventoryHubs": "See the hubs and their bins, and set them up.",
       "inventoryValuation": "See what the stock is worth at a date.",
+      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
       "projects": "Installation projects and where each one stands",
-      "settingsProjectSteps": "The steps new projects follow",
-      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from."
+      "settingsProjectSteps": "The steps new projects follow"
     },
     "progress": {
       "period": {
@@ -1756,6 +1769,20 @@
         "timedOut": "Not used for a while"
       }
     },
+    "moveLeadsDialog": {
+      "title": "Move all leads from {name}",
+      "intro": "Every open lead and every lead set aside to follow up later goes to the person you choose, with its calls. The customer goes with each lead.",
+      "introInTurn": "Every open lead and every lead set aside to follow up later is shared between the Lead Converters who are present and take it, with its calls. The customer goes with each lead.",
+      "company": "Company",
+      "target": "Give the leads to",
+      "choose": "Choose a person",
+      "inTurn": "Share them between the Lead Converters who are present",
+      "loading": "Finding people",
+      "nobody": "No one else works on leads in this company.",
+      "submit": "Move leads",
+      "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
+      "doneTeamOnly": "Leads outside your team stay with {name}."
+    },
     "phones": {
       "title": "Phones of {name}",
       "intro": "The phones this person has signed in to the field app on, newest first. Sign out one that is lost, stolen or no longer theirs.",
@@ -1780,20 +1807,6 @@
         "totp_reset": "Authenticator app reset",
         "totp_enrolled": "Authenticator app set up"
       }
-    },
-    "moveLeadsDialog": {
-      "title": "Move all leads from {name}",
-      "intro": "Every open lead and every lead set aside to follow up later goes to the person you choose, with its calls. The customer goes with each lead.",
-      "introInTurn": "Every open lead and every lead set aside to follow up later is shared between the Lead Converters who are present and take it, with its calls. The customer goes with each lead.",
-      "company": "Company",
-      "target": "Give the leads to",
-      "choose": "Choose a person",
-      "inTurn": "Share them between the Lead Converters who are present",
-      "loading": "Finding people",
-      "nobody": "No one else works on leads in this company.",
-      "submit": "Move leads",
-      "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
-      "doneTeamOnly": "Leads outside your team stay with {name}."
     }
   },
   "activity": {
@@ -1852,11 +1865,6 @@
       "passwordChange": "Password changed",
       "twoFactorEnable": "Authenticator app set up",
       "backupCodesRegenerate": "New backup codes made",
-      "mobileSignIn": "Signed in on the field app",
-      "mobileSignOut": "Signed out of the field app",
-      "mobileRefreshReused": "Field app signed out for safety",
-      "mobileDeviceRevoke": "Phone signed out of the field app",
-      "featureFlagSet": "Feature switched on or off",
       "opportunityStageMove": "Lead moved to another stage",
       "opportunityAssign": "Lead handed to someone",
       "opportunityNurture": "Lead set to follow up later",
@@ -2058,6 +2066,25 @@
       "stockTransfer": "Stock moved between bins",
       "stockAdjust": "Stock adjusted",
       "stockReverse": "Stock movement reversed",
+      "reservationExtend": "Stock hold extended",
+      "reservationRelease": "Stock hold released",
+      "reservationMove": "Stock hold moved to another hub",
+      "reservationFill": "Stock set aside for waiting orders",
+      "reservationScan": "Ended stock holds checked",
+      "labelPrint": "Labels printed",
+      "labelReprint": "Label printed again",
+      "loanCreate": "Loan recorded",
+      "loanSanction": "Loan sanctioned",
+      "loanDisburse": "Loan paid out",
+      "loanReject": "Loan turned down",
+      "loanGatesWaive": "Order stopped waiting for a loan",
+      "lenderCreate": "Lender added",
+      "lenderUpdate": "Lender changed",
+      "mobileSignIn": "Signed in on the field app",
+      "mobileSignOut": "Signed out of the field app",
+      "mobileRefreshReused": "Field app signed out for safety",
+      "mobileDeviceRevoke": "Phone signed out of the field app",
+      "featureFlagSet": "Feature switched on or off",
       "projectDraft": "Project started from an order",
       "projectCreate": "Project started",
       "milestoneComplete": "Project step done",
@@ -2067,16 +2094,7 @@
       "projectCancel": "Project cancelled",
       "projectCancelForOrder": "Project closed with its cancelled order",
       "projectAssign": "Project people changed",
-      "projectStepsPublish": "Project steps published",
-      "labelPrint": "Labels printed",
-      "labelReprint": "Label printed again",
-      "loanCreate": "Loan recorded",
-      "loanSanction": "Loan sanctioned",
-      "loanDisburse": "Loan paid out",
-      "loanReject": "Loan turned down",
-      "loanGatesWaive": "Order stopped waiting for a loan",
-      "lenderCreate": "Lender added",
-      "lenderUpdate": "Lender changed"
+      "projectStepsPublish": "Project steps published"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2141,19 +2159,25 @@
       "vendorArchived": "Vendor archived",
       "vendorQuoteRecorded": "Supplier quote recorded",
       "vendorQuoteWithdrawn": "Supplier quote withdrawn",
+      "reservationFilled": "Stock set aside for waiting orders",
+      "reservationExtended": "Stock hold extended",
+      "reservationReleased": "Stock hold released",
+      "reservationMoved": "Stock hold moved to another hub",
+      "reservationLapsed": "Stock holds ended",
+      "reservationExpiring": "Stock holds end soon",
       "stockMoved": "Stock moved",
-      "projectDrafted": "Project started",
-      "milestoneCompleted": "Project step done",
-      "projectHeld": "Project put on hold",
-      "projectCompleted": "Project completed",
-      "projectCancelled": "Project cancelled",
-      "projectOrderCancelled": "A project's order was cancelled",
       "labelsRequested": "Labels sent for printing",
       "loanCreated": "Loan recorded",
       "loanSanctioned": "Loan sanctioned",
       "loanDisbursed": "Loan paid out",
       "loanRejected": "Loan turned down",
-      "loanGatesReleased": "Loan let the order go ahead"
+      "loanGatesReleased": "Loan let the order go ahead",
+      "projectDrafted": "Project started",
+      "milestoneCompleted": "Project step done",
+      "projectHeld": "Project put on hold",
+      "projectCompleted": "Project completed",
+      "projectCancelled": "Project cancelled",
+      "projectOrderCancelled": "A project's order was cancelled"
     },
     "sheet": {
       "title": "{action}",
@@ -2478,7 +2502,6 @@
       "preferredVendor": "Preferred vendor",
       "quoteValidFrom": "Quote valid from",
       "quoteValidUntil": "Quote valid until",
-      "appVersion": "Field app version",
       "restored": "Vendors put back as they were",
       "hubCode": "Hub code",
       "hubName": "Hub name",
@@ -2486,12 +2509,20 @@
       "hubAddress": "Hub address",
       "hubStateCode": "State code",
       "hubPinCode": "PIN code",
+      "hubPinCodes": "PIN codes this hub serves first",
       "binCode": "Bin code",
       "binKind": "Kind of bin",
       "stockReason": "Why stock moved",
       "quantity": "Quantity",
       "serialNo": "Serial number",
       "adjustNote": "Reason given",
+      "reservationState": "Hold",
+      "expiresAt": "Held until",
+      "extendReason": "Why it was extended",
+      "releaseReason": "Why it was released",
+      "filled": "Orders that got stock",
+      "lapsed": "Holds that ended",
+      "reminded": "Reminders sent",
       "warrantyMonths": "Months of warranty to the customer",
       "supplierWarrantyMonths": "Months of the supplier's warranty",
       "barcode": "Barcode",
@@ -2499,6 +2530,18 @@
       "purchaseUnitFactor": "Stock units in one bought unit",
       "serialPattern": "Shape of its serial numbers",
       "isStocked": "Kept in stock",
+      "labelKind": "Kind of label",
+      "labelCount": "Labels on the sheet",
+      "labelNote": "Why it was printed again",
+      "loanState": "Loan status",
+      "loanAmount": "Loan amount",
+      "sanctionedAmount": "Sanctioned amount",
+      "lenderName": "Lender",
+      "loanReference": "Lender's reference",
+      "dispatchGate": "Dispatch waits for",
+      "rejectedReason": "Why the lender turned it down",
+      "waiverReason": "Why the order no longer waits for a loan",
+      "appVersion": "Field app version",
       "projectNo": "Project number",
       "projectState": "Project status",
       "scheme": "Subsidy scheme",
@@ -2510,18 +2553,7 @@
       "milestoneState": "Step status",
       "ownerId": "Project manager named",
       "assigneeIds": "People on the project",
-      "steps": "Steps",
-      "labelKind": "Kind of label",
-      "labelCount": "Labels on the sheet",
-      "labelNote": "Why it was printed again",
-      "loanState": "Loan status",
-      "loanAmount": "Loan amount",
-      "sanctionedAmount": "Sanctioned amount",
-      "lenderName": "Lender",
-      "loanReference": "Lender's reference",
-      "dispatchGate": "Dispatch waits for",
-      "rejectedReason": "Why the lender turned it down",
-      "waiverReason": "Why the order no longer waits for a loan"
+      "steps": "Steps"
     },
     "values": {
       "percent": "{value}%",
@@ -2709,6 +2741,17 @@
         "surplus_out": "Out of surplus",
         "reversal": "Reversed"
       },
+      "reservationState": {
+        "active": "Held",
+        "picked": "Picked",
+        "released": "Released",
+        "lapsed": "Ended"
+      },
+      "labelKind": {
+        "serial": "Serial number",
+        "bin": "Bin",
+        "package": "Package"
+      },
       "projectState": {
         "active": "In progress",
         "on_hold": "On hold",
@@ -2728,11 +2771,6 @@
         "none": "No subsidy",
         "pm_surya_ghar": "PM Surya Ghar",
         "pm_kusum": "PM-KUSUM"
-      },
-      "labelKind": {
-        "serial": "Serial number",
-        "bin": "Bin",
-        "package": "Package"
       }
     }
   },
@@ -4161,7 +4199,6 @@
       "procurement": "Purchasing",
       "projects": "Projects",
       "documents": "Documents",
-      "field": "Field app",
       "finance": "Money and expenses",
       "hr": "People and pay",
       "knowledge": "Knowledge",
@@ -4177,7 +4214,8 @@
       "notifications": "Notices",
       "platform": "Upkeep",
       "webhooks": "Messages from other systems",
-      "messaging": "WhatsApp"
+      "messaging": "WhatsApp",
+      "field": "Field app"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -4216,7 +4254,6 @@
       "documents_read": "See documents",
       "documents_write": "Add documents",
       "documents_sensitive_read": "See identity documents",
-      "field_device_revoke": "Sign people's phones out of the field app",
       "finance_proforma_write": "Create proformas",
       "finance_payment_write": "Record payments",
       "finance_recon_write": "Match records with Tally",
@@ -4276,6 +4313,8 @@
       "sales_quote_accept_remote": "Accept a quote the customer accepted on WhatsApp",
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
+      "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
+      "field_device_revoke": "Sign people's phones out of the field app",
       "projects_draft": "Start a project when an order that needs installing is confirmed"
     },
     "empty": "There are no roles to show.",
@@ -5510,8 +5549,9 @@
       "whatsapp_quote_not_sent": "A quote you sent did not reach the customer on WhatsApp",
       "missed_call": "A customer gave you a missed call",
       "enquiry_attached": "A customer of your lead in nurture asked again",
-      "project_order_cancelled": "The order of your project was cancelled",
-      "loan_rejected": "A lender turned down a loan for your customer"
+      "reservation_expiring": "Stock held for an order is released soon",
+      "loan_rejected": "A lender turned down a loan for your customer",
+      "project_order_cancelled": "The order of your project was cancelled"
     },
     "settings": {
       "title": "Notification settings",
@@ -5691,13 +5731,17 @@
       "title": "A customer asked again",
       "body": "A customer of your lead in nurture made a new enquiry, and it was added to that lead. Tap to open the customer."
     },
-    "project_order_cancelled": {
-      "title": "A project's order was cancelled",
-      "body": "Work on the project was already recorded, so it was left open for you to close. Tap to open the project."
+    "reservation_expiring": {
+      "title": "Held stock is released soon",
+      "body": "Stock set aside for an order is released soon unless someone extends the hold. The order would then wait for new stock. Tap to open the order."
     },
     "loan_rejected": {
       "title": "A loan was turned down",
       "body": "The lender turned down your customer's loan for an order. Tap to open the order and offer another way to pay."
+    },
+    "project_order_cancelled": {
+      "title": "A project's order was cancelled",
+      "body": "Work on the project was already recorded, so it was left open for you to close. Tap to open the project."
     }
   },
   "orders": {
@@ -6985,6 +7029,9 @@
         "stateCodeInvalid": "Enter the two-digit state code.",
         "pinCode": "PIN code",
         "pinCodeInvalid": "Enter the six-digit PIN code.",
+        "pinCodes": "PIN codes this hub serves first",
+        "pinCodesHelper": "Orders for a site with one of these PIN codes take stock from this hub first. Separate them with commas or spaces.",
+        "pinCodesInvalid": "Enter six-digit PIN codes, each once, up to 2,000.",
         "submit": "Save hub"
       },
       "binForm": {
@@ -7059,6 +7106,200 @@
       "ready": "{count, plural, one {The label is} other {The labels are}} ready to print.",
       "slow": "The labels are taking longer than usual. Close this and try again in a minute.",
       "openLabels": "Open the labels"
+    }
+  },
+  "holds": {
+    "availability": {
+      "column": "Stock",
+      "none": "Not kept in stock",
+      "status": {
+        "covered": "In stock",
+        "partly_covered": "Partly in stock",
+        "short": "Out of stock"
+      },
+      "onOrder": "On order",
+      "expected": "Expected {date}",
+      "free": "{qty} free",
+      "reserved": "{qty} held",
+      "backordered": "{qty} waiting",
+      "dispatched": "{qty} dispatched"
+    },
+    "reservations": {
+      "heading": "Stock held for orders",
+      "orderIntro": "Stock set aside for this order, held until the date shown. A hold can be extended once. When a hold ends, its stock is free and the order waits for stock that arrives later.",
+      "itemIntro": "Stock of this item set aside for orders, soonest to end first.",
+      "caption": "Stock held for orders",
+      "empty": "No stock is held.",
+      "more": "Only the first 100 holds are shown.",
+      "columns": {
+        "order": "Order",
+        "item": "Item",
+        "where": "Hub and bin",
+        "quantity": "Quantity",
+        "until": "Held until",
+        "actions": "Actions"
+      },
+      "line": "Line {position}",
+      "orderHidden": "An order you can't open",
+      "extended": "Extended once",
+      "extend": "Extend",
+      "release": "Release",
+      "move": "Move",
+      "extendLabel": "Extend the hold on {item}",
+      "releaseLabel": "Release the hold on {item}",
+      "moveLabel": "Move the hold on {item}",
+      "extendTitle": "Extend this hold",
+      "extendIntro": "The stock stays set aside for one more hold period. A hold can be extended only once.",
+      "releaseTitle": "Release this hold",
+      "releaseIntro": "The stock becomes free for other orders, or to write off. This order then waits behind the orders already waiting, for stock that arrives after now.",
+      "moveTitle": "Hold the stock in another hub",
+      "moveIntro": "The same quantity is set aside from the other hub's free stock, until the same date. If that hub has too little, nothing changes.",
+      "reason": "Reason",
+      "reasonHelper": "3 to 300 characters.",
+      "reasonInvalid": "Enter a reason of 3 to 300 characters.",
+      "hub": "Hub",
+      "chooseHub": "Choose a hub",
+      "hubRequired": "Choose the hub to hold the stock in.",
+      "extendSubmit": "Extend hold",
+      "releaseSubmit": "Release hold",
+      "moveSubmit": "Move hold",
+      "extendedToast": "Hold extended.",
+      "released": "Hold released.",
+      "moved": "Hold moved."
+    },
+    "backorders": {
+      "heading": "Orders waiting for this item",
+      "intro": "When stock arrives in a storage bin, it goes to these orders in this order.",
+      "caption": "Orders waiting for this item",
+      "empty": "No order is waiting for this item.",
+      "more": "Only the first 100 orders are shown.",
+      "columns": {
+        "order": "Order",
+        "waiting": "Waiting",
+        "needed": "Needed",
+        "since": "Waiting since"
+      }
+    }
+  },
+  "loans": {
+    "state": {
+      "applied": "Applied",
+      "sanctioned": "Sanctioned",
+      "disbursed": "Paid out",
+      "rejected": "Turned down"
+    },
+    "dispatchGate": {
+      "disbursed": "The loan to be paid out",
+      "sanctioned": "The loan to be sanctioned",
+      "none": "Nothing, it can go any time"
+    },
+    "tab": {
+      "title": "Loan",
+      "empty": "No loan is recorded for this order.",
+      "recordLoan": "Record a loan",
+      "lender": "Lender",
+      "amount": "Amount applied for",
+      "sanctionedAmount": "Sanctioned amount",
+      "reference": "Lender's reference",
+      "recordedOn": "Recorded on",
+      "sanctionedOn": "Sanctioned on",
+      "paidOutOn": "Paid out on",
+      "dispatchWaitsFor": "Dispatch waits for",
+      "turnedDownBecause": "Turned down because: {reason}",
+      "waivedBecause": "The order no longer waits for this loan: {reason}",
+      "earlier": "Earlier loans",
+      "recordSanction": "Record sanction",
+      "recordPayout": "Record payout",
+      "recordTurnDown": "Record turn-down",
+      "stopWaiting": "Stop waiting for a loan",
+      "readOnly": "Only a person who looks after this customer can record or update its loan.",
+      "turnedDownHelp": "The lender turned this order's loan down, so its dispatch still waits. Record a new loan, or record that the order no longer waits for one."
+    },
+    "gate": {
+      "pendingNote": "Dispatch waits for this loan",
+      "metNote": "The loan lets the dispatch go",
+      "noneNote": "Dispatch does not wait for a loan",
+      "turnedDownNote": "Dispatch waits: the loan was turned down"
+    },
+    "create": {
+      "title": "Record a loan",
+      "intro": "Record the loan the customer applied for to pay for this order.",
+      "lender": "Lender",
+      "chooseLender": "Choose a lender",
+      "lenderMissing": "Choose the lender.",
+      "lenderName": "Lender's name",
+      "lenderNameHelper": "No lenders are listed for this company yet, so type the lender's name.",
+      "lenderNameInvalid": "Enter the lender's name, at least 2 letters.",
+      "amount": "Amount applied for",
+      "amountHelper": "In rupees.",
+      "amountInvalid": "Enter the amount in rupees, more than zero.",
+      "reference": "Lender's reference",
+      "referenceHelper": "If the lender gave an application or loan number, enter it without spaces.",
+      "referenceInvalid": "Use only letters, numbers and the signs / - _ . with no spaces.",
+      "dispatch": "Dispatch waits for",
+      "dispatchHelper": "The order's material leaves only once the loan reaches this stage.",
+      "submit": "Record loan",
+      "saved": "Loan recorded"
+    },
+    "sanction": {
+      "title": "Record the sanction",
+      "intro": "Record the amount the lender sanctioned.",
+      "amount": "Sanctioned amount",
+      "submit": "Record sanction",
+      "saved": "Sanction recorded"
+    },
+    "disburse": {
+      "title": "Record the payout",
+      "intro": "Record that the lender has paid the loan out. A dispatch that waits for the payout can then leave.",
+      "submit": "Record payout",
+      "saved": "Payout recorded"
+    },
+    "reject": {
+      "title": "Record a turn-down",
+      "intro": "Record that the lender turned the loan down, and the reason they gave. The dispatch keeps waiting until another loan is recorded, or someone records that the order no longer waits for one.",
+      "reason": "Reason the lender gave",
+      "submit": "Record turn-down",
+      "saved": "Turn-down recorded"
+    },
+    "waive": {
+      "title": "Stop waiting for a loan",
+      "intro": "Record that this order's dispatch no longer waits for a loan, and why. Do this only when the customer pays another way.",
+      "reason": "Why the order no longer waits",
+      "submit": "Stop waiting",
+      "saved": "The order no longer waits for a loan"
+    },
+    "account": {
+      "sectionTitle": "Loans",
+      "empty": "No loans are recorded for this customer in this company.",
+      "summary": "{lender} · {amount}",
+      "order": "Order {number}",
+      "orderHidden": "An order you cannot open"
+    },
+    "lenders": {
+      "title": "Lenders",
+      "intro": "The banks and schemes customers borrow from, for each company. People choose from this list when they record a loan.",
+      "company": "Company",
+      "add": "Add lender",
+      "empty": "No lenders are listed for this company yet. Until one is added, people type the lender's name when they record a loan.",
+      "caption": "This company's lenders",
+      "active": "In use",
+      "inactive": "Switched off",
+      "renameLender": "Rename",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "addTitle": "Add a lender",
+      "renameTitle": "Rename the lender",
+      "nameLabel": "Lender's name",
+      "nameInvalid": "Enter a name of 2 to 120 characters.",
+      "submitAdd": "Add lender",
+      "save": "Save name",
+      "added": "Lender added",
+      "renamed": "Lender renamed",
+      "switchedOff": "Lender switched off. It is no longer offered for new loans.",
+      "switchedOn": "Lender switched on",
+      "renameAria": "Rename {name}",
+      "switchOffAria": "Switch off {name}",
+      "switchOnAria": "Switch on {name}"
     }
   },
   "projects": {
@@ -7214,126 +7455,5 @@
     "nameMissing": "Give every step a name.",
     "tooMany": "A project can have at most 30 steps.",
     "tooFew": "Keep at least one step."
-  },
-  "loans": {
-    "state": {
-      "applied": "Applied",
-      "sanctioned": "Sanctioned",
-      "disbursed": "Paid out",
-      "rejected": "Turned down"
-    },
-    "dispatchGate": {
-      "disbursed": "The loan to be paid out",
-      "sanctioned": "The loan to be sanctioned",
-      "none": "Nothing, it can go any time"
-    },
-    "tab": {
-      "title": "Loan",
-      "empty": "No loan is recorded for this order.",
-      "recordLoan": "Record a loan",
-      "lender": "Lender",
-      "amount": "Amount applied for",
-      "sanctionedAmount": "Sanctioned amount",
-      "reference": "Lender's reference",
-      "recordedOn": "Recorded on",
-      "sanctionedOn": "Sanctioned on",
-      "paidOutOn": "Paid out on",
-      "dispatchWaitsFor": "Dispatch waits for",
-      "turnedDownBecause": "Turned down because: {reason}",
-      "waivedBecause": "The order no longer waits for this loan: {reason}",
-      "earlier": "Earlier loans",
-      "recordSanction": "Record sanction",
-      "recordPayout": "Record payout",
-      "recordTurnDown": "Record turn-down",
-      "stopWaiting": "Stop waiting for a loan",
-      "readOnly": "Only a person who looks after this customer can record or update its loan.",
-      "turnedDownHelp": "The lender turned this order's loan down, so its dispatch still waits. Record a new loan, or record that the order no longer waits for one."
-    },
-    "gate": {
-      "pendingNote": "Dispatch waits for this loan",
-      "metNote": "The loan lets the dispatch go",
-      "noneNote": "Dispatch does not wait for a loan",
-      "turnedDownNote": "Dispatch waits: the loan was turned down"
-    },
-    "create": {
-      "title": "Record a loan",
-      "intro": "Record the loan the customer applied for to pay for this order.",
-      "lender": "Lender",
-      "chooseLender": "Choose a lender",
-      "lenderMissing": "Choose the lender.",
-      "lenderName": "Lender's name",
-      "lenderNameHelper": "No lenders are listed for this company yet, so type the lender's name.",
-      "lenderNameInvalid": "Enter the lender's name, at least 2 letters.",
-      "amount": "Amount applied for",
-      "amountHelper": "In rupees.",
-      "amountInvalid": "Enter the amount in rupees, more than zero.",
-      "reference": "Lender's reference",
-      "referenceHelper": "If the lender gave an application or loan number, enter it without spaces.",
-      "referenceInvalid": "Use only letters, numbers and the signs / - _ . with no spaces.",
-      "dispatch": "Dispatch waits for",
-      "dispatchHelper": "The order's material leaves only once the loan reaches this stage.",
-      "submit": "Record loan",
-      "saved": "Loan recorded"
-    },
-    "sanction": {
-      "title": "Record the sanction",
-      "intro": "Record the amount the lender sanctioned.",
-      "amount": "Sanctioned amount",
-      "submit": "Record sanction",
-      "saved": "Sanction recorded"
-    },
-    "disburse": {
-      "title": "Record the payout",
-      "intro": "Record that the lender has paid the loan out. A dispatch that waits for the payout can then leave.",
-      "submit": "Record payout",
-      "saved": "Payout recorded"
-    },
-    "reject": {
-      "title": "Record a turn-down",
-      "intro": "Record that the lender turned the loan down, and the reason they gave. The dispatch keeps waiting until another loan is recorded, or someone records that the order no longer waits for one.",
-      "reason": "Reason the lender gave",
-      "submit": "Record turn-down",
-      "saved": "Turn-down recorded"
-    },
-    "waive": {
-      "title": "Stop waiting for a loan",
-      "intro": "Record that this order's dispatch no longer waits for a loan, and why. Do this only when the customer pays another way.",
-      "reason": "Why the order no longer waits",
-      "submit": "Stop waiting",
-      "saved": "The order no longer waits for a loan"
-    },
-    "account": {
-      "sectionTitle": "Loans",
-      "empty": "No loans are recorded for this customer in this company.",
-      "summary": "{lender} · {amount}",
-      "order": "Order {number}",
-      "orderHidden": "An order you cannot open"
-    },
-    "lenders": {
-      "title": "Lenders",
-      "intro": "The banks and schemes customers borrow from, for each company. People choose from this list when they record a loan.",
-      "company": "Company",
-      "add": "Add lender",
-      "empty": "No lenders are listed for this company yet. Until one is added, people type the lender's name when they record a loan.",
-      "caption": "This company's lenders",
-      "active": "In use",
-      "inactive": "Switched off",
-      "renameLender": "Rename",
-      "switchOff": "Switch off",
-      "switchOn": "Switch on",
-      "addTitle": "Add a lender",
-      "renameTitle": "Rename the lender",
-      "nameLabel": "Lender's name",
-      "nameInvalid": "Enter a name of 2 to 120 characters.",
-      "submitAdd": "Add lender",
-      "save": "Save name",
-      "added": "Lender added",
-      "renamed": "Lender renamed",
-      "switchedOff": "Lender switched off. It is no longer offered for new loans.",
-      "switchedOn": "Lender switched on",
-      "renameAria": "Rename {name}",
-      "switchOffAria": "Switch off {name}",
-      "switchOnAria": "Switch on {name}"
-    }
   }
 }

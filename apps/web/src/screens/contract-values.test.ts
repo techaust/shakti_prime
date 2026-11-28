@@ -138,6 +138,9 @@ import {
   SerialStateSchema,
   StockAdjustmentSchema,
   StockReasonSchema,
+  // H2 reservations
+  AvailabilityStatusSchema,
+  ReservationStateSchema,
   WarehouseKindSchema,
   // J1 projects
   MilestoneStateSchema,
@@ -276,6 +279,9 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // H2 reservations
+  AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
+  RESERVATION_STATES as RESERVATION_STATES_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -414,6 +420,9 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // H2 reservations
+    expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
+    expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);

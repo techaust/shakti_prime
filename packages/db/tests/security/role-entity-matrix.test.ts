@@ -218,6 +218,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   stock_movements: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   stock_movement_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   stock_balances: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // H2: a company's order needs and reservations with inventory.stock.read for the company.
+  reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
