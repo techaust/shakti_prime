@@ -5,9 +5,9 @@
 | Branch | `feat/f2-sync` on GitHub, from `main` after F1 and J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): offline sync of commands, with conflicts |
-| Usage | briefed 28-11-2026 |
-| State | briefed |
-| Next step | the builder |
+| Usage | briefed 28-11-2026; built from 28-11-2026 on Opus 5.5 at high effort, on the seat's own account |
+| State | early check |
+| Next step | the lead reads the early check; then the builder continues with the app |
 
 ## Brief
 Build [phase4 §7.4](../../03-roadmap-appendix/phase4.md#74-f2-sync-engine-and-conflict-review) as written, with ADR 0012 (accepted). Read `packages/contracts/src/api/sync.ts` first; it is the protocol. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -66,6 +66,42 @@ On `main` already: J1 (projects), J2 (loans), F1 (the field app and mobile sign-
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 28-11-2026, seat (worktree `f2-sync`, Postgres 54332): early check
+The server half is built and its protocol tests pass: the routes, the collections registry, the conflict rules and the cursor. The app half (WatermelonDB, the sync loop, the outbox, the Conflicts screen and the jest tests with LokiJS) waits for the lead's word. Skills: none loaded (the brief names none and no command or table was added; AGENTS §5 and §6 followed for the column and the definer).
+
+**Built (files):**
+- Contracts: `packages/contracts/src/api/sync-records.ts` (the strict records of `projects`, `project_milestones`, `customer_sites` and `reference`, `SYNC_RECORD_SCHEMAS`, `companyRecordId()`); `endpoints.ts` (both sync routes also answer `integration_unavailable`).
+- Domain, `packages/domain/src/sync/`: `cursor.ts` (signed, versioned cursor), `conflicts.ts` (the four rules as pure functions and the failure answer), `collections.ts` (the registry: record, scope rule, source SQL, conflict rule and pushable commands per collection; `crm.site.upsert`'s field merge), `source.ts` (the working set: the projects the person runs or is on), `pull.ts` (`syncPull()`, a read-only query), `push.ts` (`syncPush()`, one `executeCommand()` per command); exported from `index.ts`. `WORKSHOP_DEFAULTS.field` gains `syncPageLimit` 500, `syncCursorDays` 30 and `finishedProjectDays` 7 (machines readme regenerated).
+- Database: `customer_sites.field_changed_at` (generated migration `0260_f2_site_field_stamps`) and the custom migration `0261_f2_sync`: the trigger `app.customer_sites_stamp_fields()` and the definer `app.sync_project_sites(uuid[])` (`projects.read:own`, the projects the caller reads, the place without an address line, `app_user` and `app_reader`). `docs/data` regenerated.
+- Web: `apps/web/src/sync/routes.ts` (`syncPullRoute`, `syncPushRoute`, the cursor key derived from the field app's key pair) and `route-deps.ts`; `apps/web/src/app/api/v1/sync/pull/route.ts` and `push/route.ts`; `withCaller` exported from F1's `auth/mobile-routes.ts` (one word, so the sync routes share F1's front); `errors.cursor_expired` and `errors.sync_command_unknown` in `en.json`.
+- Documents: API §3.2 rows marked built, ARCHITECTURE §10, DATABASE (the definer row and the column).
+
+**Tests added:** unit `cursor.test.ts` 5, `conflicts.test.ts` 9, `collections.test.ts` 5; web suite `apps/web/tests/sync.test.ts` 11 on real Postgres through the routes with real bearer tokens (own working set only, under row security; paging and only-what-changed; another person's, an edited and a malformed cursor expired; leaving and joining the working set; the version gate; apply and replay; `state_changed` with the server's record and `held`; `record_removed`; `sync_command_unknown`, a forbidden command, another company; two phones merging one site field by field; FLD-02: 20 projects × 25 steps, 500 commands with client times over five days, five batches of 100, the third sent twice and the whole outbox once more: every step done once, 500 events, 500 audit rows, and the pre-offline cursor brings all 500 steps).
+
+**Checks:**
+- `pnpm test:security`: db 68 files, 2,015 tests passed; domain 115 files, 1,597 passed; web 43 files, 511 passed (4 of 4 tasks).
+- Unit tests: contracts 344 passed, db 163, domain 2,848, web 1,279 passed and 1 skipped.
+- `pnpm typecheck`: 12 of 12 tasks. `pnpm exec eslint --max-warnings 0` on every touched folder and file: clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:docs` and `machines:docs` regenerated.
+- `pnpm build` and `pnpm --filter web js-budget`: every page within its budget (69 pages).
+
+**`EXPLAIN (ANALYZE, BUFFERS)`** (`packages/domain/tests/spike/sync-explain.ts`: 35,000 projects, 175,000 steps, 69,662 assignments, 2,000 sites, 3,000 items; a Field Engineer on 12 projects, a Project Manager running 200), under the policies: every collection's membership hash, full page and changes since an hour ago ran in 0.4 to 4.0 ms for both people. The first version scanned every project of the company and ran `app.project_is_mine()` on each (200 ms); the working set now starts from the person's own assignments and owned projects by their indexes.
+
+**Decisions the brief left open (Assumptions):**
+1. An expired or foreign cursor answers `validation_failed` with `cursor_expired` (API §3.2's row), and the app pulls everything again, rather than the server answering a full pull itself: the strict `SyncPullResponse` has no flag that a page restarts the set, and a silent full pull would leave on the phone a record the person no longer reads.
+2. Leaving the working set: a record the person can no longer read cannot be read to be sent as a removal. Each round starts by hashing the working set's ids; the part that was surely there at the last round's start (each row's `since`) must equal that round's hash, or the pull answers `cursor_expired`. So removals reach the phone through the full pull, and F2 sends no `delete` change; a record made since never forces one, as its change brings it.
+3. The working set is the projects the person runs or is on (not every project their role reads), live or finished within `finishedProjectDays` (7, a named default), with their steps and sites; `reference` is the companies of the request (with their pipelines' segments) and every active stocked item.
+4. Marks: one per collection by a versioned code (`rf1`, `pr1`, `pm1`, `cs1`); a collection added or versioned later is read from its start. Each round reads again 10 minutes before the last round's start (writes still open then), and a cursor lasts `syncCursorDays` (30, the refresh token's life). A step's change time is its project's, which every step command writes.
+5. The cursor is signed with a key derived from the field app's key pair (`refreshKey`, under its own label) and bound to the person and their companies; it holds no id and no editable time.
+6. Field merge for `crm.site.upsert`: the new `customer_sites.field_changed_at` holds per field the server's time and the person of the last change, kept by a trigger (a schema change on CRM's table). A field is `field_newer_on_server` when someone else changed it after the engineer's `clientTime` to another value; the other fields apply in the same command (the conflict carries the record after them), and the person's own earlier edit never conflicts. The merge check and the command run in separate transactions, so an office edit landing between the two is overwritten; the window is one round trip.
+7. Sites reach a Field Engineer through the new definer `app.sync_project_sites()`, which gives the map point and state code that J1's `app.project_customers()` does not (no address line, no phone): for the lead to confirm.
+8. Only `projects.milestone.complete` and `crm.site.upsert` may be pushed; any other name is rejected (`sync_command_unknown`). Later slices list theirs per collection.
+9. `replayed` is told from `applied` by reading the person's own `idempotency_keys` for the batch's keys first (one query, the `app_user` pool), so the runner is unchanged. A batch needs its own `Idempotency-Key`, kept a day in the key-value store; the same key with other commands answers 409 `idempotency_mismatch`.
+10. Each pushed command runs scoped to the company its input names; one outside the person's companies is rejected `forbidden`. A rejection with `concurrent_change`, `internal`, `integration_unavailable` or `rate_limited` is one the app should keep and send again (`RETRY_LATER_*`), to build with the app.
+11. `apps/web/src/errors-catalogue.test.ts` skips `packages/domain/src/sync/conflicts.ts`, whose `reason:` values are conflict reasons the field app words from its own catalogue, as the test already skips the API fixtures; `grants.test.ts` lists the new reader definer.
+12. Once, by mistake, I ran `npx --no-install drizzle-kit --help` (the local binary, output discarded, nothing installed or fetched) before generating the custom migration with `pnpm exec drizzle-kit`.
+
+**Not yet done:** the app half of the brief (item 4 and the jest protocol tests with LokiJS), phase4 §7.4's Built record, and the journeys (none: no web screen in this slice).
 
 ## Review
 
