@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 28-11-2026 08:58 UTC
+updated: 28-11-2026 14:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -234,3 +234,27 @@ run_file: docs/runs/phase3/h3-stock-counts.md
 wait_for: report: h3-stock-counts owner answers
 done_when: review: h3-stock-counts owner answers checked
 note: a re-check of the owner's-answers addendum only (row security): the new permission's seed, oracle and scopes; the restrictive policies on stock_balances, stock_movements and serials hide counted bins only from holders of inventory.count.record without inventory.stock.adjust, fail closed, and leave every other reader (sales, H2's availability, the GM, Accounts) unchanged; the definer's search_path and grants; the tests and EXPLAIN. Write the result under the addendum and commit "review: h3-stock-counts owner answers checked".
+
+lane: 127
+role: review
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: report: j5-scheduling done
+done_when: review: j5-scheduling done
+note: Tier B. The brief's checklist: conflicts computed by the pure function only, before every save, under the people's locks; saving over a conflict audited with a reason; an agent can only propose (by any path: guard, policy, command); app.schedule_busy() leaks no site or other company's detail beyond times; the map off unless flagged, no key in the repository; the board's keyboard path.
+
+lane: 128
+role: review
+branch: feat/f2-sync
+run_file: docs/runs/phase4/f2-sync.md
+wait_for: report: f2-sync done
+done_when: review: f2-sync done
+note: Tier A. Attack the cursor (another person's or company's rows by forging, replaying or reusing it; its key's derivation), a pull returning a row the person cannot read, every pushed command running as the person through executeCommand() with its key, duplicate effects after replays and concurrent batches, the site merge discarding an office edit unseen (the lead moved the check into the command's transaction), app.sync_project_sites()'s columns and grants, and the app's outbox discarding anything without the person's choice.
+
+lane: 129
+role: review
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: report: j6-qc-costs done
+done_when: review: j6-qc-costs done
+note: Read the run file's Tier first. Attack the cost lines behind finance.cost.read (row security, DTOs, the audit trail, any agent principal), the QC guard on a step by every path, and the QC photo's file purpose: writers people only, readers by grant.

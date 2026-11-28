@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 11:30 UTC
+updated: 28-11-2026 14:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -250,3 +250,27 @@ run_file: docs/runs/phase4/j5-scheduling.md
 wait_for: docs(runs): j5-scheduling brief
 done_when: report: j5-scheduling early check
 note: none
+
+lane: 121
+role: build
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: report: j5-scheduling early check
+done_when: report: j5-scheduling done
+note: continue. The lead accepts assumptions 1 to 11. @dnd-kit/core 6.3.1 and maplibre-gl 6.18.0 are now in apps/web/package.json and the lockfile (the lead's commit c0ff052c, the owner's question 12 list): pull, run pnpm install --frozen-lockfile in your worktree first, and use only those two. Build the rest of the brief: the board's queries with EXPLAIN (ANALYZE) at 30 engineers x 7 days x 6 visits, the server actions, /projects/schedule (day and week by engineer or crew, drag and drop plus a keyboard path for every move, the unassigned queue, Unavailability, the map behind schedule_map, lazy-loaded with the drag layer), the tile URL's variable in turbo.json and .env.example with no key (turbo.json is a checks file: say so in the report), the new page's js-budget entry as measured, the journey's spec (you cannot run it on a seat; say so: the prep runs it), and phase4 §7.2's Built record. pnpm format:check before the report.
+
+lane: 123
+role: prep
+branch: feat/r3-warranty
+run_file: docs/runs/phase3/r3-warranty.md
+wait_for: none
+done_when: report: r3-warranty prepped after j1
+note: a full prep after J1 (#307, migrations 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. R3 redefines app.next_document_no() and document_sequences_doc_type_check (main now has J1's project series), the notification checks (main: J2 loan_rejected, J1 project_order_cancelled) and app.platform_only_permissions() (main: J1 projects.draft): each carries every line of main's latest plus R3's own; check R3's rows in X4's reason registry against main's 0240. R3's audit field is claimRejectedReason (keep its label in apps/web/src/screens/audit.ts). Commit with the subject "report: r3-warranty prepped after j1".
+
+lane: 124
+role: prep
+branch: feat/u2-purchase-orders
+run_file: docs/runs/phase3/u2-purchase-orders.md
+wait_for: none
+done_when: report: u2-purchase-orders prepped after j1
+note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 123 (one prep at a time): take main in again as the prep prompt says, migrations after 0259 (others wait with 0260 onward). U2 redefines app.next_document_no() and document_sequences_doc_type_check (main: J1's project series), app.platform_only_permissions() (main: J1 projects.draft), app.file_purpose_grant() and files_purpose_check (main: Q1's label_sheet in 0241 and 0242) and the notification checks (main: J2 loan_rejected, J1 project_order_cancelled): each carries every line of main's latest plus U2's own. Commit with the subject "report: u2-purchase-orders prepped after j1".

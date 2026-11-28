@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 28-11-2026 11:30 UTC
+updated: 28-11-2026 14:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -146,3 +146,19 @@ run_file: docs/runs/phase4/f2-sync.md
 wait_for: docs(runs): f2-sync brief
 done_when: report: f2-sync early check
 note: none
+
+lane: 122
+role: build
+branch: feat/f2-sync
+run_file: docs/runs/phase4/f2-sync.md
+wait_for: report: f2-sync early check
+done_when: report: f2-sync done
+note: continue. The lead accepts assumptions 1 to 5 and 7 to 12, with two changes. (a) Assumption 6: the merge check may not run in a transaction apart from the write, or an office edit landing between them is overwritten unseen (the checklist's "nothing discarded without the person's choice"). Move it into crm.site.upsert's own transaction: an optional per-field base time in its input (set by the push from the engineer's clientTime; harmless for other callers), the row read FOR UPDATE, field_newer_on_server decided per field, the other fields applied and the conflict returned, all in one transaction. Add a concurrency test where an office edit commits between the push's read and its write and is kept, and keep the two-phone merge test. (b) Assumption 11: since the field app words the conflict reasons, add a jest test in apps/field that every reason in packages/domain/src/sync/conflicts.ts has a sentence in apps/field/messages/en.json. Then build the app half (brief item 4: WatermelonDB schema and models, the sync loop, the outbox with UUIDv7 ids, the Conflicts screen, the copy) and its jest protocol tests with LokiJS (item 5); everything you need is in the lockfile (@nozbe/watermelondb 0.28.0 brings LokiJS): install nothing. You cannot run Gradle; CI's android job builds the app. phase4 §7.4's Built record. pnpm format:check before the report.
+
+lane: 125
+role: prep
+branch: feat/tc2-tally-ingest
+run_file: docs/runs/phase5/tc2-tally-ingest.md
+wait_for: none
+done_when: report: tc2-tally-ingest prepped after j1
+note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. TC2 redefines app.platform_only_permissions() (main: J1 projects.draft) and roles_key_check: each carries every line of main's latest plus TC2's own; TC1 (#303) is on main, so check TC2's connector tables and routes against TC1's. connector_refused stays a typed review reason. Commit with the subject "report: tc2-tally-ingest prepped after j1".
