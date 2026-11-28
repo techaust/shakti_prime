@@ -5,9 +5,9 @@
 | Branch | `feat/j6-qc-costs` on GitHub, from `main` after J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
-| Usage | briefed 28-11-2026 |
-| State | briefed |
-| Next step | the builder |
+| Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check 28-11-2026 |
+| State | early check |
+| Next step | the lead reads the early check; then the builder, for the screens |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -60,6 +60,40 @@ On `main` already: J1 (projects), J2 (loans), F1 (the field app and mobile sign-
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 28-11-2026, seat (lane 116): early check
+Skills loaded: `add-table`, `add-command`.
+
+**Built (schema, row security, commands, reads, tests; no screen yet):**
+- Schema `packages/db/src/schema/project-qc.ts`: `checklists` (company, segment, step key, version, items; append-only), `qc_inspections` (project, step, the checklist version kept, answers, photo file ids, submitter, decider, `submitted` / `signed_off` / `rejected` with a reason; one live inspection per step; `qc_inspections_signer_check`: the decider is never the submitter), `project_cost_lines` (`labour`, `contractor`, `other_direct`; vendor for a contractor only; quantity `numeric(12,3)`, rate and amount `numeric(14,2)`, amount checked equal to quantity × rate; note; `reverses_id`, unique; append-only). `vendors.kind` (`supplier` default, `contractor`) with `vendors_kind_check`.
+- Migrations `0260_j6_qc_costs.sql` (generated) and `0261_j6_qc_costs_rls.sql` (custom): RLS enabled and forced on the three tables; `app.file_purpose_grant()` written from main's latest (0242) with every purpose kept and `qc_photo` added (write `projects.write:own`, read `projects.read`); checklists read with `projects.read`, published with `projects.write:all`; inspections read with the project, submitted on an open step of an active project on a checklist of its segment and step by whoever writes the project, as themselves, decided once with `projects.qc.signoff:entity` (column grants on the decision only); `app.qc_inspections_guard()` (no agent records or decides, answers never change); cost lines read only with `finance.cost.read:entity` on a readable project, inserted only with `finance.cost.read:entity` plus project write, as the caller; `app.project_cost_lines_guard()` (an active contractor vendor; a reversal mirrors its line; no agent); append-only triggers; `app.qc_step_clear()` (private, no request role) and the definer `app.project_qc_signed_off()` (projects.read; app_user and app_reader); the trigger `project_milestones_qc_guard` on J1's steps holds the line on every path.
+- Contracts `packages/contracts/src/projects/qc.ts`, `costs.ts`; `VendorKindSchema` and `kind` on the vendor inputs and DTOs; events `projects.qc.submitted`, `.signed_off`, `.rejected` (ids only). Cost lines raise no event.
+- Machine `qc_inspection` (`packages/domain/src/state-machines/machines/qc-inspection.ts`, in `MACHINES_IN_USE`); J1's `milestone.complete` gains the guard `qc_not_signed_off` (`project-standard.ts`, `move-project.ts`, `project-dto.ts`).
+- Commands `projects.checklist.publish` (`qc-checklist.ts`), `projects.qc.submit`, `.signoff`, `.reject` (`qc-inspections.ts`), `projects.cost.add`, `.reverse` (`cost-lines.ts`, `finance.cost.read:entity` plus `projects.write:own`, `auditInput` keeps only ids and kind); all people only, registered. Pure helpers `projects/qc-answers.ts`, `projects/cost-amount.ts` (bigint paise). Reads `getProjectQc`, `listChecklists` (`qc-queries.ts`), `getProjectCosts`, `listContractors` (`cost-queries.ts`, refused without `finance.cost.read` before reading).
+- Registration points: testing lists, matrix fixture rows and rules, `NARROWER`, `enum-sync`, `grants.test.ts` reader definer, agent refusal inputs, refusal coverage, reader parity, files suite, file purposes and upload limit, audit labels, actions, events and code groups (`screens/audit.ts`, `activity-details.tsx`, `en.json`), 17 error sentences, `docs/state-machines`, `docs/data`.
+- A runner change: `Requirement.peopleOnly` (`define-command.ts`, `run-command.ts`), so `files.upload.begin` refuses an agent a QC photo (the orchestrator holds `projects.write`, and the sweep requires every agent be refused every purpose).
+
+**Tests added:** `packages/db/tests/security/project-qc-costs.test.ts` (84: every role × company on both pools for the three tables, no context, cost writes and append-only, reversal and contractor checks, decisions, the signer check, the step guard, the purpose grant); `packages/domain/tests/commands/project-qc-costs.test.ts` (15: denied, wrong-company and happy paths of all six commands, audit rows with no cost value, no cost event, a voice session and agents read no cost on either pool); unit `qc-answers.test.ts` (5), `cost-amount.test.ts` (9), machine guard cases (5) and the `qc_inspection` fixture.
+
+**Checks:** domain unit `2868 passed`; web unit `1187 passed, 1 skipped`; `pnpm test:security`: db `2111 passed`, domain `1612 passed`, web `499 passed, 1 failed` (`outbox-event-route.test.ts` in-process delivery, a timing failure under load: rerun alone `25 passed`); typecheck contracts, db, domain, web clean; eslint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/screens`, `apps/web/src/components/activity`, `apps/web/src/components/procurement` clean; `pnpm copy-lint` clean; `pnpm format:check` clean. Not yet: build, js-budget, whole-repository lint, journeys.
+
+**EXPLAIN (ANALYZE) as app_user under RLS** (400 projects, 2,000 inspections, 8,000 cost lines): QC tab, Index Scan Backward on `qc_inspections_project_idx`, 0.216 ms; Costs tab, Bitmap Index Scan on `project_cost_lines_project_idx`, 0.333 ms; newest checklist, 0.051 ms; contractors, 0.060 ms (the vendor master is small).
+
+**Questions for the lead:**
+1. **Accounts cannot add a cost line.** The brief (point 4, question 10 (a)) gives `projects.cost.add` and `.reverse` to holders of `finance.cost.read` *and* `projects.write`; SECURITY §3.2 gives Accounts `projects.read` only, so today only the Executive holds both. The brief's journey "Accounts adds and reverses a labour line" cannot pass without a matrix change, which is the owner's call. I kept the rule as written; the domain and security tests prove Accounts and the Project Manager are refused. For the journey I will use the Executive unless told otherwise.
+
+**Decisions the brief did not settle:**
+- "Business line" is the project's segment, as J1's templates. An empty checklist publish takes the checklist off the step.
+- Item kinds are exactly `yes_no`, `number` (optional min and max), `text`, `photo_required` (one to five photos); every item must be answered.
+- A step "has a checklist" when the newest version for the project's company, segment and step has items; a submit must name that version (`qc_checklist_changed` otherwise).
+- The decider is never the submitter for a sign-off or a turn-down alike; a decided inspection is final, and a new one is submitted after a turn-down.
+- A QC photo is the submitter's own ready upload, named by no other inspection.
+- Cost lines may be added to a project in any state; a contractor's charge names an active contractor and only it.
+- No cost event is emitted (none is needed in Phase 4; FN6 may add an ids-only one).
+- The QC and cost reads were named `getProjectQc` and `getProjectCosts` so the reader-parity test covers them.
+- The sync collections for `checklists` and `qc_inspections` wait for F2's registry, which is not on main.
+
+**For the lead:** after the slot database was recreated and migrated, I changed migration 0261 (the step guard now asks the private `app.qc_step_clear()`, so a path without a request is held too); I re-applied its changed functions on my slot database by hand and recorded the file's new hash there, so the suites ran on it. Please migrate the branch on a fresh database at integration.
 
 ## Review
 
