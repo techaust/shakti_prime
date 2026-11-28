@@ -55,8 +55,7 @@ let serial = 0x0100;
 const nextId = () => fixed((serial += 1));
 
 /** A day far ahead, in IST, so every visit is in the future and no other suite's. */
-const at = (time: string, day = '2097-03-10') =>
-  `${new Date(`${day}T${time}:00+05:30`).toISOString()}`;
+const at = (time: string, day = '2097-03-10') => new Date(`${day}T${time}:00+05:30`).toISOString();
 
 /** This suite's team in each company. */
 const teams = new Map<number, string>();
@@ -178,9 +177,11 @@ async function makeProject(
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
   );
-  const drafted = (await asPrincipal({ ...workers(), entityIds: [entityId] }, (context) =>
-    runCommand(draftProject, { context, audit, outbox }, { entityId, orderId: order }),
-  )) as DraftProjectDto;
+  const drafted = await run<DraftProjectDto>(
+    { ...workers(), entityIds: [entityId] },
+    draftProject,
+    { entityId, orderId: order },
+  );
   if (drafted.outcome !== 'drafted') throw new Error(`not drafted: ${drafted.because}`);
   const [step] = await asMigrator(
     (m) => m<{ id: string }[]>`select id::text as id from project_milestones
@@ -261,7 +262,7 @@ describe('projects.slot.propose', () => {
     expect(await auditOf(slot.id, 'projects.slot.propose')).toEqual([
       expect.objectContaining({
         outcome: 'ok',
-        after: expect.objectContaining({ slotState: 'proposed', conflicts: [] }),
+        after: expect.objectContaining({ slotState: 'proposed', conflicts: [] }) as unknown,
       }),
     ]);
   });
@@ -306,7 +307,7 @@ describe('projects.slot.propose', () => {
         after: expect.objectContaining({
           overrideReason: 'customer asked for this time',
           conflicts: [expect.objectContaining({ kind: 'double_booking', slotId: first.id })],
-        }),
+        }) as unknown,
       }),
     ]);
   });

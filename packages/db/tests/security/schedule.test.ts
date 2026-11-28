@@ -304,13 +304,13 @@ describe('writes', () => {
 });
 
 describe('app.schedule_busy()', () => {
-  type Busy = {
+  interface Busy {
     person_id: string;
     kind: string;
     item_id: string;
     entity_id: number;
     lat: string | null;
-  };
+  }
   const busy = (who: Principal, people: string[], from: string, to: string) =>
     withRequestContext(
       who,

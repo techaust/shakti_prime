@@ -614,12 +614,11 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects: a value its catalogue does not name reads in plain words.
+      // J1 projects and J5 scheduling: a value its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
-      // J5 scheduling board
       case 'slotState':
       case 'awayKind': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];

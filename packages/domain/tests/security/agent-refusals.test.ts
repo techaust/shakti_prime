@@ -365,6 +365,9 @@ const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCo
   .sort((a, b) => a.name.localeCompare(b.name));
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
+/** J5: a crew's lead, who must be among its members. */
+const J5_PERSON = newId();
+
 const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
@@ -579,6 +582,32 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
+  // done, the crews and people's time away are people's.
+  'projects.slot.confirm': { entityId: 1, slotId: newId() },
+  'projects.slot.move': {
+    entityId: 1,
+    slotId: newId(),
+    engineerId: newId(),
+    startsAt: '2097-03-10T04:30:00.000Z',
+    endsAt: '2097-03-10T05:30:00.000Z',
+  },
+  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  'projects.crew.save': {
+    entityId: 1,
+    name: 'North crew',
+    leadId: J5_PERSON,
+    memberIds: [J5_PERSON],
+  },
+  'projects.unavailability.record': {
+    entityId: 1,
+    personId: newId(),
+    startsAt: '2097-03-10T00:00:00.000Z',
+    endsAt: '2097-03-11T00:00:00.000Z',
+    kind: 'leave',
+  },
+  'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
 };
 
 describe('commands for people only', () => {

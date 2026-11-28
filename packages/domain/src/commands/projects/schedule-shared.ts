@@ -127,7 +127,7 @@ export async function crewPeople(
     .from(c)
     .where(and(eq(c.id, crewId), eq(c.entityId, entityId)))
     .limit(1);
-  if (!crew || crew.archivedAt !== null) {
+  if (crew?.archivedAt !== null) {
     throw new DomainError('not_found', 'crew not found', { reason: 'crew_missing' });
   }
   const m = schema.crewMembers;
