@@ -776,7 +776,9 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
 
   it('an own-scope caller’s projects come open ones first, then the newest change (J1 review 8)', async () => {
     const open = await draftedId(await makeOrder({ segment: 'farmer_pumps' }));
-    const finished = await draftedId(await makeOrder({ segment: 'farmer_pumps' }));
+    const finishedOrder = await makeOrder({ segment: 'farmer_pumps' });
+    const finished = await draftedId(finishedOrder);
+    await fileRequiredDocuments(finishedOrder);
     for (const projectId of [open, finished]) {
       await run(manager, assignProject, {
         entityId: E,
@@ -897,6 +899,7 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
   it('keeps a project with a step done and tells its owner, or the company’s managers when it has none', async () => {
     const owned = await makeOrder({ segment: 'farmer_pumps' });
     const ownedId = await draftedId(owned);
+    await fileRequiredDocuments(owned);
     await run(manager, assignProject, {
       entityId: E,
       projectId: ownedId,
@@ -920,6 +923,7 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
     // Nobody runs it: the company's Project Managers and General Managers, not the Executive.
     const unowned = await makeOrder({ segment: 'farmer_pumps' });
     const unownedId = await draftedId(unowned);
+    await fileRequiredDocuments(unowned);
     await run(manager, completeMilestone, {
       entityId: E,
       projectId: unownedId,

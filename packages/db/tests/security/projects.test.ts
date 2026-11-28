@@ -584,7 +584,9 @@ describe('the definers that make a project (ADR 0020)', () => {
     expect(await missing(engineer, projectA(1))).toEqual(['agreement']);
     expect(await missing(manager, projectC(1))).toEqual(['agreement']);
     await asMigrator(
-      (m) => m`insert into documents (id, entity_id, account_id, project_id, requirement_key, kind, file_id,
+      (
+        m,
+      ) => m`insert into documents (id, entity_id, account_id, project_id, requirement_key, kind, file_id,
                  sensitive, filed_by_kind, filed_by)
         select ${paper}, 1, p.account_id, p.id, 'agreement', 'agreement', ${paperFile}, false, 'person', ${MANAGER}
           from projects p where p.id = ${projectA(1)}`,
@@ -594,18 +596,24 @@ describe('the definers that make a project (ADR 0020)', () => {
     expect(await missing(manager, projectC(1))).toEqual(['agreement']);
     // A step with no requirement in the company asks for nothing.
     expect(
-      await withRequestContext(manager, {}, async ({ tx }) =>
-        (
-          (await tx.execute(
-            sql`select k from app.project_missing_documents(${projectA(1)}::uuid, 'handover') as k`,
-          )) as unknown as unknown[]
-        ).length,
+      await withRequestContext(
+        manager,
+        {},
+        async ({ tx }) =>
+          (
+            (await tx.execute(
+              sql`select k from app.project_missing_documents(${projectA(1)}::uuid, 'handover') as k`,
+            )) as unknown as unknown[]
+          ).length,
       ),
     ).toBe(0);
     // The engineer is on no project C, and nobody asks of another company's project.
     expect(
       codeOf(
-        await attempt(engineer, sql`select * from app.project_missing_documents(${projectC(1)}::uuid, 'install')`),
+        await attempt(
+          engineer,
+          sql`select * from app.project_missing_documents(${projectC(1)}::uuid, 'install')`,
+        ),
       ),
     ).toBe('42501');
     expect(
