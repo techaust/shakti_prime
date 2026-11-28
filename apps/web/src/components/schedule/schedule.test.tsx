@@ -1,0 +1,171 @@
+import type { BoardSlotDto, ScheduleBoardDto } from '@shakti/contracts';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { BoardGrid } from './board-grid';
+import { ConflictList } from './conflict-list';
+import { QueuePanel } from './queue-panel';
+
+vi.mock('../../actions/schedule', () => ({}));
+
+// J5's board pieces, rendered with the catalogue: conflicts named in plain words, the grid's
+// visits in their cells with their keyboard name, and the queue's Book a visit.
+function render(node: ReactNode): string {
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      {node}
+    </NextIntlClientProvider>,
+  );
+}
+
+const ENGINEER = '01990000-0000-7000-8000-00000000c501';
+const OTHER_SLOT = '01990000-0000-7000-8000-00000000c502';
+const at = (ist: string) => new Date(`${ist}:00+05:30`).toISOString();
+
+const slot: BoardSlotDto = {
+  id: '01990000-0000-7000-8000-00000000c503',
+  projectId: '01990000-0000-7000-8000-00000000c504',
+  milestoneId: '01990000-0000-7000-8000-00000000c505',
+  projectNo: 'PRJ/0001',
+  stepKey: 'survey',
+  stepTitle: null,
+  customerName: 'Customer',
+  village: 'Village',
+  engineerId: ENGINEER,
+  crewId: null,
+  startsAt: at('2026-12-02T10:30'),
+  endsAt: at('2026-12-02T11:30'),
+  state: 'proposed',
+  travelMin: null,
+  overrideReason: null,
+  conflicts: [],
+  lat: null,
+  lng: null,
+};
+
+describe('the conflict list', () => {
+  it('names each conflict with the person, and the other visit when the board shows it', () => {
+    const html = render(
+      <ConflictList
+        conflicts={[
+          {
+            kind: 'double_booking',
+            personId: ENGINEER,
+            slotId: OTHER_SLOT,
+            unavailabilityId: null,
+            unavailabilityKind: null,
+            neededMin: null,
+            gapMin: null,
+          },
+          {
+            kind: 'unavailable',
+            personId: ENGINEER,
+            slotId: null,
+            unavailabilityId: OTHER_SLOT,
+            unavailabilityKind: 'training',
+            neededMin: null,
+            gapMin: null,
+          },
+          {
+            kind: 'travel_time',
+            personId: ENGINEER,
+            slotId: '01990000-0000-7000-8000-00000000c599',
+            unavailabilityId: null,
+            unavailabilityKind: null,
+            neededMin: 47,
+            gapMin: 16,
+          },
+        ]}
+        nameOf={() => 'Ravi'}
+        projectOf={(id) => (id === OTHER_SLOT ? 'PRJ/0002' : undefined)}
+      />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('This visit clashes with 3 bookings');
+    expect(html).toContain('Ravi already has a visit for PRJ/0002 at this time.');
+    expect(html).toContain('Ravi is away at this time (Training).');
+    expect(html).toContain(
+      'Ravi needs 47 minutes to travel from or to the next visit, and has 16.',
+    );
+  });
+});
+
+describe('the board grid', () => {
+  const board: ScheduleBoardDto = {
+    firstDay: '2026-11-30',
+    days: 7,
+    view: 'engineer',
+    rows: [{ id: ENGINEER, kind: 'engineer', name: 'Ravi', memberIds: [] }],
+    slots: [slot],
+    away: [],
+    people: [],
+  };
+
+  it('puts each visit in its engineer’s day as a button named for the keyboard', () => {
+    const html = render(
+      <BoardGrid
+        board={board}
+        columns={[
+          '2026-11-30',
+          '2026-12-01',
+          '2026-12-02',
+          '2026-12-03',
+          '2026-12-04',
+          '2026-12-05',
+          '2026-12-06',
+        ]}
+        columnLabel={(c) => c}
+        range="week"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-label="PRJ/0001, 10:30 to 11:30, Proposed, Village"');
+    expect(html).toContain('<th scope="row"');
+    expect(html).toContain('Visits by person and time.');
+  });
+
+  it('says so when the company has no engineers', () => {
+    const html = render(
+      <BoardGrid
+        board={{ ...board, rows: [], slots: [] }}
+        columns={[]}
+        columnLabel={(c) => c}
+        range="week"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html).toContain('No engineers in this company yet.');
+  });
+});
+
+describe('the queue', () => {
+  it('offers Book a visit for each waiting step, named for its project', () => {
+    const html = render(
+      <QueuePanel
+        entityId={1}
+        queue={{
+          items: [
+            {
+              projectId: slot.projectId,
+              projectNo: 'PRJ/0001',
+              milestoneId: slot.milestoneId,
+              stepKey: 'survey',
+              stepTitle: null,
+              customerName: null,
+              village: null,
+              waitingSince: at('2026-11-20T10:00'),
+            },
+          ],
+        }}
+        onBook={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-label="Book a visit for PRJ/0001"');
+    expect(html).toContain('Site survey');
+    expect(html).toContain('Customer not shown');
+  });
+});
