@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 28-11-2026 14:40 UTC
+updated: 28-11-2026 16:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -258,3 +258,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs done
 done_when: review: j6-qc-costs done
 note: Tier A. Also review J6's runner change Requirement.peopleOnly (define-command.ts, run-command.ts) for every command that uses requirements, not only files.upload.begin. Attack the cost lines behind finance.cost.read (row security, DTOs, the audit trail, any agent principal), the QC guard on a step by every path, and the QC photo's file purpose: writers people only, readers by grant.
+
+lane: 135
+role: review
+branch: feat/f2-sync
+run_file: docs/runs/phase4/f2-sync.md
+wait_for: report: f2-sync fixes
+done_when: review: f2-sync fixes checked
+note: a re-check of the fix round only (git diff from the triage commit to the fixes report) against findings 1 to 8, with 1 and 2 first: reproduce finding 1's office edit again and show it kept; prove a shared phone keeps the first person's commands. Write the result under the triage and commit "review: f2-sync fixes checked".

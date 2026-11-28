@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 28-11-2026 14:40 UTC
+updated: 28-11-2026 16:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -162,3 +162,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs early check
 done_when: report: j6-qc-costs done
 note: continue. The lead accepts the decisions the brief left open and the runner's Requirement.peopleOnly (the review will look at it). Question 1: keep the rule as decided (question 10 (a): cost lines written by holders of projects.write with finance.cost.read, today the Executive); the cost journey runs as the Executive, and the Field Engineer's no-Costs-tab and not-found case stays. The lead has asked the owner whether Accounts should get a cost-only permission; if so, it comes as a separate lane. Never patch a slot database's migration hashes by hand again: if a changed migration needs a fresh database, commit, push and stop with a report saying so. Go on to the screens (the QC tab with photos, the Costs tab only with finance.cost.read, Settings › Checklists), their js-budget entries as measured, the journeys' specs (not run on a seat; the prep runs them), phase4 §7.3's Built record, then the build, js-budget and pnpm format:check before the report.
+
+lane: 134
+role: fix
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: docs(runs): j6-qc-costs, the lead's triage of the review
+done_when: report: j6-qc-costs fixes
+note: the one fix round: M1 and L1 to L5 as the lead's triage at the end of the Review section says. Do not take main in (the prep does). pnpm format:check before the report.

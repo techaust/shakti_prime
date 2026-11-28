@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 28-11-2026 13:50 UTC
+updated: 28-11-2026 16:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -162,3 +162,11 @@ run_file: docs/runs/phase5/tc2-tally-ingest.md
 wait_for: none
 done_when: report: tc2-tally-ingest prepped after j1
 note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. TC2 redefines app.platform_only_permissions() (main: J1 projects.draft) and roles_key_check: each carries every line of main's latest plus TC2's own; TC1 (#303) is on main, so check TC2's connector tables and routes against TC1's. connector_refused stays a typed review reason. Commit with the subject "report: tc2-tally-ingest prepped after j1".
+
+lane: 133
+role: fix
+branch: feat/f2-sync
+run_file: docs/runs/phase4/f2-sync.md
+wait_for: docs(runs): f2-sync, the lead's triage of the review
+done_when: report: f2-sync fixes
+note: the one fix round: findings 1 to 8 as the lead's triage at the end of the Review section says (1 and 2 are high; the reviewer re-checks your diff). Do not take main in (the prep does); for finding 7 add H2's reason name as a string. pnpm format:check before the report.

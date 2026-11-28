@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 15:25 UTC
+updated: 28-11-2026 16:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -274,3 +274,11 @@ run_file: docs/runs/phase3/u2-purchase-orders.md
 wait_for: none
 done_when: report: u2-purchase-orders prepped after j1
 note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 123 (one prep at a time): take main in again as the prep prompt says, migrations after 0259 (others wait with 0260 onward). U2 redefines app.next_document_no() and document_sequences_doc_type_check (main: J1's project series), app.platform_only_permissions() (main: J1 projects.draft), app.file_purpose_grant() and files_purpose_check (main: Q1's label_sheet in 0241 and 0242) and the notification checks (main: J2 loan_rejected, J1 project_order_cancelled): each carries every line of main's latest plus U2's own. Commit with the subject "report: u2-purchase-orders prepped after j1".
+
+lane: 132
+role: fix
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: docs(runs): j5-scheduling, the lead's triage of the review
+done_when: report: j5-scheduling fixes
+note: the one fix round: M1 to M6 and L1 to L7 as the lead's triage at the end of the Review section says. Do not take main in (the prep does). pnpm format:check before the report.
