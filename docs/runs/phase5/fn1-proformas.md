@@ -314,3 +314,56 @@ Not run: the journeys (`e2e/finance.spec.ts`: Accounts' payments and proforma, t
 - `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` (the first run failed `jsbudget` as above). The audit has nothing new, no page is over its budget, and gitleaks scanned 30 commits with no leaks.
 
 **For the lead:** the journeys (`finance.spec.ts`, `print.spec.ts`, and J2's loan journeys beside them on the order page) and the Linux baselines were not run. The order page now shows both tabs, so its baselines change. `js-budget.json` is a checks file, so the pull request waits for the owner's `checks-ok`. The reviewer's N1 to N5 stay open as low follow-ups.
+
+### Integration prep after J1 (28-11-2026, cloud VM, worktree `fn1-proformas`, Postgres 54331; `integrate.sh` on 54340)
+`main` at eb0f3017 (#307 J1, with #306 F1 before it) taken in by the merge commit b2ea73a1, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says: `merge-union.py`-style unions on the lists, read hunk by hand; `merge-json.py` on `en.json` (one key changed on both sides, below); `merge-copylint.py`; the rest by hand; `pnpm install --offline --frozen-lockfile`; `renumber-migrations.mjs origin/main 1676a3b7`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs`; `machines:docs` (no change). `.env` took F1's four new keys, empty, from `.env.example`.
+
+**Migrations:** FN1's six move after J1's 0259, with journal times after it: 0247 → 0260 `fn1_proformas`, 0248 → 0261 `fn1_proformas_rls`, 0249 → 0262 `fn1_proforma_pdf`, 0250 → 0263 `fn1_proforma_pdf_rls`, 0251 → 0264 `fn1_fix_round`, 0252 → 0265 `fn1_fix_round_rls`. DATABASE's FN1 rows cite the new numbers (18 lines; F1's 0247 rows untouched); 0265's three comments that cited FN1's sections by older numbers now cite 0261 and 0263.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.platform_only_permissions()` | J1's 0254 (0222's nineteen keys and `projects.draft`) | **Broken by the merge, fixed.** 0261 held 0222's nineteen plus `finance.milestones.process`, which would have dropped `projects.draft`. It now holds J1's twenty and FN1's key (diffed: the one added line). `PLATFORM_ONLY_PERMISSIONS`, the seeds and SECURITY list both. |
+| `notifications_type_check`, `notification_preferences_type_check` | J1's 0258 (adds `project_order_cancelled`) | **Broken by the merge, fixed.** 0264 rebuilt both from J2's list with `payments_not_planned`, which would have dropped `project_order_cancelled`. Both now hold J1's list plus `payments_not_planned`; the schema's `NOTICE_TYPES` matches; `enum-sync` passes. |
+| `app.order_loan_gate()` | J2's 0244 (neither J1 nor F1 touches it) | Same: 0261 is J2's body plus `or app.has_perm('finance.milestones.process:all')` (diffed). |
+| `files_purpose_check` | Q1's 0241 | Same: 0262 is Q1's list plus `proforma_pdf` (diffed). |
+| `app.file_purpose_grant()` | Q1's 0242 | Same: 0263 is Q1's body plus `proforma_pdf` in write and read (diffed). |
+| `app.next_document_no()` | J1's 0254 (adds the `project` series) | Not redefined by FN1: J1's body keeps `when 'proforma' then 'finance.proforma.write:own'`, which `finance.proforma.issue` uses. |
+| `document_sequences_doc_type_check` | J1's 0253 (`quote`, `sales_order`, `proforma`, `challan`, `purchase_order`, `project`) | Not redefined by FN1; `proforma` is in it. |
+| Foreign keys | — | FN1's keys are only on its own four tables (to `sales_orders`, `sales_order_lines`, `files`, `entities`, `principals`); none on `main`'s tables is redefined, none points at an account. |
+
+**Shared lists, keys used twice:**
+- `errors.milestone_missing`: J1 (a project's step) and FN1 (a payment milestone) each added it with a different sentence; `merge-json.py` kept J1's. FN1's `finance.milestone.waive` now names its own reason, `payment_milestone_missing`, with FN1's sentence; J1's key keeps its own.
+- `EVENT_WORKERS['sales.order.cancelled']`: J1's handler and FN1's came in as two keys of one object with no conflict marker. One handler now runs J1's project follow-up and FN1's finance follow-up, each whatever the other answered, and throws the first failure so the event is delivered again (both are safe to repeat), as `sales.order.confirmed` already did. `sales.order.confirmed` drafts J1's project first, then FN1's message and milestones.
+- `catalogue.test.ts`'s subscribed list had `sales.order.cancelled` twice (caught by the unit part; 66702bea).
+- The rest were searched (every file changed against `main`, each merged line counted against both parents; `en.json`, `copy-lint.config.json` and `js-budget.json` parsed for doubled keys; the audit field kinds, testing lists, seeds, grants test, menu ids and journey users): none. The catalogue and refusal-test unions needed closing braces between the two sides' entries; the menu holds Project steps, Payment terms, Lenders in that order; `/orders` loads `finance`, `loans` and `projects` messages; the order page shows J1's project link, J2's Loan tab and FN1's Payments tab.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step):
+- `install lint format copylint generated typecheck` on b2ea73a1: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: first run `=== INTEGRATION FAILED` (the doubled `sales.order.cancelled` above); on 66702bea `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 165, domain 2901, web 1288 (1 skipped), tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31.
+- `security dbverify` on 66702bea: `=== INTEGRATION PARTIAL (security dbverify)`. db 69 files, 2047 passed; domain 116 files, 1625 passed; web 42 files, 500 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: first run `=== INTEGRATION FAILED` (`js-budget`: `/catalogue` 246.1 kB over 246, `/admin/integrations` 242.1 kB over 242, with J1's two Projects entries, J2's Lenders and FN1's Payment terms in the shell together); each raised by 1 kB with its reason, and the reasons of `/calling` (207.4 kB of 208) and `/price-master` (247.6 kB of 248) name FN1's entry (e1938880). On e1938880 `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: the audit has nothing new, every page (70) is within its budget, gitleaks scanned 33 commits with no leaks.
+- `catalogue.test.ts` after its fix: eslint on `packages/contracts/src/events` and Prettier clean.
+
+**Journeys and Linux baselines** (`e2e:snap` in the Linux image, each project on a fresh slot database by `fresh-db.sh shakti-pg-fn1-proformas 54331`, through `heavy.sh`; `--update-snapshots=changed`, then a fresh database and the run without updating):
+
+| Project | Update run | Pictures written | Verify run |
+|---|---|---|---|
+| desktop-light | 248 passed | 12: 4 new, 8 remade | 248 passed, nothing changed |
+| desktop-dark | 234 passed | 11: 3 new, 8 remade | 234 passed, nothing changed |
+| phone | 234 passed | 7: 3 new, 4 remade | 234 passed, nothing changed |
+
+Every picture was opened and each remade one measured against its old one:
+- New (FN1's own screens, never made before): `finance.spec.ts`'s `finance-order-payments-accounts`, `finance-order-payments-converter` and `finance-payment-terms` in each project, and `print.spec.ts`'s `print-proforma` (desktop-light only).
+- The menu (desktop only): `design`, `admin-agents`, `integration-health` and `settings-pipelines` change only in the menu's mask, 7,582 pixels at (8, 1462)–(231, 1496): the mask grows by the Payment terms entry.
+- `orders.spec.ts`'s `order-page` (all three): FN1's Payments tab under the Loan tab ("This order's payments are planned when it is confirmed", no proforma); the page is 161 px (desktop) and 206 px (phone) taller.
+- `notifications.spec.ts`'s `notification-settings` (all three): the row "An order's payments could not be planned" between J1's and J2's rows.
+- `roles.spec.ts`'s `roles` (all three): the permission counts of the roles FN1 grants `finance.read`, each one higher (76 → 77, 43 → 44, 24 → 25, 20 → 21, 27 → 28).
+- `targets.spec.ts`'s `home-executive` (all three): the Payment terms card among the Executive's settings cards, so Design preview moves to a new row.
+Committed as "test(e2e): fn1-proformas's Linux baselines" (b6348cec desktop-light, 056d17e0 desktop-dark, 258fe896 phone).
+
+**For the lead:**
+- **The two `finance-order-payments-*` pictures show "Due on 28-11-2026" unmasked**: the advance falls due on the confirmation day, which is the run's day, and the column is plain text, not a `<time>` the mask covers. They pass today and will differ on any other day's CI run. This is the slice's, not the merge's, so it is not fixed here: either mask the Due on cell in `finance.spec.ts` (and remake those six pictures), or render the date as a `<time>`.
+- `js-budget.json` changed again, so the pull request waits for the owner's `checks-ok`.
+- The reviewer's N1 to N5 stay open as low follow-ups.
