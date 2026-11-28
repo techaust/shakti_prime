@@ -1,6 +1,6 @@
 # Lead handover (the lead writes this; seats ignore it)
 
-Updated 28-11-2026 14:30 UTC by the lead of day 2 (fresh conversation from 13:45 UTC). Read this with `docs/10-status.md` and `docs/11-decisions.md` on `main` before acting. Everything below is pushed; nothing runs in the lead's VM.
+Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45 UTC). Read this with `docs/10-status.md` and `docs/11-decisions.md` on `main` before acting. Everything below is pushed; nothing runs in the lead's VM.
 
 ## Merged on 28-11 (all CI-green on `main`; hosted steps done)
 - **#300 J2 customer loans:** migrations 0243 to 0246.
