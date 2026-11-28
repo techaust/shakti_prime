@@ -231,6 +231,30 @@ Opus 5.5 at high effort. The one fix round, from `c8091616`: all thirteen findin
 - `pnpm build`: 2 tasks successful. `pnpm --filter web js-budget`: "Every page is within its budget (70 pages)"; `/projects/schedule` 229.4 kB of 241.
 - Not run: the journeys (no sign-in on a seat), and the `EXPLAIN` spike again (the queries' plans are unchanged; `app.schedule_busy()` changed only in a selected column).
 
+### 28-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54332, app 3032): fixes 2
+Opus 5.5 at high effort. The short second fix round, items 1 and 2 of the lead's triage of the blocked prep, from `cf08a91c`. `main` was not taken in again, and the migrations stay at 0269 to 0271. The slot database was a new container: migrated and seeded first. `.env` took F1's four keys, empty as in `.env.example`.
+
+**Fixes:**
+1. **The clash names the other visit's project wherever the check runs.**
+   - `ScheduleConflictDto` gains `projectNo`. The pure `findScheduleConflicts()` leaves it null, since it knows no projects.
+   - `nameConflictProjects()` (in `schedule-shared.ts`) fills it with one read of `schedule_slots` joined to `projects` under the caller's own policies. A visit of the request's companies the scheduler reads names its project; another company's visit stays null and is shown by its time alone, as M2 settled.
+   - `assessVisit()` calls it, so propose, confirm, move, the crew save and the check the queue's form asks all carry it. The board names every clash in one read.
+   - `ConflictList` now shows the server's `projectNo` and takes no project list from the board, so the queue tab, the board and the form show the same sentence. The `projectOf` props are gone from the screen, the form and the visit dialog.
+   - Tests: a domain case (the same company's visit named by its project, in propose and in the check the queue asks; another company's visit unnamed) and a component case of the queue's clash text, named and unnamed.
+2. **`/price-master` budget:** 249 kB, with the reason "Raised by 1 kB on 28-11-2026 for the shell's Visit schedule entry (J5) beside FN1's: measured 248.4 kB." `js-budget.json` is a checks file.
+
+**Found by running the journey on this VM (sign-in works here now), and fixed:**
+- **axe `label-content-name-mismatch` on the visit buttons** (the grid's, the crew chip's and the phone list's): their `aria-label` reordered the visible words. The buttons now take their name from what they show, with spaces between the parts: time, project number, village, status, and "with a crew" on a member's row. The crew chip also shows its status. The two label keys left `en.json`, and the journey's patterns follow the shown order.
+- **The time-away row in the journey:** with three journey projects on one database, the Field Engineer has one row per project. The journey now takes the row of its own project's day.
+
+**Journeys** (run after the security suite, `--ignore-snapshots`, `--retries=0`, after `pnpm build` and `pnpm --filter web e2e:seed`, `E2E_BASE_URL=http://localhost:3032`): `schedule.spec.ts` on desktop-light, desktop-dark and phone: **24 passed** (with the sign-in setups), including both journeys in each project. No picture was written or committed; the prep makes the baselines.
+
+**Checks run (this seat, Postgres 54332):**
+- `pnpm test:security`: `@shakti/db` 71 files, 2,102 passed; `@shakti/domain` 121 files, 1,688 passed; `web` 43 files, 506 passed.
+- `pnpm typecheck`: 12 tasks successful. `pnpm lint` (whole repository): clean. `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: clean.
+- Unit tests: `@shakti/domain` 118 files, 3,040 passed; `web` 173 files, 1,317 passed (1 skipped); `@shakti/db` 12 files, 166 passed. After the label change: `web` schedule components and screens 271 passed, and the folder lint is clean.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: "Every page is within its budget (71 pages)"; `/price-master` 248.4 kB of 249, `/projects/schedule` 229.9 kB of 241.
+
 ## Review
 
 ### 28-11-2026, slice reviewer (cloud VM, worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54331): reviewed `f569a63c`

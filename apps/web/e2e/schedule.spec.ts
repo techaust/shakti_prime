@@ -129,7 +129,12 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await away.getByRole('button', { name: 'Record time away' }).click();
     await expect(page.getByText('Time away recorded.')).toBeVisible();
     const list = page.getByRole('table', { name: /Time away from now on/ });
-    await expect(list.getByRole('row').filter({ hasText: ENGINEER })).toContainText('Training');
+    // The engineer's row of this journey project's own day: the other projects record theirs too.
+    const recorded = list
+      .getByRole('row')
+      .filter({ hasText: ENGINEER })
+      .filter({ hasText: SCHEDULE_JOURNEY.awayDay[project] });
+    await expect(recorded).toContainText('Training');
   });
 });
 
