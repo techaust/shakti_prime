@@ -48,6 +48,8 @@ export const PERMISSION_KEYS = [
   // TC2 (FN1 adds the same key; the lead merges the two): proformas, milestones, payments and the
   // Tally mirror of a company, never a cost (docs/03-roadmap-appendix/phase5.md §4).
   'finance.read',
+  // F1 (docs/03-roadmap-appendix/phase4.md §4): signing a person's phone out of the field app.
+  'field.device.revoke',
   'finance.proforma.write',
   'finance.payment.write',
   'finance.recon.write',
@@ -164,6 +166,11 @@ export const PERMISSION_KEYS = [
   // connector's principal, which reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through narrow definers, for the companies mapped to it, and reads no table.
   'tally.connector.sync',
+  // J1: drafting a project from a confirmed order of an install segment
+  // (docs/03-roadmap-appendix/phase4.md §6.1): held only by the platform's worker principal, which
+  // reads the order's facts and makes the project with its copied checklist through two narrow
+  // definers, nothing more.
+  'projects.draft',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -252,6 +259,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'messaging.media.expire',
   // TC2 Tally connector.
   'tally.connector.sync',
+  // J1 projects.
+  'projects.draft',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -367,6 +376,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'documents.sensitive.read': ['entity', 'all'],
   // TC2 (and FN1).
   'finance.read': ['own', 'team', 'entity', 'all'],
+  // F1 (phase4 §4).
+  'field.device.revoke': ['entity', 'all'],
   'finance.proforma.write': ['entity', 'all'],
   'finance.payment.write': ['entity', 'all'],
   'finance.recon.write': ['entity', 'all'],
@@ -427,6 +438,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   // TC2: held for every company, as the workers' are; a connector's principal names only the
   // companies mapped to it, and its definers check the mapping.
   'tally.connector.sync': ['all'],
+  // J1 projects.
+  'projects.draft': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

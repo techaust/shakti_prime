@@ -68,6 +68,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'serial',
   // TC2 Tally ingest
   'tally_voucher',
+  // J1 projects
+  'project_standard',
   // J2 customer loans
   'customer_loan',
 ]);
