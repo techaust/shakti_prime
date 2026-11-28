@@ -123,7 +123,9 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     // To the supplier with their reference.
     await (await hydrated(page.getByRole('button', { name: 'Send to the supplier' }))).click();
     const rma = page.getByRole('dialog', { name: 'Send the faulty item to the supplier' });
-    await rma.getByLabel('Supplier').selectOption({ label: 'Journey pump supplier' });
+    await rma
+      .getByLabel('Supplier', { exact: true })
+      .selectOption({ label: 'Journey pump supplier' });
     // Pictured before the reference, which names the run.
     await snap(page, 'warranty-rma-dialog', { element: rma });
     await rma.getByLabel('Supplier’s return reference').fill(`RMA-${run}`);
