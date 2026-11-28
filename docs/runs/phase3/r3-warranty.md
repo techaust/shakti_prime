@@ -402,3 +402,47 @@ The block above was cleared by the lead's `c8d44edd` ("style(domain): Prettier o
 
   Raising `/price-master` to 248 and `/admin/integrations` to 242 would need the owner's `checks-ok`. R3's own new entries (`/inventory/warranty`, `/inventory/warranty/[id]`) already put `js-budget.json` in its pull request, so that label was due anyway.
 - **Not run:** the e2e step, the journeys and the Linux baselines (the lead's).
+
+### Integration prep after J1, 28-11-2026, cloud seat (worktree `r3-warranty`, Postgres 54331; integrate.sh on 54340): blocked at the journeys
+Took `main` `eb0f3017` (F1 #306, J1 #307) into the branch from `456f6628` (saved in `../r3-warranty-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `47133f77`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; the lockfile is `main`'s, unchanged by the install.
+- **Migrations:** `renumber-migrations.mjs origin/main 456f6628` moved `0247_r3_warranty_claims` to `0260`, `0248_r3_warranty_claims_rls` to `0261`, `0249_r3_installed_base_rls` to `0262` and `0250_r3_warranty_ledger` to `0263`. The journal times run on from `main`'s 0259, and the snapshot chain from `main`'s 0259 (0263 written by drizzle-kit, 115 tables). `pnpm db:generate` printed "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were run again. `docs/05-database.md` cites 0260 to 0263 in R3's rows, and its `app.next_document_no()` row now names 0261.
+- **How the conflicts were settled:**
+  - Joined, keeping both sides (`merge-union.py`, each hunk read): the testing lists, the matrix fixture (R3's offset `0x83` is still used nowhere else), `enum-sync`, `grants`, reader parity, agent refusals, the machine registry, the workshop defaults and their test, the document types, the schema index, the e2e seed, the audit event map and field kinds, `contract-values` and its test, Account 360's page and screen (`canRaiseClaim` and J1's `projects` together), and `docs/05-database.md`.
+  - By hand: `document_sequences_doc_type_check` in the schema holds `project` and `warranty_claim`; the event catalogue's warranty `closed` entry had lost its closing brace (as at the last merge); Account 360's page had two `screenAccess()` lines, one kept.
+  - `en.json` and the copy-lint config: their helpers, no key changed by both sides. Every key of `main`'s `en.json` is kept; the only values that differ from `main` are R3's own seven import wizard lines.
+  - The data documents, the state machines' readme and the migration journal and snapshots: `main`'s, then regenerated.
+- **What the merge broke, and the fixes (edited after the renumbering):**
+  - `document_sequences_doc_type_check` (0260) held `main`'s 0007 values plus `warranty_claim`, which would have dropped J1's `project` (0253) and stopped project numbering. It now holds `quote`, `sales_order`, `proforma`, `challan`, `purchase_order`, `project`, `warranty_claim`.
+  - `app.next_document_no()` (0261) was 0201's plus `warranty_claim`, which would have dropped J1's 0254 lines. It is now 0254's, line for line, plus `when 'warranty_claim' then 'inventory.warranty.write:own'` (checked with `diff`: one added line).
+- **Redefinitions checked against `main`'s latest:**
+  - `app.next_document_no()`: `main`'s latest is J1's 0254; fixed as above.
+  - `document_sequences_doc_type_check`: `main`'s latest is J1's 0253; fixed as above.
+  - `import_jobs_kind_check`, `import_mapping_templates_kind_check`, `import_rows_created_type_check` (0260): each holds `main`'s latest (U1's 0236) plus `installed_base` or `serial`; F1 and J1 redefine none of them.
+  - The notification checks (J2's `loan_rejected`, J1's `project_order_cancelled`): R3's migrations do not touch them (no `notifications` statement in 0260 to 0263), so `main`'s latest stands.
+  - `app.platform_only_permissions()`: R3 does not redefine it and adds no platform-only key, so J1's `projects.draft` stands.
+  - X4's reason registry: no migration after 0240 on `main` touches `app.stock_reason_grants` or `app.stock_reason_moves`. R3's 0263 rows (`warranty_replacement` and `return_customer` under `inventory.warranty.write:entity`, `return_supplier` under `procurement.po.write:entity`, none reversible, `opened_by` `r3-warranty`; the moves `in_stock` to `with_customer` out, `with_customer` to `faulty` in, `faulty` to `with_supplier` out, none `creates`) pass 0240's checks, and none of the three reasons is seeded by 0240.
+  - Foreign keys: R3's are on its own tables (0260). `warranty_claims.account_id` has no update action, as J1's `projects` and J2's `customer_loans` on `main`.
+- **Keys used twice:** none in `en.json`, the copy-lint config, `js-budget.json`, the audit field kinds (362), the testing lists, the fixture offsets or the e2e users; R3's audit field is `claimRejectedReason` ("Why it was rejected") and J2's `rejectedReason` keeps its own label. The audit event map holds `catalogue.pump_curve.set` twice, as `main` does, in two different maps.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`: contracts 344 (25 files); db 163 (12 files); domain 2850 (114 files); web 1282 passed, 1 skipped (170 files); ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23; tally-connector 68 passed, 1 skipped; field 31.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`. The security suite gave `Tasks: 4 successful, 4 total`: db 2048 passed (69 files), domain 1621 passed (118 files), web 500 passed (42 files). `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. audit rc=0 (3 moderate, already reviewed and ignored), build rc=0, jsbudget "Every page is within its budget (71 pages)" (`/price-master` 247.3 of 248 kB, `/admin/integrations` 241.9 of 242, `/catalogue` 245.8 of 246, `/inventory/warranty` 238.4 of 250, `/inventory/warranty/[id]` 206.7 of 216: `main` raised the first three, so the last prep's two pages over budget are settled), gitleaks rc=0 (30 commits scanned, no leaks found). `.env` was back in place after the build.
+- **Journeys, desktop-light** (`fresh-db.sh shakti-pg-r3-warranty 54331`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed`): **2 failed, 247 passed (9.7m)**. Neither failure comes from this merge, so both are left for the slice, and dark, phone and the verification runs were not started:
+  1. `labels.spec.ts:43` "prints the bin labels of a hub":
+     ```
+     Locator: getByRole('dialog', { name: 'Bin labels for Journey godown' })
+     Expected substring: "4 labels, one for each bin of this hub."
+     Received string:    "Bin labels for Journey godown5 labels, one for each bin of this hub. ..."
+     ```
+     R3's seed (`e2e/setup/warranty.ts`) adds its quarantine bin `JQ-01` to the stock journeys' Journey godown, which Q1's journey counts. Q1 came in with the earlier merge `ec487b48`, and the journeys had not run since. The same bin shows on Hubs and bins (`inventory.spec.ts/stock-hubs.png`). The fix is the slice's: seed the quarantine bin in a hub only R3's journeys read (slice-integration §10), or count it in Q1's journey, which the lead decides.
+  2. `warranty.spec.ts:46` "takes a claim from Account 360 through the replacement, the supplier return and the credit, ..." (both tries):
+     ```
+     Error: locator.selectOption: Error: strict mode violation: getByRole('dialog', { name: 'Send the faulty item to the supplier' }).getByLabel('Supplier') resolved to 2 elements:
+         1) <select name="vendorId" id="claim-vendor" ...> aka getByLabel('Supplier', { exact: true })
+         2) <input ... id="claim-rma-ref" name="supplierRmaRef" ...> aka getByRole('textbox', { name: 'Supplier\'s return reference' })
+     ```
+     The spec's line 126 (`rma.getByLabel('Supplier')`) also matches the field "Supplier's return reference"; neither the spec nor that label changed in the merge. The fix is `getByLabel('Supplier', { exact: true })`.
+- **What the update run wrote** (not committed; kept aside in the seat's scratchpad): 20 changed desktop-light pictures and 5 new ones of R3's. Looked at: the catalogue items (`catalogue-items.png`) gain R3's three seeded pumps `JRN-WTY-DD/DL/PH` (the same pattern Q1's `JRN-LBL` pumps follow on `main`); Hubs and bins gains `JQ-01`; R3's own (`warranty-list`, `warranty-claim-closed-gm`, `warranty-identify-dialog`) show only fixed dates (20-10-2026, 31-12-2099, 31-01-2025). The catalogue picture's Last changed column shows today's date (28-11-2026) in `main`'s baseline too: a value that changes from run to run, `main`'s and not R3's, reported for the lead.
+- **Not done:** desktop-dark and phone, the verification runs and the baselines' commit. Once the two fixes are in, the journeys and baselines run again for each project on a fresh database.
