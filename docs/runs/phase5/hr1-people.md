@@ -450,3 +450,8 @@ Not checked:
   - The catalogue's "Last changed" date, above.
   - `apps/web/js-budget.json` changes the checks, so the pull request waits for the owner's `checks-ok`.
   - TC2 and the other slices waiting with migrations renumber after 0271 if HR1 merges first.
+
+### 28-11-2026, the lead (cloud VM, worktree `hr1-people`, Postgres 54332): #310's first CI run
+- `d5f46776`: `/catalogue`'s budget is 248 kB (one more than FN1's, the pattern of each menu entry), not the measure plus 5 % (260).
+- The phone run failed on `catalogue-items` and `catalogue-read-only` (330 pixels each): the items and kits grids printed the seeded journey items' Last changed date as text, and India's day turned at 18:30 UTC. `348f2481` renders it as a `<time>` element, which the pictures mask. The catalogue's component tests passed (2), typecheck and ESLint clean. Build again, then `catalogue.spec.ts` per project on fresh databases, update then verify: 28 passed each in desktop-light, desktop-dark and phone; `catalogue-items`, `catalogue-read-only` and `catalogue-item-stock` remade in each (the last shows the masked date of the grid behind the item's panel).
+- Desktop-dark's run had one flaky journey, `click-to-dial.spec.ts:92` (the workspace's search found no lead on the first try, passed on retry): not HR1's; recorded as a follow-up.
