@@ -40,6 +40,10 @@ export class OutboxModel extends Model {
   get seq(): number {
     return Number(this._getRaw('seq'));
   }
+  /** Who made it: the email signed in at the time. */
+  get owner(): string {
+    return String(this._getRaw('owner'));
+  }
   get recordId(): string {
     return String(this._getRaw('record_id'));
   }
@@ -72,6 +76,13 @@ export class OutboxModel extends Model {
     return typeof value === 'string' && value !== ''
       ? (JSON.parse(value) as Record<string, unknown> | null)
       : null;
+  }
+  /** The fields of an edit the server kept as it has them, shown first on the Conflicts screen. */
+  get kept(): string[] {
+    const value = this._getRaw('kept');
+    if (typeof value !== 'string' || value === '') return [];
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((f): f is string => typeof f === 'string') : [];
   }
   get attempts(): number {
     return Number(this._getRaw('attempts'));

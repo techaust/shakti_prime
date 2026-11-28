@@ -17,7 +17,14 @@ import { apiBaseUrl, appVersion } from '../config';
  * reason (`invalid_credentials`, `device_revoked`, `app_update_required` and the rest), the error
  * code when it gave none, or `offline` when the phone could not reach the server at all.
  */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; reason: string; status?: number };
+export type ApiResult<T> =
+  { ok: true; data: T } | { ok: false; reason: string; status?: number; retryAfterMs?: number };
+
+/** The server's `Retry-After` in milliseconds, when it gave one in seconds (F2's sync back-off). */
+function retryAfter(headers: Headers): { retryAfterMs?: number } {
+  const seconds = Number(headers.get('retry-after') ?? '');
+  return Number.isFinite(seconds) && seconds > 0 ? { retryAfterMs: seconds * 1000 } : {};
+}
 
 interface Parser<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -61,12 +68,20 @@ async function call<T>(
     return parsed.success ? { ok: true, data: parsed.data } : { ok: false, reason: 'unexpected' };
   }
   const envelope = ErrorEnvelope.safeParse(json);
-  if (!envelope.success) return { ok: false, reason: 'unexpected', status: response.status };
+  if (!envelope.success) {
+    return {
+      ok: false,
+      reason: 'unexpected',
+      status: response.status,
+      ...retryAfter(response.headers),
+    };
+  }
   const reason = envelope.data.error.details?.reason;
   return {
     ok: false,
     reason: typeof reason === 'string' ? reason : envelope.data.error.code,
     status: response.status,
+    ...retryAfter(response.headers),
   };
 }
 

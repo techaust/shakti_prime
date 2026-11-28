@@ -15,7 +15,7 @@ import type { SyncTransport } from '../sync/engine';
  * `SyncPushResponse`), and the rules it plays are the server's (docs/03-roadmap-appendix/phase4.md
  * §7.4): pages and a cursor, `cursor_expired` when a record left the person's work, each
  * command acting once per key, `state_changed` for a step already done, `record_removed` for a
- * record gone, and a site's edit merged field by field. The server's own behaviour is proved on
+ * record gone, and a site's edit merged field by field, only the fields it names in `editedAt`. The server's own behaviour is proved on
  * Postgres in `apps/web/tests/sync.test.ts`; this plays it for the phone.
  */
 
@@ -170,14 +170,17 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       const kept: string[] = [];
       const next = { ...stored.record };
       const fieldStamps = stamps.get(command.id) ?? new Map<string, Stamp>();
-      for (const field of ['village', 'pin', 'district', 'tehsil']) {
-        if (!(field in command.input)) continue;
+      // Only the fields the phone names as changed, each by its own time (never after the office's).
+      const editedAt = (command.input.editedAt ?? {}) as Record<string, string>;
+      for (const field of ['type', 'village', 'pin', 'district', 'tehsil']) {
+        const at = editedAt[field];
+        if (!(field in command.input) || at === undefined) continue;
         const stamp = fieldStamps.get(field);
         const value = command.input[field];
         if (
           stamp !== undefined &&
           stamp.by !== by &&
-          stamp.at > Date.parse(command.clientTime) &&
+          stamp.at > Math.min(Date.parse(at), clock) &&
           value !== stored.record[field]
         ) {
           kept.push(field);
@@ -191,7 +194,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
       return kept.length === 0
         ? { ...base, status: 'applied', output: { siteId: command.id } }
-        : { ...base, status: 'conflict', reason: 'field_newer_on_server', server: next };
+        : {
+            ...base,
+            status: 'conflict',
+            reason: 'field_newer_on_server',
+            server: next,
+            fields: kept.sort(),
+          };
     }
     return {
       ...base,

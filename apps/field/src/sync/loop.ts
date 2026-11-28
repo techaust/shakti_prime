@@ -5,6 +5,11 @@ import type { SyncOutcome } from './engine';
  * to the screen, every 5 minutes while it is open, and every 30 seconds while the last try found
  * no network, so work done offline goes out soon after the phone has a signal again. (The app
  * carries no network listener; the short retry is how it notices a network coming back.)
+ *
+ * Only a refusal that ends the session (the update gate, a sign-out) stops the loop. Any other
+ * (the office's server or a service it needs down, too many tries, an answer the app cannot read)
+ * is tried again after a back-off: 30 seconds, doubling to 5 minutes, or the server's
+ * `Retry-After` when it asks for longer.
  */
 export const SYNC_EVERY_MS = 5 * 60 * 1000;
 export const OFFLINE_RETRY_MS = 30 * 1000;
@@ -16,6 +21,8 @@ export interface LoopDeps {
   clearTimer?: (timer: unknown) => void;
   /** Each sync's outcome, for the session's update gate and sign-out. */
   onOutcome?: (outcome: SyncOutcome) => void;
+  /** Whether a refusal ends the session (`endsSession` of `auth/session.ts`): the loop stops. */
+  endsSession(reason: string): boolean;
 }
 
 export function startSyncLoop(
@@ -34,6 +41,8 @@ export function startSyncLoop(
     });
   let timer: unknown;
   let stopped = false;
+  /** Refusals in a row that did not end the session: each doubles the wait, to 5 minutes. */
+  let refusals = 0;
 
   const schedule = (ms: number) => {
     if (stopped) return;
@@ -53,11 +62,18 @@ export function startSyncLoop(
     // A sync already running reschedules nothing: it will.
     if (outcome.kind === 'busy') return;
     if (outcome.kind === 'refused') {
-      // The person signs in again or updates the app first; nothing more is tried until then.
-      if (timer !== undefined) clearTimer(timer);
-      timer = undefined;
+      if (deps.endsSession(outcome.reason)) {
+        // The person signs in again or updates the app first; nothing more is tried until then.
+        if (timer !== undefined) clearTimer(timer);
+        timer = undefined;
+        return;
+      }
+      const backOff = Math.min(OFFLINE_RETRY_MS * 2 ** refusals, SYNC_EVERY_MS);
+      refusals += 1;
+      schedule(Math.max(backOff, outcome.retryAfterMs ?? 0));
       return;
     }
+    refusals = 0;
     schedule(outcome.kind === 'offline' ? OFFLINE_RETRY_MS : SYNC_EVERY_MS);
   }
 

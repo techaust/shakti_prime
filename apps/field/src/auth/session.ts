@@ -46,6 +46,11 @@ const SIGNED_OUT = new Set([
   'unauthorized',
 ]);
 
+/** Whether a refusal is the session's to act on (the update gate, or signing the phone out). */
+export function endsSession(reason: string): boolean {
+  return reason === 'app_update_required' || SIGNED_OUT.has(reason);
+}
+
 export type SignInOutcome = { ok: true } | { ok: false; error: MessageKey; needsCode: boolean };
 
 export interface Biometrics {

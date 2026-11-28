@@ -52,6 +52,8 @@ const SITE_TYPES: Readonly<Record<string, MessageKey>> = {
 
 const NOT_FILLED: Shown = { key: 'conflicts.notFilled' };
 const GONE: Shown = { key: 'conflicts.gone' };
+/** The office's value of a field the phone does not keep (the address line). */
+const NOT_ON_PHONE: Shown = { key: 'conflicts.notOnPhone' };
 
 function shownText(value: unknown): Shown {
   if (typeof value === 'number') return { text: String(value) };
@@ -65,6 +67,7 @@ function point(lat: unknown, lng: unknown): Shown {
 }
 
 function siteField(field: string, values: Record<string, unknown>, fromInput: boolean): Shown {
+  if (field === 'address' && !fromInput) return NOT_ON_PHONE;
   if (field === 'location') {
     if (!fromInput) return point(values.lat, values.lng);
     const loc = values.location as { lat?: unknown; lng?: unknown } | null | undefined;
@@ -77,12 +80,33 @@ function siteField(field: string, values: Record<string, unknown>, fromInput: bo
   return shownText(values[field]);
 }
 
+/**
+ * The fields of a site edit to show: those the office kept as it has them first (`kept`, the
+ * address included), then the others the person changed (`editedAt`, or every field the edit sets
+ * when it names none).
+ */
+function siteFieldsShown(
+  input: Record<string, unknown>,
+  kept: readonly string[],
+): (typeof SITE_EDIT_FIELDS)[number][] {
+  const named = input.editedAt;
+  const edited = SITE_EDIT_FIELDS.filter((field) =>
+    typeof named === 'object' && named !== null
+      ? field in named && input[field] !== undefined
+      : input[field] !== undefined,
+  );
+  const first = SITE_EDIT_FIELDS.filter((field) => kept.includes(field));
+  return [...first, ...edited.filter((field) => !first.includes(field))];
+}
+
 export function describeConflict(item: {
   name: string;
   status: 'pending' | 'conflict' | 'rejected';
   reason: string | null;
   input: Record<string, unknown>;
   server: Record<string, unknown> | null;
+  /** The fields the office kept as it has them (`field_newer_on_server`). */
+  kept?: readonly string[];
 }): ConflictView {
   const title = COMMAND_TITLES[item.name] ?? 'conflicts.commands.other';
   const why =
@@ -100,8 +124,7 @@ export function describeConflict(item: {
     });
   }
   if (item.status === 'conflict' && item.name === 'crm.site.upsert') {
-    for (const field of SITE_EDIT_FIELDS) {
-      if (item.input[field] === undefined || field === 'address') continue;
+    for (const field of siteFieldsShown(item.input, item.kept ?? [])) {
       rows.push({
         label: `conflicts.fields.${field}`,
         mine: siteField(field, item.input, true),

@@ -66,6 +66,7 @@ const completeStep = (engine: SyncEngine, j: Job, index: number) =>
     input: { entityId: ENTITY, projectId: j.projectId, milestoneKey: `step_${String(index + 1)}` },
   });
 
+/** A site edit as a screen makes it: the phone's copy of the type, and the fields changed. */
 const editSite = (engine: SyncEngine, j: Job, fields: Record<string, unknown>) =>
   engine.enqueue({
     recordId: j.siteId,
@@ -78,6 +79,7 @@ const editSite = (engine: SyncEngine, j: Job, fields: Record<string, unknown>) =
       type: 'borewell',
       ...fields,
     },
+    edited: Object.keys(fields),
   });
 
 describe('pulling the working set', () => {
@@ -127,29 +129,60 @@ describe('pulling the working set', () => {
     expect(await ids(engine, SYNC_TABLES.customerSites)).toEqual([kept.siteId]);
   });
 
-  it("empties another person's store before the first sync on a shared phone", async () => {
+  it("empties another person's records on a shared phone, and keeps their commands for them", async () => {
     const office = fakeOffice();
-    job(office);
+    const first = job(office);
     const database = memoryDatabase(`shared-${String(n)}`);
-    const first = createSyncEngine(database, office.transport(), {
-      now: office.now,
-      owner: 'first@shaktisupreme.in',
-    });
-    await first.syncOnce();
-    await first.enqueue({
-      recordId: officeId(),
-      collection: 'projects',
-      name: 'projects.milestone.complete',
-      input: {},
-    });
-    const empty = fakeOffice();
-    const second = createSyncEngine(database, empty.transport(), {
-      now: empty.now,
+    const FIRST = PERSON;
+    const SECOND = '01a21d7b-ba63-77bb-afdc-c19e89ace56c';
+    const asFirst = () =>
+      createSyncEngine(database, office.transport(FIRST), {
+        now: office.now,
+        owner: 'first@shaktisupreme.in',
+      });
+    const firstPhone = asFirst();
+    await firstPhone.syncOnce();
+    // Steps done offline; then the engineer signs out at the depot and a colleague signs in.
+    office.setOnline(false);
+    await completeStep(firstPhone, first, 0);
+    await completeStep(firstPhone, first, 1);
+    office.setOnline(true);
+
+    const other = fakeOffice();
+    const theirs = job(other);
+    const second = createSyncEngine(database, other.transport(SECOND), {
+      now: other.now,
       owner: 'second@shaktisupreme.in',
     });
-    await second.syncOnce();
-    expect(await ids(second, SYNC_TABLES.projects)).toEqual([]);
-    expect(await ids(second, SYNC_TABLES.outbox)).toEqual([]);
+    expect(await second.syncOnce()).toMatchObject({ kind: 'done', sent: 0 });
+    // The colleague reads only their own work, and the first person's steps are neither sent
+    // under the colleague's sign-in nor shown to them, only counted as kept.
+    expect(await ids(second, SYNC_TABLES.projects)).toEqual([theirs.projectId]);
+    expect(other.pushes).toEqual([]);
+    expect(await second.toCheck()).toEqual([]);
+    expect(second.getStatus()).toMatchObject({ waiting: 0, toCheck: 0, othersWaiting: 2 });
+
+    // Back on the phone, the first person's steps go out under their own sign-in.
+    const again = asFirst();
+    expect(await again.syncOnce()).toMatchObject({ kind: 'done', sent: 2 });
+    expect(office.effects.map((e) => e.recordId)).toEqual(first.steps.slice(0, 2));
+    expect(again.getStatus()).toMatchObject({ waiting: 0, othersWaiting: 0 });
+    expect(await ids(again, SYNC_TABLES.projects)).toEqual([first.projectId]);
+  });
+
+  it("dates a command on the office's clock, whatever the phone's own says", async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    // The phone's clock runs three days ahead of the office's.
+    const engine = createSyncEngine(memoryDatabase(`ahead-${String(n)}`), office.transport(), {
+      now: () => office.now() + 3 * DAY,
+    });
+    await engine.syncOnce();
+    office.setOnline(false);
+    await editSite(engine, j, { village: 'phone village' });
+    const [row] = await engine.database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
+    expect(row?.clientTime).toBe(new Date(office.now()).toISOString());
+    expect(row?.input.editedAt).toEqual({ village: row?.clientTime });
   });
 });
 
@@ -294,6 +327,84 @@ describe('pushing the outbox', () => {
     expect(waiting?.attempts).toBe(1);
   });
 
+  it('changes only the fields the person changed: the type the office changed since stays', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    office.advance(60 * 60 * 1000);
+    office.editSite(j.siteId, { type: 'rooftop' });
+    office.advance(60 * 60 * 1000);
+    await editSite(engine, j, { village: 'phone village' });
+    office.setOnline(true);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 1, toCheck: 0 });
+    expect(office.records.get(j.siteId)?.record).toMatchObject({
+      type: 'rooftop',
+      village: 'phone village',
+    });
+  });
+
+  it('stops a round at a refusal for now, and sends that command first next time', async () => {
+    const office = fakeOffice();
+    const jobs = Array.from({ length: 6 }, () => job(office, 25));
+    const engine = phone(office);
+    await engine.syncOnce();
+    const made: string[] = [];
+    for (let step = 0; step < 25; step += 1) {
+      for (const j of jobs) made.push(await completeStep(engine, j, step));
+    }
+    const transport = office.transport();
+    const sent: string[][] = [];
+    let busyOnce = true;
+    const watched = createSyncEngine(
+      engine.database,
+      {
+        pull: (since, limit) => transport.pull(since, limit),
+        async push(key, commands) {
+          sent.push(commands.map((c) => c.idempotencyKey));
+          const [head, ...rest] = commands;
+          if (!busyOnce || head === undefined) return transport.push(key, commands);
+          busyOnce = false;
+          // The office answers the first command "not now" and holds the rest of its project.
+          const answer = await transport.push(
+            key,
+            rest.filter((c) => c.input.projectId !== head.input.projectId),
+          );
+          if (!answer.ok) return answer;
+          const results = commands.map(
+            (c) =>
+              answer.data.results.find((r) => r.idempotencyKey === c.idempotencyKey) ??
+              (c === head
+                ? {
+                    idempotencyKey: c.idempotencyKey,
+                    id: c.id,
+                    status: 'rejected' as const,
+                    error: { code: 'conflict' as const, reason: 'concurrent_change' },
+                  }
+                : {
+                    idempotencyKey: c.idempotencyKey,
+                    id: c.id,
+                    status: 'held' as const,
+                    blockedBy: head.idempotencyKey,
+                  }),
+          );
+          return { ok: true, data: { ...answer.data, results } };
+        },
+      },
+      { now: office.now },
+    );
+    expect(await watched.syncOnce()).toMatchObject({ kind: 'done' });
+    // One batch only: nothing made after the refused command went in a later batch.
+    expect(sent).toHaveLength(1);
+    expect(watched.getStatus()).toMatchObject({ toCheck: 0 });
+    expect(watched.getStatus().waiting).toBe(made.length - office.effects.length);
+    expect(await watched.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(sent[1]?.[0]).toBe(sent[0]?.[0]);
+    expect(office.effects).toHaveLength(150);
+    expect(watched.getStatus().waiting).toBe(0);
+  });
+
   it("merges two phones' edits of one site field by field, and sends the person's choice again", async () => {
     const office = fakeOffice();
     const j = job(office);
@@ -314,6 +425,7 @@ describe('pushing the outbox', () => {
     const [conflict] = await south.toCheck();
     expect(conflict).toMatchObject({ status: 'conflict', reason: 'field_newer_on_server' });
     expect(conflict?.server).toMatchObject({ village: 'Kishangarh West', pin: '305802' });
+    expect(conflict?.kept).toEqual(['village']);
 
     // South keeps theirs: sent again as a change made now, it is the later one.
     office.advance(60 * 1000);

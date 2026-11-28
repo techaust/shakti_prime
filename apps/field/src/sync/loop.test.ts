@@ -1,3 +1,4 @@
+import { endsSession } from '../auth/session';
 import type { SyncOutcome } from './engine';
 import { OFFLINE_RETRY_MS, startSyncLoop, SYNC_EVERY_MS } from './loop';
 
@@ -20,6 +21,7 @@ function loop(outcomes: SyncOutcome[]) {
       onOutcome: (outcome) => {
         outcomesSeen.push(outcome);
       },
+      endsSession,
     },
   );
   return { syncOnce, outcomesSeen, stop, foreground: () => foreground?.() };
@@ -70,6 +72,41 @@ describe('the sync loop', () => {
       reason: 'app_update_required',
     });
     await jest.advanceTimersByTimeAsync(SYNC_EVERY_MS * 2);
+    expect(l.syncOnce).toHaveBeenCalledTimes(2);
+    l.stop();
+  });
+
+  it('tries again after a back-off when the office cannot answer, and keeps syncing after', async () => {
+    const l = loop([
+      { kind: 'refused', reason: 'internal' },
+      { kind: 'refused', reason: 'unexpected' },
+      { kind: 'refused', reason: 'integration_unavailable' },
+      done,
+      done,
+    ]);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(l.syncOnce).toHaveBeenCalledTimes(1);
+    // 30 seconds, then 60, then 120: each refusal in a row doubles the wait.
+    await jest.advanceTimersByTimeAsync(OFFLINE_RETRY_MS);
+    expect(l.syncOnce).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(2 * OFFLINE_RETRY_MS - 1);
+    expect(l.syncOnce).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(l.syncOnce).toHaveBeenCalledTimes(3);
+    await jest.advanceTimersByTimeAsync(4 * OFFLINE_RETRY_MS);
+    expect(l.syncOnce).toHaveBeenCalledTimes(4);
+    // Once the office answers, the loop is back to every 5 minutes.
+    await jest.advanceTimersByTimeAsync(SYNC_EVERY_MS);
+    expect(l.syncOnce).toHaveBeenCalledTimes(5);
+    l.stop();
+  });
+
+  it("waits as long as the office's Retry-After asks when that is longer", async () => {
+    const l = loop([{ kind: 'refused', reason: 'rate_limited', retryAfterMs: 90_000 }, done]);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(90_000 - 1);
+    expect(l.syncOnce).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
     expect(l.syncOnce).toHaveBeenCalledTimes(2);
     l.stop();
   });

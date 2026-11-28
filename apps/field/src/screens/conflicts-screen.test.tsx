@@ -46,6 +46,7 @@ async function phoneWithConflicts(): Promise<SyncEngine> {
     collection: 'customer_sites',
     name: 'crm.site.upsert',
     input: { entityId: ENTITY, accountId: officeId(), siteId, type: 'borewell', village: 'Mine' },
+    edited: ['village'],
   });
   office.advance(60_000);
   office.put('project_milestones', stepId, { ...milestoneRecord(projectId, 1), state: 'done' });

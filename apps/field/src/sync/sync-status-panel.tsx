@@ -39,6 +39,9 @@ function Panel({ engine }: { engine: SyncEngine }) {
         {status.waiting === 0 ? t('sync.allSent') : t('sync.waiting', { count: status.waiting })}
       </Body>
       {status.toCheck === 0 ? null : <Body>{t('sync.toCheck', { count: status.toCheck })}</Body>}
+      {status.othersWaiting === 0 ? null : (
+        <Body muted>{t('sync.othersWaiting', { count: status.othersWaiting })}</Body>
+      )}
       <Button
         variant="secondary"
         label={busy ? t('sync.sending') : t('sync.retry')}

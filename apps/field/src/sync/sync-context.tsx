@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { Api } from '../auth/api';
-import type { Session } from '../auth/session';
+import { endsSession, type Session } from '../auth/session';
 import { useSession } from '../auth/session-context';
 import type { SyncEngine, SyncStatus, SyncTransport } from './engine';
 import { startSyncLoop } from './loop';
@@ -27,8 +27,9 @@ export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>)
 
 /**
  * Holds the app's sync engine and runs its loop while the person works (on start, back on the
- * screen, every 5 minutes, sooner while offline). A refusal goes to the session: an app below the
- * minimum version shows the update gate, a phone signed out at the office signs out here.
+ * screen, every 5 minutes, sooner while offline, after a back-off when the office cannot answer).
+ * A refusal goes to the session: an app below the minimum version shows the update gate, a phone
+ * signed out at the office signs out here.
  */
 export function SyncProvider({ engine, children }: { engine: SyncEngine; children: ReactNode }) {
   const session = useSession();
@@ -46,6 +47,7 @@ export function SyncProvider({ engine, children }: { engine: SyncEngine; childre
         onOutcome(outcome) {
           if (outcome.kind === 'refused') void session.refused(outcome.reason);
         },
+        endsSession,
       }),
     [engine, session],
   );

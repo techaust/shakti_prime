@@ -78,6 +78,7 @@
     "allSent": "Every change you made has been sent.",
     "offline": "No signal. Your changes are kept on this phone and sent when you are back online.",
     "toCheck": "{count, plural, one {# change needs you to check it.} other {# changes need you to check them.}}",
+    "othersWaiting": "{count, plural, one {# change made by someone else on this phone is kept until they sign in here again.} other {# changes made by someone else on this phone are kept until they sign in here again.}}",
     "retry": "Send now",
     "sending": "Sending…"
   },
@@ -90,6 +91,7 @@
     "office": "At the office",
     "notFilled": "Not filled in",
     "gone": "No longer on your list",
+    "notOnPhone": "Changed by someone else. This phone does not show it.",
     "madeAt": "You made this change on {time}.",
     "keep": "Send mine again",
     "discard": "Keep the office's",

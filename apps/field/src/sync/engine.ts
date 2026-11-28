@@ -27,7 +27,13 @@ import { uuidv7 } from './uuid';
  *   happens twice. It leaves the outbox only once the server applied it (or had already).
  * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
  *   they choose on the Conflicts screen. A later command for the same record waits behind it.
+ *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
+ * - Each command is the person's who made it. On a shared phone another person's sign-in empties
+ *   the records pulled for the earlier one, never their commands: those wait, unsent, until they
+ *   sign in again.
+ * - A command is dated on the office's clock as the phone last measured it (each answer's
+ *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
 
 /** Each collection's table, and the columns the screens look its records up by. */
@@ -53,6 +59,16 @@ type KeptCollection = keyof typeof COLLECTION_TABLES;
 const isKept = (collection: string): collection is KeptCollection =>
   collection in COLLECTION_TABLES;
 
+/** Why a whole pull or push failed, as the loop reads it. */
+function failed(answer: { reason: string; retryAfterMs?: number }): SyncOutcome {
+  if (answer.reason === 'offline') return { kind: 'offline' };
+  return {
+    kind: 'refused',
+    reason: answer.reason,
+    ...(answer.retryAfterMs === undefined ? {} : { retryAfterMs: answer.retryAfterMs }),
+  };
+}
+
 /** The most commands in one push: the contract's batch. */
 export const PUSH_BATCH = 100;
 /** The changes asked for in one page of a pull. */
@@ -73,6 +89,8 @@ const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
 const LAST_SYNC_KEY = 'sync.lastSyncedAt';
 const OWNER_KEY = 'sync.owner';
+/** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
+const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
 export interface SyncTransport {
@@ -83,7 +101,7 @@ export interface SyncTransport {
 export type SyncOutcome =
   | { kind: 'done'; changes: number; sent: number; toCheck: number }
   | { kind: 'offline' }
-  | { kind: 'refused'; reason: string }
+  | { kind: 'refused'; reason: string; retryAfterMs?: number }
   | { kind: 'busy' };
 
 export interface SyncStatus {
@@ -95,6 +113,8 @@ export interface SyncStatus {
   waiting: number;
   /** Conflicts and refusals waiting for the person's choice. */
   toCheck: number;
+  /** Commands of someone else who used this phone, waiting for them to sign in again. */
+  othersWaiting: number;
 }
 
 export interface NewCommand {
@@ -103,12 +123,18 @@ export interface NewCommand {
   collection: KeptCollection;
   name: string;
   input: Record<string, unknown>;
+  /**
+   * An edit that merges field by field (`crm.site.upsert`): the fields the person changed. Only
+   * those are dated (`editedAt`), so the rest the input carries stay as the office holds them.
+   */
+  edited?: readonly string[];
 }
 
 export interface EngineOptions {
   /**
-   * Whose work the store holds (the signed-in person's email): a store of someone else's, from an
-   * earlier sign-in on a shared phone, is emptied before the first sync, so no one reads another's.
+   * Whose work the store holds (the signed-in person's email): the records pulled for someone else,
+   * from an earlier sign-in on a shared phone, are emptied before the first sync, so no one reads
+   * another's; their commands stay, unsent, until they sign in again.
    */
   owner?: string;
   /** The phone's clock, in milliseconds. */
@@ -126,6 +152,8 @@ export function createSyncEngine(
   const now = options.now ?? (() => Date.now());
   const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
   const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
+  const owner = options.owner ?? '';
+  const mine = Q.where('owner', owner);
   let running = false;
   let status: SyncStatus = {
     running: false,
@@ -133,15 +161,26 @@ export function createSyncEngine(
     offline: false,
     waiting: 0,
     toCheck: 0,
+    othersWaiting: 0,
   };
   const listeners = new Set<() => void>();
 
   async function refreshStatus(patch: Partial<SyncStatus> = {}): Promise<void> {
-    const waiting = await outbox.query(Q.where('status', 'pending')).fetchCount();
-    const toCheck = await outbox.query(Q.where('status', Q.notEq('pending'))).fetchCount();
+    const waiting = await outbox.query(mine, Q.where('status', 'pending')).fetchCount();
+    const toCheck = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetchCount();
+    const othersWaiting = await outbox.query(Q.where('owner', Q.notEq(owner))).fetchCount();
     const lastSyncedAt = (await database.localStorage.get<number>(LAST_SYNC_KEY)) ?? null;
-    status = { ...status, lastSyncedAt, ...patch, waiting, toCheck, running };
+    status = { ...status, lastSyncedAt, ...patch, waiting, toCheck, othersWaiting, running };
     for (const listener of listeners) listener();
+  }
+
+  /** The office's clock less the phone's, from an answer's `serverTime`. */
+  const offsetFrom = (serverTime: string): number => Date.parse(serverTime) - now();
+
+  /** The phone's clock read as the office's, by the offset the last answer showed. */
+  async function officeNow(): Promise<string> {
+    const offset = (await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0;
+    return new Date(now() + offset).toISOString();
   }
 
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
@@ -149,6 +188,7 @@ export function createSyncEngine(
     changes: readonly SyncChange[],
     seen: Map<string, Set<string>> | undefined,
     cursor: string | undefined,
+    serverTime: string,
   ): Promise<number> {
     let applied = 0;
     await database.write(async () => {
@@ -185,6 +225,7 @@ export function createSyncEngine(
       }
       await database.batch(...operations);
       if (cursor !== undefined) await database.localStorage.set(CURSOR_KEY, cursor);
+      await database.localStorage.set(CLOCK_OFFSET_KEY, offsetFrom(serverTime));
     });
     return applied;
   }
@@ -219,12 +260,15 @@ export function createSyncEngine(
           seen = newSeen();
           continue;
         }
-        return answer.reason === 'offline'
-          ? { kind: 'offline' }
-          : { kind: 'refused', reason: answer.reason };
+        return failed(answer);
       }
       const { data } = answer;
-      changes += await applyPage(data.changes, seen, full ? undefined : data.nextCursor);
+      changes += await applyPage(
+        data.changes,
+        seen,
+        full ? undefined : data.nextCursor,
+        data.serverTime,
+      );
       cursor = data.nextCursor;
       if (!data.hasMore) {
         if (full && seen !== undefined) {
@@ -237,11 +281,24 @@ export function createSyncEngine(
     return { kind: 'refused', reason: 'unexpected' };
   }
 
-  async function claim(owner: string): Promise<void> {
+  /**
+   * The store becomes the signed-in person's: the records pulled for someone else leave, with the
+   * cursor that brought them, and the next pull brings this person's. Every command stays.
+   */
+  async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
-      if (current !== undefined) await database.unsafeResetDatabase();
+      if (current !== undefined) {
+        const operations: Model[] = [];
+        for (const { table } of Object.values(COLLECTION_TABLES)) {
+          const rows = await database.get<Model>(table).query().fetch();
+          for (const row of rows) operations.push(row.prepareDestroyPermanently());
+        }
+        await database.batch(...operations);
+        await database.localStorage.remove(CURSOR_KEY);
+        await database.localStorage.remove(LAST_SYNC_KEY);
+      }
       await database.localStorage.set(OWNER_KEY, owner);
     });
   }
@@ -252,12 +309,18 @@ export function createSyncEngine(
 
   /** Records with a conflict or a refusal waiting for the person: their later commands wait. */
   async function heldRecords(): Promise<Set<string>> {
-    const rows = await outbox.query(Q.where('status', Q.notEq('pending'))).fetch();
+    const rows = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetch();
     return new Set(rows.map((r) => r.recordId));
   }
 
-  async function settle(rows: readonly OutboxModel[], results: readonly SyncCommandResult[]) {
+  /** Settles a batch by its answers; says whether one was a refusal for now. */
+  async function settle(
+    rows: readonly OutboxModel[],
+    results: readonly SyncCommandResult[],
+    serverTime: string,
+  ): Promise<boolean> {
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
+    let retryLater = false;
     await database.write(async () => {
       const operations: Model[] = [];
       for (const result of results) {
@@ -271,11 +334,13 @@ export function createSyncEngine(
               r._setRaw('status', 'conflict');
               r._setRaw('reason', result.reason);
               r._setRaw('server', JSON.stringify(result.server));
+              r._setRaw('kept', JSON.stringify(result.fields ?? []));
             }),
           );
         } else if (result.status === 'rejected') {
           const reason = result.error.reason ?? result.error.code;
           const later = RETRY_LATER.has(reason) || RETRY_LATER.has(result.error.code);
+          if (later) retryLater = true;
           operations.push(
             row.prepareUpdate((r) => {
               r._setRaw('attempts', r.attempts + 1);
@@ -289,7 +354,9 @@ export function createSyncEngine(
         // `held`: it stays waiting, behind the command it names.
       }
       await database.batch(...operations);
+      await database.localStorage.set(CLOCK_OFFSET_KEY, offsetFrom(serverTime));
     });
+    return retryLater;
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
@@ -298,7 +365,7 @@ export function createSyncEngine(
     for (let round = 0; round < 1_000; round += 1) {
       const held = await heldRecords();
       const pending = await outbox
-        .query(Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+        .query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
         .fetch();
       const batch = pending
         .filter((row) => !held.has(row.recordId) && !tried.has(row.id))
@@ -315,15 +382,13 @@ export function createSyncEngine(
           clientTime: row.clientTime,
         })),
       );
-      if (!answer.ok) {
-        return answer.reason === 'offline'
-          ? { kind: 'offline' }
-          : { kind: 'refused', reason: answer.reason };
-      }
-      await settle(batch, answer.data.results);
+      if (!answer.ok) return failed(answer);
+      const retryLater = await settle(batch, answer.data.results, answer.data.serverTime);
       sent += answer.data.results.filter(
         (r) => r.status === 'applied' || r.status === 'replayed',
       ).length;
+      // A command refused for now goes again first next time, ahead of everything made after it.
+      if (retryLater) return { sent };
     }
     return { sent };
   }
@@ -342,18 +407,27 @@ export function createSyncEngine(
     /** Records a command made offline; it is sent with the next sync, in this order. */
     async enqueue(command: NewCommand): Promise<string> {
       const id = uuidv7(now());
+      const clientTime = await officeNow();
+      const input =
+        command.edited === undefined
+          ? command.input
+          : {
+              ...command.input,
+              editedAt: Object.fromEntries(command.edited.map((field) => [field, clientTime])),
+            };
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
         await database.localStorage.set(SEQ_KEY, seq);
         await outbox.create((row) => {
           row._raw.id = id;
           row._setRaw('seq', seq);
+          row._setRaw('owner', owner);
           row._setRaw('record_id', command.recordId);
           row._setRaw('collection', command.collection);
           row._setRaw('name', command.name);
-          row._setRaw('input', JSON.stringify(command.input));
+          row._setRaw('input', JSON.stringify(input));
           row._setRaw('idempotency_key', randomUUID());
-          row._setRaw('client_time', new Date(now()).toISOString());
+          row._setRaw('client_time', clientTime);
           row._setRaw('status', 'pending');
           row._setRaw('attempts', 0);
         });
@@ -368,7 +442,7 @@ export function createSyncEngine(
       running = true;
       await refreshStatus();
       try {
-        if (options.owner !== undefined) await claim(options.owner);
+        if (options.owner !== undefined) await claim();
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -407,15 +481,27 @@ export function createSyncEngine(
 
     /** The conflicts and refusals waiting for the person, oldest first. */
     toCheck: (): Promise<OutboxModel[]> =>
-      outbox.query(Q.where('status', Q.notEq('pending')), Q.sortBy('seq', Q.asc)).fetch(),
+      outbox.query(mine, Q.where('status', Q.notEq('pending')), Q.sortBy('seq', Q.asc)).fetch(),
 
     /**
      * The person's choice on a conflict or a refusal: `theirs` keeps what the office holds and
      * removes the command, which they have now seen; `mine` (an edit whose fields someone else
-     * changed later) sends it again as a new command, made now, so it is the later change.
+     * changed later) sends it again as a new command, made now, so it is the later change: every
+     * field it dates is dated now.
      */
     async resolve(outboxId: string, choice: Choice): Promise<void> {
       const row = await outbox.find(outboxId);
+      if (row.owner !== owner) return;
+      const clientTime = await officeNow();
+      const input = row.input;
+      const editedAt = input.editedAt;
+      const redated =
+        typeof editedAt === 'object' && editedAt !== null
+          ? {
+              ...input,
+              editedAt: Object.fromEntries(Object.keys(editedAt).map((f) => [f, clientTime])),
+            }
+          : input;
       await database.write(async () => {
         if (choice === 'theirs' || row.status === 'rejected') {
           await row.destroyPermanently();
@@ -425,8 +511,10 @@ export function createSyncEngine(
           r._setRaw('status', 'pending');
           r._setRaw('reason', null);
           r._setRaw('server', null);
+          r._setRaw('kept', null);
+          r._setRaw('input', JSON.stringify(redated));
           r._setRaw('idempotency_key', randomUUID());
-          r._setRaw('client_time', new Date(now()).toISOString());
+          r._setRaw('client_time', clientTime);
         });
       });
       await refreshStatus();
