@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents, masking, sensitive files, row security |
 | Usage | briefed 27-11-2026; built from 27-11-2026 on Opus 5.5 at high (a seat's own account; worktree j3-documents, Postgres 54332, app 3032); finished 28-11-2026 on Opus 5.5 at high (lane 92, the lead's VM) |
-| State | fixes |
-| Next step | integration: H2 at the merge with `main`; after J1 merges, the foreign key to `projects` and `app.project_missing_documents()` (Report, 28-11-2026) |
+| State | prepped (after J1 and H2) |
+| Next step | the lead's integration: `main` taken in at `2cd02a14`, migrations 0263 to 0265, the three J1 items done, the Linux baselines made (Integration prep, 28-11-2026) |
 
 ## Brief
 Build [phase4 §6.3](../../03-roadmap-appendix/phase4.md#63-j3-customer-documents-and-requirements) as written. SECURITY §5 and §11 items 7 and 8 are the heart of this slice. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -282,3 +282,65 @@ Verdict: **two high findings block the merge** (H1 in the slice, H2 at the merge
 - Run `pnpm format:check` before the `report: j3-documents fixes` commit.
 
 ## Integration
+
+### 28-11-2026, Integration prep after J1 and H2 (the lead's cloud VM, worktree `/home/user/shakti-wt/j3-documents`, Postgres 54333; the slice builder on Opus 5.5 at high)
+- **Main taken in:** `origin/main` at `2cd02a14` (#308 H2, with X4 #298, Q1 #299, J2 #300, TC1 #303, the fixes #302, #304 and #305, F1 #306 and J1 #307). Merge commit `8c57ca10` from `4194d1c4`, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says: `git merge --no-commit origin/main`, `pnpm install --offline --frozen-lockfile`, `renumber-migrations.mjs origin/main 4194d1c4`, `pnpm db:generate` ("No schema changes, nothing to migrate"), `pnpm db:docs`. The worktree's `.env` took F1's four empty keys from `.env.example`.
+- **Conflicts and how each was resolved:**
+  - `en.json` by `merge-json.py`: one key both sides changed, `activity.fields.flow` (J3 "Flow", J1 "Steps followed"); `main`'s kept. `copy-lint.config.json` by `merge-copylint.py`.
+  - Lists by `merge-union.py`, each hunk then read by hand: the registry, `domain/src/index.ts`, `contracts/src/index.ts`, `schema/index.ts`, `testing/index.ts`, the matrix fixture, `enum-sync`, `grants`, `files`, `role-entity-matrix`, `agent-refusals`, `reader-parity`, `limits.ts`, `workshop-defaults.ts` and its test, `audit.ts`, `activity-details.tsx`, `contract-values.test.ts`, `nav.ts`, the journeys' seed. Two lost a closing brace under the union, put back: J3's `nav.ts` entry and J3's `documents` type in `workshop-defaults.ts`.
+  - By hand: `e2e/support/users.ts`. J1 and J3 each added the journey users `projectManager` and `fieldEngineer` (§10's duplicate-key lesson). One of each is kept, with `main`'s names (Deepak Bhardwaj, Ravi Meena), under one comment naming `projects.spec.ts` and `documents.spec.ts`. J3's names were in no baseline. The customer page takes `can` and `principal` from `screenAccess()`. DATABASE: J2's `customer_loans` and `lenders` rows beside J3's `identity_documents` row, and the `files` row as `main`'s (with `label_sheet`) plus J3's `account_id` sentence.
+  - `audit.ts`'s `FIELD_KINDS` held `flow` twice, with two kinds (J3 `documentFlow`, J1 `projectFlow`; §10's T1 lesson). Both flows have the same two values (`standard`, `surya_ghar`), so J3's `flow` now reads with J1's labels. J3's `documentFlow` code group and its case in the activity sheet are gone.
+  - Generated files: the journal and snapshots (restored to `main`'s by the script), `docs/data/*` and `docs/state-machines/readme.md` (`main`'s, then regenerated).
+- **Typecheck at once** (through the lock): it failed twice before the long checks, both merge clashes with no marker, fixed in `51325ed2`:
+  - `contracts`: H2's `DOCUMENT_KINDS`, `DocumentKindSchema` and `DocumentKind` (`quote`, `order`, for `app.line_availability()`) beside J3's customer `DOCUMENT_KINDS`. H2's three are renamed `LINE_AVAILABILITY_KINDS`, `LineAvailabilityKindSchema` and `LineAvailabilityKind`; only `inventory/reservations.ts` used them.
+  - `users.ts`: the union dropped the `/**` of `PROJECT_JOURNEY`'s comment (§10's doc-comment lesson).
+
+  Then 12 of 12 tasks successful.
+- **Migrations' new numbers:** 0240 → **0263** `j3_documents` and 0241 → **0264** `j3_documents_rls`, plus the new **0265** `j3_documents_project_fk`. 0263's SQL is byte for byte the slice's. 0264 is edited after the renumbering (items 2 and 3 below). Journal times: 0262 `1795808162502`, 0263 `…163502`, 0264 `…164502`, 0265 `1795875790135`. The snapshot chain 0262 → 0263 → 0264 → 0265 links by `prevId`. DATABASE cites 0263, 0264 and 0265.
+- **The three integration items J1's merge made due:**
+  1. **The foreign key** `documents_project_entity_fk`: `documents (project_id, entity_id)` references `projects (id, entity_id)` (J1's `projects_id_entity_unique`), generated as 0265. A null `project_id` (a customer's own document) is not checked.
+  2. **`app.project_missing_documents(project_id, step_key)` over J3's definer**, diffed against J1's stub (0254):
+     - the same: the signature `(uuid, text) returns setof text`, `plpgsql stable security definer set search_path = ''`, the first check (a person with `projects.read:own`, else 42501), `revoke … from public, readonly_reporter` and `grant … to app_user, app_reader`;
+     - new: it reads the project in the request's companies, read with `projects.read:entity` or as its owner or assignee (`app.project_is_mine()`), else 42501. It answers `app.documents_missing(entity, account, project, flow, step)` key by key in position order, where the stub answered nothing.
+
+     Tests:
+     - `packages/db/tests/security/projects.test.ts`: J1's "answer no missing document … until J3 lists them" is replaced by one case. A requirement of company 1's standard install step answers `agreement` for project A (manager and engineer) and project C. Once a paper is filed for project A, A answers nothing and C, of the same customer, still answers `agreement`. A step with no requirement answers nothing. The engineer is refused on project C, which they are not on, and a manager acting for company 2 is refused on project A.
+     - `packages/domain/tests/commands/projects.test.ts`: a new case. `projects.milestone.complete` refuses the survey with `documents_missing` and `missing` equal to the seeded mandatory survey keys, then completes it once they are filed.
+
+     The guard is now live, so whatever completes a standard step files its papers first:
+     - J1's three domain tests that complete steps, through `fileRequiredDocuments()` as the migrator (removed with the file's rows);
+     - J1's journey seed (`e2e/setup/projects.ts`), which files the survey's mandatory papers for the journeys' customer.
+  3. **`app.file_purpose_grant()`** in 0264, diffed against `main`'s latest (Q1's 0242): one line more, `when 'customer_document' then 'documents.write:own'` under `write`. `label_sheet`'s writer and reader are as 0242 has them. **`files_purpose_check`**: J3 does not redefine it. `main`'s latest (Q1's 0241) already lists `customer_document` and `label_sheet`, and the schema's check matches it (`db:generate`: no changes).
+- **Every other redefinition checked against `main`'s latest:** J3 creates `files_account_check` (new), its own definers `app.file_is_filed()`, `app.file_is_sensitive()`, `app.documents_missing()` and `app.documents_guard_update()`, and the policies `files_customer_document_read` and `_insert`. No migration on `main` defines any of these names. J3 does not redefine `app.platform_only_permissions()`, `app.role_may_hold()`, the notification or activity type checks, or any column grant on `files`. Its foreign keys go to `entities`, `accounts`, `principals`, `files (id, entity_id)` and its own tables, and now to `projects`.
+- **Shared lists, a key used twice:** the journey users (above) and `audit.ts`'s `flow` (above), both fixed. Two more:
+  - The matrix fixture's offsets: J3's customer-document files used `per(e, 0x90)` and `0x91`, and Q1's `label_sheet` file is `per(e, 0x90)` in the same `files` table. J1's projects test failed on `files_pkey`, so J3's files moved to `0xa0` and `0xa1`. H2, J1 and J2 also use `0x90` and `0x91`, but each in a table of its own.
+  - None in the registry (243), the events catalogue (81), `nav.ts` ids and addresses (41), the code groups (93), the `testing/index.ts` lists, the permission catalogue or the copy-lint lists.
+- **`integrate.sh` on a fresh Postgres on 54340, in four parts through the lock** (`urls_not_on_54340=0` each time; never the e2e step; logs in the scratchpad's `j3prep/int*.log`):
+  - `install lint format copylint generated typecheck`: every step rc=0; `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`, first run: `=== INTEGRATION FAILED`. `render.test.ts` › "readme.md is up to date": `docs/state-machines/readme.md` was `main`'s, without J3's requirement defaults. Regenerated (`7933c702`).
+  - `unit` again: rc=0; `=== INTEGRATION PARTIAL (unit)`. Tests: domain 2,905, web 1,286 passed and 1 skipped, contracts 344, db 166, tokens 146, ui 107, voice 49, voice-agent 23, copy-lint 17, tally-connector 68 passed and 1 skipped; field (jest) 7 suites, 31 tests.
+  - `security dbverify`, with CI's OCR model in `OCR_LANG_PATH` (`eng.traineddata.gz`, SHA-256 `45b4cb34…fcff91` as `ci.yml` pins it): rc=0 both; `=== INTEGRATION PARTIAL (security dbverify)`. db 70 files, 2,090 passed; domain 120 files, 1,652 passed; web 44 files, 511 passed. The 5 masking cases of `customer-documents.test.ts` ran. `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED`, on the JavaScript budget alone: "/admin/integrations loads 242.0 kB of JavaScript (gzip), over its budget of 242 kB". Audit, build and gitleaks rc=0.
+  - The same part after the fix: rc=0 each; `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 3 moderate, all on the reviewed ignore list. Build: 2 of 2 tasks with `.env` aside (put back). JavaScript budget: every page within its budget (70 pages). Gitleaks: 30 commits scanned, no leaks found.
+- **Fixed in the merge, beyond the lists:** the `DOCUMENT_KINDS` clash and the doc comment (`51325ed2`), and the three items with their tests and J1's tests and seed (`0c671140`, `caebaaab`). Also two regenerated documents, and `/admin/integrations`'s budget, 242 → 243 kB (`83555773`). Neither side alone is over: J3's Settings › Document requirements entry in the shell, beside J1's and J2's, takes the page to 242.0 kB. `js-budget.json` is a checks file, and J3 already changes it (the Settings page's budget), so the owner's `checks-ok` is needed either way. `/catalogue` stands at 246.0 of 246 kB and `/price-master` at 247.5 of 248, within their budgets.
+- **Journeys and Linux baselines** (owner, 28-11-2026: "seats baselines: yes"), one project at a time. Each run was on a fresh slot database (`fresh-db.sh shakti-pg-j3-documents 54333`, then `db:migrate` and `db:seed`), with `e2e:snap -- --project=<project> --update-snapshots=changed` and then the same without updating. The server ran without the OCR model, as CI's journeys job does, so the upload journey skipped.
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 250 passed, 1 skipped | 250 passed, 1 skipped, nothing changed |
+  | desktop-dark | 237 passed, 14 skipped | 237 passed, 14 skipped, nothing changed |
+  | phone | 237 passed, 14 skipped | 237 passed, 14 skipped, nothing changed |
+
+  J1's projects journey passed in each, with the survey's papers filed by its seed.
+- **Pictures, each looked at:**
+  - New (three projects): `documents.spec.ts/customer-documents.png`, Account 360's Documents section, and `documents.spec.ts/document-requirements.png`, Settings › Document requirements. The section shows the requirements with Filed, Missing and Not needed, and the identity paper with "Aadhaar number ending 4821" only. The settings page shows the standard flow's five steps with their requirements, and "This step asks for no documents." on the others. Both are sound in light, dark and at phone width.
+  - Changed (desktop-light and desktop-dark): `admin.spec.ts/design`, `agents.spec.ts/admin-agents`, `integrations.spec.ts/integration-health` and `pipelines.spec.ts/settings-pipelines`. In each, the Executive's menu mask is 34 px longer (y 1462 to 1496) for the new Settings › Document requirements entry. On desktop-light, `integration-health` also has a slightly different width of the mask beside "Check delivery speed" (a masked timing).
+  - Changed (all three projects): `targets.spec.ts/home-executive`. The Executive's "Where to go" gains the Document requirements card, which pushes Design preview to a new row: desktop 2166 → 2274 px, phone 5130 → 5240 px.
+  - Not remade: under `--update-snapshots=changed`, a desktop screen whose only change is under the 1 % allowance (another Executive menu screen) keeps its old picture without the new entry (§10).
+- **Left for the lead (not in the three items):**
+  - The project page's Documents tab (one line, `CustomerDocuments`).
+  - `documents.document.file` taking a project.
+  - `documents.read:own` widened to the project's assignee (`app.project_is_mine()`), in the documents policies and in `app.documents_missing()`'s own project path. Called directly with a project id, `app.documents_missing()` still answers any holder of `projects.read` or `.write` at `own`. Only `app.project_missing_documents()` now checks that the caller reads the project.
+- **Questions for the lead:**
+  - J1's milestones carry `requires` (document requirement keys, from the Executive's checklist), and `app.project_missing_documents()` ignores it. As phase4 §6.3 says, it reads only J3's `document_requirements` for the project's flow and step. If a step's `requires` should count too, that is a design decision.
+  - Customer merges: `app.merge_customers()` (0185) moves orders but neither J1's projects nor J3's documents, which stay on the archived customer. This was there before the merge, and the merge did not cause it.
