@@ -45,6 +45,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   label_sheet: { key: 'files.process', scope: 'entity' },
   // U2: a purchase order's PDF, stored by the render worker.
   purchase_order_pdf: { key: 'files.process', scope: 'entity' },
+  // FN1: a proforma's PDF.
+  proforma_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -65,6 +67,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   label_sheet: 'inventory.stock.move',
   // U2: a purchase order's PDF prints its rates.
   purchase_order_pdf: 'procurement.rate.read',
+  // FN1: a proforma's PDF.
+  proforma_pdf: 'finance.read',
 };
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
@@ -154,6 +158,8 @@ describe('a file is read by its purpose (0062)', () => {
         'consent_evidence@1',
         'entity_logo@1',
         'letterhead@1',
+        // FN1: a Lead Converter reads her own proforma PDFs (finance.read at own scope).
+        'proforma_pdf@1',
         'quote_pdf@1',
         'signed_quote@1',
       ].sort(),

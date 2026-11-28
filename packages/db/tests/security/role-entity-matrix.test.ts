@@ -95,6 +95,8 @@ const RECEIPT_READ: Rule = {
   kind: 'any',
   rules: [ORDER_READ, grant('procurement.grn.write', 'entity')],
 };
+/** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
+const FINANCE_READ = grant('finance.read', 'own');
 
 /** A vault file and its chunks of staff knowledge, which every fixture row is (0123). */
 const STAFF_KNOWLEDGE = grant('knowledge.vault.read.staff', 'all');
@@ -131,6 +133,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   label_sheet: grant('inventory.stock.move', 'own'),
   // U2: a purchase order's PDF prints its rates.
   purchase_order_pdf: RATE_READ,
+  // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
+  proforma_pdf: FINANCE_READ,
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -414,6 +418,12 @@ const RULES: Record<MatrixTable, TableRule> = {
   goods_receipts: { read: RECEIPT_READ, leak: otherCompany },
   goods_receipt_lines: { read: RECEIPT_READ, leak: otherCompany },
   goods_receipt_line_rates: { read: RATE_READ, leak: otherCompany },
+  // FN1: an order's proformas, their lines and its milestones with finance.read over the order
+  // (the matrix owns the lead), a company's payment terms with finance.read; no agent holds it.
+  proformas: { read: FINANCE_READ, leak: otherCompany },
+  proforma_lines: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestones: { read: FINANCE_READ, leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

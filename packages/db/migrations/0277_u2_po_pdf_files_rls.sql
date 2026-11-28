@@ -3,8 +3,8 @@
 -- `purchase_order_pdf` file stored only by the worker (files.process) and read only with
 -- procurement.rate.read in its company, as a supplier's quote document is (`vendor_quote`); the
 -- General Manager and the Store Manager, who read orders without values, never open it. The
--- function is its latest definition (Q1's, with `label_sheet`) with the one purpose added;
--- packages/domain/src/files/purposes.ts mirrors it and a test compares the two.
+-- function is its latest definition (Q1's `label_sheet` and FN1's `proforma_pdf`) with the one
+-- purpose added; packages/domain/src/files/purposes.ts mirrors it and a test compares the two.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
   select case p_access
@@ -19,6 +19,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'consent_evidence' then 'crm.account.write:own'
       when 'vendor_quote' then 'procurement.rate.read:entity'
       when 'label_sheet' then 'files.process:entity'
+      when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
     end
     when 'read' then case p_purpose
@@ -31,6 +32,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'consent_evidence' then 'crm.account.write'
       when 'vendor_quote' then 'procurement.rate.read'
       when 'label_sheet' then 'inventory.stock.move'
+      when 'proforma_pdf' then 'finance.read'
       when 'purchase_order_pdf' then 'procurement.rate.read'
     end
   end

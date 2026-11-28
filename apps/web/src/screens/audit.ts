@@ -305,6 +305,16 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issue': 'proformaIssue',
+  'finance.proforma.cancel': 'proformaCancel',
+  'finance.milestone.plan': 'milestonesPlan',
+  'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
+  'finance.milestone.waive': 'milestoneWaive',
+  'finance.terms.publish': 'paymentTermsPublish',
+  'finance.proforma.pdf.attach': 'proformaPdfAttach',
+  'finance.order.settle_cancelled': 'orderFinanceSettled',
+  'finance.milestone.refresh': 'milestonesFellDue',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -416,6 +426,13 @@ const EVENT_NAMES = {
   'procurement.po.closed': 'purchaseOrderClosed',
   'procurement.receipt.posted': 'goodsReceiptPosted',
   'procurement.receipt.reversed': 'goodsReceiptReversed',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issued': 'proformaIssued',
+  'finance.proforma.cancelled': 'proformaCancelled',
+  'finance.milestones.planned': 'milestonesPlanned',
+  'finance.milestone.waived': 'milestoneWaived',
+  'finance.terms.published': 'paymentTermsPublished',
+  'finance.milestones.plan_failed': 'milestonesPlanFailed',
   // H2 reservations
   'inventory.reservation.filled': 'reservationFilled',
   'inventory.reservation.extended': 'reservationExtended',
@@ -1009,6 +1026,14 @@ const FIELD_KINDS = [
   ['reverseReason', 'text'],
   ['reorderLevel', 'number'],
   ['reorderQty', 'number'],
+  // FN1 proformas and payment milestones
+  ['proformaNo', 'text'],
+  ['milestoneAmount', 'money'],
+  ['dueOn', 'date'],
+  ['waiveReason', 'text'],
+  ['stepCount', 'number'],
+  ['paymentPlanFailure', 'errorCode'],
+  ['milestonesCancelled', 'number'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

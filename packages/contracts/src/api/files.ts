@@ -46,6 +46,9 @@ export const FILE_PURPOSES = [
   // U2: a purchase order's PDF the render worker printed with its rates, read only with
   // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
   'purchase_order_pdf',
+  // FN1: a proforma's PDF, rendered by the platform and read with the proforma
+  // (docs/03-roadmap-appendix/phase5.md §6.1).
+  'proforma_pdf',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;

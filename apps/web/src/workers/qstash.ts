@@ -103,6 +103,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // U2: a purchase order sent is printed by the render route (ADR 0009), and mailed when sent by
   // email, so no other route runs Chromium (review R2).
   'procurement.po.sent': { path: PDF_RENDER_PATH, body: purchaseOrderSentJobOf },
+  // FN1: an order's payments the platform could not plan.
+  'finance.milestones.plan_failed': { path: NOTIFY_PATH, body: (event) => event },
   // H2: an order's held stock released soon.
   'inventory.reservation.expiring': { path: NOTIFY_PATH, body: (event) => event },
   // J1: a project kept for its cancelled order.

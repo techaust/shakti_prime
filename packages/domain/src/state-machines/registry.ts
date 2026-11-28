@@ -20,6 +20,9 @@ import { serialMachine } from './machines/serial';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
+// FN1 proformas and payment milestones
+import { paymentMilestoneMachine } from './machines/payment-milestone';
+import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
 
 /**
@@ -50,6 +53,9 @@ export const MACHINES: readonly AnyMachine[] = [
   serialMachine,
   // U2 purchase orders
   purchaseOrderMachine,
+  // FN1 proformas and payment milestones
+  proformaMachine,
+  paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
 ];
@@ -74,6 +80,9 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'serial',
   // U2 purchase orders
   'purchase_order',
+  // FN1 proformas and payment milestones
+  'proforma',
+  'payment_milestone',
   // H2 reservations
   'reservation',
   // J1 projects

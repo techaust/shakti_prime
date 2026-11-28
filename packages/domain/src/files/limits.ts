@@ -59,6 +59,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // U2: a purchase order of up to 200 lines on the letterhead (well under 2 MB).
   purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // FN1: a proforma's PDF, as the render worker prints it.
+  proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */

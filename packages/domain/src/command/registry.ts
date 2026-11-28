@@ -239,6 +239,18 @@ import {
 } from '../commands/procurement/orders';
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
+// FN1 proformas and payment milestones.
+import {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from '../commands/finance/index';
 // J2 customer loans.
 import { createCustomerLoan } from '../commands/crm/loans-create';
 import { sanctionCustomerLoan } from '../commands/crm/loans-sanction';
@@ -488,6 +500,16 @@ export const commands = Object.freeze({
   [setReorderRule.name]: setReorderRule,
   [removeReorderRule.name]: removeReorderRule,
   [draftReorders.name]: draftReorders,
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  [issueProforma.name]: issueProforma,
+  [cancelProforma.name]: cancelProforma,
+  [planMilestonesByHand.name]: planMilestonesByHand,
+  [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [waiveMilestone.name]: waiveMilestone,
+  [publishPaymentTerms.name]: publishPaymentTerms,
+  [attachProformaPdf.name]: attachProformaPdf,
+  [settleCancelledOrder.name]: settleCancelledOrder,
+  [refreshMilestones.name]: refreshMilestones,
   // J1 projects
   [draftProject.name]: draftProject,
   [createProject.name]: createProject,

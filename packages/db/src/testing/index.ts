@@ -434,6 +434,13 @@ export const ENTITY_TABLES = [
   'goods_receipts',
   'goods_receipt_lines',
   'goods_receipt_line_rates',
+  // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
+  // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
+  // phase5.md §6.1)
+  'proformas',
+  'proforma_lines',
+  'payment_milestone_templates',
+  'payment_milestones',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

@@ -18,6 +18,7 @@ import {
   Layers,
   IndianRupee,
   Library,
+  HandCoins,
   MessageCircle,
   ListChecks,
   ListTodo,
@@ -432,6 +433,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ListChecks,
     group: 'admin',
     requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // FN1: each company's payment terms per kind of order (finance.terms.publish).
+  {
+    id: 'settings-payment-terms',
+    href: '/settings/payment-terms',
+    label: 'settingsPaymentTerms',
+    icon: HandCoins,
+    group: 'admin',
+    requires: [{ key: 'finance.payment.write', scope: 'all' }],
   },
   // J2 customer loans: each company's lenders (crm.lender.create and .update).
   {

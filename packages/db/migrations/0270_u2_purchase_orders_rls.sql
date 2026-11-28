@@ -15,8 +15,9 @@
 -- and drafts through two definers of its own, never with a person's grant.
 
 -- 1. procurement.reorder.draft and procurement.po.print (the purchase order's PDF and its mail) are
---    platform-only, like the other workers' grants: the nineteen keys of 0222 (with W2's
---    messaging.media.expire), kept, and these two.
+--    platform-only, like the other workers' grants: every key already platform-only (with J1's
+--    projects.draft, H2's inventory.reservations.process and FN1's finance.milestones.process),
+--    kept, and these two.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -27,6 +28,7 @@ create or replace function app.platform_only_permissions() returns text[]
                'voice.session.record', 'sales.quote.accept.remote',
                'messaging.media.expire', 'projects.draft',
                'inventory.reservations.process',
+               'finance.milestones.process',
                -- U2 reorder drafts and the purchase order's PDF and mail
                'procurement.reorder.draft', 'procurement.po.print']::text[]
 $$;

@@ -639,7 +639,19 @@
     "project_subsidy_flow": "This project follows the PM Surya Ghar subsidy steps, so it can't be changed here.",
     "milestone_missing": "We couldn't find this step on the project. Refresh the page to see its steps.",
     "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
-    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again."
+    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again.",
+    "proforma_pdf_mismatch": "This proforma already has its document. Refresh the page to see it.",
+    "proforma_transition_not_allowed": "This proforma can't do that in its current status. Refresh the page to see where it stands.",
+    "proforma_order_not_confirmed": "A proforma is made only for a confirmed order. Confirm the order first.",
+    "proforma_already_issued": "This order already has a proforma. Cancel it first if a new one is needed.",
+    "proforma_missing": "We couldn't find this proforma. It may belong to another company or a colleague's customer.",
+    "payment_milestone_transition_not_allowed": "This payment can't do that in its current status. Refresh the page to see where it stands.",
+    "milestone_not_due": "This payment is not due yet.",
+    "payment_milestone_missing": "We couldn't find this payment. It may belong to another company or a colleague's customer.",
+    "milestones_already_planned": "This order's payments are already planned. Refresh the page to see them.",
+    "milestones_order_not_confirmed": "Payments are planned only for a confirmed order. Confirm the order first.",
+    "milestone_amounts_exceed_total": "The fixed amounts in the payment terms add up to more than this order's total. Ask an Executive to change the payment terms for this kind of order.",
+    "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it."
   },
   "auth": {
     "signIn": {
@@ -749,7 +761,8 @@
     "inventoryValuation": "Stock valuation",
     "settingsLenders": "Lenders",
     "projects": "Projects",
-    "settingsProjectSteps": "Project steps"
+    "settingsProjectSteps": "Project steps",
+    "settingsPaymentTerms": "Payment terms"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -852,7 +865,8 @@
       "inventoryValuation": "See what the stock is worth at a date.",
       "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
       "projects": "Installation projects and where each one stands",
-      "settingsProjectSteps": "The steps new projects follow"
+      "settingsProjectSteps": "The steps new projects follow",
+      "settingsPaymentTerms": "Set how each company's orders are paid: the advance, the balance and when each is due."
     },
     "progress": {
       "period": {
@@ -2143,7 +2157,16 @@
       "projectCancel": "Project cancelled",
       "projectCancelForOrder": "Project closed with its cancelled order",
       "projectAssign": "Project people changed",
-      "projectStepsPublish": "Project steps published"
+      "projectStepsPublish": "Project steps published",
+      "proformaIssue": "Proforma issued",
+      "proformaCancel": "Proforma cancelled",
+      "milestonesPlan": "Payments planned by hand",
+      "milestonesPlanConfirmed": "Payments planned on confirmation",
+      "milestoneWaive": "Payment waived",
+      "paymentTermsPublish": "Payment terms published",
+      "proformaPdfAttach": "Proforma document attached",
+      "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
+      "milestonesFellDue": "Payments fell due"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2233,7 +2256,13 @@
       "projectHeld": "Project put on hold",
       "projectCompleted": "Project completed",
       "projectCancelled": "Project cancelled",
-      "projectOrderCancelled": "A project's order was cancelled"
+      "projectOrderCancelled": "A project's order was cancelled",
+      "proformaIssued": "Proforma issued",
+      "proformaCancelled": "Proforma cancelled",
+      "milestonesPlanned": "Payments planned",
+      "milestoneWaived": "Payment waived",
+      "paymentTermsPublished": "Payment terms published",
+      "milestonesPlanFailed": "Payments could not be planned"
     },
     "sheet": {
       "title": "{action}",
@@ -2620,7 +2649,14 @@
       "milestoneState": "Step status",
       "ownerId": "Project manager named",
       "assigneeIds": "People on the project",
-      "steps": "Steps"
+      "steps": "Steps",
+      "proformaNo": "Proforma number",
+      "milestoneAmount": "Amount to pay",
+      "dueOn": "Due on",
+      "waiveReason": "Why it was waived",
+      "stepCount": "Payment steps",
+      "paymentPlanFailure": "Why the payments could not be planned",
+      "milestonesCancelled": "Payments cancelled"
     },
     "values": {
       "percent": "{value}%",
@@ -3042,6 +3078,31 @@
       "cancelled": "Cancelled",
       "printed": "Printed on {date}",
       "fileName": "Purchase order {number}.pdf"
+    },
+    "proforma": {
+      "title": "Proforma invoice",
+      "number": "Proforma number",
+      "date": "Date",
+      "order": "Order number",
+      "for": "Proforma for",
+      "cancelled": "Cancelled",
+      "upi": "UPI ID",
+      "payHeading": "Pay by UPI",
+      "schedule": "Payments",
+      "scheduleColumns": {
+        "payment": "Payment",
+        "due": "When it is due",
+        "amount": "Amount (₹)"
+      },
+      "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "fileName": "Proforma {number}.pdf",
+      "dueRule": {
+        "on_confirmation": "On confirmation",
+        "before_dispatch": "Before dispatch",
+        "on_installation": "On installation",
+        "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
+      }
     }
   },
   "imports": {
@@ -3853,7 +3914,8 @@
       "call_transcript": "Call transcript",
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
-      "purchase_order_pdf": "Purchase order PDF"
+      "purchase_order_pdf": "Purchase order PDF",
+      "proforma_pdf": "Proforma"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -4429,7 +4491,9 @@
       "procurement_po_print": "Print a purchase order for its vendor and email it",
       "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
       "field_device_revoke": "Sign people's phones out of the field app",
-      "projects_draft": "Start a project when an order that needs installing is confirmed"
+      "projects_draft": "Start a project when an order that needs installing is confirmed",
+      "finance_read": "See proformas, payments due and payments",
+      "finance_milestones_process": "Plan the payments of a confirmed order"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5667,7 +5731,8 @@
       "po_mail_not_sent": "A purchase order you sent by email did not go",
       "loan_rejected": "A lender turned down a loan for your customer",
       "reservation_expiring": "Stock held for an order is released soon",
-      "project_order_cancelled": "The order of your project was cancelled"
+      "project_order_cancelled": "The order of your project was cancelled",
+      "payments_not_planned": "An order's payments could not be planned"
     },
     "settings": {
       "title": "Notification settings",
@@ -5866,6 +5931,10 @@
     "project_order_cancelled": {
       "title": "A project's order was cancelled",
       "body": "Work on the project was already recorded, so it was left open for you to close. Tap to open the project."
+    },
+    "payments_not_planned": {
+      "title": "Payments not planned",
+      "body": "A confirmed order's payments could not be planned from its payment terms, so it cannot be dispatched yet. Tap to open the order and plan them."
     }
   },
   "orders": {
@@ -7805,5 +7874,136 @@
     "nameMissing": "Give every step a name.",
     "tooMany": "A project can have at most 30 steps.",
     "tooFew": "Keep at least one step."
+  },
+  "finance": {
+    "tab": {
+      "title": "Payments",
+      "dispatchOpen": "Dispatch waits for a payment",
+      "dispatchClear": "No payment holds the dispatch",
+      "milestonesCaption": "Payments of this order",
+      "notPlanned": "This order's payments are planned when it is confirmed.",
+      "notPlannedConfirmed": "This order has no payments planned yet.",
+      "plan": "Plan payments",
+      "planned": "Payments planned",
+      "proformasHeading": "Proformas",
+      "proformasCaption": "Proformas of this order",
+      "noProformas": "No proforma has been issued for this order.",
+      "issue": "Issue proforma",
+      "issued": "Proforma issued",
+      "open": "Open PDF",
+      "pdfWaiting": "The PDF is being prepared.",
+      "cancelProforma": "Cancel proforma",
+      "waive": "Waive",
+      "waiveNamed": "Waive {payment}",
+      "fixed": "Fixed amount",
+      "percent": "{percent} %",
+      "waitsForLoan": "{rule}, once the loan is {state, select, sanctioned {sanctioned} other {paid out}}",
+      "waivedBy": "Waived by {name}: {reason}",
+      "planFailed": {
+        "milestone_amounts_exceed_total": "This order's payments could not be planned: the fixed amounts in its payment terms add up to more than its total. It cannot be dispatched until its payments are planned. Ask an Executive to change the payment terms, then plan them here.",
+        "forbidden": "This order's payments could not be planned when it was confirmed. It cannot be dispatched until its payments are planned. Plan them here."
+      },
+      "cancelledBy": "Cancelled by {name}: {reason}",
+      "columns": {
+        "payment": "Payment",
+        "share": "Share",
+        "amount": "Amount",
+        "paid": "Paid",
+        "due": "When it is due",
+        "status": "Status",
+        "dueOn": "Due on",
+        "number": "Proforma number",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "total": "Total",
+        "actions": "Actions"
+      }
+    },
+    "state": {
+      "pending": "Waiting",
+      "due": "Due",
+      "part_paid": "Part paid",
+      "paid": "Paid",
+      "waived": "Waived",
+      "cancelled": "Cancelled"
+    },
+    "proformaState": {
+      "issued": "Issued",
+      "cancelled": "Cancelled"
+    },
+    "dueRule": {
+      "on_confirmation": "On confirmation",
+      "before_dispatch": "Before dispatch",
+      "on_installation": "On installation",
+      "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
+    },
+    "loanGate": {
+      "none": "Not tied to a loan",
+      "sanctioned": "Waits for the loan to be sanctioned",
+      "disbursed": "Waits for the loan to be paid out"
+    },
+    "waive": {
+      "title": "Waive this payment",
+      "intro": "The customer will not be asked for this payment, and a dispatch no longer waits for it. Say why.",
+      "reason": "Why it is waived",
+      "submit": "Waive payment",
+      "done": "Payment waived"
+    },
+    "cancel": {
+      "title": "Cancel this proforma",
+      "intro": "Its number stays used, and you can issue a new proforma afterwards. Say why.",
+      "reason": "Why it is cancelled",
+      "submit": "Cancel proforma",
+      "done": "Proforma cancelled"
+    },
+    "terms": {
+      "title": "Payment terms",
+      "description": "How each company's orders are paid. A change is published as a new version: orders confirmed from then on follow it, and orders already planned keep theirs.",
+      "company": "Company",
+      "segment": "Kind of order",
+      "current": "Current terms",
+      "version": "Version {version}, published {date} by {name}",
+      "defaultTerms": "This company has published no terms for this kind of order, so its orders follow the standard terms below.",
+      "history": "Earlier versions",
+      "noHistory": "There are no earlier versions.",
+      "edit": "Change terms",
+      "editTitle": "New version of the payment terms",
+      "editIntro": "List the payments in the order the customer makes them. Percentages share what is left after any fixed amounts, and must add up to 100. The last payment is a percentage, and takes what is left after rounding.",
+      "stepsCaption": "Payments of these terms",
+      "label": "Payment name",
+      "kind": "Kind",
+      "kindPercent": "Percentage",
+      "kindAmount": "Fixed amount",
+      "value": "Percentage or amount",
+      "dueRule": "When it is due",
+      "dueDays": "Days after the invoice",
+      "loanGate": "Customer loan",
+      "addStep": "Add payment",
+      "remove": "Remove",
+      "removeNamed": "Remove payment {number}",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
+      },
+      "dueRules": {
+        "on_confirmation": "On confirmation",
+        "before_dispatch": "Before dispatch",
+        "on_installation": "On installation",
+        "days_after_invoice": "Days after the invoice"
+      },
+      "percentTotal": "The percentages add up to {total} %.",
+      "percentTotalWrong": "The percentages add up to {total} %. They must add up to 100 %.",
+      "submit": "Publish version",
+      "published": "Payment terms published",
+      "stepsInvalid": "Check the payments: each needs a name, a percentage or an amount above zero, and the percentages must add up to 100 with the last payment a percentage.",
+      "columns": {
+        "payment": "Payment",
+        "share": "Share",
+        "due": "When it is due",
+        "loan": "Customer loan"
+      }
+    }
   }
 }
