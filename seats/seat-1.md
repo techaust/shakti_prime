@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 28-11-2026 13:50 UTC
+updated: 28-11-2026 14:40 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -257,4 +257,4 @@ branch: feat/j6-qc-costs
 run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs done
 done_when: review: j6-qc-costs done
-note: Read the run file's Tier first. Attack the cost lines behind finance.cost.read (row security, DTOs, the audit trail, any agent principal), the QC guard on a step by every path, and the QC photo's file purpose: writers people only, readers by grant.
+note: Tier A. Also review J6's runner change Requirement.peopleOnly (define-command.ts, run-command.ts) for every command that uses requirements, not only files.upload.begin. Attack the cost lines behind finance.cost.read (row security, DTOs, the audit trail, any agent principal), the QC guard on a step by every path, and the QC photo's file purpose: writers people only, readers by grant.

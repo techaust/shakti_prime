@@ -23,13 +23,14 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **Seat 3** (max 5): HR1's full prep (115, baselines running at 14:00); J6 build (116, early check not yet); J3's full prep (126) after 115.
 - **Seat 4** (max 2): F2 continue (122; the site merge check moved into `crm.site.upsert`'s transaction); TC2's full prep (125).
 - **Seat 3** also: H3's full prep after H2 with C1 (lane 130), after 126.
-- The next lane id is **131**.
+- **Seat 3** also: J6 continue (131); the owner was asked whether Accounts gets a cost-only permission (J6 question 1).
+- The next lane id is **132**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
 1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
 2. **FN1:** prepped after J1 (13:38). After H2 merges: take `main`, renumber after 0262, rerun, open the PR. Needs `checks-ok` (`js-budget.json`). Carries J2's three items.
-3. **HR1:** full prep running (lane 115). Needs `checks-ok` (`js-budget.json`).
+3. **HR1:** prepped after J1 (14:13), before H2. After FN1 merges: a re-prep after H2 and FN1 in the lead's VM. Needs `checks-ok` (`js-budget.json`).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).
 6. **U2:** full prep queued (lane 124, after 123).

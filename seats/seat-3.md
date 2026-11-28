@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 28-11-2026 14:10 UTC
+updated: 28-11-2026 14:40 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -154,3 +154,11 @@ run_file: docs/runs/phase3/h3-stock-counts.md
 wait_for: none
 done_when: report: h3-stock-counts prepped after h2
 note: a full prep after H2 (#308, migrations 0260 to 0262, merged at 2cd02a14), J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 126 (one prep at a time): take main in as the prep prompt says, migrations after main's last. Besides the prep prompt, C1 from the addendum's re-check is due now that H2 is on main: redefine H2's app.line_availability() (and app.free_availability() if that is where the counts are read) from main's latest so that a holder of inventory.count.record without inventory.stock.adjust gets no quantity for an item while a live count covers it, every other reader unchanged, with one test. H3 also checks its restrictive policies on stock_balances, stock_movements and serials against H2's definers (app.stock_reserve(), app.stock_unreserve(), app.fill_backorders(): definers, so unaffected, but say so) and its redefinitions (app.platform_only_permissions() now with H2's inventory.reservations.process, app.next_document_no(), document_sequences_doc_type_check, app.stock_move() with H2's reserved rule) against main's latest. Commit with the subject "report: h3-stock-counts prepped after h2".
+
+lane: 131
+role: build
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: report: j6-qc-costs early check
+done_when: report: j6-qc-costs done
+note: continue. The lead accepts the decisions the brief left open and the runner's Requirement.peopleOnly (the review will look at it). Question 1: keep the rule as decided (question 10 (a): cost lines written by holders of projects.write with finance.cost.read, today the Executive); the cost journey runs as the Executive, and the Field Engineer's no-Costs-tab and not-found case stays. The lead has asked the owner whether Accounts should get a cost-only permission; if so, it comes as a separate lane. Never patch a slot database's migration hashes by hand again: if a changed migration needs a fresh database, commit, push and stop with a report saying so. Go on to the screens (the QC tab with photos, the Costs tab only with finance.cost.read, Settings › Checklists), their js-budget entries as measured, the journeys' specs (not run on a seat; the prep runs them), phase4 §7.3's Built record, then the build, js-budget and pnpm format:check before the report.
