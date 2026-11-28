@@ -12,6 +12,7 @@ import { SCHEDULE_JOURNEY } from './support/users';
 // J5's scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04). The seed gives each
 // journey project, in company 1, a project waiting in the queue and a visit already booked for the
 // Field Engineer (Ravi Meena) on the journey's own day from 10:00 to 11:00 (`e2e/setup/schedule.ts`).
+// A visit's button is named by what it shows: its time, project number, village and status.
 // The Project Manager books a visit for the waiting project at 10:30 that day, sees the clash
 // named and books it over the clash with a reason, confirms it on the board, naming the clash
 // again, and records the engineer away the week after. No name or number here is client data.
@@ -69,10 +70,10 @@ test.describe('as the Project Manager, the visit schedule', () => {
     const board = page
       .getByRole('region', { name: 'Visit board' })
       .or(page.getByRole('list', { name: 'Visit board' }));
-    const visit = board.getByRole('button', { name: new RegExp(`^${waiting}, 10:30 to 11:30`) });
+    const visit = board.getByRole('button', { name: new RegExp(`10:30 to 11:30 ${waiting} `) });
     await expect(visit).toBeVisible();
     await expect(
-      board.getByRole('button', { name: new RegExp(`^${booked}, 10:00`) }),
+      board.getByRole('button', { name: new RegExp(`10:00 to 11:00 ${booked} `) }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-board-day');
@@ -87,13 +88,13 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await details.getByRole('button', { name: 'Book anyway' }).click();
     await expect(page.getByText('Visit booked.')).toBeVisible();
     await expect(
-      board.getByRole('button', { name: new RegExp(`^${waiting}, 10:30 to 11:30, Booked`) }),
+      board.getByRole('button', { name: new RegExp(`10:30 to 11:30 ${waiting} .*Booked`) }),
     ).toBeVisible();
 
     // The keyboard's move: focus the visit, Enter opens it, Move, a later time, saved with no
     // clash (the 10:00 visit is over by then).
     const booked1030 = board.getByRole('button', {
-      name: new RegExp(`^${waiting}, 10:30 to 11:30, Booked`),
+      name: new RegExp(`10:30 to 11:30 ${waiting} .*Booked`),
     });
     await (await hydrated(booked1030)).focus();
     await page.keyboard.press('Enter');
@@ -105,7 +106,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await moveForm.getByRole('button', { name: 'Move visit' }).press('Enter');
     await expect(page.getByText('Visit moved.')).toBeVisible();
     await expect(
-      board.getByRole('button', { name: new RegExp(`^${waiting}, 15:00 to 16:00, Booked`) }),
+      board.getByRole('button', { name: new RegExp(`15:00 to 16:00 ${waiting} .*Booked`) }),
     ).toBeVisible();
     // The map is off unless the company's schedule_map flag is on: no map is offered here.
     await expect(page.getByRole('button', { name: /^Show map/ })).toHaveCount(0);

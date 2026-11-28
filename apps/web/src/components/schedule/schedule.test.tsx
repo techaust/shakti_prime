@@ -126,7 +126,9 @@ describe('the board grid', () => {
         onDrop={() => undefined}
       />,
     );
-    expect(html).toContain('aria-label="PRJ/0001, 10:30 to 11:30, Proposed, Village"');
+    // Named by what it shows (no label of its own, so axe's label-content rule holds).
+    expect(html).not.toContain('aria-label="PRJ/0001');
+    expect(html).toMatch(/10:30 to 11:30.*PRJ\/0001.*Village.*Proposed/s);
     expect(html).toContain('<th scope="row"');
     expect(html).toContain('Visits by person and time.');
   });
@@ -197,7 +199,7 @@ describe('a crew visit in a member’s row, and time away of another company', (
         onDrop={() => undefined}
       />,
     );
-    expect(html).toContain('aria-label="PRJ/0001, 10:30 to 11:30, Proposed, Village, with a crew"');
+    expect(html).toMatch(/10:30 to 11:30.*PRJ\/0001.*With a crew/s);
     expect(html).toContain('With a crew');
     // Not draggable from a member's row: dnd-kit's role description is absent.
     expect(html).not.toContain('aria-roledescription');

@@ -236,13 +236,6 @@ function CrewChip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSl
       onClick={() => {
         onOpen(slot);
       }}
-      aria-label={t('crewChipLabel', {
-        projectNo: slot.projectNo,
-        from: istTime(slot.startsAt),
-        to: istTime(slot.endsAt),
-        state: states(slot.state),
-        village: slot.village ?? t('noVillage'),
-      })}
       className={cn(
         'bg-surface-2 border-border focus-visible:ring-accent flex w-full flex-col rounded-md border border-dotted px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:outline-none',
         slot.conflicts.length > 0 && 'border-warning',
@@ -250,8 +243,9 @@ function CrewChip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSl
     >
       <span className="font-medium tabular-nums">
         {t('timeRange', { from: istTime(slot.startsAt), to: istTime(slot.endsAt) })}
-      </span>
-      <span className="tabular-nums">{slot.projectNo}</span>
+      </span>{' '}
+      <span className="tabular-nums">{slot.projectNo}</span>{' '}
+      <span className="text-text-muted">{states(slot.state)}</span>{' '}
       <span className="text-text-muted">{t('withCrew')}</span>
     </button>
   );
@@ -278,13 +272,6 @@ function Chip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDt
           ? undefined
           : { transform: `translate3d(${String(transform.x)}px, ${String(transform.y)}px, 0)` }
       }
-      aria-label={t('chipLabel', {
-        projectNo: slot.projectNo,
-        from: istTime(slot.startsAt),
-        to: istTime(slot.endsAt),
-        state: states(slot.state),
-        village: slot.village ?? t('noVillage'),
-      })}
       className={cn(
         'bg-surface border-border focus-visible:ring-accent flex w-full flex-col rounded-md border px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:outline-none',
         slot.state === 'proposed' && 'border-dashed',
@@ -296,11 +283,11 @@ function Chip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDt
       <span className="flex items-center gap-1 font-medium tabular-nums">
         {t('timeRange', { from: istTime(slot.startsAt), to: istTime(slot.endsAt) })}
         {clashes ? <AlertTriangle aria-hidden className="text-warning size-3" /> : null}
-      </span>
-      <span className="tabular-nums">{slot.projectNo}</span>
-      {slot.village === null ? null : <span className="text-text-muted">{slot.village}</span>}
+      </span>{' '}
+      <span className="tabular-nums">{slot.projectNo}</span>{' '}
+      {slot.village === null ? null : <span className="text-text-muted">{slot.village} </span>}
       <span className="text-text-muted">{states(slot.state)}</span>
-      {clashes ? <span className="sr-only">{t('clashes')}</span> : null}
+      {clashes ? <span className="sr-only"> {t('clashes')}</span> : null}
     </button>
   );
 }
@@ -354,13 +341,6 @@ function AgendaItem({
   return (
     <button
       type="button"
-      aria-label={t('chipLabel', {
-        projectNo: slot.projectNo,
-        from: istTime(slot.startsAt),
-        to: istTime(slot.endsAt),
-        state: states(slot.state),
-        village: slot.village ?? t('noVillage'),
-      })}
       onClick={() => {
         onOpen(slot);
       }}
@@ -375,12 +355,12 @@ function AgendaItem({
           from: istTime(slot.startsAt),
           to: istTime(slot.endsAt),
         })}
-      </span>
-      <span className="tabular-nums">{slot.projectNo}</span>
+      </span>{' '}
+      <span className="tabular-nums">{slot.projectNo}</span>{' '}
       <span className="text-text-muted">
         {t('agendaPlace', { village: slot.village ?? t('noVillage'), state: states(slot.state) })}
       </span>
-      {slot.conflicts.length > 0 ? <span className="text-warning">{t('clashes')}</span> : null}
+      {slot.conflicts.length > 0 ? <span className="text-warning"> {t('clashes')}</span> : null}
     </button>
   );
 }
