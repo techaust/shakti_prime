@@ -5,22 +5,30 @@
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
   DomainError,
+  type LabelKind,
+  type LabelSize,
+  type LabelsForPrintDto,
   type PdfDocumentType,
   type PdfRenderJob,
   type Principal,
   type RenderedFilePurpose,
 } from '@shakti/contracts';
 import {
+  attachProformaPdf,
   attachQuotePdf,
   executeCommand,
   executeQuery,
+  labelPayload,
   loadCompanyForPrint,
+  loadLabelsForPrint,
+  loadProformaForPrint,
   loadQuoteForPrint,
   openBankDetails,
   retireRenderedFiles,
   type CompanyForPrint,
   type FieldCipher,
   type FileStore,
+  type ProformaForPrint,
   type QuoteForPrint,
   type StoredFile,
 } from '@shakti/domain';
@@ -28,7 +36,9 @@ import type { CompanyPrint, PrintImage } from './company';
 import { printCopy, type PrintCopy } from './copy';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
+import { renderProforma, type ProformaPrint } from './proforma-template';
 import { renderQuote, type PrintDocument, type QuotePrint } from './quote-template';
 import { rupeesInWords } from './words';
 
@@ -166,7 +176,7 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
 };
 
 /** A quote's site as the customer block prints it: the street, the village and the district. */
-function siteLines(site: QuoteForPrint['site']): string[] {
+function siteLines(site: QuoteForPrint['site'] | ProformaForPrint['site']): string[] {
   if (site === null) return [];
   const join = (parts: (string | null)[]) =>
     parts.filter((p): p is string => p !== null && p !== '').join(', ');
@@ -178,7 +188,10 @@ function siteLines(site: QuoteForPrint['site']): string[] {
 }
 
 /** A GST rate as the line prints it: its own rate, or the goods and services rates of a split. */
-function lineRate(line: QuoteForPrint['lines'][number], t: PrintCopy): string {
+function lineRate(
+  line: QuoteForPrint['lines'][number] | ProformaForPrint['lines'][number],
+  t: PrintCopy,
+): string {
   if (line.taxRatePct !== null) return t('quote.gstRate', { rate: Number(line.taxRatePct) });
   return t('quote.gstComposite', {
     goods: Number(line.goodsRatePct ?? '0'),
@@ -273,6 +286,116 @@ const quoteDocument: DocumentType<QuotePrint> = {
   },
 };
 
+/** The printed GST heads of a document: CGST and SGST within the state, IGST across states. */
+function taxHeads(doc: {
+  supplyKind: 'intra' | 'inter';
+  cgst: string;
+  sgst: string;
+  igst: string;
+}): QuotePrint['totals']['taxes'] {
+  return doc.supplyKind === 'intra'
+    ? [
+        { tax: 'CGST', amount: doc.cgst },
+        { tax: 'SGST', amount: doc.sgst },
+      ]
+    : [{ tax: 'IGST', amount: doc.igst }];
+}
+
+/**
+ * A proforma as the proforma template prints it (docs/03-roadmap-appendix/phase5.md §6.1): the
+ * amounts exactly as the proforma holds them, copied from its order; this only places and words
+ * them, with the order's payments and the company's UPI ID.
+ */
+export function proformaPrintOf(
+  proforma: ProformaForPrint,
+  company: CompanyPrint,
+  upiId: string | null,
+): ProformaPrint {
+  const t = printCopy();
+  const stateKey = `states.${proforma.placeOfSupplyState}` as 'states.08';
+  return {
+    company,
+    upiId,
+    number: proforma.proformaNo,
+    date: istDay(new Date(proforma.createdAt)),
+    orderNumber: proforma.soNo,
+    cancelled: proforma.state === 'cancelled',
+    customer: {
+      name: proforma.customerName,
+      addressLines: siteLines(proforma.site),
+      ...(proforma.customerGstin === null ? {} : { gstin: proforma.customerGstin }),
+      placeOfSupply: t.has(stateKey)
+        ? t('quote.placeOfSupplyState', {
+            state: t(stateKey),
+            code: proforma.placeOfSupplyState,
+          })
+        : proforma.placeOfSupplyState,
+    },
+    lines: proforma.lines.map((line) => ({
+      description: line.description,
+      detail: line.sku,
+      hsn: line.hsn ?? '',
+      quantity: plainQty(line.qty),
+      unit: t(`quote.units.${line.unit}`),
+      rate: line.unitPrice,
+      gstRate: lineRate(line, t),
+      amount: line.taxableValue,
+    })),
+    totals: {
+      taxable: proforma.subtotal,
+      taxes: taxHeads(proforma),
+      rounding: proforma.roundOff,
+      total: proforma.grandTotal,
+      totalInWords: rupeesInWords(proforma.grandTotal, t),
+    },
+    payments: proforma.milestones
+      .filter((m) => m.state !== 'waived')
+      .map((m) => ({
+        label: m.label,
+        due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
+        amount: m.amount,
+      })),
+    preparedBy: proforma.preparedBy ?? '',
+  };
+}
+
+const proformaDocument: DocumentType<ProformaPrint> = {
+  purpose: 'proforma_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (data) =>
+    printCopy()('proforma.fileName', { number: data.number.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const scope = { entityIds: [ctx.entityId], requestId: ctx.requestId };
+    const proforma = await executeQuery(
+      ctx.principal,
+      scope,
+      (q) => loadProformaForPrint(q, target.documentId),
+      { name: 'print.proforma.load' },
+    );
+    if (proforma.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    const read: CompanyForPrint = await executeQuery(
+      ctx.principal,
+      scope,
+      (q) => loadCompanyForPrint(q, ctx.entityId),
+      { name: 'print.company.load' },
+    );
+    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId);
+  },
+  render: (data) => renderProforma(data),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachProformaPdf,
+      { entityId: ctx.entityId, proformaId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
 /** A registered type, its data type hidden: what the worker calls. */
 export interface RegisteredDocument {
   purpose: RenderedFilePurpose;
@@ -297,13 +420,103 @@ function register<D>(type: DocumentType<D>): RegisteredDocument {
   };
 }
 
-/** The registered types: the proof page, and the quote with its record and attach command (S1). */
+/**
+ * The registered types: the proof page, the quote with its record and attach command (S1), and
+ * the proforma with its own (FN1).
+ */
 export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>> = {
   company_letterhead_proof: register(letterheadProof),
   quote: register(quoteDocument),
+  // FN1: a proforma, with its record and attach command.
+  proforma: register(proformaDocument),
 };
 
 /** The registered type of a job, or undefined for a type no loader prints yet. */
 export function documentType(type: PdfDocumentType): RegisteredDocument | undefined {
   return Object.hasOwn(DOCUMENT_TYPES, type) ? DOCUMENT_TYPES[type] : undefined;
+}
+
+// Q1 labels
+/** A job's sheet of labels: `kind: 'labels'` of `PdfRenderJob`. */
+export type LabelsTarget = Extract<PdfRenderJob['target'], { kind: 'labels' }>;
+
+/** A label kind the worker prints: how it reads its labels, as the worker of the sheet's company. */
+export interface LabelType {
+  load: (ids: readonly string[], ctx: LoadContext) => Promise<LabelPrint[]>;
+}
+
+/** A sheet's labels as the template prints them, each QR code naming its record by id. */
+export function labelPrintsOf(sheet: LabelsForPrintDto): LabelPrint[] {
+  if (sheet.labelKind === 'serial') {
+    return sheet.labels.map((l) => ({
+      kind: 'serial',
+      qrPayload: labelPayload('serial', l.id),
+      companyName: l.companyName,
+      itemName: l.itemName,
+      sku: l.sku,
+      serialNo: l.serialNo,
+    }));
+  }
+  return sheet.labels.map((l) => ({
+    kind: 'bin',
+    qrPayload: labelPayload('bin', l.id),
+    hubName: l.hubName,
+    hubCode: l.hubCode,
+    binCode: l.binCode,
+  }));
+}
+
+function labelType(kind: 'serial' | 'bin'): LabelType {
+  return {
+    load: async (ids, ctx) =>
+      labelPrintsOf(
+        await executeQuery(
+          ctx.principal,
+          { entityIds: [ctx.entityId], requestId: ctx.requestId },
+          (q) => loadLabelsForPrint(q, kind, ids),
+          { name: 'print.labels.load' },
+        ),
+      ),
+  };
+}
+
+/**
+ * The label kinds the worker prints (docs/03-roadmap-appendix/phase3.md §7.4): serials and bins.
+ * A package's label has its template (`PackageLabelPrint`) and is registered by dispatch (D2),
+ * whose packages it reads; until then a package sheet is refused for good.
+ */
+export const LABEL_TYPES: Partial<Record<LabelKind, LabelType>> = {
+  serial: labelType('serial'),
+  bin: labelType('bin'),
+};
+
+/**
+ * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file under the
+ * sheet's id, which the screen that asked for it waits for. A label the worker may no longer
+ * print (a bin archived since) is left out; a sheet left with none is refused for good.
+ */
+export async function printLabelSheet(
+  target: LabelsTarget,
+  ctx: LoadContext,
+): Promise<{ html: string; size: LabelSize; fileName: string; count: number }> {
+  const type = Object.hasOwn(LABEL_TYPES, target.labelKind)
+    ? LABEL_TYPES[target.labelKind]
+    : undefined;
+  if (type === undefined) {
+    throw new DomainError('not_found', `no loader prints ${target.labelKind} labels`, {
+      reason: 'document_type_unknown',
+    });
+  }
+  const labels = await type.load(target.ids, ctx);
+  if (labels.length === 0) {
+    throw new DomainError('not_found', 'no label of the sheet can be printed', {
+      reason: 'label_target_missing',
+    });
+  }
+  return {
+    html: await renderLabelsHtml(labels, target.size),
+    size: target.size,
+    fileName: printCopy()('label.fileName', { count: labels.length }),
+    count: labels.length,
+  };
 }

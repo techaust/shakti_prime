@@ -40,9 +40,13 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
   'projects.schedule.write': 'Schedule engineer visits',
+  // F1 (phase4 §4).
+  'field.device.revoke': "Sign a person's phone out of the field app",
   'documents.read': 'See documents',
   'documents.write': 'Add documents',
   'documents.sensitive.read': 'See identity documents',
+  // FN1 proformas and payment milestones.
+  'finance.read': 'See proformas, payments due and payments',
   'finance.proforma.write': 'Create proformas',
   'finance.payment.write': 'Record payments',
   'finance.recon.write': 'Reconcile with Tally',
@@ -99,6 +103,13 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'voice.session.record': 'Record how long a Talk to Shakti session lasted and what it cost',
   // W2 media retention.
   'messaging.media.expire': 'Remove WhatsApp photos and files after the time they are kept',
+  // H2 reservations.
+  'inventory.reservations.process':
+    'Set stock aside for waiting orders as it arrives, and end holds that have run out',
+  // J1 projects.
+  'projects.draft': 'Start a project when an order that needs installing is confirmed',
+  // FN1 payment milestones.
+  'finance.milestones.process': 'Plan the payments of a confirmed order',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

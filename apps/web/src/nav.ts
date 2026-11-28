@@ -12,14 +12,18 @@ import {
   FileText,
   FileUp,
   Handshake,
+  HardHat,
   House,
   Inbox,
   Layers,
   IndianRupee,
   Library,
+  HandCoins,
   MessageCircle,
+  ListChecks,
   ListTodo,
   MessageCircleQuestion,
+  Landmark,
   MessageSquareText,
   Package,
   PhoneCall,
@@ -328,6 +332,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { key: 'inventory.count.record', scope: 'entity' },
     ],
   },
+  // J1 projects: the company's projects, or an engineer's and a Lead Converter's own.
+  {
+    id: 'projects',
+    href: '/projects',
+    label: 'projects',
+    icon: HardHat,
+    group: 'work',
+    requires: [{ key: 'projects.read', scope: 'own' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -434,6 +447,33 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     // messaging.milestone.set (docs/03-roadmap-appendix/phase2.md §7.1)
     requires: [{ key: 'messaging.templates.write', scope: 'all' }],
+  },
+  // J1: the steps new projects follow, published by the Executive (projects.template.publish).
+  {
+    id: 'settings-project-steps',
+    href: '/settings/project-steps',
+    label: 'settingsProjectSteps',
+    icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // FN1: each company's payment terms per kind of order (finance.terms.publish).
+  {
+    id: 'settings-payment-terms',
+    href: '/settings/payment-terms',
+    label: 'settingsPaymentTerms',
+    icon: HandCoins,
+    group: 'admin',
+    requires: [{ key: 'finance.payment.write', scope: 'all' }],
+  },
+  // J2 customer loans: each company's lenders (crm.lender.create and .update).
+  {
+    id: 'settings-lenders',
+    href: '/settings/lenders',
+    label: 'settingsLenders',
+    icon: Landmark,
+    group: 'admin',
+    requires: [{ key: 'admin.entities.write', scope: 'all' }],
   },
   { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];

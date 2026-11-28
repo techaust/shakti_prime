@@ -3,6 +3,15 @@ import type {
   StockCountLineState,
   StockCountScope,
   StockCountState,
+  // FN1 proformas and payment milestones
+  MilestoneDueRule,
+  MilestoneLoanGate,
+  PaymentMilestoneState,
+  // J1 projects
+  MilestoneState,
+  ProjectFlow,
+  ProjectSegment,
+  ProjectState,
   // H1 stock ledger
   BinKind,
   EditableBinKind,
@@ -107,6 +116,14 @@ import type {
   UserSort,
   UserStatus,
   VoiceSessionMode,
+  // H2 reservations
+  AvailabilityStatus,
+  ReservationState,
+  // J2 customer loans
+  CustomerLoanState,
+  LoanDispatchGate,
+  // Q1 labels
+  LabelKind,
 } from '@shakti/contracts';
 
 // The contract values that code running in the browser reads, copied here because every module
@@ -928,6 +945,10 @@ export const FILE_PURPOSES = [
   'call_transcript',
   // U1 vendors and supplier quotes.
   'vendor_quote',
+  // Q1 labels.
+  'label_sheet',
+  // FN1: a proforma's PDF.
+  'proforma_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1089,3 +1110,116 @@ export const STOCK_COUNT_LINE_STATES = [
   'counted',
   'recount',
 ] as const satisfies readonly StockCountLineState[];
+// H2 reservations and availability
+/** The states of a reservation. */
+export const RESERVATION_STATES = [
+  'active',
+  'picked',
+  'released',
+  'lapsed',
+] as const satisfies readonly ReservationState[];
+
+/** A line's availability: in stock, partly in stock, or on order. */
+export const AVAILABILITY_STATUSES = [
+  'covered',
+  'partly_covered',
+  'short',
+] as const satisfies readonly AvailabilityStatus[];
+// J1 projects
+/** A project's states, in the order the list's filter offers them. */
+export const PROJECT_STATES = [
+  'active',
+  'on_hold',
+  'completed',
+  'cancelled',
+] as const satisfies readonly ProjectState[];
+
+/** The flows a project follows. */
+export const PROJECT_FLOWS = ['standard', 'surya_ghar'] as const satisfies readonly ProjectFlow[];
+
+/** The segments a project is made for. */
+export const PROJECT_SEGMENTS = [
+  'farmer_pumps',
+  'residential_rooftop',
+  'commercial_epc',
+] as const satisfies readonly ProjectSegment[];
+
+/** A step's states. */
+export const MILESTONE_STATES = [
+  'open',
+  'done',
+  'skipped',
+] as const satisfies readonly MilestoneState[];
+
+/** The standard steps a project copies when its company published none (`WORKSHOP_DEFAULTS`). */
+export const DEFAULT_PROJECT_STEPS = [
+  'survey',
+  'dispatch',
+  'install',
+  'commission',
+  'handover',
+] as const;
+// J2 customer loans
+/** A customer loan's states (the `customer-loan` machine). */
+export const CUSTOMER_LOAN_STATES = [
+  'applied',
+  'sanctioned',
+  'disbursed',
+  'rejected',
+] as const satisfies readonly CustomerLoanState[];
+
+/** The states in which a loan is its order's one active loan. */
+export const ACTIVE_LOAN_STATE_VALUES = [
+  'applied',
+  'sanctioned',
+  'disbursed',
+] as const satisfies readonly CustomerLoanState[];
+
+/** What an order's dispatch waits for on its loan. */
+export const LOAN_DISPATCH_GATES = [
+  'disbursed',
+  'sanctioned',
+  'none',
+] as const satisfies readonly LoanDispatchGate[];
+// Q1 labels
+/** What a QR label is for. */
+export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies readonly LabelKind[];
+
+/** At most this many labels in one sheet, and in one reprint. */
+export const LABEL_SHEET_MAX = 500;
+export const LABEL_REPRINT_MAX = 100;
+
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+/** When a payment falls due, in the order Settings › Payment terms offers them. */
+export const MILESTONE_DUE_RULES = [
+  'on_confirmation',
+  'before_dispatch',
+  'on_installation',
+  'days_after_invoice',
+] as const satisfies readonly MilestoneDueRule[];
+/** What a customer loan must reach before a payment falls due. */
+export const MILESTONE_LOAN_GATES = [
+  'none',
+  'sanctioned',
+  'disbursed',
+] as const satisfies readonly MilestoneLoanGate[];
+/** Where a payment stands. */
+export const PAYMENT_MILESTONE_STATES = [
+  'pending',
+  'due',
+  'part_paid',
+  'paid',
+  'waived',
+  'cancelled',
+] as const satisfies readonly PaymentMilestoneState[];
+/** The states of a payment still waiting for money, which the Executive may waive. */
+export const OPEN_MILESTONE_STATES = [
+  'pending',
+  'due',
+  'part_paid',
+] as const satisfies readonly PaymentMilestoneState[];
+/** The most payments one version of the terms holds, and the longest wait after the invoice. */
+export const MILESTONE_STEPS_MAX = 10;
+export const MILESTONE_DUE_DAYS_MAX = 365;
+export const MILESTONE_LABEL_MAX = 60;
+export const MILESTONE_REASON_MAX = 300;

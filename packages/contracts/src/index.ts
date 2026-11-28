@@ -29,6 +29,10 @@ export * from './inventory/enums';
 export * from './inventory/stock';
 // H3 stock counts
 export * from './inventory/counts';
+// H2 reservations and availability
+export * from './inventory/reservations';
+// Q1 labels
+export * from './inventory/labels';
 export * from './catalogue/serial-pattern';
 export * from './numbering/document-no';
 export * from './tax/engine';
@@ -81,6 +85,9 @@ export * from './commands/catalogue/items';
 export * from './commands/tax/set-tax';
 export * from './commands/admin/users';
 export * from './commands/admin/roles';
+// F1 field app foundation.
+export * from './commands/admin/feature-flags';
+export * from './commands/field/devices';
 export * from './commands/profile/set-theme';
 export * from './commands/profile/set-contrast';
 export * from './commands/profile/saved-views';
@@ -127,3 +134,9 @@ export * from './notifications';
 export * from './commands/webhooks/inbox';
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
 export * from './procurement/index';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export * from './finance/index';
+// J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
+export * from './projects/index';
+// J2 customer loans
+export * from './crm/loans';

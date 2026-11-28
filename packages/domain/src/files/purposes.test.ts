@@ -21,9 +21,11 @@ describe('file purposes', () => {
         'knowledge',
         'letterhead',
         'print_proof',
+        'proforma_pdf',
         'quote_pdf',
         'signed_quote',
         'vendor_quote',
+        'label_sheet',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({

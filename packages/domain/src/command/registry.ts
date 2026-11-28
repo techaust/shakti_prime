@@ -14,6 +14,9 @@ import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
 import { inviteUser } from '../commands/admin/invite-user';
 import { revokeSession } from '../commands/admin/revoke-session';
+// F1 field app foundation.
+import { setFeatureFlag } from '../commands/admin/set-feature-flag';
+import { revokeMobileDevice } from '../commands/field/revoke-device';
 import { setRolePermissions } from '../commands/admin/set-role-permissions';
 import { setUserRoles } from '../commands/admin/set-user-roles';
 import { resetTwoFactor } from '../commands/admin/two-factor-reset';
@@ -149,6 +152,18 @@ import {
 import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
+// J1 projects
+import { assignProject } from '../commands/projects/assign-project';
+import { cancelForOrder } from '../commands/projects/cancel-for-order';
+import { createProject, draftProject } from '../commands/projects/create-project';
+import {
+  cancelProject,
+  completeMilestone,
+  completeProject,
+  holdProject,
+  resumeProject,
+} from '../commands/projects/move-project';
+import { publishProjectTemplate } from '../commands/projects/publish-template';
 // H1 stock ledger
 import {
   archiveBin,
@@ -168,6 +183,15 @@ import {
   submitStockCount,
 } from '../commands/inventory/counts';
 import { postStockCount } from '../commands/inventory/counts-post';
+// H2 reservations
+import {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from '../commands/inventory/reservations';
+import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
+// Q1 labels
+import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
   approvePriceList,
   archivePriceList,
@@ -212,6 +236,25 @@ import { setTaxRate } from '../commands/tax/set-tax-rate';
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// FN1 proformas and payment milestones.
+import {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from '../commands/finance/index';
+// J2 customer loans.
+import { createCustomerLoan } from '../commands/crm/loans-create';
+import { sanctionCustomerLoan } from '../commands/crm/loans-sanction';
+import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
+import { rejectCustomerLoan } from '../commands/crm/loans-reject';
+import { waiveLoanGates } from '../commands/crm/loans-waive';
+import { createLender, updateLender } from '../commands/crm/loans-lenders';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -328,6 +371,15 @@ export const commands = Object.freeze({
   [submitStockCount.name]: submitStockCount,
   [postStockCount.name]: postStockCount,
   [cancelStockCount.name]: cancelStockCount,
+  // H2 reservations
+  [extendReservation.name]: extendReservation,
+  [releaseReservation.name]: releaseReservation,
+  [moveReservation.name]: moveReservation,
+  [fillBackorders.name]: fillBackorders,
+  [scanReservations.name]: scanReservations,
+  // Q1 labels
+  [printLabels.name]: printLabels,
+  [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
   [createKit.name]: createKit,
@@ -439,6 +491,38 @@ export const commands = Object.freeze({
   [setItemVendor.name]: setItemVendor,
   [recordVendorQuote.name]: recordVendorQuote,
   [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  [issueProforma.name]: issueProforma,
+  [cancelProforma.name]: cancelProforma,
+  [planMilestonesByHand.name]: planMilestonesByHand,
+  [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [waiveMilestone.name]: waiveMilestone,
+  [publishPaymentTerms.name]: publishPaymentTerms,
+  [attachProformaPdf.name]: attachProformaPdf,
+  [settleCancelledOrder.name]: settleCancelledOrder,
+  [refreshMilestones.name]: refreshMilestones,
+  // J1 projects
+  [draftProject.name]: draftProject,
+  [createProject.name]: createProject,
+  [completeMilestone.name]: completeMilestone,
+  [holdProject.name]: holdProject,
+  [resumeProject.name]: resumeProject,
+  [completeProject.name]: completeProject,
+  [cancelProject.name]: cancelProject,
+  [assignProject.name]: assignProject,
+  [publishProjectTemplate.name]: publishProjectTemplate,
+  [cancelForOrder.name]: cancelForOrder,
+  // F1 field app foundation.
+  [setFeatureFlag.name]: setFeatureFlag,
+  [revokeMobileDevice.name]: revokeMobileDevice,
+  // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
+  [createCustomerLoan.name]: createCustomerLoan,
+  [sanctionCustomerLoan.name]: sanctionCustomerLoan,
+  [disburseCustomerLoan.name]: disburseCustomerLoan,
+  [rejectCustomerLoan.name]: rejectCustomerLoan,
+  [waiveLoanGates.name]: waiveLoanGates,
+  [createLender.name]: createLender,
+  [updateLender.name]: updateLender,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

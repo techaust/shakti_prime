@@ -1,4 +1,18 @@
 import {
+  // FN1 proformas and payment milestones
+  MILESTONE_DUE_DAYS_MAX,
+  MILESTONE_LABEL_MAX,
+  MILESTONE_STEPS_MAX,
+  MILESTONE_WAIVE_REASON_MAX,
+  MilestoneDueRuleSchema,
+  MilestoneLoanGateSchema,
+  OPEN_MILESTONE_STATES,
+  PaymentMilestoneStateSchema,
+  PROFORMA_CANCEL_REASON_MAX,
+  // J2 customer loans
+  ACTIVE_LOAN_STATES as CONTRACT_ACTIVE_LOAN_STATES,
+  CUSTOMER_LOAN_STATES as CONTRACT_CUSTOMER_LOAN_STATES,
+  LOAN_DISPATCH_GATES as CONTRACT_LOAN_DISPATCH_GATES,
   INGEST_ASSIGNEES as CONTRACT_INGEST_ASSIGNEES,
   INGEST_FIELD_TARGETS as CONTRACT_INGEST_FIELD_TARGETS,
   INGEST_CHANNELS as CONTRACT_INGEST_CHANNELS,
@@ -138,7 +152,19 @@ import {
   SerialStateSchema,
   StockAdjustmentSchema,
   StockReasonSchema,
+  // H2 reservations
+  AvailabilityStatusSchema,
+  ReservationStateSchema,
   WarehouseKindSchema,
+  // J1 projects
+  MilestoneStateSchema,
+  ProjectFlowSchema,
+  ProjectSegmentSchema,
+  ProjectStateSchema,
+  // Q1 labels
+  LABEL_REPRINT_MAX,
+  LABEL_SHEET_MAX,
+  LabelKindSchema,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -264,6 +290,15 @@ import {
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
+  // FN1 proformas and payment milestones
+  MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
+  MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
+  MILESTONE_LABEL_MAX as MILESTONE_LABEL_MAX_WEB,
+  MILESTONE_LOAN_GATES as MILESTONE_LOAN_GATES_WEB,
+  MILESTONE_REASON_MAX,
+  MILESTONE_STEPS_MAX as MILESTONE_STEPS_MAX_WEB,
+  OPEN_MILESTONE_STATES as OPEN_MILESTONE_STATES_WEB,
+  PAYMENT_MILESTONE_STATES as PAYMENT_MILESTONE_STATES_WEB,
   // H1 stock ledger
   BIN_KINDS as BIN_KINDS_WEB,
   EDITABLE_BIN_KINDS as EDITABLE_BIN_KINDS_WEB,
@@ -271,6 +306,23 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // H2 reservations
+  AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
+  RESERVATION_STATES as RESERVATION_STATES_WEB,
+  // J1 projects
+  DEFAULT_PROJECT_STEPS,
+  MILESTONE_STATES,
+  PROJECT_FLOWS,
+  PROJECT_SEGMENTS,
+  PROJECT_STATES,
+  // J2 customer loans
+  ACTIVE_LOAN_STATE_VALUES,
+  CUSTOMER_LOAN_STATES as CUSTOMER_LOAN_STATES_WEB,
+  LOAN_DISPATCH_GATES as LOAN_DISPATCH_GATES_WEB,
+  // Q1 labels
+  LABEL_KINDS as LABEL_KINDS_WEB,
+  LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
+  LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
 } from './contract-values';
 import {
   BARCODE_MAX_LENGTH,
@@ -287,6 +339,8 @@ import {
   VOICE_STATE_VALUES,
   VOICE_TOPIC,
 } from './voice-values';
+// J1: the standard steps, as the workshop defaults hold them.
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 
 describe('the contract values copied for the browser', () => {
   it('list every code of their schema, in the same order', () => {
@@ -397,6 +451,33 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_COUNT_STATES).toEqual(StockCountStateSchema.options);
     expect(STOCK_COUNT_SCOPES).toEqual(StockCountScopeSchema.options);
     expect(STOCK_COUNT_LINE_STATES).toEqual(StockCountLineStateSchema.options);
+    // H2 reservations
+    expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
+    expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
+    // J1 projects
+    expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
+    expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
+    expect(PROJECT_SEGMENTS).toEqual(ProjectSegmentSchema.options);
+    expect(MILESTONE_STATES).toEqual(MilestoneStateSchema.options);
+    expect(DEFAULT_PROJECT_STEPS).toEqual(WORKSHOP_DEFAULTS.projects.standardSteps);
+    // J2 customer loans
+    expect(CUSTOMER_LOAN_STATES_WEB).toEqual(CONTRACT_CUSTOMER_LOAN_STATES);
+    expect(ACTIVE_LOAN_STATE_VALUES).toEqual(CONTRACT_ACTIVE_LOAN_STATES);
+    expect(LOAN_DISPATCH_GATES_WEB).toEqual(CONTRACT_LOAN_DISPATCH_GATES);
+    // Q1 labels
+    expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
+    expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
+    expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
+    // FN1 proformas and payment milestones
+    expect(MILESTONE_DUE_RULES_WEB).toEqual(MilestoneDueRuleSchema.options);
+    expect(MILESTONE_LOAN_GATES_WEB).toEqual(MilestoneLoanGateSchema.options);
+    expect(PAYMENT_MILESTONE_STATES_WEB).toEqual(PaymentMilestoneStateSchema.options);
+    expect(OPEN_MILESTONE_STATES_WEB).toEqual(OPEN_MILESTONE_STATES);
+    expect(MILESTONE_STEPS_MAX_WEB).toBe(MILESTONE_STEPS_MAX);
+    expect(MILESTONE_DUE_DAYS_MAX_WEB).toBe(MILESTONE_DUE_DAYS_MAX);
+    expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
+    expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
+    expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);

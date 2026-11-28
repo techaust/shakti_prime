@@ -14,10 +14,10 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
 | Sales order | **yes** | 7 | 9 | 1 | [sales-order.md](sales-order.md) |
 | Dispatch | no | 5 | 6 | 4 | [dispatch.md](dispatch.md) |
-| Project, standard install flow | no | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
+| Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
 | Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
-| Customer loan | no | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
+| Customer loan | **yes** | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
 | Warranty claim | no | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
@@ -29,6 +29,9 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
+| Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
+| Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
+| Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
 
 ## Workshop defaults
 
@@ -47,12 +50,20 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `numbering.docCodes.proforma` | PI |
 | `numbering.docCodes.challan` | DC |
 | `numbering.docCodes.purchase_order` | PO |
+| `numbering.docCodes.project` | PRJ |
 | `numbering.separator` | / |
 | `numbering.serialDigits` | 4 |
 | `pricing.kitPricing` | fixed |
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
 | `stock.reversalDays` | 7 |
+| `stock.reservationHoldDays` | 15 |
+| `stock.reservationReminderDays` | 2 |
+| `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `labels.sizeByKind.serial` | 50x25 |
+| `labels.sizeByKind.bin` | 50x25 |
+| `labels.sizeByKind.package` | 100x50 |
+| `finance.milestoneSteps` | key: advance; label: Advance; percent: 50.00; amount: null; dueRule: on_confirmation; dueDays: null; loanGate: none<br>key: balance; label: Balance; percent: 50.00; amount: null; dueRule: before_dispatch; dueDays: null; loanGate: none |
 | `crm.dispositions` | key: 1; code: interested; label: Interested; nextAction: callback<br>key: 2; code: call_back_later; label: Call back later; nextAction: callback<br>key: 3; code: not_reachable; label: Not reachable; nextAction: retry<br>key: 4; code: switched_off; label: Switched off; nextAction: retry<br>key: 5; code: wrong_number; label: Wrong number; nextAction: wrong_number<br>key: 6; code: not_interested; label: Not interested; nextAction: not_interested<br>key: 7; code: already_bought; label: Already bought; nextAction: not_interested<br>key: 8; code: qualified; label: Qualified; nextAction: qualified |
 | `crm.scoreBase` | 50 |
 | `crm.scoreRules` | none |
@@ -99,6 +110,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.maxPipeVelocityMps` | 2 |
 | `sizing.sanctionedLoadRatio` | 1 |
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
+| `field.offlineDays` | 5 |
+| `field.minimumAppVersion` | 1.0.0 |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |
@@ -107,3 +120,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.whatsappMediaYears` | 3 |
 | `retention.askDays` | 90 |
 | `retention.callRecordingMonths` | 12 |
+| `retention.projectYears` | 8 |

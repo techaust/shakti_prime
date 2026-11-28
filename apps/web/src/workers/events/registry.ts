@@ -12,14 +12,17 @@ import { handleFileUploaded } from '../files/handle-file-uploaded';
 import { indexJobOf } from '../knowledge/job';
 import { discardVaultMasker, maskingConfigured, vaultMasker } from '../ocr/vault-masker';
 import { handleHandoverEvent } from '../handover/handover-event';
+import { handleProjectDraft } from '../projects/draft-event';
+import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
-import { renderJobOf } from '../pdf/job';
+import { labelsJobOf, renderJobOf } from '../pdf/job';
 import { sendJobOf } from '../messaging/job';
 import { whatsappButtonSecret } from '../messaging/button-secret';
 import { recordProbeArrival } from './probe';
+import { handleFillEvent } from '../reservations/fill-event';
 
 /** What a handler is given: the system principal for the event's company and the shared store. */
 export interface EventHandlerContext {
@@ -91,6 +94,17 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       const { renderPdfJob } = await import('../pdf/render-job');
       const { renderDeps } = await import('../pdf/deps');
       await renderPdfJob(renderJobOf(event), renderDeps(ctx.principal, ctx.requestId));
+    },
+  },
+  // Q1: a sheet of QR labels, rendered as a document is: hosted, the publisher sends it to the
+  // render route (`EVENT_JOB_ROUTES`); without a queue it is printed here. The sheet's id is its
+  // file's, so a repeat is harmless.
+  'print.labels.requested': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { renderPdfJob } = await import('../pdf/render-job');
+      const { renderDeps } = await import('../pdf/deps');
+      await renderPdfJob(labelsJobOf(event), renderDeps(ctx.principal, ctx.requestId));
     },
   },
   // A vault file to read and index (docs/03-roadmap-appendix/phase1.md §8.4). Hosted, the publisher sends this
@@ -187,11 +201,32 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleQuoteSent(event, ctx);
     },
   },
+  // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
+  // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
     ordering: 'every',
     handle: async (event, ctx) => {
+      await handleProjectDraft(event, ctx);
+      // The customer's message, and (FN1) the order's payment milestones: each runs whatever the
+      // other answered, and both are safe to repeat, so a failure of either is delivered again.
       const { handleOrderConfirmed } = await import('../messaging/milestones');
-      await handleOrderConfirmed(event, ctx);
+      const { handleOrderConfirmedMilestones } = await import('../finance/plan-milestones');
+      const message = await Promise.allSettled([handleOrderConfirmed(event, ctx)]);
+      await handleOrderConfirmedMilestones(event, ctx);
+      if (message[0].status === 'rejected') throw message[0].reason;
+    },
+  },
+  // J1: a cancelled order's project is cancelled while none of its steps is done, else kept and
+  // its Project Manager told (`projects.project.order_cancelled`, a notice). FN1: its live proforma
+  // and waiting payments are cancelled with it. Each runs whatever the other answered, and both are
+  // safe to repeat, so a failure of either is delivered again.
+  'sales.order.cancelled': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleOrderCancelledFinance } = await import('../finance/order-followups');
+      const project = await Promise.allSettled([handleOrderCancelled(event, ctx)]);
+      await handleOrderCancelledFinance(event, ctx);
+      if (project[0].status === 'rejected') throw project[0].reason;
     },
   },
   // A quote's Accept or Talk to us pressed on WhatsApp (§7.1): checked and answered by the
@@ -224,12 +259,41 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.duplicate.found': { ordering: 'every', handle: notify },
   'crm.enquiry.routed': { ordering: 'every', handle: notify },
   'sales.order.credit_held': { ordering: 'every', handle: notify },
+  // FN1: a confirmed order's payments the platform could not plan, told to Accounts.
+  'finance.milestones.plan_failed': { ordering: 'every', handle: notify },
   'sales.quote.accepted': { ordering: 'every', handle: notify },
   // A missed call's callback, told to the lead's owner (docs/03-roadmap-appendix/phase2.md §7.4).
   'calls.missed.recorded': { ordering: 'every', handle: notify },
   // p2-fixes (I1 re-check N2): an enquiry that joined a nurtured lead, told to its owner.
   'crm.lead.attached': { ordering: 'every', handle: notify },
+  // H2: stock into a bin, or a hold that ended, goes to the item's backorders in order of
+  // confirmation (docs/03-roadmap-appendix/phase3.md §7.1); a hold about to end is told to the
+  // order's owner and the company's Inventory Managers.
+  'inventory.stock.moved': { ordering: 'every', handle: fill },
+  'inventory.reservation.released': { ordering: 'every', handle: fill },
+  'inventory.reservation.moved': { ordering: 'every', handle: fill },
+  'inventory.reservation.lapsed': { ordering: 'every', handle: fill },
+  'inventory.reservation.expiring': { ordering: 'every', handle: notify },
+  // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
+  'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // J2: a loan turned down, told to the owner of the order's lead or customer.
+  'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
+  'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
+  'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
+  'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
 };
+
+/** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
+async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleOrderLoanMoved } = await import('../finance/order-followups');
+  await handleOrderLoanMoved(event, ctx);
+}
+
+/** The backorder fill after an event that brought or freed stock. */
+async function fill(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  await handleFillEvent(event, ctx);
+}
 
 /** Every notifying event is handled the same way: its notices, then their pushes. */
 async function notify(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

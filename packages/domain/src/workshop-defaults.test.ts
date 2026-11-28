@@ -21,6 +21,7 @@ describe('workshop defaults', () => {
           proforma: 'PI',
           challan: 'DC',
           purchase_order: 'PO',
+          project: 'PRJ',
         },
         separator: '/',
         serialDigits: 4,
@@ -29,7 +30,34 @@ describe('workshop defaults', () => {
       credit: { exposureCountsConfirmedOrders: true },
       dispatch: { ewayBillThresholdPaise: 5_000_000n },
       // H1 stock ledger
-      stock: { reversalDays: 7 },
+      stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
+      // J1 projects
+      projects: { standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'] },
+      // Q1 labels
+      labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
+      // FN1 payment milestones
+      finance: {
+        milestoneSteps: [
+          {
+            key: 'advance',
+            label: 'Advance',
+            percent: '50.00',
+            amount: null,
+            dueRule: 'on_confirmation',
+            dueDays: null,
+            loanGate: 'none',
+          },
+          {
+            key: 'balance',
+            label: 'Balance',
+            percent: '50.00',
+            amount: null,
+            dueRule: 'before_dispatch',
+            dueDays: null,
+            loanGate: 'none',
+          },
+        ],
+      },
       crm: {
         dispositions: [
           { key: 1, code: 'interested', label: 'Interested', nextAction: 'callback' },
@@ -200,6 +228,8 @@ describe('workshop defaults', () => {
         sanctionedLoadRatio: 1,
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
+      // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
+      field: { offlineDays: 5, minimumAppVersion: '1.0.0' },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
         unqualifiedLeadMonths: 24,
@@ -210,6 +240,7 @@ describe('workshop defaults', () => {
         whatsappMediaYears: 3,
         askDays: 90,
         callRecordingMonths: 12,
+        projectYears: 8,
       },
     });
   });

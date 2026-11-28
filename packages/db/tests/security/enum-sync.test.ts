@@ -1,4 +1,9 @@
 import {
+  MilestoneDueRuleSchema,
+  MilestoneLoanGateSchema,
+  PaymentMilestoneStateSchema,
+  PaymentPlanFailureSchema,
+  ProformaStateSchema,
   VOICE_SESSION_MODES,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
@@ -76,6 +81,11 @@ import {
   SizingKindSchema,
   StageKindSchema,
   SubsidySchemeSchema,
+  // J1 projects
+  MilestoneStateSchema,
+  ProjectFlowSchema,
+  ProjectSegmentSchema,
+  ProjectStateSchema,
   SupplyKindSchema,
   TaskKindSchema,
   TaskStateSchema,
@@ -106,10 +116,18 @@ import {
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
+  RESERVATION_RELEASE_KINDS,
+  RESERVATION_STATES,
   WAREHOUSE_KINDS,
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
+  // F1 field app foundation
+  MOBILE_DEVICE_REVOKE_REASONS,
+  // J2 customer loans
+  ACTIVE_LOAN_STATES,
+  CUSTOMER_LOAN_STATES,
+  LOAN_DISPATCH_GATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -211,6 +229,29 @@ const PAIRS: Record<string, readonly string[]> = {
   commission_accruals_basis_check: CommissionBasisSchema.options,
   commission_accruals_state_check: CommissionAccrualStateSchema.options,
   commission_accruals_cancel_check: CommissionAccrualStateSchema.extract(['cancelled']).options,
+  // FN1 proformas and payment milestones.
+  proformas_state_check: ProformaStateSchema.options,
+  proformas_supply_kind_check: SupplyKindSchema.options,
+  proformas_gst_split_check: SupplyKindSchema.options,
+  // Only a cancelled proforma says why.
+  proformas_cancel_check: ProformaStateSchema.extract(['cancelled']).options,
+  payment_milestone_templates_segment_check: SegmentSchema.options,
+  payment_milestones_due_rule_check: MilestoneDueRuleSchema.options,
+  // Only a payment due days after the invoice names its days.
+  payment_milestones_due_days_check: MilestoneDueRuleSchema.extract(['days_after_invoice']).options,
+  payment_milestones_loan_gate_check: MilestoneLoanGateSchema.options,
+  payment_milestones_state_check: PaymentMilestoneStateSchema.options,
+  // What is paid matches the state: nothing while pending or due, part, or all.
+  payment_milestones_paid_check: PaymentMilestoneStateSchema.extract([
+    'pending',
+    'due',
+    'part_paid',
+    'paid',
+  ]).options,
+  // FN1 fix round: why the platform could not plan an order's payments.
+  sales_orders_payment_plan_failure_check: PaymentPlanFailureSchema.options,
+  // Only a waived milestone carries its waiver.
+  payment_milestones_waive_check: PaymentMilestoneStateSchema.extract(['waived']).options,
   // Only a pump sizing names a catalogue pump.
   sizings_item_kind_check: SizingKindSchema.extract(['pump']).options,
   tasks_kind_check: TaskKindSchema.options,
@@ -307,6 +348,37 @@ const PAIRS: Record<string, readonly string[]> = {
   stock_counts_scope_lists_check: STOCK_COUNT_SCOPES,
   stock_counts_posted_check: ['posted'],
   stock_counts_cancelled_check: ['cancelled'],
+  // H2: a reservation's state and how a released one ended; a released one, and only one, says
+  // how, and only a person's release or a cancellation says why.
+  reservations_state_check: RESERVATION_STATES,
+  reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
+  reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
+  // one on hold or cancelled says why; a step done says when, one skipped why.
+  project_flow_templates_segment_check: ProjectSegmentSchema.options,
+  projects_segment_check: ProjectSegmentSchema.options,
+  projects_scheme_check: SubsidySchemeSchema.options,
+  projects_flow_check: ProjectFlowSchema.options,
+  projects_flow_scheme_check: ['surya_ghar', 'pm_surya_ghar'],
+  projects_state_check: ProjectStateSchema.options,
+  projects_hold_reason_check: ['on_hold'],
+  projects_cancel_reason_check: ['cancelled'],
+  project_milestones_state_check: MilestoneStateSchema.options,
+  project_milestones_done_check: ['done'],
+  project_milestones_skip_check: ['skipped'],
+  // F1: the field app's phones run Android only (`MobileDevice.platform`), and are signed out by
+  // the app, from the web or for a refresh token presented twice.
+  mobile_devices_platform_check: ['android'],
+  mobile_devices_revoked_reason_check: MOBILE_DEVICE_REVOKE_REASONS,
+  // J2: a loan's states; which states carry a sanction, a disbursal, a rejection; what the dispatch
+  // waits for (the key it is read by, then its values).
+  customer_loans_state_check: CUSTOMER_LOAN_STATES,
+  customer_loans_sanction_check: ACTIVE_LOAN_STATES,
+  customer_loans_disbursed_check: ['disbursed'],
+  customer_loans_rejected_check: ['rejected'],
+  customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
+  // Only a rejected loan's gates are waived.
+  customer_loans_waiver_check: ['rejected'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {
