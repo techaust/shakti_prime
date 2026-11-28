@@ -96,6 +96,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'calls.missed.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // p2-fixes (I1 re-check N2).
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
+  // FN1: an order's payments the platform could not plan.
+  'finance.milestones.plan_failed': { path: NOTIFY_PATH, body: (event) => event },
   // H2: an order's held stock released soon.
   'inventory.reservation.expiring': { path: NOTIFY_PATH, body: (event) => event },
   // J1: a project kept for its cancelled order.

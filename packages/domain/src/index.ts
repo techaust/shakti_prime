@@ -1001,6 +1001,32 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from './commands/finance/index';
+export {
+  milestoneDueOn,
+  milestoneLoanAnswer,
+  planMilestones,
+  splitMilestoneAmounts,
+} from './finance/plan-milestones';
+export type {
+  LoanGateAnswer,
+  MilestoneMoments,
+  OrderLoan,
+  PlannedMilestone,
+} from './finance/plan-milestones';
+export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
+export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {

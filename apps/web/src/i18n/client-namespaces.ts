@@ -102,7 +102,7 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'holds', 'loans', 'orders', 'projects', 'quotes'],
+  '/orders': ['common', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   '/projects': ['common', 'projects'],
@@ -112,6 +112,7 @@ export const CLIENT_SCOPES = {
     'common',
     'companies',
     'files',
+    'finance',
     'leadSources',
     'loans',
     'pipelineSettings',

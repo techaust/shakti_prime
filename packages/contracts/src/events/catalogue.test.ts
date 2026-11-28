@@ -63,9 +63,15 @@ describe('the event catalogue', () => {
         'crm.lead.created',
         // J2: a loan turned down, told to the owner of the order's lead or customer.
         'crm.loan.rejected',
+        // FN1 with J2: a loan's move lets the order's payments it held fall due.
+        'crm.loan.disbursed',
+        'crm.loan.gates_released',
+        'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
         'files.file.uploaded',
+        // FN1: an order's payments the platform could not plan, told to Accounts.
+        'finance.milestones.plan_failed',
         // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told.
         'inventory.reservation.expiring',
         'inventory.reservation.lapsed',
@@ -82,9 +88,11 @@ describe('the event catalogue', () => {
         'print.document.requested',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
-        'sales.order.cancelled',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
+        // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are
+        // cancelled with it.
+        'sales.order.cancelled',
         'sales.order.confirmed',
         'sales.order.credit_held',
         'sales.quote.accepted',
