@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents, masking, sensitive files, row security |
 | Usage | briefed 27-11-2026; built from 27-11-2026 on Opus 5.5 at high (a seat's own account; worktree j3-documents, Postgres 54332, app 3032); finished 28-11-2026 on Opus 5.5 at high (lane 92, the lead's VM) |
-| State | prepped (after J1 and H2) |
-| Next step | the lead's integration: `main` taken in at `2cd02a14`, migrations 0263 to 0265, the three J1 items done, the Linux baselines made (Integration prep, 28-11-2026) |
+| State | prep blocked (after FN1): two of main's phone catalogue pictures |
+| Next step | the lead: `main` (`055332d8`) taken in, migrations 0269 to 0271, the three J1 items done, every integrate part and the desktop baselines pass; the phone verify fails only on `catalogue.spec.ts`'s two pictures, whose unmasked date is `main`'s (Integration prep after FN1, 28-11-2026) |
 
 ## Brief
 Build [phase4 §6.3](../../03-roadmap-appendix/phase4.md#63-j3-customer-documents-and-requirements) as written. SECURITY §5 and §11 items 7 and 8 are the heart of this slice. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -344,3 +344,48 @@ Verdict: **two high findings block the merge** (H1 in the slice, H2 at the merge
 - **Questions for the lead:**
   - J1's milestones carry `requires` (document requirement keys, from the Executive's checklist), and `app.project_missing_documents()` ignores it. As phase4 §6.3 says, it reads only J3's `document_requirements` for the project's flow and step. If a step's `requires` should count too, that is a design decision.
   - Customer merges: `app.merge_customers()` (0185) moves orders but neither J1's projects nor J3's documents, which stay on the archived customer. This was there before the merge, and the merge did not cause it.
+
+### 28-11-2026, Integration prep after FN1 (the same lane, the same worktree): blocked on two of `main`'s phone pictures
+FN1 (#309, migrations 0263 to 0268) merged while the first pass ran. `main` was taken in again at `055332d8`, and every step above ran again. Where this section differs from the first pass, this section holds.
+- **Merge commit `fe5a5dc6`** from `3b68108c`, as §5 says, with `renumber-migrations.mjs origin/main 3b68108c` (after `pnpm install`), `pnpm db:generate` ("No schema changes, nothing to migrate"), `pnpm db:docs` and `machines:docs`.
+  - Conflicts: `en.json` by `merge-json.py` (no key changed on both sides); `copy-lint.config.json` by `merge-copylint.py`.
+  - The lists by `merge-union.py`, each hunk read. `agent-refusals.test.ts` lost the `},` after J3's `documents.requirement.set` input, which was put back.
+  - DATABASE: FN1's `proforma_pdf` purpose line beside J3's `customer_document`, and the `files` row as `main`'s with J3's `account_id` sentence.
+  - `js-budget.json`: both sides raised `/admin/integrations` to 243 kB. FN1's reason was kept, and the page measures 242.5 kB with both entries.
+  - `docs/data/*` and the three `home-executive` pictures were taken from `main`, then regenerated and remade.
+  - Typecheck at once: 12 of 12.
+- **Migrations' new numbers:** 0263 → **0269** `j3_documents`, 0264 → **0270** `j3_documents_rls`, 0265 → **0271** `j3_documents_project_fk`. 0269 and 0271 are byte for byte the slice's. Journal times: 0268 `1795821394220`, 0269 `…395220`, 0270 `…396220`, 0271 `1795875790135`. The chain 0268 → 0269 → 0270 → 0271 links by `prevId`. DATABASE cites 0269, 0270 and 0271.
+- **Redefinitions against FN1:**
+  - `app.file_purpose_grant()` in 0270 is now FN1's latest (0266, with `proforma_pdf`: writer `files.process:entity`, reader `finance.read`) plus the one `customer_document` writer line, and nothing else differs.
+  - `files_purpose_check`: FN1's 0265 is the latest, with `customer_document`, `label_sheet` and `proforma_pdf`. J3 does not redefine it.
+  - FN1 redefines `app.platform_only_permissions()`, `app.order_loan_gate()` and the notification type checks. J3 touches none of them.
+  - Items 1 and 2 (the key to `projects`, `app.project_missing_documents()`) are unchanged in 0270 and 0271.
+- **Shared lists:** no key twice in the registry (252), the events (87), `FIELD_KINDS` (373), the audit actions (262), the code groups, `nav.ts` (42), the journey users or the `testing/index.ts` lists. In the matrix fixture, FN1's `per(e, 0xa0)` and `0xa1` are a proforma and its line, and its file is `0xa4`, so J3's files at `0xa0` and `0xa1` clash with no file.
+- **`integrate.sh` again, four parts on a fresh Postgres on 54340** (`urls_not_on_54340=0`; logs `j3prep/r2-int*.log`):
+  - `install lint format copylint generated typecheck`: every step rc=0; `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: rc=0; `=== INTEGRATION PARTIAL (unit)`. Domain 2,977, web 1,295 passed and 1 skipped, contracts 347, db 168, tokens 146, ui 107, voice 49, voice-agent 23, copy-lint 17, tally-connector 68 passed and 1 skipped; field 7 suites, 31 tests.
+  - `security dbverify`, with CI's OCR model: rc=0 both; `=== INTEGRATION PARTIAL (security dbverify)`. db 71 files, 2,122 passed; domain 121 files, 1,680 passed; web 44 files, 511 passed. The 5 masking cases ran. `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`: rc=0 each; `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 3 moderate, all ignored as reviewed. Build: 2 of 2 tasks. JavaScript budget: every page within its budget (71 pages). The closest pages are `/price-master` at 248.0 of 248 kB, `/catalogue` 246.5 of 247 and `/admin/integrations` 242.5 of 243. Gitleaks: 31 commits, no leaks.
+- **Journeys and Linux baselines again**, each run on a fresh slot database, update then verify:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 254 passed, 1 skipped | 254 passed, 1 skipped, nothing changed |
+  | desktop-dark | 240 passed, 15 skipped | 240 passed, 15 skipped, nothing changed |
+  | phone | 240 passed, 15 skipped | **238 passed, 2 failed**, 15 skipped |
+
+  Pictures changed this round, each looked at:
+  - desktop-light and desktop-dark: `design`, `admin-agents`, `integration-health` and `settings-pipelines`. The Executive's menu mask is 34 px longer again (y 1496 to 1530), with Document requirements and FN1's Payment terms both in the menu. On desktop-light, `settings-pipelines` also differs by a few pixels beside a stage's "Move up" (rendering).
+  - All three projects: `home-executive`. Its "Where to go" has the Document requirements card beside FN1's Payment terms: desktop 2274 → 2294 px, phone 5260 → 5370 px.
+  - Unchanged: J3's own `customer-documents` and `document-requirements` from the first pass.
+- **Blocked, for a reason outside the merge.** On phone, `catalogue.spec.ts`'s pictures `catalogue-items` and `catalogue-read-only` fail. The failure lines:
+
+  ```
+  ✘ [phone] › e2e/catalogue.spec.ts:17:3 › as an Executive, acting for every company › the items, and the add item dialog (and retry #1)
+  ✘ [phone] › e2e/catalogue.spec.ts:84:3 › as a tele-caller, who reads prices only › reads the catalogue without the add actions (and retry #1)
+  Error: expect(page).toHaveScreenshot(expected) failed
+    330 pixels (ratio 0.01 of all image pixels) are different.
+  ```
+
+  The phone layout's item cards show each item's date unmasked. `main`'s baselines (H2's `75fc76a5`, made on 28-11 in India) read 28-11-2026, but the runs after 18:30 UTC read 29-11-2026 (the journeys' stock items carry the seed's date). The update run wrote the 29-11 pictures. I did not commit them, because they would fail again on any other day. The fix belongs to `main`: mask the date in `catalogue.spec.ts`'s two pictures, or seed those items with a fixed date. With it, the phone verify would pass, since nothing else failed.
+- **Left for the lead, as in the first pass:** the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions (the milestones' `requires`, customer merges).
