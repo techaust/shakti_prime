@@ -60,4 +60,5 @@ Last reading 28-11 13:45 UTC: lead 5h 2 wk 10 · seat 1 5h 0 wk 29 · seat 2 5h 
 - **Field app:** F1's key pair required in productionConfigProblems before F5; F1's Sentry React Native package needs the owner's yes; the F1 phones picture's masks show over the panel (scope snap to the dialog).
 - **Projects and documents:** J5 writes unavailability on `hr.leave.approved`; who records customer loans (Phase 4 §12); J3 L5 (unfiled customer uploads) and L6 (tesseract.js traced files); `app.file_is_sensitive` has no company filter; the J1 home cards' missing full stops.
 - **Purchasing and HR:** U2 tax on a purchase from an unregistered vendor (CA's golden set); HR1 finding 7 (leave for a person with no sign-in, cancelling approved leave: HR-2).
+- **Journeys:** R3's prep saw the catalogue picture's Last changed column showing the run's date in `main`'s baseline (`catalogue-items`); check it is masked, or it fails on another day. J6's builder saw `outbox-event-route.test.ts` (in-process delivery) fail once under load.
 - **Process:** the JavaScript budget creep from menu entries (each merge raises shared pages; load the menu lazily or budget the shell once).
