@@ -19,12 +19,15 @@ export const isoText = (expr: SQL): SQL =>
  * The projects in the person's working set: those they run or are on (their own, whatever their
  * role reads besides), live, or finished within `finishedProjectDays`. Row security decides the
  * rest: a project of a company outside the request, or one the person may not read, is never seen.
+ * The person's own assignments and projects are found first, by their indexes, so the policies'
+ * `own` predicate runs for those rows only, never across the company.
  */
 export const memberProjects = (): SQL => sql`
   select p.* from public.projects p
-   where (p.owner_id = app.user_id()
-          or exists (select 1 from public.project_assignments a
-                      where a.project_id = p.id and a.person_id = app.user_id()))
+   where p.id in (select a.project_id from public.project_assignments a
+                   where a.person_id = (select app.user_id())
+                  union all
+                  select o.id from public.projects o where o.owner_id = (select app.user_id()))
      and (p.state in ('active', 'on_hold')
           or p.state_changed_at >= pg_catalog.now()
                - ${WORKSHOP_DEFAULTS.field.finishedProjectDays} * interval '1 day')`;

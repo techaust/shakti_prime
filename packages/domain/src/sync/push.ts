@@ -7,7 +7,13 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import { answerFailure, fieldsNewerOnServer, sameValue, type FailureAnswer } from './conflicts';
+import {
+  answerFailure,
+  FIELDS_NEWER_ON_SERVER,
+  fieldsNewerOnServer,
+  sameValue,
+  type FailureAnswer,
+} from './conflicts';
 import { pushableCommand, type SyncCollectionSpec } from './collections';
 import { readSyncRecords } from './pull';
 

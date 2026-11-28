@@ -1,6 +1,6 @@
 import { SyncPullResponse, type SyncChange } from '@shakti/contracts';
 import type { RequestContext, RequestTx } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 import { SYNC_REGISTRY, type SourceRow, type SyncCollectionSpec } from './collections';
@@ -116,7 +116,9 @@ export function syncPull(
       const mark =
         covered && state.base !== undefined ? state.base.at - SYNC_OVERLAP_MS : undefined;
       const after = position?.code === spec.code ? position : undefined;
-      const rows = await changedRows(ctx.tx, spec, mark, after, remaining + 1);
+      const rows: SourceRow[] = await ctx.tx.execute(
+        changesQuery(spec, mark, after, remaining + 1),
+      );
       const page = rows.slice(0, remaining);
       changes.push(...(await toChanges(ctx.tx, spec, page)));
       if (rows.length > remaining) {
@@ -154,22 +156,29 @@ async function databaseNow(tx: RequestTx): Promise<number> {
 }
 
 /**
- * Each collection's membership hashes: of every id in the working set now, and of the ids there
- * since before `before` (the last round's start), for comparing with that round's hash.
+ * A collection's membership hashes: of every id in its working set now, and of the ids there since
+ * before `cutoff` (the last round's start), for comparing with that round's hash.
  */
+export function membershipQuery(spec: SyncCollectionSpec, cutoff: Date): SQL {
+  return sql`
+    select pg_catalog.md5(coalesce(pg_catalog.string_agg(s.id::text, ',' order by s.id), '')) as now,
+           pg_catalog.md5(coalesce(pg_catalog.string_agg(s.id::text, ',' order by s.id)
+                                     filter (where s.since < ${cutoff.toISOString()}::timestamptz), '')) as before
+      from (${spec.source()}) s`;
+}
+
 async function membership(
   tx: RequestTx,
   registry: readonly SyncCollectionSpec[],
   before: number | undefined,
 ): Promise<Map<string, { now: string; before: string }>> {
-  const cutoff = new Date(before ?? 0).toISOString();
+  const cutoff = new Date(before ?? 0);
   const hashes = new Map<string, { now: string; before: string }>();
   for (const spec of registry) {
-    const [row] = (await tx.execute(sql`
-      select pg_catalog.md5(coalesce(pg_catalog.string_agg(s.id::text, ',' order by s.id), '')) as now,
-             pg_catalog.md5(coalesce(pg_catalog.string_agg(s.id::text, ',' order by s.id)
-                                       filter (where s.since < ${cutoff}::timestamptz), '')) as before
-        from (${spec.source()}) s`)) as unknown as { now: string; before: string }[];
+    const [row] = (await tx.execute(membershipQuery(spec, cutoff))) as unknown as {
+      now: string;
+      before: string;
+    }[];
     hashes.set(spec.code, { now: row?.now ?? '', before: row?.before ?? '' });
   }
   return hashes;
@@ -183,13 +192,12 @@ export function combine(parts: readonly (readonly [string, string | undefined])[
 }
 
 /** The collection's rows changed since `mark`, after `after`, in change order. */
-async function changedRows(
-  tx: RequestTx,
+export function changesQuery(
   spec: SyncCollectionSpec,
   mark: number | undefined,
   after: Omit<CursorPosition, 'code'> | undefined,
   limit: number,
-): Promise<SourceRow[]> {
+): SQL {
   const since =
     mark === undefined
       ? sql``
@@ -198,12 +206,12 @@ async function changedRows(
     after === undefined
       ? sql``
       : sql`and (s.changed_at, s.id) > (timestamptz 'epoch' + ${after.changedUs}::bigint * interval '1 microsecond', ${after.id}::uuid)`;
-  return await tx.execute(sql`
+  return sql`
     select s.*, ((extract(epoch from s.changed_at) * 1000000)::bigint)::text as changed_us
       from (${spec.source()}) s
      where true ${since} ${keyset}
      order by s.changed_at, s.id
-     limit ${limit}`);
+     limit ${limit}`;
 }
 
 /** A page's rows as upserts, each record through its collection's strict DTO. */
