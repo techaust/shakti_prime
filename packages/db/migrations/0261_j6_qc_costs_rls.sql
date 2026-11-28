@@ -218,34 +218,42 @@ grant update (state, decided_at, decided_by, reject_reason, updated_at) on qc_in
 grant update (kind) on vendors to app_user;
 --> statement-breakpoint
 
--- 6. Whether a project's step may be marked done as far as its quality check goes (the guard
---    qc_not_signed_off of projects.milestone.complete): true when the newest checklist of the
---    project's company and segment for the step has no items, or there is none, or the step has a
---    signed-off inspection. False for a project outside the request's companies.
+-- 6. Whether a project's step may be marked done as far as its quality check goes: true when the
+--    newest checklist of the project's company and segment for the step has no items, or there is
+--    none, or the step has a signed-off inspection. app.qc_step_clear() answers it with no request
+--    check, for the step's own guard below and the definer after it, which run it as the owner; no
+--    request role may call it.
+create or replace function app.qc_step_clear(p_project uuid, p_step text) returns boolean
+  language sql stable set search_path = '' as $$
+  select coalesce((select pg_catalog.jsonb_array_length(c.items_json)
+                     from public.projects p
+                     join public.checklists c
+                       on c.entity_id = p.entity_id and c.segment = p.segment and c.step_key = p_step
+                    where p.id = p_project
+                    order by c.version desc
+                    limit 1), 0) = 0
+      or exists (select 1 from public.qc_inspections i
+                   join public.project_milestones m on m.id = i.milestone_id
+                  where i.project_id = p_project and m.project_id = p_project and m.key = p_step
+                    and i.state = 'signed_off')
+$$;
+--> statement-breakpoint
+revoke execute on function app.qc_step_clear(uuid, text) from public, readonly_reporter;
+--> statement-breakpoint
+
+--    The same answer for a request (the guard qc_not_signed_off of projects.milestone.complete and
+--    the QC tab): for a holder of projects.read, of a project in the request's companies; false
+--    for any other project.
 create or replace function app.project_qc_signed_off(p_project uuid, p_step text) returns boolean
   language plpgsql stable security definer set search_path = '' as $$
-declare
-  v_project public.projects%rowtype;
-  v_items integer;
 begin
   if app.user_id() is null or not app.has_perm('projects.read:own') then
     raise exception 'projects.read is required' using errcode = '42501';
   end if;
-  select * into v_project from public.projects p
-   where p.id = p_project and p.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
-  if v_project.id is null then
-    return false;
-  end if;
-  select pg_catalog.jsonb_array_length(c.items_json) into v_items
-    from public.checklists c
-   where c.entity_id = v_project.entity_id and c.segment = v_project.segment and c.step_key = p_step
-   order by c.version desc
-   limit 1;
-  return coalesce(v_items, 0) = 0
-      or exists (select 1 from public.qc_inspections i
-                   join public.project_milestones m on m.id = i.milestone_id
-                  where i.project_id = p_project and m.project_id = p_project and m.key = p_step
-                    and i.state = 'signed_off');
+  return exists (select 1 from public.projects p
+                  where p.id = p_project
+                    and p.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     and app.qc_step_clear(p_project, p_step);
 end
 $$;
 --> statement-breakpoint
@@ -260,7 +268,7 @@ create or replace function app.project_milestones_qc_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
   if new.state = 'done' and old.state <> 'done'
-     and not app.project_qc_signed_off(new.project_id, new.key) then
+     and not app.qc_step_clear(new.project_id, new.key) then
     raise exception 'the step''s quality check is not signed off'
       using errcode = 'check_violation', constraint = 'qc_not_signed_off';
   end if;
