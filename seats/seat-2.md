@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 18:31 UTC
+updated: 28-11-2026 19:08 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -259,14 +259,6 @@ wait_for: report: j5-scheduling early check
 done_when: report: j5-scheduling done
 note: continue. The lead accepts assumptions 1 to 11. @dnd-kit/core 6.3.1 and maplibre-gl 6.18.0 are now in apps/web/package.json and the lockfile (the lead's commit c0ff052c, the owner's question 12 list): pull, run pnpm install --frozen-lockfile in your worktree first, and use only those two. Build the rest of the brief: the board's queries with EXPLAIN (ANALYZE) at 30 engineers x 7 days x 6 visits, the server actions, /projects/schedule (day and week by engineer or crew, drag and drop plus a keyboard path for every move, the unassigned queue, Unavailability, the map behind schedule_map, lazy-loaded with the drag layer), the tile URL's variable in turbo.json and .env.example with no key (turbo.json is a checks file: say so in the report), the new page's js-budget entry as measured, the journey's spec (you cannot run it on a seat; say so: the prep runs it), and phase4 §7.2's Built record. pnpm format:check before the report.
 
-lane: 123
-role: prep
-branch: feat/r3-warranty
-run_file: docs/runs/phase3/r3-warranty.md
-wait_for: none
-done_when: report: r3-warranty prepped after j1
-note: a full prep after J1 (#307, migrations 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. R3 redefines app.next_document_no() and document_sequences_doc_type_check (main now has J1's project series), the notification checks (main: J2 loan_rejected, J1 project_order_cancelled) and app.platform_only_permissions() (main: J1 projects.draft): each carries every line of main's latest plus R3's own; check R3's rows in X4's reason registry against main's 0240. R3's audit field is claimRejectedReason (keep its label in apps/web/src/screens/audit.ts). Restart after the block (the lead, 15:25): the lead's commit 40482434 fixes the two journeys (labels counts 5 bins; the supplier field by exact label). main has since moved to 2cd02a14 (H2 #308, 0260 to 0262): take it in too, R3's migrations after 0262, then every part and the journeys again. Commit with the subject "report: r3-warranty prepped after j1".
-
 lane: 124
 role: prep
 branch: feat/u2-purchase-orders
@@ -289,7 +281,7 @@ branch: feat/j6-qc-costs
 run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs fixes
 done_when: report: j6-qc-costs prepped
-note: a full prep, after lane 123 (one prep at a time). The lead read the fix round's diff and accepts it (17:50). Take main in as the prep prompt says (main has H2 #308, 0260 to 0262, FN1 #309, 0263 to 0268, and perhaps HR1 by then), J6's migrations after main's last, on a fresh database (the builder once patched its slot's migration hashes by hand). J6 redefines app.file_purpose_grant() and files_purpose_check (main's latest is FN1's, with Q1's label_sheet and FN1's proforma_pdf) and vendors_kind_check: carry every line of main's latest plus qc_photo. The step guard trigger on J1's project_milestones: check FN1 added nothing to that table. Commit with the subject "report: j6-qc-costs prepped".
+note: a full prep (one prep at a time). The lead read the fix round's diff and accepts it (17:50). Take main in as the prep prompt says (main has H2 #308, 0260 to 0262, FN1 #309, 0263 to 0268, and perhaps HR1 by then), J6's migrations after main's last, on a fresh database (the builder once patched its slot's migration hashes by hand). J6 redefines app.file_purpose_grant() and files_purpose_check (main's latest is FN1's, with Q1's label_sheet and FN1's proforma_pdf) and vendors_kind_check: carry every line of main's latest plus qc_photo. The step guard trigger on J1's project_milestones: check FN1 added nothing to that table. Commit with the subject "report: j6-qc-costs prepped".
 
 lane: 138
 role: prep
@@ -297,4 +289,4 @@ branch: feat/j5-scheduling
 run_file: docs/runs/phase4/j5-scheduling.md
 wait_for: report: j5-scheduling fixes
 done_when: report: j5-scheduling prepped
-note: a full prep, after lanes 123 and 137 (one prep at a time). The lead read the fix round's diff and accepts it (18:35). Take main in as the prep prompt says (main has H2, FN1 and perhaps HR1 by then), J5's three migrations (0260, 0261, 0262_j5_review_fixes) after main's last. J5 redefines no shared definer; confirm it against main's latest. If HR1 is on main by then, note in the entry that HR1's hr.leave.approved hook into unavailability is a follow-up (do not build it). The journeys include schedule.spec.ts: the map stays off (no tile variable in CI). Commit with the subject "report: j5-scheduling prepped".
+note: a full prep, after lane 137 (one prep at a time). The lead read the fix round's diff and accepts it (18:35). Take main in as the prep prompt says (main has H2, FN1 and perhaps HR1 by then), J5's three migrations (0260, 0261, 0262_j5_review_fixes) after main's last. J5 redefines no shared definer; confirm it against main's latest. If HR1 is on main by then, note in the entry that HR1's hr.leave.approved hook into unavailability is a follow-up (do not build it). The journeys include schedule.spec.ts: the map stays off (no tile variable in CI). Commit with the subject "report: j5-scheduling prepped".
