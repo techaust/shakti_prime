@@ -95,7 +95,18 @@ export default async function StockCardPage({ params }: { params: Promise<Params
       ) : (
         <FailureMessage failure={firstFailure(card, hubs)} />
       )}
-      {/* U2: reorder rules, per hub, on the item's stock card. */}
+      {card.ok && hubs.ok && reservations.ok ? (
+        <ReservationsPanel
+          entityId={entityId}
+          scope={{ itemId }}
+          initial={reservations.data}
+          hubs={hubs.data.hubs}
+          extendAuthority={extendAuthority}
+          canAdjust={can('inventory.stock.adjust')}
+        />
+      ) : null}
+      {card.ok && backorders.ok ? <BackordersPanel list={backorders.data} /> : null}
+      {/* U2: reorder rules, per hub, on the item's stock card, after H2's panels. */}
       {card.ok && hubs.ok && rules.ok ? (
         <ReorderRules
           entityId={entityId}
@@ -108,17 +119,6 @@ export default async function StockCardPage({ params }: { params: Promise<Params
           canWrite={hasGrant(principal.permissions, 'procurement.po.write', 'entity')}
         />
       ) : null}
-      {card.ok && hubs.ok && reservations.ok ? (
-        <ReservationsPanel
-          entityId={entityId}
-          scope={{ itemId }}
-          initial={reservations.data}
-          hubs={hubs.data.hubs}
-          extendAuthority={extendAuthority}
-          canAdjust={can('inventory.stock.adjust')}
-        />
-      ) : null}
-      {card.ok && backorders.ok ? <BackordersPanel list={backorders.data} /> : null}
     </Page>
   );
 }
