@@ -143,6 +143,12 @@ import {
   MilestoneStateSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
+  // J6 QC and cost lines
+  CHECKLIST_ITEMS_MAX,
+  ChecklistItemKindSchema,
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectStateSchema,
   // Q1 labels
   LABEL_REPRINT_MAX,
@@ -286,6 +292,12 @@ import {
   ACTIVE_LOAN_STATE_VALUES,
   CUSTOMER_LOAN_STATES as CUSTOMER_LOAN_STATES_WEB,
   LOAN_DISPATCH_GATES as LOAN_DISPATCH_GATES_WEB,
+  // J6 QC and cost lines
+  CHECKLIST_ITEM_KINDS,
+  CHECKLIST_ITEMS_MAX_WEB,
+  COST_LINE_KINDS,
+  QC_INSPECTION_STATES as QC_INSPECTION_STATES_WEB,
+  VENDOR_KINDS,
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
@@ -424,6 +436,12 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_LOAN_STATES_WEB).toEqual(CONTRACT_CUSTOMER_LOAN_STATES);
     expect(ACTIVE_LOAN_STATE_VALUES).toEqual(CONTRACT_ACTIVE_LOAN_STATES);
     expect(LOAN_DISPATCH_GATES_WEB).toEqual(CONTRACT_LOAN_DISPATCH_GATES);
+    // J6 QC and cost lines
+    expect(CHECKLIST_ITEM_KINDS).toEqual(ChecklistItemKindSchema.options);
+    expect(QC_INSPECTION_STATES_WEB).toEqual(QcInspectionStateSchema.options);
+    expect(COST_LINE_KINDS).toEqual(CostLineKindSchema.options);
+    expect(VENDOR_KINDS).toEqual(VendorKindSchema.options);
+    expect(CHECKLIST_ITEMS_MAX_WEB).toBe(CHECKLIST_ITEMS_MAX);
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);

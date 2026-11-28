@@ -720,7 +720,8 @@
     "inventoryValuation": "Stock valuation",
     "projects": "Projects",
     "settingsProjectSteps": "Project steps",
-    "settingsLenders": "Lenders"
+    "settingsLenders": "Lenders",
+    "settingsChecklists": "Quality checklists"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -6701,7 +6702,13 @@
       "notes": "Notes",
       "submit": "Save vendor",
       "created": "{name} was added.",
-      "saved": "{name} was saved."
+      "saved": "{name} was saved.",
+      "kind": "Kind of vendor",
+      "kinds": {
+        "supplier": "Supplier of goods",
+        "contractor": "Contractor for labour or installation"
+      },
+      "kindHelper": "A contractor's charges are recorded on a project's Costs tab."
     },
     "sheet": {
       "loading": "Opening the vendor",
@@ -7181,7 +7188,9 @@
     },
     "tabs": {
       "label": "Project sections",
-      "milestones": "Steps"
+      "milestones": "Steps",
+      "qc": "Quality checks",
+      "costs": "Costs"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -7241,6 +7250,96 @@
       "segmentFromLead": "The lead's business line",
       "startSubmit": "Start project",
       "started": "Project started."
+    },
+    "qc": {
+      "intro": "A step with a quality checklist is marked done once its check is signed off by someone other than the person who filled it.",
+      "empty": "No step of this project has a quality checklist.",
+      "version": "Checklist version {version}",
+      "takenOff": "This step no longer has a checklist. Its earlier checks are kept below.",
+      "states": {
+        "submitted": "Waiting for sign-off",
+        "signed_off": "Signed off",
+        "rejected": "Sent back"
+      },
+      "submittedBy": "Submitted on {date} by {name}",
+      "signedBy": "Signed off on {date} by {name}",
+      "sentBackBy": "Sent back on {date} by {name}",
+      "sentBackReason": "What to put right: {reason}",
+      "someone": "a colleague",
+      "yes": "Yes",
+      "no": "No",
+      "openPhoto": "Open photo",
+      "photoCount": "{count, plural, one {# photo} other {# photos}}",
+      "fill": "Fill the checklist",
+      "fillTitle": "Quality checklist for {step}",
+      "fillIntro": "Answer every item. Each photo is checked once uploaded; submit when all photos are added.",
+      "choose": "Choose",
+      "range": "Between {min} and {max}",
+      "atLeast": "At least {min}",
+      "atMost": "At most {max}",
+      "photoHint": "One clear photo of what the item asks for.",
+      "submit": "Submit for sign-off",
+      "submitted": "Quality check submitted.",
+      "answerMissing": "Answer this item.",
+      "numberWrong": "Enter a number in the range shown.",
+      "photoMissing": "Add a photo, and wait until it is checked.",
+      "photoReady": "Photo added.",
+      "photoChecking": "The photo is being checked. It is added once the check finishes.",
+      "signOff": "Sign off",
+      "sendBack": "Send back",
+      "reason": "What needs to be put right",
+      "reasonMissing": "Say what needs to be put right.",
+      "sendBackSubmit": "Send back",
+      "signedOff": "Quality check signed off.",
+      "sentBack": "Quality check sent back.",
+      "ownCheck": "You submitted this check, so a colleague signs it off.",
+      "earlier": "Earlier checks",
+      "answers": "Answers"
+    },
+    "costs": {
+      "intro": "Labour, contractor and other direct charges on this project. A wrong charge is reversed, never changed.",
+      "empty": "No charges have been added to this project.",
+      "caption": "Charges on this project",
+      "columns": {
+        "date": "Added on",
+        "kind": "Kind",
+        "contractor": "Contractor",
+        "quantity": "Quantity",
+        "rate": "Rate",
+        "amount": "Amount",
+        "note": "Note",
+        "by": "Added by"
+      },
+      "kinds": {
+        "labour": "Labour",
+        "contractor": "Contractor",
+        "other_direct": "Other direct cost"
+      },
+      "total": "Total of all charges: {amount}",
+      "reversal": "Reverses an earlier charge",
+      "reversed": "Reversed",
+      "addCharge": "Add a charge",
+      "addTitle": "Add a charge to this project",
+      "kind": "Kind of charge",
+      "contractor": "Contractor",
+      "chooseContractor": "Choose a contractor",
+      "noContractors": "No contractor is listed yet. Add one in Procurement as a vendor of the kind Contractor.",
+      "quantity": "Quantity",
+      "quantityHelper": "Days, hours or metres, or 1 for a lump sum. Up to three decimals.",
+      "rate": "Rate in rupees",
+      "rateHelper": "For one unit of the quantity, such as 850 or 850.50.",
+      "note": "Note",
+      "saveCharge": "Add charge",
+      "added": "Charge added.",
+      "quantityWrong": "Enter a quantity above zero, with at most three decimals.",
+      "rateWrong": "Enter a rate above zero, such as 850 or 850.50.",
+      "contractorMissing": "Choose the contractor.",
+      "reverse": "Reverse",
+      "reverseTitle": "Reverse this charge",
+      "reverseIntro": "A reversal line takes the charge back. Both stay on record.",
+      "reverseNote": "Why it is reversed",
+      "reverseCharge": "Reverse charge",
+      "reversedToast": "Charge reversed."
     }
   },
   "projectSteps": {
@@ -7262,6 +7361,38 @@
     "nameMissing": "Give every step a name.",
     "tooMany": "A project can have at most 30 steps.",
     "tooFew": "Keep at least one step."
+  },
+  "checklists": {
+    "title": "Quality checklists",
+    "intro": "The items a step's quality check asks for, per company and business line. A new version applies to checks filled from then on; a check already submitted keeps its version.",
+    "company": "Company",
+    "none": "No checklist",
+    "version": "Version {version}, published on {date}",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "edit": "Edit checklist",
+    "editTitle": "Checklist for {step}, {segment}",
+    "editIntro": "Name each item and say what the answer is. Remove every item to take the checklist off this step.",
+    "itemLabel": "Item {number}",
+    "kind": "Answer",
+    "kinds": {
+      "yes_no": "Yes or no",
+      "number": "A number",
+      "text": "A few words",
+      "photo_required": "A photo"
+    },
+    "min": "Lowest number allowed",
+    "max": "Highest number allowed",
+    "boundHelper": "Leave empty for no limit.",
+    "addItem": "Add an item",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "publish": "Publish checklist",
+    "published": "Checklist published.",
+    "labelMissing": "Name every item.",
+    "boundsWrong": "Enter whole or decimal numbers, the lowest not above the highest.",
+    "tooMany": "A checklist holds up to 40 items.",
+    "noneNote": "Publishing with no items takes the checklist off this step."
   },
   "loans": {
     "state": {
