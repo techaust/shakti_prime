@@ -28,7 +28,7 @@ function requireCostReader(ctx: CostReadContext, entityId: number): void {
 }
 
 /** A project's cost lines in the order they were added, reversals among them, and their total. */
-export async function projectCosts(
+export async function getProjectCosts(
   ctx: CostReadContext,
   rawInput: unknown,
 ): Promise<ProjectCostsDto> {

@@ -35,7 +35,7 @@ function requireCompany(ctx: QcReadContext, entityId: number): void {
  * checklist's order, with the checklist a new inspection is filled on and the step's inspections,
  * newest first. Not found when the caller does not read the project.
  */
-export async function projectQc(ctx: QcReadContext, rawInput: unknown): Promise<ProjectQcDto> {
+export async function getProjectQc(ctx: QcReadContext, rawInput: unknown): Promise<ProjectQcDto> {
   const input = parseQueryInput(ProjectQcInput, rawInput, 'projects.qc.get');
   checkPermission(ctx.principal, 'projects.read', 'own');
   requireCompany(ctx, input.entityId);

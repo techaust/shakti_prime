@@ -6,6 +6,12 @@ import type { CommandContext } from './context';
 export interface Requirement {
   permission: PermissionKey;
   minScope: Scope;
+  /**
+   * For a permission by input: this kind of record is a person's work, so the guard refuses an
+   * agent whatever it holds (J6: a quality check's photo, which an agent holding `projects.write`
+   * would otherwise pass).
+   */
+  peopleOnly?: true;
 }
 
 /**

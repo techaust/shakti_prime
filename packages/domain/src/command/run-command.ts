@@ -206,6 +206,11 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
     throw new DomainError('forbidden', `${command.name} is not open for this input`);
   }
   checkPermission(principal, needed.permission, needed.minScope);
+  if (needed.peopleOnly === true && isAgent(principal)) {
+    throw new DomainError('forbidden', `${command.name} is for people, not agents, for this input`, {
+      permission: needed.permission,
+    });
+  }
 }
 
 /** SQLSTATE classes a handler may hit; anything else is an internal error, never a leak. */

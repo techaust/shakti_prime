@@ -27,8 +27,8 @@ import { completeMilestone } from '../../src/commands/projects/move-project';
 import { publishChecklist } from '../../src/commands/projects/qc-checklist';
 import { rejectQc, signoffQc, submitQc } from '../../src/commands/projects/qc-inspections';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { listContractors, projectCosts } from '../../src/queries/projects/cost-queries';
-import { listChecklists, projectQc } from '../../src/queries/projects/qc-queries';
+import { listContractors, getProjectCosts } from '../../src/queries/projects/cost-queries';
+import { listChecklists, getProjectQc } from '../../src/queries/projects/qc-queries';
 
 // J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3,
 // PRD PRJ-05 and PRJ-02's QC step). Projects are made in company 2, with step keys no other suite
@@ -430,7 +430,7 @@ describe('projects.qc.signoff and .reject: decided by someone other than the sub
     });
     const second = await submit(engineer, projectId);
     expect(second.state).toBe('submitted');
-    const qc = await asPrincipal(engineer, (ctx) => projectQc(ctx, { entityId: E, projectId }));
+    const qc = await asPrincipal(engineer, (ctx) => getProjectQc(ctx, { entityId: E, projectId }));
     expect(qc.steps.map((s) => [s.key, s.inspections.map((i) => i.state)])).toEqual([
       [STEP, ['submitted', 'rejected']],
     ]);
@@ -451,7 +451,7 @@ describe('projects.qc.signoff and .reject: decided by someone other than the sub
       }),
     ).toMatchObject({ code: 'forbidden' });
     await expect(
-      asPrincipal(stranger, (ctx) => projectQc(ctx, { entityId: E, projectId })),
+      asPrincipal(stranger, (ctx) => getProjectQc(ctx, { entityId: E, projectId })),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
 });
@@ -552,11 +552,11 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
     expect(
       await failure(executive, reverseCostLine, { entityId: E, lineId: reversal.id }),
     ).toMatchObject({ code: 'conflict', reason: 'cost_line_is_reversal' });
-    const costs = await asPrincipal(executive, (ctx) => projectCosts(ctx, { entityId: E, projectId }));
+    const costs = await asPrincipal(executive, (ctx) => getProjectCosts(ctx, { entityId: E, projectId }));
     expect(costs.total).toBe('850.00');
     expect(costs.lines.find((l) => l.id === line.id)?.reversedById).toBe(reversal.id);
     // Accounts reads the lines with finance.cost.read.
-    const read = await asPrincipal(accounts, (ctx) => projectCosts(ctx, { entityId: E, projectId }));
+    const read = await asPrincipal(accounts, (ctx) => getProjectCosts(ctx, { entityId: E, projectId }));
     expect(read.lines).toHaveLength(3);
   });
 
@@ -588,7 +588,7 @@ describe('cost values reach no reader without finance.cost.read', () => {
     const projectId = await makeProject();
     for (const who of [manager, engineer, principalFor('agent:chief', [E])]) {
       await expect(
-        asPrincipal(who, (ctx) => projectCosts(ctx, { entityId: E, projectId })),
+        asPrincipal(who, (ctx) => getProjectCosts(ctx, { entityId: E, projectId })),
       ).rejects.toMatchObject({ code: 'forbidden' });
       await expect(
         asPrincipal(who, (ctx) => listContractors(ctx, { entityId: E })),
@@ -611,7 +611,7 @@ describe('cost values reach no reader without finance.cost.read', () => {
     const voice = voiceSessionPrincipal(executive, newId(), [E]);
     if (!voice) throw new Error('no voice principal');
     await expect(
-      asPrincipal(voice, (ctx) => projectCosts(ctx, { entityId: E, projectId })),
+      asPrincipal(voice, (ctx) => getProjectCosts(ctx, { entityId: E, projectId })),
     ).rejects.toMatchObject({ code: 'forbidden' });
     for (const reader of [false, true]) {
       const seen = await withRequestContext(

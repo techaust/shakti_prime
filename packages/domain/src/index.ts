@@ -987,5 +987,5 @@ export {
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
 export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
-export { listChecklists, projectQc } from './queries/projects/qc-queries';
-export { listContractors, projectCosts } from './queries/projects/cost-queries';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
