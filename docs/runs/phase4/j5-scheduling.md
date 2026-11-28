@@ -107,7 +107,10 @@ Skills loaded: `add-table`, `add-command`. Opus 5.5 at high effort.
 - `pnpm --filter @shakti/domain exec vitest run` (unit): 114 files passed after the machine fixture and the refusal cases were added (`refusal-coverage` and `machines` failed until then).
 - `pnpm --filter web exec vitest run src/screens/audit.test.ts src/errors-catalogue.test.ts src/i18n src/components/activity`: 6 files, 63 tests passed.
 - `pnpm test:security`: `@shakti/db` 69 files, 2,042 tests passed; `@shakti/domain` failed only `agent-refusals.test.ts` (the seven new people-only inputs were missing), fixed and rerun alone: 60 passed. Then `@shakti/domain` test:security whole: 116 files, 1,616 tests passed; `web` test:security: 42 files, 500 tests passed.
-- Not yet run: the whole-repository lint (the final check), `copy-lint`, `format:check`, build and the JavaScript budget, which come with the screens.
+- `pnpm exec eslint --max-warnings 0` over every folder and file touched (`packages/contracts/src/projects`, `packages/db/src/schema`, `packages/db/src/testing`, the four security test files, `packages/domain/src`, the two domain test files, `apps/web/src/screens`, `apps/web/src/components/activity`): clean after seven fixes.
+- `pnpm copy-lint`: "catalogues and templates are clean". `pnpm format:check`: "All matched files use Prettier code style!".
+- `pnpm build`: 2 tasks successful. `pnpm --filter web js-budget`: "Every page is within its budget (69 pages)" (no new page yet).
+- Not run: the whole-repository `pnpm lint` (the final check, with the screens); journeys (none yet; they cannot sign in on a seat).
 
 **Assumptions (decisions the brief left open):**
 1. A visit belongs to one step (`milestone_id` not null); the unassigned queue will be the current open step of each project in progress with no visit not cancelled.
