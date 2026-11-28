@@ -25,6 +25,7 @@ import {
   type ChangeRow,
   type ChangeValue,
   type CodeGroup,
+  WEEKDAY_CODES,
 } from '../../screens/audit';
 import {
   COMMISSION_BASES,
@@ -108,6 +109,9 @@ import {
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
   PURCHASE_ORDER_STATES,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
   // H2 reservations
   RESERVATION_STATES,
   // J2 customer loans
@@ -646,6 +650,17 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(PURCHASE_ORDER_SENT_VIA, value)
           ? t(`values.poSentVia.${value}`)
           : wordsOf(value);
+      // HR1 people and leave
+      case 'leaveState':
+        return oneOf(LEAVE_REQUEST_STATES, value)
+          ? t(`values.leaveState.${value}`)
+          : wordsOf(value);
+      case 'leaveMovementKind':
+        return oneOf(LEAVE_MOVEMENT_KINDS, value)
+          ? t(`values.leaveMovementKind.${value}`)
+          : wordsOf(value);
+      case 'weekday':
+        return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)

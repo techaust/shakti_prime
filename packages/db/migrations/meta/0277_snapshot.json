@@ -1,6 +1,6 @@
 {
-  "id": "8a6720f2-44e9-402e-b50b-141580026bfd",
-  "prevId": "e52b5297-8559-4c6d-be92-01b2023fbf33",
+  "id": "7fd2d563-367b-457a-9437-dd9b20e9b245",
+  "prevId": "98dd5768-3bd7-497f-95b4-ef6e33366ff3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6255,7 +6255,7 @@
       "checkConstraints": {
         "document_sequences_doc_type_check": {
           "name": "document_sequences_doc_type_check",
-          "value": "\"document_sequences\".\"doc_type\" in ('quote', 'sales_order', 'proforma', 'challan', 'purchase_order', 'project', 'goods_receipt')"
+          "value": "\"document_sequences\".\"doc_type\" in ('quote', 'sales_order', 'proforma', 'challan', 'purchase_order', 'project')"
         },
         "document_sequences_fy_check": {
           "name": "document_sequences_fy_check",
@@ -6668,6 +6668,307 @@
         "duplicate_candidates_decided_check": {
           "name": "duplicate_candidates_decided_check",
           "value": "(\"duplicate_candidates\".\"state\" = 'open') = (\"duplicate_candidates\".\"decided_by\" is null) and (\"duplicate_candidates\".\"decided_by\" is null) = (\"duplicate_candidates\".\"decided_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.employees": {
+      "name": "employees",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "manager_id": {
+          "name": "manager_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shift_id": {
+          "name": "shift_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "office": {
+          "name": "office",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "joined_on": {
+          "name": "joined_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "left_on": {
+          "name": "left_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "employees_user_entity_unique": {
+          "name": "employees_user_entity_unique",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"employees\".\"user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employees_entity_name_idx": {
+          "name": "employees_entity_name_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employees_manager_idx": {
+          "name": "employees_manager_idx",
+          "columns": [
+            {
+              "expression": "manager_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employees_shift_idx": {
+          "name": "employees_shift_idx",
+          "columns": [
+            {
+              "expression": "shift_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "employees_entity_id_entities_id_fk": {
+          "name": "employees_entity_id_entities_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_user_id_users_id_fk": {
+          "name": "employees_user_id_users_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_shift_id_shifts_id_fk": {
+          "name": "employees_shift_id_shifts_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "shifts",
+          "columnsFrom": [
+            "shift_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_created_by_principals_id_fk": {
+          "name": "employees_created_by_principals_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_updated_by_principals_id_fk": {
+          "name": "employees_updated_by_principals_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_manager_fk": {
+          "name": "employees_manager_fk",
+          "tableFrom": "employees",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "manager_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "employees_id_entity_unique": {
+          "name": "employees_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "employees_name_check": {
+          "name": "employees_name_check",
+          "value": "char_length(\"employees\".\"name\") between 1 and 120"
+        },
+        "employees_phone_check": {
+          "name": "employees_phone_check",
+          "value": "\"employees\".\"phone\" is null or \"employees\".\"phone\" ~ '^\\+[1-9][0-9]{6,14}$'"
+        },
+        "employees_office_check": {
+          "name": "employees_office_check",
+          "value": "\"employees\".\"office\" is null or char_length(\"employees\".\"office\") between 1 and 80"
+        },
+        "employees_manager_check": {
+          "name": "employees_manager_check",
+          "value": "\"employees\".\"manager_id\" is null or \"employees\".\"manager_id\" <> \"employees\".\"id\""
+        },
+        "employees_active_check": {
+          "name": "employees_active_check",
+          "value": "\"employees\".\"active\" = (\"employees\".\"left_on\" is null)"
+        },
+        "employees_left_check": {
+          "name": "employees_left_check",
+          "value": "\"employees\".\"left_on\" is null or \"employees\".\"left_on\" >= \"employees\".\"joined_on\""
         }
       },
       "isRLSEnabled": false
@@ -7425,7 +7726,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -7446,12 +7747,12 @@
       },
       "isRLSEnabled": false
     },
-    "public.goods_receipt_line_rates": {
-      "name": "goods_receipt_line_rates",
+    "public.holidays": {
+      "name": "holidays",
       "schema": "",
       "columns": {
-        "receipt_line_id": {
-          "name": "receipt_line_id",
+        "id": {
+          "name": "id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
@@ -7460,11 +7761,17 @@
           "name": "entity_id",
           "type": "smallint",
           "primaryKey": false,
+          "notNull": false
+        },
+        "on_date": {
+          "name": "on_date",
+          "type": "date",
+          "primaryKey": false,
           "notNull": true
         },
-        "unit_rate": {
-          "name": "unit_rate",
-          "type": "numeric(14, 4)",
+        "name": {
+          "name": "name",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -7474,13 +7781,69 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "holidays_entity_date_unique": {
+          "name": "holidays_entity_date_unique",
+          "columns": [
+            {
+              "expression": "coalesce(\"entity_id\", 0)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "on_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "holidays_date_idx": {
+          "name": "holidays_date_idx",
+          "columns": [
+            {
+              "expression": "on_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "goods_receipt_line_rates_entity_id_entities_id_fk": {
-          "name": "goods_receipt_line_rates_entity_id_entities_id_fk",
-          "tableFrom": "goods_receipt_line_rates",
+        "holidays_entity_id_entities_id_fk": {
+          "name": "holidays_entity_id_entities_id_fk",
+          "tableFrom": "holidays",
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
@@ -7491,17 +7854,28 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "goods_receipt_line_rates_line_fk": {
-          "name": "goods_receipt_line_rates_line_fk",
-          "tableFrom": "goods_receipt_line_rates",
-          "tableTo": "goods_receipt_lines",
+        "holidays_created_by_principals_id_fk": {
+          "name": "holidays_created_by_principals_id_fk",
+          "tableFrom": "holidays",
+          "tableTo": "principals",
           "columnsFrom": [
-            "receipt_line_id",
-            "entity_id"
+            "created_by"
           ],
           "columnsTo": [
-            "id",
-            "entity_id"
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "holidays_updated_by_principals_id_fk": {
+          "name": "holidays_updated_by_principals_id_fk",
+          "tableFrom": "holidays",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -7511,566 +7885,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "goods_receipt_line_rates_rate_check": {
-          "name": "goods_receipt_line_rates_rate_check",
-          "value": "\"goods_receipt_line_rates\".\"unit_rate\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.goods_receipt_lines": {
-      "name": "goods_receipt_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "receipt_id": {
-          "name": "receipt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "po_line_id": {
-          "name": "po_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bin_id": {
-          "name": "bin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qty": {
-          "name": "qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stock_qty": {
-          "name": "stock_qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_serial_tracked": {
-          "name": "is_serial_tracked",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "goods_receipt_lines_po_line_idx": {
-          "name": "goods_receipt_lines_po_line_idx",
-          "columns": [
-            {
-              "expression": "po_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "goods_receipt_lines_item_idx": {
-          "name": "goods_receipt_lines_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "goods_receipt_lines_bin_idx": {
-          "name": "goods_receipt_lines_bin_idx",
-          "columns": [
-            {
-              "expression": "bin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "goods_receipt_lines_entity_id_entities_id_fk": {
-          "name": "goods_receipt_lines_entity_id_entities_id_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_item_id_items_id_fk": {
-          "name": "goods_receipt_lines_item_id_items_id_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_bin_id_bins_id_fk": {
-          "name": "goods_receipt_lines_bin_id_bins_id_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_created_by_principals_id_fk": {
-          "name": "goods_receipt_lines_created_by_principals_id_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_updated_by_principals_id_fk": {
-          "name": "goods_receipt_lines_updated_by_principals_id_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_receipt_fk": {
-          "name": "goods_receipt_lines_receipt_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "goods_receipts",
-          "columnsFrom": [
-            "receipt_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipt_lines_po_line_fk": {
-          "name": "goods_receipt_lines_po_line_fk",
-          "tableFrom": "goods_receipt_lines",
-          "tableTo": "po_lines",
-          "columnsFrom": [
-            "po_line_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "goods_receipt_lines_id_entity_unique": {
-          "name": "goods_receipt_lines_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        },
-        "goods_receipt_lines_receipt_po_line_unique": {
-          "name": "goods_receipt_lines_receipt_po_line_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "receipt_id",
-            "po_line_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "goods_receipt_lines_qty_check": {
-          "name": "goods_receipt_lines_qty_check",
-          "value": "\"goods_receipt_lines\".\"qty\" > 0 and \"goods_receipt_lines\".\"stock_qty\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.goods_receipts": {
-      "name": "goods_receipts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grn_no": {
-          "name": "grn_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "po_id": {
-          "name": "po_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'posted'"
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_by": {
-          "name": "received_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_invoice_no": {
-          "name": "vendor_invoice_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vendor_invoice_date": {
-          "name": "vendor_invoice_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_at": {
-          "name": "reversed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_by": {
-          "name": "reversed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverse_reason": {
-          "name": "reverse_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "goods_receipts_entity_received_idx": {
-          "name": "goods_receipts_entity_received_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "received_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "goods_receipts_po_idx": {
-          "name": "goods_receipts_po_idx",
-          "columns": [
-            {
-              "expression": "po_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "goods_receipts_warehouse_idx": {
-          "name": "goods_receipts_warehouse_idx",
-          "columns": [
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "goods_receipts_entity_id_entities_id_fk": {
-          "name": "goods_receipts_entity_id_entities_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_warehouse_id_warehouses_id_fk": {
-          "name": "goods_receipts_warehouse_id_warehouses_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_received_by_principals_id_fk": {
-          "name": "goods_receipts_received_by_principals_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "received_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_reversed_by_principals_id_fk": {
-          "name": "goods_receipts_reversed_by_principals_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "reversed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_created_by_principals_id_fk": {
-          "name": "goods_receipts_created_by_principals_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_updated_by_principals_id_fk": {
-          "name": "goods_receipts_updated_by_principals_id_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "goods_receipts_po_fk": {
-          "name": "goods_receipts_po_fk",
-          "tableFrom": "goods_receipts",
-          "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "po_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "goods_receipts_entity_no_unique": {
-          "name": "goods_receipts_entity_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "grn_no"
-          ]
-        },
-        "goods_receipts_id_entity_unique": {
-          "name": "goods_receipts_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "goods_receipts_state_check": {
-          "name": "goods_receipts_state_check",
-          "value": "\"goods_receipts\".\"state\" in ('posted', 'reversed')"
-        },
-        "goods_receipts_reversed_check": {
-          "name": "goods_receipts_reversed_check",
-          "value": "(\"goods_receipts\".\"state\" = 'reversed') = (\"goods_receipts\".\"reversed_at\" is not null)\n          and (\"goods_receipts\".\"reversed_at\" is null) = (\"goods_receipts\".\"reversed_by\" is null)\n          and (\"goods_receipts\".\"reversed_at\" is null) = (\"goods_receipts\".\"reverse_reason\" is null)\n          and (\"goods_receipts\".\"reverse_reason\" is null or char_length(\"goods_receipts\".\"reverse_reason\") between 1 and 300)"
-        },
-        "goods_receipts_invoice_check": {
-          "name": "goods_receipts_invoice_check",
-          "value": "\"goods_receipts\".\"vendor_invoice_no\" is null or char_length(\"goods_receipts\".\"vendor_invoice_no\") between 1 and 40"
+        "holidays_name_check": {
+          "name": "holidays_name_check",
+          "value": "char_length(\"holidays\".\"name\") between 1 and 120"
         }
       },
       "isRLSEnabled": false
@@ -11476,6 +11293,665 @@
       },
       "isRLSEnabled": false
     },
+    "public.leave_balances": {
+      "name": "leave_balances",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leave_type_id": {
+          "name": "leave_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days": {
+          "name": "days",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leave_request_id": {
+          "name": "leave_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "leave_balances_use_unique": {
+          "name": "leave_balances_use_unique",
+          "columns": [
+            {
+              "expression": "leave_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"leave_balances\".\"kind\" = 'use'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leave_balances_employee_idx": {
+          "name": "leave_balances_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "leave_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leave_balances_type_idx": {
+          "name": "leave_balances_type_idx",
+          "columns": [
+            {
+              "expression": "leave_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "leave_balances_entity_id_entities_id_fk": {
+          "name": "leave_balances_entity_id_entities_id_fk",
+          "tableFrom": "leave_balances",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_balances_leave_type_id_leave_types_id_fk": {
+          "name": "leave_balances_leave_type_id_leave_types_id_fk",
+          "tableFrom": "leave_balances",
+          "tableTo": "leave_types",
+          "columnsFrom": [
+            "leave_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_balances_created_by_principals_id_fk": {
+          "name": "leave_balances_created_by_principals_id_fk",
+          "tableFrom": "leave_balances",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_balances_employee_fk": {
+          "name": "leave_balances_employee_fk",
+          "tableFrom": "leave_balances",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_balances_request_fk": {
+          "name": "leave_balances_request_fk",
+          "tableFrom": "leave_balances",
+          "tableTo": "leave_requests",
+          "columnsFrom": [
+            "leave_request_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leave_balances_kind_check": {
+          "name": "leave_balances_kind_check",
+          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'adjust')"
+        },
+        "leave_balances_days_check": {
+          "name": "leave_balances_days_check",
+          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" <> 'grant' or \"leave_balances\".\"days\" > 0) and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
+        },
+        "leave_balances_source_check": {
+          "name": "leave_balances_source_check",
+          "value": "(\"leave_balances\".\"kind\" = 'use') = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
+        },
+        "leave_balances_reason_check": {
+          "name": "leave_balances_reason_check",
+          "value": "\"leave_balances\".\"reason\" is null or char_length(\"leave_balances\".\"reason\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.leave_requests": {
+      "name": "leave_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leave_type_id": {
+          "name": "leave_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_date": {
+          "name": "from_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_date": {
+          "name": "to_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days": {
+          "name": "days",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'requested'"
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "leave_requests_employee_idx": {
+          "name": "leave_requests_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_date",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leave_requests_waiting_idx": {
+          "name": "leave_requests_waiting_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"leave_requests\".\"state\" = 'requested'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leave_requests_type_idx": {
+          "name": "leave_requests_type_idx",
+          "columns": [
+            {
+              "expression": "leave_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "leave_requests_entity_id_entities_id_fk": {
+          "name": "leave_requests_entity_id_entities_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_requests_leave_type_id_leave_types_id_fk": {
+          "name": "leave_requests_leave_type_id_leave_types_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "leave_types",
+          "columnsFrom": [
+            "leave_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_requests_requested_by_principals_id_fk": {
+          "name": "leave_requests_requested_by_principals_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_requests_decided_by_principals_id_fk": {
+          "name": "leave_requests_decided_by_principals_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_requests_updated_by_principals_id_fk": {
+          "name": "leave_requests_updated_by_principals_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_requests_employee_fk": {
+          "name": "leave_requests_employee_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "leave_requests_id_entity_unique": {
+          "name": "leave_requests_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "leave_requests_state_check": {
+          "name": "leave_requests_state_check",
+          "value": "\"leave_requests\".\"state\" in ('requested', 'approved', 'rejected', 'cancelled')"
+        },
+        "leave_requests_span_check": {
+          "name": "leave_requests_span_check",
+          "value": "\"leave_requests\".\"to_date\" >= \"leave_requests\".\"from_date\""
+        },
+        "leave_requests_days_check": {
+          "name": "leave_requests_days_check",
+          "value": "\"leave_requests\".\"days\" > 0 and \"leave_requests\".\"days\" <= 366 and \"leave_requests\".\"days\" * 2 = trunc(\"leave_requests\".\"days\" * 2)"
+        },
+        "leave_requests_decided_check": {
+          "name": "leave_requests_decided_check",
+          "value": "(\"leave_requests\".\"state\" = 'requested') = (\"leave_requests\".\"decided_by\" is null and \"leave_requests\".\"decided_at\" is null)"
+        },
+        "leave_requests_note_check": {
+          "name": "leave_requests_note_check",
+          "value": "\"leave_requests\".\"note\" is null or char_length(\"leave_requests\".\"note\") <= 500"
+        },
+        "leave_requests_decision_note_check": {
+          "name": "leave_requests_decision_note_check",
+          "value": "\"leave_requests\".\"decision_note\" is null or char_length(\"leave_requests\".\"decision_note\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.leave_types": {
+      "name": "leave_types",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days_per_year": {
+          "name": "days_per_year",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "carries_forward": {
+          "name": "carries_forward",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_paid": {
+          "name": "is_paid",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "leave_types_entity_name_unique": {
+          "name": "leave_types_entity_name_unique",
+          "columns": [
+            {
+              "expression": "coalesce(\"entity_id\", 0)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"leave_types\".\"archived_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "leave_types_entity_id_entities_id_fk": {
+          "name": "leave_types_entity_id_entities_id_fk",
+          "tableFrom": "leave_types",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_types_created_by_principals_id_fk": {
+          "name": "leave_types_created_by_principals_id_fk",
+          "tableFrom": "leave_types",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "leave_types_updated_by_principals_id_fk": {
+          "name": "leave_types_updated_by_principals_id_fk",
+          "tableFrom": "leave_types",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leave_types_name_check": {
+          "name": "leave_types_name_check",
+          "value": "char_length(\"leave_types\".\"name\") between 1 and 120"
+        },
+        "leave_types_days_check": {
+          "name": "leave_types_days_check",
+          "value": "\"leave_types\".\"days_per_year\" between 0 and 366 and \"leave_types\".\"days_per_year\" * 2 = trunc(\"leave_types\".\"days_per_year\" * 2)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.lenders": {
       "name": "lenders",
       "schema": "",
@@ -11962,7 +12438,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -12161,11 +12637,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -14636,427 +15112,6 @@
         "playbook_directives_approved_checked": {
           "name": "playbook_directives_approved_checked",
           "value": "\"playbook_directives\".\"state\" <> 'approved' or \"playbook_directives\".\"checked_at\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.po_line_rates": {
-      "name": "po_line_rates",
-      "schema": "",
-      "columns": {
-        "po_line_id": {
-          "name": "po_line_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_rate": {
-          "name": "unit_rate",
-          "type": "numeric(14, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "po_line_rates_quote_idx": {
-          "name": "po_line_rates_quote_idx",
-          "columns": [
-            {
-              "expression": "quote_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "po_line_rates_entity_id_entities_id_fk": {
-          "name": "po_line_rates_entity_id_entities_id_fk",
-          "tableFrom": "po_line_rates",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_line_rates_quote_id_vendor_quotes_id_fk": {
-          "name": "po_line_rates_quote_id_vendor_quotes_id_fk",
-          "tableFrom": "po_line_rates",
-          "tableTo": "vendor_quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_line_rates_created_by_principals_id_fk": {
-          "name": "po_line_rates_created_by_principals_id_fk",
-          "tableFrom": "po_line_rates",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_line_rates_updated_by_principals_id_fk": {
-          "name": "po_line_rates_updated_by_principals_id_fk",
-          "tableFrom": "po_line_rates",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_line_rates_line_fk": {
-          "name": "po_line_rates_line_fk",
-          "tableFrom": "po_line_rates",
-          "tableTo": "po_lines",
-          "columnsFrom": [
-            "po_line_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "po_line_rates_rate_check": {
-          "name": "po_line_rates_rate_check",
-          "value": "\"po_line_rates\".\"unit_rate\" > 0"
-        },
-        "po_line_rates_amount_check": {
-          "name": "po_line_rates_amount_check",
-          "value": "\"po_line_rates\".\"amount\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.po_lines": {
-      "name": "po_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "po_id": {
-          "name": "po_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_no": {
-          "name": "line_no",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qty": {
-          "name": "qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purchase_unit": {
-          "name": "purchase_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_factor": {
-          "name": "unit_factor",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qty_received": {
-          "name": "qty_received",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "hsn": {
-          "name": "hsn",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tax_rate_id": {
-          "name": "tax_rate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tax_rate_pct": {
-          "name": "tax_rate_pct",
-          "type": "numeric(5, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "po_lines_item_idx": {
-          "name": "po_lines_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "po_lines_entity_id_entities_id_fk": {
-          "name": "po_lines_entity_id_entities_id_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_lines_item_id_items_id_fk": {
-          "name": "po_lines_item_id_items_id_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_lines_tax_rate_id_tax_rates_id_fk": {
-          "name": "po_lines_tax_rate_id_tax_rates_id_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "tax_rates",
-          "columnsFrom": [
-            "tax_rate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_lines_created_by_principals_id_fk": {
-          "name": "po_lines_created_by_principals_id_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_lines_updated_by_principals_id_fk": {
-          "name": "po_lines_updated_by_principals_id_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "po_lines_po_fk": {
-          "name": "po_lines_po_fk",
-          "tableFrom": "po_lines",
-          "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "po_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "po_lines_id_entity_unique": {
-          "name": "po_lines_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        },
-        "po_lines_po_item_unique": {
-          "name": "po_lines_po_item_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "po_id",
-            "item_id"
-          ]
-        },
-        "po_lines_po_line_no_unique": {
-          "name": "po_lines_po_line_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "po_id",
-            "line_no"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "po_lines_line_no_check": {
-          "name": "po_lines_line_no_check",
-          "value": "\"po_lines\".\"line_no\" between 1 and 200"
-        },
-        "po_lines_qty_check": {
-          "name": "po_lines_qty_check",
-          "value": "\"po_lines\".\"qty\" > 0"
-        },
-        "po_lines_factor_check": {
-          "name": "po_lines_factor_check",
-          "value": "\"po_lines\".\"unit_factor\" >= 1"
-        },
-        "po_lines_received_check": {
-          "name": "po_lines_received_check",
-          "value": "\"po_lines\".\"qty_received\" >= 0 and \"po_lines\".\"qty_received\" <= \"po_lines\".\"qty\""
-        },
-        "po_lines_hsn_check": {
-          "name": "po_lines_hsn_check",
-          "value": "\"po_lines\".\"hsn\" ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'"
-        },
-        "po_lines_tax_rate_check": {
-          "name": "po_lines_tax_rate_check",
-          "value": "(\"po_lines\".\"tax_rate_id\" is null) = (\"po_lines\".\"tax_rate_pct\" is null)\n          and (\"po_lines\".\"tax_rate_pct\" is null or \"po_lines\".\"tax_rate_pct\" between 0 and 100)"
         }
       },
       "isRLSEnabled": false
@@ -17712,372 +17767,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.purchase_orders": {
-      "name": "purchase_orders",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "po_no": {
-          "name": "po_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_id": {
-          "name": "vendor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deliver_to_warehouse_id": {
-          "name": "deliver_to_warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'manual'"
-        },
-        "expected_at": {
-          "name": "expected_at",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "drafted_by": {
-          "name": "drafted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_at": {
-          "name": "approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sent_via": {
-          "name": "sent_via",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "close_reason": {
-          "name": "close_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vendor_state_code": {
-          "name": "vendor_state_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "place_of_supply_state_code": {
-          "name": "place_of_supply_state_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "purchase_orders_entity_state_idx": {
-          "name": "purchase_orders_entity_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "purchase_orders_vendor_idx": {
-          "name": "purchase_orders_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "purchase_orders_warehouse_idx": {
-          "name": "purchase_orders_warehouse_idx",
-          "columns": [
-            {
-              "expression": "deliver_to_warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "purchase_orders_entity_id_entities_id_fk": {
-          "name": "purchase_orders_entity_id_entities_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_vendor_id_vendors_id_fk": {
-          "name": "purchase_orders_vendor_id_vendors_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "vendors",
-          "columnsFrom": [
-            "vendor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_deliver_to_warehouse_id_warehouses_id_fk": {
-          "name": "purchase_orders_deliver_to_warehouse_id_warehouses_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "deliver_to_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_drafted_by_principals_id_fk": {
-          "name": "purchase_orders_drafted_by_principals_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "drafted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_approved_by_principals_id_fk": {
-          "name": "purchase_orders_approved_by_principals_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_created_by_principals_id_fk": {
-          "name": "purchase_orders_created_by_principals_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_updated_by_principals_id_fk": {
-          "name": "purchase_orders_updated_by_principals_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "purchase_orders_entity_no_unique": {
-          "name": "purchase_orders_entity_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "po_no"
-          ]
-        },
-        "purchase_orders_id_entity_unique": {
-          "name": "purchase_orders_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "purchase_orders_state_check": {
-          "name": "purchase_orders_state_check",
-          "value": "\"purchase_orders\".\"state\" in ('draft', 'approved', 'sent', 'partially_received', 'received', 'closed', 'cancelled')"
-        },
-        "purchase_orders_source_check": {
-          "name": "purchase_orders_source_check",
-          "value": "\"purchase_orders\".\"source\" in ('manual', 'reorder')"
-        },
-        "purchase_orders_sent_via_check": {
-          "name": "purchase_orders_sent_via_check",
-          "value": "\"purchase_orders\".\"sent_via\" is null or \"purchase_orders\".\"sent_via\" in ('email', 'by_hand')"
-        },
-        "purchase_orders_approved_check": {
-          "name": "purchase_orders_approved_check",
-          "value": "(\"purchase_orders\".\"approved_by\" is null) = (\"purchase_orders\".\"approved_at\" is null)\n          and (\"purchase_orders\".\"state\" in ('draft') or \"purchase_orders\".\"state\" = 'cancelled' or \"purchase_orders\".\"approved_at\" is not null)"
-        },
-        "purchase_orders_sent_check": {
-          "name": "purchase_orders_sent_check",
-          "value": "(\"purchase_orders\".\"sent_at\" is null) = (\"purchase_orders\".\"sent_via\" is null)\n          and (\"purchase_orders\".\"state\" not in ('sent', 'partially_received', 'received') or \"purchase_orders\".\"sent_at\" is not null)"
-        },
-        "purchase_orders_cancel_check": {
-          "name": "purchase_orders_cancel_check",
-          "value": "(\"purchase_orders\".\"state\" = 'cancelled') = (\"purchase_orders\".\"cancel_reason\" is not null)\n          and (\"purchase_orders\".\"cancel_reason\" is null or char_length(\"purchase_orders\".\"cancel_reason\") between 1 and 300)"
-        },
-        "purchase_orders_close_check": {
-          "name": "purchase_orders_close_check",
-          "value": "(\"purchase_orders\".\"close_reason\" is null or \"purchase_orders\".\"state\" = 'closed')\n          and (\"purchase_orders\".\"close_reason\" is null or char_length(\"purchase_orders\".\"close_reason\") between 1 and 300)"
-        },
-        "purchase_orders_state_codes_check": {
-          "name": "purchase_orders_state_codes_check",
-          "value": "(\"purchase_orders\".\"vendor_state_code\" is null or \"purchase_orders\".\"vendor_state_code\" ~ '^[0-9]{2}$')\n          and \"purchase_orders\".\"place_of_supply_state_code\" ~ '^[0-9]{2}$'"
-        },
-        "purchase_orders_notes_check": {
-          "name": "purchase_orders_notes_check",
-          "value": "\"purchase_orders\".\"notes\" is null or char_length(\"purchase_orders\".\"notes\") between 1 and 1000"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.push_subscriptions": {
       "name": "push_subscriptions",
       "schema": "",
@@ -19366,197 +19055,6 @@
         "referral_partners_code_check": {
           "name": "referral_partners_code_check",
           "value": "\"referral_partners\".\"code\" ~ '^[A-Za-z0-9]{4,12}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.reorder_rules": {
-      "name": "reorder_rules",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reorder_level": {
-          "name": "reorder_level",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reorder_qty": {
-          "name": "reorder_qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "reorder_rules_item_idx": {
-          "name": "reorder_rules_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reorder_rules_warehouse_idx": {
-          "name": "reorder_rules_warehouse_idx",
-          "columns": [
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "reorder_rules_entity_id_entities_id_fk": {
-          "name": "reorder_rules_entity_id_entities_id_fk",
-          "tableFrom": "reorder_rules",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reorder_rules_item_id_items_id_fk": {
-          "name": "reorder_rules_item_id_items_id_fk",
-          "tableFrom": "reorder_rules",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reorder_rules_warehouse_id_warehouses_id_fk": {
-          "name": "reorder_rules_warehouse_id_warehouses_id_fk",
-          "tableFrom": "reorder_rules",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reorder_rules_created_by_principals_id_fk": {
-          "name": "reorder_rules_created_by_principals_id_fk",
-          "tableFrom": "reorder_rules",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reorder_rules_updated_by_principals_id_fk": {
-          "name": "reorder_rules_updated_by_principals_id_fk",
-          "tableFrom": "reorder_rules",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "reorder_rules_entity_item_hub_unique": {
-          "name": "reorder_rules_entity_item_hub_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "item_id",
-            "warehouse_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "reorder_rules_level_check": {
-          "name": "reorder_rules_level_check",
-          "value": "\"reorder_rules\".\"reorder_level\" >= 0"
-        },
-        "reorder_rules_qty_check": {
-          "name": "reorder_rules_qty_check",
-          "value": "\"reorder_rules\".\"reorder_qty\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -21842,22 +21340,6 @@
           "method": "btree",
           "with": {}
         },
-        "serials_receipt_line_idx": {
-          "name": "serials_receipt_line_idx",
-          "columns": [
-            {
-              "expression": "receipt_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"serials\".\"receipt_line_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "serials_bin_idx": {
           "name": "serials_bin_idx",
           "columns": [
@@ -21934,32 +21416,6 @@
           "tableTo": "customer_sites",
           "columnsFrom": [
             "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "serials_vendor_id_vendors_id_fk": {
-          "name": "serials_vendor_id_vendors_id_fk",
-          "tableFrom": "serials",
-          "tableTo": "vendors",
-          "columnsFrom": [
-            "vendor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "serials_receipt_line_id_goods_receipt_lines_id_fk": {
-          "name": "serials_receipt_line_id_goods_receipt_lines_id_fk",
-          "tableFrom": "serials",
-          "tableTo": "goods_receipt_lines",
-          "columnsFrom": [
-            "receipt_line_id"
           ],
           "columnsTo": [
             "id"
@@ -22143,6 +21599,184 @@
         "sessions_revoked_reason_check": {
           "name": "sessions_revoked_reason_check",
           "value": "\"sessions\".\"revoked_reason\" is null or \"sessions\".\"revoked_reason\" in ('admin', 'role_changed', 'suspended', 'password_changed', 'totp_enrolled', 'totp_reset', 'absolute_expiry')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.shifts": {
+      "name": "shifts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lunch_min": {
+          "name": "lunch_min",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grace_min": {
+          "name": "grace_min",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekly_off_days": {
+          "name": "weekly_off_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "shifts_entity_name_unique": {
+          "name": "shifts_entity_name_unique",
+          "columns": [
+            {
+              "expression": "coalesce(\"entity_id\", 0)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"shifts\".\"archived_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "shifts_entity_id_entities_id_fk": {
+          "name": "shifts_entity_id_entities_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "shifts_created_by_principals_id_fk": {
+          "name": "shifts_created_by_principals_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "shifts_updated_by_principals_id_fk": {
+          "name": "shifts_updated_by_principals_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "shifts_name_check": {
+          "name": "shifts_name_check",
+          "value": "char_length(\"shifts\".\"name\") between 1 and 120"
+        },
+        "shifts_times_check": {
+          "name": "shifts_times_check",
+          "value": "\"shifts\".\"start_time\" <> \"shifts\".\"end_time\""
+        },
+        "shifts_lunch_check": {
+          "name": "shifts_lunch_check",
+          "value": "\"shifts\".\"lunch_min\" between 0 and 240"
+        },
+        "shifts_grace_check": {
+          "name": "shifts_grace_check",
+          "value": "\"shifts\".\"grace_min\" between 0 and 120"
+        },
+        "shifts_weekly_off_check": {
+          "name": "shifts_weekly_off_check",
+          "value": "\"shifts\".\"weekly_off_days\" <@ '{1,2,3,4,5,6,7}'::smallint[] and cardinality(\"shifts\".\"weekly_off_days\") <= 6"
         }
       },
       "isRLSEnabled": false

@@ -180,7 +180,6 @@ export function ItemsScreen({
     {
       id: 'updated',
       header: t('columns.updated'),
-      // A time element, so the pictures mask the day an item last changed (the seed's day).
       cell: (r) => <time dateTime={r.updatedAt}>{formatDate(r.updatedAt)}</time>,
       sortable: true,
     },

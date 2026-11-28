@@ -239,6 +239,16 @@ import {
 } from '../commands/procurement/orders';
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
+// HR1 people and leave.
+import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from '../commands/hr/leave';
+import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
 // FN1 proformas and payment milestones.
 import {
   attachProformaPdf,
@@ -500,6 +510,18 @@ export const commands = Object.freeze({
   [setReorderRule.name]: setReorderRule,
   [removeReorderRule.name]: removeReorderRule,
   [draftReorders.name]: draftReorders,
+  // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
+  [createEmployee.name]: createEmployee,
+  [updateEmployee.name]: updateEmployee,
+  [deactivateEmployee.name]: deactivateEmployee,
+  [setShift.name]: setShift,
+  [setHoliday.name]: setHoliday,
+  [setLeaveType.name]: setLeaveType,
+  [requestLeave.name]: requestLeave,
+  [approveLeave.name]: approveLeave,
+  [rejectLeave.name]: rejectLeave,
+  [cancelLeave.name]: cancelLeave,
+  [adjustLeave.name]: adjustLeave,
   // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
   [issueProforma.name]: issueProforma,
   [cancelProforma.name]: cancelProforma,
