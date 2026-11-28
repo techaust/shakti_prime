@@ -57,3 +57,31 @@ export function mayDecide(
 ): boolean {
   return holdsSignoff && inspection.state === 'submitted' && inspection.submittedBy !== viewerId;
 }
+
+/** The cost form's problems, by the field each belongs to. */
+export const COST_PROBLEM_FIELDS = {
+  quantityWrong: 'quantity',
+  rateWrong: 'rate',
+  contractorMissing: 'vendorId',
+} as const;
+export type CostProblem = keyof typeof COST_PROBLEM_FIELDS;
+
+/**
+ * The cost form's problem once a field changed: the problem of that field is cleared, so a sentence
+ * is never shown beside a value it no longer describes; another field's problem stays.
+ */
+export function costProblemAfterEdit(
+  problem: CostProblem | undefined,
+  field: (typeof COST_PROBLEM_FIELDS)[CostProblem],
+): CostProblem | undefined {
+  return problem !== undefined && COST_PROBLEM_FIELDS[problem] === field ? undefined : problem;
+}
+
+/** A form's problems by field once one field changed: that field's problem cleared. */
+export function withoutProblem<P>(
+  problems: Readonly<Record<string, P>>,
+  field: string,
+): Record<string, P> {
+  if (!(field in problems)) return { ...problems };
+  return Object.fromEntries(Object.entries(problems).filter(([key]) => key !== field));
+}

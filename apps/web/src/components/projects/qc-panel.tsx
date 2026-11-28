@@ -27,7 +27,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { rejectQc, signoffQc, submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { formatDateTime } from '../../screens/format';
-import { liveInspection, mayDecide, numberAnswer } from '../../screens/project-qc';
+import { liveInspection, mayDecide, numberAnswer, withoutProblem } from '../../screens/project-qc';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
@@ -423,6 +423,7 @@ function QcForm({
   function uploadFor(itemKey: string) {
     return async (file: File, controls: UploadControls): Promise<UploadResult> => {
       setPhotos((now) => ({ ...now, [itemKey]: undefined }));
+      setProblems((now) => withoutProblem(now, itemKey));
       setUploading((n) => n + 1);
       let recorded: string | undefined;
       let result: UploadResult | undefined;
@@ -498,6 +499,11 @@ function QcForm({
     });
   }
 
+  /** A changed item's error goes, so no sentence stays beside a value it no longer describes. */
+  const clear = (itemKey: string) => {
+    setProblems((now) => withoutProblem(now, itemKey));
+  };
+
   const boundText = (item: ChecklistItem) =>
     item.min !== null && item.max !== null
       ? t('range', { min: item.min, max: item.max })
@@ -560,7 +566,13 @@ function QcForm({
             error={error}
           >
             {item.kind === 'yes_no' ? (
-              <Select name={`item-${item.key}`} defaultValue="">
+              <Select
+                name={`item-${item.key}`}
+                defaultValue=""
+                onChange={() => {
+                  clear(item.key);
+                }}
+              >
                 <option value="" disabled>
                   {t('choose')}
                 </option>
@@ -568,9 +580,23 @@ function QcForm({
                 <option value="no">{t('no')}</option>
               </Select>
             ) : item.kind === 'number' ? (
-              <Input name={`item-${item.key}`} inputMode="decimal" autoComplete="off" />
+              <Input
+                name={`item-${item.key}`}
+                inputMode="decimal"
+                autoComplete="off"
+                onChange={() => {
+                  clear(item.key);
+                }}
+              />
             ) : (
-              <Textarea name={`item-${item.key}`} maxLength={500} rows={2} />
+              <Textarea
+                name={`item-${item.key}`}
+                maxLength={500}
+                rows={2}
+                onChange={() => {
+                  clear(item.key);
+                }}
+              />
             )}
           </Field>
         );

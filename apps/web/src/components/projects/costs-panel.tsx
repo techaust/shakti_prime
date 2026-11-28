@@ -1,14 +1,19 @@
 'use client';
 
 import type { ContractorsDto, CostLineDto, CostLineKind, ProjectCostsDto } from '@shakti/contracts';
-import { Button, Field, Input, Select, StatusBadge, Textarea, toast } from '@shakti/ui';
+import { Button, CardList, Field, Input, Select, StatusBadge, Textarea, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { addCostLine, reverseCostLine } from '../../actions/project-qc';
 import { COST_LINE_KINDS } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
-import { quantityFromTyped, quantityShown } from '../../screens/project-qc';
+import {
+  costProblemAfterEdit,
+  quantityFromTyped,
+  quantityShown,
+  type CostProblem,
+} from '../../screens/project-qc';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -69,84 +74,119 @@ export function CostsPanel({
       {costs.lines.length === 0 ? (
         <p className="text-text-muted">{t('empty')}</p>
       ) : (
-        <div className="border-border bg-surface overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t('caption')}</caption>
-            <thead className="text-text-muted text-left">
-              <tr className="border-border border-b">
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t('columns.date')}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t('columns.kind')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {t('columns.quantity')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {t('columns.rate')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {t('columns.amount')}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t('columns.note')}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t('columns.by')}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">{t('reverse')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {costs.lines.map((line) => (
-                <tr key={line.id} className="border-border border-b last:border-b-0 align-top">
-                  <td className="px-3 py-2 whitespace-nowrap" data-dynamic>
-                    {formatDate(line.createdAt)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span className="flex flex-col gap-1">
-                      <span>{t(`kinds.${line.kind}`)}</span>
-                      {line.vendorName === null ? null : (
-                        <span className="text-text-muted">{line.vendorName}</span>
-                      )}
-                      {line.reversesId === null ? null : (
-                        <span className="text-text-muted">{t('reversal')}</span>
-                      )}
-                      {line.reversedById === null ? null : (
-                        <span>
-                          <StatusBadge tone="neutral">{t('reversed')}</StatusBadge>
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {quantityShown(line.quantity)}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatRupees(line.rate)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatRupees(line.amount)}</td>
-                  <td className="px-3 py-2 break-words">{line.note ?? ''}</td>
-                  <td className="px-3 py-2">{names[line.createdBy] ?? ''}</td>
-                  <td className="px-3 py-2 text-right">
-                    {reversible(line) && reversing !== line.id ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
+        <>
+          {/* On a phone each charge is a card with every figure and Reverse in view (docs/08-design-system.md §5). */}
+          <CardList
+            label={t('caption')}
+            items={costs.lines.map((line) => ({
+              key: line.id,
+              title: <KindCell line={line} />,
+              fields: [
+                {
+                  id: 'date',
+                  label: t('columns.date'),
+                  value: <span data-dynamic>{formatDate(line.createdAt)}</span>,
+                },
+                {
+                  id: 'quantity',
+                  label: t('columns.quantity'),
+                  value: quantityShown(line.quantity),
+                  numeric: true,
+                },
+                {
+                  id: 'rate',
+                  label: t('columns.rate'),
+                  value: formatRupees(line.rate),
+                  numeric: true,
+                },
+                {
+                  id: 'amount',
+                  label: t('columns.amount'),
+                  value: formatRupees(line.amount),
+                  numeric: true,
+                },
+                ...(line.note === null
+                  ? []
+                  : [{ id: 'note', label: t('columns.note'), value: line.note }]),
+                { id: 'by', label: t('columns.by'), value: names[line.createdBy] ?? '' },
+              ],
+              ...(reversible(line) && reversing !== line.id
+                ? {
+                    actions: (
+                      <ReverseButton
                         onClick={() => {
                           setReversing(line.id);
                         }}
-                      >
-                        {t('reverse')}
-                      </Button>
-                    ) : null}
-                  </td>
+                      />
+                    ),
+                  }
+                : {}),
+            }))}
+          />
+          <div className="border-border bg-surface hidden overflow-x-auto rounded-lg border md:block">
+            <table className="w-full text-sm">
+              <caption className="sr-only">{t('caption')}</caption>
+              <thead className="text-text-muted text-left">
+                <tr className="border-border border-b">
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.date')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.kind')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    {t('columns.quantity')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    {t('columns.rate')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    {t('columns.amount')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.note')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.by')}
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    <span className="sr-only">{t('reverse')}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {costs.lines.map((line) => (
+                  <tr key={line.id} className="border-border border-b last:border-b-0 align-top">
+                    <td className="px-3 py-2 whitespace-nowrap" data-dynamic>
+                      {formatDate(line.createdAt)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <KindCell line={line} />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {quantityShown(line.quantity)}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatRupees(line.rate)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {formatRupees(line.amount)}
+                    </td>
+                    <td className="px-3 py-2 break-words">{line.note ?? ''}</td>
+                    <td className="px-3 py-2">{names[line.createdBy] ?? ''}</td>
+                    <td className="px-3 py-2 text-right">
+                      {reversible(line) && reversing !== line.id ? (
+                        <ReverseButton
+                          onClick={() => {
+                            setReversing(line.id);
+                          }}
+                        />
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {costs.lineCount > costs.lines.length ? (
         <p className="text-text-muted text-sm" data-dynamic>
@@ -169,7 +209,37 @@ export function CostsPanel({
   );
 }
 
-type Problem = 'quantityWrong' | 'rateWrong' | 'contractorMissing';
+/** A charge's kind, its contractor, and whether it reverses or was reversed. */
+function KindCell({ line }: { line: CostLineDto }) {
+  const t = useTranslations('projects.costs');
+  return (
+    <span className="flex flex-col gap-1">
+      <span>{t(`kinds.${line.kind}`)}</span>
+      {line.vendorName === null ? null : (
+        <span className="text-text-muted font-normal">{line.vendorName}</span>
+      )}
+      {line.reversesId === null ? null : (
+        <span className="text-text-muted font-normal">{t('reversal')}</span>
+      )}
+      {line.reversedById === null ? null : (
+        <span>
+          <StatusBadge tone="neutral">{t('reversed')}</StatusBadge>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ReverseButton({ onClick }: { onClick: () => void }) {
+  const t = useTranslations('projects.costs');
+  return (
+    <Button size="sm" variant="secondary" onClick={onClick}>
+      {t('reverse')}
+    </Button>
+  );
+}
+
+type Problem = CostProblem;
 
 function AddChargeForm({
   entityId,
@@ -239,6 +309,7 @@ function AddChargeForm({
             value={kind}
             onChange={(e) => {
               setKind(e.currentTarget.value as CostLineKind);
+              setProblem((now) => costProblemAfterEdit(now, 'vendorId'));
             }}
           >
             {COST_LINE_KINDS.map((k) => (
@@ -255,7 +326,13 @@ function AddChargeForm({
             helper={contractors.length === 0 ? t('noContractors') : undefined}
             error={problem === 'contractorMissing' ? t('contractorMissing') : undefined}
           >
-            <Select name="vendorId" defaultValue="">
+            <Select
+              name="vendorId"
+              defaultValue=""
+              onChange={() => {
+                setProblem((now) => costProblemAfterEdit(now, 'vendorId'));
+              }}
+            >
               <option value="" disabled>
                 {t('chooseContractor')}
               </option>
@@ -273,7 +350,14 @@ function AddChargeForm({
           helper={t('quantityHelper')}
           error={problem === 'quantityWrong' ? t('quantityWrong') : undefined}
         >
-          <Input name="quantity" inputMode="decimal" autoComplete="off" />
+          <Input
+            name="quantity"
+            inputMode="decimal"
+            autoComplete="off"
+            onChange={() => {
+              setProblem((now) => costProblemAfterEdit(now, 'quantity'));
+            }}
+          />
         </Field>
         <Field
           id="cost-rate"
@@ -281,7 +365,14 @@ function AddChargeForm({
           helper={t('rateHelper')}
           error={problem === 'rateWrong' ? t('rateWrong') : undefined}
         >
-          <Input name="rate" inputMode="decimal" autoComplete="off" />
+          <Input
+            name="rate"
+            inputMode="decimal"
+            autoComplete="off"
+            onChange={() => {
+              setProblem((now) => costProblemAfterEdit(now, 'rate'));
+            }}
+          />
         </Field>
       </div>
       <Field id="cost-note" label={t('note')}>

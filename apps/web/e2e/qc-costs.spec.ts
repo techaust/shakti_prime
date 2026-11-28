@@ -74,6 +74,8 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
     await form.getByRole('button', { name: 'Submit for sign-off' }).click();
     await expect(form.getByText('Enter a number in the range shown.')).toBeVisible();
     await form.getByLabel(QC_JOURNEY.items.voltage).fill('231');
+    // A changed answer clears its error, so no sentence stays beside a value it no longer describes.
+    await expect(form.getByText('Enter a number in the range shown.')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'qc-form', { element: form });
     await form.getByRole('button', { name: 'Submit for sign-off' }).click();
@@ -84,6 +86,8 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
     ).toBeVisible();
     await expect(step.getByRole('button', { name: 'Sign off' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    // The picture waits for the notice to leave (slice-integration §10, a floating notice).
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'qc-waiting');
 
     // The step waits for the sign-off.
@@ -134,16 +138,23 @@ test.describe('as the Executive, a project’s costs', () => {
     ).toBeVisible();
     await form.getByLabel('Kind of charge').selectOption({ label: 'Labour' });
     await form.getByLabel('Quantity').fill('2.5');
+    await expect(
+      form.getByText('Enter a quantity above zero, with at most three decimals.'),
+    ).toHaveCount(0);
     await form.getByLabel('Rate in rupees').fill('1200');
     await form.getByLabel('Note').fill('Two and a half days of fitters');
     await expectNoAxeViolations(page);
     await snap(page, 'costs-form', { element: form });
     await form.getByRole('button', { name: 'Add charge' }).click();
     await expect(page.getByText('Charge added.')).toBeVisible();
-    const table = page.getByRole('table', { name: 'Charges on this project' });
+    // A table on wider screens, a card per charge on a phone: whichever is shown.
+    const table = page
+      .getByRole('table', { name: 'Charges on this project' })
+      .or(page.getByRole('list', { name: 'Charges on this project' }));
     await expect(table).toContainText('₹3,000.00');
     await expect(page.getByText('Total of all charges: ₹3,000.00')).toBeVisible();
     await expectNoAxeViolations(page);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'costs-tab');
 
     await table.getByRole('button', { name: 'Reverse' }).click();

@@ -2,6 +2,8 @@ import type { QcInspectionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   boundFromTyped,
+  costProblemAfterEdit,
+  withoutProblem,
   liveInspection,
   mayDecide,
   numberAnswer,
@@ -78,5 +80,21 @@ describe('the QC and Costs tabs', () => {
     expect(mayDecide(waiting, 'a', true)).toBe(false);
     expect(mayDecide(waiting, 'b', false)).toBe(false);
     expect(mayDecide(inspection('signed_off'), 'b', true)).toBe(false);
+  });
+});
+
+describe('a form clears a field’s error when that field changes (the prep’s stale errors)', () => {
+  it('the cost form clears the changed field’s problem and keeps another’s', () => {
+    expect(costProblemAfterEdit('quantityWrong', 'quantity')).toBeUndefined();
+    expect(costProblemAfterEdit('rateWrong', 'rate')).toBeUndefined();
+    expect(costProblemAfterEdit('contractorMissing', 'vendorId')).toBeUndefined();
+    expect(costProblemAfterEdit('rateWrong', 'quantity')).toBe('rateWrong');
+    expect(costProblemAfterEdit(undefined, 'rate')).toBeUndefined();
+  });
+
+  it('the QC form clears only the changed item’s problem', () => {
+    const problems = { voltage: 'numberWrong', panels: 'photoMissing' } as const;
+    expect(withoutProblem(problems, 'voltage')).toEqual({ panels: 'photoMissing' });
+    expect(withoutProblem(problems, 'earthing')).toEqual(problems);
   });
 });
