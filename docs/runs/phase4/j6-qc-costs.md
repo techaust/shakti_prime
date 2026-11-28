@@ -5,9 +5,9 @@
 | Branch | `feat/j6-qc-costs` on GitHub, from `main` after J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
-| Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check 28-11-2026 |
-| State | early check |
-| Next step | the lead reads the early check; then the builder, for the screens |
+| Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check and done 28-11-2026 |
+| State | done |
+| Next step | the review; the prep runs the journeys and makes the Linux baselines |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -94,6 +94,37 @@ Skills loaded: `add-table`, `add-command`.
 - The sync collections for `checklists` and `qc_inspections` wait for F2's registry, which is not on main.
 
 **For the lead:** after the slot database was recreated and migrated, I changed migration 0261 (the step guard now asks the private `app.qc_step_clear()`, so a path without a request is held too); I re-applied its changed functions on my slot database by hand and recorded the file's new hash there, so the suites ran on it. Please migrate the branch on a fresh database at integration.
+
+### 28-11-2026, seat (lane 131): done
+Built on Opus 5.5 at high effort. Skills loaded in this lane: none new (`add-table` and `add-command` at the early check).
+
+**Built since the early check:**
+- Server actions `apps/web/src/actions/project-qc.ts`: `getProjectQc`, `getProjectCosts`, `listContractors`, `listChecklists`, `publishChecklist`, `submitQc`, `signoffQc`, `rejectQc`, `addCostLine`, `reverseCostLine`.
+- The project page (`app/(bos)/projects/[entityId]/[projectId]/page.tsx`): `PROJECT_TABS` gains `qc` and `costs` (`screens/projects.ts`, `visibleProjectTabs()`); the Costs tab is offered only with `finance.cost.read`, and `?tab=costs` without it is the not-found screen. Panels `components/projects/qc-panel.tsx` (each step with a checklist; fill with one control per item and a photo uploader per photo item, submitted once every photo is checked; the waiting or signed-off check with its answers and Open photo; Sign off and Send back with a reason for a holder of `projects.qc.signoff` who did not submit it; the earlier checks) and `components/projects/costs-panel.tsx` (the charges with reversals, the server's total, Add a charge and Reverse for a person who also writes the project).
+- Settings › Checklists: `app/(bos)/settings/checklists/page.tsx` and `components/projects/checklists-screen.tsx` (per company, business line and step; the item editor with kinds and bounds); menu entry `settings-checklists` (`projects.write:all`) in `nav.ts`.
+- The vendor sheet's kind (`components/procurement/vendor-form.tsx`, `vendors-screen.tsx`).
+- Copy in `en.json` (`projects.tabs`, `projects.qc`, `projects.costs`, `checklists`, `nav`, `home.hint`, the vendor form's kind); button keys added to `tools/copy-lint/copy-lint.config.json`; `i18n/client-namespaces.ts` (`files` on `/projects`, `checklists` on `/settings`); contract values (`CHECKLIST_ITEM_KINDS`, `QC_INSPECTION_STATES`, `COST_LINE_KINDS`, `VENDOR_KINDS`); pure helpers `screens/project-qc.ts`.
+- Journeys `apps/web/e2e/qc-costs.spec.ts` with their seed `e2e/setup/qc-costs.ts` (wired into `seed.ts`; `QC_JOURNEY` in `support/users.ts`): the Project Manager fills a checklist with a photo and submits it, cannot mark the step done until the Executive (someone else) signs it off, then marks it done; the Executive adds a labour charge (2.5 × ₹1,200 = ₹3,000.00) and reverses it; the Field Engineer sees no Costs tab and gets not-found at its address (the Project Manager's missing Costs tab is checked too); Settings › Checklists opens a step's editor. Each with axe and snapshots `qc-form`, `qc-waiting`, `costs-form`, `costs-tab`, `qc-engineer`, `checklists`.
+- Documents: phase4 §7.3's Built record, DATABASE (the three tables, `vendors.kind`, the definers and triggers, the indexes, retention) and SECURITY (quality checks and project costs); `docs/data` regenerated.
+
+**Checks file changed:** `apps/web/js-budget.json` (needs the owner's `checks-ok`): `/settings/checklists` new, 219 kB (measured 207.7 kB plus 5 %); `/projects/[entityId]/[projectId]` 233 → 242 kB (measured 229.9 kB with J6, plus 5 %; it passed its old budget too).
+
+**Tests added in this lane:** `screens/project-qc.test.ts` (6), contract-value pairs (5 lines in `contract-values.test.ts`), the journeys (4 tests per browser project).
+
+**Checks (all on the slot database migrated afresh at the start of this lane, with the changed 0261):**
+- `pnpm test:security`: db `2110 passed, 1 failed` — `alert-counts.test.ts`, whose fixture inserts an `agent_configs` row for company 3 that the journeys' seed had already written (`agent_configs_scope_unique`), because I ran `e2e:seed` on the same database before the suite; not J6. Domain `1612 passed`, web `500 passed` (run directly after the db suite stopped turbo). Before the seed ran, the J6 suites had passed at the early check.
+- Unit: web `1193 passed, 1 skipped`; domain `2868 passed`; contracts `344 passed`; db `163 passed`.
+- `pnpm lint` and `pnpm typecheck` (whole repository): 12 of 12 tasks successful.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page within its budget (70 pages).
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:docs` and `machines:docs`: regenerated and committed.
+- `pnpm --filter web e2e:seed`: ran twice cleanly (the J6 fixtures replace themselves).
+- Journeys: not run on the seat (no sign-in); the prep runs them and makes the Linux baselines.
+
+**EXPLAIN (ANALYZE):** in the early check report (the QC tab, the Costs tab, the newest checklist and the contractors).
+
+**Review checklist:** no cost value without `finance.cost.read` on RLS (both pools), the DTO, events (none), audit (ids and kind, input included), exports (none), agents and voice sessions (refused, tested); cost lines append-only; the signer is never the submitter (machine guard and database check); `app.file_purpose_grant()` keeps every purpose of 0242 and adds `qc_photo`.
+
+**Uncertain or left:** the command's answer to `projects.cost.add` and `.reverse` (a `CostLineDto`, with the amount) is stored with its idempotency key for the same person's replay, as every command's answer is; only that caller reads it back. The sync collections wait for F2. A local slip: a stray `git checkout origin/main -- .` in my worktree was undone at once (`git reset`, `git checkout -- .`, `git clean -fd`) to the pushed commit; nothing was committed from it.
 
 ## Review
 
