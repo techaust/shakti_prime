@@ -1,9 +1,37 @@
 import type { QuoteLineDto } from '@shakti/contracts';
 import type { schema } from '@shakti/db';
 
-type LineRow = typeof schema.quoteLines.$inferSelect | typeof schema.salesOrderLines.$inferSelect;
+/**
+ * The priced columns a quote line, an order line and a proforma line (FN1) share; an order line's
+ * own columns (H2's `qty_backordered`) stay out of the copy.
+ */
+type LineRow = Pick<
+  typeof schema.quoteLines.$inferSelect,
+  | 'position'
+  | 'itemId'
+  | 'kitId'
+  | 'description'
+  | 'sku'
+  | 'unit'
+  | 'qty'
+  | 'unitPrice'
+  | 'hsn'
+  | 'worksContract'
+  | 'taxRateId'
+  | 'taxRatePct'
+  | 'compositeRuleId'
+  | 'goodsRatePct'
+  | 'servicesRatePct'
+  | 'taxableValue'
+  | 'goodsTaxable'
+  | 'servicesTaxable'
+  | 'cgst'
+  | 'sgst'
+  | 'igst'
+  | 'lineTotal'
+>;
 
-/** A stored quote or order line as the reads and the order copy carry it (`QuoteLineDto`). */
+/** A stored quote, order or proforma line as the reads and the order copy carry it (`QuoteLineDto`). */
 export function toLineDto(line: LineRow): QuoteLineDto {
   return {
     position: line.position,

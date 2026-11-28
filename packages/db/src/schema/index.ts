@@ -79,6 +79,8 @@ export {
   stockMovementCosts,
   stockBalances,
 } from './stock';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export { proformas, proformaLines, paymentMilestoneTemplates, paymentMilestones } from './finance';
 // H2 reservations and availability (docs/03-roadmap-appendix/phase3.md §7.1).
 export { reservationNeeds, reservations } from './reservations';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).

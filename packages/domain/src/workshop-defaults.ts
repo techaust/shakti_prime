@@ -1,4 +1,5 @@
 import {
+  type MilestoneStep,
   WORKSHOP_DISPOSITIONS,
   WORKSHOP_LOCK_HOURS,
   type AccountType,
@@ -68,6 +69,14 @@ export interface WorkshopDefaults {
   readonly labels: {
     /** The label stock each kind prints on, in millimetres (docs/03-roadmap-appendix/phase3.md §2 q9). */
     readonly sizeByKind: Readonly<Record<LabelKind, LabelSize>>;
+  };
+  // FN1 payment milestones
+  readonly finance: {
+    /**
+     * The payment terms an order is planned from when its company has published none for its
+     * segment (Settings › Payment terms).
+     */
+    readonly milestoneSteps: readonly MilestoneStep[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -347,6 +356,35 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * final phase (INV-07).
      */
     sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' },
+  },
+  // FN1 payment milestones
+  finance: {
+    /**
+     * Phase 5 design question 6 (a) and §10, the order journey recorded on 02-11-2026: an advance
+     * and a balance, half on confirmation and half before dispatch, with no loan gate. Workshop
+     * question 3 of the final phase (the CA and Accounts) confirms or changes them, per company and
+     * segment, in Settings › Payment terms.
+     */
+    milestoneSteps: [
+      {
+        key: 'advance',
+        label: 'Advance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'on_confirmation',
+        dueDays: null,
+        loanGate: 'none',
+      },
+      {
+        key: 'balance',
+        label: 'Balance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'before_dispatch',
+        dueDays: null,
+        loanGate: 'none',
+      },
+    ],
   },
   crm: {
     /**

@@ -144,11 +144,16 @@ describe('sales.order.confirm reserves', () => {
     const held = await reservationsOf(orderId);
     const of = (lineId: string | undefined, itemId: string) =>
       held.filter((r) => r.lineId === lineId && r.itemId === itemId);
-    // The panel line: 3 from the PIN code's hub, the rest from the other.
-    expect(of(lineIds[0], f.panel).map((r) => [r.binId, r.qty])).toEqual([
-      [s.otherBin, '3.000'],
-      [s.binA, '2.000'],
-    ]);
+    // The panel line: 3 from the PIN code's hub, the rest from the other. Both rows come from one
+    // transaction, whose ids and times do not order them, so they are compared as a set.
+    const byBin = (pairs: string[][]) =>
+      [...pairs].sort(([a = ''], [b = '']) => a.localeCompare(b));
+    expect(byBin(of(lineIds[0], f.panel).map((r) => [r.binId, r.qty]))).toEqual(
+      byBin([
+        [s.otherBin, '3.000'],
+        [s.binA, '2.000'],
+      ]),
+    );
     // The kit line: 4 panels and the one inverter in storage; one inverter short.
     expect(of(lineIds[1], f.panel).map((r) => [r.binId, r.qty])).toEqual([[s.binA, '4.000']]);
     expect(of(lineIds[1], f.inverter).map((r) => [r.binId, r.qty])).toEqual([[s.binA, '1.000']]);

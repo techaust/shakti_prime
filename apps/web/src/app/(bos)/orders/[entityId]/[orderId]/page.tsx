@@ -4,11 +4,13 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
 import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
+import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
@@ -42,8 +44,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One order (docs/03-roadmap-appendix/phase1.md §8.3): its lines and totals, and confirming, releasing or
- * cancelling it; below them its Loan tab (docs/03-roadmap-appendix/phase4.md §6.2). An order the caller may not read, or an address that names none, shows the
- * not-found screen.
+ * cancelling it; below them its Loan tab (docs/03-roadmap-appendix/phase4.md §6.2) and its Payments
+ * tab (docs/03-roadmap-appendix/phase5.md §6.1). An order the caller may not read, or an address
+ * that names none, shows the not-found screen.
  */
 export default async function OrderPage({ params }: { params: Promise<Params> }) {
   const { access, principal } = await screenAccess(navRequires('orders'));
@@ -54,15 +57,18 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   }
   const readsStock = hasGrant(principal.permissions, 'inventory.stock.read', 'entity');
   const canAdjust = hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity');
-  // The order, its Loan tab (J2) and its stock (H2) are read at once; a caller who may not read
-  // the customer's loans sees the order without the tab.
-  const [order, loans, availability, reservations, hubs] = await Promise.all([
+  // The order, its Loan tab (J2), its stock (H2) and its Payments tab (FN1) are read at once. A
+  // caller who may not read the customer's loans sees the order without the Loan tab; a caller
+  // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
+  // shown in its place.
+  const [order, loans, availability, reservations, hubs, payments] = await Promise.all([
     getOrder({ entityId, orderId }),
     getOrderLoans({ entityId, orderId }),
     // H2: each line's availability, and the holds for a reader of stock.
     getLineAvailability({ entityId, kind: 'order', id: orderId }),
     readsStock ? listReservations({ entityId, orderId }) : undefined,
     canAdjust ? listHubs({}) : undefined,
+    getOrderPayments({ entityId, orderId }),
   ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   const t = await getTranslations('orders');
@@ -108,6 +114,12 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       project={projectPart}
     >
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
+      {payments.ok ? (
+        <OrderPaymentsPanel initial={payments.data} />
+      ) : payments.error === 'forbidden' ? null : (
+        // A reader without finance.read sees no tab; any other failure says so (review finding 11).
+        <FailureMessage failure={firstFailure(payments)} />
+      )}
     </OrderScreen>
   ) : (
     <Page

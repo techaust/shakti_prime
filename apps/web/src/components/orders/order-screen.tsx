@@ -115,7 +115,9 @@ export function OrderScreen({
     | undefined;
   /** J1: the order's project, its link or Start project, from the page. */
   project?: ReactNode;
-  /** The order's further tabs below its lines and holds (J2: the Loan tab). */
+  /**
+   * The order's further tabs below its lines and holds (J2: the Loan tab; FN1: the Payments tab).
+   */
   children?: ReactNode;
 }) {
   const t = useTranslations('orders');
