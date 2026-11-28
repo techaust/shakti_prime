@@ -243,3 +243,12 @@ Opus 5.5 at high effort. No critical or high finding. Of the medium ones, M1, M2
 - 30 engineers × 7 days was not rendered in a browser.
 
 ## Integration
+
+**The lead's triage (28-11-2026 16:35 UTC): fix all thirteen in one round.** No finding is high, so there is no re-check; the lead reads the fix diff.
+- **M1:** both, the six write policies with `and (select app.request_is_person())` and the guards (with a `before delete` on `unavailability` and `crew_members`), plus the Orchestrator case in `tests/security/schedule.test.ts`.
+- **M2:** another company's time away carries no kind ("away"), from `app.schedule_busy()` through the DTOs, the audit row and the clash text. SECURITY §3.2 and DATABASE say the same, and name the company that is returned.
+- **M3:** `projects.crew.save` locks the joining members with `lockPeople()`, runs `assessVisit()` over the crew's visits that are not cancelled and not yet over, and refuses with `schedule_conflict` unless a person gives `overrideReason`, auditing the conflicts. Test the double booking it names and the save with a reason.
+- **M4:** confirm and move refuse a project that is not active (`slot_project_not_active`) and a closed step (`slot_step_closed`), as propose does. Add the follow-up "J1's cancel and hold cancel a project's open visits" to the Report's notes for STATUS.
+- **M5:** `announcements` from `en.json` (`schedule.board.announce.*`), naming the visit by its project number and the cell by its person and time; never an id.
+- **M6:** the seeded generator against a pairwise oracle for `findScheduleConflicts()` (and `suggestSlots()` never offering a conflicting time), and a component test of the keyboard path: open a visit, Move, change the time, save; and the clash named with a reason asked.
+- **L1:** `useMemo` for the map's points. **L2:** show crew visits in their members' rows, read only (not draggable from there), and keep the comment true. **L3:** a test of the page's gating, and the journey asserting no "Show map" with the flag off. **L4:** SECURITY's sentence that the key is visible in the browser, so the vendor's key must be limited to the environment's origin. **L5:** `lockPeople()` before recording time away. **L6:** say on the board when a limit is reached. **L7:** move the constant above the comment.
