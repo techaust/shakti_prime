@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 20:33 UTC
+updated: 28-11-2026 21:56 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -275,10 +275,18 @@ wait_for: docs(runs): j5-scheduling, the lead's triage of the review
 done_when: report: j5-scheduling fixes
 note: the one fix round: M1 to M6 and L1 to L7 as the lead's triage at the end of the Review section says. Do not take main in (the prep does). pnpm format:check before the report.
 
-lane: 138
+lane: 142
+role: fix
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: docs(runs): j5-scheduling, the lead's triage of the blocked prep
+done_when: report: j5-scheduling fixes 2
+note: a short second fix round: items 1 and 2 of the lead's triage of the blocked prep at the end of the run file. The branch already has main (H2, FN1) merged and the migrations at 0269 to 0271: keep them; do not take main in again. pnpm format:check before the report. Commit the report with the subject "report: j5-scheduling fixes 2".
+
+lane: 143
 role: prep
 branch: feat/j5-scheduling
 run_file: docs/runs/phase4/j5-scheduling.md
-wait_for: report: j5-scheduling fixes
-done_when: report: j5-scheduling prepped
-note: a full prep, one prep at a time. The lead read the fix round's diff and accepts it (18:35). Take main in as the prep prompt says (main has H2, FN1 and perhaps HR1 by then), J5's three migrations (0260, 0261, 0262_j5_review_fixes) after main's last. J5 redefines no shared definer; confirm it against main's latest. If HR1 is on main by then, note in the entry that HR1's hr.leave.approved hook into unavailability is a follow-up (do not build it). The journeys include schedule.spec.ts: the map stays off (no tile variable in CI). Commit with the subject "report: j5-scheduling prepped".
+wait_for: report: j5-scheduling fixes 2
+done_when: report: j5-scheduling prepped after fixes 2
+note: the prep again after the second fix round. Take main in again if it moved (HR1 #310 may have merged: migrations after its 0271, the catalogue pictures from main), renumber, rerun every integrate.sh part, then the journeys on all three projects. Commit with the subject "report: j5-scheduling prepped after fixes 2".
