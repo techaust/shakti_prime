@@ -1,4 +1,6 @@
 import type {
+  // J5 scheduling board
+  UnavailabilityKind,
   // J1 projects
   MilestoneState,
   ProjectFlow,
@@ -1137,3 +1139,10 @@ export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies reado
 /** At most this many labels in one sheet, and in one reprint. */
 export const LABEL_SHEET_MAX = 500;
 export const LABEL_REPRINT_MAX = 100;
+// J5 scheduling board
+/** The kinds of a person's time away. */
+export const UNAVAILABILITY_KINDS = [
+  'leave',
+  'training',
+  'other',
+] as const satisfies readonly UnavailabilityKind[];

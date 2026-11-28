@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   Calculator,
+  CalendarClock,
   Building2,
   Cable,
   Combine,
@@ -316,6 +317,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: HardHat,
     group: 'work',
     requires: [{ key: 'projects.read', scope: 'own' }],
+  },
+  // J5 scheduling board: the company's schedulers book, move and confirm visits.
+  {
+    id: 'projects-schedule',
+    href: '/projects/schedule',
+    label: 'projectsSchedule',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
   {
     id: 'inventory-valuation',

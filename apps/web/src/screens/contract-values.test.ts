@@ -1,4 +1,6 @@
 import {
+  // J5 scheduling board
+  UnavailabilityKindSchema,
   // J2 customer loans
   ACTIVE_LOAN_STATES as CONTRACT_ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES as CONTRACT_CUSTOMER_LOAN_STATES,
@@ -290,6 +292,8 @@ import {
   LABEL_KINDS as LABEL_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
+  // J5 scheduling board
+  UNAVAILABILITY_KINDS,
 } from './contract-values';
 import {
   BARCODE_MAX_LENGTH,
@@ -428,6 +432,8 @@ describe('the contract values copied for the browser', () => {
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
+    // J5 scheduling board
+    expect(UNAVAILABILITY_KINDS).toEqual(UnavailabilityKindSchema.options);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
