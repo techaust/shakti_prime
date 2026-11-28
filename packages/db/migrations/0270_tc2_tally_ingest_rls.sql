@@ -6,8 +6,9 @@
 -- with procurement.rate.read as well; a connector reads no table at all. The BOS never writes to
 -- Tally: nothing here leaves the database.
 
--- 1. tally.connector.sync is platform-only, like the workers' grants: the twenty keys of the J1
---    projects migration (W2's nineteen and projects.draft), kept, and this one.
+-- 1. tally.connector.sync is platform-only, like the workers' grants: the twenty-two keys of the
+--    FN1 proformas migration (W2's nineteen, J1's projects.draft, H2's
+--    inventory.reservations.process and FN1's finance.milestones.process), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -16,7 +17,9 @@ create or replace function app.platform_only_permissions() returns text[]
                'webhooks.process', 'crm.dnd.record', 'knowledge.playbook.check',
                'calls.process', 'crm.ingest.run', 'messaging.process',
                'voice.session.record', 'sales.quote.accept.remote',
-               'messaging.media.expire', 'projects.draft', 'tally.connector.sync']::text[]
+               'messaging.media.expire', 'projects.draft',
+               'inventory.reservations.process',
+               'finance.milestones.process', 'tally.connector.sync']::text[]
 $$;
 --> statement-breakpoint
 

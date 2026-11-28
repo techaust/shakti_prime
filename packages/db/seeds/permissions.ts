@@ -44,8 +44,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'documents.read': 'See documents',
   'documents.write': 'Add documents',
   'documents.sensitive.read': 'See identity documents',
-  // TC2 (and FN1).
-  'finance.read': 'See proformas, payments and the Tally records',
+  // FN1 proformas and payment milestones.
+  'finance.read': 'See proformas, payments due and payments',
   'finance.proforma.write': 'Create proformas',
   'finance.payment.write': 'Record payments',
   'finance.recon.write': 'Reconcile with Tally',
@@ -104,8 +104,13 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'messaging.media.expire': 'Remove WhatsApp photos and files after the time they are kept',
   // TC2 Tally connector.
   'tally.connector.sync': 'Send records from Tally',
+  // H2 reservations.
+  'inventory.reservations.process':
+    'Set stock aside for waiting orders as it arrives, and end holds that have run out',
   // J1 projects.
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
+  // FN1 payment milestones.
+  'finance.milestones.process': 'Plan the payments of a confirmed order',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

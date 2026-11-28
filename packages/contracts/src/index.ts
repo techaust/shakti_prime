@@ -27,6 +27,8 @@ export * from './catalogue/specs';
 // H1 stock ledger
 export * from './inventory/enums';
 export * from './inventory/stock';
+// H2 reservations and availability
+export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
 export * from './catalogue/serial-pattern';
@@ -133,6 +135,8 @@ export * from './procurement/index';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 export * from './commands/tally/ingest';
 export * from './commands/tally/connectors';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export * from './finance/index';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export * from './projects/index';
 // J2 customer loans

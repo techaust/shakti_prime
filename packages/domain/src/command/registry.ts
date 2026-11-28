@@ -174,6 +174,13 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// H2 reservations
+import {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from '../commands/inventory/reservations';
+import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -236,6 +243,18 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// FN1 proformas and payment milestones.
+import {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from '../commands/finance/index';
 // J2 customer loans.
 import { createCustomerLoan } from '../commands/crm/loans-create';
 import { sanctionCustomerLoan } from '../commands/crm/loans-sanction';
@@ -352,6 +371,12 @@ export const commands = Object.freeze({
   [transferStock.name]: transferStock,
   [adjustStock.name]: adjustStock,
   [reverseStock.name]: reverseStock,
+  // H2 reservations
+  [extendReservation.name]: extendReservation,
+  [releaseReservation.name]: releaseReservation,
+  [moveReservation.name]: moveReservation,
+  [fillBackorders.name]: fillBackorders,
+  [scanReservations.name]: scanReservations,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -478,6 +503,16 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  [issueProforma.name]: issueProforma,
+  [cancelProforma.name]: cancelProforma,
+  [planMilestonesByHand.name]: planMilestonesByHand,
+  [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [waiveMilestone.name]: waiveMilestone,
+  [publishPaymentTerms.name]: publishPaymentTerms,
+  [attachProformaPdf.name]: attachProformaPdf,
+  [settleCancelledOrder.name]: settleCancelledOrder,
+  [refreshMilestones.name]: refreshMilestones,
   // J1 projects
   [draftProject.name]: draftProject,
   [createProject.name]: createProject,

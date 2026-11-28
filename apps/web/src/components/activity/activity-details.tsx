@@ -106,6 +106,8 @@ import {
   TALLY_CONNECTOR_ALERTS,
   TALLY_SNAPSHOT_STATES,
   WAREHOUSE_KINDS,
+  // H2 reservations
+  RESERVATION_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -637,6 +639,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'tallySnapshotState':
         return oneOf(TALLY_SNAPSHOT_STATES, value)
           ? t(`values.tallySnapshotState.${value}`)
+          : wordsOf(value);
+      case 'reservationState':
+        return oneOf(RESERVATION_STATES, value)
+          ? t(`values.reservationState.${value}`)
           : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);

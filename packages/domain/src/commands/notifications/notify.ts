@@ -105,6 +105,23 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `order_credit_held:${input.eventId}`,
       }));
     }
+    case 'inventory.reservation.expiring': {
+      // The order's owner and the company's Inventory Managers, while the order is open; one
+      // notice per reminder (an extension's reminder is a new event).
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id
+              from app.notice_reservation_people(${input.entityId}::smallint, ${input.orderId}::uuid,
+                                                 ${input.ownerId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'reservation_expiring',
+        subjectType: 'sales_order',
+        subjectId: input.orderId,
+        payload: { accountId: p.account_id },
+        dedupeKey: `reservation_expiring:${input.eventId}`,
+      }));
+    }
     case 'sales.quote.accepted': {
       // The lead's owner, unless they recorded the acceptance themselves; once a quote.
       const lead = await quoteLead(ctx, input.entityId, input.quoteId);
@@ -182,6 +199,22 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `enquiry_attached:${input.eventId}`,
         },
       ];
+    }
+    case 'finance.milestones.plan_failed': {
+      // FN1: the people who plan an order's payments by hand in its company, while the failure
+      // stands; one notice per failure.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id
+              from app.notice_finance_people(${input.entityId}::smallint, ${input.orderId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'payments_not_planned',
+        subjectType: 'sales_order',
+        subjectId: input.orderId,
+        payload: { accountId: p.account_id },
+        dedupeKey: `payments_not_planned:${input.eventId}`,
+      }));
     }
     case 'calls.missed.recorded': {
       // The owner of the lead the missed call made or joined, while the lead is still theirs; one

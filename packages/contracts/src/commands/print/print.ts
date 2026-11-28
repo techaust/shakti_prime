@@ -10,10 +10,15 @@ import { FileKeySchema } from '../files/uploads';
  */
 
 /**
- * The purposes a rendered PDF is stored under: a quote, a company's proof page, or a sheet of QR
- * labels (Q1).
+ * The purposes a rendered PDF is stored under: a quote, a company's proof page, a sheet of QR
+ * labels (Q1), or a proforma (FN1).
  */
-export const RENDERED_FILE_PURPOSES = ['quote_pdf', 'print_proof', 'label_sheet'] as const;
+export const RENDERED_FILE_PURPOSES = [
+  'quote_pdf',
+  'print_proof',
+  'label_sheet',
+  'proforma_pdf',
+] as const;
 export const RenderedFilePurposeSchema = z.enum(RENDERED_FILE_PURPOSES);
 export type RenderedFilePurpose = z.infer<typeof RenderedFilePurposeSchema>;
 
