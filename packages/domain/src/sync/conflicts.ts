@@ -75,28 +75,41 @@ export interface FieldStamp {
 }
 
 /**
- * The fields of an edit that the server changed later than the engineer did: someone else's
- * change, stamped after `clientTime`, to a value other than the engineer's. A field the engineer
- * changed to what the server holds already is no conflict; neither is one the same person changed
- * last, which is their own earlier edit sent before this one.
+ * The fields of an edit that the server changed later than the person did: someone else's change,
+ * stamped after the field's `editedAt` (the app's `clientTime`), to a value other than the
+ * person's. A field changed to what the server holds already is no conflict; neither is one the
+ * same person changed last (their own earlier edit, sent before this one), nor one with no time.
  */
 export function fieldsNewerOnServer(args: {
   sent: Readonly<Record<string, unknown>>;
   server: Readonly<Record<string, unknown>>;
   stamps: Readonly<Record<string, FieldStamp | undefined>>;
-  clientTime: string;
+  editedAt: Readonly<Record<string, string | undefined>>;
   personId: string;
 }): string[] {
-  const acted = Date.parse(args.clientTime);
   return Object.keys(args.sent)
     .filter((field) => {
       const stamp = args.stamps[field];
-      if (stamp === undefined || stamp.by === args.personId) return false;
+      const edited = args.editedAt[field];
+      if (stamp === undefined || edited === undefined || stamp.by === args.personId) return false;
       const changed = Date.parse(stamp.at);
-      if (Number.isNaN(changed) || changed <= acted) return false;
+      if (Number.isNaN(changed) || changed <= Date.parse(edited)) return false;
       return !sameValue(args.sent[field], args.server[field]);
     })
     .sort();
+}
+
+/** The stamps a row keeps (`customer_sites.field_changed_at`), each `{ at, by }`. */
+export function fieldStamps(value: unknown): Record<string, FieldStamp | undefined> {
+  if (typeof value !== 'object' || value === null) return {};
+  const stamps: Record<string, FieldStamp | undefined> = {};
+  for (const [field, raw] of Object.entries(value as Record<string, unknown>)) {
+    const stamp = raw as { at?: unknown; by?: unknown } | null;
+    if (typeof stamp?.at === 'string') {
+      stamps[field] = { at: stamp.at, by: typeof stamp.by === 'string' ? stamp.by : null };
+    }
+  }
+  return stamps;
 }
 
 /** Two field values alike, as JSON reads them (`{ lat, lng }` objects compared by value). */

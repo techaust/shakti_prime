@@ -51,29 +51,23 @@ describe('the sync collections registry', () => {
       siteId: '01990000-0000-7000-8000-000000000d02',
       type: 'borewell',
       village: 'north village',
-      pin: '302003',
-      location: { lat: 26.5, lng: 75.5 },
+      location: null,
     };
+    const at = '2026-11-24T06:00:00.000Z';
 
-    it('reads the fields the edit sets, with the map point as the column keeps it', () => {
-      expect(merge?.sent({ ...input, location: { lat: 26.1234567, lng: 75.1 } })).toEqual({
-        type: 'borewell',
-        village: 'north village',
-        pin: '302003',
-        location: { lat: 26.123457, lng: 75.1 },
+    it("dates every field the edit sets at the person's time, and nothing else", () => {
+      expect(merge?.dated(input, at)).toEqual({
+        ...input,
+        editedAt: { type: at, village: at, location: at },
       });
-      expect(merge?.sent({ ...input, location: null })).toMatchObject({ location: null });
     });
 
-    it("keeps only the fields kept, and the server's type where the type is not", () => {
-      expect(merge?.narrow(input, new Set(['village', 'location']), { type: 'rooftop' })).toEqual({
-        entityId: 2,
-        accountId: input.accountId,
-        siteId: input.siteId,
-        type: 'rooftop',
-        village: 'north village',
-        location: { lat: 26.5, lng: 75.5 },
-      });
+    it('reads the fields the server kept from the answer', () => {
+      expect(merge?.newerOnServer({ newerOnServer: ['pin', 'village'] })).toEqual([
+        'pin',
+        'village',
+      ]);
+      expect(merge?.newerOnServer({ siteId: input.siteId })).toEqual([]);
     });
   });
 });

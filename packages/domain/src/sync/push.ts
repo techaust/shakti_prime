@@ -7,13 +7,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import {
-  answerFailure,
-  FIELDS_NEWER_ON_SERVER,
-  fieldsNewerOnServer,
-  sameValue,
-  type FailureAnswer,
-} from './conflicts';
+import { answerFailure, FIELDS_NEWER_ON_SERVER, type FailureAnswer } from './conflicts';
 import { pushableCommand, type SyncCollectionSpec } from './collections';
 import { readSyncRecords } from './pull';
 
@@ -126,50 +120,27 @@ export async function syncPush(
     const entityIds = scopeOf(command.input);
     const replay = used.has(command.idempotencyKey);
 
-    let input: Record<string, unknown> = command.input;
-    let newerOnServer: string[] = [];
-    let run = true;
-    if (spec.merge !== undefined) {
-      const merge = spec.merge;
-      const server = await read('syncMergeFacts', entityIds, (ctx) =>
-        merge.server(ctx.tx, command.input),
-      ).catch((error: unknown) => {
-        if (isDomainError(error) && error.code === 'forbidden') return undefined;
-        throw error;
-      });
-      if (server !== undefined) {
-        const sent = merge.sent(command.input);
-        newerOnServer = fieldsNewerOnServer({
-          sent,
-          server: server.values,
-          stamps: server.stamps,
-          clientTime: command.clientTime,
-          personId: principal.id,
-        });
-        if (newerOnServer.length > 0) {
-          const keep = new Set(Object.keys(sent).filter((f) => !newerOnServer.includes(f)));
-          input = merge.narrow(command.input, keep, server.values);
-          // Nothing left that the server lacks: the person's other fields are there already.
-          run = [...keep].some((f) => !sameValue(sent[f], server.values[f]));
-        }
-      }
-    }
-
+    // A field merge is the command's own, under the record's lock: the push only dates the
+    // fields the person set and reads back the ones the server kept.
+    const input =
+      spec.merge === undefined
+        ? command.input
+        : spec.merge.dated(command.input, command.clientTime);
     let output: unknown;
     let failure: unknown;
-    if (run) {
-      try {
-        output = await executeCommand(
-          principal,
-          { requestId, ...(entityIds === undefined ? {} : { entityIds }) },
-          spec.command,
-          input,
-          { ...options.execute, idempotencyKey: command.idempotencyKey },
-        );
-      } catch (error) {
-        failure = error;
-      }
+    try {
+      output = await executeCommand(
+        principal,
+        { requestId, ...(entityIds === undefined ? {} : { entityIds }) },
+        spec.command,
+        input,
+        { ...options.execute, idempotencyKey: command.idempotencyKey },
+      );
+    } catch (error) {
+      failure = error;
     }
+    const newerOnServer =
+      failure === undefined && spec.merge !== undefined ? spec.merge.newerOnServer(output) : [];
 
     if (failure === undefined && newerOnServer.length === 0) {
       results.push({

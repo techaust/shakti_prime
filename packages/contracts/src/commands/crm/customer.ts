@@ -65,6 +65,28 @@ export const UpdateContactInput = z
   .strict();
 export type UpdateContactInput = z.infer<typeof UpdateContactInput>;
 
+/** The fields of a site a person edits, as `crm.site.upsert` names them. */
+export const SITE_EDIT_FIELDS = [
+  'type',
+  'address',
+  'village',
+  'tehsil',
+  'district',
+  'pin',
+  'stateCode',
+  'location',
+] as const;
+export const SiteEditFieldSchema = z.enum(SITE_EDIT_FIELDS);
+export type SiteEditField = z.infer<typeof SiteEditFieldSchema>;
+
+/**
+ * When the person changed each field of an edit made offline (the field app's `clientTime`, F2):
+ * a field someone else changed on the server after it is left as the server has it, and named in
+ * the answer's `newerOnServer`. Left out, every field the edit sets is applied, as the website's
+ * edits are.
+ */
+export const SiteEditedAtSchema = z.partialRecord(SiteEditFieldSchema, z.iso.datetime());
+
 /** `crm.site.upsert`: a new site of the customer (no `siteId`), or a change to one. */
 export const UpsertSiteInput = z
   .object({
@@ -87,6 +109,7 @@ export const UpsertSiteInput = z
       .strict()
       .nullable()
       .optional(),
+    editedAt: SiteEditedAtSchema.optional(),
   })
   .strict();
 export type UpsertSiteInput = z.infer<typeof UpsertSiteInput>;
@@ -98,6 +121,8 @@ export const CustomerChangeDto = z
     contactId: IdSchema.nullable(),
     siteId: IdSchema.nullable(),
     updatedAt: z.iso.datetime(),
+    /** A site edit with `editedAt`: the fields left as the server has them, changed there later. */
+    newerOnServer: z.array(SiteEditFieldSchema).optional(),
   })
   .strict();
 export type CustomerChangeDto = z.infer<typeof CustomerChangeDto>;

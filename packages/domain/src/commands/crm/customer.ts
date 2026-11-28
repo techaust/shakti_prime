@@ -6,6 +6,8 @@ import {
   hasGrant,
   newId,
   NoteDto,
+  SITE_EDIT_FIELDS,
+  type SiteEditField,
   UpdateAccountInput,
   UpdateContactInput,
   UpsertSiteInput,
@@ -18,6 +20,7 @@ import { accountTypeChangeNeeds } from '../../crm/account-type-change';
 import { holdCustomer } from '../../crm/hold-customer';
 import { heldByColleague, lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
+import { fieldStamps, fieldsNewerOnServer } from '../../sync/conflicts';
 
 /**
  * The customer edits of Account 360 (docs/03-roadmap-appendix/phase1.md §6.5). The customer is one record for
@@ -380,6 +383,63 @@ interface SiteFields {
 /** A coordinate as the `numeric(9,6)` column keeps it. */
 const coordinate = (value: number): string => value.toFixed(6);
 
+/** The columns behind each field a person edits. */
+const SITE_EDIT_COLUMNS: Record<SiteEditField, readonly (keyof SiteFields)[]> = {
+  type: ['siteType'],
+  address: ['address'],
+  village: ['village'],
+  tehsil: ['tehsil'],
+  district: ['district'],
+  pin: ['pin'],
+  stateCode: ['stateCode'],
+  location: ['lat', 'lng'],
+};
+
+/** A field's value as the columns hold it, for comparing an edit with the row. */
+function siteFieldValue(fields: Wanted<SiteFields>, field: SiteEditField): unknown {
+  return SITE_EDIT_COLUMNS[field].map((column) => fields[column]);
+}
+
+/**
+ * The fields of an offline edit that someone else changed on the row after the person did
+ * (`field_newer_on_server`, ADR 0012), by the row's per-field stamps.
+ */
+function siteFieldsNewerOnServer(
+  personId: string,
+  editedAt: Readonly<Partial<Record<SiteEditField, string>>>,
+  wanted: Wanted<SiteFields>,
+  current: SiteFields,
+  stamps: unknown,
+): SiteEditField[] {
+  const sent: Record<string, unknown> = {};
+  const server: Record<string, unknown> = {};
+  for (const field of SITE_EDIT_FIELDS) {
+    if (SITE_EDIT_COLUMNS[field].every((column) => wanted[column] === undefined)) continue;
+    sent[field] = siteFieldValue(wanted, field);
+    server[field] = siteFieldValue(current, field);
+  }
+  return fieldsNewerOnServer({
+    sent,
+    server,
+    stamps: fieldStamps(stamps),
+    editedAt,
+    personId,
+  }) as SiteEditField[];
+}
+
+/** The edit without the fields the server keeps; the required type is then the row's own. */
+function withoutSiteFields(
+  wanted: Wanted<SiteFields>,
+  fields: readonly SiteEditField[],
+  current: SiteFields,
+): Wanted<SiteFields> {
+  const dropped = new Set(fields.flatMap((field) => SITE_EDIT_COLUMNS[field]));
+  const kept = Object.fromEntries(
+    Object.entries(wanted).filter(([column]) => !dropped.has(column as keyof SiteFields)),
+  ) as Wanted<SiteFields>;
+  return dropped.has('siteType') ? { ...kept, siteType: current.siteType } : kept;
+}
+
 /**
  * `crm.site.upsert`: a borewell, rooftop or factory of the customer, new or changed: its type,
  * address, village, tehsil, district, PIN, GST state code and map point.
@@ -466,6 +526,7 @@ export const upsertSite = defineCommand({
         stateCode: cs.stateCode,
         lat: cs.lat,
         lng: cs.lng,
+        stamps: cs.fieldChangedAt,
       })
       .from(cs)
       .where(and(eq(cs.id, input.siteId), eq(cs.accountId, input.accountId), isNull(cs.archivedAt)))
@@ -476,12 +537,20 @@ export const upsertSite = defineCommand({
         reason: 'site_missing',
       });
     }
-    const { id: siteId, ...rest } = site;
+    const { id: siteId, stamps, ...rest } = site;
     const current: SiteFields = rest;
-    const changed = changedFields(current, wanted);
+    // An edit made offline (the field app's): a field someone else changed here after the person
+    // did stays as it is, decided under the row's lock, so no edit lands unseen in between.
+    const newerOnServer =
+      input.editedAt === undefined
+        ? undefined
+        : siteFieldsNewerOnServer(ctx.principal.id, input.editedAt, wanted, current, stamps);
+    const kept =
+      newerOnServer === undefined ? wanted : withoutSiteFields(wanted, newerOnServer, current);
+    const changed = changedFields(current, kept);
     const [row] = await ctx.tx
       .update(cs)
-      .set({ ...columns(wanted), updatedBy: ctx.principal.id })
+      .set({ ...columns(kept), updatedBy: ctx.principal.id })
       .where(eq(cs.id, siteId))
       .returning({ updatedAt: cs.updatedAt });
     if (!row) throw denied(`site ${siteId}`);
@@ -491,7 +560,7 @@ export const upsertSite = defineCommand({
         aggregateId: siteId,
         entityId: input.entityId,
         before: pick(current, changed),
-        after: pick(wanted, changed),
+        after: pick(kept, changed),
       });
       await recordEdit(ctx, input, 'site_updated', { siteId, created: false });
     }
@@ -500,6 +569,7 @@ export const upsertSite = defineCommand({
       contactId: null,
       siteId,
       updatedAt: row.updatedAt.toISOString(),
+      ...(newerOnServer === undefined ? {} : { newerOnServer }),
     };
   },
 });

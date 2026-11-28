@@ -1,4 +1,5 @@
 import {
+  SITE_EDIT_FIELDS,
   SyncMilestoneRecord,
   SyncProjectRecord,
   SyncReferenceRecord,
@@ -6,12 +7,12 @@ import {
   type BuiltSyncCollection,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { AnyCommand } from '../command/define-command';
 import { upsertSite } from '../commands/crm/customer';
 import { completeMilestone } from '../commands/projects/move-project';
-import type { ConflictRule, FieldStamp } from './conflicts';
+import type { ConflictRule } from './conflicts';
 import { isoText, memberProjects } from './source';
 
 /**
@@ -34,28 +35,13 @@ import { isoText, memberProjects } from './source';
 export type SourceRow = Record<string, unknown>;
 
 /**
- * An edit that merges field by field (rule `fields`): which fields the input sets, the record's
- * current values and stamps as the person reads them, and the input narrowed to the fields kept.
+ * An edit that merges field by field (rule `fields`), decided by the command itself under the
+ * record's lock (`crm.site.upsert`'s `editedAt`): the push dates each field the input sets at the
+ * person's `clientTime`, and reads from the answer the fields the server kept.
  */
 export interface FieldMerge {
-  /** The fields the input sets, by name, as `server` gives them, so the two compare. */
-  sent(input: Readonly<Record<string, unknown>>): Record<string, unknown>;
-  server(
-    tx: RequestTx,
-    input: Readonly<Record<string, unknown>>,
-  ): Promise<
-    | {
-        values: Record<string, unknown>;
-        stamps: Record<string, FieldStamp | undefined>;
-      }
-    | undefined
-  >;
-  /** The input with only `keep` of its fields set; a required field takes the server's value. */
-  narrow(
-    input: Readonly<Record<string, unknown>>,
-    keep: ReadonlySet<string>,
-    server: Readonly<Record<string, unknown>>,
-  ): Record<string, unknown>;
+  dated(input: Readonly<Record<string, unknown>>, clientTime: string): Record<string, unknown>;
+  newerOnServer(output: unknown): readonly string[];
 }
 
 export interface SyncCommandSpec {
@@ -242,83 +228,23 @@ const projectMilestones: SyncCollectionSpec = {
 
 // ---- customer_sites ---------------------------------------------------------------------------
 
-/** The site fields an edit sets, as `crm.site.upsert` names them. */
-const SITE_FIELDS = [
-  'type',
-  'address',
-  'village',
-  'tehsil',
-  'district',
-  'pin',
-  'stateCode',
-  'location',
-] as const;
-
-/** A map point as the column keeps it: six decimals. */
-const point = (lat: unknown, lng: unknown): { lat: number; lng: number } | null =>
-  lat === null || lat === undefined || lng === null || lng === undefined
-    ? null
-    : { lat: Number(Number(lat).toFixed(6)), lng: Number(Number(lng).toFixed(6)) };
-
-function stampsOf(value: unknown): Record<string, FieldStamp | undefined> {
-  if (typeof value !== 'object' || value === null) return {};
-  const stamps: Record<string, FieldStamp | undefined> = {};
-  for (const [field, raw] of Object.entries(value as Record<string, unknown>)) {
-    const s = raw as { at?: unknown; by?: unknown } | null;
-    if (typeof s?.at === 'string') stamps[field] = { at: s.at, by: text(s.by) };
-  }
-  return stamps;
-}
-
 /**
- * `crm.site.upsert` from the phone merges field by field: the site's values and stamps are read as
- * the person reads the site (its customer's row security), and a field someone else changed later
- * is left as the server has it.
+ * `crm.site.upsert` from the phone: every field the edit sets is dated at the person's
+ * `clientTime`, so the command keeps a field someone else changed later and names it.
  */
 const siteMerge: FieldMerge = {
-  sent(input) {
-    const sent: Record<string, unknown> = {};
-    for (const field of SITE_FIELDS) {
-      if (input[field] === undefined) continue;
-      if (field === 'location') {
-        const loc = input.location as { lat: number; lng: number } | null;
-        sent.location = loc === null ? null : point(loc.lat, loc.lng);
-      } else {
-        sent[field] = input[field];
-      }
-    }
-    return sent;
-  },
-  async server(tx, input) {
-    if (typeof input.siteId !== 'string' || typeof input.accountId !== 'string') return undefined;
-    const cs = schema.customerSites;
-    const [site] = await tx
-      .select({
-        type: cs.type,
-        address: cs.address,
-        village: cs.village,
-        tehsil: cs.tehsil,
-        district: cs.district,
-        pin: cs.pin,
-        stateCode: cs.stateCode,
-        lat: cs.lat,
-        lng: cs.lng,
-        stamps: cs.fieldChangedAt,
-      })
-      .from(cs)
-      .where(and(eq(cs.id, input.siteId), eq(cs.accountId, input.accountId), isNull(cs.archivedAt)))
-      .limit(1);
-    if (site === undefined) return undefined;
-    const { lat, lng, stamps, ...rest } = site;
-    return { values: { ...rest, location: point(lat, lng) }, stamps: stampsOf(stamps) };
-  },
-  narrow(input, keep, server) {
-    const fields: readonly string[] = SITE_FIELDS;
-    const narrowed = Object.fromEntries(
-      Object.entries(input).filter(([name]) => !fields.includes(name) || keep.has(name)),
+  dated(input, clientTime) {
+    const editedAt = Object.fromEntries(
+      SITE_EDIT_FIELDS.filter((field) => input[field] !== undefined).map((field) => [
+        field,
+        clientTime,
+      ]),
     );
-    // The type is required: where the person's is not kept, the server's stands.
-    return keep.has('type') ? narrowed : { ...narrowed, type: server.type };
+    return { ...input, editedAt };
+  },
+  newerOnServer(output) {
+    const kept = (output as { newerOnServer?: unknown } | null)?.newerOnServer;
+    return Array.isArray(kept) ? kept.filter((f): f is string => typeof f === 'string') : [];
   },
 };
 

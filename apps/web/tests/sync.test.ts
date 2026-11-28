@@ -632,6 +632,49 @@ describe('sync push', () => {
     expect(southPinAgain).toMatchObject({ status: 'conflict', reason: 'field_newer_on_server' });
   });
 
+  it("keeps an office edit that commits while the phone's edit waits for the site", async () => {
+    const manager = await phone('project_manager');
+    const project = await makeProject({ owner: manager.principal.id });
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const edit = editSite(project, { village: 'phone village', pin: '302009' }, hourAgo);
+    let pushing: ReturnType<typeof push> | undefined;
+    let waited = false;
+    // The office's edit holds the site's row; the push starts, reaches the row and waits for it,
+    // then the office's edit commits. The phone's command decides on the row as it then stands.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.user_id', ${office}, true)`;
+        await tx`update customer_sites set village = 'office village' where id = ${project.siteId}`;
+        pushing = push(manager, [edit]);
+        // Another connection watches for the push's command waiting on the row.
+        await asMigrator(async (probe) => {
+          for (let i = 0; i < 100 && !waited; i += 1) {
+            await new Promise((done) => setTimeout(done, 50));
+            const [row] = await probe<{ n: number }[]>`
+              select count(*)::int as n from pg_stat_activity
+               where wait_event_type = 'Lock' and query ilike '%from "customer_sites"%for update%'`;
+            waited = (row?.n ?? 0) > 0;
+          }
+        });
+      }),
+    );
+    expect(waited).toBe(true);
+    if (pushing === undefined) throw new Error('the push never started');
+    const { status, body } = await pushing;
+    expect(status).toBe(200);
+    const [result] = SyncPushResponse.parse(body).results;
+    expect(result).toMatchObject({
+      status: 'conflict',
+      reason: 'field_newer_on_server',
+      server: { village: 'office village', pin: '302009' },
+    });
+    const [site] = await asMigrator(
+      (m) => m<{ village: string; pin: string }[]>`
+        select village, pin from customer_sites where id = ${project.siteId}`,
+    );
+    expect(site).toEqual({ village: 'office village', pin: '302009' });
+  });
+
   it('syncs a phone five days offline with 500 commands, without loss or a second effect (FLD-02)', async () => {
     const engineer = await phone('field_engineer');
     const manager = await phone('project_manager');

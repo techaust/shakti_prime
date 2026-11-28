@@ -2,6 +2,7 @@ import { DomainError } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   answerFailure,
+  fieldStamps,
   fieldsNewerOnServer,
   isRecordRemoved,
   isStateChanged,
@@ -59,7 +60,12 @@ describe('field_newer_on_server', () => {
         sent: { village: 'mine', pin: '302003', district: 'same', tehsil: 'mine' },
         server: { village: 'theirs', pin: '302002', district: 'same', tehsil: 'old' },
         stamps: { village: later, pin: later, district: later, tehsil: earlier },
-        clientTime,
+        editedAt: {
+          village: clientTime,
+          pin: clientTime,
+          district: clientTime,
+          tehsil: clientTime,
+        },
         personId: ME,
       }),
     ).toEqual(['pin', 'village']);
@@ -70,11 +76,19 @@ describe('field_newer_on_server', () => {
       fieldsNewerOnServer({
         sent: { village: 'second edit', pin: '302003' },
         server: { village: 'first edit', pin: '302002' },
-        stamps: { village: { at: later.at, by: ME } },
-        clientTime,
+        stamps: { village: { at: later.at, by: ME }, pin: later },
+        // The PIN carries no time: an edit from the website, applied as it is.
+        editedAt: { village: clientTime },
         personId: ME,
       }),
     ).toEqual([]);
+  });
+
+  it('reads the stamps a row keeps, skipping any it cannot read', () => {
+    expect(
+      fieldStamps({ village: later, pin: { at: later.at }, tehsil: 'x', district: null }),
+    ).toEqual({ village: later, pin: { at: later.at, by: null } });
+    expect(fieldStamps(null)).toEqual({});
   });
 
   it('compares a map point by value, whatever the order of its parts', () => {
@@ -89,7 +103,7 @@ describe('field_newer_on_server', () => {
         sent: { pin: '302003' },
         server: { pin: '302002' },
         stamps: { pin: { at: clientTime, by: OFFICE } },
-        clientTime,
+        editedAt: { pin: clientTime },
         personId: ME,
       }),
     ).toEqual([]);
