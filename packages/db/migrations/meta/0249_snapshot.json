@@ -1,6 +1,6 @@
 {
-  "id": "a08cc810-45db-4876-b531-240ef29ea4ac",
-  "prevId": "9c139ae3-6e2d-469f-87a7-f7767db9dab6",
+  "id": "4bb7ad38-0404-4963-8c59-ff82a4ccb267",
+  "prevId": "fd0d75db-d22c-422a-8836-349909193ad5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {

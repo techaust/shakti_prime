@@ -47,6 +47,8 @@ export const PERMISSION_KEYS = [
   'documents.read',
   'documents.write',
   'documents.sensitive.read',
+  // F1 (docs/03-roadmap-appendix/phase4.md §4): signing a person's phone out of the field app.
+  'field.device.revoke',
   'finance.proforma.write',
   'finance.payment.write',
   'finance.recon.write',
@@ -168,6 +170,15 @@ export const PERMISSION_KEYS = [
   // the vendor's copy, and, for an order sent by email, the vendor's person and the sender's
   // address through another to mail it; nothing more.
   'procurement.po.print',
+  // H2: the backorder fill as stock arrives and the daily scan that lapses reservations and sends
+  // the reminder before (docs/03-roadmap-appendix/phase3.md §4, §7.1): held only by the platform's
+  // worker principal, which reserves, lapses and reminds through narrow definers, nothing more.
+  'inventory.reservations.process',
+  // J1: drafting a project from a confirmed order of an install segment
+  // (docs/03-roadmap-appendix/phase4.md §6.1): held only by the platform's worker principal, which
+  // reads the order's facts and makes the project with its copied checklist through two narrow
+  // definers, nothing more.
+  'projects.draft',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -260,6 +271,10 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'procurement.reorder.draft',
   // U2 the purchase order's PDF and its mail.
   'procurement.po.print',
+  // H2 reservations.
+  'inventory.reservations.process',
+  // J1 projects.
+  'projects.draft',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -374,6 +389,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'documents.read': ['own', 'entity', 'all'],
   'documents.write': ['own', 'entity', 'all'],
   'documents.sensitive.read': ['entity', 'all'],
+  // F1 (phase4 §4).
+  'field.device.revoke': ['entity', 'all'],
   'finance.proforma.write': ['entity', 'all'],
   'finance.payment.write': ['entity', 'all'],
   'finance.recon.write': ['entity', 'all'],
@@ -435,6 +452,10 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'procurement.reorder.draft': ['all'],
   // U2 the purchase order's PDF and its mail.
   'procurement.po.print': ['all'],
+  // H2 reservations.
+  'inventory.reservations.process': ['all'],
+  // J1 projects.
+  'projects.draft': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

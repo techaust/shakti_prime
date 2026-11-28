@@ -208,6 +208,17 @@ describe('app_user role (docs/05-database.md §3)', () => {
     goods_receipts: { i: true, u: false },
     goods_receipt_lines: { i: true, u: false },
     goods_receipt_line_rates: { i: false, u: false },
+    // H2: needs and reservations are written only by the reservation definers, as the table
+    // owner (reservations.test.ts).
+    reservation_needs: { i: false, u: false },
+    reservations: { i: false, u: false },
+    // J1: a project and its steps are made only by app.create_project() and change only in their
+    // state columns (column grants); the people on a project are added and removed as a set; a
+    // published checklist never changes (projects.test.ts).
+    projects: { i: false, u: false },
+    project_milestones: { i: false, u: false },
+    project_assignments: { i: true, u: false, d: true },
+    project_flow_templates: { i: true, u: false },
     // J2: a lender changes only its name and whether it is active; a loan only its state, the
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
@@ -534,6 +545,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
+      // A quote's or an order's availability per line, status only without inventory.stock.read
+      // (H2).
+      'app.line_availability(text,uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (Phase 5).
       'app.order_loan_gate(uuid)',
@@ -542,6 +556,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
+      // The quote builder's lines' availability before the quote is made (H2).
+      'app.preview_availability(smallint,jsonb)',
+      // J1: the customer and village of the projects a caller reads, the `own` predicate the
+      // project read policies ask, and the documents a step still needs.
+      'app.project_customers(uuid[])',
+      'app.project_is_mine(uuid)',
+      'app.project_missing_documents(uuid,text)',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

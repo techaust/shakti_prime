@@ -76,6 +76,11 @@ import {
   SizingKindSchema,
   StageKindSchema,
   SubsidySchemeSchema,
+  // J1 projects
+  MilestoneStateSchema,
+  ProjectFlowSchema,
+  ProjectSegmentSchema,
+  ProjectStateSchema,
   SupplyKindSchema,
   TaskKindSchema,
   TaskStateSchema,
@@ -106,11 +111,15 @@ import {
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
+  RESERVATION_RELEASE_KINDS,
+  RESERVATION_STATES,
   WAREHOUSE_KINDS,
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
   PURCHASE_ORDER_SOURCES,
   PURCHASE_ORDER_STATES,
+  // F1 field app foundation
+  MOBILE_DEVICE_REVOKE_REASONS,
   // J2 customer loans
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
@@ -317,6 +326,28 @@ const PAIRS: Record<string, readonly string[]> = {
   purchase_orders_close_check: ['closed'],
   goods_receipts_state_check: GOODS_RECEIPT_STATES,
   goods_receipts_reversed_check: ['reversed'],
+  // H2: a reservation's state and how a released one ended; a released one, and only one, says
+  // how, and only a person's release or a cancellation says why.
+  reservations_state_check: RESERVATION_STATES,
+  reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
+  reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
+  // one on hold or cancelled says why; a step done says when, one skipped why.
+  project_flow_templates_segment_check: ProjectSegmentSchema.options,
+  projects_segment_check: ProjectSegmentSchema.options,
+  projects_scheme_check: SubsidySchemeSchema.options,
+  projects_flow_check: ProjectFlowSchema.options,
+  projects_flow_scheme_check: ['surya_ghar', 'pm_surya_ghar'],
+  projects_state_check: ProjectStateSchema.options,
+  projects_hold_reason_check: ['on_hold'],
+  projects_cancel_reason_check: ['cancelled'],
+  project_milestones_state_check: MilestoneStateSchema.options,
+  project_milestones_done_check: ['done'],
+  project_milestones_skip_check: ['skipped'],
+  // F1: the field app's phones run Android only (`MobileDevice.platform`), and are signed out by
+  // the app, from the web or for a refresh token presented twice.
+  mobile_devices_platform_check: ['android'],
+  mobile_devices_revoked_reason_check: MOBILE_DEVICE_REVOKE_REASONS,
   // J2: a loan's states; which states carry a sanction, a disbursal, a rejection; what the dispatch
   // waits for (the key it is read by, then its values).
   customer_loans_state_check: CUSTOMER_LOAN_STATES,

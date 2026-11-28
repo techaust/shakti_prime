@@ -66,7 +66,12 @@ describe('the event catalogue', () => {
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
         'files.file.uploaded',
-        // U2: the reorder check after a stock issue or loss.
+        // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
+        // reorder check after a stock issue or loss.
+        'inventory.reservation.expiring',
+        'inventory.reservation.lapsed',
+        'inventory.reservation.moved',
+        'inventory.reservation.released',
         'inventory.stock.moved',
         'knowledge.file.index_requested',
         'knowledge.playbook.changed',
@@ -80,6 +85,9 @@ describe('the event catalogue', () => {
         'procurement.po.drafted',
         // U2: the purchase order mailer.
         'procurement.po.sent',
+        // J1: a project kept for its cancelled order, told to its Project Manager.
+        'projects.project.order_cancelled',
+        'sales.order.cancelled',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         'sales.order.confirmed',

@@ -1,4 +1,9 @@
 import type {
+  // J1 projects
+  MilestoneState,
+  ProjectFlow,
+  ProjectSegment,
+  ProjectState,
   // H1 stock ledger
   BinKind,
   EditableBinKind,
@@ -107,6 +112,9 @@ import type {
   GoodsReceiptState,
   PurchaseOrderSentVia,
   PurchaseOrderState,
+  // H2 reservations
+  AvailabilityStatus,
+  ReservationState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -1113,6 +1121,55 @@ export const GOODS_RECEIPT_STATES = [
   'posted',
   'reversed',
 ] as const satisfies readonly GoodsReceiptState[];
+// H2 reservations and availability
+/** The states of a reservation. */
+export const RESERVATION_STATES = [
+  'active',
+  'picked',
+  'released',
+  'lapsed',
+] as const satisfies readonly ReservationState[];
+
+/** A line's availability: in stock, partly in stock, or on order. */
+export const AVAILABILITY_STATUSES = [
+  'covered',
+  'partly_covered',
+  'short',
+] as const satisfies readonly AvailabilityStatus[];
+// J1 projects
+/** A project's states, in the order the list's filter offers them. */
+export const PROJECT_STATES = [
+  'active',
+  'on_hold',
+  'completed',
+  'cancelled',
+] as const satisfies readonly ProjectState[];
+
+/** The flows a project follows. */
+export const PROJECT_FLOWS = ['standard', 'surya_ghar'] as const satisfies readonly ProjectFlow[];
+
+/** The segments a project is made for. */
+export const PROJECT_SEGMENTS = [
+  'farmer_pumps',
+  'residential_rooftop',
+  'commercial_epc',
+] as const satisfies readonly ProjectSegment[];
+
+/** A step's states. */
+export const MILESTONE_STATES = [
+  'open',
+  'done',
+  'skipped',
+] as const satisfies readonly MilestoneState[];
+
+/** The standard steps a project copies when its company published none (`WORKSHOP_DEFAULTS`). */
+export const DEFAULT_PROJECT_STEPS = [
+  'survey',
+  'dispatch',
+  'install',
+  'commission',
+  'handover',
+] as const;
 // J2 customer loans
 /** A customer loan's states (the `customer-loan` machine). */
 export const CUSTOMER_LOAN_STATES = [

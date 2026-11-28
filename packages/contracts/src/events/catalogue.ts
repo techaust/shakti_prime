@@ -298,7 +298,7 @@ const eventCatalogue = {
       'procurement.grn.post',
       'procurement.grn.reverse',
     ],
-    // U2: the reorder check after an issue or a loss.
+    // H2: the backorder fill as stock arrives; U2: the reorder check after an issue or a loss.
     subscribed: true,
     payload: z
       .object({
@@ -318,6 +318,77 @@ const eventCatalogue = {
           )
           .min(1)
           .max(200),
+      })
+      .strict(),
+  },
+  // H2 reservations and availability
+  'inventory.reservation.filled': {
+    meaning:
+      'Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity.',
+    emittedBy: ['inventory.reservation.fill'],
+    subscribed: false,
+    payload: z
+      .object({
+        itemId: IdSchema,
+        count: z.number().int().min(1),
+        salesOrderIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.extended': {
+    meaning: "A person held an order's reservation longer, once, with a reason.",
+    emittedBy: ['inventory.reservation.extend'],
+    subscribed: false,
+    payload: z.object({ reservationId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  'inventory.reservation.released': {
+    meaning:
+      "An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue.",
+    emittedBy: ['inventory.reservation.release', 'sales.order.cancel'],
+    subscribed: true,
+    payload: z
+      .object({ reservationId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema })
+      .strict(),
+  },
+  'inventory.reservation.moved': {
+    meaning:
+      "A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations.",
+    emittedBy: ['inventory.reservation.move'],
+    subscribed: true,
+    payload: z
+      .object({
+        reservationId: IdSchema,
+        salesOrderId: IdSchema,
+        itemId: IdSchema,
+        hubId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.lapsed': {
+    meaning:
+      "The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+        itemIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.expiring': {
+    meaning:
+      "An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        ownerId: IdSchema,
+        expiresAt: z.iso.datetime(),
+        reservationIds: z.array(IdSchema).min(1).max(200),
       })
       .strict(),
   },
@@ -747,7 +818,7 @@ const eventCatalogue = {
   },
   'sales.order.confirmed': {
     meaning:
-      'A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone.',
+      'A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone and drafts the project of an order that needs installing.',
     emittedBy: ['sales.order.confirm'],
     subscribed: true,
     payload: z
@@ -781,9 +852,9 @@ const eventCatalogue = {
   },
   'sales.order.cancelled': {
     meaning:
-      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it.",
+      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told.",
     emittedBy: ['sales.order.cancel'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         accountId: IdSchema,
@@ -910,6 +981,46 @@ const eventCatalogue = {
     emittedBy: ['procurement.grn.reverse'],
     subscribed: false,
     payload: z.object({ purchaseOrderId: IdSchema }).strict(),
+  },
+  // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
+  'projects.project.drafted': {
+    meaning:
+      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied.',
+    emittedBy: ['projects.project.draft', 'projects.project.create'],
+    subscribed: false,
+    payload: z.object({ salesOrderId: IdSchema, accountId: IdSchema }).strict(),
+  },
+  'projects.project.milestone_completed': {
+    meaning: "A step of a project's checklist was done, in order.",
+    emittedBy: ['projects.milestone.complete'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.project.held': {
+    meaning: 'A project was put on hold; the reason stays on the project.',
+    emittedBy: ['projects.project.hold'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.completed': {
+    meaning: 'A project was completed with every step of its checklist done.',
+    emittedBy: ['projects.project.complete'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.cancelled': {
+    meaning:
+      'A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
+    emittedBy: ['projects.project.cancel', 'projects.project.cancel_for_order'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.order_cancelled': {
+    meaning:
+      'The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none.',
+    emittedBy: ['projects.project.cancel_for_order'],
+    subscribed: true,
+    payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.

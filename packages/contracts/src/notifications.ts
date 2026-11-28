@@ -45,6 +45,12 @@ const Count = z.number().int().min(0);
  *   order of your company, for the people who write its purchase orders to add the rates (U2).
  * - `po_mail_not_sent`: a purchase order you sent by email did not go to the vendor, so you send its
  *   PDF yourself; the order stays sent (U2).
+ * - `reservation_expiring`: stock held for your order, or for an order of your company when you
+ *   manage its stock, is released within the reminder days unless someone extends it (H2,
+ *   docs/03-roadmap-appendix/phase3.md §7.1).
+ * - `project_order_cancelled`: the order of a project you run was cancelled after work on it was
+ *   recorded, so the project was left for you to close (J1; its Project Managers when nobody runs
+ *   it).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -65,6 +71,10 @@ export const NOTICE_TYPES = [
   'reorder_drafted',
   // U2 the purchase order mailer.
   'po_mail_not_sent',
+  // H2 reservations.
+  'reservation_expiring',
+  // J1: a project kept for a cancelled order.
+  'project_order_cancelled',
   // J2: a lender turned down a customer's loan.
   'loan_rejected',
 ] as const;
@@ -82,6 +92,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'whatsapp_thread',
   // U2 reorder drafts.
   'purchase_order',
+  // J1.
+  'project',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -289,6 +301,10 @@ export const NOTICE_EVENT_TYPES = [
   'crm.lead.attached',
   // U2: a purchase order the reorder check drafted.
   'procurement.po.drafted',
+  // H2: an order's held stock about to be released.
+  'inventory.reservation.expiring',
+  // J1: a project kept for a cancelled order.
+  'projects.project.order_cancelled',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
   'crm.loan.rejected',
 ] as const;
@@ -407,6 +423,17 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       fromReorder: z.boolean(),
     })
     .strict(),
+  // An order's held stock is released soon: its owner and the company's Inventory Managers are
+  // told, once a reminder.
+  z
+    .object({
+      event: z.literal('inventory.reservation.expiring'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      orderId: IdSchema,
+      ownerId: IdSchema,
+    })
+    .strict(),
   z
     .object({
       event: z.literal('calls.missed.recorded'),
@@ -415,6 +442,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       providerCallId: IdSchema,
       opportunityId: IdSchema,
       ownerId: IdSchema.nullable(),
+    })
+    .strict(),
+  // J1: a project kept for its cancelled order: its owner is told, else its Project Managers.
+  z
+    .object({
+      event: z.literal('projects.project.order_cancelled'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
     })
     .strict(),
   // J2: a loan turned down: the owner of the order's lead, or of the customer where the order has

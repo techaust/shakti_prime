@@ -91,5 +91,14 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // vendor's person and the sender's address of an order sent by email through another; it
     // reads no order, rate or vendor by a person's rule.
     { key: 'procurement.po.print', scope: 'all' },
+    // H2: the backorder fill as stock arrives and the daily reservation scan
+    // (`inventory.reservation.fill`, `inventory.reservation.scan`): it reserves for backorders,
+    // lapses reservations past their hold and finds those due a reminder through definers, and
+    // reads no stock, order or reservation by a person's rule.
+    { key: 'inventory.reservations.process', scope: 'all' },
+    // J1: a project drafted from a confirmed order of an install segment with a site
+    // (`projects.project.draft`): it reads the order's facts and makes the project with its copied
+    // checklist through two definers, and reads no order or customer by a person's rule.
+    { key: 'projects.draft', scope: 'all' },
   ],
 };

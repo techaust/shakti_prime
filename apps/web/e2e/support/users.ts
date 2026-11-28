@@ -121,6 +121,22 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // J1: the Project Manager of company 1, who runs the journeys' projects, and a Field Engineer
+  // there, who is on one project per journey project and on no other (projects.spec.ts).
+  {
+    key: 'projectManager',
+    name: 'Deepak Bhardwaj',
+    roleKey: 'project_manager',
+    entityIds: [1],
+    twoFactor: false,
+  },
+  {
+    key: 'fieldEngineer',
+    name: 'Ravi Meena',
+    roleKey: 'field_engineer',
+    entityIds: [1],
+    twoFactor: false,
+  },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
 
@@ -181,6 +197,38 @@ export const LABEL_JOURNEY = {
     phone: { sku: 'JRN-LBL-PH', name: 'Journey pump, phone', serialNo: 'JRNLBLPH0001' },
   },
 } as const;
+
+/**
+ * H2's reservation journeys (reservations.spec.ts), written by the seed (`e2e/setup/reservations.ts`):
+ * per project, an item of company 1 kept at least `freeQty` free in the stock journeys' first bin,
+ * and three orders of `orderQty` of it for a farm customer of the Lead Converter's: one left a
+ * draft for the General Manager to confirm, one confirmed by the seed so the Inventory Manager
+ * finds its hold, and one left a draft for the Lead Converter to read. Every quantity is a test
+ * value for these journeys alone.
+ */
+export const RESERVATION_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey farm for held stock',
+  sitePin: '302022',
+  freeQty: 10,
+  orderQty: 2,
+  items: {
+    'desktop-light': { sku: 'JRN-RSV-DL', name: 'Journey pump set, light' },
+    'desktop-dark': { sku: 'JRN-RSV-DD', name: 'Journey pump set, dark' },
+    phone: { sku: 'JRN-RSV-PH', name: 'Journey pump set, phone' },
+  },
+} as const;
+
+/** What the reservation journeys need of the seed, per project. */
+export interface ReservationJourneySeed {
+  items: Record<ProjectName, string>;
+  /** A draft for the General Manager to confirm. */
+  confirmOrders: Record<ProjectName, string>;
+  /** Confirmed by the seed: its hold is on the item's stock card. */
+  heldOrders: Record<ProjectName, { orderId: string; soNo: string }>;
+  /** A draft the Lead Converter reads. */
+  viewOrders: Record<ProjectName, string>;
+}
 
 /**
  * The company kept for screenshots of lists: only the seed writes there, never a journey, so the
@@ -505,6 +553,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
+  /** H2: the reservation journeys' fixtures. */
+  reservations: ReservationJourneySeed;
   /** J2: the loan journeys' orders. */
   loans: LoanJourneySeed;
   /**
@@ -603,3 +653,98 @@ export const PURCHASE_ORDER_IDS = {
   emailOrders: { 'desktop-light': poId(0x040), 'desktop-dark': poId(0x041), phone: poId(0x042) },
   emailLines: { 'desktop-light': poId(0x050), 'desktop-dark': poId(0x051), phone: poId(0x052) },
 } as const;
+
+/**
+ * J1's project journeys (projects.spec.ts), written by the seed (`e2e/setup/projects.ts`) afresh
+ * each run: per journey project, in company 1, two confirmed orders of the journeys' customer with
+ * its site, each with its project of the five standard steps, all open, run by the Project
+ * Manager. The first the Project Manager moves; on the second the Field Engineer is named, and
+ * nobody moves it. A third order, of a customer of its own, has no project until the Project
+ * Manager starts one. Every name here is a test value for these journeys alone.
+ */
+export const PROJECT_JOURNEY = {
+  entityId: 1,
+  /** The Project Manager's project of each journey project, which the journey moves. */
+  managed: {
+    'desktop-light': 'JRN/PRJ/2098-99/0001',
+    'desktop-dark': 'JRN/PRJ/2098-99/0002',
+    phone: 'JRN/PRJ/2098-99/0003',
+  },
+  /** The Field Engineer's project of each journey project, which nobody moves. */
+  engineered: {
+    'desktop-light': 'JRN/PRJ/2098-99/0011',
+    'desktop-dark': 'JRN/PRJ/2098-99/0012',
+    phone: 'JRN/PRJ/2098-99/0013',
+  },
+  /** The projects' ids, as the seed writes them. */
+  ids: {
+    managed: {
+      'desktop-light': '01990000-0000-7000-8000-0000e2e00110',
+      'desktop-dark': '01990000-0000-7000-8000-0000e2e00111',
+      phone: '01990000-0000-7000-8000-0000e2e00112',
+    },
+    engineered: {
+      'desktop-light': '01990000-0000-7000-8000-0000e2e00210',
+      'desktop-dark': '01990000-0000-7000-8000-0000e2e00211',
+      phone: '01990000-0000-7000-8000-0000e2e00212',
+    },
+  },
+  /**
+   * Per journey project, a confirmed order with no project, of a customer of its own, which the
+   * Project Manager starts a project for from the order page and then finds on Account 360.
+   */
+  start: {
+    soNo: {
+      'desktop-light': 'JRN/SO/2098-99/0021',
+      'desktop-dark': 'JRN/SO/2098-99/0022',
+      phone: 'JRN/SO/2098-99/0023',
+    },
+    orderIds: {
+      'desktop-light': '01990000-0000-7000-8000-0000e2e00300',
+      'desktop-dark': '01990000-0000-7000-8000-0000e2e00301',
+      phone: '01990000-0000-7000-8000-0000e2e00302',
+    },
+    accountIds: {
+      'desktop-light': '01990000-0000-7000-8000-0000e2e00030',
+      'desktop-dark': '01990000-0000-7000-8000-0000e2e00031',
+      phone: '01990000-0000-7000-8000-0000e2e00032',
+    },
+    customer: 'Journey new project customer',
+  },
+  customer: 'Journey project customer',
+  village: 'Journey village',
+} as const;
+
+/**
+ * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
+ * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
+ * company 1 whose phone the Executive signs out, signed in again by every seed run.
+ */
+export const FIELD_PHONES = {
+  snapshot: {
+    deviceId: '0199e2e0-0000-4000-8000-00000000f001',
+    model: 'Galaxy M14',
+    appVersion: '1.0.0',
+    signedInAt: '2026-11-20T04:30:00Z',
+    lastSeenAt: '2026-11-26T06:45:00Z',
+  },
+  owners: {
+    'desktop-light': {
+      name: 'E2E phone owner desktop-light',
+      deviceId: '0199e2e0-0000-4000-8000-00000000f011',
+    },
+    'desktop-dark': {
+      name: 'E2E phone owner desktop-dark',
+      deviceId: '0199e2e0-0000-4000-8000-00000000f012',
+    },
+    phone: { name: 'E2E phone owner phone', deviceId: '0199e2e0-0000-4000-8000-00000000f013' },
+  },
+  ownerModel: 'Redmi Note 13',
+} as const satisfies {
+  owners: Record<ProjectName, { name: string; deviceId: string }>;
+  [key: string]: unknown;
+};
+
+/** The sign-in email of a project's phone owner. */
+export const fieldPhoneOwnerKey = (project: ProjectName) => `fieldPhoneOwner-${project}`;

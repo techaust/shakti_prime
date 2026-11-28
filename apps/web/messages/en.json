@@ -609,7 +609,37 @@
     "loan_lender_missing": "This lender is no longer on the company's list. Choose another lender.",
     "loan_lender_from_list": "Choose the lender from the list. Ask an Executive to add a lender that is missing.",
     "lender_name_taken": "This company already has a lender with this name.",
-    "lender_missing": "We couldn't find this lender. Refresh the page and try again."
+    "lender_missing": "We couldn't find this lender. Refresh the page and try again.",
+    "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
+    "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
+    "reservation_need_missing": "We couldn't find what this order line needs. Refresh the page and try again.",
+    "reservation_stock_short": "That hub doesn't have enough free stock of this item. Choose another hub, or wait for stock to arrive.",
+    "reservation_order_not_open": "Stock can only be set aside for a confirmed order.",
+    "reservation_order_reserved": "Stock has already been set aside for this order.",
+    "reservation_order_not_cancelled": "Holds are only released this way when the order is cancelled.",
+    "reservation_missing": "We couldn't find that hold. Refresh the page to see the current holds.",
+    "reservation_not_active": "This hold has already ended. Refresh the page to see the current holds.",
+    "reservation_already_extended": "This hold has already been extended once. Release it, or let it end on its date.",
+    "reservation_move_same_hub": "The stock is already held in that hub. Choose a different hub.",
+    "reservation_hub_missing": "That hub is no longer in use. Choose another hub.",
+    "reservation_transition_not_allowed": "This hold can't be changed that way now. Refresh the page to see where it stands.",
+    "device_missing": "This phone is already signed out.",
+    "app_update_required": "This version of the field app is too old. Update it from the Play Store to carry on.",
+    "invalid_credentials": "That email and password don't match. Check them and try again.",
+    "totp_invalid": "That code didn't work. Check the authenticator app and type the new code.",
+    "totp_setup_required": "Your role needs an authenticator app. Set it up on the website first, then sign in here.",
+    "account_suspended": "This account is not active. Ask your manager to check it.",
+    "refresh_expired": "You've been away for a while. Please sign in again.",
+    "refresh_reused": "For your safety this phone was signed out. Please sign in again.",
+    "device_revoked": "This phone was signed out. Please sign in again.",
+    "project_missing": "We couldn't find this project. It may belong to another company, or you may not be on it.",
+    "project_exists": "This order already has a project. Open it from the order page.",
+    "project_order_not_confirmed": "Only a confirmed order can have a project. Confirm the order first.",
+    "project_segment_missing": "Choose the business line for this project before you start it.",
+    "project_subsidy_flow": "This project follows the PM Surya Ghar subsidy steps, so it can't be changed here.",
+    "milestone_missing": "We couldn't find this step on the project. Refresh the page to see its steps.",
+    "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
+    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again."
   },
   "auth": {
     "signIn": {
@@ -717,7 +747,9 @@
     "inventoryStock": "Stock",
     "inventoryHubs": "Hubs and bins",
     "inventoryValuation": "Stock valuation",
-    "settingsLenders": "Lenders"
+    "settingsLenders": "Lenders",
+    "projects": "Projects",
+    "settingsProjectSteps": "Project steps"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -818,7 +850,9 @@
       "inventoryStock": "See what each hub and bin holds, and adjust or move stock.",
       "inventoryHubs": "See the hubs and their bins, and set them up.",
       "inventoryValuation": "See what the stock is worth at a date.",
-      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from."
+      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
+      "projects": "Installation projects and where each one stands",
+      "settingsProjectSteps": "The steps new projects follow"
     },
     "progress": {
       "period": {
@@ -1698,7 +1732,8 @@
       "reactivate": "Reactivate",
       "resetAuthenticator": "Reset authenticator app",
       "liftLock": "Lift sign-in lock",
-      "moveLeads": "Move all leads"
+      "moveLeads": "Move all leads",
+      "phones": "Phones"
     },
     "rolesField": {
       "legend": "Role in each company",
@@ -1784,6 +1819,31 @@
       "submit": "Move leads",
       "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
       "doneTeamOnly": "Leads outside your team stay with {name}."
+    },
+    "phones": {
+      "title": "Phones of {name}",
+      "intro": "The phones this person has signed in to the field app on, newest first. Sign out one that is lost, stolen or no longer theirs.",
+      "empty": "This person has not signed in to the field app yet.",
+      "phone": "Android phone",
+      "signedIn": "Signed in",
+      "signedOut": "Signed out",
+      "started": "Signed in {time}",
+      "lastUsed": "Last used {time}",
+      "version": "App version {version}",
+      "endedAt": "Signed out {time}",
+      "signOut": "Sign out",
+      "signOutLabel": "Sign out {phone}",
+      "done": "That phone is signed out. The app asks for the email and password the next time it is opened.",
+      "reason": {
+        "signed_out": "Signed out on the phone",
+        "revoked": "Signed out from the website",
+        "refresh_reused": "Signed out for safety",
+        "password_changed": "Password changed",
+        "role_changed": "Roles changed",
+        "suspended": "Suspended",
+        "totp_reset": "Authenticator app reset",
+        "totp_enrolled": "Authenticator app set up"
+      }
     }
   },
   "activity": {
@@ -2063,7 +2123,27 @@
       "loanReject": "Loan turned down",
       "loanGatesWaive": "Order stopped waiting for a loan",
       "lenderCreate": "Lender added",
-      "lenderUpdate": "Lender changed"
+      "lenderUpdate": "Lender changed",
+      "reservationExtend": "Stock hold extended",
+      "reservationRelease": "Stock hold released",
+      "reservationMove": "Stock hold moved to another hub",
+      "reservationFill": "Stock set aside for waiting orders",
+      "reservationScan": "Ended stock holds checked",
+      "mobileSignIn": "Signed in on the field app",
+      "mobileSignOut": "Signed out of the field app",
+      "mobileRefreshReused": "Field app signed out for safety",
+      "mobileDeviceRevoke": "Phone signed out of the field app",
+      "featureFlagSet": "Feature switched on or off",
+      "projectDraft": "Project started from an order",
+      "projectCreate": "Project started",
+      "milestoneComplete": "Project step done",
+      "projectHold": "Project put on hold",
+      "projectResume": "Project resumed",
+      "projectComplete": "Project completed",
+      "projectCancel": "Project cancelled",
+      "projectCancelForOrder": "Project closed with its cancelled order",
+      "projectAssign": "Project people changed",
+      "projectStepsPublish": "Project steps published"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2141,7 +2221,19 @@
       "loanSanctioned": "Loan sanctioned",
       "loanDisbursed": "Loan paid out",
       "loanRejected": "Loan turned down",
-      "loanGatesReleased": "Loan let the order go ahead"
+      "loanGatesReleased": "Loan let the order go ahead",
+      "reservationFilled": "Stock set aside for waiting orders",
+      "reservationExtended": "Stock hold extended",
+      "reservationReleased": "Stock hold released",
+      "reservationMoved": "Stock hold moved to another hub",
+      "reservationLapsed": "Stock holds ended",
+      "reservationExpiring": "Stock holds end soon",
+      "projectDrafted": "Project started",
+      "milestoneCompleted": "Project step done",
+      "projectHeld": "Project put on hold",
+      "projectCompleted": "Project completed",
+      "projectCancelled": "Project cancelled",
+      "projectOrderCancelled": "A project's order was cancelled"
     },
     "sheet": {
       "title": "{action}",
@@ -2507,7 +2599,28 @@
       "loanReference": "Lender's reference",
       "dispatchGate": "Dispatch waits for",
       "rejectedReason": "Why the lender turned it down",
-      "waiverReason": "Why the order no longer waits for a loan"
+      "waiverReason": "Why the order no longer waits for a loan",
+      "hubPinCodes": "PIN codes this hub serves first",
+      "reservationState": "Hold",
+      "expiresAt": "Held until",
+      "extendReason": "Why it was extended",
+      "releaseReason": "Why it was released",
+      "filled": "Orders that got stock",
+      "lapsed": "Holds that ended",
+      "reminded": "Reminders sent",
+      "appVersion": "Field app version",
+      "projectNo": "Project number",
+      "projectState": "Project status",
+      "scheme": "Subsidy scheme",
+      "flow": "Steps followed",
+      "templateVersionId": "From the published steps",
+      "milestones": "Steps",
+      "holdReason": "Why it is on hold",
+      "milestoneKey": "Step",
+      "milestoneState": "Step status",
+      "ownerId": "Project manager named",
+      "assigneeIds": "People on the project",
+      "steps": "Steps"
     },
     "values": {
       "percent": "{value}%",
@@ -2717,6 +2830,32 @@
         "serial": "Serial number",
         "bin": "Bin",
         "package": "Package"
+      },
+      "reservationState": {
+        "active": "Held",
+        "picked": "Picked",
+        "released": "Released",
+        "lapsed": "Ended"
+      },
+      "projectState": {
+        "active": "In progress",
+        "on_hold": "On hold",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      },
+      "projectFlow": {
+        "standard": "Standard steps",
+        "surya_ghar": "PM Surya Ghar subsidy steps"
+      },
+      "milestoneState": {
+        "open": "To do",
+        "done": "Done",
+        "skipped": "Skipped"
+      },
+      "subsidyScheme": {
+        "none": "No subsidy",
+        "pm_surya_ghar": "PM Surya Ghar",
+        "pm_kusum": "PM-KUSUM"
       }
     }
   },
@@ -4186,7 +4325,8 @@
       "notifications": "Notices",
       "platform": "Upkeep",
       "webhooks": "Messages from other systems",
-      "messaging": "WhatsApp"
+      "messaging": "WhatsApp",
+      "field": "Field app"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -4286,7 +4426,10 @@
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
-      "procurement_po_print": "Print a purchase order for its vendor and email it"
+      "procurement_po_print": "Print a purchase order for its vendor and email it",
+      "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
+      "field_device_revoke": "Sign people's phones out of the field app",
+      "projects_draft": "Start a project when an order that needs installing is confirmed"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5522,7 +5665,9 @@
       "enquiry_attached": "A customer of your lead in nurture asked again",
       "reorder_drafted": "Stock is low: a purchase order was drafted",
       "po_mail_not_sent": "A purchase order you sent by email did not go",
-      "loan_rejected": "A lender turned down a loan for your customer"
+      "loan_rejected": "A lender turned down a loan for your customer",
+      "reservation_expiring": "Stock held for an order is released soon",
+      "project_order_cancelled": "The order of your project was cancelled"
     },
     "settings": {
       "title": "Notification settings",
@@ -5713,6 +5858,14 @@
     "loan_rejected": {
       "title": "A loan was turned down",
       "body": "The lender turned down your customer's loan for an order. Tap to open the order and offer another way to pay."
+    },
+    "reservation_expiring": {
+      "title": "Held stock is released soon",
+      "body": "Stock set aside for an order is released soon unless someone extends the hold. The order would then wait for new stock. Tap to open the order."
+    },
+    "project_order_cancelled": {
+      "title": "A project's order was cancelled",
+      "body": "Work on the project was already recorded, so it was left open for you to close. Tap to open the project."
     }
   },
   "orders": {
@@ -6489,8 +6642,8 @@
     "codeWrong": "That code does not match. You can try {left, plural, one {once more} other {# more times}}.",
     "codeLocked": "That code did not match {tries} times. Press Accept on the quote again for a new code.",
     "codeExpired": "That code is no longer valid. Press Accept on the quote again for a new code.",
-    "statusHeading": "Your quotes and orders with us:",
-    "statusNone": "We found no quotes or orders for this number. Write your question here and our team will help.",
+    "statusHeading": "Your quotes, orders and projects with us:",
+    "statusNone": "We found no quotes, orders or projects for this number. Write your question here and our team will help.",
     "statusQuoteOpen": "Quote {ref}: {state}, {total}, valid until {date}",
     "statusQuote": "Quote {ref}: {state}, {total}",
     "statusOrder": "Order {ref}: {state}, {total}",
@@ -6508,6 +6661,21 @@
       "invoiced": "invoiced",
       "closed": "complete",
       "cancelled": "cancelled"
+    },
+    "statusProject": "Project {ref}: {state}",
+    "statusProjectStep": "Project {ref}: {state}, next step {step}",
+    "unknownStep": "the next step",
+    "projectStates": {
+      "active": "in progress",
+      "on_hold": "on hold",
+      "completed": "complete"
+    },
+    "defaultSteps": {
+      "survey": "site survey",
+      "dispatch": "dispatch of the material",
+      "install": "installation",
+      "commission": "commissioning",
+      "handover": "handover"
     }
   },
   "voice": {
@@ -7178,7 +7346,10 @@
         "stateCodeInvalid": "Enter the two-digit state code.",
         "pinCode": "PIN code",
         "pinCodeInvalid": "Enter the six-digit PIN code.",
-        "submit": "Save hub"
+        "submit": "Save hub",
+        "pinCodes": "PIN codes this hub serves first",
+        "pinCodesHelper": "Orders for a site with one of these PIN codes take stock from this hub first. Separate them with commas or spaces.",
+        "pinCodesInvalid": "Enter six-digit PIN codes, each once, up to 2,000."
       },
       "binForm": {
         "saved": "Bin saved.",
@@ -7407,5 +7578,232 @@
       "switchOffAria": "Switch off {name}",
       "switchOnAria": "Switch on {name}"
     }
+  },
+  "holds": {
+    "availability": {
+      "column": "Stock",
+      "none": "Not kept in stock",
+      "status": {
+        "covered": "In stock",
+        "partly_covered": "Partly in stock",
+        "short": "Out of stock"
+      },
+      "onOrder": "On order",
+      "expected": "Expected {date}",
+      "free": "{qty} free",
+      "reserved": "{qty} held",
+      "backordered": "{qty} waiting",
+      "dispatched": "{qty} dispatched"
+    },
+    "reservations": {
+      "heading": "Stock held for orders",
+      "orderIntro": "Stock set aside for this order, held until the date shown. A hold can be extended once. When a hold ends, its stock is free and the order waits for stock that arrives later.",
+      "itemIntro": "Stock of this item set aside for orders, soonest to end first.",
+      "caption": "Stock held for orders",
+      "empty": "No stock is held.",
+      "more": "Only the first 100 holds are shown.",
+      "columns": {
+        "order": "Order",
+        "item": "Item",
+        "where": "Hub and bin",
+        "quantity": "Quantity",
+        "until": "Held until",
+        "actions": "Actions"
+      },
+      "line": "Line {position}",
+      "orderHidden": "An order you can't open",
+      "extended": "Extended once",
+      "extend": "Extend",
+      "release": "Release",
+      "move": "Move",
+      "extendLabel": "Extend the hold on {item}",
+      "releaseLabel": "Release the hold on {item}",
+      "moveLabel": "Move the hold on {item}",
+      "extendTitle": "Extend this hold",
+      "extendIntro": "The stock stays set aside for one more hold period. A hold can be extended only once.",
+      "releaseTitle": "Release this hold",
+      "releaseIntro": "The stock becomes free for other orders, or to write off. This order then waits behind the orders already waiting, for stock that arrives after now.",
+      "moveTitle": "Hold the stock in another hub",
+      "moveIntro": "The same quantity is set aside from the other hub's free stock, until the same date. If that hub has too little, nothing changes.",
+      "reason": "Reason",
+      "reasonHelper": "3 to 300 characters.",
+      "reasonInvalid": "Enter a reason of 3 to 300 characters.",
+      "hub": "Hub",
+      "chooseHub": "Choose a hub",
+      "hubRequired": "Choose the hub to hold the stock in.",
+      "extendSubmit": "Extend hold",
+      "releaseSubmit": "Release hold",
+      "moveSubmit": "Move hold",
+      "extendedToast": "Hold extended.",
+      "released": "Hold released.",
+      "moved": "Hold moved."
+    },
+    "backorders": {
+      "heading": "Orders waiting for this item",
+      "intro": "When stock arrives in a storage bin, it goes to these orders in this order.",
+      "caption": "Orders waiting for this item",
+      "empty": "No order is waiting for this item.",
+      "more": "Only the first 100 orders are shown.",
+      "columns": {
+        "order": "Order",
+        "waiting": "Waiting",
+        "needed": "Needed",
+        "since": "Waiting since"
+      }
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "intro": "Installation work started from confirmed orders, with where each project stands.",
+    "caption": "Projects",
+    "empty": "No projects match. A project starts when an order that needs installing is confirmed.",
+    "emptyOwn": "No projects for you yet. A project shows here once you are named on it.",
+    "noCustomer": "Customer details removed",
+    "noStep": "All steps done",
+    "suryaGharStep": "Tracked in the PM Surya Ghar steps",
+    "columns": {
+      "project": "Project",
+      "customer": "Customer",
+      "segment": "Business line",
+      "step": "Current step",
+      "owner": "Project manager",
+      "state": "Status",
+      "updated": "Last change"
+    },
+    "filters": {
+      "label": "Filter projects",
+      "company": "Company",
+      "state": "Status",
+      "anyState": "Any status",
+      "segment": "Business line",
+      "anySegment": "Any business line",
+      "owner": "Project manager",
+      "anyOwner": "Anyone",
+      "step": "Current step",
+      "anyStep": "Any step",
+      "apply": "Show projects",
+      "clearFilters": "Clear filters"
+    },
+    "states": {
+      "active": "In progress",
+      "on_hold": "On hold",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "segments": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop solar",
+      "commercial_epc": "Commercial solar projects"
+    },
+    "schemes": {
+      "none": "No subsidy",
+      "pm_surya_ghar": "PM Surya Ghar",
+      "pm_kusum": "PM-KUSUM"
+    },
+    "defaultSteps": {
+      "survey": "Site survey",
+      "dispatch": "Material dispatched",
+      "install": "Installation",
+      "commission": "Commissioning",
+      "handover": "Handover"
+    },
+    "page": {
+      "back": "All projects",
+      "place": "{village}, {district}",
+      "segment": "Business line",
+      "scheme": "Subsidy scheme",
+      "owner": "Project manager",
+      "ownerNone": "Not named yet",
+      "people": "People on this project",
+      "peopleNone": "Nobody named yet",
+      "holdReason": "On hold because: {reason}",
+      "cancelReason": "Cancelled because: {reason}",
+      "cancelledWithOrder": "Cancelled because its order was cancelled.",
+      "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
+      "orderLabel": "Order"
+    },
+    "tabs": {
+      "label": "Project sections",
+      "milestones": "Steps"
+    },
+    "milestones": {
+      "intro": "Each step is marked done in order.",
+      "done": "Done on {date} by {name}",
+      "doneNoName": "Done on {date}",
+      "skipped": "Skipped",
+      "open": "To do",
+      "next": "Next step",
+      "markDone": "Mark done",
+      "markedDone": "Step marked done.",
+      "empty": "This project has no steps.",
+      "doneBadge": "Done"
+    },
+    "actions": {
+      "hold": "Put on hold",
+      "resume": "Resume",
+      "complete": "Complete project",
+      "cancel": "Cancel project",
+      "assign": "Change people",
+      "resumed": "Project resumed.",
+      "held": "Project put on hold.",
+      "completed": "Project completed.",
+      "cancelled": "Project cancelled.",
+      "assigned": "People saved."
+    },
+    "dialogs": {
+      "holdTitle": "Put {projectNo} on hold",
+      "holdIntro": "Say why the work is waiting. Everyone on the project sees it.",
+      "reason": "Reason",
+      "reasonHelper": "Up to 300 characters.",
+      "reasonMissing": "Write the reason.",
+      "holdSubmit": "Put on hold",
+      "cancelTitle": "Cancel {projectNo}",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project.",
+      "cancelSubmit": "Cancel project",
+      "completeTitle": "Complete {projectNo}",
+      "completeIntro": "Every step is done. Completing the project closes it.",
+      "completeSubmit": "Complete project",
+      "assignTitle": "People on {projectNo}",
+      "assignIntro": "Name the project manager and the people who work on this project. Each person sees it in their list.",
+      "owner": "Project manager",
+      "ownerNone": "Nobody yet",
+      "people": "People on the project",
+      "assignSubmit": "Save people",
+      "keep": "Keep the project"
+    },
+    "account": {
+      "sectionTitle": "Projects",
+      "empty": "No projects with this company yet."
+    },
+    "order": {
+      "link": "Project {projectNo}",
+      "startProject": "Start project",
+      "startTitle": "Start a project for {soNo}",
+      "startIntro": "The project copies this company's current steps for its business line, and you become its project manager.",
+      "segment": "Business line",
+      "segmentFromLead": "The lead's business line",
+      "startSubmit": "Start project",
+      "started": "Project started."
+    }
+  },
+  "projectSteps": {
+    "title": "Project steps",
+    "intro": "The steps each new project follows, for each business line. A new version changes new projects only; running projects keep the steps they started with.",
+    "company": "Company",
+    "version": "Version {version}, published on {date}",
+    "none": "Nothing published yet. New projects follow the standard steps: site survey, material dispatched, installation, commissioning and handover.",
+    "edit": "Change steps",
+    "editTitle": "Steps for {segment}",
+    "editIntro": "Name each step in the order the work is done. Publishing makes these the steps of every new project of this business line.",
+    "stepName": "Step {number}",
+    "add": "Add a step",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "publish": "Publish steps",
+    "published": "Steps published.",
+    "nameMissing": "Give every step a name.",
+    "tooMany": "A project can have at most 30 steps.",
+    "tooFew": "Keep at least one step."
   }
 }

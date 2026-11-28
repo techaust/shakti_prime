@@ -122,6 +122,8 @@ export const STOCK_REFUSALS = [
   'stock_serial_state',
   'stock_customer_missing',
   'stock_insufficient',
+  // H2: an outbound line would take a bin below what it holds for orders.
+  'stock_reserved_insufficient',
   'opening_stock_posted',
 ] as const;
 export type StockRefusal = (typeof STOCK_REFUSALS)[number];

@@ -41,6 +41,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
   'projects.schedule.write': 'Schedule engineer visits',
+  // F1 (phase4 §4).
+  'field.device.revoke': "Sign a person's phone out of the field app",
   'documents.read': 'See documents',
   'documents.write': 'Add documents',
   'documents.sensitive.read': 'See identity documents',
@@ -103,6 +105,11 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // U2 reorder drafts.
   'procurement.reorder.draft': 'Draft purchase orders when stock falls below its reorder level',
   'procurement.po.print': 'Print a purchase order for its vendor and email it',
+  // H2 reservations.
+  'inventory.reservations.process':
+    'Set stock aside for waiting orders as it arrives, and end holds that have run out',
+  // J1 projects.
+  'projects.draft': 'Start a project when an order that needs installing is confirmed',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

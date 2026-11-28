@@ -12,6 +12,8 @@ import { handleFileUploaded } from '../files/handle-file-uploaded';
 import { indexJobOf } from '../knowledge/job';
 import { discardVaultMasker, maskingConfigured, vaultMasker } from '../ocr/vault-masker';
 import { handleHandoverEvent } from '../handover/handover-event';
+import { handleProjectDraft } from '../projects/draft-event';
+import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
@@ -20,6 +22,7 @@ import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
 import { sendJobOf } from '../messaging/job';
 import { whatsappButtonSecret } from '../messaging/button-secret';
 import { recordProbeArrival } from './probe';
+import { handleFillEvent } from '../reservations/fill-event';
 
 /** What a handler is given: the system principal for the event's company and the shared store. */
 export interface EventHandlerContext {
@@ -198,11 +201,22 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleQuoteSent(event, ctx);
     },
   },
+  // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
+  // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
     ordering: 'every',
     handle: async (event, ctx) => {
+      await handleProjectDraft(event, ctx);
       const { handleOrderConfirmed } = await import('../messaging/milestones');
       await handleOrderConfirmed(event, ctx);
+    },
+  },
+  // J1: a cancelled order's project is cancelled while none of its steps is done, else kept and
+  // its Project Manager told (`projects.project.order_cancelled`, a notice).
+  'sales.order.cancelled': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleOrderCancelled(event, ctx);
     },
   },
   // A quote's Accept or Talk to us pressed on WhatsApp (§7.1): checked and answered by the
@@ -254,18 +268,34 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await renderPdfJob(purchaseOrderSentJobOf(event), renderDeps(ctx.principal, ctx.requestId));
     },
   },
-  // U2: the reorder check after a stock issue or loss, debounced per company and item (review
-  // finding 5). H2 also handles this type: the lead joins the two into one handler at the merge.
+  // H2: stock into a bin, or a hold that ended, goes to the item's backorders in order of
+  // confirmation (docs/03-roadmap-appendix/phase3.md §7.1); a hold about to end is told to the
+  // order's owner and the company's Inventory Managers. U2: a stock issue or loss runs the reorder
+  // check, debounced per company and item (review finding 5), after the fill, so it counts what
+  // the fill set aside. The two read disjoint movements (into a bin, out of one); a redelivery
+  // runs both again, and each is safe to repeat.
   'inventory.stock.moved': {
     ordering: 'every',
     handle: async (event, ctx) => {
+      await fill(event, ctx);
       const { handleStockMovedReorder } = await import('../procurement-reorder');
       await handleStockMovedReorder(event, ctx);
     },
   },
+  'inventory.reservation.released': { ordering: 'every', handle: fill },
+  'inventory.reservation.moved': { ordering: 'every', handle: fill },
+  'inventory.reservation.lapsed': { ordering: 'every', handle: fill },
+  'inventory.reservation.expiring': { ordering: 'every', handle: notify },
+  // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
+  'projects.project.order_cancelled': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
 };
+
+/** The backorder fill after an event that brought or freed stock. */
+async function fill(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  await handleFillEvent(event, ctx);
+}
 
 /** Every notifying event is handled the same way: its notices, then their pushes. */
 async function notify(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

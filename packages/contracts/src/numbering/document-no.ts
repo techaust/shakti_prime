@@ -9,6 +9,8 @@ export const DocTypeSchema = z.enum([
   'purchase_order',
   // U2 goods receipts.
   'goods_receipt',
+  // J1: a project's number (`PRJ`).
+  'project',
 ]);
 export type DocType = z.infer<typeof DocTypeSchema>;
 

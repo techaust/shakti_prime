@@ -14,6 +14,7 @@ import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
 import { quoteMachine } from './machines/quote';
+import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
 import { serialMachine } from './machines/serial';
 import { subsidyGateMachine } from './machines/subsidy-gate';
@@ -49,6 +50,8 @@ export const MACHINES: readonly AnyMachine[] = [
   serialMachine,
   // U2 purchase orders
   purchaseOrderMachine,
+  // H2 reservations
+  reservationMachine,
 ];
 
 /**
@@ -71,6 +74,10 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'serial',
   // U2 purchase orders
   'purchase_order',
+  // H2 reservations
+  'reservation',
+  // J1 projects
+  'project_standard',
   // J2 customer loans
   'customer_loan',
 ]);
