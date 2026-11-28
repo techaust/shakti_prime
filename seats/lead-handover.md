@@ -1,6 +1,6 @@
 # Lead handover (the lead writes this; seats ignore it)
 
-Updated 28-11-2026 12:20 UTC by the lead of day 1 (the conversation was replaced here). Read this with `docs/10-status.md` and `docs/11-decisions.md` on `main` before acting. Everything below is pushed; nothing runs in the lead's VM.
+Updated 28-11-2026 14:30 UTC by the lead of day 2 (fresh conversation from 13:45 UTC). Read this with `docs/10-status.md` and `docs/11-decisions.md` on `main` before acting. Everything below is pushed; nothing runs in the lead's VM.
 
 ## Merged on 28-11 (all CI-green on `main`; hosted steps done)
 - **#300 J2 customer loans:** migrations 0243 to 0246.
@@ -8,7 +8,8 @@ Updated 28-11-2026 12:20 UTC by the lead of day 1 (the conversation was replaced
 - **#306 F1 field app foundation:** migrations 0247 to 0252. The first native Android build failed on AGP 9 (`BuildConfig` in WatermelonDB). It was fixed by the config plugin `apps/field/plugins/with-watermelondb-build-config.js`, after which the Android job passed.
 - **#307 J1 projects:** migrations 0253 to 0259.
 - **Dev and staging:** migrated through 0259, `db:verify` passed, `/api/v1/health` and `/health/ready` 200 on both (12:10 UTC).
-- No pull request is open.
+- **Open:** #308 H2 (migrations 0260 to 0262, no checks file; merges itself on green). The lead's session is subscribed to it.
+- **J5's packages:** the lead added `@dnd-kit/core` 6.3.1 and `maplibre-gl` 6.18.0 (question 12; 6.19 and 6.20 were under two weeks old) to `apps/web` on `feat/j5-scheduling` (`c0ff052c`).
 
 ## Owner decisions today (record in DECISIONS at end-session, with the documents PR)
 - H3's question A (b): a counting-only permission `inventory.count.record` for the Store Manager, the Inventory Manager and the Executive. Question B (a): restrictive policies hide a live count's bins from holders of `inventory.count.record` without `inventory.stock.adjust`; nobody else is affected.
@@ -16,23 +17,23 @@ Updated 28-11-2026 12:20 UTC by the lead of day 1 (the conversation was replaced
 - Lead (engineering): the waiting-for-integration limit rises from 6 to 10 while seats run full preps.
 
 ## Seats now (`seats/seat-<n>.md`; check each branch's tip)
-- **Seat 1** (max 2, weekly above its line): reviews only. Nothing active; give it the early-check reviews of J5, J6 and F2 (it built none of them).
-- **Seat 2** (max 5): lane 119, the full prep of FN1 after J1; lane 120, the J5 build.
-- **Seat 3** (max 5): lane 115, the full prep of HR1 after J1; lane 116, the J6 build.
-- **Seat 4** (max 2): lane 117, the full prep of H2 after J1; lane 118, the F2 build. F2 had not started by 12:20, probably held by max 2 while the prep runs. If seat 4 has not committed on `feat/f2-sync` by 13:15 UTC, move F2 to seat 3 (a new lane id).
-- The next lane id is **121**.
+- **Seat 1** (max 2): reviews of J5 (127), F2 (128) and J6 (129), each waiting for its `done`.
+- **Seat 2** (max 5): J5 continue (121); full preps of R3 (123), then U2 (124).
+- **Seat 3** (max 5): HR1's full prep (115, baselines running at 14:00); J6 build (116, early check not yet); J3's full prep (126) after 115.
+- **Seat 4** (max 2): F2 continue (122; the site merge check moved into `crm.site.upsert`'s transaction); TC2's full prep (125).
+- The next lane id is **130**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
-## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after 0259)
-1. **HR1:** full prep running (lane 115). Needs `checks-ok` (`js-budget.json`).
-2. **H2:** full prep running (lane 117). C1 from H3's re-check: whichever of H2 and H3 merges second makes H2's `app.line_availability()` blind for a holder of `inventory.count.record` without adjust while a live count covers the item, with one test.
-3. **FN1:** full prep running (lane 119). It carries J2's three items: `app.order_loan_gate()` with `finance.milestones.process:all`, the loan events' worker lines, and the loan-held test.
-4. **R3:** prepped before J1. Needs a full prep. R3's audit field is `claimRejectedReason`.
-5. **TC2:** prepped before J1 (lane 104) after the lead's fix (`connector_refused` is a typed review reason). Needs a full prep.
-6. **U2:** prepped before J1 (lane 111). Needs a full prep.
-7. **J3:** fix round accepted. Its prep must add the foreign key to `projects` and `app.project_missing_documents()` over J3's definer (J1's stub on `main`), and write `app.file_purpose_grant()` from `main`'s latest (0242 `label_sheet`) plus `customer_document`.
-8. **H3:** owner answers built and re-checked sound, addendum fixes done (lane 114). Needs a full prep, plus C1 if H2 merged first.
-- **Wave 2, briefed and building:** J5 (`feat/j5-scheduling`), J6 (`feat/j6-qc-costs`), F2 (`feat/f2-sync`). Each stops at its early check: read it, write "continue" lanes, then reviews on another seat.
+## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
+1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
+2. **FN1:** prepped after J1 (13:38). After H2 merges: take `main`, renumber after 0262, rerun, open the PR. Needs `checks-ok` (`js-budget.json`). Carries J2's three items.
+3. **HR1:** full prep running (lane 115). Needs `checks-ok` (`js-budget.json`).
+4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
+5. **TC2:** full prep queued (lane 125).
+6. **U2:** full prep queued (lane 124, after 123).
+7. **J3:** full prep queued (lane 126) with its three J1 items (the FK to `projects`, `app.project_missing_documents()`, `app.file_purpose_grant()` from 0242 plus `customer_document`).
+8. **H3:** owner answers built and re-checked sound, addendum fixes done (lane 114). Its full prep waits for H2's merge and adds C1 (H2's `app.line_availability()` blind for a holder of `inventory.count.record` without adjust while a live count covers the item, with one test).
+- **Wave 2, building:** J5 and F2 passed their early checks (continue lanes 121, 122); J6 (`feat/j6-qc-costs`, seat 3) has not reached its early check yet: read it, write its continue lane on seat 3.
 - **Briefs ready in the lead's scratchpad, to branch when their needs merge:** J4 (needs J3), TC3 (needs TC2 and FN1), FN3 (needs FN1), FN4 (needs TC2). Their texts are in `seats/briefs/` on this branch, with `how4b.md` and `how5b.md` (the "How this slice runs" sections, migrations after 0259). To brief one: make its branch from `main`, write `docs/runs/phase<N>/<slug>.md` as the brief, then the how section with `<slug>` replaced, then empty `## Report`, `## Review` and `## Integration` headings, and commit `docs(runs): <slug> brief`. Update each how section's "Built beside you" list.
 
 ## How a merge goes (the lessons of today)
@@ -47,7 +48,7 @@ Updated 28-11-2026 12:20 UTC by the lead of day 1 (the conversation was replaced
 
 ## Usage pacing (weekly resets, UTC)
 Lead Thu 07:00 · seat 1 Thu 10:00 · seat 2 Mon 15:00 · seat 3 Tue 16:00 · seat 4 Fri 05:00. The weekly line is 100 % × hours since reset ÷ 168, plus 5. Above the line, drop an agent; more than 10 under, up to 5.
-Last reading 28-11 09:00 UTC: lead 5h 5 wk 9 · seat 1 5h 4 wk 29 · seat 2 5h 10 wk 30 · seat 3 5h 0 wk 37 · seat 4 5h 9 wk 17. A reading over 5 hours old allows at most 2 agents per account: ask the owner for one.
+Last reading 28-11 13:45 UTC: lead 5h 2 wk 10 · seat 1 5h 0 wk 29 · seat 2 5h 22 wk 35 · seat 3 5h 2 wk 40 · seat 4 5h 21 wk 21 (lines then: seat 1 36, seat 2 76, seat 3 61, seat 4 25; maxes unchanged). A reading over 5 hours old allows at most 2 agents per account: ask the owner for one.
 
 ## Follow-ups to record in STATUS at end-session
 - **Inventory:** H1 hub pairing (MAX_PARAMETERS past ~60 hubs); H1 stock card cursor drops microseconds.
