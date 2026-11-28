@@ -128,10 +128,11 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'pricing.write': { ...EXEC },
   'catalogue.write': { ...EXEC, general_manager: 'entity', inventory_manager: 'entity' },
   'tax.rates.write': { ...EXEC, accounts: 'entity' },
+  // H2 (the owner, 27-11-2026, Q14): the Lead Converter sees a line's availability as a status on
+  // quotes and orders (question 4 (a)), never the stock itself.
   'inventory.stock.read': {
     ...EXEC,
     general_manager: 'entity',
-    tele_caller_lc: 'entity',
     store_manager: 'entity',
     inventory_manager: 'entity',
     project_manager: 'entity',
@@ -189,6 +190,15 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     accounts: 'entity',
   },
   'documents.sensitive.read': { ...EXEC, project_manager: 'entity', accounts: 'entity' },
+  // FN1: proformas, milestones and payments of the orders a person works (docs/03-roadmap-appendix/
+  // phase5.md §4); a Lead Converter their own orders, a Sales Lead their team's.
+  'finance.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    tele_caller_lc: 'own',
+    accounts: 'entity',
+  },
   'finance.proforma.write': { ...EXEC, accounts: 'entity' },
   'finance.payment.write': { ...EXEC, accounts: 'entity' },
   'finance.recon.write': { ...EXEC, accounts: 'entity' },
@@ -348,9 +358,15 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // W2: the platform's removal of WhatsApp files past the retention period; no person's role holds
   // it (SECURITY §3.3).
   'messaging.media.expire': {},
+  // H2: the platform's backorder fill and reservation scan; no person's role holds it (SECURITY
+  // §3.3).
+  'inventory.reservations.process': {},
   // J1: the platform's drafting of a project from a confirmed order; no person's role holds it
   // (SECURITY §3.3).
   'projects.draft': {},
+  // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
+  // role holds it (SECURITY §3.3).
+  'finance.milestones.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

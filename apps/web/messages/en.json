@@ -611,7 +611,32 @@
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
-    "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else."
+    "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
+    "proforma_pdf_mismatch": "This proforma already has its document. Refresh the page to see it.",
+    "proforma_transition_not_allowed": "This proforma can't do that in its current status. Refresh the page to see where it stands.",
+    "proforma_order_not_confirmed": "A proforma is made only for a confirmed order. Confirm the order first.",
+    "proforma_already_issued": "This order already has a proforma. Cancel it first if a new one is needed.",
+    "proforma_missing": "We couldn't find this proforma. It may belong to another company or a colleague's customer.",
+    "payment_milestone_transition_not_allowed": "This payment can't do that in its current status. Refresh the page to see where it stands.",
+    "milestone_not_due": "This payment is not due yet.",
+    "payment_milestone_missing": "We couldn't find this payment. It may belong to another company or a colleague's customer.",
+    "milestones_already_planned": "This order's payments are already planned. Refresh the page to see them.",
+    "milestones_order_not_confirmed": "Payments are planned only for a confirmed order. Confirm the order first.",
+    "milestone_amounts_exceed_total": "The fixed amounts in the payment terms add up to more than this order's total. Ask an Executive to change the payment terms for this kind of order.",
+    "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it.",
+    "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
+    "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
+    "reservation_need_missing": "We couldn't find what this order line needs. Refresh the page and try again.",
+    "reservation_stock_short": "That hub doesn't have enough free stock of this item. Choose another hub, or wait for stock to arrive.",
+    "reservation_order_not_open": "Stock can only be set aside for a confirmed order.",
+    "reservation_order_reserved": "Stock has already been set aside for this order.",
+    "reservation_order_not_cancelled": "Holds are only released this way when the order is cancelled.",
+    "reservation_missing": "We couldn't find that hold. Refresh the page to see the current holds.",
+    "reservation_not_active": "This hold has already ended. Refresh the page to see the current holds.",
+    "reservation_already_extended": "This hold has already been extended once. Release it, or let it end on its date.",
+    "reservation_move_same_hub": "The stock is already held in that hub. Choose a different hub.",
+    "reservation_hub_missing": "That hub is no longer in use. Choose another hub.",
+    "reservation_transition_not_allowed": "This hold can't be changed that way now. Refresh the page to see where it stands."
   },
   "auth": {
     "signIn": {
@@ -722,7 +747,8 @@
     "projects": "Projects",
     "settingsProjectSteps": "Project steps",
     "settingsLenders": "Lenders",
-    "projectsSchedule": "Visit schedule"
+    "projectsSchedule": "Visit schedule",
+    "settingsPaymentTerms": "Payment terms"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -826,7 +852,8 @@
       "projects": "Installation projects and where each one stands",
       "settingsProjectSteps": "The steps new projects follow",
       "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
-      "projectsSchedule": "Book and confirm engineers' visits to project sites"
+      "projectsSchedule": "Book and confirm engineers' visits to project sites",
+      "settingsPaymentTerms": "Set how each company's orders are paid: the advance, the balance and when each is due."
     },
     "progress": {
       "period": {
@@ -2104,7 +2131,21 @@
       "slotDone": "Visit done",
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
-      "unavailabilityRemove": "Time away removed"
+      "unavailabilityRemove": "Time away removed",
+      "proformaIssue": "Proforma issued",
+      "proformaCancel": "Proforma cancelled",
+      "milestonesPlan": "Payments planned by hand",
+      "milestonesPlanConfirmed": "Payments planned on confirmation",
+      "milestoneWaive": "Payment waived",
+      "paymentTermsPublish": "Payment terms published",
+      "proformaPdfAttach": "Proforma document attached",
+      "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
+      "milestonesFellDue": "Payments fell due",
+      "reservationExtend": "Stock hold extended",
+      "reservationRelease": "Stock hold released",
+      "reservationMove": "Stock hold moved to another hub",
+      "reservationFill": "Stock set aside for waiting orders",
+      "reservationScan": "Ended stock holds checked"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2181,7 +2222,19 @@
       "loanSanctioned": "Loan sanctioned",
       "loanDisbursed": "Loan paid out",
       "loanRejected": "Loan turned down",
-      "loanGatesReleased": "Loan let the order go ahead"
+      "loanGatesReleased": "Loan let the order go ahead",
+      "proformaIssued": "Proforma issued",
+      "proformaCancelled": "Proforma cancelled",
+      "milestonesPlanned": "Payments planned",
+      "milestoneWaived": "Payment waived",
+      "paymentTermsPublished": "Payment terms published",
+      "milestonesPlanFailed": "Payments could not be planned",
+      "reservationFilled": "Stock set aside for waiting orders",
+      "reservationExtended": "Stock hold extended",
+      "reservationReleased": "Stock hold released",
+      "reservationMoved": "Stock hold moved to another hub",
+      "reservationLapsed": "Stock holds ended",
+      "reservationExpiring": "Stock holds end soon"
     },
     "sheet": {
       "title": "{action}",
@@ -2560,7 +2613,22 @@
       "crewName": "Crew name",
       "memberIds": "Crew members",
       "awayKind": "Kind of time away",
-      "crewArchived": "Crew archived"
+      "crewArchived": "Crew archived",
+      "proformaNo": "Proforma number",
+      "milestoneAmount": "Amount to pay",
+      "dueOn": "Due on",
+      "waiveReason": "Why it was waived",
+      "stepCount": "Payment steps",
+      "paymentPlanFailure": "Why the payments could not be planned",
+      "milestonesCancelled": "Payments cancelled",
+      "hubPinCodes": "PIN codes this hub serves first",
+      "reservationState": "Hold",
+      "expiresAt": "Held until",
+      "extendReason": "Why it was extended",
+      "releaseReason": "Why it was released",
+      "filled": "Orders that got stock",
+      "lapsed": "Holds that ended",
+      "reminded": "Reminders sent"
     },
     "values": {
       "percent": "{value}%",
@@ -2783,6 +2851,12 @@
         "leave": "Leave",
         "training": "Training",
         "other": "Other"
+      },
+      "reservationState": {
+        "active": "Held",
+        "picked": "Picked",
+        "released": "Released",
+        "lapsed": "Ended"
       }
     }
   },
@@ -2944,6 +3018,31 @@
       "lakh": "{n} Lakh",
       "crore": "{n} Crore",
       "rupees": "Rupees {words} only"
+    },
+    "proforma": {
+      "title": "Proforma invoice",
+      "number": "Proforma number",
+      "date": "Date",
+      "order": "Order number",
+      "for": "Proforma for",
+      "cancelled": "Cancelled",
+      "upi": "UPI ID",
+      "payHeading": "Pay by UPI",
+      "schedule": "Payments",
+      "scheduleColumns": {
+        "payment": "Payment",
+        "due": "When it is due",
+        "amount": "Amount (₹)"
+      },
+      "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "fileName": "Proforma {number}.pdf",
+      "dueRule": {
+        "on_confirmation": "On confirmation",
+        "before_dispatch": "Before dispatch",
+        "on_installation": "On installation",
+        "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
+      }
     }
   },
   "imports": {
@@ -3754,7 +3853,8 @@
       "call_recording": "Call recording",
       "call_transcript": "Call transcript",
       "vendor_quote": "Supplier quote",
-      "label_sheet": "Labels to print"
+      "label_sheet": "Labels to print",
+      "proforma_pdf": "Proforma"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -4326,7 +4426,10 @@
       "sales_quote_accept_remote": "Accept a quote the customer accepted on WhatsApp",
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
-      "projects_draft": "Start a project when an order that needs installing is confirmed"
+      "projects_draft": "Start a project when an order that needs installing is confirmed",
+      "finance_read": "See proformas, payments due and payments",
+      "finance_milestones_process": "Plan the payments of a confirmed order",
+      "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5561,7 +5664,9 @@
       "missed_call": "A customer gave you a missed call",
       "enquiry_attached": "A customer of your lead in nurture asked again",
       "project_order_cancelled": "The order of your project was cancelled",
-      "loan_rejected": "A lender turned down a loan for your customer"
+      "loan_rejected": "A lender turned down a loan for your customer",
+      "payments_not_planned": "An order's payments could not be planned",
+      "reservation_expiring": "Stock held for an order is released soon"
     },
     "settings": {
       "title": "Notification settings",
@@ -5748,6 +5853,14 @@
     "loan_rejected": {
       "title": "A loan was turned down",
       "body": "The lender turned down your customer's loan for an order. Tap to open the order and offer another way to pay."
+    },
+    "payments_not_planned": {
+      "title": "Payments not planned",
+      "body": "A confirmed order's payments could not be planned from its payment terms, so it cannot be dispatched yet. Tap to open the order and plan them."
+    },
+    "reservation_expiring": {
+      "title": "Held stock is released soon",
+      "body": "Stock set aside for an order is released soon unless someone extends the hold. The order would then wait for new stock. Tap to open the order."
     }
   },
   "orders": {
@@ -7035,7 +7148,10 @@
         "stateCodeInvalid": "Enter the two-digit state code.",
         "pinCode": "PIN code",
         "pinCodeInvalid": "Enter the six-digit PIN code.",
-        "submit": "Save hub"
+        "submit": "Save hub",
+        "pinCodes": "PIN codes this hub serves first",
+        "pinCodesHelper": "Orders for a site with one of these PIN codes take stock from this hub first. Separate them with commas or spaces.",
+        "pinCodesInvalid": "Enter six-digit PIN codes, each once, up to 2,000."
       },
       "binForm": {
         "saved": "Bin saved.",
@@ -7597,5 +7713,209 @@
       "clashReasonHelper": "Your reason is kept in the activity log with the clashes."
     },
     "truncated": "This board shows the first 2,000 visits and checks clashes for the first 200 people. Choose a shorter range or the crew view to see the rest."
+  },
+  "finance": {
+    "tab": {
+      "title": "Payments",
+      "dispatchOpen": "Dispatch waits for a payment",
+      "dispatchClear": "No payment holds the dispatch",
+      "milestonesCaption": "Payments of this order",
+      "notPlanned": "This order's payments are planned when it is confirmed.",
+      "notPlannedConfirmed": "This order has no payments planned yet.",
+      "plan": "Plan payments",
+      "planned": "Payments planned",
+      "proformasHeading": "Proformas",
+      "proformasCaption": "Proformas of this order",
+      "noProformas": "No proforma has been issued for this order.",
+      "issue": "Issue proforma",
+      "issued": "Proforma issued",
+      "open": "Open PDF",
+      "pdfWaiting": "The PDF is being prepared.",
+      "cancelProforma": "Cancel proforma",
+      "waive": "Waive",
+      "waiveNamed": "Waive {payment}",
+      "fixed": "Fixed amount",
+      "percent": "{percent} %",
+      "waitsForLoan": "{rule}, once the loan is {state, select, sanctioned {sanctioned} other {paid out}}",
+      "waivedBy": "Waived by {name}: {reason}",
+      "planFailed": {
+        "milestone_amounts_exceed_total": "This order's payments could not be planned: the fixed amounts in its payment terms add up to more than its total. It cannot be dispatched until its payments are planned. Ask an Executive to change the payment terms, then plan them here.",
+        "forbidden": "This order's payments could not be planned when it was confirmed. It cannot be dispatched until its payments are planned. Plan them here."
+      },
+      "cancelledBy": "Cancelled by {name}: {reason}",
+      "columns": {
+        "payment": "Payment",
+        "share": "Share",
+        "amount": "Amount",
+        "paid": "Paid",
+        "due": "When it is due",
+        "status": "Status",
+        "dueOn": "Due on",
+        "number": "Proforma number",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "total": "Total",
+        "actions": "Actions"
+      }
+    },
+    "state": {
+      "pending": "Waiting",
+      "due": "Due",
+      "part_paid": "Part paid",
+      "paid": "Paid",
+      "waived": "Waived",
+      "cancelled": "Cancelled"
+    },
+    "proformaState": {
+      "issued": "Issued",
+      "cancelled": "Cancelled"
+    },
+    "dueRule": {
+      "on_confirmation": "On confirmation",
+      "before_dispatch": "Before dispatch",
+      "on_installation": "On installation",
+      "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
+    },
+    "loanGate": {
+      "none": "Not tied to a loan",
+      "sanctioned": "Waits for the loan to be sanctioned",
+      "disbursed": "Waits for the loan to be paid out"
+    },
+    "waive": {
+      "title": "Waive this payment",
+      "intro": "The customer will not be asked for this payment, and a dispatch no longer waits for it. Say why.",
+      "reason": "Why it is waived",
+      "submit": "Waive payment",
+      "done": "Payment waived"
+    },
+    "cancel": {
+      "title": "Cancel this proforma",
+      "intro": "Its number stays used, and you can issue a new proforma afterwards. Say why.",
+      "reason": "Why it is cancelled",
+      "submit": "Cancel proforma",
+      "done": "Proforma cancelled"
+    },
+    "terms": {
+      "title": "Payment terms",
+      "description": "How each company's orders are paid. A change is published as a new version: orders confirmed from then on follow it, and orders already planned keep theirs.",
+      "company": "Company",
+      "segment": "Kind of order",
+      "current": "Current terms",
+      "version": "Version {version}, published {date} by {name}",
+      "defaultTerms": "This company has published no terms for this kind of order, so its orders follow the standard terms below.",
+      "history": "Earlier versions",
+      "noHistory": "There are no earlier versions.",
+      "edit": "Change terms",
+      "editTitle": "New version of the payment terms",
+      "editIntro": "List the payments in the order the customer makes them. Percentages share what is left after any fixed amounts, and must add up to 100. The last payment is a percentage, and takes what is left after rounding.",
+      "stepsCaption": "Payments of these terms",
+      "label": "Payment name",
+      "kind": "Kind",
+      "kindPercent": "Percentage",
+      "kindAmount": "Fixed amount",
+      "value": "Percentage or amount",
+      "dueRule": "When it is due",
+      "dueDays": "Days after the invoice",
+      "loanGate": "Customer loan",
+      "addStep": "Add payment",
+      "remove": "Remove",
+      "removeNamed": "Remove payment {number}",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
+      },
+      "dueRules": {
+        "on_confirmation": "On confirmation",
+        "before_dispatch": "Before dispatch",
+        "on_installation": "On installation",
+        "days_after_invoice": "Days after the invoice"
+      },
+      "percentTotal": "The percentages add up to {total} %.",
+      "percentTotalWrong": "The percentages add up to {total} %. They must add up to 100 %.",
+      "submit": "Publish version",
+      "published": "Payment terms published",
+      "stepsInvalid": "Check the payments: each needs a name, a percentage or an amount above zero, and the percentages must add up to 100 with the last payment a percentage.",
+      "columns": {
+        "payment": "Payment",
+        "share": "Share",
+        "due": "When it is due",
+        "loan": "Customer loan"
+      }
+    }
+  },
+  "holds": {
+    "availability": {
+      "column": "Stock",
+      "none": "Not kept in stock",
+      "status": {
+        "covered": "In stock",
+        "partly_covered": "Partly in stock",
+        "short": "Out of stock"
+      },
+      "onOrder": "On order",
+      "expected": "Expected {date}",
+      "free": "{qty} free",
+      "reserved": "{qty} held",
+      "backordered": "{qty} waiting",
+      "dispatched": "{qty} dispatched"
+    },
+    "reservations": {
+      "heading": "Stock held for orders",
+      "orderIntro": "Stock set aside for this order, held until the date shown. A hold can be extended once. When a hold ends, its stock is free and the order waits for stock that arrives later.",
+      "itemIntro": "Stock of this item set aside for orders, soonest to end first.",
+      "caption": "Stock held for orders",
+      "empty": "No stock is held.",
+      "more": "Only the first 100 holds are shown.",
+      "columns": {
+        "order": "Order",
+        "item": "Item",
+        "where": "Hub and bin",
+        "quantity": "Quantity",
+        "until": "Held until",
+        "actions": "Actions"
+      },
+      "line": "Line {position}",
+      "orderHidden": "An order you can't open",
+      "extended": "Extended once",
+      "extend": "Extend",
+      "release": "Release",
+      "move": "Move",
+      "extendLabel": "Extend the hold on {item}",
+      "releaseLabel": "Release the hold on {item}",
+      "moveLabel": "Move the hold on {item}",
+      "extendTitle": "Extend this hold",
+      "extendIntro": "The stock stays set aside for one more hold period. A hold can be extended only once.",
+      "releaseTitle": "Release this hold",
+      "releaseIntro": "The stock becomes free for other orders, or to write off. This order then waits behind the orders already waiting, for stock that arrives after now.",
+      "moveTitle": "Hold the stock in another hub",
+      "moveIntro": "The same quantity is set aside from the other hub's free stock, until the same date. If that hub has too little, nothing changes.",
+      "reason": "Reason",
+      "reasonHelper": "3 to 300 characters.",
+      "reasonInvalid": "Enter a reason of 3 to 300 characters.",
+      "hub": "Hub",
+      "chooseHub": "Choose a hub",
+      "hubRequired": "Choose the hub to hold the stock in.",
+      "extendSubmit": "Extend hold",
+      "releaseSubmit": "Release hold",
+      "moveSubmit": "Move hold",
+      "extendedToast": "Hold extended.",
+      "released": "Hold released.",
+      "moved": "Hold moved."
+    },
+    "backorders": {
+      "heading": "Orders waiting for this item",
+      "intro": "When stock arrives in a storage bin, it goes to these orders in this order.",
+      "caption": "Orders waiting for this item",
+      "empty": "No order is waiting for this item.",
+      "more": "Only the first 100 orders are shown.",
+      "columns": {
+        "order": "Order",
+        "waiting": "Waiting",
+        "needed": "Needed",
+        "since": "Waiting since"
+      }
+    }
   }
 }

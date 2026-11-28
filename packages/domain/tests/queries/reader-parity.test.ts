@@ -157,6 +157,9 @@ import {
   listStockBalances,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
+// H2 reservations and availability
+import { readLineAvailability } from '../../src/queries/inventory/availability';
+import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import {
   accountSalesOrders,
   getSalesOrder,
@@ -166,6 +169,9 @@ import {
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
 import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
+// FN1 proformas and payment milestones.
+import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -404,6 +410,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadQuoteBuilder: (ctx) =>
     loadQuoteBuilder(ctx, { entityId: 1, opportunityId: newId() }, QUOTES_AT),
   loadQuoteForPrint: (ctx) => loadQuoteForPrint(ctx, newId()),
+  // FN1: an order's Payments tab, a company's payment terms and a proforma's print loader.
+  readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
+  listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
+  loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
@@ -441,6 +451,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // H2 reservations and availability
+  readLineAvailability: (ctx) =>
+    readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),
+  listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
+  listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
   // J1 projects
   listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
   listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),

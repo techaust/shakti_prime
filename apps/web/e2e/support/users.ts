@@ -199,6 +199,38 @@ export const LABEL_JOURNEY = {
 } as const;
 
 /**
+ * H2's reservation journeys (reservations.spec.ts), written by the seed (`e2e/setup/reservations.ts`):
+ * per project, an item of company 1 kept at least `freeQty` free in the stock journeys' first bin,
+ * and three orders of `orderQty` of it for a farm customer of the Lead Converter's: one left a
+ * draft for the General Manager to confirm, one confirmed by the seed so the Inventory Manager
+ * finds its hold, and one left a draft for the Lead Converter to read. Every quantity is a test
+ * value for these journeys alone.
+ */
+export const RESERVATION_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey farm for held stock',
+  sitePin: '302022',
+  freeQty: 10,
+  orderQty: 2,
+  items: {
+    'desktop-light': { sku: 'JRN-RSV-DL', name: 'Journey pump set, light' },
+    'desktop-dark': { sku: 'JRN-RSV-DD', name: 'Journey pump set, dark' },
+    phone: { sku: 'JRN-RSV-PH', name: 'Journey pump set, phone' },
+  },
+} as const;
+
+/** What the reservation journeys need of the seed, per project. */
+export interface ReservationJourneySeed {
+  items: Record<ProjectName, string>;
+  /** A draft for the General Manager to confirm. */
+  confirmOrders: Record<ProjectName, string>;
+  /** Confirmed by the seed: its hold is on the item's stock card. */
+  heldOrders: Record<ProjectName, { orderId: string; soNo: string }>;
+  /** A draft the Lead Converter reads. */
+  viewOrders: Record<ProjectName, string>;
+}
+
+/**
  * The company kept for screenshots of lists: only the seed writes there, never a journey, so the
  * leads list and board, the team, the Activity log and the imports show the same rows every run
  * and only times are masked. A security suite run on the same database may add rows there; CI
@@ -492,6 +524,24 @@ export interface OrderJourneySeed {
   snapshotOrderNo: string;
 }
 
+/**
+ * FN1: per project, the dealers of company 1 whose confirmed orders the finance journeys open
+ * (`e2e/setup/finance.ts`): one for Accounts' proforma, one for the Lead Converter's view.
+ */
+export const FINANCE_DEALERS: Record<ProjectName, { accounts: string; converter: string }> = {
+  'desktop-light': { accounts: 'Marwar Solar Traders', converter: 'Aravali Pump House' },
+  'desktop-dark': { accounts: 'Thar Energy Mart', converter: 'Hadoti Solar Point' },
+  phone: { accounts: 'Mewar Agro Solar', converter: 'Dhundhar Pump Centre' },
+};
+
+export interface FinanceJourneySeed {
+  entityId: number;
+  orders: Record<
+    ProjectName,
+    { accounts: { orderId: string; soNo: string }; converter: { orderId: string; soNo: string } }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
@@ -519,8 +569,12 @@ export interface SeededUsers {
   whatsappQuotes: WhatsAppQuoteSeed;
   /** The order journeys' fixtures. */
   orders: OrderJourneySeed;
+  /** FN1: the finance journeys' confirmed orders. */
+  finance: FinanceJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
+  /** H2: the reservation journeys' fixtures. */
+  reservations: ReservationJourneySeed;
   /** J2: the loan journeys' orders. */
   loans: LoanJourneySeed;
   /**

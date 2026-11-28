@@ -18,7 +18,10 @@ import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
+import { reservationMachine } from './machines/reservation';
 import { serialMachine } from './machines/serial';
+import { paymentMilestoneMachine } from './machines/payment-milestone';
+import { proformaMachine } from './machines/proforma';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
@@ -56,7 +59,24 @@ const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
+  // H2: an active reservation not yet extended; a person's change says why.
+  {
+    machine: reservationMachine,
+    record: { extendedAt: null },
+    params: { reason: 'Customer asked to wait' },
+  },
   { machine: inboxItemMachine, record: {}, params: {} },
+  // FN1: a proforma of a confirmed order; a milestone whose rule's moment has come.
+  {
+    machine: proformaMachine,
+    record: { orderState: 'confirmed' },
+    params: { reason: 'Issued with the wrong address' },
+  },
+  {
+    machine: paymentMilestoneMachine,
+    record: { ruleMet: true, loanGate: 'none' },
+    params: { reason: 'Settled in person' },
+  },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
   // J5: a visit proposed, confirmed or moved to a time ahead, recorded done once it has started.

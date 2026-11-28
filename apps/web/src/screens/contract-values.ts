@@ -1,6 +1,10 @@
 import type {
   // J5 scheduling board
   UnavailabilityKind,
+  // FN1 proformas and payment milestones
+  MilestoneDueRule,
+  MilestoneLoanGate,
+  PaymentMilestoneState,
   // J1 projects
   MilestoneState,
   ProjectFlow,
@@ -110,6 +114,9 @@ import type {
   UserSort,
   UserStatus,
   VoiceSessionMode,
+  // H2 reservations
+  AvailabilityStatus,
+  ReservationState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -938,6 +945,8 @@ export const FILE_PURPOSES = [
   'vendor_quote',
   // Q1 labels.
   'label_sheet',
+  // FN1: a proforma's PDF.
+  'proforma_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1076,6 +1085,21 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// H2 reservations and availability
+/** The states of a reservation. */
+export const RESERVATION_STATES = [
+  'active',
+  'picked',
+  'released',
+  'lapsed',
+] as const satisfies readonly ReservationState[];
+
+/** A line's availability: in stock, partly in stock, or on order. */
+export const AVAILABILITY_STATUSES = [
+  'covered',
+  'partly_covered',
+  'short',
+] as const satisfies readonly AvailabilityStatus[];
 // J1 projects
 /** A project's states, in the order the list's filter offers them. */
 export const PROJECT_STATES = [
@@ -1146,3 +1170,38 @@ export const UNAVAILABILITY_KINDS = [
   'training',
   'other',
 ] as const satisfies readonly UnavailabilityKind[];
+
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+/** When a payment falls due, in the order Settings › Payment terms offers them. */
+export const MILESTONE_DUE_RULES = [
+  'on_confirmation',
+  'before_dispatch',
+  'on_installation',
+  'days_after_invoice',
+] as const satisfies readonly MilestoneDueRule[];
+/** What a customer loan must reach before a payment falls due. */
+export const MILESTONE_LOAN_GATES = [
+  'none',
+  'sanctioned',
+  'disbursed',
+] as const satisfies readonly MilestoneLoanGate[];
+/** Where a payment stands. */
+export const PAYMENT_MILESTONE_STATES = [
+  'pending',
+  'due',
+  'part_paid',
+  'paid',
+  'waived',
+  'cancelled',
+] as const satisfies readonly PaymentMilestoneState[];
+/** The states of a payment still waiting for money, which the Executive may waive. */
+export const OPEN_MILESTONE_STATES = [
+  'pending',
+  'due',
+  'part_paid',
+] as const satisfies readonly PaymentMilestoneState[];
+/** The most payments one version of the terms holds, and the longest wait after the invoice. */
+export const MILESTONE_STEPS_MAX = 10;
+export const MILESTONE_DUE_DAYS_MAX = 365;
+export const MILESTONE_LABEL_MAX = 60;
+export const MILESTONE_REASON_MAX = 300;
