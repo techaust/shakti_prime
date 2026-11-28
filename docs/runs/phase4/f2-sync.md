@@ -5,9 +5,9 @@
 | Branch | `feat/f2-sync` on GitHub, from `main` after F1 and J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): offline sync of commands, with conflicts |
-| Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort, on the seat's own account (early check and done) |
-| State | done |
-| Next step | the reviewer |
+| Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort, on the seat's own account (early check, done and the fix round) |
+| State | fixes done |
+| Next step | the reviewer re-checks the fix diff (findings 1 and 2 high) |
 
 ## Brief
 Build [phase4 §7.4](../../03-roadmap-appendix/phase4.md#74-f2-sync-engine-and-conflict-review) as written, with ADR 0012 (accepted). Read `packages/contracts/src/api/sync.ts` first; it is the protocol. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -135,6 +135,40 @@ Built on from the early check (85756cd9) with the lead's two changes, then the a
 4. After a push that sent anything the app pulls once more, so the phone shows what the office made of it before the person looks.
 5. Refusals that say "not now" stay waiting, counted in `attempts`, and are never shown as conflicts.
 6. On a shared phone the store belongs to the person by email; another person's sign-in empties it before the first sync, unsent commands included (they were the earlier person's, and the server would refuse them under the new one).
+
+### 28-11-2026, seat (worktree `f2-sync`, Postgres 54332): fixes
+The one fix round, findings 1 to 8 as the lead's triage says, on the branch as pushed at 47d96430; `main` not taken in. Skills: none loaded (the brief names none; no table or command added). The fix diff is `47d96430..HEAD`.
+
+**Findings fixed:**
+1. **Only the fields the person changed.** `crm.site.upsert` with `editedAt` on a change to a site now changes only the fields `editedAt` names; one the input carries unnamed (the required `type`, any other copy the phone sends) stays as the row holds it, neither applied nor reported. The website sends no `editedAt` and is unchanged. The push's `dated()` (`collections.ts`) passes on the phone's own `editedAt`, keeping only fields the input sets; an edit naming none changes nothing. The app records the changed fields when the command is made (`NewCommand.edited`, written into the outbox row's input as `editedAt`), and Send mine again re-dates them. Web suite: the office makes the site a rooftop after the phone's pull, the phone changes only the village: `applied`, type kept, `newerOnServer: []`; then the office makes it a factory and an earlier phone edit of the district: no false conflict on the type. Field jest: the same against the in-memory office.
+2. **Shared phone.** Each outbox row keeps its owner (the signed-in email, new `owner` column of the not-yet-shipped schema version 1). Another person's sign-in deletes the pulled records, the cursor and the last-sent time, never the outbox. Pushes, conflicts, holds and the status counts read only the signed-in person's rows; Settings says how many changes of someone else wait for them (`sync.othersWaiting`); `resolve()` ignores another person's row. Test rewritten: the first person's two steps survive the colleague's sign-in and sync (nothing pushed under the colleague, nothing shown), and go out under the first person's own sign-in.
+3. **The phone's clock.** As triaged, an edit's time after the server's own counts as the server's, but in `fieldsNewerOnServer()` with the command's `ctx.now` rather than in `dated()`: the push's input is the command's idempotency hash, so a clamp at the push would change between a first send and a replay and answer `idempotency_mismatch`. Unit test in `conflicts.test.ts`. The clamp alone cannot change an outcome, since every stamp is written by the server's trigger at the server's time, so a phone time clamped to the receipt still beats any stamp before it. What closes the skew: the app now dates each command (and its `editedAt`) on the office's clock as the last answer's `serverTime` showed it (`sync.clockOffset`). Field jest: a phone three days ahead dates its edit at the office's time.
+4. **Back-off.** A whole pull or push refused with any reason other than the session's (`endsSession()`, exported beside F1's sign-out list in `auth/session.ts`) no longer stops the loop: it tries again after 30 seconds, doubling to 5 minutes, or the server's `Retry-After` when longer (the API client now reads that header into `retryAfterMs`). Loop tests: `internal`, `unexpected` and `integration_unavailable` in a row (30, 60, 120 seconds), then back to every 5 minutes; a `Retry-After` of 90 seconds.
+5. **Holding behind a refusal for now.** Server: a command refused with `concurrent_change`, `internal`, `integration_unavailable`, `rate_limited` or an unexpected error (`isRetryLater()`) holds every later command of the batch whose input names the same project; a conflict still holds only its record. Phone: the push round ends at the first refusal for now, so that command goes first next time, ahead of everything made after it. New `push.test.ts` (3, the runner mocked) and a field jest case (150 steps, one batch sent, the refused command first in the next).
+6. **The kept fields.** `SyncConflict` carries an optional `fields` (the fields the server kept, `field_newer_on_server` only); the push fills it from `newerOnServer`, the app keeps it (`kept` column) and the Conflicts screen shows those fields first, the address included (the person's own text beside "Changed by someone else. This phone does not show it."), then the person's other changed fields, never a field they did not change. `describe.test.ts` (1); the web suite's two-phone and lock cases now check `fields`.
+7. **Stock.** `isStockShort()` matches `stock_insufficient` and H2's `reservation_stock_short` (`STOCK_SHORT_REASONS`, the reason added as a string); unit test.
+8. **SECURITY.** Two sentences at the end of the Mobile paragraph: the cursor (key, binding, life, what a forged one can reach) and the phone's offline store (what it holds, the shared-phone rule).
+
+Documents also brought in line: API §3.2's push row, phase4 §7.4's Built record.
+
+**Tests added or changed:** domain unit `conflicts.test.ts` 10 → 13, `collections.test.ts` 5 (the dating case rewritten), new `push.test.ts` 3; web suite `sync.test.ts` 12 → 13; field jest `engine.test.ts` 7 → 10 (shared phone rewritten; the clock, the type kept, the round stop added), `loop.test.ts` 3 → 5, new `describe.test.ts` 1.
+
+**Checks (through the lock, after the last code change):**
+- `pnpm typecheck`: 12 of 12.
+- Unit tests: contracts 344 passed; domain 2,855; web 1,279 and 1 skipped; field 51 (13 suites); db 163.
+- `pnpm test:security` (slot database migrated and seeded first): db 2,015, domain 1,597, web 513 (4 of 4 tasks).
+- `pnpm format:check`: clean. `pnpm copy-lint`: clean. `pnpm build`: 2 of 2; `js-budget`: every page within its budget (69). `pnpm lint` (whole repository): no finding.
+- `pnpm db:docs` and `machines:docs`: not needed (no schema, migration or default changed).
+- `EXPLAIN (ANALYZE)`: as at the early check (no source query changed).
+
+**Not run:** the native build (CI's android job); journeys (no web screen).
+
+**Decisions in this round:**
+1. Finding 3's clamp sits in the command's merge rule, not the push, for idempotent replays; the skew itself is closed on the phone by dating on the office's clock, a step beyond the triage's text.
+2. A phone site edit with no `editedAt` changes nothing on an existing site (the app always names its fields); a new site (no `siteId`) is made whole as before.
+3. The server holds by the input's `projectId` (the only grouping a pushed command names); a site edit is held by its record, and the phone's round stop covers the rest.
+4. A row made while no email was known has the owner `''`; such a phone has no shared-phone rule, as before.
+5. The conflict's new `fields` and the outbox's `owner` and `kept` columns change the protocol and the app's store in place: neither has shipped (`main` has neither the routes nor the store).
 
 ## Review
 
