@@ -244,7 +244,7 @@ Opus 5.5 at high effort. No critical or high finding. Of the medium ones, M1, M2
 
 ## Integration
 
-**The lead's triage (28-11-2026 16:35 UTC): fix all thirteen in one round.** No finding is high, so there is no re-check; the lead reads the fix diff.
+**The lead's triage (28-11-2026 16:25 UTC): fix all thirteen in one round.** No finding is high, so there is no re-check; the lead reads the fix diff.
 - **M1:** both, the six write policies with `and (select app.request_is_person())` and the guards (with a `before delete` on `unavailability` and `crew_members`), plus the Orchestrator case in `tests/security/schedule.test.ts`.
 - **M2:** another company's time away carries no kind ("away"), from `app.schedule_busy()` through the DTOs, the audit row and the clash text. SECURITY §3.2 and DATABASE say the same, and name the company that is returned.
 - **M3:** `projects.crew.save` locks the joining members with `lockPeople()`, runs `assessVisit()` over the crew's visits that are not cancelled and not yet over, and refuses with `schedule_conflict` unless a person gives `overrideReason`, auditing the conflicts. Test the double booking it names and the save with a reason.
