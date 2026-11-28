@@ -49,7 +49,7 @@ export async function ensureQcJourneys(people: {
         values (${SITE}, ${ACCOUNT}, 'rooftop', 'Journey village', 'Jaipur', ${people.executive})
         on conflict (id) do nothing`;
       await tx`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
-        values (${CHECKLIST}, ${e}, 'commercial_epc', ${QC_JOURNEY.stepKey}, 1, ${JSON.stringify(ITEMS)}::jsonb,
+        values (${CHECKLIST}, ${e}, 'commercial_epc', ${QC_JOURNEY.stepKey}, 1, ${tx.json(ITEMS)},
                 ${people.executive})`;
       for (const [i, project] of PROJECTS.entries()) {
         const order = id(0x0100 + i);
