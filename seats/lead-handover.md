@@ -33,7 +33,7 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
 1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
 2. **FN1:** #309 merged 16:43 (`main` 055332d8, migrations 0263 to 0268). CI on `main` green; dev and staging migrated through 0268 (seeded, `db:verify`), health 200 on both serving 055332d8 (17:00 UTC).
-3. **HR1:** re-prep after H2 running in the lead VM (worktree `/home/user/shakti-wt/hr1-people`, Postgres 54332), ends `report: hr1-people prepped after h2`. Told to take `main` 055332d8 (FN1) too, migrations after 0268. Needs `checks-ok` (`js-budget.json`).
+3. **HR1:** #310 open (18:55; re-prepped after H2 and FN1 in the lead VM, migrations 0269 to 0271; `/catalogue` 248). Needs the owner's `checks-ok`; the lead's session is subscribed. Next in the lead VM after it merges: U2's re-prep.
 5a. **TC2:** prepped after J1 (15:16, before H2).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).
@@ -64,5 +64,5 @@ Last reading 28-11 13:45 UTC: lead 5h 2 wk 10 · seat 1 5h 0 wk 29 · seat 2 5h 
 - **Field app:** F1's key pair required in productionConfigProblems before F5; F1's Sentry React Native package needs the owner's yes; the F1 phones picture's masks show over the panel (scope snap to the dialog).
 - **Projects and documents:** J5 writes unavailability on `hr.leave.approved`; who records customer loans (Phase 4 §12); J3 L5 (unfiled customer uploads) and L6 (tesseract.js traced files); `app.file_is_sensitive` has no company filter; the J1 home cards' missing full stops.
 - **Purchasing and HR:** U2 tax on a purchase from an unregistered vendor (CA's golden set); HR1 finding 7 (leave for a person with no sign-in, cancelling approved leave: HR-2).
-- **Journeys:** R3's prep saw the catalogue picture's Last changed column showing the run's date in `main`'s baseline (`catalogue-items`); check it is masked, or it fails on another day. J6's builder saw `outbox-event-route.test.ts` (in-process delivery) fail once under load.
+- **Journeys (before 01-12, when the month's digits change):** the catalogue pictures (`catalogue-items`, `catalogue-read-only`) show the seeded journey items' Last changed date unmasked; render it as a `<time>` (or mask it) and remake those pictures, or a later day's CI may pass 300 differing pixels. R3's prep saw the catalogue picture's Last changed column showing the run's date in `main`'s baseline (`catalogue-items`); check it is masked, or it fails on another day. J6's builder saw `outbox-event-route.test.ts` (in-process delivery) fail once under load.
 - **Process:** the JavaScript budget creep from menu entries (each merge raises shared pages; load the menu lazily or budget the shell once).
