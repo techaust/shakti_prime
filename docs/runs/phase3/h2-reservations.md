@@ -597,3 +597,101 @@ H2's new definer names (`app.reserve_order()`, `app.notice_reservation_people()`
 - Audit: 3 moderate, already reviewed and ignored.
 - Build passed; js-budget: every page within its budget (66 pages); gitleaks: 32 commits scanned, no leaks.
 - The e2e step was not run, as the lane says. The order page now shows J2's Loan tab below H2's reservations panel, so the order page's pictures are the lead's to remake in the Linux image.
+
+### 28-11-2026, cloud (seat worktree `h2-reservations`, Postgres on 54331; integrate.sh on 54340): Integration prep, after J1
+**Ready for the lead's integration.** Every integrate.sh part ends `INTEGRATION PARTIAL`; the e2e step was not run. Each journey project made and then verified its Linux baselines on a fresh database. The merge broke nothing that needed a fix. No checks file differs from `main` (`js-budget.json`, workflows, `turbo.json`, configs and `package.json` scripts): H2's raise of `/admin/integrations` to 242 kB is the same number J1 set on `main`, so `main`'s entry is kept. The page now measures 241.8 kB, inside the budget, so this pull request needs no `checks-ok`.
+
+**The merge** (`53bc01dc`, parents `2db6676d` and `main`'s `eb0f3017`):
+- It takes `main` at `eb0f3017`, which brings F1 (#306) and J1 (#307). It was made per §5 with the helpers:
+  - `merge-union.py` on 22 list files, each code hunk then read by hand;
+  - `merge-json.py` on `en.json` (no key changed on both sides);
+  - `merge-copylint.py`;
+  - by hand:
+    - the order page and `order-screen.tsx`: H2's availability and stock props sit beside J1's `project`, and the page reads H2's stock alongside J1's project part;
+    - `client-namespaces.ts`: `/orders` takes `holds`, `loans` and `projects`; `/quotes` keeps `holds`; J1 adds `/projects`;
+    - `schema/notifications.ts`: `project_order_cancelled`, then `reservation_expiring`;
+    - `workshop-defaults.test.ts`: H2's stock values beside J1's `projects`;
+    - SECURITY §3.3's platform-only line: both keys;
+    - DATABASE §4.1: H2's `app.stock_move()` row beside J1's new definer rows;
+    - `js-budget.json`: `main`'s entry, the same 242 kB;
+  - `migrations/meta` and `docs/data`: `main`'s versions, then rewritten by the renumbering and `db:docs`. `machines:docs` wrote no change.
+- `pnpm install --offline --frozen-lockfile` (offline was enough; the lockfile is `main`'s, unchanged), then `renumber-migrations.mjs origin/main 2db6676d`. `pnpm db:generate` reports "No schema changes, nothing to migrate".
+- **The migrations' new numbers:** `main`'s last is `0259_j1_review_fixes`. The moves are:
+  - `0247_h2_reservations` became `0260_h2_reservations`;
+  - `0248_h2_reservations_rls` became `0261_h2_reservations_rls`;
+  - `0249_h2_reservation_notice` became `0262_h2_reservation_notice`.
+- DATABASE now cites the new numbers:
+  - §4.1: the `app.stock_move()` row reads 0231, 0240, 0261, and H2's eight definer rows read 0261;
+  - §6.5: `qty_backordered`, `pin_codes`, `reservation_needs` and `reservations` read 0260.
+  - F1's 0249 citation on `mobile_devices` stays.
+
+**Every redefinition, checked against `main`'s latest.** Each object H2 redefines was looked up in every migration on `main`. F1's 0247 to 0252 redefine none of them; J1 redefines two:
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.platform_only_permissions()` | `0254_j1_projects_rls.sql` (20 keys: 0222's 19 and `projects.draft`) | **Widened after the renumbering.** 0261's held 0222's 19 keys and `inventory.reservations.process`, without `projects.draft`. It now holds all 20 of 0254's keys and `inventory.reservations.process`, 21 in all. A script compared the two lists: nothing is missing and nothing repeats. |
+| `notifications_type_check`, `notification_preferences_type_check` | `0258_j1_order_cancelled_notice.sql` | **Widened after the renumbering.** 0262's held 0245's types and `reservation_expiring`. They now hold every type of 0258, `project_order_cancelled` included, and `reservation_expiring`, both `NOT VALID`. 0260 to 0262's snapshots, which drizzle-kit wrote from the merged schema, hold the same list. J1's `notifications_subject_type_check` (`project` added) is not redefined by H2. |
+| `app.stock_move(jsonb)` | `0240_x4_stock_reasons.sql` (unchanged since the first prep) | A `diff` of 0261's function against 0240's shows only H2's parts: the declaration `v_reserved`, the comment, the balance read taking `qty_reserved`, and the `stock_reserved_insufficient` refusal. |
+| `sales_order_lines_insert` policy, `sales_order_lines_append_only` trigger | `0117_s2_orders_rls.sql` | `main` changes neither after 0117. J1's and F1's migrations do not touch `sales_order_lines`, `stock_balances` or `warehouses`. |
+| Checks and foreign keys | none of H2's redefine one of `main`'s | 0260's are on H2's own tables and columns. |
+
+H2's definer names (`app.reserve_order()`, `app.release_order_reservations()` and the rest) clash with none of J1's (`app.project_order_facts()`, `app.create_project()`, `app.order_cancelled_project()`, `app.cancel_order_project()`, `app.notice_project_people()` and the others).
+
+**The shared lists:**
+- A script compared each file's repeated keys after the merge with those on `main` and on H2 before the merge.
+- The files: the 22 union-merged files, the command registry, the event catalogue, `nav.ts`, `WORKSHOP_DEFAULTS`, `turbo.json`, `js-budget.json`, the journeys' `users.ts`, the domain index, the copy-lint config and `.env.example`.
+- Result: no new repeat, and no journey user `key` is used twice.
+- Typecheck right after the merge (through `heavy.sh`): 12 tasks successful.
+
+**integrate.sh** (through `heavy.sh`, four parts; summaries kept as `h2prep3-part1.log` to `h2prep3-part4.log` beside the worktree):
+
+| Part | Steps | Verdict |
+|---|---|---|
+| 1 | install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)` |
+| 2 | unit | `INTEGRATION PARTIAL (unit)` |
+| 3 | security, dbverify | `INTEGRATION PARTIAL (security dbverify)` |
+| 4 | audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` |
+
+**Counts:**
+- Unit tests:
+  - tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23;
+  - contracts 344, db 164, tally-connector 68 with 1 skipped (11 files), field 31 (7 suites, new with F1);
+  - domain 2902 (116 files), web 1284 with 1 skipped (170 files).
+- Security, on the fresh Postgres on 54340:
+  - db: 69 files, 2041 passed;
+  - domain: 119 files, 1633 passed;
+  - web: 43 files, 506 passed.
+- `db:verify`: every migration is applied as it is on disk.
+- Audit: 3 moderate, already reviewed and ignored.
+- Build passed.
+- js-budget: every page is within its budget (69 pages). `/admin/integrations` measures 241.8 of 242 kB, `/orders/[entityId]/[orderId]` 216.4 of 223 kB.
+- gitleaks: 33 commits scanned, no leaks.
+
+**Journeys and Linux baselines.** Each project ran `fresh-db.sh shakti-pg-h2-reservations 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`. Each then ran `fresh-db.sh` again and the same command without `--update-snapshots`. The app was the build from part 4. No journey failed.
+
+| Project | Update run | Verify run | Pictures |
+|---|---|---|---|
+| desktop-light | 247 passed | 247 passed, nothing changed | 12 changed, 3 new (`f68fd46b`) |
+| desktop-dark | 234 passed, 13 skipped | 234 passed, 13 skipped, nothing changed | 12 changed, 3 new (`7e211105`) |
+| phone | 234 passed, 13 skipped | 234 passed, 13 skipped, nothing changed | 10 changed, 3 new (`75fc76a5`) |
+
+Every new and changed picture was opened and compared with its old baseline side by side. Each change is H2's own; none comes from F1 or J1, whose pictures were already on `main`. The branch's baselines had not been remade since H2 was built, because journeys cannot sign in on a seat. The changes, the same in each project:
+- **H2's own screens, new:** `reservations.spec.ts`'s three pictures.
+  - `reservations-order-holds`: the Inventory Manager's order, with "Stock held for orders", one hold and Extend.
+  - `reservations-extend-dialog`: the Extend dialog with its reason.
+  - `reservations-converter-lines`: the Lead Converter's line with the "In stock" status and no count.
+- **The availability column:** `orders.spec.ts/order-page` and `quotes.spec.ts/quote-page` gain the Stock column ("Out of stock", "0 free") on each line.
+- **The item's stock card:** `inventory.spec.ts/stock-card` gains "Stock held for orders" and "Orders waiting for this item", both empty.
+- **The notice settings:** `notifications.spec.ts/notification-settings` gains the row "Stock held for an order is released soon".
+- **The Lead Converter's grant (Q14):**
+  - `roles.spec.ts/roles`: the Lead Converter's count goes from 20 to 19 permissions;
+  - `converting.spec.ts/converting-board` and `converting-quote` (desktop only): the menu's mask is shorter, since the Inventory entries are gone for that role.
+- **H2's journey seed:** its three items "Journey pump set, dark/light/phone" (`JRN-RSV-DD`, `-DL`, `-PH`) with their 12 % rates appear in these pictures:
+  - `catalogue.spec.ts/catalogue-items`, `catalogue-read-only`, `tax-rates` and `tax-rates-one-company`;
+  - `price-master.spec.ts/price-master-executive`.
+
+  This is the case §10's Q1 lesson names (seed rows read by other journeys' screens). The pictures are remade here, as Q1's were. Seeding them where only H2's journeys read them is the lead's call.
+
+**Notes:**
+- `/admin/integrations`: H2's 28-11 note in `js-budget.json`'s reason was dropped for `main`'s J1 sentence. The number is the same, and the merged page measures 241.8 kB, inside it.
+- Once, I ran a read-only `docker ps` to see which databases were running. Nothing was started or stopped by hand; the databases were changed only through `fresh-db.sh` and integrate.sh.
