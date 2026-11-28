@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 13:50 UTC
+updated: 28-11-2026 15:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -265,7 +265,7 @@ branch: feat/r3-warranty
 run_file: docs/runs/phase3/r3-warranty.md
 wait_for: none
 done_when: report: r3-warranty prepped after j1
-note: a full prep after J1 (#307, migrations 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. R3 redefines app.next_document_no() and document_sequences_doc_type_check (main now has J1's project series), the notification checks (main: J2 loan_rejected, J1 project_order_cancelled) and app.platform_only_permissions() (main: J1 projects.draft): each carries every line of main's latest plus R3's own; check R3's rows in X4's reason registry against main's 0240. R3's audit field is claimRejectedReason (keep its label in apps/web/src/screens/audit.ts). Commit with the subject "report: r3-warranty prepped after j1".
+note: a full prep after J1 (#307, migrations 0253 to 0259) and F1 (#306, 0247 to 0252): take main in again as the prep prompt says, migrations after 0259 (H2 #308, FN1 and HR1 also wait with 0260 onward: whoever merges later renumbers again), every integrate.sh part, then the journeys and the Linux baselines per project. R3 redefines app.next_document_no() and document_sequences_doc_type_check (main now has J1's project series), the notification checks (main: J2 loan_rejected, J1 project_order_cancelled) and app.platform_only_permissions() (main: J1 projects.draft): each carries every line of main's latest plus R3's own; check R3's rows in X4's reason registry against main's 0240. R3's audit field is claimRejectedReason (keep its label in apps/web/src/screens/audit.ts). Restart after the block (the lead, 15:25): the lead's commit 40482434 fixes the two journeys (labels counts 5 bins; the supplier field by exact label). main has since moved to 2cd02a14 (H2 #308, 0260 to 0262): take it in too, R3's migrations after 0262, then every part and the journeys again. Commit with the subject "report: r3-warranty prepped after j1".
 
 lane: 124
 role: prep
