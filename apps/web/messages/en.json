@@ -824,7 +824,8 @@
       "inventoryValuation": "See what the stock is worth at a date.",
       "projects": "Installation projects and where each one stands",
       "settingsProjectSteps": "The steps new projects follow",
-      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from."
+      "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
+      "settingsChecklists": "The items each step's quality check asks for"
     },
     "progress": {
       "period": {
@@ -7303,7 +7304,6 @@
       "columns": {
         "date": "Added on",
         "kind": "Kind",
-        "contractor": "Contractor",
         "quantity": "Quantity",
         "rate": "Rate",
         "amount": "Amount",
@@ -7368,7 +7368,6 @@
     "company": "Company",
     "none": "No checklist",
     "version": "Version {version}, published on {date}",
-    "items": "{count, plural, one {# item} other {# items}}",
     "edit": "Edit checklist",
     "editTitle": "Checklist for {step}, {segment}",
     "editIntro": "Name each item and say what the answer is. Remove every item to take the checklist off this step.",
