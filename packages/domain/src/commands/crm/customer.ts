@@ -539,6 +539,18 @@ export const upsertSite = defineCommand({
         reason: 'site_missing',
       });
     }
+    // An edit made offline names the fields the person changed (`editedAt`). One naming none of
+    // the fields it carries would change nothing and still answer as made, so the phone would drop
+    // the person's edit unseen: it is refused instead, and the phone shows the refusal.
+    const named = input.editedAt;
+    if (
+      named !== undefined &&
+      !SITE_EDIT_FIELDS.some((field) => named[field] !== undefined && input[field] !== undefined)
+    ) {
+      throw new DomainError('validation_failed', 'an offline site edit names no field it changed', {
+        reason: 'site_edit_no_fields',
+      });
+    }
     const { id: siteId, stamps, ...rest } = site;
     const current: SiteFields = rest;
     // An edit made offline (the field app's) changes only the fields the person changed, and a

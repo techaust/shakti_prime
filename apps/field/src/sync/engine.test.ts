@@ -345,6 +345,34 @@ describe('pushing the outbox', () => {
     });
   });
 
+  it('refuses to keep a site edit that names no field the person changed', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    const input = { entityId: ENTITY, accountId: officeId(), siteId: j.siteId, type: 'borewell' };
+    const base = {
+      recordId: j.siteId,
+      collection: 'customer_sites',
+      name: 'crm.site.upsert',
+      input,
+    } as const;
+    const refusal = (made: Promise<string>) =>
+      made.then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+    // @ts-expect-error -- a merge command must name the fields the person changed.
+    const unnamed = engine.enqueue(base);
+    expect(await refusal(unnamed)).toMatch('edited');
+    expect(await refusal(engine.enqueue({ ...base, edited: [] }))).toMatch('edited');
+    expect(engine.getStatus()).toMatchObject({ waiting: 0 });
+    expect(await engine.database.get(SYNC_TABLES.outbox).query().fetchCount()).toBe(0);
+    // Named, the same edit is kept and sent.
+    await engine.enqueue({ ...base, input: { ...input, village: 'Mine' }, edited: ['village'] });
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 1, toCheck: 0 });
+  });
+
   it('stops a round at a refusal for now, and sends that command first next time', async () => {
     const office = fakeOffice();
     const jobs = Array.from({ length: 6 }, () => job(office, 25));

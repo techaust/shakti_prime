@@ -117,18 +117,26 @@ export interface SyncStatus {
   othersWaiting: number;
 }
 
-export interface NewCommand {
+/** The commands whose edit merges field by field, so each names the fields the person changed. */
+type MergeCommandName = 'crm.site.upsert';
+const MERGE_COMMANDS: ReadonlySet<string> = new Set<MergeCommandName>(['crm.site.upsert']);
+
+interface CommandBase<N extends string> {
   /** The record the command touches, by its id (a UUIDv7 made here for a record made offline). */
   recordId: string;
   collection: KeptCollection;
-  name: string;
+  name: N;
   input: Record<string, unknown>;
-  /**
-   * An edit that merges field by field (`crm.site.upsert`): the fields the person changed. Only
-   * those are dated (`editedAt`), so the rest the input carries stay as the office holds them.
-   */
-  edited?: readonly string[];
 }
+
+/**
+ * A command made offline. An edit that merges field by field (`crm.site.upsert`) must name in
+ * `edited` the fields the person changed, at least one: only those are dated (`editedAt`), so the
+ * rest the input carries stay as the office holds them, and an edit naming none would change
+ * nothing (the office refuses it, `site_edit_no_fields`). `enqueue` refuses one without them.
+ */
+export type NewCommand<N extends string = string> = CommandBase<N> &
+  (N extends MergeCommandName ? { edited: readonly string[] } : { edited?: undefined });
 
 export interface EngineOptions {
   /**
@@ -405,15 +413,19 @@ export function createSyncEngine(
     newRecordId: (): string => uuidv7(now()),
 
     /** Records a command made offline; it is sent with the next sync, in this order. */
-    async enqueue(command: NewCommand): Promise<string> {
+    async enqueue<N extends string>(command: NewCommand<N>): Promise<string> {
+      const edited: readonly string[] | undefined = command.edited;
+      if (MERGE_COMMANDS.has(command.name) && (edited === undefined || edited.length === 0)) {
+        throw new Error(`${command.name} names no field the person changed (edited)`);
+      }
       const id = uuidv7(now());
       const clientTime = await officeNow();
       const input =
-        command.edited === undefined
+        edited === undefined
           ? command.input
           : {
               ...command.input,
-              editedAt: Object.fromEntries(command.edited.map((field) => [field, clientTime])),
+              editedAt: Object.fromEntries(edited.map((field) => [field, clientTime])),
             };
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;

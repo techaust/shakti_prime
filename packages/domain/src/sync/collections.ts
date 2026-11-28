@@ -232,7 +232,8 @@ const projectMilestones: SyncCollectionSpec = {
  * `crm.site.upsert` from the phone. The phone names in `editedAt` each field the person changed,
  * with when; only those are dated, so a field the edit carries unchanged (the required `type`, the
  * phone's copy of the rest) is left as the server holds it, neither applied nor reported. An edit
- * naming no field changes nothing. The command takes a time after its own as its own
+ * of a site naming no field it carries is refused (`site_edit_no_fields`), so no edit is answered
+ * as made while changing nothing. The command takes a time after its own as its own
  * (`fieldsNewerOnServer`), so a phone clock running ahead never wins an office edit made since.
  */
 const siteMerge: FieldMerge = {

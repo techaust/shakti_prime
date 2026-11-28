@@ -35,6 +35,7 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   validation_failed: 'conflicts.refused.validation_failed',
   conflict: 'conflicts.refused.conflict',
   sync_command_unknown: 'conflicts.refused.sync_command_unknown',
+  site_edit_no_fields: 'conflicts.refused.site_edit_no_fields',
   documents_missing: 'conflicts.refused.documents_missing',
 };
 

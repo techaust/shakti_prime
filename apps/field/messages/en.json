@@ -108,6 +108,7 @@
       "validation_failed": "Some details of this change were not right, so it was not made.",
       "conflict": "This change clashed with another one and was not made.",
       "sync_command_unknown": "This change can't be sent from the app. Make it on the website instead.",
+      "site_edit_no_fields": "This change to the site didn't say which details you changed, so it was not made. Make the change again.",
       "documents_missing": "Some documents this step needs are not filed yet. File them, then mark the step done again.",
       "other": "This change was not accepted."
     },

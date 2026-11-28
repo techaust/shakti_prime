@@ -680,6 +680,33 @@ describe('sync push', () => {
     expect(site).toEqual({ type: 'factory', village: 'phone village', district: 'phone district' });
   });
 
+  it('refuses an edit of a site that names no field it changed, and changes nothing', async () => {
+    const manager = await phone('project_manager');
+    const project = await makeProject({ owner: manager.principal.id });
+    const edit = editSite(project, {}, new Date());
+    // The edit carries a district but names no field as changed: taken as made, it would change
+    // nothing and the phone would drop it unseen. Naming only a field it does not carry is the same.
+    const unnamed = { ...edit, input: { ...edit.input, district: 'phone district' } };
+    const elsewhere = {
+      ...edit,
+      idempotencyKey: crypto.randomUUID(),
+      input: { ...edit.input, editedAt: { village: edit.clientTime } },
+    };
+    // Each in its own push: a batch holds a record's later command behind a refused one.
+    for (const command of [unnamed, elsewhere]) {
+      const [result] = await pushed(manager, [command]);
+      expect(result).toMatchObject({
+        status: 'rejected',
+        error: { code: 'validation_failed', reason: 'site_edit_no_fields' },
+      });
+    }
+    const [site] = await asMigrator(
+      (m) => m<{ district: string | null; field_changed_at: unknown }[]>`
+        select district, field_changed_at from customer_sites where id = ${project.siteId}`,
+    );
+    expect(site).toEqual({ district: 'sync suite district', field_changed_at: {} });
+  });
+
   it("keeps an office edit that commits while the phone's edit waits for the site", async () => {
     const manager = await phone('project_manager');
     const project = await makeProject({ owner: manager.principal.id });
