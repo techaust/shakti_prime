@@ -5,9 +5,9 @@
 | Branch | `feat/j6-qc-costs` on GitHub, from `main` after J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
-| Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check and done 28-11-2026 |
-| State | done |
-| Next step | the review; the prep runs the journeys and makes the Linux baselines |
+| Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
+| State | fixes |
+| Next step | the lead reads the fix diff; the prep runs the journeys and makes the Linux baselines |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -125,6 +125,63 @@ Built on Opus 5.5 at high effort. Skills loaded in this lane: none new (`add-tab
 **Review checklist:** no cost value without `finance.cost.read` on RLS (both pools), the DTO, events (none), audit (ids and kind, input included), exports (none), agents and voice sessions (refused, tested); cost lines append-only; the signer is never the submitter (machine guard and database check); `app.file_purpose_grant()` keeps every purpose of 0242 and adds `qc_photo`.
 
 **Uncertain or left:** the command's answer to `projects.cost.add` and `.reverse` (a `CostLineDto`, with the amount) is stored with its idempotency key for the same person's replay, as every command's answer is; only that caller reads it back. The sync collections wait for F2. A local slip: a stray `git checkout origin/main -- .` in my worktree was undone at once (`git reset`, `git checkout -- .`, `git clean -fd`) to the pushed commit; nothing was committed from it.
+
+### 28-11-2026, seat (lane 134): fixes
+Built on Opus 5.5 at high effort. The one fix round of the lead's triage, M1 and L1 to L5. L6 is the lead's, at integration.
+
+| # | Fix | Where |
+|---|---|---|
+| M1 | The Costs tab shows the newest 500 lines (`COST_LINES_SHOWN`) and says how many there are in all when it is cut. The database adds up the total and the count over every line of the project, under the row policy. Each line's reversal is found among all the lines, so a line whose reversal is not shown is still marked Reversed and offers no Reverse. `costTotal()` is gone. | `contracts/projects/costs.ts` (`lineCount`), `queries/projects/cost-read.ts` (`readProjectCostLines`, `projectCostTotals`), `cost-queries.ts`, `costs-panel.tsx`, `en.json` (`projects.costs.cut`) |
+| L1 | `Requirement.peopleOnly` now refuses every non-person, as `checkPerson` does: agents, voice sessions and `system:*`, with the reason `people_only`. The `alsoRequires` loop honours the flag too, through one helper, `checkRequirement()`. | `command/run-command.ts`, `define-command.ts`; 8 cases in `run-command.test.ts` (a person, an agent, a voice session and the workers, each by input and in `alsoRequires`) |
+| L2 | The trigger now refuses any close of an open step with a checklist, marked done or skipped, until its check is signed off. | `0261` §7; security case "a step is not skipped past its check either" |
+| L3 | Execute on `app.qc_step_clear()` is revoked from `app_user` and `app_reader` too. On the slot database, `has_function_privilege` answers false for both. | `0261` §6; security case for the Executive and the Project Manager |
+| L4 | A photo of a check that was sent back may be named again in the next check; only a check waiting or signed off holds its photos. One photo under two items is refused (`qc_photo_repeated`, with its sentence). | `qc-inspections.ts`, `projects/qc-answers.ts` (`repeatedPhoto`, 1 unit case), `en.json`; the domain case resubmits with the sent-back check's photo |
+| L5 | The QC tab offers Open photo only to a viewer who can read the photo: `projects.read` for the company, or the viewer who submitted the check. Anyone else reads "A photo was added. The project manager can open it." DATABASE and SECURITY say a reader at `own` scope opens only their own photos. | `qc-panel.tsx`, the project page (`readsAllPhotos`), `en.json`, `docs/05-database.md`, `docs/07-security.md` |
+
+The documents follow:
+- **DATABASE:** the step guard for done or skipped, the revoke, the photo rule, and the Costs tab's reads with new EXPLAIN figures.
+- **SECURITY:** the photo readers, the people-only rule, and the step guard for done or skipped.
+- **phase4 §7.3:** the Built record shows the newest 500 charges and the total of every charge.
+- **`docs/data`:** regenerated.
+
+No checks file changed in this round.
+
+**Tests added:**
+- 8 runner unit cases.
+- 1 `repeatedPhoto` unit case.
+- 2 db security cases (the skip, and the revoke).
+- 1 domain case: a long project with 503 lines. It checks that 500 are shown, the count is 503, the total is ₹5,010.00 over every line, and the first line is marked reversed by a reversal that is not shown.
+- The turned-down-check case now resubmits with the earlier photo.
+
+**Checks:** every suite ran on the slot database, migrated and seeded afresh at the start of this lane, with the changed 0261 applied by migration. The journeys' seed never ran on it.
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, db | 2113 passed |
+| `pnpm test:security`, domain | 1613 passed |
+| `pnpm test:security`, web | 500 passed |
+| Unit tests, db | 163 passed |
+| Unit tests, contracts | 344 passed |
+| Unit tests, domain | 2876 passed |
+| Unit tests, web | 1193 passed, 1 skipped |
+| `pnpm lint` | 0 errors |
+| `pnpm typecheck` | 0 errors |
+| `pnpm build` | passed |
+| `pnpm --filter web js-budget` | all 70 pages within budget (the project page 230.0 of 242 kB, Settings › Checklists 207.7 of 219 kB) |
+| `pnpm copy-lint` | clean |
+| `pnpm format:check` | clean |
+
+`db:docs` and `machines:docs` were regenerated; only `docs/data/data-dictionary.md` changed. On the first pass, the db unit suite failed on a stale `docs/data` until that regeneration.
+
+**EXPLAIN (ANALYZE), as app_user under RLS** (400 projects, one with 2,020 charges):
+
+| Read | Plan | Time |
+|---|---|---|
+| The Costs tab's newest 500 lines with their reversals | Index Scan Backward on `project_cost_lines_project_idx`; each reversal by `project_cost_lines_reverses_unique` | 0.99 ms |
+| The total and count over every line | Bitmap Index Scan on `project_cost_lines_project_idx` | 1.19 ms |
+| The QC tab | unchanged plan | 0.14 ms |
+
+**Journeys:** not run on the seat. The specs are unchanged except for one thing: Open photo is still asserted for the Executive, who reads every photo.
 
 ## Review
 
