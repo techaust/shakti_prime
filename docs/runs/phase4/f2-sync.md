@@ -282,7 +282,7 @@ All eight findings are fixed and tested. Findings 1 and 2, the high ones, are pr
 **Placement:** the lead's triage sits under `## Integration`, not `## Review`, so this check sits beside it.
 
 ### 28-11-2026, cloud VM prep lane (worktree `f2-sync`, Postgres 54332, app 3032): Integration prep
-**Main taken in:** `055332d8` (FN1 #309, after H2 #308), by the merge commit `d4556263`. HR1 had not merged when this entry was written (`origin/main` still `055332d8` at 19:55 UTC).
+**Main taken in:** `055332d8` (FN1 #309, after H2 #308), by the merge commit `d4556263`. HR1 had not merged when this entry was written (`origin/main` still `055332d8` at 19:31 UTC).
 
 **The merge (runbook §5):**
 - Conflicts:
