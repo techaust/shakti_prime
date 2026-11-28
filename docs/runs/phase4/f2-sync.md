@@ -192,3 +192,14 @@ Two findings block the merge (1 and 2, both high). The cursor, the pull's scope,
 - Journeys and screenshots: the slice has no web screen. The app's screens have no screenshot baselines, and the app's engine is tested against an in-memory office (`fake-office.ts`), not the real routes. That is as the brief allows, but drift between the two protocol halves is untested.
 
 ## Integration
+
+**The lead's triage (28-11-2026 16:35 UTC): fix all eight in one round; findings 1 and 2 are high, so the reviewer re-checks the fix diff.**
+- **1:** date only the fields the person changed. The outbox row records which site fields the person edited, the push sends only those fields' times (per-field `editedAt` in the sync input, or `type` optional on an update with `siteId`, whichever keeps `crm.site.upsert`'s other callers unchanged), and `dated()` never dates a field that was not edited. Add the web-suite case: the office changes the type after the phone's pull, the phone edits the village, the office's type is kept; and the reverse, no false conflict on an unedited field.
+- **2:** never delete another person's unsent commands or open conflicts. Each outbox row keeps its owner; a sign-in pushes only its own rows, the pulled records of another person are wiped, and their commands wait (shown as waiting for that person) until they sign in again. Change the test to prove the first person's commands survive and go out under their own sign-in.
+- **3:** clamp to the server's time of receipt (`min(clientTime, now)`) in `dated()`, with a unit test.
+- **4:** `internal`, `integration_unavailable`, `rate_limited` and `unexpected` retry with a back-off (honouring `retry-after`) like `offline`; only the session's reasons stop the loop. Add a loop test.
+- **5:** hold every later command of the same project behind a retry-later answer, on the server within a batch and on the phone across batches; the phone stops the push round at the first retry-later answer.
+- **6:** carry `newerOnServer` into the conflict, and show those fields first, the address included, from the person's own input.
+- **7:** `stock_short` also matches H2's `reservation_stock_short` (on `main` now).
+- **8:** SECURITY's two sentences (the cursor's key, binding and life; the phone's offline store of customer places and the shared-phone rule).
+- **Follow-up for STATUS, not this round:** the app's engine is tested against `fake-office.ts`; a contract test that runs the app's engine against the real routes comes with F3.
