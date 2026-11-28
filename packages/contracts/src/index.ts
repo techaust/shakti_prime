@@ -134,6 +134,8 @@ export * from './commands/webhooks/inbox';
 export * from './procurement/index';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export * from './documents/index';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export * from './finance/index';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export * from './projects/index';
 // J2 customer loans

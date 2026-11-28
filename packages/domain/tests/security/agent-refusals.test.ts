@@ -611,6 +611,26 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     position: 1,
     active: true,
   },
+  // FN1: proformas, milestones by hand, waivers and payment terms are people's.
+  'finance.proforma.issue': { entityId: 1, orderId: newId() },
+  'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
+  'finance.milestone.plan': { entityId: 1, orderId: newId() },
+  'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  'finance.terms.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    steps: [
+      {
+        key: 'advance',
+        label: 'Advance',
+        percent: '100.00',
+        amount: null,
+        dueRule: 'on_confirmation',
+        dueDays: null,
+        loanGate: 'none',
+      },
+    ],
+  },
   // J1: projects are made, moved and staffed by people only in Phase 4; the Project Orchestrator's
   // declared grants wait for Phase 6, and no agent drafts a project.
   'projects.project.create': { entityId: 1, orderId: newId() },

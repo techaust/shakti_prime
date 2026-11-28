@@ -536,7 +536,16 @@ const eventCatalogue = {
   'print.document.requested': {
     meaning:
       'A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF.',
-    emittedBy: ['print.proof.request', 'sales.quote.create', 'sales.quote.requote'],
+    emittedBy: [
+      'print.proof.request',
+      'sales.quote.create',
+      'sales.quote.requote',
+      // FN1: a proforma's PDF.
+      'finance.proforma.issue',
+      // FN1: a cancelled proforma's PDF, printed again with "Cancelled" across it.
+      'finance.proforma.cancel',
+      'finance.order.settle_cancelled',
+    ],
     subscribed: true,
     payload: z
       .object({
@@ -805,7 +814,7 @@ const eventCatalogue = {
   },
   'sales.order.confirmed': {
     meaning:
-      'A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone and drafts the project of an order that needs installing.',
+      "A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone, drafts the project of an order that needs installing and plans the order's payment milestones.",
     emittedBy: ['sales.order.confirm'],
     subscribed: true,
     payload: z
@@ -839,8 +848,9 @@ const eventCatalogue = {
   },
   'sales.order.cancelled': {
     meaning:
-      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told.",
+      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told; the platform cancels its live proforma and its waiting payments.",
     emittedBy: ['sales.order.cancel'],
+    // FN1: the platform cancels the order's live proforma and its waiting payments.
     subscribed: true,
     payload: z
       .object({
@@ -901,6 +911,52 @@ const eventCatalogue = {
     subscribed: false,
     payload: z.object({ vendorId: IdSchema, itemId: IdSchema, forGroup: z.boolean() }).strict(),
   },
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  'finance.proforma.issued': {
+    meaning:
+      "A proforma of a confirmed order was issued with the order's lines and tax copied, and numbered from the company's proforma series.",
+    emittedBy: ['finance.proforma.issue'],
+    subscribed: false,
+    payload: z.object({ orderId: IdSchema, lineCount: z.number().int().min(1) }).strict(),
+  },
+  'finance.proforma.cancelled': {
+    meaning: 'A proforma was cancelled with a reason; its number stays used.',
+    emittedBy: ['finance.proforma.cancel', 'finance.order.settle_cancelled'],
+    subscribed: false,
+    payload: z.object({ orderId: IdSchema }).strict(),
+  },
+  'finance.milestones.planned': {
+    meaning:
+      "An order's payment milestones were planned from its company's terms for its segment (`templateVersion` null: the named default); `dueCount` of them fell due at once.",
+    emittedBy: ['finance.milestone.plan', 'finance.milestone.plan_confirmed'],
+    subscribed: false,
+    payload: z
+      .object({
+        count: z.number().int().min(1).max(10),
+        dueCount: z.number().int().min(0).max(10),
+        templateVersion: z.number().int().min(1).nullable(),
+      })
+      .strict(),
+  },
+  'finance.milestones.plan_failed': {
+    meaning:
+      "The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned.",
+    emittedBy: ['finance.milestone.plan_confirmed'],
+    subscribed: true,
+    payload: z.object({ reason: z.enum(['milestone_amounts_exceed_total', 'forbidden']) }).strict(),
+  },
+  'finance.milestone.waived': {
+    meaning: 'The Executive waived a payment milestone of an order, with a reason.',
+    emittedBy: ['finance.milestone.waive'],
+    subscribed: false,
+    payload: z.object({ orderId: IdSchema }).strict(),
+  },
+  'finance.terms.published': {
+    meaning: "An Executive published a new version of a company's payment terms for a segment.",
+    emittedBy: ['finance.terms.publish'],
+    subscribed: false,
+    payload: z.object({ segment: Code, version: z.number().int().min(1) }).strict(),
+  },
   // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
   'projects.project.drafted': {
     meaning:
@@ -954,7 +1010,8 @@ const eventCatalogue = {
   'crm.loan.sanctioned': {
     meaning: "The lender sanctioned a customer's loan for an amount.",
     emittedBy: ['crm.loan.sanction'],
-    subscribed: false,
+    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    subscribed: true,
     payload: z
       .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('sanctioned') })
       .strict(),
@@ -962,7 +1019,8 @@ const eventCatalogue = {
   'crm.loan.disbursed': {
     meaning: "The lender paid out a customer's sanctioned loan.",
     emittedBy: ['crm.loan.disburse'],
-    subscribed: false,
+    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    subscribed: true,
     payload: z
       .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('disbursed') })
       .strict(),
@@ -994,7 +1052,8 @@ const eventCatalogue = {
     meaning:
       "What a customer's loan held back is released: the order's dispatch may leave, as the loan reached the state it waited for or the order no longer waits on a turned-down loan.",
     emittedBy: ['crm.loan.sanction', 'crm.loan.disburse', 'crm.loan.gates.waive'],
-    subscribed: false,
+    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    subscribed: true,
     payload: z
       .object({
         salesOrderId: IdSchema,

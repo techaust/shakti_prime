@@ -43,6 +43,9 @@ export const FILE_PURPOSES = [
   'vendor_quote',
   // Q1: a sheet of QR labels the render worker printed (docs/03-roadmap-appendix/phase3.md §7.4).
   'label_sheet',
+  // FN1: a proforma's PDF, rendered by the platform and read with the proforma
+  // (docs/03-roadmap-appendix/phase5.md §6.1).
+  'proforma_pdf',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;
