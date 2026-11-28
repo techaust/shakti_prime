@@ -11,7 +11,7 @@ import {
   siteRecord,
   type FakeOffice,
 } from '../test/fake-office';
-import { memoryDatabase } from './database';
+import { memoryDatabase } from '../test/memory-database';
 import { createSyncEngine, PUSH_BATCH, type SyncEngine } from './engine';
 import type { OutboxModel } from './models';
 import { SYNC_TABLES } from './schema';

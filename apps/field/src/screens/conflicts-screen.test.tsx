@@ -1,7 +1,7 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
-import { memoryDatabase } from '../sync/database';
+import { memoryDatabase } from '../test/memory-database';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { SyncEngineProvider } from '../sync/sync-context';
 import {
