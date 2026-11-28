@@ -60,6 +60,7 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+import { ensureQcJourneys } from './qc-costs';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -930,6 +931,12 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J6 QC checklists and cost lines
+progress('the quality check and cost journeys');
+await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
 });
 // F1: the phones of Team members › Phones, one owner per project in company 1.
 progress('the field app phones');

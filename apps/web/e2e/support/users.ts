@@ -641,6 +641,36 @@ export const PROJECT_JOURNEY = {
 } as const;
 
 /**
+ * J6's QC and cost journeys (qc-costs.spec.ts), written by the seed (`e2e/setup/qc-costs.ts`)
+ * afresh each run: in company 1, a quality checklist for the commercial solar step "Installation
+ * check" (a step no other journey's project has), and per journey project a project of a customer
+ * of its own with that step open, run by the Project Manager. The Project Manager fills and submits
+ * its check, the Executive signs it off and adds and reverses a labour charge. Every name and
+ * figure here is a test value for these journeys alone.
+ */
+export const QC_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': 'JRN/PRJ/2098-99/0031',
+    'desktop-dark': 'JRN/PRJ/2098-99/0032',
+    phone: 'JRN/PRJ/2098-99/0033',
+  },
+  ids: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e60200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e60201',
+    phone: '01990000-0000-7000-8000-0000e2e60202',
+  },
+  stepKey: 'jrn_qc_check',
+  stepTitle: 'Installation check',
+  items: {
+    earthing: 'Earthing done',
+    voltage: 'Output voltage',
+    panels: 'Panels from the front',
+  },
+  customer: 'Journey quality check customer',
+} as const;
+
+/**
  * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
