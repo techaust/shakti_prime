@@ -358,3 +358,23 @@ Not checked:
     - Build: 2 of 2 tasks, 0 cached.
     - Budget: "Every page is within its budget (75 pages)".
     - Gitleaks: 23 commits scanned, no leaks found.
+- **Linux baselines, one project at a time:** each step ran on its own fresh slot database (`fresh-db.sh shakti-pg-hr1-people 54331`, then `pnpm db:migrate` and `pnpm db:seed`), with the build the last integrate part made.
+  - A container restart stopped the first desktop-light run, and its 48 half-made pictures were committed as `243b5459`. They were set back to `e9b961e1`'s before the remake, and no picture of that commit was kept unchecked.
+  - Each project ran `e2e:snap -- --project=<project> --update-snapshots=changed` through the lock, then on a fresh database again the same run without updating. Every verify run left every picture byte for byte as the update wrote it.
+  - desktop-light: update 249 passed; verify 249 passed. 5 new pictures and 43 changed (`34655c90`).
+  - desktop-dark: update 235 passed, 1 flaky and 13 skipped; verify 236 passed and 13 skipped. 5 new pictures and 43 changed (`5cb6ea23`). The flaky case is `procurement.spec.ts`'s vendor journey: axe found `label-content-name-mismatch` on the vendor link once and passed on the retry. HR1 changes nothing on that screen.
+  - phone: update 236 passed and 13 skipped; verify 236 passed and 13 skipped. 5 new pictures and 11 changed (`32ad9ead`).
+- **Every new or changed picture, looked at against its old one:**
+  - New in each project: HR1's own `hr-people`, `hr-shifts`, `hr-leave-types`, `holiday-add-dialog` and `leave-approve-dialog`.
+  - Desktop, 32 pictures: only the menu's mask grows by HR1's entries. One row (Leave) for a role that only asks for leave, two rows (People and Leave) for the team lead and Executive screens, and five rows on the admin screens that show HR's settings too.
+  - Team members and its Phones screen (all three projects): HR1's journey user Kavita Rawat, HR Admin, is the list's first row.
+  - Roles (all three projects): every role's count shows one more permission (`hr.leave.request`).
+  - The home pages of the Executive, the GM, the team lead, Accounts and the three caller pictures, and the notification centre over the home page (all three projects): HR1's cards (People, Leave, and for the Executive Shifts, Holidays and Leave types) join the grid, and the pages grow.
+  - Targets: two menu rows, as above.
+- **Fixes:** only the double `ListChecks` import, the four lost closing braces and the `/admin/integrations` budget. The merge broke each of them, and nothing else changed.
+- **For the lead (outside the merge, not changed):**
+  - `hr.spec.ts` takes `hr-shifts` and `hr-leave-types` while the "Shift saved." and "Leave type saved." notices still show. §10 says such a picture waits for the notice to close first, or CI's faster runners can catch it gone.
+  - On phone those two masks miss. They target the table's first cell, but phone draws cards, so the run's word ("Journey shift 73260425", "Journey leave type 73260425") is in both phone pictures. They pass only because eight digits are under the 1 % allowance.
+  - Leave types (HR1) and Project steps (J1) both use the `ListChecks` icon in the admin menu.
+  - `apps/web/js-budget.json` changes the checks, so the pull request waits for the owner's `checks-ok`.
+  - TC2 and the slices that wait with migrations from 0247 renumber after 0262 if HR1 merges first.
