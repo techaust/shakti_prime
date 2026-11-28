@@ -102,10 +102,13 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  '/projects': ['common', 'projects'],
+  // J6: the QC tab's photo uploader.
+  '/projects': ['common', 'files', 'projects'],
   '/quotes': ['common', 'files', 'orders', 'quotes'],
   '/settings': [
     'activity',
+    // J6: Settings › Checklists.
+    'checklists',
     'common',
     'companies',
     'files',

@@ -31,6 +31,7 @@ import { liveInspection, mayDecide, numberAnswer } from '../../screens/project-q
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
+import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useStepName } from './use-step-name';
 
@@ -219,7 +220,7 @@ function InspectionCard({
   function sendBack(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (reject.pending) return;
-    const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
+    const reason = formText(new FormData(e.currentTarget), 'reason');
     if (reason === '') {
       setReasonMissing(true);
       return;
@@ -434,20 +435,28 @@ function QcForm({
     };
   }
 
-  function answerOf(item: ChecklistItem, data: FormData): QcAnswerValue | Problem {
-    const typed = String(data.get(`item-${item.key}`) ?? '').trim();
+  function answerOf(
+    item: ChecklistItem,
+    data: FormData,
+  ): { value: QcAnswerValue } | { problem: Problem } {
+    const typed = formText(data, `item-${item.key}`);
     switch (item.kind) {
       case 'yes_no':
-        return typed === 'yes' ? true : typed === 'no' ? false : 'answerMissing';
+        return typed === 'yes'
+          ? { value: true }
+          : typed === 'no'
+            ? { value: false }
+            : { problem: 'answerMissing' };
       case 'number': {
-        if (typed === '') return 'answerMissing';
-        return numberAnswer(typed, item) ?? 'numberWrong';
+        if (typed === '') return { problem: 'answerMissing' };
+        const value = numberAnswer(typed, item);
+        return value === undefined ? { problem: 'numberWrong' } : { value };
       }
       case 'text':
-        return typed === '' ? 'answerMissing' : typed;
+        return typed === '' ? { problem: 'answerMissing' } : { value: typed };
       case 'photo_required': {
         const id = photos[item.key];
-        return id === undefined ? 'photoMissing' : [id];
+        return id === undefined ? { problem: 'photoMissing' } : { value: [id] };
       }
     }
   }
@@ -460,22 +469,16 @@ function QcForm({
     const answers: { key: string; value: QcAnswerValue }[] = [];
     for (const item of checklist.items) {
       const answer = answerOf(item, data);
-      if (answer === 'answerMissing' || answer === 'numberWrong' || answer === 'photoMissing') {
-        found[item.key] = answer;
-      } else {
-        answers.push({ key: item.key, value: answer });
-      }
+      if ('problem' in answer) found[item.key] = answer.problem;
+      else answers.push({ key: item.key, value: answer.value });
     }
     setProblems(found);
     if (Object.keys(found).length > 0) return;
-    run(
-      { entityId, projectId, milestoneKey: stepKey, checklistId: checklist.id, answers },
-      () => {
-        toast.success(t('submitted'));
-        onDone();
-        router.refresh();
-      },
-    );
+    run({ entityId, projectId, milestoneKey: stepKey, checklistId: checklist.id, answers }, () => {
+      toast.success(t('submitted'));
+      onDone();
+      router.refresh();
+    });
   }
 
   const boundText = (item: ChecklistItem) =>

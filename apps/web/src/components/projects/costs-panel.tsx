@@ -10,6 +10,7 @@ import { COST_LINE_KINDS } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
 import { quantityFromTyped, quantityShown } from '../../screens/project-qc';
 import { FailureMessage } from '../screens/failure';
+import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
 /**
@@ -124,9 +125,7 @@ export function CostsPanel({
                     {quantityShown(line.quantity)}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatRupees(line.rate)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {formatRupees(line.amount)}
-                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatRupees(line.amount)}</td>
                   <td className="px-3 py-2 break-words">{line.note ?? ''}</td>
                   <td className="px-3 py-2">{names[line.createdBy] ?? ''}</td>
                   <td className="px-3 py-2 text-right">
@@ -188,10 +187,10 @@ function AddChargeForm({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
-    const quantity = quantityFromTyped(String(data.get('quantity') ?? ''));
-    const rate = moneyFromTyped(String(data.get('rate') ?? ''));
-    const vendorId = kind === 'contractor' ? String(data.get('vendorId') ?? '') : '';
-    const note = String(data.get('note') ?? '').trim();
+    const quantity = quantityFromTyped(formText(data, 'quantity'));
+    const rate = moneyFromTyped(formText(data, 'rate'));
+    const vendorId = kind === 'contractor' ? formText(data, 'vendorId') : '';
+    const note = formText(data, 'note');
     const found: Problem | undefined =
       kind === 'contractor' && vendorId === ''
         ? 'contractorMissing'
@@ -312,7 +311,7 @@ function ReverseForm({
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
-    const note = String(new FormData(e.currentTarget).get('note') ?? '').trim();
+    const note = formText(new FormData(e.currentTarget), 'note');
     run({ entityId, lineId, note: note === '' ? null : note }, () => {
       toast.success(t('reversedToast'));
       onDone();

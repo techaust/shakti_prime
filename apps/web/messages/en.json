@@ -7270,7 +7270,6 @@
       "yes": "Yes",
       "no": "No",
       "openPhoto": "Open photo",
-      "photoCount": "{count, plural, one {# photo} other {# photos}}",
       "fill": "Fill the checklist",
       "fillTitle": "Quality checklist for {step}",
       "fillIntro": "Answer every item. Each photo is checked once uploaded; submit when all photos are added.",

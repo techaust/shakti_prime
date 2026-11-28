@@ -10,7 +10,13 @@ import {
 } from './project-qc';
 import { visibleProjectTabs } from './projects';
 
-const VOLTAGE = { key: 'voltage', label: 'Output voltage', kind: 'number', min: 200, max: 250 } as const;
+const VOLTAGE = {
+  key: 'voltage',
+  label: 'Output voltage',
+  kind: 'number',
+  min: 200,
+  max: 250,
+} as const;
 
 function inspection(state: QcInspectionDto['state'], submittedBy = 'a'): QcInspectionDto {
   return {

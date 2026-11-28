@@ -12,11 +12,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { getProject } from '../../../../../actions/projects';
-import {
-  getProjectCosts,
-  getProjectQc,
-  listContractors,
-} from '../../../../../actions/project-qc';
+import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
 import { CostsPanel } from '../../../../../components/projects/costs-panel';
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';

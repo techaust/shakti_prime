@@ -1,6 +1,6 @@
 'use client';
 
-import type { VendorDto, VendorKind } from '@shakti/contracts';
+import type { VendorDto } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -100,7 +100,8 @@ export function VendorFormDialog({
       leadTimeDays: lead ?? null,
       notes: text('notes') ?? null,
       // J6: a supplier of goods, or a contractor whose charges are project costs.
-      kind: (formText(data, 'kind') === 'contractor' ? 'contractor' : 'supplier') as VendorKind,
+      kind:
+        formText(data, 'kind') === 'contractor' ? ('contractor' as const) : ('supplier' as const),
     };
     const done = (saved: VendorDto) => {
       toast.success(
