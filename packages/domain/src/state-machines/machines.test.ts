@@ -155,7 +155,9 @@ const FIXTURES: Fixture[] = [
     params: { milestoneCode: 'dispatch', reason: 'waiting for the site' },
     events: {
       complete: {
-        record: { milestones: [{ code: 'survey', done: true, documentsComplete: true, qcSignedOff: true }] },
+        record: {
+          milestones: [{ code: 'survey', done: true, documentsComplete: true, qcSignedOff: true }],
+        },
       },
     },
   },
@@ -705,7 +707,9 @@ const GUARDS: GuardCase[] = [
     fixture: 'project_standard',
     from: 'active',
     event: 'milestone.complete',
-    record: { milestones: [{ code: 'dispatch', done: false, documentsComplete: false, qcSignedOff: true }] },
+    record: {
+      milestones: [{ code: 'dispatch', done: false, documentsComplete: false, qcSignedOff: true }],
+    },
     code: 'validation_failed',
     reason: 'documents_missing',
   },

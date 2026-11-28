@@ -28,7 +28,7 @@ export const QC_TEXT_MAX = 500;
 /** The bounds a number item may set, and so the largest number an answer holds. */
 export const QC_NUMBER_LIMIT = 1_000_000;
 
-const Bound = z.number().finite().min(-QC_NUMBER_LIMIT).max(QC_NUMBER_LIMIT);
+const Bound = z.number().min(-QC_NUMBER_LIMIT).max(QC_NUMBER_LIMIT);
 
 /** One item of a checklist, as an Executive writes it. Bounds only on a number item. */
 export const ChecklistItemSchema = z
@@ -92,7 +92,7 @@ export type ChecklistDto = z.infer<typeof ChecklistDto>;
  */
 export const QcAnswerValueSchema = z.union([
   z.boolean(),
-  z.number().finite().min(-QC_NUMBER_LIMIT).max(QC_NUMBER_LIMIT),
+  z.number().min(-QC_NUMBER_LIMIT).max(QC_NUMBER_LIMIT),
   z.string().trim().min(1).max(QC_TEXT_MAX),
   z
     .array(IdSchema)

@@ -1,8 +1,11 @@
 import type { QcInspectionState } from '@shakti/contracts';
 import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
 
-export const QC_INSPECTION_STATES = ['submitted', 'signed_off', 'rejected'] as const satisfies
-  readonly QcInspectionState[];
+export const QC_INSPECTION_STATES = [
+  'submitted',
+  'signed_off',
+  'rejected',
+] as const satisfies readonly QcInspectionState[];
 export type QcInspectionEvent = 'submit' | 'signoff' | 'reject';
 
 export interface QcInspectionRecord {
@@ -22,7 +25,9 @@ type G = Guard<QcInspectionRecord, QcInspectionParams>;
 const answersComplete: G = {
   description: 'every item of the checklist is answered, each as its kind asks',
   check: (record) =>
-    record.answersComplete ? undefined : { code: 'validation_failed', reason: 'qc_answers_missing' },
+    record.answersComplete
+      ? undefined
+      : { code: 'validation_failed', reason: 'qc_answers_missing' },
 };
 
 const notTheSubmitter: G = {

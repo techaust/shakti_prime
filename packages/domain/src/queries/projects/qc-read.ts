@@ -83,10 +83,7 @@ export async function toInspectionDtos(
 }
 
 /** One inspection as its DTO. */
-export async function toInspectionDto(
-  tx: RequestTx,
-  row: InspectionRow,
-): Promise<QcInspectionDto> {
+export async function toInspectionDto(tx: RequestTx, row: InspectionRow): Promise<QcInspectionDto> {
   const [dto] = await toInspectionDtos(tx, [row]);
   if (dto === undefined) throw new Error('unreachable');
   return dto;

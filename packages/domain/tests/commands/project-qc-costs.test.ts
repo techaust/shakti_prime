@@ -139,7 +139,9 @@ async function makeProject(entityId = E): Promise<string> {
 async function photo(who: Principal, entityId = E): Promise<string> {
   const id = nextId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
              values (${id}, ${entityId}, 'qc_photo', 'test', ${`qc/${id}`}, 'panels.jpg', 'image/jpeg', 1,
                      ${SHA}, 'ready', ${who.id})`,
@@ -296,12 +298,9 @@ describe('projects.qc.submit: a project’s filled checklist for its open step',
       checklistVersion: checklist.version,
       decidedBy: null,
     });
-    expect(await eventsOf(inspection.id)).toEqual([
-      {
-        type: 'projects.qc.submitted',
-        payload: expect.objectContaining({ projectId, milestoneId: inspection.milestoneId }),
-      },
-    ]);
+    const events = await eventsOf(inspection.id);
+    expect(events.map((e) => e.type)).toEqual(['projects.qc.submitted']);
+    expect(events[0]?.payload).toMatchObject({ projectId, milestoneId: inspection.milestoneId });
     const [row] = await auditOf(inspection.id);
     expect(row?.after).toEqual({
       milestoneKey: STEP,
@@ -309,13 +308,15 @@ describe('projects.qc.submit: a project’s filled checklist for its open step',
       checklistVersion: checklist.version,
     });
     // One waits already.
-    expect(await failure(engineer, submitQc, {
-      entityId: E,
-      projectId,
-      milestoneKey: STEP,
-      checklistId: checklist.id,
-      answers: answers(await photo(engineer)),
-    })).toMatchObject({ code: 'conflict', reason: 'qc_already_submitted' });
+    expect(
+      await failure(engineer, submitQc, {
+        entityId: E,
+        projectId,
+        milestoneKey: STEP,
+        checklistId: checklist.id,
+        answers: answers(await photo(engineer)),
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'qc_already_submitted' });
     // The step is not done until the check is signed off.
     expect(
       await failure(engineer, completeMilestone, { entityId: E, projectId, milestoneKey: STEP }),
@@ -332,7 +333,9 @@ describe('projects.qc.submit: a project’s filled checklist for its open step',
     expect(
       await failure(engineer, submitQc, {
         ...base,
-        answers: answers(mine).map((a) => (a.key === 'voltage' ? { key: 'voltage', value: 300 } : a)),
+        answers: answers(mine).map((a) =>
+          a.key === 'voltage' ? { key: 'voltage', value: 300 } : a,
+        ),
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'qc_answers_missing' });
     expect(
@@ -349,35 +352,43 @@ describe('projects.qc.submit: a project’s filled checklist for its open step',
 
   it('is refused to an engineer not on the project, an Accounts person and another company', async () => {
     const projectId = await makeProject();
-    expect(await failure(stranger, submitQc, {
-      entityId: E,
-      projectId,
-      milestoneKey: STEP,
-      checklistId: checklist.id,
-      answers: answers(await photo(stranger)),
-    })).toMatchObject({ code: 'not_found', reason: 'project_missing' });
-    expect(await failure(accounts, submitQc, {
-      entityId: E,
-      projectId,
-      milestoneKey: STEP,
-      checklistId: checklist.id,
-      answers: answers(await photo(accounts)),
-    })).toMatchObject({ code: 'forbidden' });
-    expect(await failure(otherManager, submitQc, {
-      entityId: E,
-      projectId,
-      milestoneKey: STEP,
-      checklistId: checklist.id,
-      answers: answers(await photo(otherManager, OTHER)),
-    })).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(stranger, submitQc, {
+        entityId: E,
+        projectId,
+        milestoneKey: STEP,
+        checklistId: checklist.id,
+        answers: answers(await photo(stranger)),
+      }),
+    ).toMatchObject({ code: 'not_found', reason: 'project_missing' });
+    expect(
+      await failure(accounts, submitQc, {
+        entityId: E,
+        projectId,
+        milestoneKey: STEP,
+        checklistId: checklist.id,
+        answers: answers(await photo(accounts)),
+      }),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(otherManager, submitQc, {
+        entityId: E,
+        projectId,
+        milestoneKey: STEP,
+        checklistId: checklist.id,
+        answers: answers(await photo(otherManager, OTHER)),
+      }),
+    ).toMatchObject({ code: 'forbidden' });
     const agent = principalFor('agent:orchestrator', [E]);
-    expect(await failure(agent, submitQc, {
-      entityId: E,
-      projectId,
-      milestoneKey: STEP,
-      checklistId: checklist.id,
-      answers: answers(newId()),
-    })).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(agent, submitQc, {
+        entityId: E,
+        projectId,
+        milestoneKey: STEP,
+        checklistId: checklist.id,
+        answers: answers(newId()),
+      }),
+    ).toMatchObject({ code: 'forbidden' });
   });
 });
 
@@ -552,11 +563,15 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
     expect(
       await failure(executive, reverseCostLine, { entityId: E, lineId: reversal.id }),
     ).toMatchObject({ code: 'conflict', reason: 'cost_line_is_reversal' });
-    const costs = await asPrincipal(executive, (ctx) => getProjectCosts(ctx, { entityId: E, projectId }));
+    const costs = await asPrincipal(executive, (ctx) =>
+      getProjectCosts(ctx, { entityId: E, projectId }),
+    );
     expect(costs.total).toBe('850.00');
     expect(costs.lines.find((l) => l.id === line.id)?.reversedById).toBe(reversal.id);
     // Accounts reads the lines with finance.cost.read.
-    const read = await asPrincipal(accounts, (ctx) => getProjectCosts(ctx, { entityId: E, projectId }));
+    const read = await asPrincipal(accounts, (ctx) =>
+      getProjectCosts(ctx, { entityId: E, projectId }),
+    );
     expect(read.lines).toHaveLength(3);
   });
 
@@ -573,9 +588,9 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
         code: 'forbidden',
       });
     }
-    expect(
-      await failure(executive, addCostLine, { ...input, entityId: OTHER }),
-    ).toMatchObject({ code: 'forbidden' });
+    expect(await failure(executive, addCostLine, { ...input, entityId: OTHER })).toMatchObject({
+      code: 'forbidden',
+    });
     const line = await add(executive, projectId);
     expect(
       await failure(executive, reverseCostLine, { entityId: OTHER, lineId: line.id }),

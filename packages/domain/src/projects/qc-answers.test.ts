@@ -6,7 +6,13 @@ const ITEMS: ChecklistItem[] = [
   { key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: null, max: null },
   { key: 'voltage', label: 'Output voltage', kind: 'number', min: 200, max: 250 },
   { key: 'remarks', label: 'Remarks', kind: 'text', min: null, max: null },
-  { key: 'panel_photo', label: 'Panels from the front', kind: 'photo_required', min: null, max: null },
+  {
+    key: 'panel_photo',
+    label: 'Panels from the front',
+    kind: 'photo_required',
+    min: null,
+    max: null,
+  },
 ];
 
 const PHOTO = newId();

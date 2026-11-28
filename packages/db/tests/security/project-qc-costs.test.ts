@@ -33,11 +33,6 @@ const costLine = (e: number) => per(e, 0xa2);
 
 const TABLES = ['checklists', 'qc_inspections', 'project_cost_lines'] as const;
 type Table = (typeof TABLES)[number];
-const ROW: Record<Table, (e: number) => string> = {
-  checklists: checklist,
-  qc_inspections: inspection,
-  project_cost_lines: costLine,
-};
 
 beforeAll(async () => {
   await removeEntityMatrixFixture();
@@ -294,9 +289,14 @@ describe('a step with a checklist is done only once its inspection is signed off
   it('the database refuses the step until the check is signed off', async () => {
     const manager = actingAs('project_manager', 1);
     expect(causeOf(await trial(manager, [done(1)]))).toContain('quality check');
-    expect(await trial(manager, [sql`
+    expect(
+      await trial(manager, [
+        sql`
       update qc_inspections set state = 'signed_off', decided_at = now(), decided_by = ${OWNER}
-       where id = ${inspection(1)} returning id`, done(1)])).toBe(1);
+       where id = ${inspection(1)} returning id`,
+        done(1),
+      ]),
+    ).toBe(1);
   });
 });
 

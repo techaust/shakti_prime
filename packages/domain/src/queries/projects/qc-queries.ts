@@ -76,7 +76,9 @@ export async function getProjectQc(ctx: QcReadContext, rawInput: unknown): Promi
   }
   const ids = [
     ...new Set(
-      inspections.flatMap((x) => (x.decidedBy === null ? [x.submittedBy] : [x.submittedBy, x.decidedBy])),
+      inspections.flatMap((x) =>
+        x.decidedBy === null ? [x.submittedBy] : [x.submittedBy, x.decidedBy],
+      ),
     ),
   ];
   const people =
@@ -146,4 +148,3 @@ export async function listChecklists(
   );
   return ChecklistsDto.parse({ segments });
 }
-

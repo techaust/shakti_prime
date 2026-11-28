@@ -207,9 +207,13 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
   }
   checkPermission(principal, needed.permission, needed.minScope);
   if (needed.peopleOnly === true && isAgent(principal)) {
-    throw new DomainError('forbidden', `${command.name} is for people, not agents, for this input`, {
-      permission: needed.permission,
-    });
+    throw new DomainError(
+      'forbidden',
+      `${command.name} is for people, not agents, for this input`,
+      {
+        permission: needed.permission,
+      },
+    );
   }
 }
 

@@ -84,7 +84,10 @@ export const qcInspections = pgTable(
     /** One answer per item of the checklist, in its order: `{ key, value }` (`QcAnswersSchema`). */
     answersJson: jsonb('answers_json').notNull(),
     /** Every photo the answers name (file purpose `qc_photo`), for the files' checks. */
-    photoFileIds: uuid('photo_file_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    photoFileIds: uuid('photo_file_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
     submittedBy: uuid('submitted_by')
       .notNull()
@@ -112,10 +115,7 @@ export const qcInspections = pgTable(
     // The project page's QC tab, newest first.
     index('qc_inspections_project_idx').on(t.projectId, t.submittedAt, t.id),
     index('qc_inspections_checklist_idx').on(t.checklistId),
-    check(
-      'qc_inspections_state_check',
-      sql`${t.state} in ('submitted', 'signed_off', 'rejected')`,
-    ),
+    check('qc_inspections_state_check', sql`${t.state} in ('submitted', 'signed_off', 'rejected')`),
     check('qc_inspections_answers_check', sql`jsonb_typeof(${t.answersJson}) = 'array'`),
     check(
       'qc_inspections_photos_check',
@@ -197,7 +197,10 @@ export const projectCostLines = pgTable(
       'project_cost_lines_quantity_check',
       sql`(${t.reversesId} is null) = (${t.quantity} > 0) and ${t.quantity} <> 0`,
     ),
-    check('project_cost_lines_amount_check', sql`${t.amount} = round(${t.quantity} * ${t.rate}, 2)`),
+    check(
+      'project_cost_lines_amount_check',
+      sql`${t.amount} = round(${t.quantity} * ${t.rate}, 2)`,
+    ),
     check(
       'project_cost_lines_note_check',
       sql`${t.note} is null or length(${t.note}) between 1 and 300`,
