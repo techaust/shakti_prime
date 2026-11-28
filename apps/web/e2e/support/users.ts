@@ -646,6 +646,8 @@ export const DOCUMENTS_JOURNEY = {
     phone: { accountId: '0199e2e0-0000-7000-8000-0000000d0013', name: 'Journey uploads, phone' },
   },
 } as const;
+
+/**
  * J1's project journeys (projects.spec.ts), written by the seed (`e2e/setup/projects.ts`) afresh
  * each run: per journey project, in company 1, two confirmed orders of the journeys' customer with
  * its site, each with its project of the five standard steps, all open, run by the Project
