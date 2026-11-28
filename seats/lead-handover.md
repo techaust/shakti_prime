@@ -40,7 +40,7 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 5a. **TC2:** prepped after J1 (15:16, before H2).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).
-6. **U2:** full prep queued (lane 124, after 123).
+6. **U2:** re-prepped after FN1 in the lead VM (20:40, `fcb53686`; migrations 0269 to 0277; `/price-master` 249; the catalogue items' date as `<time>` as HR1 did). After HR1 merges: the lead takes `main`, renumbers after 0271, remakes `notification-settings` and the catalogue pictures (both slices change them) per project, and opens the PR (needs `checks-ok`). Worktree `/home/user/shakti-wt/u2-purchase-orders`, Postgres 54333 (stopped).
 7. **J3:** full prep queued (lane 126) with its three J1 items (the FK to `projects`, `app.project_missing_documents()`, `app.file_purpose_grant()` from 0242 plus `customer_document`).
 8. **H3:** owner answers built and re-checked sound, addendum fixes done (lane 114). Its full prep waits for H2's merge and adds C1 (H2's `app.line_availability()` blind for a holder of `inventory.count.record` without adjust while a live count covers the item, with one test).
 - **Wave 2, building:** J5 and F2 passed their early checks (continue lanes 121, 122); J6 (`feat/j6-qc-costs`, seat 3) has not reached its early check yet: read it, write its continue lane on seat 3.
