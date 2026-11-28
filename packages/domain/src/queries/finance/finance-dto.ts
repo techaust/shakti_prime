@@ -28,7 +28,7 @@ function requireEntity(ctx: FinanceReadContext, entityId: number): void {
 
 /** A proforma line as the reads carry it: the order line it copied, value for value. */
 function proformaLineDto(line: ProformaLineRow): QuoteLineDto {
-  return toLineDto({ ...line, salesOrderId: line.proformaId });
+  return toLineDto(line);
 }
 
 const iso = (at: Date | null): string | null => (at === null ? null : at.toISOString());
