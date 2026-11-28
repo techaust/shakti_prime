@@ -106,6 +106,7 @@ export function AccountScreen({
   proofLimit,
   duplicates,
   canRaiseClaim = false,
+  projects,
   loans,
 }: {
   initial: Account360Dto;
@@ -116,6 +117,8 @@ export function AccountScreen({
   duplicates?: AccountDuplicatesDto | undefined;
   /** R3: the caller raises warranty claims for the company shown (`inventory.warranty.write`). */
   canRaiseClaim?: boolean;
+  /** J1: the customer's projects in this company, for a caller who reads projects. */
+  projects?: ReactNode;
   /** J2: the customer's loans in this company, when the caller reads them. */
   loans?: readonly AccountLoanRowDto[] | undefined;
 }) {
@@ -267,6 +270,7 @@ export function AccountScreen({
           <WhatsAppChats entityId={view.entityId} accountId={view.account.id} />
           <Quotes view={view} />
           <Orders view={view} />
+          {projects}
           {loans === undefined ? null : <AccountLoans loans={loans} />}
           <Tasks
             view={view}

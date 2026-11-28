@@ -191,8 +191,8 @@ revoke execute on function app.warranty_claim_record_credit(uuid, numeric)
 grant execute on function app.warranty_claim_record_credit(uuid, numeric) to app_user;
 --> statement-breakpoint
 
--- 6. The next number of a series, as 0201 drew it, now also for a warranty claim
---    (inventory.warranty.write numbers one). Every other line is 0201's.
+-- 6. The next number of a series, as J1's 0254 drew it, now also for a warranty claim
+--    (inventory.warranty.write numbers one). Every other line is 0254's.
 create or replace function app.next_document_no(
   p_entity smallint, p_doc_type text, p_fy text, p_prefix text
 ) returns int
@@ -211,11 +211,13 @@ begin
     when 'proforma' then 'finance.proforma.write:own'
     when 'challan' then 'inventory.dispatch.write:own'
     when 'purchase_order' then 'procurement.po.write:own'
+    when 'project' then 'projects.write:entity'
     when 'warranty_claim' then 'inventory.warranty.write:own'
     else null end;
   if v_perm is null
      or not (app.has_perm(v_perm)
-             or (p_doc_type = 'sales_order' and app.has_perm('sales.quote.accept.remote:entity'))) then
+             or (p_doc_type = 'sales_order' and app.has_perm('sales.quote.accept.remote:entity'))
+             or (p_doc_type = 'project' and app.has_perm('projects.draft:entity'))) then
     raise exception 'permission % required to number a %', v_perm, p_doc_type
       using errcode = 'insufficient_privilege';
   end if;

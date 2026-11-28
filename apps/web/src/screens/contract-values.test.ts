@@ -141,6 +141,11 @@ import {
   WarrantySettlementSchema,
   StockReasonSchema,
   WarehouseKindSchema,
+  // J1 projects
+  MilestoneStateSchema,
+  ProjectFlowSchema,
+  ProjectSegmentSchema,
+  ProjectStateSchema,
   // Q1 labels
   LABEL_REPRINT_MAX,
   LABEL_SHEET_MAX,
@@ -276,6 +281,12 @@ import {
   // R3 warranty claims
   WARRANTY_CLAIM_STATES as WARRANTY_CLAIM_STATES_WEB,
   WARRANTY_SETTLEMENTS as WARRANTY_SETTLEMENTS_WEB,
+  // J1 projects
+  DEFAULT_PROJECT_STEPS,
+  MILESTONE_STATES,
+  PROJECT_FLOWS,
+  PROJECT_SEGMENTS,
+  PROJECT_STATES,
   // J2 customer loans
   ACTIVE_LOAN_STATE_VALUES,
   CUSTOMER_LOAN_STATES as CUSTOMER_LOAN_STATES_WEB,
@@ -300,6 +311,8 @@ import {
   VOICE_STATE_VALUES,
   VOICE_TOPIC,
 } from './voice-values';
+// J1: the standard steps, as the workshop defaults hold them.
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 
 describe('the contract values copied for the browser', () => {
   it('list every code of their schema, in the same order', () => {
@@ -409,6 +422,12 @@ describe('the contract values copied for the browser', () => {
     // R3 warranty claims
     expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
     expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
+    // J1 projects
+    expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
+    expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
+    expect(PROJECT_SEGMENTS).toEqual(ProjectSegmentSchema.options);
+    expect(MILESTONE_STATES).toEqual(MilestoneStateSchema.options);
+    expect(DEFAULT_PROJECT_STEPS).toEqual(WORKSHOP_DEFAULTS.projects.standardSteps);
     // J2 customer loans
     expect(CUSTOMER_LOAN_STATES_WEB).toEqual(CONTRACT_CUSTOMER_LOAN_STATES);
     expect(ACTIVE_LOAN_STATE_VALUES).toEqual(CONTRACT_ACTIVE_LOAN_STATES);
