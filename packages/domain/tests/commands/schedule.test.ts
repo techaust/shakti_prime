@@ -38,6 +38,14 @@ import {
   removeUnavailability,
 } from '../../src/commands/projects/schedule-unavailability';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import {
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  suggestScheduleSlots,
+} from '../../src/queries/projects/schedule-board';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -781,5 +789,144 @@ describe('projects.unavailability.record and .remove', () => {
     expect(
       await failure(manager, recordUnavailability, { ...input, endsAt: at('00:00', '2097-07-10') }),
     ).toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('the board, the queue and the slot finder', () => {
+  const read = <T>(who: Principal, query: (ctx: never) => Promise<T>) =>
+    asPrincipal(who, (context) => query(context as never));
+
+  it("shows a week's visits with their conflicts as they stand, and each engineer's time away", async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const first = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const second = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...visit(project, { engineerId: engineer.id }, '10:30', '11:30', {}),
+      overrideReason: 'schedule suite clash',
+    });
+    await run(manager, recordUnavailability, {
+      entityId: E,
+      personId: engineer.id,
+      startsAt: at('14:00'),
+      endsAt: at('18:00'),
+      kind: 'training',
+      note: 'schedule suite',
+    });
+    const board = await read(manager, (ctx) =>
+      scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+    );
+    expect(board.rows).toContainEqual(
+      expect.objectContaining({
+        id: engineer.id,
+        kind: 'engineer',
+        name: 'schedule suite field_engineer',
+      }),
+    );
+    const mine = board.slots.filter((x) => x.engineerId === engineer.id);
+    expect(mine.map((x) => [x.id, x.conflicts.map((c) => c.slotId)])).toEqual([
+      [first.id, [second.id]],
+      [second.id, [first.id]],
+    ]);
+    expect(mine[0]).toMatchObject({ village: 'schedule suite village', lat: 26.9, lng: 75.8 });
+    expect(board.away.filter((a) => a.personId === engineer.id)).toEqual([
+      expect.objectContaining({ kind: 'training', ownCompany: true }),
+    ]);
+    // Another week shows none of them.
+    const later = await read(manager, (ctx) =>
+      scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-15', days: 1 }),
+    );
+    expect(later.slots.filter((x) => x.engineerId === engineer.id)).toEqual([]);
+  });
+
+  it('lists a project in progress whose current step waits for a visit, until one is proposed', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const queued = async () =>
+      (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }))).items.filter(
+        (i) => i.projectId === project.projectId,
+      );
+    expect(await queued()).toEqual([
+      expect.objectContaining({ milestoneId: project.stepId, stepKey: 'survey' }),
+    ]);
+    await run(manager, proposeSlot, visit(project, { engineerId: engineer.id }, '10:00', '11:00'));
+    expect(await queued()).toEqual([]);
+  });
+
+  it("names a planned visit's conflicts before it is saved, and offers free times", async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject(THERE);
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(await makeProject(HERE), { engineerId: engineer.id }, '09:30', '10:30'),
+    );
+    const check = await read(manager, (ctx) =>
+      checkScheduleVisit(ctx, {
+        entityId: E,
+        projectId: project.projectId,
+        engineerId: engineer.id,
+        startsAt: at('10:40'),
+        endsAt: at('11:40'),
+      }),
+    );
+    expect(check.conflicts).toEqual([
+      expect.objectContaining({ kind: 'travel_time', slotId: booked.id, neededMin: 47 }),
+    ]);
+    const free = await read(manager, (ctx) =>
+      suggestScheduleSlots(
+        ctx,
+        {
+          entityId: E,
+          projectId: project.projectId,
+          firstDay: '2097-03-10',
+          days: 1,
+          durationMin: 60,
+        },
+        new Date('2097-03-01T00:00:00Z'),
+      ),
+    );
+    const theirs = free.suggestions.find((f) => f.engineerId === engineer.id);
+    expect(theirs).toEqual({
+      engineerId: engineer.id,
+      startsAt: at('11:17'),
+      endsAt: at('12:17'),
+      travelMin: 32,
+    });
+  });
+
+  it('is refused to an engineer and in another company; crews and time away are listed', async () => {
+    const engineer = await person('field_engineer');
+    for (const who of [engineer, otherManager]) {
+      await expect(
+        read(who, (ctx) => scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 })),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(read(who, (ctx) => scheduleQueue(ctx, { entityId: E }))).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    const crew = await run<CrewDto>(manager, saveCrew, {
+      entityId: E,
+      name: `schedule suite crew ${engineer.id.slice(-4)}`,
+      leadId: engineer.id,
+      memberIds: [engineer.id],
+    });
+    expect((await read(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews).toContainEqual(
+      crew,
+    );
+    const away = await run<UnavailabilityDto>(manager, recordUnavailability, {
+      entityId: E,
+      personId: engineer.id,
+      startsAt: at('00:00', '2097-04-01'),
+      endsAt: at('00:00', '2097-04-02'),
+      kind: 'other',
+      note: 'schedule suite',
+    });
+    expect(
+      (await read(manager, (ctx) => listUnavailability(ctx, { entityId: E }))).items,
+    ).toContainEqual(away);
   });
 });

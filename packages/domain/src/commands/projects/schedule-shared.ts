@@ -190,10 +190,10 @@ export async function busyFacts(
   people: readonly string[],
   from: Date,
   to: Date,
-): Promise<{ visits: VisitFact[]; away: AwayFact[] }> {
+): Promise<{ visits: VisitFact[]; away: (AwayFact & { entityId: number })[] }> {
   if (people.length === 0) return { visits: [], away: [] };
   const rows = (await tx.execute(
-    sql`select person_id::text as person_id, kind, item_id::text as item_id, starts_at, ends_at,
+    sql`select person_id::text as person_id, kind, item_id::text as item_id, entity_id, starts_at, ends_at,
                lat::text as lat, lng::text as lng, away_kind
           from app.schedule_busy(${`{${[...new Set(people)].join(',')}}`}::uuid[],
                                  ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz)`,
@@ -201,6 +201,7 @@ export async function busyFacts(
     person_id: string;
     kind: 'slot' | 'away';
     item_id: string;
+    entity_id: number;
     starts_at: Date | string;
     ends_at: Date | string;
     lat: string | null;
@@ -208,7 +209,7 @@ export async function busyFacts(
     away_kind: 'leave' | 'training' | 'other' | null;
   }[];
   const visits = new Map<string, VisitFact & { personIds: string[] }>();
-  const away: AwayFact[] = [];
+  const away: (AwayFact & { entityId: number })[] = [];
   for (const r of rows) {
     const startsAt = new Date(r.starts_at);
     const endsAt = new Date(r.ends_at);
@@ -216,6 +217,7 @@ export async function busyFacts(
       away.push({
         id: r.item_id,
         personId: r.person_id,
+        entityId: Number(r.entity_id),
         startsAt,
         endsAt,
         kind: r.away_kind ?? 'other',
@@ -249,34 +251,38 @@ export interface VisitPlan {
   endsAt: Date;
 }
 
-/**
- * The conflicts of a visit as planned (`findScheduleConflicts()`, the only place they are named)
- * and its travel from the visit before, with every person on it held until the transaction ends.
- * The engineer must be a person of the company and the crew one still on the board.
- */
-export async function checkVisit(
-  ctx: CommandContext,
-  plan: VisitPlan,
-): Promise<{ conflicts: ScheduleConflictDto[]; travelMin: number | null }> {
-  let people: string[];
+/** The people a visit holds: its engineer (a person of the company), or its crew's members. */
+export async function visitPeople(
+  tx: RequestTx,
+  plan: Pick<VisitPlan, 'entityId' | 'engineerId' | 'crewId'>,
+): Promise<string[]> {
   if (plan.engineerId !== null) {
-    if (!(await peopleOfCompany(ctx.tx, plan.entityId, [plan.engineerId]))) {
+    if (!(await peopleOfCompany(tx, plan.entityId, [plan.engineerId]))) {
       throw new DomainError('validation_failed', 'the engineer is not of the company', {
         reason: 'schedule_slot_person_outside',
       });
     }
-    people = [plan.engineerId];
-  } else if (plan.crewId !== null) {
-    people = await crewPeople(ctx.tx, plan.entityId, plan.crewId);
-  } else {
-    throw new DomainError('validation_failed', 'a visit needs an engineer or a crew', {
-      reason: 'slot_assignee_required',
-    });
+    return [plan.engineerId];
   }
-  await lockPeople(ctx.tx, people);
-  const point = (await sitePoints(ctx.tx, [plan.projectId])).get(plan.projectId) ?? null;
+  if (plan.crewId !== null) return crewPeople(tx, plan.entityId, plan.crewId);
+  throw new DomainError('validation_failed', 'a visit needs an engineer or a crew', {
+    reason: 'slot_assignee_required',
+  });
+}
+
+/**
+ * The conflicts of a visit as planned for `people` (`findScheduleConflicts()`, the only place
+ * they are named) and its travel from the visit before. The board's check calls it as it is; a
+ * command holds the people first (`checkVisit()`).
+ */
+export async function assessVisit(
+  tx: RequestTx,
+  plan: VisitPlan,
+  people: readonly string[],
+): Promise<{ conflicts: ScheduleConflictDto[]; travelMin: number | null }> {
+  const point = (await sitePoints(tx, [plan.projectId])).get(plan.projectId) ?? null;
   const facts = await busyFacts(
-    ctx.tx,
+    tx,
     people,
     new Date(plan.startsAt.getTime() - DAY_MS),
     new Date(plan.endsAt.getTime() + DAY_MS),
@@ -292,6 +298,20 @@ export async function checkVisit(
     conflicts: findScheduleConflicts(slot, facts.visits, facts.away),
     travelMin: travelFromPrevious(slot, facts.visits),
   };
+}
+
+/**
+ * The conflicts of a visit about to be saved and its travel from the visit before, with every
+ * person on it held until the transaction ends. The engineer must be a person of the company and
+ * the crew one still on the board.
+ */
+export async function checkVisit(
+  ctx: CommandContext,
+  plan: VisitPlan,
+): Promise<{ conflicts: ScheduleConflictDto[]; travelMin: number | null }> {
+  const people = await visitPeople(ctx.tx, plan);
+  await lockPeople(ctx.tx, people);
+  return assessVisit(ctx.tx, plan, people);
 }
 
 /**

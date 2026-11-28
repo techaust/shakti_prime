@@ -1003,3 +1003,13 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export {
+  boardSlotsQuery,
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  scheduleQueueQuery,
+  suggestScheduleSlots,
+} from './queries/projects/schedule-board';

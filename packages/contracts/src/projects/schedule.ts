@@ -230,3 +230,178 @@ export const UnavailabilityDto = z
   })
   .strict();
 export type UnavailabilityDto = z.infer<typeof UnavailabilityDto>;
+
+/*
+ * The reads of `/projects/schedule` (J5): the board, the steps waiting for a visit, the crews, the
+ * time away, a visit's conflicts before it is saved, and the slot finder's suggestions.
+ */
+
+/** A calendar day in IST, `YYYY-MM-DD`. */
+export const ScheduleDaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** The board's rows: one per engineer, or one per crew. */
+export const ScheduleViewSchema = z.enum(['engineer', 'crew']);
+export type ScheduleView = z.infer<typeof ScheduleViewSchema>;
+
+/** The board of one company: one day or a week from `firstDay`, by engineer or by crew. */
+export const ScheduleBoardInput = z
+  .object({
+    entityId: EntityIdSchema,
+    firstDay: ScheduleDaySchema,
+    days: z.union([z.literal(1), z.literal(7)]),
+    view: ScheduleViewSchema.default('engineer'),
+  })
+  .strict();
+export type ScheduleBoardInput = z.input<typeof ScheduleBoardInput>;
+
+/** A row of the board: an engineer, or a crew with its members. */
+export const ScheduleRowDto = z
+  .object({
+    id: IdSchema,
+    kind: ScheduleViewSchema,
+    name: z.string(),
+    memberIds: z.array(IdSchema),
+  })
+  .strict();
+export type ScheduleRowDto = z.infer<typeof ScheduleRowDto>;
+
+/** A visit as the board shows it: its project and step, where, and its conflicts as they stand. */
+export const BoardSlotDto = z
+  .object({
+    id: IdSchema,
+    projectId: IdSchema,
+    milestoneId: IdSchema,
+    projectNo: z.string(),
+    stepKey: z.string(),
+    /** The Executive's words, or null for a default step (named from the catalogue). */
+    stepTitle: z.string().nullable(),
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+    engineerId: IdSchema.nullable(),
+    crewId: IdSchema.nullable(),
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    state: ScheduleSlotStateSchema,
+    travelMin: z.number().int().min(0).nullable(),
+    overrideReason: z.string().nullable(),
+    conflicts: z.array(ScheduleConflictDto),
+    lat: z.number().nullable(),
+    lng: z.number().nullable(),
+  })
+  .strict();
+export type BoardSlotDto = z.infer<typeof BoardSlotDto>;
+
+/** A person's time away within the board's days; `ownCompany` false for another company's. */
+export const BoardAwayDto = z
+  .object({
+    id: IdSchema,
+    personId: IdSchema,
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    kind: UnavailabilityKindSchema,
+    ownCompany: z.boolean(),
+  })
+  .strict();
+export type BoardAwayDto = z.infer<typeof BoardAwayDto>;
+
+export const ScheduleBoardDto = z
+  .object({
+    firstDay: ScheduleDaySchema,
+    days: z.number().int().min(1).max(7),
+    view: ScheduleViewSchema,
+    rows: z.array(ScheduleRowDto),
+    slots: z.array(BoardSlotDto),
+    away: z.array(BoardAwayDto),
+    /** Names of the people the board mentions (crew members, engineers of visits), by id. */
+    people: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+  })
+  .strict();
+export type ScheduleBoardDto = z.infer<typeof ScheduleBoardDto>;
+
+/** The steps waiting for a visit: each project in progress whose current step has none. */
+export const ScheduleQueueInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ScheduleQueueInput = z.input<typeof ScheduleQueueInput>;
+
+export const QueueItemDto = z
+  .object({
+    projectId: IdSchema,
+    projectNo: z.string(),
+    milestoneId: IdSchema,
+    stepKey: z.string(),
+    stepTitle: z.string().nullable(),
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+    /** When the project last changed: the queue's order, longest waiting first. */
+    waitingSince: z.iso.datetime(),
+  })
+  .strict();
+export type QueueItemDto = z.infer<typeof QueueItemDto>;
+
+export const ScheduleQueueDto = z.object({ items: z.array(QueueItemDto) }).strict();
+export type ScheduleQueueDto = z.infer<typeof ScheduleQueueDto>;
+
+/** A company's crews still on the board, and its people's time away from now on. */
+export const ScheduleCompanyInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ScheduleCompanyInput = z.input<typeof ScheduleCompanyInput>;
+
+export const CrewsDto = z.object({ crews: z.array(CrewDto) }).strict();
+export type CrewsDto = z.infer<typeof CrewsDto>;
+
+export const UnavailabilityListDto = z.object({ items: z.array(UnavailabilityDto) }).strict();
+export type UnavailabilityListDto = z.infer<typeof UnavailabilityListDto>;
+
+/**
+ * A visit's conflicts before it is saved, named by the same function the commands call; `slotId`
+ * is the visit being moved or confirmed, null for a new one.
+ */
+export const CheckVisitInput = z
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema.nullable().default(null),
+    projectId: IdSchema,
+    ...assignee,
+    ...when,
+  })
+  .strict()
+  .superRefine(checkVisit);
+export type CheckVisitInput = z.input<typeof CheckVisitInput>;
+
+export const VisitCheckDto = z
+  .object({
+    conflicts: z.array(ScheduleConflictDto),
+    travelMin: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type VisitCheckDto = z.infer<typeof VisitCheckDto>;
+
+/** Free times for a project's visit, from the slot finder, over up to a week. */
+export const SuggestSlotsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    firstDay: ScheduleDaySchema,
+    days: z.number().int().min(1).max(7).default(7),
+    durationMin: z
+      .number()
+      .int()
+      .min(15)
+      .max(SCHEDULE_SLOT_MAX_HOURS * 60),
+  })
+  .strict();
+export type SuggestSlotsInput = z.input<typeof SuggestSlotsInput>;
+
+export const SlotSuggestionsDto = z
+  .object({
+    suggestions: z.array(
+      z
+        .object({
+          engineerId: IdSchema,
+          startsAt: z.iso.datetime(),
+          endsAt: z.iso.datetime(),
+          travelMin: z.number().int().min(0).nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type SlotSuggestionsDto = z.infer<typeof SlotSuggestionsDto>;
