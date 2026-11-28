@@ -56,6 +56,22 @@ export interface WorkshopDefaults {
     /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
     readonly reservationReminderDays: number;
   };
+  // HR1 people and leave
+  readonly hr: {
+    /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
+    readonly workdayStart: string;
+    readonly workdayEnd: string;
+    readonly lunchMinutes: number;
+    /** Working days in a month, for the CA's monthly sheet (HR4). */
+    readonly workingDaysPerMonth: number;
+    /** Minutes after the shift's start before a person counts as late. */
+    readonly graceMinutes: number;
+    /** A day with fewer hours worked than this counts as half a day (HR2). */
+    readonly halfDayUnderHours: number;
+    /** Leave types and holidays: none until HR-2 answers. */
+    readonly leaveTypes: readonly [];
+    readonly holidays: readonly [];
+  };
   // J1 projects
   readonly projects: {
     /**
@@ -338,6 +354,17 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     reservationHoldDays: 15,
     /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
     reservationReminderDays: 2,
+  },
+  // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
+  hr: {
+    workdayStart: '09:30',
+    workdayEnd: '18:00',
+    lunchMinutes: 30,
+    workingDaysPerMonth: 26,
+    graceMinutes: 10,
+    halfDayUnderHours: 4,
+    leaveTypes: [],
+    holidays: [],
   },
   // J1 projects
   projects: {

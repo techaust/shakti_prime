@@ -1884,6 +1884,27 @@
       "when": 1795821394220,
       "tag": "0268_fn1_fix_round_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1795821395220,
+      "tag": "0269_hr1_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1795821396220,
+      "tag": "0270_hr1_people_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1795830857500,
+      "tag": "0271_hr1_people_manager_name",
+      "breakpoints": true
     }
   ]
 }
