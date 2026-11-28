@@ -17,6 +17,7 @@ import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
+import { scheduleSlotMachine } from './machines/schedule-slot';
 import { serialMachine } from './machines/serial';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
@@ -58,6 +59,12 @@ const FIXTURES: Fixture[] = [
   { machine: inboxItemMachine, record: {}, params: {} },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
+  // J5: a visit proposed, confirmed or moved to a time ahead, recorded done once it has started.
+  {
+    machine: scheduleSlotMachine,
+    record: { startsAt: new Date(NOW.getTime() - HOUR) },
+    params: { startsAt: new Date(NOW.getTime() + HOUR), reason: 'customer away' },
+  },
   { machine: duplicateCandidateMachine, record: {}, params: {} },
   {
     machine: opportunityMachine,
@@ -791,6 +798,40 @@ const GUARDS: GuardCase[] = [
     fixture: 'subsidy_gate',
     from: 'submitted',
     event: 'reject',
+    params: { reason: null },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
+  },
+  // J5 scheduled visit
+  {
+    fixture: 'schedule_slot',
+    from: null,
+    event: 'propose',
+    params: { startsAt: new Date(NOW.getTime() - 2 * 60_000) },
+    code: 'validation_failed',
+    reason: 'slot_in_past',
+  },
+  {
+    fixture: 'schedule_slot',
+    from: 'proposed',
+    event: 'confirm',
+    params: { startsAt: undefined },
+    record: { startsAt: new Date(NOW.getTime() - HOUR) },
+    code: 'validation_failed',
+    reason: 'slot_in_past',
+  },
+  {
+    fixture: 'schedule_slot',
+    from: 'confirmed',
+    event: 'done',
+    record: { startsAt: new Date(NOW.getTime() + HOUR) },
+    code: 'conflict',
+    reason: 'slot_not_started',
+  },
+  {
+    fixture: 'schedule_slot',
+    from: 'proposed',
+    event: 'cancel',
     params: { reason: null },
     code: 'validation_failed',
     reason: 'transition_reason_missing',

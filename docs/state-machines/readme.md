@@ -28,6 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 
 ## Workshop defaults
 
@@ -54,6 +55,11 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
 | `stock.reversalDays` | 7 |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `projects.schedule.roadFactor` | 1.4 |
+| `projects.schedule.averageSpeedKmh` | 30 |
+| `projects.schedule.bufferMin` | 15 |
+| `projects.schedule.workingDay.startMin` | 570 |
+| `projects.schedule.workingDay.endMin` | 1080 |
 | `labels.sizeByKind.serial` | 50x25 |
 | `labels.sizeByKind.bin` | 50x25 |
 | `labels.sizeByKind.package` | 100x50 |

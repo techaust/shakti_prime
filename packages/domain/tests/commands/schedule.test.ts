@@ -571,6 +571,47 @@ describe('projects.slot.confirm, .move and .cancel', () => {
   });
 });
 
+describe('the refusals of confirm, move, cancel and remove', () => {
+  it('confirm, move and cancel are refused to an engineer and in another company', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '16:00', '17:00'),
+    );
+    const ref = { entityId: E, slotId: slot.id };
+    const cases = [
+      [confirmSlot, ref],
+      [moveSlot, { ...ref, engineerId: engineer.id, startsAt: at('16:30'), endsAt: at('17:30') }],
+      [cancelSlot, { ...ref, reason: 'schedule suite' }],
+    ] as const;
+    for (const [command, input] of cases) {
+      expect(await failure(engineer, command, input)).toMatchObject({ code: 'forbidden' });
+      expect(await failure(otherManager, command, input)).toMatchObject({ code: 'forbidden' });
+    }
+  });
+
+  it('removing a time away is refused to an engineer and in another company', async () => {
+    const engineer = await person('field_engineer');
+    const away = await run<UnavailabilityDto>(manager, recordUnavailability, {
+      entityId: E,
+      personId: engineer.id,
+      startsAt: at('00:00', '2097-03-20'),
+      endsAt: at('00:00', '2097-03-21'),
+      kind: 'leave',
+      note: 'schedule suite',
+    });
+    const input = { entityId: E, unavailabilityId: away.id };
+    expect(await failure(engineer, removeUnavailability, input)).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(otherManager, removeUnavailability, input)).toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
 describe('projects.slot.done', () => {
   /** A confirmed visit of the engineer that started an hour ago, written as the migrator. */
   async function startedVisit(engineerId: string, project: ProjectFacts, offsetHours = -1) {
