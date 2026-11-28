@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 28-11-2026 22:37 UTC
+updated: 28-11-2026 22:38 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -145,7 +145,7 @@ branch: feat/j3-documents
 run_file: docs/runs/phase4/j3-documents.md
 wait_for: none
 done_when: report: j3-documents prepped after j1
-note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 115 (one prep at a time): take main in as the prep prompt says, migrations after 0259 (others wait with 0260 onward). Besides the prep prompt, three integration items that J1's merge makes due (they are allowed beyond "fix only what the merge broke"): (1) the foreign key from J3's project column to projects (id, entity_id) now that J1's table is on main; (2) redefine J1's stub app.project_missing_documents() over J3's definer, keeping J1's signature, grants and search_path, with a test that a project lacking a required document answers it and one with it does not; (3) write app.file_purpose_grant() and files_purpose_check from main's latest (0242, Q1's label_sheet) plus J3's customer_document. Diff each against main's latest in the entry. Commit with the subject "report: j3-documents prepped after j1".
+note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 115 (one prep at a time): take main in as the prep prompt says, migrations after 0259 (others wait with 0260 onward). Besides the prep prompt, three integration items that J1's merge makes due (they are allowed beyond "fix only what the merge broke"): (1) the foreign key from J3's project column to projects (id, entity_id) now that J1's table is on main; (2) redefine J1's stub app.project_missing_documents() over J3's definer, keeping J1's signature, grants and search_path, with a test that a project lacking a required document answers it and one with it does not; (3) write app.file_purpose_grant() and files_purpose_check from main's latest (0242, Q1's label_sheet) plus J3's customer_document. Diff each against main's latest in the entry. Commit with the subject "report: j3-documents prepped after j1". Update (the lead, 22:45): the prep blocked only on main's catalogue date, which HR1 (#310) fixed; after lane 130, take main again (HR1, migrations after 0271) and finish the prep as the lead's answer at the end of the run file says.
 
 lane: 130
 role: prep
