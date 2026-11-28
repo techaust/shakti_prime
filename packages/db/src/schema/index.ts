@@ -91,6 +91,8 @@ export {
   tallyVoucherTombstones,
   tallyRefusedRows,
 } from './tally';
+// HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
+export { shifts, holidays, leaveTypes, employees, leaveRequests, leaveBalances } from './hr';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export { proformas, proformaLines, paymentMilestoneTemplates, paymentMilestones } from './finance';
 // H2 reservations and availability (docs/03-roadmap-appendix/phase3.md §7.1).

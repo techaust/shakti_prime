@@ -130,6 +130,13 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   tally_snapshots: 'x.id::text',
   tally_voucher_tombstones: 'x.id::text',
   tally_refused_rows: 'x.id::text',
+  // HR1 people and leave.
+  employees: 'x.id::text',
+  leave_requests: 'x.id::text',
+  leave_balances: 'x.id::text',
+  shifts: 'x.id::text',
+  holidays: 'x.id::text',
+  leave_types: 'x.id::text',
   // FN1 proformas and payment milestones.
   proformas: 'x.id::text',
   proforma_lines: 'x.id::text',
@@ -181,6 +188,11 @@ export interface MatrixRow {
    * `messaging.send` for the whole company (the table's `readRow`).
    */
   unmatched?: true;
+  /**
+   * HR1: whose an employee row (or a leave request or balance movement of one) is: the actor's
+   * own, someone the actor manages, or someone nobody in the fixture manages.
+   */
+  hr?: 'own' | 'managed' | 'unmanaged';
 }
 
 export interface EntityMatrixFixture {
@@ -235,6 +247,15 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from commission_accruals where id::text like ${like}`;
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
+      // HR1: a balance's movements are append-only; requests and movements name their employee.
+      await tx`alter table leave_balances disable trigger leave_balances_append_only`;
+      await tx`delete from leave_balances where id::text like ${like}`;
+      await tx`alter table leave_balances enable trigger leave_balances_append_only`;
+      await tx`delete from leave_requests where id::text like ${like}`;
+      await tx`delete from employees where id::text like ${like}`;
+      await tx`delete from leave_types where id::text like ${like}`;
+      await tx`delete from holidays where id::text like ${like}`;
+      await tx`delete from shifts where id::text like ${like}`;
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
@@ -486,6 +507,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     tally_snapshots: [],
     tally_voucher_tombstones: [],
     tally_refused_rows: [],
+    // HR1 people and leave.
+    employees: [],
+    leave_requests: [],
+    leave_balances: [],
+    shifts: [],
+    holidays: [],
+    leave_types: [],
     // FN1 proformas and payment milestones.
     proformas: [],
     proforma_lines: [],
@@ -1124,7 +1152,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
 
       // TC2: one connector serving every company, under a Tally company name of each, with a
       // cursor, a sale, a purchase, a ledger, a snapshot and a tombstone in each company.
-      const connector = id(0x0701);
+      const connector = id(0x0801);
       await tx`insert into principals (id, kind, display_name) values (${connector}, 'system', 'matrix connector')`;
       await tx`insert into tally_connectors (id, name, key_sealed, key_hint, created_by)
         values (${connector}, 'matrix connector', ${tx.json({ v: 1 })}, 'mx01', ${ownerId})`;
@@ -1132,13 +1160,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const company = `MX Tally ${e.toString()}`;
         const guid = (n: number) =>
           `5f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b-${(e * 16 + n).toString(16)}`;
-        const cursor = per(e, 0xb0);
-        const sale = per(e, 0xb1);
-        const purchase = per(e, 0xb2);
-        const ledger = per(e, 0xb3);
-        const snapshot = per(e, 0xb4);
-        const tombstone = per(e, 0xb5);
-        const refused = per(e, 0xb6);
+        const cursor = per(e, 0xc0);
+        const sale = per(e, 0xc1);
+        const purchase = per(e, 0xc2);
+        const ledger = per(e, 0xc3);
+        const snapshot = per(e, 0xc4);
+        const tombstone = per(e, 0xc5);
+        const refused = per(e, 0xc6);
         await tx`insert into tally_connector_companies (connector_id, tally_company, entity_id, created_by)
           values (${connector}, ${company}, ${e}, ${ownerId})`;
         await tx`insert into tally_cursors (id, entity_id, tally_company, last_alter_id, connector_id)
@@ -1173,6 +1201,65 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_ledgers.push({ key: ledger, entities: only });
         rows.tally_snapshots.push({ key: snapshot, entities: only });
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
+      }
+
+      // HR1: a shift, a holiday and a leave type of the group and of each company; in each
+      // company the owner's own employee record, a second person's whose manager the owner is, and
+      // someone with no sign-in managed by nobody, each with a leave request and a movement.
+      const groupShift = id(0x0701);
+      const groupHoliday = id(0x0702);
+      const groupLeaveType = id(0x0703);
+      await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min, weekly_off_days, created_by)
+        values (${groupShift}, null, 'matrix group shift', '09:30', '18:00', 30, 10, '{7}', ${ownerId})`;
+      await tx`insert into holidays (id, entity_id, on_date, name, created_by)
+        values (${groupHoliday}, null, '2098-01-26', 'matrix group holiday', ${ownerId})`;
+      await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+        values (${groupLeaveType}, null, 'matrix group leave', 12, false, true, ${ownerId})`;
+      rows.shifts.push({ key: groupShift, entities: null });
+      rows.holidays.push({ key: groupHoliday, entities: null });
+      rows.leave_types.push({ key: groupLeaveType, entities: null });
+      for (const e of ALL_ENTITY_IDS) {
+        const only = [e];
+        const [shiftE, holidayE, typeE] = [per(e, 0xb0), per(e, 0xb1), per(e, 0xb2)];
+        const [own, managed, unmanaged] = [per(e, 0xb3), per(e, 0xb4), per(e, 0xb5)];
+        const [ownAsk, managedAsk, unmanagedAsk] = [per(e, 0xb6), per(e, 0xb7), per(e, 0xb8)];
+        const [ownMove, managedMove, unmanagedMove] = [per(e, 0xb9), per(e, 0xba), per(e, 0xbb)];
+        await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min, weekly_off_days, created_by)
+          values (${shiftE}, ${e}, 'matrix shift', '09:30', '18:00', 30, 10, '{7}', ${ownerId})`;
+        await tx`insert into holidays (id, entity_id, on_date, name, created_by)
+          values (${holidayE}, ${e}, '2098-08-15', 'matrix holiday', ${ownerId})`;
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+          values (${typeE}, ${e}, 'matrix leave', 6, true, false, ${ownerId})`;
+        await tx`insert into employees (id, entity_id, user_id, name, manager_id, shift_id, joined_on, created_by) values
+          (${own}, ${e}, ${ownerId}, 'matrix own employee', null, ${shiftE}, '2090-01-01', ${ownerId}),
+          (${managed}, ${e}, ${otherUserId}, 'matrix managed employee', ${own}, ${groupShift}, '2090-01-01', ${ownerId}),
+          (${unmanaged}, ${e}, null, 'matrix unmanaged employee', null, null, '2090-01-01', ${ownerId})`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state, requested_by, decided_by, decided_at) values
+          (${ownAsk}, ${e}, ${own}, ${typeE}, '2098-02-02', '2098-02-02', 1, 'requested', ${ownerId}, null, null),
+          (${managedAsk}, ${e}, ${managed}, ${groupLeaveType}, '2098-02-02', '2098-02-02', 1, 'approved', ${otherUserId}, ${ownerId}, now()),
+          (${unmanagedAsk}, ${e}, ${unmanaged}, ${typeE}, '2098-02-02', '2098-02-02', 1, 'requested', ${ownerId}, null, null)`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days, leave_request_id, reason, created_by) values
+          (${ownMove}, ${e}, ${own}, ${typeE}, 'grant', 6, null, 'matrix grant', ${ownerId}),
+          (${managedMove}, ${e}, ${managed}, ${groupLeaveType}, 'use', -1, ${managedAsk}, null, ${ownerId}),
+          (${unmanagedMove}, ${e}, ${unmanaged}, ${typeE}, 'adjust', 1, null, 'matrix adjust', ${ownerId})`;
+        rows.shifts.push({ key: shiftE, entities: only });
+        rows.holidays.push({ key: holidayE, entities: only });
+        rows.leave_types.push({ key: typeE, entities: only });
+        rows.employees.push(
+          { key: own, entities: only, hr: 'own' },
+          { key: managed, entities: only, hr: 'managed' },
+          { key: unmanaged, entities: only, hr: 'unmanaged' },
+        );
+        rows.leave_requests.push(
+          { key: ownAsk, entities: only, hr: 'own' },
+          { key: managedAsk, entities: only, hr: 'managed' },
+          { key: unmanagedAsk, entities: only, hr: 'unmanaged' },
+        );
+        rows.leave_balances.push(
+          { key: ownMove, entities: only, hr: 'own' },
+          { key: managedMove, entities: only, hr: 'managed' },
+          { key: unmanagedMove, entities: only, hr: 'unmanaged' },
+        );
       }
 
       // J2: each company's lender, and a loan on its dealer order, read with the customer there.

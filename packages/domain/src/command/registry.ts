@@ -243,6 +243,16 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// HR1 people and leave.
+import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from '../commands/hr/leave';
+import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
 // FN1 proformas and payment milestones.
 import {
   attachProformaPdf,
@@ -503,6 +513,18 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
+  [createEmployee.name]: createEmployee,
+  [updateEmployee.name]: updateEmployee,
+  [deactivateEmployee.name]: deactivateEmployee,
+  [setShift.name]: setShift,
+  [setHoliday.name]: setHoliday,
+  [setLeaveType.name]: setLeaveType,
+  [requestLeave.name]: requestLeave,
+  [approveLeave.name]: approveLeave,
+  [rejectLeave.name]: rejectLeave,
+  [cancelLeave.name]: cancelLeave,
+  [adjustLeave.name]: adjustLeave,
   // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
   [issueProforma.name]: issueProforma,
   [cancelProforma.name]: cancelProforma,
