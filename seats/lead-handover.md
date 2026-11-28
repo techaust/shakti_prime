@@ -30,8 +30,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
 1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
-2. **FN1:** #309 open (16:35; re-prepped after H2 in the lead VM, migrations 0263 to 0268; the due-date mask and H2's flaky PIN-hub test fixed). Needs the owner's `checks-ok` (`js-budget.json`); the lead's session is subscribed.
-3. **HR1:** re-prep after H2 running in the lead VM (worktree `/home/user/shakti-wt/hr1-people`, Postgres 54332), ends `report: hr1-people prepped after h2`. If FN1 merges first, renumber after 0268 and remake the shared pictures. Needs `checks-ok` (`js-budget.json`).
+2. **FN1:** #309 merged 16:43 (`main` 055332d8, migrations 0263 to 0268). CI on `main` green; dev and staging migrated through 0268 (seeded, `db:verify`), health 200 on both serving 055332d8 (17:00 UTC).
+3. **HR1:** re-prep after H2 running in the lead VM (worktree `/home/user/shakti-wt/hr1-people`, Postgres 54332), ends `report: hr1-people prepped after h2`. Told to take `main` 055332d8 (FN1) too, migrations after 0268. Needs `checks-ok` (`js-budget.json`).
 5a. **TC2:** prepped after J1 (15:16, before H2).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).
