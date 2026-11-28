@@ -183,6 +183,57 @@ No checks file changed in this round.
 
 **Journeys:** not run on the seat. The specs are unchanged except for one thing: Open photo is still asserted for the Executive, who reads every photo.
 
+### 28-11-2026, seat (lane 140): fixes 2
+Built on Opus 5.5 at high effort. This is the short second fix round, items 1 to 5 of the lead's triage of the blocked prep. The branch keeps the prep's merge of `main` (FN1) and the migrations at 0269 and 0270; `main` was not taken in again. `pnpm install --offline --frozen-lockfile` ran (the lockfile's own install).
+
+| # | Fix | Where |
+|---|---|---|
+| 1 | On a phone, each charge is a card from the UI kit's `CardList` (the list is named by the table's caption, as FN1's `RowsTable` names its own). The card shows the kind with its contractor and its reversal state, then the date, quantity, rate, amount, note and who added it, with Reverse below, all in view. The eight-column table is kept for `md` and up inside `hidden md:block`, with the same markup and classes as before, so the desktop `costs-tab` should stay as it is. `KindCell` and `ReverseButton` are shared by both layouts. The journey finds the charges as the table or the list, whichever is shown. | `components/projects/costs-panel.tsx`, `e2e/qc-costs.spec.ts` |
+| 2 | `qc-waiting` and `costs-tab` wait for `[data-sonner-toast]` to reach count 0 before `snap`. | `e2e/qc-costs.spec.ts` |
+| 3 | A field's error goes as soon as that field changes. In the QC form this covers an item's select, number or text, and a new photo upload; in the cost form, the quantity, the rate, the contractor and the kind (the kind takes the contractor's error with it). Both forms use pure helpers. The journey now checks that the range error and the quantity error are gone after the corrected value is typed, before each form's picture. | `screens/project-qc.ts` (`costProblemAfterEdit`, `withoutProblem`), `qc-panel.tsx`, `costs-panel.tsx`, `e2e/qc-costs.spec.ts` |
+| 4 | DATABASE's "Who creates and reads a file" has the `qc_photo` line: written with `projects.write` at `own` scope or wider (an agent, a voice session or the platform is refused at the upload's guard), read with `projects.read`, and read at `own` scope only by its uploader. | `docs/05-database.md` |
+| 5 | `/price-master` 248 → 249 kB, with the lead's sentence. | `apps/web/js-budget.json` |
+
+**Checks file changed:** `apps/web/js-budget.json`. The owner's `checks-ok` was already due for it.
+
+**Tests added:**
+- `components/projects/costs-panel.test.tsx` (3), a component test rendered as markup:
+  - the phone's card list carries the kind, `2.5`, `₹1,200.00`, `₹3,000.00`, the note, the person and a Reverse button;
+  - the table sits inside `hidden md:block`;
+  - a reversal, a reversed charge, or a reader who may not write gets no Reverse on a phone.
+- `screens/project-qc.test.ts` (2): the cost form clears only the changed field's problem, and the QC form clears only the changed item's.
+- `apps/web` has no DOM environment for component tests: jsdom is no web dependency, and no package may be added. So the clearing on change is tested through the helpers the change handlers call, and the journey now asserts it in the browser.
+
+**Checks:** all ran on the slot database, migrated and seeded afresh at the start of this lane, with 0269 and 0270. The journeys' seed never ran on it.
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, db | 2171 passed |
+| `pnpm test:security`, domain | 1677 passed |
+| `pnpm test:security`, web | 506 passed |
+| Unit tests, web | 1304 passed, 1 skipped |
+| Unit tests, domain | 3021 passed |
+| Unit tests, db | 166 passed |
+| Unit tests, contracts | 347 passed |
+| `pnpm lint` | passed |
+| `pnpm typecheck` | passed |
+| `pnpm copy-lint` | clean |
+| `pnpm build` | passed |
+| `pnpm --filter web js-budget` | all 71 pages within budget |
+| `pnpm format:check` | clean |
+
+The three budget lines this round touches:
+
+| Page | Measured | Budget |
+|---|---|---|
+| `/price-master` | 248.1 kB | 249 kB |
+| The project page | 231.3 kB | 242 kB |
+| `/settings/checklists` | 208.4 kB | 219 kB |
+
+`db:docs` and `machines:docs` left the tree unchanged.
+
+**Journeys:** not run on the seat. The prep runs them on all three projects and makes the phone baselines. On the desktop projects, `costs-tab` and `qc-waiting` should now be taken without the notice, and `qc-form` and `costs-form` without the stale sentences, so those four pictures change.
+
 ## Review
 
 ### 28-11-2026, slice reviewer (seat): reviewed `aaa52dbb`
