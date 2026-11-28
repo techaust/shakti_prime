@@ -15,8 +15,9 @@ import { useCommand } from '../screens/use-command';
 
 /**
  * The project's Costs tab (docs/03-roadmap-appendix/phase4.md §7.3, PRD PRJ-05), shown only to a
- * holder of `finance.cost.read`: the labour, contractor and other direct charges in the order they
- * were added, reversals among them, and their total as the server added it up. A person who also
+ * holder of `finance.cost.read`: the labour, contractor and other direct charges, newest first and
+ * at most `COST_LINES_SHOWN` of them, reversals among them, and the total of every charge as the
+ * database added it up. A person who also
  * writes the project adds a charge and reverses one; nothing is ever changed.
  */
 export function CostsPanel({
@@ -147,6 +148,11 @@ export function CostsPanel({
           </table>
         </div>
       )}
+      {costs.lineCount > costs.lines.length ? (
+        <p className="text-text-muted text-sm" data-dynamic>
+          {t('cut', { shown: costs.lines.length, count: costs.lineCount })}
+        </p>
+      ) : null}
       {reversing === undefined ? null : (
         <ReverseForm
           entityId={entityId}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costLineAmount, costTotal, quantityText } from './cost-amount';
+import { costLineAmount, quantityText } from './cost-amount';
 
 describe('costLineAmount', () => {
   it.each([
@@ -25,12 +25,5 @@ describe('quantityText', () => {
   it('writes three decimals with the sign', () => {
     expect(quantityText(2500n)).toBe('2.500');
     expect(quantityText(-7n)).toBe('-0.007');
-  });
-});
-
-describe('costTotal', () => {
-  it('adds charges and their reversals', () => {
-    expect(costTotal(['3000.00', '850.00', '-3000.00'])).toBe('850.00');
-    expect(costTotal([])).toBe('0.00');
   });
 });

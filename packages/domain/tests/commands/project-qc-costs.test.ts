@@ -608,6 +608,46 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
   });
 });
 
+describe('the Costs tab on a long project (review M1)', () => {
+  it('shows the newest lines, counts and adds up every line, and marks a reversal beyond the shown ones', async () => {
+    const projectId = await makeProject();
+    const first = await run<CostLineDto>(executive, addCostLine, {
+      entityId: E,
+      projectId,
+      kind: 'labour',
+      quantity: '1',
+      rate: '700.00',
+    });
+    // 501 older lines of ₹10 written outside the commands, and the first line's reversal dated
+    // before all of them, so it is not among the lines shown.
+    const reversal = nextId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount,
+                   created_at, created_by)
+          select (${P} || lpad(to_hex(4096 + g), 4, '0'))::uuid, ${E}, ${projectId}, 'other_direct', 1, 10.00,
+                 10.00, now() - interval '1 day' + g * interval '1 second', ${executive.id}
+            from generate_series(1, 501) g`;
+        await tx`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount,
+                   reverses_id, created_at, created_by)
+          values (${reversal}, ${E}, ${projectId}, 'labour', -1, 700.00, -700.00, ${first.id},
+                  now() - interval '2 days', ${executive.id})`;
+      }),
+    );
+    const costs = await asPrincipal(executive, (ctx) =>
+      getProjectCosts(ctx, { entityId: E, projectId }),
+    );
+    expect(costs.lineCount).toBe(503);
+    expect(costs.lines).toHaveLength(500);
+    // ₹700 − ₹700 + 501 × ₹10, over every line, not only those shown.
+    expect(costs.total).toBe('5010.00');
+    // Newest first: the first line leads, marked reversed by a line not shown.
+    expect(costs.lines[0]?.id).toBe(first.id);
+    expect(costs.lines[0]?.reversedById).toBe(reversal);
+    expect(costs.lines.some((l) => l.id === reversal)).toBe(false);
+  });
+});
+
 describe('cost values reach no reader without finance.cost.read', () => {
   it('the Costs tab and the contractor list are refused before anything is read', async () => {
     const projectId = await makeProject();

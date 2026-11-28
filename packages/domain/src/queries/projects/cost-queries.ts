@@ -8,9 +8,8 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
-import { costTotal } from '../../projects/cost-amount';
 import { parseQueryInput } from '../parse-input';
-import { readProjectCostLines, reversalsOf, toCostLineDtos } from './cost-read';
+import { projectCostTotals, readProjectCostLines, toCostLineDtos } from './cost-read';
 
 /**
  * The reads of the project page's Costs tab (J6, docs/03-roadmap-appendix/phase4.md §7.3, PRD
@@ -27,7 +26,10 @@ function requireCostReader(ctx: CostReadContext, entityId: number): void {
   }
 }
 
-/** A project's cost lines in the order they were added, reversals among them, and their total. */
+/**
+ * A project's newest cost lines, reversals among them, how many it has in all, and the total of
+ * every line as the database adds it up (review M1).
+ */
 export async function getProjectCosts(
   ctx: CostReadContext,
   rawInput: unknown,
@@ -43,8 +45,14 @@ export async function getProjectCosts(
   if (!project) {
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
-  const rows = await readProjectCostLines(ctx.tx, project.id);
-  const lines = await toCostLineDtos(ctx.tx, rows, reversalsOf(rows));
+  const [rows, totals] = await Promise.all([
+    readProjectCostLines(ctx.tx, project.id),
+    projectCostTotals(ctx.tx, project.id),
+  ]);
+  const reversedBy = new Map(
+    rows.flatMap((r) => (r.reversedById === null ? [] : [[r.id, r.reversedById] as const])),
+  );
+  const lines = await toCostLineDtos(ctx.tx, rows, reversedBy);
   const ids = [...new Set(lines.map((l) => l.createdBy))];
   const people =
     ids.length === 0
@@ -54,7 +62,7 @@ export async function getProjectCosts(
           .from(schema.principals)
           .where(inArray(schema.principals.id, ids))
           .orderBy(asc(schema.principals.displayName));
-  return ProjectCostsDto.parse({ lines, total: costTotal(lines.map((l) => l.amount)), people });
+  return ProjectCostsDto.parse({ lines, people, ...totals });
 }
 
 /** The contractors a charge may name: the group's active vendors of kind contractor, by name. */

@@ -1,6 +1,6 @@
-import { CostLineDto } from '@shakti/contracts';
+import { COST_LINES_SHOWN, CostLineDto } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 
 /**
  * The readers of a project's cost lines (J6, docs/03-roadmap-appendix/phase4.md §7.3, PRD PRJ-05).
@@ -46,23 +46,44 @@ export async function toCostLineDtos(
   );
 }
 
-/** A project's lines in the order they were added (`project_cost_lines_project_idx`). */
-export async function readProjectCostLines(
-  tx: RequestTx,
-  projectId: string,
-): Promise<CostLineRow[]> {
+type ShownLine = CostLineRow & { reversedById: string | null };
+
+/**
+ * A project's newest lines, at most `COST_LINES_SHOWN` (`project_cost_lines_project_idx` read
+ * backwards), each with the reversal that took it back, found among all the project's lines, not
+ * only those shown (review M1).
+ */
+export async function readProjectCostLines(tx: RequestTx, projectId: string): Promise<ShownLine[]> {
   const l = schema.projectCostLines;
   return tx
-    .select()
+    .select({
+      ...getTableColumns(l),
+      // qualified by hand: drizzle writes a bare column name inside a raw fragment
+      reversedById: sql<
+        string | null
+      >`(select r.id::text from project_cost_lines r where r.reverses_id = project_cost_lines.id)`,
+    })
     .from(l)
     .where(eq(l.projectId, projectId))
-    .orderBy(asc(l.createdAt), asc(l.id))
-    .limit(1000);
+    .orderBy(desc(l.createdAt), desc(l.id))
+    .limit(COST_LINES_SHOWN);
 }
 
-/** Which line reversed which, among the given lines. */
-export function reversalsOf(rows: readonly CostLineRow[]): Map<string, string> {
-  return new Map(
-    rows.flatMap((r) => (r.reversesId === null ? [] : [[r.reversesId, r.id] as const])),
-  );
+/**
+ * Every line of a project added up and counted by the database under the same row policy, so the
+ * total never depends on how many lines are shown.
+ */
+export async function projectCostTotals(
+  tx: RequestTx,
+  projectId: string,
+): Promise<{ total: string; lineCount: number }> {
+  const l = schema.projectCostLines;
+  const [row] = await tx
+    .select({
+      total: sql<string>`coalesce(sum(${l.amount}), 0)::numeric(16, 2)::text`,
+      lineCount: sql<number>`count(*)::int`,
+    })
+    .from(l)
+    .where(eq(l.projectId, projectId));
+  return { total: row?.total ?? '0.00', lineCount: row?.lineCount ?? 0 };
 }

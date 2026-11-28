@@ -7299,7 +7299,7 @@
       "photoAdded": "A photo was added. The project manager can open it."
     },
     "costs": {
-      "intro": "Labour, contractor and other direct charges on this project. A wrong charge is reversed, never changed.",
+      "intro": "Labour, contractor and other direct charges on this project, newest first. A wrong charge is reversed, never changed.",
       "empty": "No charges have been added to this project.",
       "caption": "Charges on this project",
       "columns": {
@@ -7340,7 +7340,8 @@
       "reverseIntro": "A reversal line takes the charge back. Both stay on record.",
       "reverseNote": "Why it is reversed",
       "reverseCharge": "Reverse charge",
-      "reversedToast": "Charge reversed."
+      "reversedToast": "Charge reversed.",
+      "cut": "Showing the newest {shown} of {count} charges. The total covers every charge."
     }
   },
   "projectSteps": {

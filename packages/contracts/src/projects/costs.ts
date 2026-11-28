@@ -82,10 +82,16 @@ export const ProjectCostsInput = z
   .strict();
 export type ProjectCostsInput = z.input<typeof ProjectCostsInput>;
 
+/** The most lines the Costs tab shows at once, newest first (review M1). */
+export const COST_LINES_SHOWN = 500;
+
 export const ProjectCostsDto = z
   .object({
-    lines: z.array(CostLineDto),
-    /** Every line added up, reversals included. */
+    /** The newest lines, at most `COST_LINES_SHOWN`, reversals among them. */
+    lines: z.array(CostLineDto).max(COST_LINES_SHOWN),
+    /** How many lines the project has in all; more than `lines` when the list is cut. */
+    lineCount: z.number().int().min(0),
+    /** Every line of the project added up by the database, reversals included. */
     total: SignedMoneySchema,
     /** Whoever added a line, by id. */
     people: z.array(ProjectPersonDto),

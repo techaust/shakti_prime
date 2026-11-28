@@ -35,8 +35,3 @@ export function costLineAmount(
   }
   return { quantity: quantityText(thousandths), amount: fromPaise(paise) };
 }
-
-/** The total of the lines' amounts, reversals included. */
-export function costTotal(amounts: readonly string[]): SignedMoney {
-  return fromPaise(amounts.reduce((sum, a) => sum + toPaise(a), 0n));
-}
