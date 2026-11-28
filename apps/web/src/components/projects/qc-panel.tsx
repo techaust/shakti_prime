@@ -60,6 +60,7 @@ export function QcPanel({
   viewerId,
   canSubmit,
   holdsSignoff,
+  readsAllPhotos,
   uploadLimit,
 }: {
   entityId: number;
@@ -69,6 +70,8 @@ export function QcPanel({
   /** The viewer writes this project and it is in progress. */
   canSubmit: boolean;
   holdsSignoff: boolean;
+  /** The viewer reads every photo of the company's checks (`projects.read` for the company). */
+  readsAllPhotos: boolean;
   uploadLimit: UploadLimit;
 }) {
   const t = useTranslations('projects.qc');
@@ -87,6 +90,7 @@ export function QcPanel({
           viewerId={viewerId}
           canSubmit={canSubmit}
           holdsSignoff={holdsSignoff}
+          readsAllPhotos={readsAllPhotos}
           uploadLimit={uploadLimit}
         />
       ))}
@@ -102,6 +106,7 @@ function QcStep({
   viewerId,
   canSubmit,
   holdsSignoff,
+  readsAllPhotos,
   uploadLimit,
 }: {
   entityId: number;
@@ -111,6 +116,8 @@ function QcStep({
   viewerId: string;
   canSubmit: boolean;
   holdsSignoff: boolean;
+  /** The viewer reads every photo of the company's checks (`projects.read` for the company). */
+  readsAllPhotos: boolean;
   uploadLimit: UploadLimit;
 }) {
   const t = useTranslations('projects.qc');
@@ -169,6 +176,7 @@ function QcStep({
           names={names}
           viewerId={viewerId}
           holdsSignoff={holdsSignoff}
+          readsAllPhotos={readsAllPhotos}
         />
       )}
       {earlier.length === 0 ? null : (
@@ -183,6 +191,7 @@ function QcStep({
                 names={names}
                 viewerId={viewerId}
                 holdsSignoff={false}
+                readsAllPhotos={readsAllPhotos}
               />
             ))}
           </div>
@@ -198,12 +207,15 @@ function InspectionCard({
   names,
   viewerId,
   holdsSignoff,
+  readsAllPhotos,
 }: {
   entityId: number;
   inspection: QcInspectionDto;
   names: Readonly<Record<string, string>>;
   viewerId: string;
   holdsSignoff: boolean;
+  /** The viewer reads every photo of the company's checks (`projects.read` for the company). */
+  readsAllPhotos: boolean;
 }) {
   const t = useTranslations('projects.qc');
   const common = useTranslations('common');
@@ -268,6 +280,8 @@ function InspectionCard({
                   photo.open(fileId);
                 }}
                 opening={photo.opening}
+                // A reader at `own` scope opens only the photos they took (review L5).
+                canOpen={readsAllPhotos || inspection.submittedBy === viewerId}
               />
             </dd>
           </div>
@@ -335,16 +349,19 @@ function AnswerValue({
   value,
   onOpen,
   opening,
+  canOpen,
 }: {
   value: QcAnswerValue | undefined;
   onOpen: (fileId: string) => void;
   opening: boolean;
+  canOpen: boolean;
 }) {
   const t = useTranslations('projects.qc');
   if (value === undefined) return null;
   if (typeof value === 'boolean') return <span>{value ? t('yes') : t('no')}</span>;
   if (typeof value === 'number') return <span className="tabular-nums">{value}</span>;
   if (typeof value === 'string') return <span className="break-words">{value}</span>;
+  if (!canOpen) return <span className="text-text-muted">{t('photoAdded')}</span>;
   return (
     <span className="flex flex-wrap gap-2">
       {value.map((fileId) => (

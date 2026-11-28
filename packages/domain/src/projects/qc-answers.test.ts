@@ -1,6 +1,6 @@
 import { newId, type ChecklistItem } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { answersFillChecklist, photoIdsOf } from './qc-answers';
+import { answersFillChecklist, photoIdsOf, repeatedPhoto } from './qc-answers';
 
 const ITEMS: ChecklistItem[] = [
   { key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: null, max: null },
@@ -75,5 +75,23 @@ describe('photoIdsOf', () => {
         { key: 'c', value: true },
       ]),
     ).toEqual([PHOTO, other]);
+  });
+});
+
+describe('repeatedPhoto', () => {
+  it('finds one photo named under two items', () => {
+    const other = newId();
+    expect(
+      repeatedPhoto([
+        { key: 'a', value: [PHOTO] },
+        { key: 'b', value: [other] },
+      ]),
+    ).toBe(false);
+    expect(
+      repeatedPhoto([
+        { key: 'a', value: [PHOTO] },
+        { key: 'b', value: [PHOTO] },
+      ]),
+    ).toBe(true);
   });
 });

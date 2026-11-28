@@ -439,8 +439,18 @@ describe('projects.qc.signoff and .reject: decided by someone other than the sub
       inspectionState: 'rejected',
       qcRejectReason: 'The earthing photo is blurred',
     });
-    const second = await submit(engineer, projectId);
+    // The next check may name the photo of the one sent back (review L4).
+    const kept = first.answers.find((a) => a.key === 'panels')?.value;
+    if (!Array.isArray(kept)) throw new Error('no photo');
+    const second = await run<QcInspectionDto>(engineer, submitQc, {
+      entityId: E,
+      projectId,
+      milestoneKey: STEP,
+      checklistId: checklist.id,
+      answers: answers(kept[0] ?? ''),
+    });
     expect(second.state).toBe('submitted');
+    expect(second.answers.find((a) => a.key === 'panels')?.value).toEqual(kept);
     const qc = await asPrincipal(engineer, (ctx) => getProjectQc(ctx, { entityId: E, projectId }));
     expect(qc.steps.map((s) => [s.key, s.inspections.map((i) => i.state)])).toEqual([
       [STEP, ['submitted', 'rejected']],

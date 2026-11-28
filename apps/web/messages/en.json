@@ -610,7 +610,8 @@
     "cost_line_reversed": "This charge has already been reversed.",
     "cost_line_is_reversal": "A reversal can't itself be reversed. Add the charge again instead.",
     "cost_line_missing": "We couldn't find this charge. Refresh the page to see the project's costs.",
-    "cost_amount_too_large": "This amount is too large to record. Check the quantity and the rate."
+    "cost_amount_too_large": "This amount is too large to record. Check the quantity and the rate.",
+    "qc_photo_repeated": "Each photo item needs its own photo. Add a separate photo for each one."
   },
   "auth": {
     "signIn": {
@@ -7294,7 +7295,8 @@
       "sentBack": "Quality check sent back.",
       "ownCheck": "You submitted this check, so a colleague signs it off.",
       "earlier": "Earlier checks",
-      "answers": "Answers"
+      "answers": "Answers",
+      "photoAdded": "A photo was added. The project manager can open it."
     },
     "costs": {
       "intro": "Labour, contractor and other direct charges on this project. A wrong charge is reversed, never changed.",

@@ -32,6 +32,12 @@ export function answersFillChecklist(
   });
 }
 
+/** Whether one photo answers two items, or the same item twice (review L4). */
+export function repeatedPhoto(answers: readonly QcAnswer[]): boolean {
+  const all = answers.flatMap((a) => (Array.isArray(a.value) ? a.value : []));
+  return new Set(all).size !== all.length;
+}
+
 /** Every photo the answers name, each once, in the order of the answers. */
 export function photoIdsOf(answers: readonly QcAnswer[]): string[] {
   return [...new Set(answers.flatMap((a) => (Array.isArray(a.value) ? a.value : [])))];

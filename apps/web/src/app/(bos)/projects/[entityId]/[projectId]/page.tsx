@@ -106,6 +106,7 @@ async function QcTab({
       viewerId={principal.id}
       canSubmit={canSubmit}
       holdsSignoff={hasGrant(principal.permissions, 'projects.qc.signoff', 'entity')}
+      readsAllPhotos={hasGrant(principal.permissions, 'projects.read', 'entity')}
       uploadLimit={qcPhotoLimit()}
     />
   );

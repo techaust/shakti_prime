@@ -12,7 +12,7 @@ import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { answersFillChecklist, photoIdsOf } from '../../projects/qc-answers';
+import { answersFillChecklist, photoIdsOf, repeatedPhoto } from '../../projects/qc-answers';
 import { readMilestones } from '../../queries/projects/project-dto';
 import { newestChecklist, toInspectionDto } from '../../queries/projects/qc-read';
 import { transition } from '../../state-machines/define-machine';
@@ -40,7 +40,8 @@ type InspectionRow = typeof schema.qcInspections.$inferSelect;
 
 /**
  * The photos the answers name: each a ready `qc_photo` the caller uploaded in the project's
- * company that no other inspection names; otherwise `qc_photo_missing`.
+ * company that no other inspection waiting or signed off names (one sent back may be named again);
+ * otherwise `qc_photo_missing`.
  */
 async function assertPhotos(
   ctx: CommandContext,
@@ -60,7 +61,9 @@ async function assertPhotos(
         eq(f.status, 'ready'),
         isNull(f.deletedAt),
         eq(f.createdBy, ctx.principal.id),
-        sql`not exists (select 1 from qc_inspections i where ${f.id} = any (i.photo_file_ids))`,
+        // A photo of a check sent back may be named again in the next one (review L4).
+        sql`not exists (select 1 from qc_inspections i
+                         where ${f.id} = any (i.photo_file_ids) and i.state <> 'rejected')`,
       ),
     );
   if (found.length !== photoIds.length) {
@@ -120,6 +123,11 @@ export const submitQc = defineCommand({
       'submit',
       { actor: personActor(ctx), now: ctx.now, params: {} },
     );
+    if (repeatedPhoto(input.answers)) {
+      throw new DomainError('validation_failed', 'one photo answers two items', {
+        reason: 'qc_photo_repeated',
+      });
+    }
     const photos = photoIdsOf(input.answers);
     await assertPhotos(ctx, project.entityId, photos);
     // In the checklist's order, as the screens show them.
