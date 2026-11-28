@@ -80,10 +80,11 @@ export const SiteEditFieldSchema = z.enum(SITE_EDIT_FIELDS);
 export type SiteEditField = z.infer<typeof SiteEditFieldSchema>;
 
 /**
- * When the person changed each field of an edit made offline (the field app's `clientTime`, F2):
- * a field someone else changed on the server after it is left as the server has it, and named in
- * the answer's `newerOnServer`. Left out, every field the edit sets is applied, as the website's
- * edits are.
+ * The fields an edit made offline changed, each with when the person changed it (the field app,
+ * F2). Given on a change to a site, only the fields it names are changed: one the edit carries but
+ * does not name (the required `type`) stays as the row holds it. A named field someone else changed
+ * on the server after its time is left as the server has it, and named in the answer's
+ * `newerOnServer`. Left out, every field the edit sets is applied, as the website's edits are.
  */
 export const SiteEditedAtSchema = z.partialRecord(SiteEditFieldSchema, z.iso.datetime());
 

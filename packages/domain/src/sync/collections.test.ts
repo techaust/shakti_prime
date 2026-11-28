@@ -55,11 +55,15 @@ describe('the sync collections registry', () => {
     };
     const at = '2026-11-24T06:00:00.000Z';
 
-    it("dates every field the edit sets at the person's time, and nothing else", () => {
-      expect(merge?.dated(input, at)).toEqual({
+    it('dates only the fields the person changed, as the phone names them', () => {
+      // `type` rides along unchanged, as the contract asks for it: it is not dated, so not applied.
+      expect(merge?.dated({ ...input, editedAt: { village: at, location: at } })).toEqual({
         ...input,
-        editedAt: { type: at, village: at, location: at },
+        editedAt: { village: at, location: at },
       });
+      // A time for a field the edit does not carry is dropped; an edit naming none dates nothing.
+      expect(merge?.dated({ ...input, editedAt: { pin: at } })).toEqual({ ...input, editedAt: {} });
+      expect(merge?.dated(input)).toEqual({ ...input, editedAt: {} });
     });
 
     it('reads the fields the server kept from the answer', () => {

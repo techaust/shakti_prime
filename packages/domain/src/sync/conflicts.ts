@@ -54,9 +54,27 @@ export function isStateChanged(error: unknown): boolean {
   );
 }
 
-/** `stock_short`: the ledger could not cover the movement (`stock_insufficient`). */
+/**
+ * The reasons a stock movement is refused for want of stock: the ledger's own, and a reservation's
+ * (H2's `reservation_stock_short`).
+ */
+export const STOCK_SHORT_REASONS = ['stock_insufficient', 'reservation_stock_short'] as const;
+
+/** `stock_short`: the stock could not cover the movement or its reservation. */
 export function isStockShort(error: unknown): boolean {
-  return reasonOf(error) === 'stock_insufficient';
+  return (STOCK_SHORT_REASONS as readonly string[]).includes(reasonOf(error) ?? '');
+}
+
+/**
+ * A refusal that says "not now" (`RETRY_LATER_REASONS`, `RETRY_LATER_CODES`): the command may run
+ * when sent again unchanged, so the push holds the later commands of its project behind it.
+ */
+export function isRetryLater(error: unknown): boolean {
+  if (!isDomainError(error)) return true;
+  return (
+    (RETRY_LATER_CODES as readonly string[]).includes(error.code) ||
+    (RETRY_LATER_REASONS as readonly string[]).includes(reasonOf(error) ?? '')
+  );
 }
 
 /**
@@ -76,9 +94,11 @@ export interface FieldStamp {
 
 /**
  * The fields of an edit that the server changed later than the person did: someone else's change,
- * stamped after the field's `editedAt` (the app's `clientTime`), to a value other than the
- * person's. A field changed to what the server holds already is no conflict; neither is one the
- * same person changed last (their own earlier edit, sent before this one), nor one with no time.
+ * stamped after the field's `editedAt` (when the person changed it on the phone), to a value other
+ * than the person's. A field changed to what the server holds already is no conflict; neither is
+ * one the same person changed last (their own earlier edit, sent before this one), nor one with no
+ * time. A time after `now` (the server's, as the edit arrives) is taken as `now`: a phone clock
+ * running ahead never dates an edit later than the server received it.
  */
 export function fieldsNewerOnServer(args: {
   sent: Readonly<Record<string, unknown>>;
@@ -86,6 +106,7 @@ export function fieldsNewerOnServer(args: {
   stamps: Readonly<Record<string, FieldStamp | undefined>>;
   editedAt: Readonly<Record<string, string | undefined>>;
   personId: string;
+  now: Date;
 }): string[] {
   return Object.keys(args.sent)
     .filter((field) => {
@@ -93,7 +114,8 @@ export function fieldsNewerOnServer(args: {
       const edited = args.editedAt[field];
       if (stamp === undefined || edited === undefined || stamp.by === args.personId) return false;
       const changed = Date.parse(stamp.at);
-      if (Number.isNaN(changed) || changed <= Date.parse(edited)) return false;
+      const when = Math.min(Date.parse(edited), args.now.getTime());
+      if (Number.isNaN(changed) || Number.isNaN(when) || changed <= when) return false;
       return !sameValue(args.sent[field], args.server[field]);
     })
     .sort();

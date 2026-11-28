@@ -5,6 +5,7 @@ import {
   fieldStamps,
   fieldsNewerOnServer,
   isRecordRemoved,
+  isRetryLater,
   isStateChanged,
   isStockShort,
   sameValue,
@@ -38,6 +39,26 @@ describe('stock_short', () => {
     );
     expect(isStockShort(conflict('milestone_out_of_order'))).toBe(false);
   });
+
+  it("is a reservation the stock cannot cover (H2's reason)", () => {
+    expect(isStockShort(conflict('reservation_stock_short'))).toBe(true);
+    expect(answerFailure(conflict('reservation_stock_short'), 'stock', true)).toEqual({
+      status: 'conflict',
+      reason: 'stock_short',
+    });
+  });
+});
+
+describe('a refusal for now', () => {
+  it('is a lost race, a server error or a service down, never a change of the record', () => {
+    expect(isRetryLater(conflict('concurrent_change'))).toBe(true);
+    expect(isRetryLater(new DomainError('internal', 'x'))).toBe(true);
+    expect(isRetryLater(new DomainError('integration_unavailable', 'x'))).toBe(true);
+    expect(isRetryLater(new DomainError('rate_limited', 'x'))).toBe(true);
+    expect(isRetryLater(new Error('boom'))).toBe(true);
+    expect(isRetryLater(conflict('milestone_out_of_order'))).toBe(false);
+    expect(isRetryLater(new DomainError('forbidden', 'x'))).toBe(false);
+  });
 });
 
 describe('record_removed', () => {
@@ -53,6 +74,7 @@ describe('field_newer_on_server', () => {
   const clientTime = '2026-11-24T06:00:00.000Z';
   const later = { at: '2026-11-25T06:00:00.000+00:00', by: OFFICE };
   const earlier = { at: '2026-11-23T06:00:00.000+00:00', by: OFFICE };
+  const NOW = new Date('2026-11-28T06:00:00.000Z');
 
   it('names only the fields someone else changed later, to another value', () => {
     expect(
@@ -67,6 +89,7 @@ describe('field_newer_on_server', () => {
           tehsil: clientTime,
         },
         personId: ME,
+        now: NOW,
       }),
     ).toEqual(['pin', 'village']);
   });
@@ -80,6 +103,7 @@ describe('field_newer_on_server', () => {
         // The PIN carries no time: an edit from the website, applied as it is.
         editedAt: { village: clientTime },
         personId: ME,
+        now: NOW,
       }),
     ).toEqual([]);
   });
@@ -97,6 +121,21 @@ describe('field_newer_on_server', () => {
     expect(sameValue({ lat: 26.5, lng: 75.5 }, null)).toBe(false);
   });
 
+  it("reads a time after the server's own as the server's", () => {
+    // The phone's clock says the edit came after the office's; the server received it before.
+    const ahead = '2026-12-01T06:00:00.000Z';
+    const received = new Date('2026-11-25T05:00:00.000Z');
+    const args = {
+      sent: { pin: '302003' },
+      server: { pin: '302002' },
+      stamps: { pin: later },
+      editedAt: { pin: ahead },
+      personId: ME,
+    };
+    expect(fieldsNewerOnServer({ ...args, now: received })).toEqual(['pin']);
+    expect(fieldsNewerOnServer({ ...args, now: NOW })).toEqual([]);
+  });
+
   it('treats a change at the very moment the engineer acted as not later', () => {
     expect(
       fieldsNewerOnServer({
@@ -105,6 +144,7 @@ describe('field_newer_on_server', () => {
         stamps: { pin: { at: clientTime, by: OFFICE } },
         editedAt: { pin: clientTime },
         personId: ME,
+        now: NOW,
       }),
     ).toEqual([]);
   });

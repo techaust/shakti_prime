@@ -299,13 +299,34 @@ const completeStep = (p: Project, index: number, clientTime = new Date()): SyncC
   clientTime: clientTime.toISOString(),
 });
 
+/**
+ * A site edit as the field app sends it: the fields the person changed, each dated in `editedAt`,
+ * with the required type as the phone holds it (`borewell`), unchanged unless `fields` sets it.
+ */
 const editSite = (p: Project, fields: Record<string, unknown>, clientTime: Date): SyncCommand => ({
   id: p.siteId,
   name: 'crm.site.upsert',
-  input: { entityId: E, accountId: p.accountId, siteId: p.siteId, type: 'borewell', ...fields },
+  input: {
+    entityId: E,
+    accountId: p.accountId,
+    siteId: p.siteId,
+    type: 'borewell',
+    ...fields,
+    editedAt: Object.fromEntries(Object.keys(fields).map((f) => [f, clientTime.toISOString()])),
+  },
   idempotencyKey: crypto.randomUUID(),
   clientTime: clientTime.toISOString(),
 });
+
+/** The office changes a site's columns as `office`, so the row's stamps name them now. */
+async function officeEdits(siteId: string, set: Record<string, string>): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`select set_config('app.user_id', ${office}, true)`;
+      await tx`update customer_sites set ${tx(set)} where id = ${siteId}`;
+    }),
+  );
+}
 
 async function stepStates(p: Project): Promise<string[]> {
   const rows = await asMigrator(
@@ -615,6 +636,7 @@ describe('sync push', () => {
       status: 'conflict',
       reason: 'field_newer_on_server',
       server: { pin: '302002', district: 'south district', village: 'north village' },
+      fields: ['pin'],
     });
     const [site] = await asMigrator(
       (m) => m<{ village: string; pin: string; district: string; lat: string; lng: string }[]>`
@@ -630,6 +652,32 @@ describe('sync push', () => {
     // Sent again after a lost answer, south's edit is the same conflict and changes nothing more.
     const [southPinAgain] = await pushed(south, [southEdit]);
     expect(southPinAgain).toMatchObject({ status: 'conflict', reason: 'field_newer_on_server' });
+  });
+
+  it("changes only the fields the phone changed: the office's later type stays, unreported", async () => {
+    const manager = await phone('project_manager');
+    const project = await makeProject({ owner: manager.principal.id });
+    // The phone pulled the site as a borewell and went offline; the office then made it a rooftop.
+    await officeEdits(project.siteId, { type: 'rooftop' });
+    // After that, the phone changes only the village; its edit carries its old copy of the type.
+    const [later] = await pushed(manager, [
+      editSite(project, { village: 'phone village' }, new Date()),
+    ]);
+    expect(later).toMatchObject({
+      status: 'applied',
+      output: { siteId: project.siteId, newerOnServer: [] },
+    });
+    // Made before the office's change, an edit of another field reports no conflict on the type.
+    await officeEdits(project.siteId, { type: 'factory' });
+    const [earlier] = await pushed(manager, [
+      editSite(project, { district: 'phone district' }, new Date(Date.now() - 60 * 60 * 1000)),
+    ]);
+    expect(earlier).toMatchObject({ status: 'applied', output: { newerOnServer: [] } });
+    const [site] = await asMigrator(
+      (m) => m<{ type: string; village: string; district: string }[]>`
+        select type, village, district from customer_sites where id = ${project.siteId}`,
+    );
+    expect(site).toEqual({ type: 'factory', village: 'phone village', district: 'phone district' });
   });
 
   it("keeps an office edit that commits while the phone's edit waits for the site", async () => {
@@ -667,6 +715,7 @@ describe('sync push', () => {
       status: 'conflict',
       reason: 'field_newer_on_server',
       server: { village: 'office village', pin: '302009' },
+      fields: ['village'],
     });
     const [site] = await asMigrator(
       (m) => m<{ village: string; pin: string }[]>`

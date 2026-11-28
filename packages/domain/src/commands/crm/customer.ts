@@ -406,6 +406,7 @@ function siteFieldValue(fields: Wanted<SiteFields>, field: SiteEditField): unkno
  */
 function siteFieldsNewerOnServer(
   personId: string,
+  now: Date,
   editedAt: Readonly<Partial<Record<SiteEditField, string>>>,
   wanted: Wanted<SiteFields>,
   current: SiteFields,
@@ -424,6 +425,7 @@ function siteFieldsNewerOnServer(
     stamps: fieldStamps(stamps),
     editedAt,
     personId,
+    now,
   }) as SiteEditField[];
 }
 
@@ -539,14 +541,24 @@ export const upsertSite = defineCommand({
     }
     const { id: siteId, stamps, ...rest } = site;
     const current: SiteFields = rest;
-    // An edit made offline (the field app's): a field someone else changed here after the person
-    // did stays as it is, decided under the row's lock, so no edit lands unseen in between.
+    // An edit made offline (the field app's) changes only the fields the person changed, and a
+    // field someone else changed here after the person did stays as it is, decided under the
+    // row's lock, so no edit lands unseen in between.
+    const editedAt = input.editedAt;
+    const edited =
+      editedAt === undefined
+        ? wanted
+        : withoutSiteFields(
+            wanted,
+            SITE_EDIT_FIELDS.filter((field) => editedAt[field] === undefined),
+            current,
+          );
     const newerOnServer =
-      input.editedAt === undefined
+      editedAt === undefined
         ? undefined
-        : siteFieldsNewerOnServer(ctx.principal.id, input.editedAt, wanted, current, stamps);
+        : siteFieldsNewerOnServer(ctx.principal.id, ctx.now, editedAt, edited, current, stamps);
     const kept =
-      newerOnServer === undefined ? wanted : withoutSiteFields(wanted, newerOnServer, current);
+      newerOnServer === undefined ? edited : withoutSiteFields(edited, newerOnServer, current);
     const changed = changedFields(current, kept);
     const [row] = await ctx.tx
       .update(cs)

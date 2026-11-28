@@ -7,7 +7,12 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import { answerFailure, FIELDS_NEWER_ON_SERVER, type FailureAnswer } from './conflicts';
+import {
+  answerFailure,
+  FIELDS_NEWER_ON_SERVER,
+  isRetryLater,
+  type FailureAnswer,
+} from './conflicts';
 import { pushableCommand, type SyncCollectionSpec } from './collections';
 import { readSyncRecords } from './pull';
 
@@ -23,8 +28,10 @@ import { readSyncRecords } from './pull';
  * - `conflict`, by its collection's rule (`conflicts.ts`), with the record as the person holds it
  *   now (null when they no longer hold it), for the Conflicts screen;
  * - `rejected`, with the error's code and reason;
- * - `held`, when an earlier command of the batch for the same record conflicted or was refused:
- *   it is not run, and the app sends it again once the person has chosen.
+ * - `held`, when an earlier command of the batch for the same record conflicted or was refused, or
+ *   an earlier command of the same project was refused for now (`isRetryLater`): it is not run,
+ *   and the app sends it again once the person has chosen, or behind the first when that is sent
+ *   again, so a step never runs before the one ahead of it.
  *
  * Only the commands a collection lists may be pushed; any other name is refused
  * (`sync_command_unknown`), so a phone reaches no command the field app does not use.
@@ -54,6 +61,11 @@ function scopeOf(input: Readonly<Record<string, unknown>>): number[] | undefined
   return typeof entityId === 'number' && Number.isInteger(entityId) ? [entityId] : undefined;
 }
 
+/** The project a command's input names, which a refusal for now holds the later commands of. */
+function projectOf(input: Readonly<Record<string, unknown>>): string | undefined {
+  return typeof input.projectId === 'string' ? `project:${input.projectId}` : undefined;
+}
+
 export async function syncPush(
   principal: Principal,
   commands: readonly SyncCommand[],
@@ -77,7 +89,10 @@ export async function syncPush(
     undefined,
     usedKeys(commands.map((c) => c.idempotencyKey)),
   );
-  /** Records whose earlier command of this batch failed, with that command's key. */
+  /**
+   * Records whose earlier command of this batch failed, and projects whose earlier command was
+   * refused for now, with that command's key.
+   */
   const blocked = new Map<string, string>();
   const results: SyncCommandResult[] = [];
 
@@ -101,7 +116,9 @@ export async function syncPush(
 
   for (const command of commands) {
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
-    const blocker = blocked.get(command.id);
+    const project = projectOf(command.input);
+    const blocker =
+      blocked.get(command.id) ?? (project === undefined ? undefined : blocked.get(project));
     if (blocker !== undefined) {
       results.push({ ...base, status: 'held', blockedBy: blocker });
       continue;
@@ -125,7 +142,7 @@ export async function syncPush(
     const input =
       spec.merge === undefined
         ? command.input
-        : spec.merge.dated(command.input, command.clientTime);
+        : spec.merge.dated(command.input);
     let output: unknown;
     let failure: unknown;
     try {
@@ -168,6 +185,9 @@ export async function syncPush(
       }
     }
     blocked.set(command.id, command.idempotencyKey);
+    if (project !== undefined && failure !== undefined && isRetryLater(failure)) {
+      blocked.set(project, command.idempotencyKey);
+    }
     results.push(
       answer.status === 'conflict'
         ? {
@@ -175,6 +195,7 @@ export async function syncPush(
             status: 'conflict',
             reason: answer.reason,
             server: answer.reason === 'record_removed' ? null : server,
+            ...(answer.reason === 'field_newer_on_server' ? { fields: [...newerOnServer] } : {}),
           }
         : {
             ...base,

@@ -36,11 +36,11 @@ export type SourceRow = Record<string, unknown>;
 
 /**
  * An edit that merges field by field (rule `fields`), decided by the command itself under the
- * record's lock (`crm.site.upsert`'s `editedAt`): the push dates each field the input sets at the
- * person's `clientTime`, and reads from the answer the fields the server kept.
+ * record's lock (`crm.site.upsert`'s `editedAt`): the push passes on the times of the fields the
+ * person changed, as the phone names them, and reads from the answer the fields the server kept.
  */
 export interface FieldMerge {
-  dated(input: Readonly<Record<string, unknown>>, clientTime: string): Record<string, unknown>;
+  dated(input: Readonly<Record<string, unknown>>): Record<string, unknown>;
   newerOnServer(output: unknown): readonly string[];
 }
 
@@ -229,16 +229,21 @@ const projectMilestones: SyncCollectionSpec = {
 // ---- customer_sites ---------------------------------------------------------------------------
 
 /**
- * `crm.site.upsert` from the phone: every field the edit sets is dated at the person's
- * `clientTime`, so the command keeps a field someone else changed later and names it.
+ * `crm.site.upsert` from the phone. The phone names in `editedAt` each field the person changed,
+ * with when; only those are dated, so a field the edit carries unchanged (the required `type`, the
+ * phone's copy of the rest) is left as the server holds it, neither applied nor reported. An edit
+ * naming no field changes nothing. The command takes a time after its own as its own
+ * (`fieldsNewerOnServer`), so a phone clock running ahead never wins an office edit made since.
  */
 const siteMerge: FieldMerge = {
-  dated(input, clientTime) {
+  dated(input) {
+    const named = input.editedAt;
+    const times =
+      typeof named === 'object' && named !== null ? (named as Record<string, unknown>) : {};
     const editedAt = Object.fromEntries(
-      SITE_EDIT_FIELDS.filter((field) => input[field] !== undefined).map((field) => [
-        field,
-        clientTime,
-      ]),
+      SITE_EDIT_FIELDS.filter((field) => input[field] !== undefined && times[field] !== undefined).map(
+        (field) => [field, times[field]],
+      ),
     );
     return { ...input, editedAt };
   },
