@@ -31,13 +31,14 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **19:55:** F2 prepped on 055332d8 (migrations 0269, 0270; finding 9 fixed; phone's two catalogue pictures carry the 29-11 date: take `main`'s at the next merge). J6 and U2 are on their baselines.
 - **20:35:** J6's prep blocked on its own phone Costs tab (Reverse off screen); second fix round 140 and prep 141 on seat 3. #310 green, waiting for `checks-ok`.
 - **22:00:** J5's prep blocked on its own queue clash text; lane 138 taken off, second fix round 142 and prep 143 on seat 2. Seat 4 has pushed nothing since 19:31 (R3's lane 139 not started): owner asked to check it.
-- The next lane id is **144**.
+- **22:40:** seat 4 restarted by the owner (R3's lane 139 should start); seat 1 was idle: J6's prep moved there (lane 144, replacing seat 3's 141).
+- The next lane id is **145**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
 1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
 2. **FN1:** #309 merged 16:43 (`main` 055332d8, migrations 0263 to 0268). CI on `main` green; dev and staging migrated through 0268 (seeded, `db:verify`), health 200 on both serving 055332d8 (17:00 UTC).
-3. **HR1:** #310 merged ~22:05 (migrations 0269 to 0271; the catalogue date fix). CI on `main` and the hosted migrations: see below. U2's light re-take after HR1 and TC2's (told to take HR1) run in the lead VM.
+3. **HR1:** #310 merged ~22:05 (migrations 0269 to 0271; the catalogue date fix). CI on `main` green; dev and staging migrated through 0271 (seeded, `db:verify`), health 200 on both serving 680b67c1 (22:37 UTC). U2's light re-take after HR1 and TC2's (told to take HR1) run in the lead VM.
 5a. **TC2:** re-prep after FN1 running in the lead VM (20:45; worktree `/home/user/shakti-wt/tc2-tally-ingest`, Postgres 54334), ends `report: tc2-tally-ingest prepped after fn1`. Needs `checks-ok` (`js-budget.json`).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).

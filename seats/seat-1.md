@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 28-11-2026 16:25 UTC
+updated: 28-11-2026 22:37 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -266,3 +266,12 @@ run_file: docs/runs/phase4/f2-sync.md
 wait_for: report: f2-sync fixes
 done_when: review: f2-sync fixes checked
 note: a re-check of the fix round only (git diff from the triage commit to the fixes report) against findings 1 to 8, with 1 and 2 first: reproduce finding 1's office edit again and show it kept; prove a shared phone keeps the first person's commands. Write the result under the triage and commit "review: f2-sync fixes checked".
+
+
+lane: 144
+role: prep
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: report: j6-qc-costs fixes 2
+done_when: report: j6-qc-costs prepped
+note: moved from seat 3's lane 141 (which waited behind two preps). The readme's prep prompt. The branch has main up to FN1 merged and J6's migrations at 0269 and 0270; main has since taken HR1 (#310, 0269 to 0271): take main in again (a merge commit), J6's migrations after 0271, the catalogue pictures and js-budget from main (re-raise /price-master only if it still fails, by 1 kB per share). Check app.file_purpose_grant() against main's latest (FN1's 0266, with proforma_pdf; HR1 does not redefine it) plus qc_photo. Then every integrate.sh part and the journeys on all three projects; the second fix round made the phone Costs tab usable, so qc-costs.spec.ts should pass on phone now. Commit with the subject "report: j6-qc-costs prepped".
