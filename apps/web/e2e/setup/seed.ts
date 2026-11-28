@@ -59,6 +59,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// HR1 people and leave
+import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -930,6 +932,15 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
 
+// HR1 people and leave
+progress('the staff and leave journeys');
+const hr = await ensureHrJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+  snapshotLead: ids.snapshotLead ?? '',
+  snapshotTracker: ids.snapshotTracker ?? '',
+});
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
@@ -1189,6 +1200,7 @@ const seeded: SeededUsers = {
   uat,
   reservations,
   recordings,
+  hr,
   loans,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));

@@ -1888,15 +1888,36 @@
     {
       "idx": 269,
       "version": "7",
-      "when": 1795865771862,
-      "tag": "0269_j6_qc_costs",
+      "when": 1795821395220,
+      "tag": "0269_hr1_people",
       "breakpoints": true
     },
     {
       "idx": 270,
       "version": "7",
+      "when": 1795821396220,
+      "tag": "0270_hr1_people_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1795830857500,
+      "tag": "0271_hr1_people_manager_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1795865771862,
+      "tag": "0272_j6_qc_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
       "when": 1795865787786,
-      "tag": "0270_j6_qc_costs_rls",
+      "tag": "0273_j6_qc_costs_rls",
       "breakpoints": true
     }
   ]
