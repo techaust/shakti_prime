@@ -378,3 +378,75 @@ Not checked:
   - Leave types (HR1) and Project steps (J1) both use the `ListChecks` icon in the admin menu.
   - `apps/web/js-budget.json` changes the checks, so the pull request waits for the owner's `checks-ok`.
   - TC2 and the slices that wait with migrations from 0247 renumber after 0262 if HR1 merges first.
+
+### 28-11-2026, Integration prep after H2 and FN1 (cloud, worktree `hr1-people`)
+- **Main taken in, twice:** first `origin/main` at `2cd02a14` (#308 H2 reservations) by the merge commit `2a70cc72` over the slice's `407a2c8f`; then, on the lead's word once FN1 merged, `origin/main` at `055332d8` (#309 FN1 proformas and payment milestones) by the merge commit `f97ed54c`. Every check below ran on the second tree.
+  - H2's merge: 39 files conflicted. The pictures, `docs/data`, `docs/state-machines` and the migrations' `meta` were taken from `main`. `en.json` went through `merge-json.py` (no key changed on both sides) and `copy-lint.config.json` through `merge-copylint.py`. The rest went through `merge-union.py` and were read by hand. Four hunks needed hand fixes after the union:
+    - the events catalogue's `hr.leave.approved` lost its closing `}).strict(), },`;
+    - `client-namespaces.ts` had `/inventory` twice: H2's line (with `holds`) stays, with HR1's `/hr` after it;
+    - `workshop-defaults.test.ts` had `stock` twice: H2's line (with the two reservation days) stays;
+    - `data-docs.test.ts` checks tables that are planned and not yet built: `reservations` and `employees` are both built now, so it checks `surplus_pool` and `salary_sheets`.
+  - FN1's merge: 35 files conflicted, settled the same way. Three hunks needed hand fixes after the union:
+    - `machines.test.ts`'s leave request entry and `agent-refusals`' `hr.leave.adjust` input each lost a closing brace;
+    - `js-budget.json`: `/hr/leave-types` lost its closing brace, and the four pages that both slices raised (`/admin/integrations`, `/calling`, `/catalogue`, `/price-master`) keep the higher budget and FN1's reason, with HR1's sentence after it.
+  - `pnpm install --offline --frozen-lockfile`: done in under 0.1 s after each merge.
+  - `.env` lacked F1's four keys (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`). They were added empty, as `.env.example` has them.
+- **Migrations:** `0260_hr1_people`, `0261_hr1_people_rls` and `0262_hr1_people_manager_name` went to 0263 to 0265 after H2. After FN1 they are `0269_hr1_people`, `0270_hr1_people_rls` and `0271_hr1_people_manager_name`.
+  - Their journal times come after FN1's `0268` (`1795821394220`): 0269 is at `1795821395220`, 0270 at `1795821396220` and 0271 at `1795830857500`.
+  - Snapshots 0260 to 0268 are `main`'s (H2's and FN1's), and 0269 to 0271 chain from 0268's id (`5cf55199…`).
+  - `pnpm db:generate`: "No schema changes, nothing to migrate", after each renumbering.
+  - `pnpm db:docs` and `machines:docs` (25 files) were run again.
+  - DATABASE now cites 0269 for the six HR tables, 0270 for `app.hr_manages()` and 0271 for `app.hr_own_manager_name()`. H2's and FN1's citations of 0260 to 0268 are unchanged.
+- **Redefinitions (§10, Merging with main):** HR1's migrations still redefine no shared object, confirmed against `main` at `055332d8`.
+  - HR1 defines `app.hr_manages()`, `app.leave_requests_guard()` and `app.hr_own_manager_name()`. None of them, and none of its six tables, appears in any of `main`'s migrations 0000 to 0268.
+  - H2 redefines `app.platform_only_permissions()`, `app.stock_move()`, `app.sales_order_lines_append_only()` and the notification type checks. FN1 redefines `app.platform_only_permissions()` (with `finance.milestones.process`), `app.file_purpose_grant()`, the notification type checks (with `payments_not_planned`) and `files_purpose_check`, and adds `sales_orders_payment_plan_failure_check`. HR1's migrations name none of them; they hold no `platform_only`, notification, file purpose or `activities` text.
+  - The shared helpers HR1 calls (`app.entity_ids()`, `app.has_perm()`, `app.request_covers_group()`, `app.user_id()`, `app.raise_append_only()`, `app.set_updated_at()`) are not redefined in 0260 to 0268. H2's `set_updated_at` lines only attach the trigger to its own tables.
+  - Every check, foreign key, policy and trigger HR1 adds is on its own six tables. Its foreign keys point to `entities`, `principals`, `users` and its own tables, all with `no action`.
+- **Shared lists, checked for a key used twice:** every merged `.ts` and `.json` file was compared with `main`'s and the slice's own. No key appears twice that neither side already had.
+  - `en.json` has no key twice in any one object (`paid` is in two separate objects), and the copy-lint lists have no entry twice.
+  - **One clash with no marker:** the matrix fixture's per-company offsets. FN1's proforma rows took `0xa0` to `0xa4`, which HR1 also used. HR1's twelve rows moved to `0xb0` to `0xbb`, which no other row uses. Nothing outside the fixture reads those offsets.
+- **Typecheck right after each merge:** `pnpm typecheck` through the lock gave `Tasks: 12 successful, 12 total` both times.
+- **integrate.sh in parts:** each part ran on a fresh Postgres on 54340, with `urls_not_on_54340=0`, and the e2e step was not run.
+  - Superseded runs: part 1 passed on H2's tree. Part 2 was running there when FN1 merged, and the FN1 merge was made under it, so its `INTEGRATION FAILED` is void. Every part below ran again on FN1's tree.
+  - `install lint format copylint generated typecheck`: every step `rc=0`, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: `rc=0`, 12 of 12 tasks, 0 cached, `=== INTEGRATION PARTIAL (unit)`. Counts:
+    - tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 167 and field 31 passed;
+    - tally-connector 68 passed and 1 skipped (69);
+    - domain 3,009 passed;
+    - web 1,294 passed and 1 skipped (1,295).
+  - `security dbverify`: `rc=0`, `=== INTEGRATION PARTIAL (security dbverify)`. H2's PIN-hub reservation test passed on the first run (FN1 fixed it), so nothing was run twice.
+    - Counts: db 2,106 (71 files), domain 1,695 (122 files), web 506 (43 files), all passed.
+    - `db:verify` printed "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED` on `jsbudget` (`rc=1`): `/catalogue` measured 247.1 kB against 247.
+    - The merge caused this: HR1's five menu entries and FN1's Payment terms entry were each measured without the other.
+    - Fix in `afa03149`, as the lead allowed: `/catalogue` goes to 260, its measured size plus 5 % rounded up, with the date and the reason. The other three shared pages pass with both slices' entries, and their reasons now give the merged measurement: `/admin/integrations` 243.0 kB (243), `/calling` 207.9 kB (208) and `/price-master` 248.6 kB (249). `js-budget.json` is a checks file.
+  - `audit build jsbudget gitleaks`, after the fix: every step `rc=0`, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, already reviewed and ignored.
+    - Build: 2 of 2 tasks, 0 cached.
+    - Budget: "Every page is within its budget (76 pages)".
+    - Gitleaks: 27 commits scanned, no leaks found.
+- **Linux baselines, one project at a time:** each run had its own fresh slot database (`fresh-db.sh shakti-pg-hr1-people 54332`, then `pnpm db:migrate` and `pnpm db:seed`), and used the build the last integrate part made. Each project ran `e2e:snap -- --project=<project> --update-snapshots=changed` through the lock. On a fresh database again, the same run without updating then passed and left every picture as the update wrote it.
+  - desktop-light: update 256 passed; verify 256 passed. 13 pictures changed (`426c04f1`).
+  - desktop-dark: update 242 passed and 14 skipped; verify 242 passed and 14 skipped. 13 pictures changed (`e834bcbd`).
+  - phone: a first update (242 passed and 14 skipped) showed the run's word in HR1's two pictures, so its pictures were set back, the masks fixed, and the project run again. Update 242 passed and 14 skipped; verify 242 passed and 14 skipped. 4 pictures changed (`ddf736bd`).
+  - After the mask fix, `hr.spec.ts` alone ran again on desktop-light and on desktop-dark, each on a fresh database and without updating: 23 passed in each, with no picture changed.
+- **Every changed picture, measured against its old one** (all of them came from `main` without HR1's entries, or are HR1's own):
+  - Desktop, in both themes, the menu's mask grows by HR1's rows:
+    - by five rows (170 px) on the Executive's admin screens: design, agents, integration health and pipelines;
+    - by one row (34 px, Leave) on the screens of a role that only asks for leave: the read-only catalogue and notification settings (a caller), the converting board and quote, and FN1's order payments for the converter (the converter), and the one-company tax rates and FN1's order payments for Accounts (Accounts).
+    - The two dark pictures FN1 and pipelines also differ by 29 and 102 pixels of anti-aliasing (one level of colour), right of the content.
+  - Roles (all three projects): every role's count shows one more permission (`hr.leave.request`).
+  - The Executive's home (all three projects): HR1's cards (People, Leave, Shifts, Holidays and Leave types) join the grid, and the page grows: 2,274 to 2,402 px on desktop, 5,260 to 5,750 px on phone.
+  - Phone, HR1's `hr-shifts` and `hr-leave-types`: the run's word is now masked (below).
+  - Every other picture `main` changed since HR1's last prep keeps `main`'s version: a full-height menu mask (744 px of 800, or the page's whole height) that more entries cannot change, or no menu at all (H2's reservations, FN1's proforma print, every phone picture).
+- **Dates and times in the pictures:** none of HR1's pictures shows a date or time that changes from day to day. The People list's joining days are the seed's fixed dates, and the leave approval dialog masks its sentence with the dates.
+  - On phone, `hr-shifts` and `hr-leave-types` showed the run's word (the last eight digits of `Date.now()`) in the card's title, because the mask aims at the table's first cell, which phone does not draw.
+  - Fix in `ef123549` (`hr.spec.ts`): each mask also takes the name's own text. On desktop that sits inside the cell already masked, so the desktop pictures do not change.
+  - **Outside HR1, not changed:** the read-only catalogue picture (`catalogue-read-only`) shows "Last changed 28-11-2026" on the journey items that the seed makes each run, unmasked. It passes today, but a run on another day draws other digits; whether that stays under the 1 % allowance was not measured.
+- **Fixes:** the matrix fixture's offsets, the seven hunks the union left broken, the `/catalogue` budget, and the phone masks. Nothing else changed.
+- **For the lead (outside the merge, not changed):**
+  - `hr.spec.ts` still takes `hr-shifts` and `hr-leave-types` while the "Shift saved." and "Leave type saved." notices show (§10 says wait for them to close).
+  - Leave types (HR1) and Project steps (J1) both use the `ListChecks` icon in the admin menu.
+  - The catalogue's "Last changed" date, above.
+  - `apps/web/js-budget.json` changes the checks, so the pull request waits for the owner's `checks-ok`.
+  - TC2 and the other slices waiting with migrations renumber after 0271 if HR1 merges first.
