@@ -13,14 +13,17 @@ import {
   FileText,
   FileUp,
   Handshake,
+  HardHat,
   House,
   Inbox,
   Layers,
   IndianRupee,
   Library,
   MessageCircle,
+  ListChecks,
   ListTodo,
   MessageCircleQuestion,
+  Landmark,
   MessageSquareText,
   Package,
   PhoneCall,
@@ -306,6 +309,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // Hubs and bins are read with inventory.stock.read; changes need it for every company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
+  // J1 projects: the company's projects, or an engineer's and a Lead Converter's own.
+  {
+    id: 'projects',
+    href: '/projects',
+    label: 'projects',
+    icon: HardHat,
+    group: 'work',
+    requires: [{ key: 'projects.read', scope: 'own' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -421,6 +433,24 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: FileCheck,
     group: 'admin',
     requires: [{ key: 'documents.write', scope: 'all' }],
+  },
+  // J1: the steps new projects follow, published by the Executive (projects.template.publish).
+  {
+    id: 'settings-project-steps',
+    href: '/settings/project-steps',
+    label: 'settingsProjectSteps',
+    icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // J2 customer loans: each company's lenders (crm.lender.create and .update).
+  {
+    id: 'settings-lenders',
+    href: '/settings/lenders',
+    label: 'settingsLenders',
+    icon: Landmark,
+    group: 'admin',
+    requires: [{ key: 'admin.entities.write', scope: 'all' }],
   },
   { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];

@@ -3,6 +3,7 @@
 import type {
   Account360Dto,
   AccountDuplicatesDto,
+  AccountLoanRowDto,
   CustomerLeadDto,
   CustomerTaskDto,
   TimelinePageDto,
@@ -21,6 +22,7 @@ import {
   untagLead,
 } from '../../actions/crm';
 import { openFile } from '../../actions/files';
+import { AccountLoans } from '../loans/account-loans';
 import {
   ACCOUNT_TYPES,
   CONSENT_CHANNELS,
@@ -107,6 +109,8 @@ export function AccountScreen({
   proofLimit,
   documentLimit,
   duplicates,
+  projects,
+  loans,
 }: {
   initial: Account360Dto;
   companies: Record<number, string>;
@@ -116,6 +120,10 @@ export function AccountScreen({
   documentLimit?: UploadLimitView;
   /** The customer's duplicate cards and the merges into it, when it has any. */
   duplicates?: AccountDuplicatesDto | undefined;
+  /** J1: the customer's projects in this company, for a caller who reads projects. */
+  projects?: ReactNode;
+  /** J2: the customer's loans in this company, when the caller reads them. */
+  loans?: readonly AccountLoanRowDto[] | undefined;
 }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
@@ -266,6 +274,8 @@ export function AccountScreen({
           <WhatsAppChats entityId={view.entityId} accountId={view.account.id} />
           <Quotes view={view} />
           <Orders view={view} />
+          {projects}
+          {loans === undefined ? null : <AccountLoans loans={loans} />}
           <Tasks
             view={view}
             onAdd={() => {

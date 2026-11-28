@@ -1,10 +1,14 @@
+import { hasGrant } from '@shakti/contracts';
 import { UPLOAD_LIMITS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { loadAccount360 } from '../../../../actions/crm';
 import { listAccountDuplicates } from '../../../../actions/duplicates';
+import { accountProjects } from '../../../../actions/projects';
+import { listAccountLoans } from '../../../../actions/loans';
 import { AccountScreen } from '../../../../components/customers/account-screen';
+import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
@@ -45,7 +49,7 @@ export default async function AccountPage({
   params: Promise<{ accountId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { access, can } = await screenAccess(navRequires('customers'));
+  const { access, can, principal } = await screenAccess(navRequires('customers'));
   const [{ accountId }, query] = await Promise.all([params, searchParams]);
   if (!UUID.test(accountId)) notFound();
   const entityId = companyParam(query.company);
@@ -55,9 +59,18 @@ export default async function AccountPage({
   });
   if (!view.ok && view.error === 'account_missing') notFound();
   // The duplicate cards of the company shown (CRM-03); a page without them still shows the rest.
-  const duplicates = view.ok
-    ? await listAccountDuplicates({ entityId: view.data.entityId, accountId })
-    : undefined;
+  const [duplicates, loans] = view.ok
+    ? await Promise.all([
+        listAccountDuplicates({ entityId: view.data.entityId, accountId }),
+        // J2: its loans in the company shown; a page without them still shows the rest.
+        listAccountLoans({ entityId: view.data.entityId, accountId }),
+      ])
+    : [undefined, undefined];
+  // J1: the customer's projects in that company, for a caller who reads projects.
+  const projects =
+    view.ok && hasGrant(principal.permissions, 'projects.read', 'own')
+      ? await accountProjects({ entityId: view.data.entityId, accountId })
+      : undefined;
   const t = await getTranslations('customers');
   return view.ok ? (
     <AccountScreen
@@ -66,6 +79,8 @@ export default async function AccountPage({
       {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
       {...(can('documents.read', 'own') ? { documentLimit: documentLimit() } : {})}
       duplicates={duplicates?.ok === true ? duplicates.data : undefined}
+      projects={projects?.ok === true ? <AccountProjects projects={projects.data} /> : undefined}
+      loans={loans?.ok === true ? loans.data : undefined}
     />
   ) : (
     <Page title={t('title')}>

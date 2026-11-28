@@ -4,7 +4,7 @@ import { Client, Receiver } from '@upstash/qstash';
 import { logger } from '../log';
 import { indexJobOf } from './knowledge/job';
 import { sendJobOf } from './messaging/job';
-import { renderJobOf } from './pdf/job';
+import { labelsJobOf, renderJobOf } from './pdf/job';
 
 /** Where QStash calls the publisher; the schedule and every nudge target it. */
 export const OUTBOX_PUBLISH_PATH = '/api/v1/workers/outbox/publish';
@@ -25,6 +25,9 @@ export const LEAD_RESCORE_PATH = '/api/v1/workers/crm/rescore';
 export const DUPLICATE_SCAN_PATH = '/api/v1/workers/crm/duplicates';
 /** Where the daily schedule calls the quote expiry worker (docs/03-roadmap-appendix/phase1.md §7.3). */
 export const QUOTE_EXPIRE_PATH = '/api/v1/workers/quotes/expire';
+
+/** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
+export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
 
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
@@ -70,6 +73,11 @@ export const EVENT_JOB_ROUTES: Readonly<
     path: PDF_RENDER_PATH,
     body: renderJobOf,
   },
+  // Q1: a sheet of QR labels, printed by the same render route.
+  'print.labels.requested': {
+    path: PDF_RENDER_PATH,
+    body: labelsJobOf,
+  },
   'knowledge.file.index_requested': {
     path: EMBEDDINGS_INDEX_PATH,
     body: indexJobOf,
@@ -88,6 +96,12 @@ export const EVENT_JOB_ROUTES: Readonly<
   'calls.missed.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // p2-fixes (I1 re-check N2).
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
+  // H2: an order's held stock released soon.
+  'inventory.reservation.expiring': { path: NOTIFY_PATH, body: (event) => event },
+  // J1: a project kept for its cancelled order.
+  'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  // J2 customer loans.
+  'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

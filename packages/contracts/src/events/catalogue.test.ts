@@ -61,9 +61,17 @@ describe('the event catalogue', () => {
         // An enquiry that joined a nurtured lead, told to its owner (p2-fixes).
         'crm.lead.attached',
         'crm.lead.created',
+        // J2: a loan turned down, told to the owner of the order's lead or customer.
+        'crm.loan.rejected',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
         'files.file.uploaded',
+        // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told.
+        'inventory.reservation.expiring',
+        'inventory.reservation.lapsed',
+        'inventory.reservation.moved',
+        'inventory.reservation.released',
+        'inventory.stock.moved',
         'knowledge.file.index_requested',
         'knowledge.playbook.changed',
         'messaging.button.pressed',
@@ -72,6 +80,11 @@ describe('the event catalogue', () => {
         'messaging.message.received',
         'platform.probe.requested',
         'print.document.requested',
+        // J1: a project kept for its cancelled order, told to its Project Manager.
+        'projects.project.order_cancelled',
+        'sales.order.cancelled',
+        // A sheet of QR labels (Q1).
+        'print.labels.requested',
         'sales.order.confirmed',
         'sales.order.credit_held',
         'sales.quote.accepted',

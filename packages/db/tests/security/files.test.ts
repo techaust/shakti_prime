@@ -43,6 +43,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   vendor_quote: { key: 'procurement.rate.read', scope: 'entity' },
   // J3: a customer document names a customer the uploader may file for, which this test's insert
   // does not, so it is refused here; documents.test.ts covers its writers.
+  // Q1: a sheet of QR labels, stored by the render worker.
+  label_sheet: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -59,6 +61,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   consent_evidence: 'crm.account.write',
   // U1: a supplier's quote document.
   vendor_quote: 'procurement.rate.read',
+  // Q1: a sheet of QR labels.
+  label_sheet: 'inventory.stock.move',
 };
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];

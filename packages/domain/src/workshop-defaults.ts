@@ -5,6 +5,8 @@ import {
   type AccountType,
   type DispositionNextAction,
   type DocType,
+  type LabelKind,
+  type LabelSize,
   type PriceTierCode,
   type PipeMaterial,
   type PumpType,
@@ -12,6 +14,7 @@ import {
   type SubsidyScheme,
   type SupplySource,
 } from '@shakti/contracts';
+import { STANDARD_MILESTONES } from './state-machines/machines/project-standard';
 
 export interface WorkshopDefaults {
   readonly tax: {
@@ -47,6 +50,25 @@ export interface WorkshopDefaults {
   readonly stock: {
     /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
     readonly reversalDays: number;
+    // H2 reservations
+    /** Days a reservation holds stock for an order (STOCK-4). */
+    readonly reservationHoldDays: number;
+    /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
+    readonly reservationReminderDays: number;
+  };
+  // J1 projects
+  readonly projects: {
+    /**
+     * The steps a standard project copies when its company has published no checklist for its
+     * segment (docs/03-roadmap-appendix/phase4.md §10, PROJ-2), by key; the screens name each from
+     * the message catalogue (`projects.defaultSteps.*`).
+     */
+    readonly standardSteps: readonly string[];
+  };
+  // Q1 labels
+  readonly labels: {
+    /** The label stock each kind prints on, in millimetres (docs/03-roadmap-appendix/phase3.md §2 q9). */
+    readonly sizeByKind: Readonly<Record<LabelKind, LabelSize>>;
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -70,6 +92,16 @@ export interface WorkshopDefaults {
      * requirements.
      */
     readonly requirements: typeof WORKSHOP_DOCUMENT_REQUIREMENTS;
+  };
+  // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §10).
+  readonly field: {
+    /** Days an engineer may work with no data connection before the app asks them to sync (PROJ-4). */
+    readonly offlineDays: number;
+    /**
+     * The oldest field app the server still serves (FLD-03): every mobile route refuses an older
+     * one with `app_update_required`. A deployment raises it with `FIELD_MIN_APP_VERSION`.
+     */
+    readonly minimumAppVersion: string;
   };
   readonly retention: {
     /**
@@ -111,6 +143,11 @@ export interface WorkshopDefaults {
      * call and its file's row (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase2.md §6.3). At least 1.
      */
     readonly callRecordingMonths: number;
+    /**
+     * J1: years a project, its checklist and the people on it are kept after it was completed or
+     * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
+     */
+    readonly projectYears: number;
   };
 }
 
@@ -265,6 +302,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       proforma: 'PI',
       challan: 'DC',
       purchase_order: 'PO',
+      // J1: the design's own code for a project (docs/03-roadmap-appendix/phase4.md §5).
+      project: 'PRJ',
     },
     separator: '/',
     serialDigits: 4,
@@ -295,6 +334,29 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   stock: {
     /** Phase 3 design §10: a movement made in error is reversed within seven days. For STOCK-1. */
     reversalDays: 7,
+    // H2 reservations
+    /** Phase 3 design §2 question 3 (a), §10: a reservation holds 15 days. For STOCK-4. */
+    reservationHoldDays: 15,
+    /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
+    reservationReminderDays: 2,
+  },
+  // J1 projects
+  projects: {
+    /**
+     * Phase 4 design §10 (PROJ-2): survey, dispatch, install, commission and handover
+     * (BLUEPRINT §8.5), until the client gives the steps per segment; an Executive publishes the
+     * company's own on Settings › Project steps.
+     */
+    standardSteps: STANDARD_MILESTONES,
+  },
+  // Q1 labels
+  labels: {
+    /**
+     * Phase 3 design question 9 (a), decided by the owner on 23-11-2026: serials and bins on
+     * 50 × 25 mm stock, packages on 100 × 50 mm. The client's printer and stock are checked in the
+     * final phase (INV-07).
+     */
+    sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' },
   },
   crm: {
     /**
@@ -546,6 +608,14 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
    * BLUEPRINT §7.9: unqualified leads with no transaction are anonymised 24 months after their
    * last activity. Retention periods are confirmed with the CA (docs/13-client-packs/workshop-pack.md).
    */
+  /**
+   * F1 (docs/03-roadmap-appendix/phase4.md §2 question 7, §10): five days offline (ADR 0012) until
+   * the workshop answers PROJ-4; the first release of the app is the oldest one served.
+   */
+  field: {
+    offlineDays: 5,
+    minimumAppVersion: '1.0.0',
+  },
   retention: {
     unqualifiedLeadMonths: 24,
     /**
@@ -574,5 +644,10 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * (phase 2 design §13, question 10).
      */
     callRecordingMonths: 12,
+    /**
+     * J1: a project is kept as its order is, 8 years after it ended (BLUEPRINT §7.9's financial
+     * records and sales orders), a named default pending the CA (phase 4 design §5).
+     */
+    projectYears: 8,
   },
 };

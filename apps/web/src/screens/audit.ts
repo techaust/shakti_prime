@@ -143,6 +143,15 @@ const ACTIONS = {
   'inventory.stock.transfer': 'stockTransfer',
   'inventory.stock.adjust': 'stockAdjust',
   'inventory.stock.reverse': 'stockReverse',
+  // H2 reservations
+  'inventory.reservation.extend': 'reservationExtend',
+  'inventory.reservation.release': 'reservationRelease',
+  'inventory.reservation.move': 'reservationMove',
+  'inventory.reservation.fill': 'reservationFill',
+  'inventory.reservation.scan': 'reservationScan',
+  // Q1 labels
+  'inventory.label.print': 'labelPrint',
+  'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
   'tax.composite.set': 'compositeRuleSet',
   'imports.job.create': 'importCreate',
@@ -269,6 +278,12 @@ const ACTIONS = {
   'auth.password.change': 'passwordChange',
   'auth.two_factor.enable': 'twoFactorEnable',
   'auth.backup_codes.regenerate': 'backupCodesRegenerate',
+  // F1 field app foundation.
+  'auth.mobile.sign_in': 'mobileSignIn',
+  'auth.mobile.sign_out': 'mobileSignOut',
+  'auth.mobile.refresh_reused': 'mobileRefreshReused',
+  'field.device.revoke': 'mobileDeviceRevoke',
+  'admin.flag.set': 'featureFlagSet',
   // U1 vendors and supplier quotes.
   'procurement.vendor.create': 'vendorCreate',
   'procurement.vendor.update': 'vendorUpdate',
@@ -282,6 +297,25 @@ const ACTIONS = {
   'documents.document.unfile': 'documentUnfile',
   'documents.document.view': 'documentView',
   'documents.requirement.set': 'documentRequirementSet',
+  // J1 projects
+  'projects.project.draft': 'projectDraft',
+  'projects.project.create': 'projectCreate',
+  'projects.milestone.complete': 'milestoneComplete',
+  'projects.project.hold': 'projectHold',
+  'projects.project.resume': 'projectResume',
+  'projects.project.complete': 'projectComplete',
+  'projects.project.cancel': 'projectCancel',
+  'projects.project.assign': 'projectAssign',
+  'projects.template.publish': 'projectStepsPublish',
+  'projects.project.cancel_for_order': 'projectCancelForOrder',
+  // J2 customer loans
+  'crm.loan.create': 'loanCreate',
+  'crm.loan.sanction': 'loanSanction',
+  'crm.loan.disburse': 'loanDisburse',
+  'crm.loan.reject': 'loanReject',
+  'crm.loan.gates.waive': 'loanGatesWaive',
+  'crm.lender.create': 'lenderCreate',
+  'crm.lender.update': 'lenderUpdate',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -337,6 +371,8 @@ const EVENT_NAMES = {
   'platform.probe.requested': 'deliveryCheckRequested',
   'files.file.uploaded': 'fileUploaded',
   'print.document.requested': 'documentRequested',
+  // Q1 labels
+  'print.labels.requested': 'labelsRequested',
   'sales.quote.created': 'quoteCreated',
   'sales.quote.sent': 'quoteSent',
   'sales.quote.superseded': 'quoteSuperseded',
@@ -364,6 +400,26 @@ const EVENT_NAMES = {
   'procurement.vendor.archived': 'vendorArchived',
   'procurement.quote.recorded': 'vendorQuoteRecorded',
   'procurement.quote.withdrawn': 'vendorQuoteWithdrawn',
+  // H2 reservations
+  'inventory.reservation.filled': 'reservationFilled',
+  'inventory.reservation.extended': 'reservationExtended',
+  'inventory.reservation.released': 'reservationReleased',
+  'inventory.reservation.moved': 'reservationMoved',
+  'inventory.reservation.lapsed': 'reservationLapsed',
+  'inventory.reservation.expiring': 'reservationExpiring',
+  // J1 projects
+  'projects.project.drafted': 'projectDrafted',
+  'projects.project.milestone_completed': 'milestoneCompleted',
+  'projects.project.held': 'projectHeld',
+  'projects.project.completed': 'projectCompleted',
+  'projects.project.cancelled': 'projectCancelled',
+  'projects.project.order_cancelled': 'projectOrderCancelled',
+  // J2 customer loans
+  'crm.loan.created': 'loanCreated',
+  'crm.loan.sanctioned': 'loanSanctioned',
+  'crm.loan.disbursed': 'loanDisbursed',
+  'crm.loan.rejected': 'loanRejected',
+  'crm.loan.gates_released': 'loanGatesReleased',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -508,6 +564,11 @@ const CODE_GROUPS = [
   'templateOccasion',
   'inboundLine',
   'voiceMode',
+  // J1 projects
+  'projectState',
+  'projectFlow',
+  'milestoneState',
+  'subsidyScheme',
   // H1 stock ledger
   'hubKind',
   'binKind',
@@ -515,9 +576,15 @@ const CODE_GROUPS = [
   // J3 customer documents and requirements
   'documentKind',
   'documentRequirement',
-  'documentFlow',
   'documentStep',
   'documentState',
+  // H2 reservations
+  'reservationState',
+  // J2 customer loans
+  'loanState',
+  'loanDispatchGate',
+  // Q1 labels
+  'labelKind',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -685,12 +752,25 @@ const FIELD_KINDS = [
   ['hubAddress', 'text'],
   ['hubStateCode', 'text'],
   ['hubPinCode', 'text'],
+  ['hubPinCodes', 'text'],
   ['binCode', 'text'],
   ['binKind', 'binKind'],
   ['stockReason', 'stockReason'],
   ['quantity', 'number'],
   ['serialNo', 'text'],
   ['adjustNote', 'text'],
+  // Reservations (H2)
+  ['reservationState', 'reservationState'],
+  ['expiresAt', 'time'],
+  ['extendReason', 'text'],
+  ['releaseReason', 'text'],
+  ['filled', 'number'],
+  ['lapsed', 'number'],
+  ['reminded', 'number'],
+  // QR labels printed (Q1)
+  ['labelKind', 'labelKind'],
+  ['labelCount', 'number'],
+  ['labelNote', 'text'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -909,11 +989,35 @@ const FIELD_KINDS = [
   ['identityNumbers', 'number'],
   ['documentState', 'documentState'],
   ['unfiledReason', 'text'],
-  ['flow', 'documentFlow'],
   ['stepKey', 'documentStep'],
   ['mandatory', 'yesNo'],
   ['acceptedKinds', 'documentKinds'],
   ['active', 'yesNo'],
+  // J1 projects: who is on a project is counted, never named by id.
+  ['projectNo', 'text'],
+  ['projectState', 'projectState'],
+  ['scheme', 'subsidyScheme'],
+  // A project's flow, and the flow a document requirement belongs to (J3), the same two values.
+  ['flow', 'projectFlow'],
+  ['templateVersionId', 'recorded'],
+  ['milestones', 'number'],
+  ['holdReason', 'text'],
+  ['milestoneKey', 'text'],
+  ['milestoneState', 'milestoneState'],
+  ['ownerId', 'recorded'],
+  ['assigneeIds', 'listCount'],
+  ['steps', 'listCount'],
+  // F1 field app foundation: the app's version at sign-in.
+  ['appVersion', 'text'],
+  // J2 customer loans and lenders (a lender's name and state are `name` and `isActive`).
+  ['loanState', 'loanState'],
+  ['loanAmount', 'money'],
+  ['sanctionedAmount', 'money'],
+  ['lenderName', 'text'],
+  ['loanReference', 'text'],
+  ['dispatchGate', 'loanDispatchGate'],
+  ['rejectedReason', 'text'],
+  ['waiverReason', 'text'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

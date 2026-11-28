@@ -50,6 +50,7 @@ import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
+import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
@@ -58,6 +59,13 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+import { ensureReservationJourneys } from './reservations';
+// J1 projects
+import { ensureProjectJourneys } from './projects';
+// F1 field app foundation.
+import { ensureFieldPhones } from './field';
+// Q1 labels
+import { ensureLabelJourneys } from './labels';
 import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 import { ensureUatJourneys } from './uat';
@@ -67,6 +75,8 @@ import { totpCode } from '../support/totp';
 import {
   AUTH_DIR,
   CALLING_NUMBERS,
+  FIELD_PHONES,
+  fieldPhoneOwnerKey,
   E2E_PASSWORD,
   emailFor,
   INBOX_SUGGESTIONS,
@@ -908,6 +918,10 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
 
+// J2 customer loans
+progress('the loan journeys');
+const loans = await ensureLoanJourneys(ids.executive ?? '');
+
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
@@ -915,6 +929,35 @@ await ensureStockJourneys(ids.executive ?? '');
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
+
+// H2 reservations, after the stock journeys' hub and bins.
+progress('the reservation journeys');
+const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
+// J1 projects
+progress('the project journeys');
+await ensureProjectJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// F1: the phones of Team members › Phones, one owner per project in company 1.
+progress('the field app phones');
+const phoneOwners = {} as Record<ProjectName, string>;
+for (const project of PROJECTS) {
+  const owner = FIELD_PHONES.owners[project];
+  phoneOwners[project] = await ensureUser(
+    emailFor(fieldPhoneOwnerKey(project)),
+    owner.name,
+    'field_engineer',
+    [1],
+  );
+}
+await ensureFieldPhones(ids.snapshotCaller ?? '', phoneOwners);
+
+// Q1 labels: a serial per project, in the stock journeys' first bin.
+progress('the labels journeys');
+await ensureLabelJourneys(ids.executive ?? '');
 
 progress('the Lead Converter workspace');
 // One converter of company 2 per project, none of them a handover target, each with three leads
@@ -1137,7 +1180,9 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   uat,
+  reservations,
   recordings,
+  loans,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

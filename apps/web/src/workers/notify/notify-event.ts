@@ -58,6 +58,13 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         nurtured: p.nurtured === true,
         attachedBy: typeof p.attachedBy === 'string' ? p.attachedBy : null,
       };
+    case 'inventory.reservation.expiring':
+      return {
+        ...base,
+        event: 'inventory.reservation.expiring',
+        orderId: event.aggregateId,
+        ownerId: String(p.ownerId),
+      };
     case 'calls.missed.recorded':
       return {
         ...base,
@@ -65,6 +72,15 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         providerCallId: event.aggregateId,
         opportunityId: String(p.opportunityId),
         ownerId: typeof p.ownerId === 'string' ? p.ownerId : null,
+      };
+    case 'projects.project.order_cancelled':
+      return { ...base, event: 'projects.project.order_cancelled', projectId: event.aggregateId };
+    case 'crm.loan.rejected':
+      return {
+        ...base,
+        event: 'crm.loan.rejected',
+        loanId: event.aggregateId,
+        rejectedBy: String(p.rejectedBy),
       };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {

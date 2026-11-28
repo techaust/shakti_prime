@@ -104,10 +104,16 @@ import {
   BIN_KINDS,
   STOCK_REASONS,
   WAREHOUSE_KINDS,
+  // H2 reservations
+  RESERVATION_STATES,
+  // J2 customer loans
+  CUSTOMER_LOAN_STATES,
+  LOAN_DISPATCH_GATES,
+  // Q1 labels
+  LABEL_KINDS,
 } from '../../screens/contract-values';
 // J3 customer documents and requirements
 import {
-  DOCUMENT_FLOWS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEPS,
@@ -431,6 +437,7 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
   const duplicates = useTranslations('duplicates');
   const quotes = useTranslations('quotes');
   const orders = useTranslations('orders');
+  const loans = useTranslations('loans');
   const agents = useTranslations('agents');
   const knowledge = useTranslations('knowledge');
   const playbook = useTranslations('playbook');
@@ -616,6 +623,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
+      // J1 projects: a value its catalogue does not name reads in plain words.
+      case 'projectState':
+      case 'projectFlow':
+      case 'milestoneState':
+      case 'subsidyScheme': {
+        const key = `values.${group}.${value}` as Parameters<typeof t>[0];
+        return t.has(key) ? t(key) : wordsOf(value);
+      }
       case 'hubKind':
         return oneOf(WAREHOUSE_KINDS, value) ? t(`values.hubKind.${value}`) : wordsOf(value);
       case 'binKind':
@@ -629,14 +644,22 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(DOCUMENT_REQUIREMENT_KEYS, value)
           ? documents(`requirement.${value}`)
           : wordsOf(value);
-      case 'documentFlow':
-        return oneOf(DOCUMENT_FLOWS, value) ? documents(`flow.${value}`) : wordsOf(value);
       case 'documentStep':
         return oneOf(DOCUMENT_STEPS, value) ? documents(`step.${value}`) : wordsOf(value);
       case 'documentState':
         return value === 'filed' || value === 'unfiled'
           ? documents(`state.${value}`)
           : wordsOf(value);
+      case 'reservationState':
+        return oneOf(RESERVATION_STATES, value)
+          ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
+      case 'loanState':
+        return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
+      case 'loanDispatchGate':
+        return oneOf(LOAN_DISPATCH_GATES, value) ? loans(`dispatchGate.${value}`) : wordsOf(value);
+      case 'labelKind':
+        return oneOf(LABEL_KINDS, value) ? t(`values.labelKind.${value}`) : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

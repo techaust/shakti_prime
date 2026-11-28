@@ -26,6 +26,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [calls](#calls)
   - [sales](#sales)
   - [procurement](#procurement)
+  - [projects](#projects)
 - [Payloads](#payloads)
 
 ## Rules
@@ -51,7 +52,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-63 types, 21 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+81 types, 30 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -74,6 +75,11 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`crm.opportunity.won`](#crmopportunitywon) | An open lead was closed as won. | `crm.opportunity.win` | none |
 | [`crm.opportunity.lost`](#crmopportunitylost) | An open or nurtured lead was closed as lost with a reason code. | `calls.call.log`, `crm.opportunity.lose` | none |
 | [`crm.sizing.recorded`](#crmsizingrecorded) | A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not. | `crm.sizing.record` | none |
+| [`crm.loan.created`](#crmloancreated) | A customer's loan was applied for on an order, with what it holds back. | `crm.loan.create` | none |
+| [`crm.loan.sanctioned`](#crmloansanctioned) | The lender sanctioned a customer's loan for an amount. | `crm.loan.sanction` | none |
+| [`crm.loan.disbursed`](#crmloandisbursed) | The lender paid out a customer's sanctioned loan. | `crm.loan.disburse` | none |
+| [`crm.loan.rejected`](#crmloanrejected) | The lender turned down a customer's loan; the owner of the order's lead, or of the customer where the order has none, is told so another route can be offered. | `crm.loan.reject` | `POST /api/v1/workers/outbox/crm.loan.rejected` (QStash URL group `evt-crm.loan.rejected`) |
+| [`crm.loan.gates_released`](#crmloangates_released) | What a customer's loan held back is released: the order's dispatch may leave, as the loan reached the state it waited for or the order no longer waits on a turned-down loan. | `crm.loan.sanction`, `crm.loan.disburse`, `crm.loan.gates.waive` | none |
 
 ### Pricing
 
@@ -100,7 +106,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch` | none |
+| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch` | `POST /api/v1/workers/outbox/inventory.stock.moved` (QStash URL group `evt-inventory.stock.moved`) |
+| [`inventory.reservation.filled`](#inventoryreservationfilled) | Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity. | `inventory.reservation.fill` | none |
+| [`inventory.reservation.extended`](#inventoryreservationextended) | A person held an order's reservation longer, once, with a reason. | `inventory.reservation.extend` | none |
+| [`inventory.reservation.released`](#inventoryreservationreleased) | An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue. | `inventory.reservation.release`, `sales.order.cancel` | `POST /api/v1/workers/outbox/inventory.reservation.released` (QStash URL group `evt-inventory.reservation.released`) |
+| [`inventory.reservation.moved`](#inventoryreservationmoved) | A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations. | `inventory.reservation.move` | `POST /api/v1/workers/outbox/inventory.reservation.moved` (QStash URL group `evt-inventory.reservation.moved`) |
+| [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
+| [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
 
 ### Sign-in
 
@@ -144,6 +156,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
+| [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
 
@@ -185,10 +198,10 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`sales.quote.expired`](#salesquoteexpired) | The daily job marked a quote whose validity had passed as expired. | `sales.quote.expire` | none |
 | [`sales.quote.accepted`](#salesquoteaccepted) | A sent quote was accepted (by a signed copy staff uploaded, or on WhatsApp by its Accept button and, for a large quote, a code) and became the order `orderId`; `acceptedBy` is the person who recorded it or the platform. The notify worker tells the lead's owner. | `sales.quote.accept`, `sales.quote.accept_remote` | `POST /api/v1/workers/outbox/sales.quote.accepted` (QStash URL group `evt-sales.quote.accepted`) |
 | [`sales.order.created`](#salesordercreated) | A sales order was made as a draft: from an accepted quote (`quoteId`), or a dealer order without one. | `sales.quote.accept`, `sales.quote.accept_remote`, `sales.order.create` | none |
-| [`sales.order.confirmed`](#salesorderconfirmed) | A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone. | `sales.order.confirm` | `POST /api/v1/workers/outbox/sales.order.confirmed` (QStash URL group `evt-sales.order.confirmed`) |
+| [`sales.order.confirmed`](#salesorderconfirmed) | A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone and drafts the project of an order that needs installing. | `sales.order.confirm` | `POST /api/v1/workers/outbox/sales.order.confirmed` (QStash URL group `evt-sales.order.confirmed`) |
 | [`sales.order.credit_held`](#salesordercredit_held) | Confirming a dealer order was held by the credit check (over the limit, an invoice overdue, or no limit set); the Executive may release it. The notify worker tells the Executives who may release it and the person who made the order. | `sales.order.confirm` | `POST /api/v1/workers/outbox/sales.order.credit_held` (QStash URL group `evt-sales.order.credit_held`) |
 | [`sales.order.credit_released`](#salesordercredit_released) | The Executive released the credit hold of a draft order, with a reason, so its next confirmation passes the check once. | `sales.credit.release` | none |
-| [`sales.order.cancelled`](#salesordercancelled) | A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. | `sales.order.cancel` | none |
+| [`sales.order.cancelled`](#salesordercancelled) | A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told. | `sales.order.cancel` | `POST /api/v1/workers/outbox/sales.order.cancelled` (QStash URL group `evt-sales.order.cancelled`) |
 | [`sales.commission.accrued`](#salescommissionaccrued) | A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day. | `sales.order.confirm` | none |
 
 ### procurement
@@ -200,6 +213,17 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`procurement.vendor.archived`](#procurementvendorarchived) | A vendor left the active vendor list; its quotes stay on record. | `procurement.vendor.archive` | none |
 | [`procurement.quote.recorded`](#procurementquoterecorded) | A supplier's quote for an item was recorded, for one company or the group; the rate stays in the quote. | `procurement.quote.record` | none |
 | [`procurement.quote.withdrawn`](#procurementquotewithdrawn) | A supplier's quote was withdrawn before it ended. | `procurement.quote.withdraw` | none |
+
+### projects
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied. | `projects.project.draft`, `projects.project.create` | none |
+| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order. | `projects.milestone.complete` | none |
+| [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
+| [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
+| [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
+| [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
 
 ## Payloads
 
@@ -352,6 +376,56 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `count` | whole number from 1 |
 | `movements` | list of object with `movementId`, `itemId`, `fromBinId`, `toBinId`, `qty`, `reason`, at least 1 |
 
+### inventory.reservation.filled
+
+| Field | Type |
+|---|---|
+| `itemId` | id |
+| `count` | whole number from 1 |
+| `salesOrderIds` | list of ids, at least 1 |
+
+### inventory.reservation.extended
+
+| Field | Type |
+|---|---|
+| `reservationId` | id |
+| `salesOrderId` | id |
+
+### inventory.reservation.released
+
+| Field | Type |
+|---|---|
+| `reservationId` | id |
+| `salesOrderId` | id |
+| `itemId` | id |
+
+### inventory.reservation.moved
+
+| Field | Type |
+|---|---|
+| `reservationId` | id |
+| `salesOrderId` | id |
+| `itemId` | id |
+| `hubId` | id |
+| `reservationIds` | list of ids, at least 1 |
+
+### inventory.reservation.lapsed
+
+| Field | Type |
+|---|---|
+| `salesOrderId` | id |
+| `reservationIds` | list of ids, at least 1 |
+| `itemIds` | list of ids, at least 1 |
+
+### inventory.reservation.expiring
+
+| Field | Type |
+|---|---|
+| `salesOrderId` | id |
+| `ownerId` | id |
+| `expiresAt` | date and time (ISO 8601, UTC) |
+| `reservationIds` | list of ids, at least 1 |
+
 ### catalogue.kit.created
 
 | Field | Type |
@@ -455,7 +529,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
@@ -465,6 +539,15 @@ No fields apart from `v`.
 | `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof` |
 | `documentId` | id |
 | `version` | whole number from 1 |
+
+### print.labels.requested
+
+| Field | Type |
+|---|---|
+| `sheetId` | id |
+| `labelKind` | one of `serial`, `bin` |
+| `size` | one of `50x25`, `100x50` |
+| `ids` | list of ids, at least 1 |
 
 ### knowledge.file.index_requested
 
@@ -661,3 +744,85 @@ No fields apart from `v`.
 | `vendorId` | id |
 | `itemId` | id |
 | `forGroup` | true or false |
+
+### projects.project.drafted
+
+| Field | Type |
+|---|---|
+| `salesOrderId` | id |
+| `accountId` | id |
+
+### projects.project.milestone_completed
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `milestoneId` | id |
+
+### projects.project.held
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+
+### projects.project.completed
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+
+### projects.project.cancelled
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+
+### projects.project.order_cancelled
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `salesOrderId` | id |
+
+### crm.loan.created
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `salesOrderId` | id |
+| `state` | always `applied` |
+
+### crm.loan.sanctioned
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `salesOrderId` | id |
+| `state` | always `sanctioned` |
+
+### crm.loan.disbursed
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `salesOrderId` | id |
+| `state` | always `disbursed` |
+
+### crm.loan.rejected
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `salesOrderId` | id |
+| `opportunityId` | id or null |
+| `fromState` | one of `applied`, `sanctioned` |
+| `state` | always `rejected` |
+| `rejectedBy` | id |
+
+### crm.loan.gates_released
+
+| Field | Type |
+|---|---|
+| `salesOrderId` | id |
+| `state` | one of `sanctioned`, `disbursed`, `rejected` |
+| `dispatch` | true or false |

@@ -76,6 +76,11 @@ import {
   SizingKindSchema,
   StageKindSchema,
   SubsidySchemeSchema,
+  // J1 projects
+  MilestoneStateSchema,
+  ProjectFlowSchema,
+  ProjectSegmentSchema,
+  ProjectStateSchema,
   SupplyKindSchema,
   TaskKindSchema,
   TaskStateSchema,
@@ -106,6 +111,8 @@ import {
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
+  RESERVATION_RELEASE_KINDS,
+  RESERVATION_STATES,
   WAREHOUSE_KINDS,
   // J3 customer documents and requirements
   DOCUMENT_FILED_BY_KINDS,
@@ -114,6 +121,12 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   IDENTITY_DOCUMENT_KINDS,
   SENSITIVE_DOCUMENT_KINDS,
+  // F1 field app foundation
+  MOBILE_DEVICE_REVOKE_REASONS,
+  // J2 customer loans
+  ACTIVE_LOAN_STATES,
+  CUSTOMER_LOAN_STATES,
+  LOAN_DISPATCH_GATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -317,6 +330,37 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // H2: a reservation's state and how a released one ended; a released one, and only one, says
+  // how, and only a person's release or a cancellation says why.
+  reservations_state_check: RESERVATION_STATES,
+  reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
+  reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
+  // one on hold or cancelled says why; a step done says when, one skipped why.
+  project_flow_templates_segment_check: ProjectSegmentSchema.options,
+  projects_segment_check: ProjectSegmentSchema.options,
+  projects_scheme_check: SubsidySchemeSchema.options,
+  projects_flow_check: ProjectFlowSchema.options,
+  projects_flow_scheme_check: ['surya_ghar', 'pm_surya_ghar'],
+  projects_state_check: ProjectStateSchema.options,
+  projects_hold_reason_check: ['on_hold'],
+  projects_cancel_reason_check: ['cancelled'],
+  project_milestones_state_check: MilestoneStateSchema.options,
+  project_milestones_done_check: ['done'],
+  project_milestones_skip_check: ['skipped'],
+  // F1: the field app's phones run Android only (`MobileDevice.platform`), and are signed out by
+  // the app, from the web or for a refresh token presented twice.
+  mobile_devices_platform_check: ['android'],
+  mobile_devices_revoked_reason_check: MOBILE_DEVICE_REVOKE_REASONS,
+  // J2: a loan's states; which states carry a sanction, a disbursal, a rejection; what the dispatch
+  // waits for (the key it is read by, then its values).
+  customer_loans_state_check: CUSTOMER_LOAN_STATES,
+  customer_loans_sanction_check: ACTIVE_LOAN_STATES,
+  customer_loans_disbursed_check: ['disbursed'],
+  customer_loans_rejected_check: ['rejected'],
+  customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
+  // Only a rejected loan's gates are waived.
+  customer_loans_waiver_check: ['rejected'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

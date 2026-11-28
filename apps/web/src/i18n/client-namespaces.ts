@@ -33,6 +33,8 @@ export const CLIENT_SCOPES = {
     'integrations',
     'knowledge',
     'leads',
+    // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
+    'loans',
     'messaging',
     'orders',
     'pipelineSettings',
@@ -62,7 +64,7 @@ export const CLIENT_SCOPES = {
   // U1 vendors and supplier quotes.
   '/procurement': ['common', 'files', 'procurement'],
   // H1 stock ledger
-  '/inventory': ['catalogue', 'common', 'inventory'],
+  '/inventory': ['catalogue', 'common', 'holds', 'inventory'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -70,6 +72,7 @@ export const CLIENT_SCOPES = {
     'common',
     'converting',
     'customers',
+    'holds',
     'leads',
     'messaging',
     'qualification',
@@ -84,6 +87,7 @@ export const CLIENT_SCOPES = {
     'duplicates',
     'files',
     'leads',
+    'loans',
     'messaging',
     'orders',
     'pinLookup',
@@ -100,9 +104,11 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'orders', 'quotes'],
+  '/orders': ['common', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
-  '/quotes': ['common', 'files', 'orders', 'quotes'],
+  // J1 projects
+  '/projects': ['common', 'projects'],
+  '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',
     'common',
@@ -111,8 +117,11 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'leadSources',
+    'loans',
     'pipelineSettings',
     'profile',
+    'projectSteps',
+    'projects',
     'taxSettings',
     'whatsappTemplates',
   ],

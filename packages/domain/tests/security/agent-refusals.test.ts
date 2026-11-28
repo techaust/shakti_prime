@@ -87,6 +87,19 @@ const U1_QUOTE_INPUTS: Record<string, unknown> = {
   'procurement.quote.withdraw': { quoteId: newId() },
 };
 
+/** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
+const J2_LENDER_INPUTS: Record<string, unknown> = {
+  'crm.lender.create': { entityId: 1, name: 'Refused lender' },
+  'crm.lender.update': { entityId: 1, lenderId: newId(), isActive: false },
+};
+const J2_LOAN_INPUTS: Record<string, unknown> = {
+  'crm.loan.create': { entityId: 1, orderId: newId(), lenderId: newId(), amount: '1000.00' },
+  'crm.loan.sanction': { entityId: 1, loanId: newId(), sanctionedAmount: '1000.00' },
+  'crm.loan.disburse': { entityId: 1, loanId: newId() },
+  'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
+  'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
+};
+
 const INPUTS: Record<string, unknown> = {
   // A customer's price tier decides every price they are quoted (PRICE-1).
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
@@ -110,6 +123,8 @@ const INPUTS: Record<string, unknown> = {
     expectedVersion: '0'.repeat(64),
   },
   'admin.session.revoke': { sessionId: newId() },
+  // F1: the feature flags.
+  'admin.flag.set': { key: 'field.refusal_sweep', entityId: null, enabled: true },
   'admin.user.lock.clear': { userId: newId() },
   'admin.user.invite': {
     email: 'agent-refusal@shakti.test',
@@ -340,6 +355,8 @@ const INPUTS: Record<string, unknown> = {
   },
   // U1: supplier quotes need procurement.rate.read, which no agent holds.
   ...U1_QUOTE_INPUTS,
+  // J2: a company's lenders are kept by the Executive (admin.entities.write).
+  ...J2_LENDER_INPUTS,
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
@@ -384,6 +401,30 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     note: 'Refused gain',
   },
   'inventory.stock.reverse': { entityId: 1, movementId: newId() },
+  // H2: a reservation is extended, released or moved by a person.
+  'inventory.reservation.extend': {
+    entityId: 1,
+    reservationId: newId(),
+    authority: 'stock',
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.release': {
+    entityId: 1,
+    reservationId: newId(),
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
+  // F1: a feature flag and a person's phone are switched and signed out by people only.
+  'admin.flag.set': INPUTS['admin.flag.set'],
+  'field.device.revoke': { id: newId() },
+  // Q1 labels: printing a sheet of labels is a person's work at the hub.
+  'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
+  'inventory.label.reprint': {
+    entityId: 1,
+    labelKind: 'serial',
+    ids: [newId()],
+    note: 'Refused reprint',
+  },
   // The Agent Inbox and agent settings: a person decides, never an agent (SECURITY §3.3).
   ...Object.fromEntries(
     [
@@ -570,6 +611,23 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     position: 1,
     active: true,
   },
+  // J1: projects are made, moved and staffed by people only in Phase 4; the Project Orchestrator's
+  // declared grants wait for Phase 6, and no agent drafts a project.
+  'projects.project.create': { entityId: 1, orderId: newId() },
+  'projects.milestone.complete': { entityId: 1, projectId: newId(), milestoneKey: 'survey' },
+  'projects.project.hold': { entityId: 1, projectId: newId(), reason: 'rain' },
+  'projects.project.resume': { entityId: 1, projectId: newId() },
+  'projects.project.complete': { entityId: 1, projectId: newId() },
+  'projects.project.cancel': { entityId: 1, projectId: newId(), reason: 'withdrawn' },
+  'projects.project.assign': { entityId: 1, projectId: newId(), ownerId: null, assigneeIds: [] },
+  'projects.template.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    steps: [{ key: 'survey', title: 'Survey', requires: [] }],
+  },
+  // J2: lenders and customer loans are kept by people only.
+  ...J2_LENDER_INPUTS,
+  ...J2_LOAN_INPUTS,
 };
 
 describe('commands for people only', () => {
@@ -760,6 +818,8 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
   // An import makes customers the way the lead form does.
   'imports.job.commit': { entityId: 1, jobId: newId() },
   'imports.job.commit_batch': { entityId: 1, jobId: newId() },
+  // J2: a customer's loan is recorded and moved on by a person (crm.account.write).
+  ...J2_LOAN_INPUTS,
 };
 
 describe('agent principals never write the customer master (SECURITY §3.3)', () => {
@@ -1080,6 +1140,13 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       removed: 0,
       failed: 0,
     },
+    // H2: the backorder fill and the daily reservation scan, the platform's alone.
+    'inventory.reservation.fill': { entityId: 1, itemId: newId() },
+    'inventory.reservation.scan': { entityId: 1 },
+    // J1: a project drafted from a confirmed order, the platform's alone.
+    'projects.project.draft': { entityId: 1, orderId: newId() },
+    // J1: the project of a cancelled order, closed or kept by the platform alone.
+    'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {

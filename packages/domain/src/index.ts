@@ -20,6 +20,8 @@ export { deliveryDeduplicationId, memoryEventPublisher } from './ports/event-pub
 export { canonicalJson, inputHash } from './idempotency/hash';
 export { databaseIdempotencyStore, memoryIdempotencyStore } from './idempotency/store';
 export type { IdempotencyClaim, IdempotencyStore } from './idempotency/store';
+// F1: the Redis front of idempotency_keys for the field app's mutations.
+export { IDEMPOTENCY_FRONT_SECONDS } from './idempotency/front';
 export type { EventPublisher, PublishResult } from './ports/event-publisher';
 export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
@@ -213,6 +215,10 @@ export {
   updateHub,
 } from './commands/inventory/hubs';
 export { adjustStock, reverseStock, transferStock } from './commands/inventory/stock';
+// Q1 labels
+export { printLabels, reprintLabels } from './commands/inventory/labels';
+export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
+export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
 export { listHubs } from './queries/inventory/hubs';
 export {
   getSerial,
@@ -221,6 +227,27 @@ export {
   readStockValuation,
 } from './queries/inventory/stock';
 export { existingSerialsOf } from './stock/serials';
+// H2 reservations and availability
+export {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from './commands/inventory/reservations';
+export {
+  fillBackorders,
+  scanReservations,
+  RESERVATION_BATCH,
+} from './commands/inventory/reservations-jobs';
+export {
+  previewLineAvailability,
+  readLineAvailability,
+  readsStockCounts,
+} from './queries/inventory/availability';
+export {
+  listItemBackorders,
+  listReservations,
+  RESERVATION_LIST_LIMIT,
+} from './queries/inventory/reservations';
 export { archiveKit, createKit, updateKit } from './commands/catalogue/kits';
 export { setPumpCurve } from './commands/catalogue/pump-curve';
 // U1 vendors and supplier quotes.
@@ -243,6 +270,20 @@ export {
   missingDocuments,
   readDocument,
 } from './queries/documents/documents';
+// J2 customer loans.
+export { createCustomerLoan } from './commands/crm/loans-create';
+export { sanctionCustomerLoan } from './commands/crm/loans-sanction';
+export { disburseCustomerLoan } from './commands/crm/loans-disburse';
+export { rejectCustomerLoan } from './commands/crm/loans-reject';
+export { waiveLoanGates } from './commands/crm/loans-waive';
+export { createLender, updateLender } from './commands/crm/loans-lenders';
+export {
+  getOrderLoans,
+  listAccountLoans,
+  listLenders,
+  orderLoanGate,
+  readCustomerLoan,
+} from './queries/crm/loans';
 export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-pattern';
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
@@ -254,6 +295,16 @@ export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
 export { clearSignInLock } from './commands/admin/clear-sign-in-lock';
+// F1 field app foundation.
+export { setFeatureFlag } from './commands/admin/set-feature-flag';
+export { revokeMobileDevice } from './commands/field/revoke-device';
+export { listMobileDevices } from './queries/field/devices';
+export {
+  readFeatureFlags,
+  resolveFeatureFlags,
+  type FeatureFlagRow,
+} from './queries/field/feature-flags';
+export { fieldAppProfile } from './queries/field/me';
 export { replayDeadLetter } from './commands/integrations/replay-dead-letter';
 export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';
@@ -566,7 +617,10 @@ export { salesOrderMachine } from './state-machines/machines/sales-order';
 export type { SalesOrderParams, SalesOrderRecord } from './state-machines/machines/sales-order';
 export { dispatchMachine, needsEwayBill } from './state-machines/machines/dispatch';
 export type { DispatchParams, DispatchRecord } from './state-machines/machines/dispatch';
-export { projectStandardMachine } from './state-machines/machines/project-standard';
+export {
+  projectStandardMachine,
+  STANDARD_MILESTONES,
+} from './state-machines/machines/project-standard';
 export { projectSuryaGharMachine } from './state-machines/machines/project-surya-ghar';
 export { subsidyGateMachine } from './state-machines/machines/subsidy-gate';
 export { customerLoanMachine } from './state-machines/machines/customer-loan';
@@ -942,3 +996,25 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
+export { createProject, draftProject } from './commands/projects/create-project';
+export {
+  cancelProject,
+  completeMilestone,
+  completeProject,
+  holdProject,
+  resumeProject,
+} from './commands/projects/move-project';
+export { assignProject } from './commands/projects/assign-project';
+export { cancelForOrder } from './commands/projects/cancel-for-order';
+export { publishProjectTemplate } from './commands/projects/publish-template';
+export {
+  accountProjects,
+  getProject,
+  listProjectFilters,
+  listProjectPeople,
+  listProjects,
+  listProjectTemplates,
+  orderProject,
+  projectListQuery,
+} from './queries/projects/list-projects';

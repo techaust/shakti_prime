@@ -14,6 +14,7 @@ import { INBOUND_MATCH_LIMIT } from '../commands/calls/inbound';
 import { PROVIDER_CALL_ENDS } from '../commands/calls/provider-calls';
 import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
+import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -294,7 +295,7 @@ const eventCatalogue = {
       'inventory.stock.reverse',
       'imports.job.commit_batch',
     ],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         count: z.number().int().min(1),
@@ -313,6 +314,77 @@ const eventCatalogue = {
           )
           .min(1)
           .max(200),
+      })
+      .strict(),
+  },
+  // H2 reservations and availability
+  'inventory.reservation.filled': {
+    meaning:
+      'Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity.',
+    emittedBy: ['inventory.reservation.fill'],
+    subscribed: false,
+    payload: z
+      .object({
+        itemId: IdSchema,
+        count: z.number().int().min(1),
+        salesOrderIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.extended': {
+    meaning: "A person held an order's reservation longer, once, with a reason.",
+    emittedBy: ['inventory.reservation.extend'],
+    subscribed: false,
+    payload: z.object({ reservationId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  'inventory.reservation.released': {
+    meaning:
+      "An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue.",
+    emittedBy: ['inventory.reservation.release', 'sales.order.cancel'],
+    subscribed: true,
+    payload: z
+      .object({ reservationId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema })
+      .strict(),
+  },
+  'inventory.reservation.moved': {
+    meaning:
+      "A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations.",
+    emittedBy: ['inventory.reservation.move'],
+    subscribed: true,
+    payload: z
+      .object({
+        reservationId: IdSchema,
+        salesOrderId: IdSchema,
+        itemId: IdSchema,
+        hubId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.lapsed': {
+    meaning:
+      "The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+        itemIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.expiring': {
+    meaning:
+      "An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        ownerId: IdSchema,
+        expiresAt: z.iso.datetime(),
+        reservationIds: z.array(IdSchema).min(1).max(200),
       })
       .strict(),
   },
@@ -471,6 +543,26 @@ const eventCatalogue = {
         documentType: PdfDocumentTypeSchema,
         documentId: IdSchema,
         version: z.number().int().min(1),
+      })
+      .strict(),
+  },
+  // Q1 labels
+  /**
+   * A sheet of QR labels to print (docs/03-roadmap-appendix/phase3.md §7.4): delivered as a
+   * `PdfRenderJob` of `kind: 'labels'` to `/api/v1/workers/pdf/render`, which stores the PDF under
+   * the sheet's id. The labels' own words are read by the worker, never carried here.
+   */
+  'print.labels.requested': {
+    meaning:
+      'A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF.',
+    emittedBy: ['inventory.label.print', 'inventory.label.reprint'],
+    subscribed: true,
+    payload: z
+      .object({
+        sheetId: IdSchema,
+        labelKind: PrintableLabelKindSchema,
+        size: LabelSizeSchema,
+        ids: z.array(IdSchema).min(1).max(LABEL_SHEET_MAX),
       })
       .strict(),
   },
@@ -713,7 +805,7 @@ const eventCatalogue = {
   },
   'sales.order.confirmed': {
     meaning:
-      'A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone.',
+      'A sales order was confirmed after the dealer credit check; `released` says an Executive released a hold on it. The platform sends the customer the `order_confirmed` milestone and drafts the project of an order that needs installing.',
     emittedBy: ['sales.order.confirm'],
     subscribed: true,
     payload: z
@@ -747,9 +839,9 @@ const eventCatalogue = {
   },
   'sales.order.cancelled': {
     meaning:
-      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it.",
+      "A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told.",
     emittedBy: ['sales.order.cancel'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         accountId: IdSchema,
@@ -808,6 +900,109 @@ const eventCatalogue = {
     emittedBy: ['procurement.quote.withdraw'],
     subscribed: false,
     payload: z.object({ vendorId: IdSchema, itemId: IdSchema, forGroup: z.boolean() }).strict(),
+  },
+  // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
+  'projects.project.drafted': {
+    meaning:
+      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied.',
+    emittedBy: ['projects.project.draft', 'projects.project.create'],
+    subscribed: false,
+    payload: z.object({ salesOrderId: IdSchema, accountId: IdSchema }).strict(),
+  },
+  'projects.project.milestone_completed': {
+    meaning: "A step of a project's checklist was done, in order.",
+    emittedBy: ['projects.milestone.complete'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.project.held': {
+    meaning: 'A project was put on hold; the reason stays on the project.',
+    emittedBy: ['projects.project.hold'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.completed': {
+    meaning: 'A project was completed with every step of its checklist done.',
+    emittedBy: ['projects.project.complete'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.cancelled': {
+    meaning:
+      'A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
+    emittedBy: ['projects.project.cancel', 'projects.project.cancel_for_order'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.project.order_cancelled': {
+    meaning:
+      'The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none.',
+    emittedBy: ['projects.project.cancel_for_order'],
+    subscribed: true,
+    payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
+  // amount, a lender or a reason.
+  'crm.loan.created': {
+    meaning: "A customer's loan was applied for on an order, with what it holds back.",
+    emittedBy: ['crm.loan.create'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('applied') })
+      .strict(),
+  },
+  'crm.loan.sanctioned': {
+    meaning: "The lender sanctioned a customer's loan for an amount.",
+    emittedBy: ['crm.loan.sanction'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('sanctioned') })
+      .strict(),
+  },
+  'crm.loan.disbursed': {
+    meaning: "The lender paid out a customer's sanctioned loan.",
+    emittedBy: ['crm.loan.disburse'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('disbursed') })
+      .strict(),
+  },
+  'crm.loan.rejected': {
+    meaning:
+      "The lender turned down a customer's loan; the owner of the order's lead, or of the customer where the order has none, is told so another route can be offered.",
+    emittedBy: ['crm.loan.reject'],
+    // The notify worker tells the owner (the machine's `notify_owner`).
+    subscribed: true,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        salesOrderId: IdSchema,
+        opportunityId: IdSchema.nullable(),
+        fromState: z.enum(['applied', 'sanctioned']),
+        state: z.literal('rejected'),
+        rejectedBy: IdSchema,
+      })
+      .strict(),
+  },
+  /**
+   * What a customer's loan held back is released: the order's dispatch (J8), when the loan reached
+   * the state the dispatch waits for, or when a person recorded that the order no longer waits on
+   * a turned-down loan (`crm.loan.gates.waive`). Raised only when the dispatch was released; a
+   * Phase 5 milestone compares its own loan gate with `state`.
+   */
+  'crm.loan.gates_released': {
+    meaning:
+      "What a customer's loan held back is released: the order's dispatch may leave, as the loan reached the state it waited for or the order no longer waits on a turned-down loan.",
+    emittedBy: ['crm.loan.sanction', 'crm.loan.disburse', 'crm.loan.gates.waive'],
+    subscribed: false,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        state: z.enum(['sanctioned', 'disbursed', 'rejected']),
+        // True: the event is raised only when the dispatch was released.
+        dispatch: z.boolean(),
+      })
+      .strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

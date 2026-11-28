@@ -1,6 +1,7 @@
 import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   PIPELINE_SEED,
@@ -10,7 +11,13 @@ import {
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { removeAskData, seedAskData, type AskData } from '../fixtures/ask-data';
+import { serialOf, stockFixture } from '../stock/stock-fixture';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { executeQuery } from '../../src/command/execute';
+import { runCommand } from '../../src/command/run-command';
+import { adjustStock } from '../../src/commands/inventory/stock';
+import { labelPayload } from '../../src/labels/payload';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
@@ -47,6 +54,10 @@ import {
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { listUsers, listUserSessions } from '../../src/queries/admin/list-users';
+// F1 field app foundation.
+import { listMobileDevices } from '../../src/queries/field/devices';
+import { readFeatureFlags } from '../../src/queries/field/feature-flags';
+import { fieldAppProfile } from '../../src/queries/field/me';
 import { getRoleGrants, listRoles } from '../../src/queries/admin/roles';
 import { searchPeople } from '../../src/queries/admin/search-people';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
@@ -113,6 +124,13 @@ import {
   listImportTemplates,
 } from '../../src/queries/imports/import-queries';
 import { readEntityBankDetails, readSealedBankDetails } from '../../src/queries/org/bank-details';
+import {
+  getOrderLoans,
+  listAccountLoans,
+  listLenders,
+  orderLoanGate,
+  readCustomerLoan,
+} from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
 import { listEntityChannels } from '../../src/queries/org/list-channels';
@@ -138,12 +156,17 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// Q1 labels
+import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
   getSerial,
   getStockCard,
   listStockBalances,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
+// H2 reservations and availability
+import { readLineAvailability } from '../../src/queries/inventory/availability';
+import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import {
   accountSalesOrders,
   getSalesOrder,
@@ -178,6 +201,16 @@ import {
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 import { readScreenPop } from '../../src/queries/calls/screen-pop';
+// J1 projects
+import {
+  accountProjects,
+  getProject,
+  listProjectFilters,
+  listProjectPeople,
+  listProjects,
+  listProjectTemplates,
+  orderProject,
+} from '../../src/queries/projects/list-projects';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -191,8 +224,32 @@ const RINGING = {
 /** Ask's seeded records (an item with its cost side, a vault file, two rules), for its reads. */
 let askData: AskData;
 
+/** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
+const labelled = { serialId: '', binId: '' };
+
 beforeAll(async () => {
-  askData = await seedAskData((await createTestPrincipal('executive')).id);
+  const exec = await createTestPrincipal('executive');
+  askData = await seedAskData(exec.id);
+  const f = await stockFixture(exec.id);
+  const serialNo = `RP-${f.tag}`;
+  await asPrincipal({ ...exec, entityIds: [1] }, (context) =>
+    runCommand(
+      adjustStock,
+      { context, audit, outbox },
+      {
+        entityId: 1,
+        itemId: f.pump,
+        binId: f.binA,
+        adjustment: 'gain',
+        serialNos: [serialNo],
+        note: 'Reader parity stock',
+      },
+    ),
+  );
+  const serial = await serialOf(f.pump, serialNo);
+  if (serial === undefined) throw new Error('the serial was not made');
+  labelled.serialId = serial.id;
+  labelled.binId = f.binA;
 });
 
 afterAll(async () => {
@@ -221,6 +278,9 @@ const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
+  // F1: a person's phones and the feature flags.
+  listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
+  readFeatureFlags: (ctx) => readFeatureFlags(ctx),
   searchPeople: (ctx) => searchPeople(ctx, { q: 'kum' }),
   listRoles: (ctx) => listRoles(ctx),
   getRoleGrants: (ctx) => getRoleGrants(ctx, { roleKey: 'tele_caller_cc' }),
@@ -386,6 +446,24 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // H2 reservations and availability
+  readLineAvailability: (ctx) =>
+    readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),
+  listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
+  listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
+  // J1 projects
+  listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
+  listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),
+  getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
+  listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
+  listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // J2 customer loans
+  readCustomerLoan: (ctx) => readCustomerLoan(ctx, 1, newId()),
+  getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),
+  listAccountLoans: (ctx) => listAccountLoans(ctx, { entityId: 1, accountId: newId() }),
+  listLenders: (ctx) => listLenders(ctx, { entityId: 1 }),
+  // Q1 labels: the render worker's read of a sheet.
+  loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
 };
 
 /**
@@ -402,8 +480,14 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       flow: 'standard',
       stepKey: 'survey',
     }),
+  // Q1 labels: a scanned bin label and the render worker's read of a bin sheet, on a real bin.
+  resolveScannedBin: (ctx) =>
+    resolveScannedCode(ctx, { code: labelPayload('bin', labelled.binId) }),
+  loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // F1: what GET /me reads for the field app.
+  fieldAppProfile: (ctx) => fieldAppProfile(ctx),
   // Ask's cited records' words and an item's cost side (B1), on real records.
   askSourceLabels: (ctx) =>
     askSourceLabels(ctx, [
@@ -414,6 +498,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { kind: 'pipeline_stage', id: STAGE },
     ]),
   itemCostsFor: (ctx) => itemCostsFor(ctx, [askData.itemId]),
+  // J2: an order's loan gates, as app.order_loan_gate() answers them.
+  orderLoanGate: (ctx) => orderLoanGate(ctx, newId()),
   latestSizing: (ctx) => latestSizing(ctx, { entityId: 1, opportunityId: newId() }),
   dialNumber: (ctx) =>
     dialNumber(ctx, { entityId: 1, opportunityId: newId() }, new Date('2026-10-05T06:00:00Z')),
@@ -431,6 +517,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeCredit: (ctx) => homeCredit(ctx),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
+  // J1: Account 360's projects and the order page's link.
+  accountProjects: (ctx) => accountProjects(ctx, { entityId: 1, accountId: newId() }),
+  orderProject: (ctx) => orderProject(ctx, { entityId: 1, orderId: newId() }),
   // The answer names the dealer asked for, so both pools are asked for the same one.
   dealerCreditHistory: (ctx) => dealerCreditHistory(ctx, { entityId: 1, accountId: NO_DEALER }),
   previewSalesOrder: (ctx) =>
@@ -445,6 +534,10 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), lines: [{ itemId: newId(), qty: '1' }] },
       QUOTES_AT,
     ),
+  // Q1 labels: what a scanned label names, under the caller's own policies, for a real serial
+  // (company 1's, so the callers of other companies are answered `unknown`) and a real bin.
+  resolveScannedCode: (ctx) =>
+    resolveScannedCode(ctx, { code: labelPayload('serial', labelled.serialId) }),
 };
 
 /** The answer, or the refusal's code, so a query that refuses one pool must refuse the other. */

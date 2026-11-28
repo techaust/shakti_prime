@@ -104,6 +104,9 @@ export const salesOrders = pgTable(
     unique('sales_orders_entity_so_no_unique').on(t.entityId, t.soNo),
     // The key the lines and the accruals point at, so they stay in the order's company.
     unique('sales_orders_id_entity_unique').on(t.id, t.entityId),
+    // J2: the key a customer loan names its order by, so the loan keeps the order's company and
+    // customer and follows the order through a customer merge.
+    unique('sales_orders_id_entity_account_unique').on(t.id, t.entityId, t.accountId),
     // An order of a lead belongs to its lead's company and customer and follows the lead when a
     // customer merge moves it, as its quote does (`app.merge_customers()`).
     foreignKey({
@@ -237,6 +240,11 @@ export const salesOrderLines = pgTable(
     sgst: money('sgst').notNull(),
     igst: money('igst').notNull(),
     lineTotal: money('line_total').notNull(),
+    /**
+     * What confirmation could not reserve and still waits for stock (H2), in the line's unit: for
+     * a kit line, the kits not yet wholly reserved. Kept by the reservation definers only.
+     */
+    qtyBackordered: numeric('qty_backordered', { precision: 12, scale: 3 }).notNull().default('0'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -255,6 +263,10 @@ export const salesOrderLines = pgTable(
     check('sales_order_lines_target_check', sql`(${t.itemId} is null) <> (${t.kitId} is null)`),
     check('sales_order_lines_position_check', sql`${t.position} >= 1`),
     check('sales_order_lines_qty_check', sql`${t.qty} > 0`),
+    check(
+      'sales_order_lines_backordered_check',
+      sql`${t.qtyBackordered} >= 0 and ${t.qtyBackordered} <= ${t.qty}`,
+    ),
     check(
       'sales_order_lines_unit_check',
       sql`${t.unit} in ('nos', 'set', 'metre', 'kg', 'litre', 'kw', 'hour')`,
