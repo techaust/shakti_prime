@@ -77,3 +77,20 @@ export function fileUploadOrigins(env: Readonly<Record<string, string | undefine
   if (!/^[a-z]{2}-[a-z]+-\d$/.test(region)) return [];
   return [`https://${bucket}.s3.${region}.amazonaws.com`];
 }
+
+/**
+ * J5: the origin the scheduling board's map fetches its raster tiles from, from
+ * `SCHEDULE_MAP_TILE_URL` (docs/03-roadmap-appendix/phase4.md §7.2): an https address only, none
+ * when unset. The map's tiles are fetched, so the origin joins `connect-src` alone; its worker is
+ * served from this site, so `worker-src` stays `'self'`.
+ */
+export function mapTileOrigins(env: Readonly<Record<string, string | undefined>>): string[] {
+  const url = (env.SCHEDULE_MAP_TILE_URL ?? '').trim();
+  if (url === '') return [];
+  try {
+    const parsed = new URL(url.replaceAll(/\{[a-z]\}/g, '0'));
+    return parsed.protocol === 'https:' ? [parsed.origin] : [];
+  } catch {
+    return [];
+  }
+}

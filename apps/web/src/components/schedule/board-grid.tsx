@@ -19,6 +19,7 @@ import { cn, EmptyState } from '@shakti/ui';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, type ReactNode } from 'react';
+import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istTime, moveToCell, slotColumn, slotInRow, type SlotMove } from '../../screens/schedule';
 
@@ -83,13 +84,14 @@ export function BoardGrid({
         screenReaderInstructions: { draggable: t('dragInstructions') },
       }}
     >
+      <PhoneAgenda board={board} onOpen={onOpen} />
       <div
-        className="border-border overflow-x-auto rounded-md border"
+        className="border-border overflow-x-auto rounded-md border max-md:hidden"
         role="region"
         aria-label={t('label')}
         tabIndex={0}
       >
-        <table className="w-full min-w-[56rem] border-collapse text-sm">
+        <table className="w-full table-fixed border-collapse text-sm">
           <caption className="sr-only">{t('caption')}</caption>
           <thead>
             <tr className="bg-surface-2">
@@ -224,6 +226,77 @@ function Chip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDt
       {slot.village === null ? null : <span className="text-text-muted">{slot.village}</span>}
       <span className="text-text-muted">{states(slot.state)}</span>
       {clashes ? <span className="sr-only">{t('clashes')}</span> : null}
+    </button>
+  );
+}
+
+/**
+ * The board on a phone (docs/08-design-system.md §5): each row's visits as a list in time order,
+ * each opening its details, whose Move form moves it; a phone has no grid to drag across.
+ */
+function PhoneAgenda({
+  board,
+  onOpen,
+}: {
+  board: ScheduleBoardDto;
+  onOpen: (slot: BoardSlotDto) => void;
+}) {
+  const t = useTranslations('schedule.board');
+  return (
+    <ul className="flex flex-col gap-3 md:hidden" aria-label={t('label')}>
+      {board.rows.map((row) => {
+        const visits = board.slots.filter((s) => slotInRow(s, row));
+        return (
+          <li key={row.id} className="border-border rounded-md border p-2">
+            <p className="font-medium">{row.name}</p>
+            {visits.length === 0 ? (
+              <p className="text-text-muted text-sm">{t('noVisits')}</p>
+            ) : (
+              <div className="mt-1 flex flex-col gap-1">
+                {visits.map((slot) => (
+                  <AgendaItem key={slot.id} slot={slot} onOpen={onOpen} />
+                ))}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function AgendaItem({
+  slot,
+  onOpen,
+}: {
+  slot: BoardSlotDto;
+  onOpen: (slot: BoardSlotDto) => void;
+}) {
+  const t = useTranslations('schedule.board');
+  const states = useTranslations('schedule.states');
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen(slot);
+      }}
+      className={cn(
+        'bg-surface border-border focus-visible:ring-accent flex w-full flex-col rounded-md border px-2 py-1 text-left text-sm focus-visible:ring-2 focus-visible:outline-none',
+        slot.conflicts.length > 0 && 'border-warning',
+      )}
+    >
+      <span className="font-medium tabular-nums">
+        {t('agendaWhen', {
+          day: formatDate(slot.startsAt),
+          from: istTime(slot.startsAt),
+          to: istTime(slot.endsAt),
+        })}
+      </span>
+      <span className="tabular-nums">{slot.projectNo}</span>
+      <span className="text-text-muted">
+        {t('agendaPlace', { village: slot.village ?? t('noVillage'), state: states(slot.state) })}
+      </span>
+      {slot.conflicts.length > 0 ? <span className="text-warning">{t('clashes')}</span> : null}
     </button>
   );
 }

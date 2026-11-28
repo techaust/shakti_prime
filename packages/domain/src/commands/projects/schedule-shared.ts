@@ -217,7 +217,7 @@ export async function busyFacts(
       away.push({
         id: r.item_id,
         personId: r.person_id,
-        entityId: Number(r.entity_id),
+        entityId: r.entity_id,
         startsAt,
         endsAt,
         kind: r.away_kind ?? 'other',

@@ -53,9 +53,8 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(
-    navRequires('projects-schedule'),
-  );
+  const screen = await screenAccess(navRequires('projects-schedule'));
+  const { principal, access, activeEntityId } = screen;
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();

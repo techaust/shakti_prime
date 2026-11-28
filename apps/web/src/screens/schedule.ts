@@ -96,11 +96,10 @@ export function istHour(at: Date | string): number {
 /** The board's columns: its days for a week, its hours for a day. */
 export function boardColumns(day: string, range: 'day' | 'week'): string[] {
   if (range === 'week') return boardDays(day, 'week');
-  const hours: string[] = [];
-  for (let h = DAY_VIEW_HOURS.first; h <= DAY_VIEW_HOURS.last; h += 1) {
-    hours.push(`${day}T${String(h).padStart(2, '0')}`);
-  }
-  return hours;
+  return Array.from(
+    { length: DAY_VIEW_HOURS.last - DAY_VIEW_HOURS.first + 1 },
+    (_, i) => `${day}T${pad(DAY_VIEW_HOURS.first + i)}`,
+  );
 }
 
 /**

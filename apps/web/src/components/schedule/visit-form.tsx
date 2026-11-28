@@ -32,6 +32,7 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istInstant, istTime, lengthMinutes, VISIT_LENGTHS } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { ConflictList } from './conflict-list';
 
@@ -158,9 +159,18 @@ export function VisitForm({
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (command.pending || check.pending) return;
-    if (plan.who === '') return setInvalid('who');
-    if (plan.day === '') return setInvalid('day');
-    if (!/^\d{2}:\d{2}$/.test(plan.start)) return setInvalid('start');
+    if (plan.who === '') {
+      setInvalid('who');
+      return;
+    }
+    if (plan.day === '') {
+      setInvalid('day');
+      return;
+    }
+    if (!/^\d{2}:\d{2}$/.test(plan.start)) {
+      setInvalid('start');
+      return;
+    }
     setInvalid(undefined);
     const start = istInstant(plan.day, plan.start);
     const visit = {
@@ -169,7 +179,7 @@ export function VisitForm({
       startsAt: start.toISOString(),
       endsAt: new Date(start.getTime() + plan.length * 60_000).toISOString(),
     };
-    const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
+    const reason = formText(new FormData(e.currentTarget), 'reason');
     const save = (overrideReason: string | null) => {
       if (target.mode === 'propose') {
         propose.run(
@@ -190,9 +200,13 @@ export function VisitForm({
       }
     };
     if (conflicts !== undefined && conflicts.length > 0) {
-      if (reason === '') return setReasonMissing(true);
+      if (reason === '') {
+        setReasonMissing(true);
+        return;
+      }
       setReasonMissing(false);
-      return save(reason);
+      save(reason);
+      return;
     }
     check.load(
       () =>

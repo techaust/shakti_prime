@@ -169,9 +169,18 @@ function RecordDialog({
     const personId = formText(data, 'person');
     const fromDay = formText(data, 'fromDay');
     const toDay = formText(data, 'toDay');
-    if (personId === '') return setMissing('person');
-    if (fromDay === '') return setMissing('from');
-    if (toDay === '') return setMissing('to');
+    if (personId === '') {
+      setMissing('person');
+      return;
+    }
+    if (fromDay === '') {
+      setMissing('from');
+      return;
+    }
+    if (toDay === '') {
+      setMissing('to');
+      return;
+    }
     setMissing(undefined);
     const note = formText(data, 'note');
     run(

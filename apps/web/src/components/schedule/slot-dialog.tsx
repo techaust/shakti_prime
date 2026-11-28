@@ -20,6 +20,7 @@ import { formatDate } from '../../screens/format';
 import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
 import { useStepName } from '../projects/use-step-name';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { ConflictList } from './conflict-list';
 
@@ -100,7 +101,7 @@ export function SlotDialog({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    const text = String(new FormData(e.currentTarget).get('text') ?? '').trim();
+    const text = formText(new FormData(e.currentTarget), 'text');
     if (asking === 'done') {
       done.run({ ...ref, note: text === '' ? null : text }, () => {
         onDone(t('recordedDone'));

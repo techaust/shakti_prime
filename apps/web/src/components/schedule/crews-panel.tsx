@@ -127,8 +127,14 @@ function CrewDialog({
     const data = new FormData(e.currentTarget);
     const name = formText(data, 'name');
     const leadId = formText(data, 'lead');
-    if (name === '') return setMissing('name');
-    if (leadId === '') return setMissing('lead');
+    if (name === '') {
+      setMissing('name');
+      return;
+    }
+    if (leadId === '') {
+      setMissing('lead');
+      return;
+    }
     setMissing(undefined);
     run(
       {
@@ -205,7 +211,7 @@ function CrewDialog({
                 className="accent-accent size-4"
                 defaultChecked={crew.archivedAt !== null}
               />
-              {t('archive')}
+              {t('archiveLabel')}
             </label>
           )}
           <FailureMessage failure={formFailure} />

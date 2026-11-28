@@ -7432,13 +7432,13 @@
       "heading": "{count, plural, one {This visit clashes with one booking} other {This visit clashes with # bookings}}",
       "doubleBooking": "{person} already has a visit at this time.",
       "doubleBookingProject": "{person} already has a visit for {projectNo} at this time.",
-      "unavailable": "{person} is away at this time ({kind}).",
       "travel": "{person} needs {needed} minutes to travel from or to the next visit, and has {gap}.",
       "kinds": {
         "leave": "Leave",
         "training": "Training",
         "other": "Other"
-      }
+      },
+      "away": "{person} is away at this time ({kind})."
     },
     "board": {
       "noEngineers": "No engineers in this company yet. People with the Field Engineer role show here once an administrator adds them.",
@@ -7453,7 +7453,10 @@
       "chipLabel": "{projectNo}, {from} to {to}, {state}, {village}",
       "noVillage": "village not known",
       "clashes": "This visit clashes with another booking.",
-      "timeRange": "{from} to {to}"
+      "timeRange": "{from} to {to}",
+      "noVisits": "No visits.",
+      "agendaWhen": "{day}, {from} to {to}",
+      "agendaPlace": "{village} · {state}"
     },
     "visit": {
       "proposeTitle": "Book a visit",
@@ -7574,8 +7577,8 @@
       "leadMissing": "Choose the crew lead.",
       "leadChoose": "Choose a lead",
       "members": "Crew members",
-      "archive": "Archive this crew so no new visits are booked for it",
-      "save": "Save crew"
+      "save": "Save crew",
+      "archiveLabel": "Archive this crew so no new visits are booked for it"
     }
   }
 }
