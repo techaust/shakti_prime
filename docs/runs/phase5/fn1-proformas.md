@@ -417,3 +417,7 @@ No menu picture changed: H2 added no menu entry. Committed as "test(e2e): fn1-pr
 - The "Due on 28-11-2026" cell of the two `finance-order-payments-*` pictures is still unmasked (the last prep's note); these pictures were remade today, so they fail on any other day's CI run until the cell is masked or rendered as a `<time>`.
 - `js-budget.json` is unchanged by this prep, but the branch still carries the earlier preps' budget changes, so the pull request waits for the owner's `checks-ok`.
 - The reviewer's N1 to N5 stay open as low follow-ups.
+
+### 28-11-2026, the lead (cloud VM, worktree `fn1-proformas`, Postgres 54331): after the prep after H2
+- `773571d0`: the payment's due date is a `<time>` element, so the payment pictures are masked there (they held the day they were made); H2's PIN-hub reservation test compares its two rows as a set (they come from one transaction; the prep's first security run failed on it). Typecheck of domain and web and ESLint on both files clean; the domain security suite passed twice whole after the change. A third run failed only in `inventory.test.ts`'s hub cases on this aged slot database (the known hub-pairing follow-up: the audit insert passes Postgres's parameter limit), not on a fresh one.
+- Build again, then `finance.spec.ts` per project on fresh databases, update then verify: 21 passed each in desktop-light, desktop-dark and phone. The two `finance-order-payments-*` pictures remade in each project, the due date masked (opened and checked).
