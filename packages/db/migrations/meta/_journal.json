@@ -1898,6 +1898,13 @@
       "when": 1795821396220,
       "tag": "0270_h3_stock_counts_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1795903639487,
+      "tag": "0271_h3_count_availability",
+      "breakpoints": true
     }
   ]
 }

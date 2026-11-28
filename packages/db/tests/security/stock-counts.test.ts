@@ -513,10 +513,12 @@ describe('blind counting (owner, question B)', () => {
       serials: 1,
     };
     const storeManager = principalFor('store_manager', [1]);
+    // Every other reader of the company's stock (since H2 the Lead Converter reads none, only a
+    // line's availability).
     const readers = [
       principalFor('inventory_manager', [1]),
       principalFor('general_manager', [1]),
-      principalFor('tele_caller_lc', [1]),
+      principalFor('project_manager', [1]),
       principalFor('accounts', [1]),
     ];
     for (const reader of POOLS) {

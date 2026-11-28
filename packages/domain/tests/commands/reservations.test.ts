@@ -24,6 +24,7 @@ import {
   releaseReservation,
 } from '../../src/commands/inventory/reservations';
 import { fillBackorders, scanReservations } from '../../src/commands/inventory/reservations-jobs';
+import { cancelStockCount } from '../../src/commands/inventory/counts';
 import { createHub, updateHub } from '../../src/commands/inventory/hubs';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
@@ -244,6 +245,63 @@ describe('availability on an order', () => {
       readLineAvailability(ctx, { entityId: E, kind: 'order', id: orderId }),
     );
     expect(view.withCounts).toBe(true);
+  });
+  // H3 with H2 (C1): a live count hides a counted bin's stock from a counter who cannot adjust,
+  // so their availability keeps each line's status and drops its quantities.
+  it('gives a counter who cannot adjust no quantity while a live count covers the item, the status kept', async () => {
+    const item = await freshItem();
+    await gain(s.binB, item, '2');
+    const storeManager = await createTestPrincipal('store_manager', [E]);
+    const { orderId } = await draftOrder(f, lc.id, [{ itemId: item, qty: '3' }]);
+    const read = (who: Principal): Promise<LineAvailabilityDto> =>
+      asPrincipal(who, (ctx) =>
+        readLineAvailability(ctx, { entityId: E, kind: 'order', id: orderId }),
+      );
+    const preview = (who: Principal): Promise<LineAvailabilityDto> =>
+      asPrincipal(who, (ctx) =>
+        previewLineAvailability(ctx, {
+          entityId: E,
+          lines: [{ position: 1, itemId: item, qty: '3' }],
+        }),
+      );
+    const countId = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by)
+        values (${countId}, ${E}, ${s.hub}, 'bins', ${[s.binB]}::uuid[], 'counting', ${manager.id})`,
+    );
+    try {
+      // The Store Manager reads stock and sells, but counts without adjusting: the status alone.
+      for (const view of [await read(storeManager), await preview(storeManager)]) {
+        expect(view.withCounts).toBe(true);
+        expect(view.lines[0]).toMatchObject({ status: 'partly_covered', free: null });
+      }
+      // The Inventory Manager adjusts, and reads the free quantity as before.
+      expect((await read(manager)).lines[0]).toMatchObject({ free: '2.000' });
+      expect((await preview(manager)).lines[0]).toMatchObject({ free: '2.000' });
+
+      await confirm(orderId);
+      expect((await read(storeManager)).lines[0]).toMatchObject({
+        status: 'partly_covered',
+        free: null,
+        reserved: null,
+        backordered: null,
+        dispatched: null,
+      });
+      expect((await read(manager)).lines[0]).toMatchObject({
+        reserved: '2.000',
+        backordered: '1.000',
+      });
+    } finally {
+      await run(manager, cancelStockCount, { countId, cancelReason: 'Test over' });
+    }
+    // Once the count is cancelled, the Store Manager reads the quantities again.
+    expect((await read(storeManager)).lines[0]).toMatchObject({
+      status: 'partly_covered',
+      reserved: '2.000',
+      backordered: '1.000',
+    });
   });
 });
 
