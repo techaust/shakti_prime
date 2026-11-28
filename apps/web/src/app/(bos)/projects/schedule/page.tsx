@@ -18,7 +18,14 @@ import { companyNames, screenAccess, screenTitle } from '../../../../screens/acc
 import { companyParam } from '../../../../screens/customers';
 import { istDay } from '../../../../screens/ist';
 import { firstFailure } from '../../../../screens/result';
-import { isDay, scheduleTab, weekStart, type BoardState } from '../../../../screens/schedule';
+import {
+  isDay,
+  mapTileUrlFrom,
+  offeredMapTiles,
+  scheduleTab,
+  weekStart,
+  type BoardState,
+} from '../../../../screens/schedule';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,16 +38,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-/**
- * The map's raster tiles, from the environment (`SCHEDULE_MAP_TILE_URL`, an `https` address with
- * `{z}`, `{x}` and `{y}`; a vendor's key stays in the environment, never in the repository).
- * Undefined when unset or not such an address: the board then offers no map.
- */
-function mapTileUrl(): string | undefined {
-  const url = process.env.SCHEDULE_MAP_TILE_URL?.trim() ?? '';
-  return /^https:\/\/[^\s]+\{z\}[^\s]*\{x\}[^\s]*\{y\}/.test(url) ? url : undefined;
 }
 
 /**
@@ -90,7 +87,8 @@ export default async function SchedulePage({
   const failed = firstFailure(
     ...[people, crews, board, queue, away, mapOn].filter((r) => r !== undefined),
   );
-  const tiles = mapOn?.ok === true && mapOn.data ? mapTileUrl() : undefined;
+  // The map only with the company's schedule_map flag on and a tile address set (off by default).
+  const tiles = offeredMapTiles(mapOn?.ok === true && mapOn.data, mapTileUrlFrom(process.env));
   return (
     <Page title={t('title')} description={t('intro')}>
       {people.ok && crews.ok && failed === undefined ? (

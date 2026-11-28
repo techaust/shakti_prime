@@ -40,7 +40,9 @@ export function ConflictList({
           if (c.kind === 'unavailable') {
             return (
               <li key={key}>
-                {t('away', { person, kind: t(`kinds.${c.unavailabilityKind ?? 'other'}`) })}
+                {c.unavailabilityKind === null
+                  ? t('awayNoKind', { person })
+                  : t('away', { person, kind: t(`kinds.${c.unavailabilityKind}`) })}
               </li>
             );
           }

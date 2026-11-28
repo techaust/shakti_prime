@@ -7,8 +7,18 @@ import {
   isDay,
   istInstant,
   istTime,
+  checkInputOf,
   lengthMinutes,
+  mapTileUrlFrom,
   moveToCell,
+  offeredMapTiles,
+  planProblem,
+  saveInputOf,
+  targetClashes,
+  targetPlan,
+  visitOf,
+  visitStep,
+  type VisitTarget,
   sameMove,
   scheduleHref,
   scheduleTab,
@@ -71,11 +81,15 @@ describe('where a visit sits', () => {
     expect(slotColumn(at('2026-12-02T23:00'), '2026-12-03', 'day')).toBe('2026-12-03T08');
   });
 
-  it('in its engineer’s row or its crew’s row', () => {
+  it('in its engineer’s row or its crew’s row, and read only in a crew member’s row', () => {
     const slot = { engineerId: 'e1', crewId: null };
-    expect(slotInRow(slot, { id: 'e1', kind: 'engineer' })).toBe(true);
-    expect(slotInRow(slot, { id: 'e1', kind: 'crew' })).toBe(false);
-    expect(slotInRow({ engineerId: null, crewId: 'c1' }, { id: 'c1', kind: 'crew' })).toBe(true);
+    expect(slotInRow(slot, { id: 'e1', kind: 'engineer' })).toBe('own');
+    expect(slotInRow(slot, { id: 'e1', kind: 'crew' })).toBeUndefined();
+    const crewVisit = { engineerId: null, crewId: 'c1' };
+    expect(slotInRow(crewVisit, { id: 'c1', kind: 'crew' })).toBe('own');
+    const members = new Map([['c1', ['e2']]]);
+    expect(slotInRow(crewVisit, { id: 'e2', kind: 'engineer' }, members)).toBe('member');
+    expect(slotInRow(crewVisit, { id: 'e3', kind: 'engineer' }, members)).toBeUndefined();
   });
 });
 
@@ -128,5 +142,118 @@ describe('IST times', () => {
       { id: 'c', startsAt: at('2026-12-04T10:00'), ...base },
     ];
     expect(dayPoints(slots as never, '2026-12-03').map((s) => s.id)).toEqual(['a']);
+  });
+});
+
+describe('the map is offered only when flagged and set', () => {
+  it('reads an https tile address with {z}, {x} and {y}, and nothing else', () => {
+    expect(mapTileUrlFrom({})).toBeUndefined();
+    expect(
+      mapTileUrlFrom({ SCHEDULE_MAP_TILE_URL: 'http://t.local/{z}/{x}/{y}.png' }),
+    ).toBeUndefined();
+    expect(mapTileUrlFrom({ SCHEDULE_MAP_TILE_URL: 'https://t.local/tiles.png' })).toBeUndefined();
+    expect(mapTileUrlFrom({ SCHEDULE_MAP_TILE_URL: ' https://t.local/{z}/{x}/{y}.png ' })).toBe(
+      'https://t.local/{z}/{x}/{y}.png',
+    );
+  });
+
+  it('hands the board no tiles while the flag is off, or with no address', () => {
+    const url = 'https://t.local/{z}/{x}/{y}.png';
+    expect(offeredMapTiles(false, url)).toBeUndefined();
+    expect(offeredMapTiles(true, undefined)).toBeUndefined();
+    expect(offeredMapTiles(true, url)).toBe(url);
+  });
+});
+
+describe('the keyboard’s move: the visit form’s plan, check and save', () => {
+  const slot = {
+    id: 'slot-1',
+    projectId: 'project-1',
+    engineerId: 'e1',
+    crewId: null,
+    startsAt: at('2026-12-03T10:00'),
+    endsAt: at('2026-12-03T11:00'),
+  };
+  const move: VisitTarget = { mode: 'move', entityId: 2, slot, label: 'PRJ/0001' };
+
+  it('opens on the visit’s own place, changes the time, and checks and moves that visit', () => {
+    const plan = targetPlan(move, '2026-12-01');
+    expect(plan).toEqual({ who: 'e:e1', day: '2026-12-03', start: '10:00', length: 60 });
+    expect(targetClashes(move)).toBeUndefined();
+    const later = visitOf({ ...plan, start: '14:30', who: 'c:c1' });
+    expect(later).toEqual({
+      engineerId: null,
+      crewId: 'c1',
+      startsAt: at('2026-12-03T14:30'),
+      endsAt: at('2026-12-03T15:30'),
+    });
+    expect(checkInputOf(move, later)).toEqual({
+      entityId: 2,
+      slotId: 'slot-1',
+      projectId: 'project-1',
+      ...later,
+    });
+    expect(saveInputOf(move, later, null)).toEqual({
+      entityId: 2,
+      slotId: 'slot-1',
+      ...later,
+      overrideReason: null,
+    });
+  });
+
+  it('keeps a drop’s place and its named clashes, and asks a reason before saving over them', () => {
+    const clash = {
+      kind: 'double_booking' as const,
+      personId: 'e2',
+      slotId: 'slot-2',
+      unavailabilityId: null,
+      unavailabilityKind: null,
+      neededMin: null,
+      gapMin: null,
+    };
+    const dropped: VisitTarget = {
+      ...move,
+      dropped: {
+        engineerId: 'e2',
+        crewId: null,
+        startsAt: at('2026-12-04T10:00'),
+        endsAt: at('2026-12-04T11:00'),
+        conflicts: [clash],
+      },
+    };
+    expect(targetPlan(dropped, '2026-12-01')).toEqual({
+      who: 'e:e2',
+      day: '2026-12-04',
+      start: '10:00',
+      length: 60,
+    });
+    expect(targetClashes(dropped)).toEqual([clash]);
+    expect(visitStep(targetClashes(dropped), '')).toBe('askReason');
+    expect(visitStep(targetClashes(dropped), 'customer asked')).toBe('saveWithReason');
+    expect(visitStep([], '')).toBe('check');
+    expect(visitStep(undefined, 'any')).toBe('check');
+  });
+
+  it('proposes a new visit for the step, and says what a plan lacks', () => {
+    const propose: VisitTarget = {
+      mode: 'propose',
+      entityId: 2,
+      projectId: 'project-9',
+      milestoneId: 'step-9',
+      label: 'PRJ/0009',
+    };
+    const plan = targetPlan(propose, '2026-12-01');
+    expect(planProblem(plan)).toBe('who');
+    expect(planProblem({ ...plan, who: 'e:e1', day: '' })).toBe('day');
+    expect(planProblem({ ...plan, who: 'e:e1', start: '9' })).toBe('start');
+    const visit = visitOf({ ...plan, who: 'e:e1' });
+    expect(checkInputOf(propose, visit)).toMatchObject({ slotId: null, projectId: 'project-9' });
+    expect(saveInputOf(propose, visit, 'reason')).toEqual({
+      entityId: 2,
+      projectId: 'project-9',
+      milestoneId: 'step-9',
+      ...visit,
+      overrideReason: 'reason',
+    });
   });
 });

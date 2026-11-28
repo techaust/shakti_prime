@@ -30,67 +30,30 @@ import {
 } from '../../actions/schedule';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
-import { istInstant, istTime, lengthMinutes, VISIT_LENGTHS } from '../../screens/schedule';
+import {
+  checkInputOf,
+  istTime,
+  planProblem,
+  saveInputOf,
+  targetClashes,
+  targetPlan,
+  visitOf,
+  visitStep,
+  VISIT_LENGTHS,
+  type VisitPlan,
+  type VisitTarget,
+} from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+
+export type { VisitTarget };
 import { ConflictList } from './conflict-list';
 
 /** Who may do a visit: the company's engineers and its crews, for the form's one choice. */
 export interface Assignees {
   engineers: readonly { id: string; name: string }[];
   crews: readonly { id: string; name: string }[];
-}
-
-/** What the form books: a step of a project (a new visit), or a visit to move. */
-export type VisitTarget =
-  | {
-      mode: 'propose';
-      entityId: number;
-      projectId: string;
-      milestoneId: string;
-      /** The project and step, as the dialog's title names them. */
-      label: string;
-    }
-  | {
-      mode: 'move';
-      entityId: number;
-      slot: Pick<ScheduleSlotDto, 'id' | 'projectId'> & {
-        engineerId: string | null;
-        crewId: string | null;
-        startsAt: string;
-        endsAt: string;
-      };
-      label: string;
-      /** A drop's place, already checked, with the conflicts it found. */
-      dropped?: {
-        engineerId: string | null;
-        crewId: string | null;
-        startsAt: string;
-        endsAt: string;
-        conflicts: ScheduleConflictDto[];
-      };
-    };
-
-interface Plan {
-  who: string;
-  day: string;
-  start: string;
-  length: number;
-}
-
-const whoOf = (engineerId: string | null, crewId: string | null) =>
-  engineerId !== null ? `e:${engineerId}` : crewId !== null ? `c:${crewId}` : '';
-
-function startPlan(target: VisitTarget, today: string): Plan {
-  if (target.mode === 'propose') return { who: '', day: today, start: '09:30', length: 60 };
-  const at = target.dropped ?? target.slot;
-  return {
-    who: whoOf(at.engineerId, at.crewId),
-    day: istDay(new Date(at.startsAt)),
-    start: istTime(at.startsAt),
-    length: lengthMinutes(at.startsAt, at.endsAt),
-  };
 }
 
 /**
@@ -119,10 +82,10 @@ export function VisitForm({
 }) {
   const t = useTranslations('schedule.visit');
   const common = useTranslations('common');
-  const [plan, setPlan] = useState<Plan>(() => startPlan(target, today));
+  const [plan, setPlan] = useState<VisitPlan>(() => targetPlan(target, today));
   const [dayKey, setDayKey] = useState(0);
-  const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>(
-    target.mode === 'move' ? target.dropped?.conflicts : undefined,
+  const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>(() =>
+    targetClashes(target),
   );
   const [reasonMissing, setReasonMissing] = useState(false);
   const [invalid, setInvalid] = useState<'who' | 'day' | 'start' | undefined>();
@@ -134,7 +97,7 @@ export function VisitForm({
   const command = target.mode === 'propose' ? propose : move;
   const { fieldError, formFailure } = useFieldFailure(command.failure, ['overrideReason']);
 
-  function change(next: Partial<Plan>) {
+  function change(next: Partial<VisitPlan>) {
     setPlan((now) => ({ ...now, ...next }));
     setConflicts(undefined);
   }
@@ -159,63 +122,25 @@ export function VisitForm({
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (command.pending || check.pending) return;
-    if (plan.who === '') {
-      setInvalid('who');
-      return;
-    }
-    if (plan.day === '') {
-      setInvalid('day');
-      return;
-    }
-    if (!/^\d{2}:\d{2}$/.test(plan.start)) {
-      setInvalid('start');
-      return;
-    }
-    setInvalid(undefined);
-    const start = istInstant(plan.day, plan.start);
-    const visit = {
-      engineerId: plan.who.startsWith('e:') ? plan.who.slice(2) : null,
-      crewId: plan.who.startsWith('c:') ? plan.who.slice(2) : null,
-      startsAt: start.toISOString(),
-      endsAt: new Date(start.getTime() + plan.length * 60_000).toISOString(),
-    };
+    const problem = planProblem(plan);
+    setInvalid(problem);
+    if (problem !== undefined) return;
+    const visit = visitOf(plan);
     const reason = formText(new FormData(e.currentTarget), 'reason');
     const save = (overrideReason: string | null) => {
-      if (target.mode === 'propose') {
-        propose.run(
-          {
-            entityId: target.entityId,
-            projectId: target.projectId,
-            milestoneId: target.milestoneId,
-            ...visit,
-            overrideReason,
-          },
-          onDone,
-        );
-      } else {
-        move.run(
-          { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason },
-          onDone,
-        );
-      }
+      const input = saveInputOf(target, visit, overrideReason);
+      if ('slotId' in input) move.run(input, onDone);
+      else propose.run(input, onDone);
     };
-    if (conflicts !== undefined && conflicts.length > 0) {
-      if (reason === '') {
-        setReasonMissing(true);
-        return;
-      }
-      setReasonMissing(false);
+    const step = visitStep(conflicts, reason);
+    setReasonMissing(step === 'askReason');
+    if (step === 'askReason') return;
+    if (step === 'saveWithReason') {
       save(reason);
       return;
     }
     check.load(
-      () =>
-        checkScheduleVisit({
-          entityId: target.entityId,
-          slotId: target.mode === 'move' ? target.slot.id : null,
-          projectId,
-          ...visit,
-        }),
+      () => checkScheduleVisit(checkInputOf(target, visit)),
       (answer) => {
         setConflicts(answer.conflicts);
         if (answer.conflicts.length === 0) save(null);

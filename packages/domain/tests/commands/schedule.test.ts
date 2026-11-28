@@ -930,3 +930,127 @@ describe('the board, the queue and the slot finder', () => {
     ).toContainEqual(away);
   });
 });
+
+describe('review fixes', () => {
+  it('confirm and move refuse a visit whose project is on hold or whose step is done', async () => {
+    const engineer = await person('field_engineer');
+    const held = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(held, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    await run(manager, holdProject, {
+      entityId: E,
+      projectId: held.projectId,
+      reason: 'schedule suite',
+    });
+    const ref = { entityId: E, slotId: slot.id };
+    expect(await failure(manager, confirmSlot, ref)).toMatchObject({
+      code: 'conflict',
+      reason: 'slot_project_not_active',
+    });
+    expect(
+      await failure(manager, moveSlot, {
+        ...ref,
+        engineerId: engineer.id,
+        startsAt: at('15:00'),
+        endsAt: at('16:00'),
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'slot_project_not_active' });
+    // A visit of a step since done.
+    const done = await makeProject();
+    const second = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(done, { engineerId: engineer.id }, '13:00', '14:00'),
+    );
+    await run(manager, completeMilestone, {
+      entityId: E,
+      projectId: done.projectId,
+      milestoneKey: 'survey',
+    });
+    expect(await failure(manager, confirmSlot, { entityId: E, slotId: second.id })).toMatchObject({
+      code: 'conflict',
+      reason: 'slot_step_closed',
+    });
+    // Cancelling it stays possible.
+    expect(
+      await run<ScheduleSlotDto>(manager, cancelSlot, {
+        entityId: E,
+        slotId: second.id,
+        reason: 'step done',
+      }),
+    ).toMatchObject({ state: 'cancelled' });
+  });
+
+  it('adding a person to a crew names their clash with its visits to come, saved only with a reason', async () => {
+    const lead = await person('field_engineer');
+    const joining = await person('field_engineer');
+    const project = await makeProject();
+    const crew = await run<CrewDto>(manager, saveCrew, {
+      entityId: E,
+      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      leadId: lead.id,
+      memberIds: [lead.id],
+    });
+    const crewVisit = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { crewId: crew.id }, '10:00', '14:00'),
+    );
+    const own = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(await makeProject(), { engineerId: joining.id }, '11:00', '12:00'),
+    );
+    const change = {
+      entityId: E,
+      crewId: crew.id,
+      name: crew.name,
+      leadId: lead.id,
+      memberIds: [lead.id, joining.id],
+    };
+    const refused = await failure(manager, saveCrew, change);
+    expect(refused).toMatchObject({ code: 'conflict', reason: 'crew_schedule_conflict' });
+    expect(refused.details?.conflicts).toEqual([
+      expect.objectContaining({ kind: 'double_booking', personId: joining.id, slotId: own.id }),
+    ]);
+    const saved = await run<CrewDto>(manager, saveCrew, {
+      ...change,
+      overrideReason: 'the helper leaves the other job early',
+    });
+    expect(saved.memberIds).toEqual([lead.id, joining.id].sort());
+    const [row] = await auditOf(crew.id, 'projects.crew.save').then((rows) => rows.slice(-1));
+    expect(row?.after).toMatchObject({
+      overrideReason: 'the helper leaves the other job early',
+      conflicts: [expect.objectContaining({ kind: 'double_booking', slotId: own.id })],
+    });
+    expect(crewVisit.crewId).toBe(crew.id);
+  });
+
+  it("names another company's time away without its kind", async () => {
+    const engineer = await person('field_engineer', [E, OTHER]);
+    const project = await makeProject();
+    const theirs = await run<UnavailabilityDto>(otherManager, recordUnavailability, {
+      entityId: OTHER,
+      personId: engineer.id,
+      startsAt: at('13:00'),
+      endsAt: at('18:00'),
+      kind: 'leave',
+      note: 'schedule suite',
+    });
+    const refused = await failure(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '14:00', '15:00'),
+    );
+    expect(refused.details?.conflicts).toEqual([
+      expect.objectContaining({
+        kind: 'unavailable',
+        unavailabilityId: theirs.id,
+        unavailabilityKind: null,
+      }),
+    ]);
+  });
+});

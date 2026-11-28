@@ -13,6 +13,7 @@ import {
   Field,
   Input,
   Select,
+  Textarea,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
@@ -120,6 +121,8 @@ function CrewDialog({
   const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'leadId', 'memberIds']);
   const [members, setMembers] = useState<readonly string[]>(crew?.memberIds ?? []);
   const [missing, setMissing] = useState<'name' | 'lead' | undefined>();
+  // Someone joining clashes with the crew's visits to come: the save asks a reason to go on.
+  const clashing = failure?.error === 'crew_schedule_conflict';
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -144,6 +147,7 @@ function CrewDialog({
         leadId,
         memberIds: [...new Set([leadId, ...members])],
         archived: data.get('archived') === 'on',
+        overrideReason: clashing ? formText(data, 'clashReason') || null : null,
       },
       onDone,
     );
@@ -215,6 +219,11 @@ function CrewDialog({
             </label>
           )}
           <FailureMessage failure={formFailure} />
+          {clashing ? (
+            <Field id="crew-clash-reason" label={t('clashReason')} helper={t('clashReasonHelper')}>
+              <Textarea name="clashReason" rows={3} maxLength={300} />
+            </Field>
+          ) : null}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('cancel')}

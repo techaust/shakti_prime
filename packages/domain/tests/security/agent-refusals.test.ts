@@ -364,10 +364,10 @@ const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCo
   .filter((command) => command.peopleOnly === true)
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** A valid input for each command for people only, so the refusal comes from the guard. */
 /** J5: a crew's lead, who must be among its members. */
 const J5_PERSON = newId();
 
+/** A valid input for each command for people only, so the refusal comes from the guard. */
 const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {

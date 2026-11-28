@@ -316,3 +316,153 @@ describe('suggestSlots', () => {
     }
   });
 });
+
+// Generated schedules (phase4 §13, "conflict detection on generated schedules"): many random
+// days of visits and time away, each checked against a pairwise oracle written apart from the
+// function: a visit clashes with every overlapping visit and time away of the same person, and with
+// each visit just before or after it (none of the person's other visits ends, or starts, in the gap
+// between them) when that gap is shorter than the trip and the buffer. Seeded, so a failure repeats.
+describe('generated schedules against a pairwise oracle', () => {
+  function random(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const PEOPLE = ['p1', 'p2', 'p3'];
+  const POINTS: (GeoPoint | null)[] = [HERE, THERE, { lat: 26.95, lng: 75.9 }, null];
+  const BASE = at('2026-12-01T06:00').getTime();
+  const QUARTER = 15 * 60_000;
+
+  function world(next: () => number) {
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)] as T;
+    const span = () => {
+      const start = BASE + Math.floor(next() * 96) * QUARTER;
+      return {
+        startsAt: new Date(start),
+        endsAt: new Date(start + (1 + Math.floor(next() * 16)) * QUARTER),
+      };
+    };
+    const visits: VisitFact[] = Array.from({ length: 6 + Math.floor(next() * 14) }, (_, i) => ({
+      id: `v${String(i).padStart(2, '0')}`,
+      personIds: next() < 0.2 ? [pick(PEOPLE), pick(PEOPLE)] : [pick(PEOPLE)],
+      ...span(),
+      point: pick(POINTS),
+    }));
+    const away: AwayFact[] = Array.from({ length: Math.floor(next() * 3) }, (_, i) => ({
+      id: `u${String(i)}`,
+      personId: pick(PEOPLE),
+      ...span(),
+      kind: pick(['leave', 'training', 'other', null] as const),
+    }));
+    return { visits, away, pick, span };
+  }
+
+  function oracle(slot: VisitFact, visits: readonly VisitFact[], away: readonly AwayFact[]) {
+    const found = new Set<string>();
+    const meets = (a: { startsAt: Date; endsAt: Date }, b: { startsAt: Date; endsAt: Date }) =>
+      a.startsAt < b.endsAt && b.startsAt < a.endsAt;
+    for (const person of new Set(slot.personIds)) {
+      const theirs = visits.filter((v) => v.id !== slot.id && v.personIds.includes(person));
+      for (const v of theirs) if (meets(v, slot)) found.add(`double_booking|${person}|${v.id}`);
+      for (const a of away) {
+        if (a.personId === person && meets(a, slot)) found.add(`unavailable|${person}|${a.id}`);
+      }
+      const apart = theirs.filter((v) => !meets(v, slot));
+      for (const v of apart) {
+        const before = v.endsAt <= slot.startsAt;
+        const [from, to] = before ? [v.endsAt, slot.startsAt] : [slot.endsAt, v.startsAt];
+        if (!before && v.startsAt < slot.endsAt) continue;
+        // Just before (after): no other visit of theirs ends (starts) later (earlier) in the gap.
+        const between = apart.some((u) =>
+          before
+            ? u.endsAt > v.endsAt && u.endsAt <= slot.startsAt
+            : u.startsAt < v.startsAt && u.startsAt >= slot.endsAt,
+        );
+        if (between) continue;
+        const trip = travelMinutes(v.point, slot.point) ?? 0;
+        const gap = Math.floor((to.getTime() - from.getTime()) / 60_000);
+        if (gap < trip + RULE.bufferMin) found.add(`travel_time|${person}|${v.id}`);
+      }
+    }
+    return [...found].sort();
+  }
+
+  const keys = (list: ReturnType<typeof findScheduleConflicts>) =>
+    list.map((c) => `${c.kind}|${c.personId}|${c.slotId ?? c.unavailabilityId ?? ''}`).sort();
+
+  it('names exactly the conflicts the oracle finds, over 400 generated days', () => {
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const next = random(seed);
+      const { visits, away, pick, span } = world(next);
+      const slot: VisitFact = {
+        id: 'slot',
+        personIds: [pick(PEOPLE)],
+        ...span(),
+        point: pick(POINTS),
+      };
+      // Half the time the slot is one of the visits being moved: it never clashes with itself.
+      const moved = next() < 0.5 ? (visits[0] as VisitFact) : undefined;
+      const checked = moved === undefined ? slot : { ...slot, id: moved.id };
+      expect({ seed, found: keys(findScheduleConflicts(checked, visits, away)) }).toEqual({
+        seed,
+        found: oracle(checked, visits, away),
+      });
+    }
+  });
+
+  it('never suggests a time the oracle finds a conflict in, nor one outside the working day', () => {
+    for (let seed = 1; seed <= 150; seed += 1) {
+      const next = random(seed * 7919);
+      const { visits, away, pick } = world(next);
+      const project = { point: pick(POINTS), durationMin: 30 + Math.floor(next() * 8) * 15 };
+      const found = suggestSlots(
+        project,
+        { firstDay: '2026-12-01', days: 2 },
+        PEOPLE,
+        { visits, away },
+        { limit: 50 },
+      );
+      for (const s of found) {
+        const slot: VisitFact = {
+          id: 'suggested',
+          personIds: [s.engineerId],
+          startsAt: s.startsAt,
+          endsAt: s.endsAt,
+          point: project.point,
+        };
+        expect({ seed, at: s.startsAt.toISOString(), found: oracle(slot, visits, away) }).toEqual({
+          seed,
+          at: s.startsAt.toISOString(),
+          found: [],
+        });
+        const minutes = (s.startsAt.getTime() - istMidnight(istDay(s.startsAt)).getTime()) / 60_000;
+        expect(minutes).toBeGreaterThanOrEqual(RULE.workingDay.startMin);
+        expect(minutes + project.durationMin).toBeLessThanOrEqual(RULE.workingDay.endMin);
+      }
+    }
+  });
+
+  it('checks both visits that end together just before a slot', () => {
+    const near = visit('2026-12-01T09:00', '2026-12-01T10:00', { id: 'near', point: THERE });
+    const far = visit('2026-12-01T09:30', '2026-12-01T10:00', { id: 'far', point: HERE });
+    const slot = visit('2026-12-01T10:20', '2026-12-01T11:00', { id: 'slot', point: THERE });
+    // From `near` (same site) 20 minutes is enough; from `far` the trip needs 47.
+    for (const order of [
+      [near, far],
+      [far, near],
+    ]) {
+      expect(findScheduleConflicts(slot, order, [])).toEqual([
+        expect.objectContaining({
+          kind: 'travel_time',
+          slotId: 'far',
+          neededMin: NEEDED,
+          gapMin: 20,
+        }),
+      ]);
+    }
+  });
+});

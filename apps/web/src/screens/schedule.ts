@@ -2,7 +2,12 @@
 // where a visit sits, and where a drop or a keyboard move takes it. Pure functions, so the board,
 // its dialogs and their tests share them. Browser code: types only from the contracts.
 
-import type { BoardSlotDto, ScheduleSlotState, ScheduleView } from '@shakti/contracts';
+import type {
+  BoardSlotDto,
+  ScheduleConflictDto,
+  ScheduleSlotState,
+  ScheduleView,
+} from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import { IST_OFFSET_MS, istDay } from './ist';
@@ -116,12 +121,22 @@ export function slotColumn(startsAt: string, day: string, range: 'day' | 'week')
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Whether a visit's row on the board is this one: its engineer, its crew, or a crew it is in. */
+/**
+ * How a visit belongs to a row of the board: `own` in its engineer's row or its crew's row, where
+ * it is dragged; `member` in the row of an engineer who is in its crew (the engineer view), shown
+ * there read only so a member's day never looks free; otherwise not at all.
+ */
 export function slotInRow(
   slot: Pick<BoardSlotDto, 'engineerId' | 'crewId'>,
   row: { id: string; kind: ScheduleView },
-): boolean {
-  return row.kind === 'engineer' ? slot.engineerId === row.id : slot.crewId === row.id;
+  crewMembers: ReadonlyMap<string, readonly string[]> = new Map(),
+): 'own' | 'member' | undefined {
+  if (row.kind === 'crew') return slot.crewId === row.id ? 'own' : undefined;
+  if (slot.engineerId === row.id) return 'own';
+  if (slot.crewId !== null && (crewMembers.get(slot.crewId) ?? []).includes(row.id)) {
+    return 'member';
+  }
+  return undefined;
 }
 
 /** A visit's new place: who does it, when it starts and ends. */
@@ -189,4 +204,149 @@ export function dayPoints(slots: readonly BoardSlotDto[], day: string): BoardSlo
   return slots.filter(
     (s) => istDay(new Date(s.startsAt)) === day && s.lat !== null && s.lng !== null,
   );
+}
+
+/**
+ * The map's raster tile address from the environment (`SCHEDULE_MAP_TILE_URL`): an https address
+ * with `{z}`, `{x}` and `{y}`, else undefined, and the board then offers no map.
+ */
+export function mapTileUrlFrom(
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  const url = env.SCHEDULE_MAP_TILE_URL?.trim() ?? '';
+  return /^https:\/\/[^\s]+\{z\}[^\s]*\{x\}[^\s]*\{y\}/.test(url) ? url : undefined;
+}
+
+/**
+ * The tile address the page hands the board: only while the company's `schedule_map` flag is on
+ * (F1's feature flags, off by default) and a tile address is set; the map is off otherwise.
+ */
+export function offeredMapTiles(flagOn: boolean, tileUrl: string | undefined): string | undefined {
+  return flagOn ? tileUrl : undefined;
+}
+
+/** A visit as the visit form plans it: who, the day in IST, the start `HH:MM` and its length. */
+export interface VisitPlan {
+  who: string;
+  day: string;
+  start: string;
+  length: number;
+}
+
+/** The form's choice of who goes, `e:<engineer>` or `c:<crew>`. */
+export function whoOf(engineerId: string | null, crewId: string | null): string {
+  return engineerId !== null ? `e:${engineerId}` : crewId !== null ? `c:${crewId}` : '';
+}
+
+/**
+ * Where the visit form starts: an empty plan for a new visit, else the visit's own place, or the
+ * place a drop asked for, with the clashes that drop's check named (a dropped clash is never lost
+ * on its way to the form).
+ */
+export function startVisitPlan(
+  at:
+    | { engineerId: string | null; crewId: string | null; startsAt: string; endsAt: string }
+    | undefined,
+  today: string,
+): VisitPlan {
+  if (at === undefined) return { who: '', day: today, start: '09:30', length: 60 };
+  return {
+    who: whoOf(at.engineerId, at.crewId),
+    day: istDay(new Date(at.startsAt)),
+    start: istTime(at.startsAt),
+    length: lengthMinutes(at.startsAt, at.endsAt),
+  };
+}
+
+/** What a filled plan asks of the commands: who, and the start and end as instants. */
+export function visitOf(plan: VisitPlan): SlotMove {
+  const start = istInstant(plan.day, plan.start);
+  return {
+    engineerId: plan.who.startsWith('e:') ? plan.who.slice(2) : null,
+    crewId: plan.who.startsWith('c:') ? plan.who.slice(2) : null,
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + plan.length * 60_000).toISOString(),
+  };
+}
+
+/** What a plan still lacks before it is checked, if anything. */
+export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefined {
+  if (plan.who === '') return 'who';
+  if (plan.day === '') return 'day';
+  if (!/^\d{2}:\d{2}$/.test(plan.start)) return 'start';
+  return undefined;
+}
+
+/**
+ * The form's next step on submit: check the plan's clashes first; with clashes named, save only
+ * with a reason (ask for one when it is empty); with none, save.
+ */
+export function visitStep(
+  clashes: readonly unknown[] | undefined,
+  reason: string,
+): 'check' | 'askReason' | 'saveWithReason' {
+  if (clashes === undefined || clashes.length === 0) return 'check';
+  return reason === '' ? 'askReason' : 'saveWithReason';
+}
+
+/** What the visit form books: a step of a project (a new visit), or a visit to move. */
+export type VisitTarget =
+  | {
+      mode: 'propose';
+      entityId: number;
+      projectId: string;
+      milestoneId: string;
+      /** The project and step, as the dialog's title names them. */
+      label: string;
+    }
+  | {
+      mode: 'move';
+      entityId: number;
+      slot: {
+        id: string;
+        projectId: string;
+        engineerId: string | null;
+        crewId: string | null;
+        startsAt: string;
+        endsAt: string;
+      };
+      label: string;
+      /** A drop's place, already checked, with the conflicts it found. */
+      dropped?: SlotMove & { conflicts: ScheduleConflictDto[] };
+    };
+
+/** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
+export function targetPlan(target: VisitTarget, today: string): VisitPlan {
+  return startVisitPlan(
+    target.mode === 'propose' ? undefined : (target.dropped ?? target.slot),
+    today,
+  );
+}
+
+/** The clashes the form opens with: a drop's, already named; none for anything else. */
+export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | undefined {
+  return target.mode === 'move' ? target.dropped?.conflicts : undefined;
+}
+
+/** The check of a plan: the visit being moved by its id, a new one with none. */
+export function checkInputOf(target: VisitTarget, visit: SlotMove) {
+  return {
+    entityId: target.entityId,
+    slotId: target.mode === 'move' ? target.slot.id : null,
+    projectId: target.mode === 'move' ? target.slot.projectId : target.projectId,
+    ...visit,
+  };
+}
+
+/** The command's input for a plan: a proposal for the step, or a move of the visit. */
+export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason: string | null) {
+  return target.mode === 'propose'
+    ? {
+        entityId: target.entityId,
+        projectId: target.projectId,
+        milestoneId: target.milestoneId,
+        ...visit,
+        overrideReason,
+      }
+    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason };
 }

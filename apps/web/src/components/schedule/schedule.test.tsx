@@ -101,6 +101,8 @@ describe('the board grid', () => {
     slots: [slot],
     away: [],
     people: [],
+    crewMembers: [],
+    truncated: false,
   };
 
   it('puts each visit in its engineer’s day as a button named for the keyboard', () => {
@@ -167,5 +169,57 @@ describe('the queue', () => {
     expect(html).toContain('aria-label="Book a visit for PRJ/0001"');
     expect(html).toContain('Site survey');
     expect(html).toContain('Customer not shown');
+  });
+});
+
+describe('a crew visit in a member’s row, and time away of another company', () => {
+  it('shows the crew’s visit read only in its member’s row', () => {
+    const crewId = '01990000-0000-7000-8000-00000000c506';
+    const html = render(
+      <BoardGrid
+        board={{
+          firstDay: '2026-11-30',
+          days: 7,
+          view: 'engineer',
+          rows: [{ id: ENGINEER, kind: 'engineer', name: 'Ravi', memberIds: [] }],
+          slots: [{ ...slot, engineerId: null, crewId }],
+          away: [],
+          people: [],
+          crewMembers: [{ crewId, memberIds: [ENGINEER] }],
+          truncated: false,
+        }}
+        columns={['2026-12-02']}
+        columnLabel={(c) => c}
+        range="week"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-label="PRJ/0001, 10:30 to 11:30, Proposed, Village, with a crew"');
+    expect(html).toContain('With a crew');
+    // Not draggable from a member's row: dnd-kit's role description is absent.
+    expect(html).not.toContain('aria-roledescription');
+  });
+
+  it('names another company’s time away without its kind', () => {
+    const html = render(
+      <ConflictList
+        conflicts={[
+          {
+            kind: 'unavailable',
+            personId: ENGINEER,
+            slotId: null,
+            unavailabilityId: OTHER_SLOT,
+            unavailabilityKind: null,
+            neededMin: null,
+            gapMin: null,
+          },
+        ]}
+        nameOf={() => 'Ravi'}
+        projectOf={() => undefined}
+      />,
+    );
+    expect(html).toContain('Ravi is away at this time.');
+    expect(html).not.toContain('Leave');
   });
 });

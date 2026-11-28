@@ -610,7 +610,8 @@
     "unavailability_missing": "We couldn't find this time away. It may already have been removed.",
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
-    "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours."
+    "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
+    "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else."
   },
   "auth": {
     "signIn": {
@@ -7438,7 +7439,8 @@
         "training": "Training",
         "other": "Other"
       },
-      "away": "{person} is away at this time ({kind})."
+      "away": "{person} is away at this time ({kind}).",
+      "awayNoKind": "{person} is away at this time."
     },
     "board": {
       "noEngineers": "No engineers in this company yet. People with the Field Engineer role show here once an administrator adds them.",
@@ -7456,7 +7458,19 @@
       "timeRange": "{from} to {to}",
       "noVisits": "No visits.",
       "agendaWhen": "{day}, {from} to {to}",
-      "agendaPlace": "{village} · {state}"
+      "agendaPlace": "{village} · {state}",
+      "crewChipLabel": "{projectNo}, {from} to {to}, {state}, {village}, with a crew",
+      "withCrew": "With a crew",
+      "announce": {
+        "start": "Picked up the visit for {projectNo}.",
+        "over": "The visit for {projectNo} is over {place}.",
+        "overNone": "The visit for {projectNo} is not over a place on the board.",
+        "end": "The visit for {projectNo} was dropped on {place}.",
+        "endNone": "The visit for {projectNo} was put back where it was.",
+        "cancel": "Moving the visit for {projectNo} was stopped. It is where it was.",
+        "place": "{name}, {time}",
+        "aVisit": "a visit"
+      }
     },
     "visit": {
       "proposeTitle": "Book a visit",
@@ -7578,7 +7592,10 @@
       "leadChoose": "Choose a lead",
       "members": "Crew members",
       "save": "Save crew",
-      "archiveLabel": "Archive this crew so no new visits are booked for it"
-    }
+      "archiveLabel": "Archive this crew so no new visits are booked for it",
+      "clashReason": "Why add them anyway",
+      "clashReasonHelper": "Your reason is kept in the activity log with the clashes."
+    },
+    "truncated": "This board shows the first 2,000 visits and checks clashes for the first 200 people. Choose a shorter range or the crew view to see the rest."
   }
 }

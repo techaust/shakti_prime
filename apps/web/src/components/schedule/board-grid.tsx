@@ -7,6 +7,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
 } from '@dnd-kit/core';
 import type {
@@ -49,18 +50,53 @@ export function BoardGrid({
   const t = useTranslations('schedule.board');
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const day = board.firstDay;
+  const crewMembers = useMemo(
+    () => new Map(board.crewMembers.map((c) => [c.crewId, c.memberIds])),
+    [board.crewMembers],
+  );
   const cells = useMemo(() => {
-    const map = new Map<string, BoardSlotDto[]>();
+    const map = new Map<string, { slot: BoardSlotDto; movable: boolean }[]>();
     for (const slot of board.slots) {
       for (const row of board.rows) {
-        if (!slotInRow(slot, row)) continue;
+        const place = slotInRow(slot, row, crewMembers);
+        if (place === undefined) continue;
         const key = `${row.id}|${slotColumn(slot.startsAt, day, range)}`;
-        map.set(key, [...(map.get(key) ?? []), slot]);
+        map.set(key, [...(map.get(key) ?? []), { slot, movable: place === 'own' }]);
       }
     }
     return map;
-  }, [board.slots, board.rows, day, range]);
+  }, [board.slots, board.rows, crewMembers, day, range]);
   const slotsById = useMemo(() => new Map(board.slots.map((s) => [s.id, s])), [board.slots]);
+
+  /** A cell as a screen reader hears it: its person or crew, and its day or hour. */
+  function placeOf(cellId: string | number | undefined): string | undefined {
+    if (cellId === undefined) return undefined;
+    const [rowId, column] = String(cellId).split('|');
+    const row = board.rows.find((r) => r.id === rowId);
+    if (row === undefined || column === undefined) return undefined;
+    return t('announce.place', { name: row.name, time: columnLabel(column) });
+  }
+
+  const projectOf = (id: string | number) =>
+    slotsById.get(String(id))?.projectNo ?? t('announce.aVisit');
+
+  // dnd-kit's own announcements name the internal ids; these name the visit and the cell in words.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => t('announce.start', { projectNo: projectOf(active.id) }),
+    onDragOver: ({ active, over }) => {
+      const place = placeOf(over?.id);
+      return place === undefined
+        ? t('announce.overNone', { projectNo: projectOf(active.id) })
+        : t('announce.over', { projectNo: projectOf(active.id), place });
+    },
+    onDragEnd: ({ active, over }) => {
+      const place = placeOf(over?.id);
+      return place === undefined
+        ? t('announce.endNone', { projectNo: projectOf(active.id) })
+        : t('announce.end', { projectNo: projectOf(active.id), place });
+    },
+    onDragCancel: ({ active }) => t('announce.cancel', { projectNo: projectOf(active.id) }),
+  };
 
   function dropped(event: DragEndEvent) {
     const slot = slotsById.get(String(event.active.id));
@@ -81,10 +117,11 @@ export function BoardGrid({
       sensors={sensors}
       onDragEnd={dropped}
       accessibility={{
+        announcements,
         screenReaderInstructions: { draggable: t('dragInstructions') },
       }}
     >
-      <PhoneAgenda board={board} onOpen={onOpen} />
+      <PhoneAgenda board={board} crewMembers={crewMembers} onOpen={onOpen} />
       <div
         className="border-border overflow-x-auto rounded-md border max-md:hidden"
         role="region"
@@ -123,9 +160,13 @@ export function BoardGrid({
                     away={awayIn(board.away, row, column, range)}
                     awayLabel={t('away')}
                   >
-                    {(cells.get(`${row.id}|${column}`) ?? []).map((slot) => (
-                      <Chip key={slot.id} slot={slot} onOpen={onOpen} />
-                    ))}
+                    {(cells.get(`${row.id}|${column}`) ?? []).map(({ slot, movable }) =>
+                      movable ? (
+                        <Chip key={slot.id} slot={slot} onOpen={onOpen} />
+                      ) : (
+                        <CrewChip key={slot.id} slot={slot} onOpen={onOpen} />
+                      ),
+                    )}
                   </Cell>
                 ))}
               </tr>
@@ -179,6 +220,40 @@ function Cell({
       {away ? <span className="text-text-muted block text-xs">{awayLabel}</span> : null}
       <div className="flex flex-col gap-1">{children}</div>
     </td>
+  );
+}
+
+/**
+ * A crew's visit in the row of one of its members (the engineer view): shown so the member's
+ * time never looks free, opened like any visit, and moved only from the crew's own row.
+ */
+function CrewChip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDto) => void }) {
+  const t = useTranslations('schedule.board');
+  const states = useTranslations('schedule.states');
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen(slot);
+      }}
+      aria-label={t('crewChipLabel', {
+        projectNo: slot.projectNo,
+        from: istTime(slot.startsAt),
+        to: istTime(slot.endsAt),
+        state: states(slot.state),
+        village: slot.village ?? t('noVillage'),
+      })}
+      className={cn(
+        'bg-surface-2 border-border focus-visible:ring-accent flex w-full flex-col rounded-md border border-dotted px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:outline-none',
+        slot.conflicts.length > 0 && 'border-warning',
+      )}
+    >
+      <span className="font-medium tabular-nums">
+        {t('timeRange', { from: istTime(slot.startsAt), to: istTime(slot.endsAt) })}
+      </span>
+      <span className="tabular-nums">{slot.projectNo}</span>
+      <span className="text-text-muted">{t('withCrew')}</span>
+    </button>
   );
 }
 
@@ -236,16 +311,18 @@ function Chip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDt
  */
 function PhoneAgenda({
   board,
+  crewMembers,
   onOpen,
 }: {
   board: ScheduleBoardDto;
+  crewMembers: ReadonlyMap<string, readonly string[]>;
   onOpen: (slot: BoardSlotDto) => void;
 }) {
   const t = useTranslations('schedule.board');
   return (
     <ul className="flex flex-col gap-3 md:hidden" aria-label={t('label')}>
       {board.rows.map((row) => {
-        const visits = board.slots.filter((s) => slotInRow(s, row));
+        const visits = board.slots.filter((s) => slotInRow(s, row, crewMembers) !== undefined);
         return (
           <li key={row.id} className="border-border rounded-md border p-2">
             <p className="font-medium">{row.name}</p>

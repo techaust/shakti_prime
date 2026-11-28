@@ -171,7 +171,11 @@ export function ScheduleScreen({
   const ids = Object.keys(companies).map(Number);
   const go = (next: Partial<BoardState>) => scheduleHref({ ...state, ...next });
   const step = state.range === 'week' ? 7 : 1;
-  const points = board === undefined ? [] : dayPoints(board.slots, state.day);
+  // One array per board and day, so the map is built once and not again on every render.
+  const points = useMemo(
+    () => (board === undefined ? [] : dayPoints(board.slots, state.day)),
+    [board, state.day],
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -244,6 +248,11 @@ export function ScheduleScreen({
             />
           </div>
           <p className="text-text-muted text-sm">{t('boardHelp')}</p>
+          {board.truncated ? (
+            <p role="status" className="text-warning text-sm">
+              {t('truncated')}
+            </p>
+          ) : null}
           <FailureMessage failure={check.failure} />
           <FailureMessage failure={move.failure} />
           <BoardGrid
