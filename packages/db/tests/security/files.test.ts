@@ -43,6 +43,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   vendor_quote: { key: 'procurement.rate.read', scope: 'entity' },
   // Q1: a sheet of QR labels, stored by the render worker.
   label_sheet: { key: 'files.process', scope: 'entity' },
+  // J6: a quality check's photo, taken by whoever writes the project.
+  qc_photo: { key: 'projects.write', scope: 'own' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -61,6 +63,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   vendor_quote: 'procurement.rate.read',
   // Q1: a sheet of QR labels.
   label_sheet: 'inventory.stock.move',
+  // J6: a quality check's photo, read with the project.
+  qc_photo: 'projects.read',
 };
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
@@ -152,6 +156,8 @@ describe('a file is read by its purpose (0062)', () => {
         'letterhead@1',
         'quote_pdf@1',
         'signed_quote@1',
+        // J6: a Lead Converter reads projects at `own` scope, so the QC photos they took.
+        'qc_photo@1',
       ].sort(),
     );
   });
