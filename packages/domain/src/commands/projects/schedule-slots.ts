@@ -9,7 +9,6 @@ import {
   ScheduleSlotDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
@@ -18,6 +17,7 @@ import {
   checkVisit,
   lockSlot,
   overrideFor,
+  requireOpenStep,
   SLOT_AUDIT_FIELDS,
   slotActor,
   slotAudit,
@@ -54,31 +54,7 @@ export const proposeSlot = defineCommand({
       now: ctx.now,
       params: { startsAt },
     });
-    const p = schema.projects;
-    const m = schema.projectMilestones;
-    const [step] = await ctx.tx
-      .select({ projectState: p.state, milestoneState: m.state })
-      .from(m)
-      .innerJoin(p, eq(p.id, m.projectId))
-      .where(
-        and(
-          eq(m.id, input.milestoneId),
-          eq(m.projectId, input.projectId),
-          eq(p.entityId, input.entityId),
-        ),
-      )
-      .limit(1);
-    if (!step) {
-      throw new DomainError('not_found', 'step not found', { reason: 'milestone_missing' });
-    }
-    if (step.projectState !== 'active') {
-      throw new DomainError('conflict', 'the project is not in progress', {
-        reason: 'slot_project_not_active',
-      });
-    }
-    if (step.milestoneState !== 'open') {
-      throw new DomainError('conflict', 'the step is closed', { reason: 'slot_step_closed' });
-    }
+    await requireOpenStep(ctx.tx, input.entityId, input.projectId, input.milestoneId);
     const id = newId();
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: id,
@@ -144,6 +120,7 @@ export const confirmSlot = defineCommand({
       'confirm',
       { actor: slotActor(ctx), now: ctx.now, params: {} },
     );
+    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row.milestoneId);
     const { conflicts } = await checkVisit(ctx, { ...row, slotId: row.id });
     const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
     const written = await writeSlot(ctx, row, {
@@ -189,6 +166,7 @@ export const moveSlot = defineCommand({
       'move',
       { actor: slotActor(ctx), now: ctx.now, params: { startsAt } },
     );
+    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row.milestoneId);
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: row.id,
       entityId: row.entityId,

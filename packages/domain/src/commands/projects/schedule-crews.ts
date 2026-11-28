@@ -1,9 +1,62 @@
-import { CrewDto, DomainError, newId, SaveCrewInput } from '@shakti/contracts';
+import {
+  CrewDto,
+  DomainError,
+  newId,
+  SaveCrewInput,
+  type ScheduleConflictDto,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
-import { peopleOfCompany } from './schedule-shared';
+import type { CommandContext } from '../../command/context';
+import { assessVisit, lockPeople, overrideFor, peopleOfCompany } from './schedule-shared';
+
+/** The most visits still to come of one crew that a change of its people is checked against. */
+const CREW_VISITS_CHECKED = 200;
+
+/**
+ * The clashes the people joining a crew get from its visits not cancelled and not yet over,
+ * each checked by `findScheduleConflicts()` (through `assessVisit()`) with the crew's new members,
+ * with every member held until the transaction ends.
+ */
+async function joiningConflicts(
+  ctx: CommandContext,
+  crew: { id: string; entityId: number },
+  members: readonly string[],
+  joining: readonly string[],
+): Promise<ScheduleConflictDto[]> {
+  if (joining.length === 0) return [];
+  await lockPeople(ctx.tx, members);
+  const s = schema.scheduleSlots;
+  const visits = await ctx.tx
+    .select({
+      id: s.id,
+      projectId: s.projectId,
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+    })
+    .from(s)
+    .where(
+      and(
+        eq(s.crewId, crew.id),
+        inArray(s.state, ['proposed', 'confirmed']),
+        gt(s.endsAt, ctx.now),
+      ),
+    )
+    .orderBy(asc(s.startsAt))
+    .limit(CREW_VISITS_CHECKED);
+  const found: ScheduleConflictDto[] = [];
+  for (const v of visits) {
+    const { conflicts } = await assessVisit(
+      ctx.tx,
+      { ...v, slotId: v.id, entityId: crew.entityId, engineerId: null, crewId: crew.id },
+      members,
+    );
+    found.push(...conflicts.filter((c) => joining.includes(c.personId)));
+  }
+  return found;
+}
 
 /**
  * `projects.crew.save` (J5, docs/03-roadmap-appendix/phase4.md §7.2, §14): a new crew of the
@@ -18,7 +71,7 @@ export const saveCrew = defineCommand({
   peopleOnly: true,
   input: SaveCrewInput,
   output: CrewDto,
-  auditFields: ['crewName', 'memberIds', 'crewArchived'],
+  auditFields: ['crewName', 'memberIds', 'crewArchived', 'overrideReason', 'conflicts'],
   constraintReasons: { crews_entity_name_unique: 'crew_name_taken' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -89,6 +142,15 @@ export const saveCrew = defineCommand({
     const had = before?.memberIds ?? [];
     const leaving = had.filter((id) => !input.memberIds.includes(id));
     const joining = input.memberIds.filter((id) => !had.includes(id));
+    // A person joining a crew joins its visits still to come: their clashes are named and saved
+    // over only with a person's reason, as for a visit (question 6 (a)).
+    const conflicts = await joiningConflicts(ctx, crew, input.memberIds, joining);
+    const overrideReason = overrideFor(
+      ctx,
+      conflicts,
+      input.overrideReason,
+      'crew_schedule_conflict',
+    );
     if (leaving.length > 0) {
       await ctx.tx.delete(m).where(and(eq(m.crewId, crew.id), inArray(m.personId, leaving)));
     }
@@ -114,6 +176,7 @@ export const saveCrew = defineCommand({
         leadId: crew.leadId,
         memberIds,
         crewArchived: crew.archivedAt !== null,
+        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
       },
     });
     return CrewDto.parse({

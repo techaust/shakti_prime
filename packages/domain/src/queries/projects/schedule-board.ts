@@ -46,6 +46,8 @@ const DAY_MS = 24 * HOUR_MS;
 const LONGEST_VISIT_MS = 12 * HOUR_MS;
 /** The board's most visits; 30 engineers × 7 days × 6 visits is 1,260. */
 const BOARD_SLOTS_MAX = 2_000;
+/** The most people whose busy times the board's conflict marks read (`app.schedule_busy()`). */
+const BOARD_PEOPLE_MAX = 200;
 /** The role the board's engineer rows are made of, besides anyone with a visit that week. */
 const ENGINEER_ROLE = 'field_engineer';
 
@@ -223,13 +225,15 @@ export async function scheduleBoard(
         }));
   const peopleOf = (s: { engineerId: string | null; crewId: string | null }) =>
     s.engineerId !== null ? [s.engineerId] : (crewMembers.get(s.crewId ?? '') ?? []);
-  const everyone = [
+  const allPeople = [
     ...new Set([
       ...engineerRows.map((e) => e.id),
       ...crews.flatMap((c) => c.memberIds),
       ...slots.flatMap(peopleOf),
     ]),
-  ].slice(0, 200);
+  ];
+  const peopleCount = allPeople.length;
+  const everyone = allPeople.slice(0, BOARD_PEOPLE_MAX);
   const facts = await busyFacts(
     ctx.tx,
     everyone,
@@ -281,6 +285,8 @@ export async function scheduleBoard(
         ownCompany: a.entityId === input.entityId,
       })),
     people,
+    crewMembers: crews.map((c) => ({ crewId: c.id, memberIds: c.memberIds })),
+    truncated: slots.length >= BOARD_SLOTS_MAX || peopleCount > BOARD_PEOPLE_MAX,
   });
 }
 

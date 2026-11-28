@@ -115,6 +115,38 @@ export function slotDto(
   });
 }
 
+/**
+ * The visit's step and project as they stand: a visit is proposed, confirmed or moved only for an
+ * open step of a project in progress, so an engineer is never sent to a project on hold,
+ * completed or cancelled, nor for a step already done.
+ */
+export async function requireOpenStep(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  milestoneId: string,
+): Promise<void> {
+  const p = schema.projects;
+  const m = schema.projectMilestones;
+  const [step] = await tx
+    .select({ projectState: p.state, milestoneState: m.state })
+    .from(m)
+    .innerJoin(p, eq(p.id, m.projectId))
+    .where(and(eq(m.id, milestoneId), eq(m.projectId, projectId), eq(p.entityId, entityId)))
+    .limit(1);
+  if (!step) {
+    throw new DomainError('not_found', 'step not found', { reason: 'milestone_missing' });
+  }
+  if (step.projectState !== 'active') {
+    throw new DomainError('conflict', 'the project is not in progress', {
+      reason: 'slot_project_not_active',
+    });
+  }
+  if (step.milestoneState !== 'open') {
+    throw new DomainError('conflict', 'the step is closed', { reason: 'slot_step_closed' });
+  }
+}
+
 /** A crew of the company still on the board, with its members; not found otherwise. */
 export async function crewPeople(
   tx: RequestTx,
@@ -220,7 +252,8 @@ export async function busyFacts(
         entityId: r.entity_id,
         startsAt,
         endsAt,
-        kind: r.away_kind ?? 'other',
+        // Another company's time away comes with no kind (`app.schedule_busy()`).
+        kind: r.away_kind,
       });
       continue;
     }
@@ -323,11 +356,12 @@ export function overrideFor(
   ctx: CommandContext,
   conflicts: readonly ScheduleConflictDto[],
   overrideReason: string | null,
+  reason: 'schedule_conflict' | 'crew_schedule_conflict' = 'schedule_conflict',
 ): string | null {
   if (conflicts.length === 0) return null;
   if (overrideReason === null || !isPerson(ctx.principal)) {
-    throw new DomainError('conflict', 'the visit clashes with another booking', {
-      reason: 'schedule_conflict',
+    throw new DomainError('conflict', 'the save clashes with another booking', {
+      reason,
       conflicts,
     });
   }

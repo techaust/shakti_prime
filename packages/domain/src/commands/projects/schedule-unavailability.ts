@@ -9,7 +9,7 @@ import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
-import { peopleOfCompany } from './schedule-shared';
+import { lockPeople, peopleOfCompany } from './schedule-shared';
 
 /**
  * A person's time away on the scheduling board (J5, docs/03-roadmap-appendix/phase4.md §2,
@@ -60,6 +60,9 @@ export const recordUnavailability = defineCommand({
         reason: 'unavailability_person_outside',
       });
     }
+    // Held as a visit's save holds them, so time away and a visit for the same person never
+    // commit side by side unchecked.
+    await lockPeople(ctx.tx, [input.personId]);
     const [row] = await ctx.tx
       .insert(schema.unavailability)
       .values({

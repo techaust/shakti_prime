@@ -30,7 +30,8 @@ export interface AwayFact {
   personId: string;
   startsAt: Date;
   endsAt: Date;
-  kind: UnavailabilityKind;
+  /** Null for another company's time away, whose kind is not shown. */
+  kind: UnavailabilityKind | null;
 }
 
 /** The travel rule: the road factor, the average speed and the buffer between visits. */
@@ -91,19 +92,22 @@ function visitsOf(personId: string, slot: VisitFact, existing: readonly VisitFac
     .sort(byTimeThenId);
 }
 
-/** The person's visit just before the slot (ending at or before its start), if any. */
-function previousOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact | undefined {
-  let previous: VisitFact | undefined;
-  for (const v of visits) {
-    if (v.endsAt.getTime() > slot.startsAt.getTime()) continue;
-    if (previous === undefined || v.endsAt.getTime() >= previous.endsAt.getTime()) previous = v;
-  }
-  return previous;
+/**
+ * The person's visits just before the slot: those ending at or before its start, at the latest
+ * such end. Usually one; several when the person has two visits that end at the same time, and
+ * each is then checked, so which one counts as "before" never depends on the input's order.
+ */
+function previousOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact[] {
+  const before = visits.filter((v) => v.endsAt.getTime() <= slot.startsAt.getTime());
+  const latest = Math.max(...before.map((v) => v.endsAt.getTime()));
+  return before.filter((v) => v.endsAt.getTime() === latest);
 }
 
-/** The person's visit just after the slot (starting at or after its end), if any. */
-function nextOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact | undefined {
-  return visits.find((v) => v.startsAt.getTime() >= slot.endsAt.getTime());
+/** The person's visits just after the slot: those starting at or after its end, at the earliest such start. */
+function nextOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact[] {
+  const after = visits.filter((v) => v.startsAt.getTime() >= slot.endsAt.getTime());
+  const earliest = Math.min(...after.map((v) => v.startsAt.getTime()));
+  return after.filter((v) => v.startsAt.getTime() === earliest);
 }
 
 const KIND_ORDER = { double_booking: 0, unavailable: 1, travel_time: 2 } as const;
@@ -159,16 +163,14 @@ export function findScheduleConflicts(
       }
     }
     const apart = visits.filter((v) => !overlaps(v, slot));
-    const previous = previousOf(slot, apart);
-    if (previous !== undefined) {
+    for (const previous of previousOf(slot, apart)) {
       const neededMin = neededBetween(previous, slot, travel);
       const gapMin = minutesBetween(previous.endsAt, slot.startsAt);
       if (gapMin < neededMin) {
         found.push(conflict('travel_time', personId, { slotId: previous.id, neededMin, gapMin }));
       }
     }
-    const next = nextOf(slot, apart);
-    if (next !== undefined) {
+    for (const next of nextOf(slot, apart)) {
       const neededMin = neededBetween(slot, next, travel);
       const gapMin = minutesBetween(slot.endsAt, next.startsAt);
       if (gapMin < neededMin) {
@@ -197,10 +199,10 @@ export function travelFromPrevious(
   let longest: number | null = null;
   for (const personId of new Set(slot.personIds)) {
     const visits = visitsOf(personId, slot, existing).filter((v) => !overlaps(v, slot));
-    const previous = previousOf(slot, visits);
-    const minutes =
-      previous === undefined ? null : travelMinutes(previous.point, slot.point, travel);
-    if (minutes !== null && (longest === null || minutes > longest)) longest = minutes;
+    for (const previous of previousOf(slot, visits)) {
+      const minutes = travelMinutes(previous.point, slot.point, travel);
+      if (minutes !== null && (longest === null || minutes > longest)) longest = minutes;
+    }
   }
   return longest;
 }
@@ -305,16 +307,16 @@ export function suggestSlots(
           endsAt: new Date(start + durationMs),
           point: project.point,
         };
-        // The visit before on the same day, if any, sets the earliest start and the score.
-        const previous = previousOf(
+        // The visits before on the same day, if any, set the earliest start and the score: the
+        // longest trip from any of them when two end together.
+        let travelMin: number | null = null;
+        for (const previous of previousOf(
           probe,
           visits.filter((v) => !overlaps(v, probe) && v.endsAt.getTime() > midnight),
-        );
-        let travelMin: number | null = null;
-        if (previous !== undefined) {
-          travelMin = travelMinutes(previous.point, project.point, rules);
-          const ready =
-            previous.endsAt.getTime() + (rules.bufferMin + (travelMin ?? 0)) * MINUTE_MS;
+        )) {
+          const trip = travelMinutes(previous.point, project.point, rules);
+          if (trip !== null && (travelMin === null || trip > travelMin)) travelMin = trip;
+          const ready = previous.endsAt.getTime() + (rules.bufferMin + (trip ?? 0)) * MINUTE_MS;
           start = Math.max(start, ready);
         }
         const slot: VisitFact = {

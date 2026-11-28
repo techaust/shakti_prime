@@ -170,6 +170,8 @@ export const SaveCrewInput = z
       .max(CREW_MEMBERS_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'each person once' }),
     archived: z.boolean().default(false),
+    /** Why the people joining are added over a clash with the crew's visits to come. */
+    ...override,
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -291,14 +293,17 @@ export const BoardSlotDto = z
   .strict();
 export type BoardSlotDto = z.infer<typeof BoardSlotDto>;
 
-/** A person's time away within the board's days; `ownCompany` false for another company's. */
+/**
+ * A person's time away within the board's days; `ownCompany` false for another company's, whose
+ * kind is not shown (null).
+ */
 export const BoardAwayDto = z
   .object({
     id: IdSchema,
     personId: IdSchema,
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
-    kind: UnavailabilityKindSchema,
+    kind: UnavailabilityKindSchema.nullable(),
     ownCompany: z.boolean(),
   })
   .strict();
@@ -314,6 +319,10 @@ export const ScheduleBoardDto = z
     away: z.array(BoardAwayDto),
     /** Names of the people the board mentions (crew members, engineers of visits), by id. */
     people: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+    /** The members of each crew the board shows or that has a visit then, so a member's row shows its visits. */
+    crewMembers: z.array(z.object({ crewId: IdSchema, memberIds: z.array(IdSchema) }).strict()),
+    /** The board reached its most visits or people, so some may be left out. */
+    truncated: z.boolean(),
   })
   .strict();
 export type ScheduleBoardDto = z.infer<typeof ScheduleBoardDto>;
