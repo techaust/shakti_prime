@@ -82,6 +82,7 @@ describe('findScheduleConflicts', () => {
         kind: 'double_booking',
         personId: ENG,
         slotId: 'other',
+        projectNo: null,
         unavailabilityId: null,
         unavailabilityKind: null,
         neededMin: null,

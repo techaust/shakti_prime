@@ -206,6 +206,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       kind: 'double_booking' as const,
       personId: 'e2',
       slotId: 'slot-2',
+      projectNo: 'PRJ/0002',
       unavailabilityId: null,
       unavailabilityKind: null,
       neededMin: null,

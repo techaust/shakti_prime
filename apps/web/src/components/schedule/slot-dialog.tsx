@@ -38,7 +38,6 @@ export function SlotDialog({
   assigneeName,
   now,
   nameOf,
-  projectOf,
   onMove,
   onClose,
   onDone,
@@ -49,7 +48,6 @@ export function SlotDialog({
   /** The time the board was read, to tell a visit that has started. */
   now: string;
   nameOf: (personId: string) => string;
-  projectOf: (slotId: string) => string | undefined;
   onMove: () => void;
   onClose: () => void;
   onDone: (message: string) => void;
@@ -169,11 +167,7 @@ export function SlotDialog({
               </>
             )}
           </dl>
-          <ConflictList
-            conflicts={conflicts ?? slot.conflicts}
-            nameOf={nameOf}
-            projectOf={projectOf}
-          />
+          <ConflictList conflicts={conflicts ?? slot.conflicts} nameOf={nameOf} />
           {asksText ? (
             <Field
               id="slot-text"

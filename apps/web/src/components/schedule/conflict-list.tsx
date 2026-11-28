@@ -10,13 +10,10 @@ import { useTranslations } from 'next-intl';
 export function ConflictList({
   conflicts,
   nameOf,
-  projectOf,
 }: {
   conflicts: readonly ScheduleConflictDto[];
   /** A person's name by id. */
   nameOf: (personId: string) => string;
-  /** The project number of another visit, when the board shows it. */
-  projectOf: (slotId: string) => string | undefined;
 }) {
   const t = useTranslations('schedule.conflicts');
   if (conflicts.length === 0) return null;
@@ -26,12 +23,13 @@ export function ConflictList({
       <ul className="mt-1 list-disc pl-5">
         {conflicts.map((c) => {
           const person = nameOf(c.personId);
-          const projectNo = c.slotId === null ? undefined : projectOf(c.slotId);
+          // The server names another visit's project for the request's companies only.
+          const projectNo = c.projectNo;
           const key = `${c.kind}:${c.personId}:${c.slotId ?? c.unavailabilityId ?? ''}`;
           if (c.kind === 'double_booking') {
             return (
               <li key={key}>
-                {projectNo === undefined
+                {projectNo === null
                   ? t('doubleBooking', { person })
                   : t('doubleBookingProject', { person, projectNo })}
               </li>

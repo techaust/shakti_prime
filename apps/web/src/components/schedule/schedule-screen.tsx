@@ -115,11 +115,6 @@ export function ScheduleScreen({
     [people.all, board?.people],
   );
   const nameOf = (id: string) => names.get(id) ?? t('someone');
-  const projectNos = useMemo(
-    () => new Map((board?.slots ?? []).map((s) => [s.id, s.projectNo])),
-    [board?.slots],
-  );
-  const projectOf = (id: string) => projectNos.get(id);
   const crewNames = new Map(crews.map((c) => [c.id, c.name]));
   const assigneeName = (s: { engineerId: string | null; crewId: string | null }) =>
     s.engineerId !== null ? nameOf(s.engineerId) : (crewNames.get(s.crewId ?? '') ?? t('someone'));
@@ -341,7 +336,6 @@ export function ScheduleScreen({
           assigneeName={assigneeName(open)}
           now={now}
           nameOf={nameOf}
-          projectOf={projectOf}
           onMove={() => {
             setVisit({
               mode: 'move',
@@ -363,7 +357,6 @@ export function ScheduleScreen({
           assignees={assignees}
           today={state.day < today ? today : state.day}
           nameOf={nameOf}
-          projectOf={projectOf}
           onClose={() => {
             setVisit(undefined);
           }}

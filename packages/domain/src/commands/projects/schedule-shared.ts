@@ -1,6 +1,6 @@
 import { DomainError, ScheduleSlotDto, type ScheduleConflictDto } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { isPerson } from '../../command/run-command';
 import {
@@ -273,6 +273,31 @@ export async function busyFacts(
   return { visits: [...visits.values()], away };
 }
 
+/**
+ * The conflicts with each other visit's project number filled in, read under the caller's own
+ * policies: a visit of the request's companies the caller reads names its project; another
+ * company's visit stays unnamed (null), shown by its time alone.
+ */
+export async function nameConflictProjects(
+  tx: RequestTx,
+  conflicts: readonly ScheduleConflictDto[],
+): Promise<ScheduleConflictDto[]> {
+  const ids = [...new Set(conflicts.flatMap((c) => (c.slotId === null ? [] : [c.slotId])))];
+  if (ids.length === 0) return [...conflicts];
+  const s = schema.scheduleSlots;
+  const p = schema.projects;
+  const rows = await tx
+    .select({ id: s.id, projectNo: p.projectNo })
+    .from(s)
+    .innerJoin(p, eq(p.id, s.projectId))
+    .where(inArray(s.id, ids));
+  const named = new Map(rows.map((r) => [r.id, r.projectNo]));
+  return conflicts.map((c) => ({
+    ...c,
+    projectNo: c.slotId === null ? null : (named.get(c.slotId) ?? null),
+  }));
+}
+
 /** A visit as the conflict check is asked about it. */
 export interface VisitPlan {
   slotId: string;
@@ -328,7 +353,10 @@ export async function assessVisit(
     point,
   };
   return {
-    conflicts: findScheduleConflicts(slot, facts.visits, facts.away),
+    conflicts: await nameConflictProjects(
+      tx,
+      findScheduleConflicts(slot, facts.visits, facts.away),
+    ),
     travelMin: travelFromPrevious(slot, facts.visits),
   };
 }

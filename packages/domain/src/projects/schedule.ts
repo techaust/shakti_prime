@@ -121,6 +121,8 @@ function conflict(
     kind,
     personId,
     slotId: null,
+    // Named by the reader after the check (`nameConflictProjects()`): the pure check knows no projects.
+    projectNo: null,
     unavailabilityId: null,
     unavailabilityKind: null,
     neededMin: null,

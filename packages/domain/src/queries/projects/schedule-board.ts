@@ -19,6 +19,7 @@ import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
   busyFacts,
+  nameConflictProjects,
   sitePoints,
   visitPeople,
 } from '../../commands/projects/schedule-shared';
@@ -267,6 +268,16 @@ export async function scheduleBoard(
       lng: point?.lng ?? null,
     };
   });
+  // Each clash names the other visit's project, in one read for the whole board.
+  const named = await nameConflictProjects(
+    ctx.tx,
+    boardSlots.flatMap((b) => b.conflicts),
+  );
+  let at = 0;
+  for (const b of boardSlots) {
+    b.conflicts = named.slice(at, at + b.conflicts.length);
+    at += b.conflicts.length;
+  }
   const people = await namesOf(ctx, [...crews.flatMap((c) => c.memberIds), ...visitEngineers]);
   return ScheduleBoardDto.parse({
     firstDay: input.firstDay,

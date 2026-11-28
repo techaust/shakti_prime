@@ -54,6 +54,7 @@ describe('the conflict list', () => {
             kind: 'double_booking',
             personId: ENGINEER,
             slotId: OTHER_SLOT,
+            projectNo: 'PRJ/0002',
             unavailabilityId: null,
             unavailabilityKind: null,
             neededMin: null,
@@ -63,6 +64,7 @@ describe('the conflict list', () => {
             kind: 'unavailable',
             personId: ENGINEER,
             slotId: null,
+            projectNo: null,
             unavailabilityId: OTHER_SLOT,
             unavailabilityKind: 'training',
             neededMin: null,
@@ -72,6 +74,7 @@ describe('the conflict list', () => {
             kind: 'travel_time',
             personId: ENGINEER,
             slotId: '01990000-0000-7000-8000-00000000c599',
+            projectNo: null,
             unavailabilityId: null,
             unavailabilityKind: null,
             neededMin: 47,
@@ -79,7 +82,6 @@ describe('the conflict list', () => {
           },
         ]}
         nameOf={() => 'Ravi'}
-        projectOf={(id) => (id === OTHER_SLOT ? 'PRJ/0002' : undefined)}
       />,
     );
     expect(html).toContain('role="alert"');
@@ -209,6 +211,7 @@ describe('a crew visit in a member’s row, and time away of another company', (
             kind: 'unavailable',
             personId: ENGINEER,
             slotId: null,
+            projectNo: null,
             unavailabilityId: OTHER_SLOT,
             unavailabilityKind: null,
             neededMin: null,
@@ -216,10 +219,39 @@ describe('a crew visit in a member’s row, and time away of another company', (
           },
         ]}
         nameOf={() => 'Ravi'}
-        projectOf={() => undefined}
       />,
     );
     expect(html).toContain('Ravi is away at this time.');
     expect(html).not.toContain('Leave');
+  });
+});
+
+describe('the clash text of a visit booked from the queue', () => {
+  it('names the other visit’s project the check answered, and only by its time when none is given', () => {
+    const clash = {
+      kind: 'double_booking' as const,
+      personId: ENGINEER,
+      slotId: OTHER_SLOT,
+      unavailabilityId: null,
+      unavailabilityKind: null,
+      neededMin: null,
+      gapMin: null,
+    };
+    // As `checkScheduleVisit()` answers the queue's form: the project named by the server, with no
+    // board read on that tab.
+    const named = render(
+      <ConflictList
+        conflicts={[{ ...clash, projectNo: 'JRN/PRJ/2098-99/0051' }]}
+        nameOf={() => 'Ravi Meena'}
+      />,
+    );
+    expect(named).toContain(
+      'Ravi Meena already has a visit for JRN/PRJ/2098-99/0051 at this time.',
+    );
+    // Another company's visit: no project, its time alone.
+    const unnamed = render(
+      <ConflictList conflicts={[{ ...clash, projectNo: null }]} nameOf={() => 'Ravi Meena'} />,
+    );
+    expect(unnamed).toContain('Ravi Meena already has a visit at this time.');
   });
 });

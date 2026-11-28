@@ -1054,3 +1054,59 @@ describe('review fixes', () => {
     ]);
   });
 });
+
+describe('the clash names the other visit’s project (second fix round)', () => {
+  it("names a visit of the request's company by its project, and another company's by its time alone", async () => {
+    const engineer = await person('field_engineer', [E, OTHER]);
+    const mine = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(mine, { engineerId: engineer.id }, '09:30', '10:30'),
+    );
+    const [project] = await asMigrator(
+      (m) =>
+        m<{ project_no: string }[]>`select project_no from projects where id = ${mine.projectId}`,
+    );
+    const elsewhere = await makeProject(HERE, OTHER);
+    const theirs = await run<ScheduleSlotDto>(
+      otherManager,
+      proposeSlot,
+      visit(elsewhere, { engineerId: engineer.id }, '15:00', '16:00'),
+    );
+    const target = await makeProject();
+    const sameCompany = await failure(
+      manager,
+      proposeSlot,
+      visit(target, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    expect(sameCompany.details?.conflicts).toEqual([
+      expect.objectContaining({
+        kind: 'double_booking',
+        slotId: booked.id,
+        projectNo: project?.project_no,
+      }),
+    ]);
+    const otherCompany = await failure(
+      manager,
+      proposeSlot,
+      visit(target, { engineerId: engineer.id }, '15:30', '16:30'),
+    );
+    expect(otherCompany.details?.conflicts).toEqual([
+      expect.objectContaining({ kind: 'double_booking', slotId: theirs.id, projectNo: null }),
+    ]);
+    // The check the queue's form asks answers the same.
+    const checked = await asPrincipal(manager, (context) =>
+      checkScheduleVisit(context, {
+        entityId: E,
+        projectId: target.projectId,
+        engineerId: engineer.id,
+        startsAt: at('10:00'),
+        endsAt: at('11:00'),
+      }),
+    );
+    expect(checked.conflicts).toEqual([
+      expect.objectContaining({ slotId: booked.id, projectNo: project?.project_no }),
+    ]);
+  });
+});

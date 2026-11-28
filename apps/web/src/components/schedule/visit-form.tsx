@@ -68,7 +68,6 @@ export function VisitForm({
   assignees,
   today,
   nameOf,
-  projectOf,
   onClose,
   onDone,
 }: {
@@ -76,7 +75,6 @@ export function VisitForm({
   assignees: Assignees;
   today: string;
   nameOf: (personId: string) => string;
-  projectOf: (slotId: string) => string | undefined;
   onClose: () => void;
   onDone: (saved: ScheduleSlotDto) => void;
 }) {
@@ -288,7 +286,7 @@ export function VisitForm({
           ) : null}
           {clashing ? (
             <>
-              <ConflictList conflicts={conflicts} nameOf={nameOf} projectOf={projectOf} />
+              <ConflictList conflicts={conflicts} nameOf={nameOf} />
               <Field
                 id="visit-reason"
                 label={t('reason')}

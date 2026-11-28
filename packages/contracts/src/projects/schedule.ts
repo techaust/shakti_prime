@@ -42,6 +42,11 @@ export const ScheduleConflictDto = z
     personId: IdSchema,
     /** The other visit (`double_booking`, `travel_time`); null for time away. */
     slotId: IdSchema.nullable(),
+    /**
+     * The other visit's project number, for a visit of the request's companies; null for time
+     * away and for another company's visit, which shows by its time alone.
+     */
+    projectNo: z.string().nullable(),
     /** The time away (`unavailable`); null otherwise. */
     unavailabilityId: IdSchema.nullable(),
     unavailabilityKind: UnavailabilityKindSchema.nullable(),
