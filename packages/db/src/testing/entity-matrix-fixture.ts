@@ -121,6 +121,13 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   stock_movements: 'x.id::text',
   stock_movement_costs: 'x.movement_id::text',
   stock_balances: 'x.id::text',
+  // FN1 proformas and payment milestones.
+  proformas: 'x.id::text',
+  proforma_lines: 'x.id::text',
+  payment_milestone_templates: 'x.id::text',
+  payment_milestones: 'x.id::text',
+  reservation_needs: 'x.id::text',
+  reservations: 'x.id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -188,6 +195,19 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
+      await tx`alter table payment_milestones disable trigger payment_milestones_guard`;
+      await tx`alter table proforma_lines disable trigger proforma_lines_append_only`;
+      await tx`alter table proformas disable trigger proformas_guard`;
+      await tx`alter table payment_milestone_templates disable trigger payment_milestone_templates_append_only`;
+      await tx`delete from payment_milestones where id::text like ${like}`;
+      await tx`delete from payment_milestone_templates where id::text like ${like}`;
+      await tx`delete from proforma_lines where id::text like ${like}`;
+      await tx`delete from proformas where id::text like ${like}`;
+      await tx`alter table payment_milestones enable trigger payment_milestones_guard`;
+      await tx`alter table proforma_lines enable trigger proforma_lines_append_only`;
+      await tx`alter table proformas enable trigger proformas_guard`;
+      await tx`alter table payment_milestone_templates enable trigger payment_milestone_templates_append_only`;
       // J2: a loan names its order and the company's lender.
       await tx`alter table customer_loans disable trigger customer_loans_guard`;
       await tx`delete from customer_loans where id::text like ${like}`;
@@ -209,6 +229,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
+      // H2: a reservation and its need name the order, its line, the bin and the item.
+      await tx`delete from reservations where id::text like ${like}`;
+      await tx`delete from reservation_needs where id::text like ${like}`;
       await tx`delete from dealer_terms where id::text like ${like}`;
       await tx`delete from dealer_outstanding where id::text like ${like}`;
       await tx`delete from sales_order_lines where id::text like ${like}`;
@@ -432,6 +455,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     stock_movements: [],
     stock_movement_costs: [],
     stock_balances: [],
+    // FN1 proformas and payment milestones.
+    proformas: [],
+    proforma_lines: [],
+    payment_milestone_templates: [],
+    payment_milestones: [],
+    reservation_needs: [],
+    reservations: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -591,6 +621,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['vendor_quote', per(e, 0x82), 'application/pdf'],
           // Q1: a sheet of QR labels, read with inventory.stock.move.
           ['label_sheet', per(e, 0x90), 'application/pdf'],
+          // FN1: a proforma's PDF, read with finance.read.
+          ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -644,6 +676,12 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const ingestKey = per(e, 0x54);
         const commissionRule = per(e, 0x37);
         const commission = per(e, 0x38);
+        // FN1: a proforma of the lead's order with its line, a milestone of it, and the company's
+        // payment terms for a segment.
+        const proforma = per(e, 0xa0);
+        const proformaLine = per(e, 0xa1);
+        const milestone = per(e, 0xa2);
+        const paymentTerms = per(e, 0xa3);
         // A second customer of the company with the first one's name, put forward as its
         // duplicate and merged into it: the candidate needs both customers, the merge the first.
         const twin = per(e, 0x22);
@@ -830,6 +868,19 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                   '8413', ${itemRate}, 0.00, 0, 0, 0, 0, 0),
                  (${dealerOrderLine}, ${e}, ${dealerOrder}, 1, ${item}, 'FX-MATRIX', 'matrix item', 'nos', 1, 0,
                   '8413', ${itemRate}, 0.00, 0, 0, 0, 0, 0)`;
+        // H2: the lead's order needs the item, and held it in the group's bin until a person
+        // released it (released, so the bin's reserved quantity stays as the ledger left it).
+        const need = per(e, 0x90);
+        const reservation = per(e, 0x91);
+        await tx`insert into reservation_needs (id, entity_id, sales_order_id, sales_order_line_id, item_id,
+                   qty_needed, qty_backordered, queued_at)
+          values (${need}, ${e}, ${leadOrder}, ${leadOrderLine}, ${item}, 1, 1, now())`;
+        await tx`insert into reservations (id, entity_id, sales_order_id, sales_order_line_id, item_id,
+                   warehouse_id, bin_id, qty, state, expires_at, release_kind, released_reason, created_by)
+          values (${reservation}, ${e}, ${leadOrder}, ${leadOrderLine}, ${item}, ${hub}, ${bin}, 1,
+                  'released', now(), 'by_hand', 'matrix release', ${ownerId})`;
+        rows.reservation_needs.push({ key: need, entities: only });
+        rows.reservations.push({ key: reservation, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
@@ -841,6 +892,21 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                    commission_rule_id, basis, rate, measure, amount, created_by)
           values (${commission}, ${e}, ${account}, ${opportunity}, ${leadOrder}, ${commissionRule}, 'fixed',
                   1.00, 1, 1.00, ${ownerId})`;
+        await tx`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id, place_of_supply_state,
+                   supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${proforma}, ${e}, ${`MX${e.toString()}/PI/2098-99/0001`}, '2098-99', ${leadOrder}, '08',
+                  'intra', 0, 0, 0, 0, 0, 0, 0, ${ownerId})`;
+        await tx`insert into proforma_lines (id, entity_id, proforma_id, sales_order_line_id, position, item_id,
+                   sku, description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value,
+                   cgst, sgst, igst, line_total)
+          values (${proformaLine}, ${e}, ${proforma}, ${leadOrderLine}, 1, ${item}, 'FX-MATRIX', 'matrix item',
+                  'nos', 1, 0, '8413', ${itemRate}, 0.00, 0, 0, 0, 0, 0)`;
+        await tx`insert into payment_milestone_templates (id, entity_id, segment, version, steps_json, created_by)
+          values (${paymentTerms}, ${e}, 'farmer_pumps', 9000, '[{}]'::jsonb, ${ownerId})`;
+        await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                   due_rule, state, created_by)
+          values (${milestone}, ${e}, ${leadOrder}, 1, 'matrix', 'matrix milestone', 0, 'on_confirmation',
+                  'pending', ${ownerId})`;
         // J1: the owner's project of the lead's order, with one step, a second person on it, and
         // a checklist of a version no suite publishes.
         const project = per(e, 0x90);
@@ -909,6 +975,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.dealer_terms.push({ key: terms, entities: only, leadIn: only });
         rows.dealer_outstanding.push({ key: outstanding, entities: only, leadIn: only });
         rows.commission_accruals.push({ key: commission, entities: only });
+        rows.proformas.push({ key: proforma, entities: only });
+        rows.proforma_lines.push({ key: proformaLine, entities: only });
+        rows.payment_milestone_templates.push({ key: paymentTerms, entities: only });
+        rows.payment_milestones.push({ key: milestone, entities: only });
         rows.projects.push({ key: project, entities: only });
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });

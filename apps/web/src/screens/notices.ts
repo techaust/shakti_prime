@@ -36,7 +36,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return '/calling';
     case 'enquiry_routed':
       return '/inbox';
+    // FN1: also the order whose payments are to be planned, where its Payments tab is.
     case 'order_credit_held':
+    case 'payments_not_planned':
+    case 'reservation_expiring':
     case 'loan_rejected':
       return orderHref(notice.entityId, notice.subjectId);
     case 'project_order_cancelled':

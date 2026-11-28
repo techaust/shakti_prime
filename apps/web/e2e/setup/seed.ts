@@ -49,6 +49,7 @@ import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { deliverWaitingEvents } from './deliver-waiting';
+import { ensureFinanceJourneys } from './finance';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
@@ -58,6 +59,7 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // F1 field app foundation.
@@ -916,6 +918,9 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
 
+// FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
+progress('the finance journeys');
+const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -923,6 +928,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
+
+// H2 reservations, after the stock journeys' hub and bins.
+progress('the reservation journeys');
+const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
 
 // J1 projects
 progress('the project journeys');
@@ -1169,7 +1178,9 @@ const seeded: SeededUsers = {
   quotes,
   whatsappQuotes,
   orders,
+  finance,
   uat,
+  reservations,
   recordings,
   loans,
 };

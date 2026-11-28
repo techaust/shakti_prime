@@ -227,6 +227,27 @@ export {
   readStockValuation,
 } from './queries/inventory/stock';
 export { existingSerialsOf } from './stock/serials';
+// H2 reservations and availability
+export {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from './commands/inventory/reservations';
+export {
+  fillBackorders,
+  scanReservations,
+  RESERVATION_BATCH,
+} from './commands/inventory/reservations-jobs';
+export {
+  previewLineAvailability,
+  readLineAvailability,
+  readsStockCounts,
+} from './queries/inventory/availability';
+export {
+  listItemBackorders,
+  listReservations,
+  RESERVATION_LIST_LIMIT,
+} from './queries/inventory/reservations';
 export { archiveKit, createKit, updateKit } from './commands/catalogue/kits';
 export { setPumpCurve } from './commands/catalogue/pump-curve';
 // U1 vendors and supplier quotes.
@@ -965,6 +986,32 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from './commands/finance/index';
+export {
+  milestoneDueOn,
+  milestoneLoanAnswer,
+  planMilestones,
+  splitMilestoneAmounts,
+} from './finance/plan-milestones';
+export type {
+  LoanGateAnswer,
+  MilestoneMoments,
+  OrderLoan,
+  PlannedMilestone,
+} from './finance/plan-milestones';
+export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
+export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {

@@ -197,6 +197,17 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
+    // never changed, and an order's milestones are written only through
+    // app.record_order_milestones() and change only their waiver (column grants).
+    proformas: { i: true, u: false },
+    proforma_lines: { i: true, u: false },
+    payment_milestone_templates: { i: true, u: false },
+    payment_milestones: { i: false, u: false },
+    // H2: needs and reservations are written only by the reservation definers, as the table
+    // owner (reservations.test.ts).
+    reservation_needs: { i: false, u: false },
+    reservations: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
@@ -530,14 +541,25 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
+      // A quote's or an order's availability per line, status only without inventory.stock.read
+      // (H2).
+      'app.line_availability(text,uuid)',
+      // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
+      // dispatch's payment gate.
+      'app.order_dispatch_payment_gate(uuid)',
+      'app.order_finance_readable(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
-      // payment milestones (Phase 5).
+      // payment milestones (FN1, also by the platform planning them).
       'app.order_loan_gate(uuid)',
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
+      // The quote builder's lines' availability before the quote is made (H2).
+      'app.preview_availability(smallint,jsonb)',
+      // FN1: the proforma print loader of the render worker.
+      'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
       'app.project_customers(uuid[])',
