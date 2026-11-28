@@ -37,7 +37,7 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 1. **H2:** #308 open (prepped after J1 first, so it goes first). C1 is carried by H3, which merges after it.
 2. **FN1:** #309 merged 16:43 (`main` 055332d8, migrations 0263 to 0268). CI on `main` green; dev and staging migrated through 0268 (seeded, `db:verify`), health 200 on both serving 055332d8 (17:00 UTC).
 3. **HR1:** #310 open (18:55; re-prepped after H2 and FN1 in the lead VM, migrations 0269 to 0271; `/catalogue` 248). Needs the owner's `checks-ok`; the lead's session is subscribed. Next in the lead VM after it merges: U2's re-prep.
-5a. **TC2:** prepped after J1 (15:16, before H2).
+5a. **TC2:** re-prep after FN1 running in the lead VM (20:45; worktree `/home/user/shakti-wt/tc2-tally-ingest`, Postgres 54334), ends `report: tc2-tally-ingest prepped after fn1`. Needs `checks-ok` (`js-budget.json`).
 4. **R3:** full prep queued (lane 123). R3's audit field is `claimRejectedReason`.
 5. **TC2:** full prep queued (lane 125).
 6. **U2:** re-prepped after FN1 in the lead VM (20:40, `fcb53686`; migrations 0269 to 0277; `/price-master` 249; the catalogue items' date as `<time>` as HR1 did). After HR1 merges: the lead takes `main`, renumbers after 0271, remakes `notification-settings` and the catalogue pictures (both slices change them) per project, and opens the PR (needs `checks-ok`). Worktree `/home/user/shakti-wt/u2-purchase-orders`, Postgres 54333 (stopped).
