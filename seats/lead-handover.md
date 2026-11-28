@@ -29,7 +29,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **18:35:** J5's fixes read and accepted; prep lane 138 on seat 2 after 123 and 137. R3's restart (123) had not committed by 18:30: if still nothing by 19:10, replace the lane.
 - **19:10:** R3's lane 123 (seat 2) never restarted; replaced by lane 139 on seat 4 after F2's prep.
 - **19:55:** F2 prepped on 055332d8 (migrations 0269, 0270; finding 9 fixed; phone's two catalogue pictures carry the 29-11 date: take `main`'s at the next merge). J6 and U2 are on their baselines.
-- The next lane id is **140**.
+- **20:35:** J6's prep blocked on its own phone Costs tab (Reverse off screen); second fix round 140 and prep 141 on seat 3. #310 green, waiting for `checks-ok`.
+- The next lane id is **142**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
