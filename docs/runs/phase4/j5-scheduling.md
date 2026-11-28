@@ -5,9 +5,9 @@
 | Branch | `feat/j5-scheduling` on GitHub, from `main` after J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
-| Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account), early check and done |
-| State | done |
-| Next step | the review; the prep runs the journey and makes the Linux baselines |
+| Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
+| State | fixes |
+| Next step | the lead reads the fix diff; the prep takes `main` in, runs the journey and makes the Linux baselines |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -196,6 +196,40 @@ Skills loaded: `add-table`, `add-command` (the early check). Opus 5.5 at high ef
 - The map is checked by the build (the worker file emitted, the chunk naming it) and by unit tests, not in a browser with real tiles (no tile address here). Turbopack also copies MapLibre's development builds and its main module to `/_next/static/media` (from MapLibre's own `new URL()` patterns); they are never loaded.
 - In the whole security suite, `alert-counts.test.ts` failed once on this slot's database because the journeys' seed (run here first) had left `agent:copilot` settings for company 3; with those three seed rows removed it passed (8 of 8). It is not this slice's file, and a fresh database does not have them.
 - HR1's approved leave writing time away stays the named follow-up (assumption 11).
+
+### 28-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54332): fixes
+Opus 5.5 at high effort. The one fix round, from `c8091616`: all thirteen findings, as the lead's triage says. `main` is not taken in (the prep does that). The slot database was a new container: migrated and seeded first; no journey seed was run this round.
+
+**Fixes:**
+- **M1** (migration `0262_j5_review_fixes.sql`): the six write policies of `crews`, `crew_members` and `unavailability` now ask `(select app.request_is_person())`, and the three guards refuse a write from an agent or the platform in a request. That covers a removal too (`before insert or delete` on `crew_members` and `unavailability`) and every update of a crew (`before insert or update`). The guards keep 0261's people-of-the-company checks. A write with no request context, which is how the owner's fixtures run, is left to the policies. New security case: the Orchestrator's inserts, update and deletes are refused (42501 from the guard, the policy, or no row found), while the same deletes from a scheduler go through.
+- **M2** (0262): `app.schedule_busy()` returns `away_kind` null for another company's time away. `AwayFact.kind`, `BoardAwayDto.kind` and the conflict's `unavailabilityKind` are null for it, so the audit row keeps no kind, and the clash reads "{person} is away at this time." SECURITY §3.2 and DATABASE §4.1 now say that another company's visit and time away come with their time and company only. Tests: a security case for the null kind beside company 1's `leave`, a domain case naming another company's leave without its kind, and a component case for the sentence.
+- **M3**: `projects.crew.save` takes `overrideReason`. When people join, it locks every member (`lockPeople()`), checks the crew's visits that are not cancelled and not yet over (up to 200) with the new members through `assessVisit()`, and keeps the clashes of the people joining. It refuses with `crew_schedule_conflict` (its own catalogue sentence, since `schedule_conflict`'s speaks of "this visit") unless a person gives a reason. The reason and the conflicts go in the audit row (`auditFields` gains `overrideReason` and `conflicts`). The crew dialog shows a "Why add them anyway" field after that refusal. Domain test: the double booking is named, then saved with a reason and audited.
+- **M4**: `requireOpenStep()` (in `schedule-shared.ts`) now serves propose, confirm and move: a project not in progress refuses with `slot_project_not_active`, a closed step with `slot_step_closed`. Cancel stays open. Domain test: confirm and move on a project on hold are refused, confirm on a done step is refused, and cancelling still works.
+- **M5**: `DndContext` gets `announcements` from `schedule.board.announce.*`. They name the visit by its project number and the cell by its person or crew and its day or hour, never an id.
+- **M6**:
+  - The previous and next visits are now every visit tied at the latest end or the earliest start, so which one counts never depends on input order. `travelFromPrevious()` and `suggestSlots()` take the longest trip from the tied ones.
+  - New seeded tests: `findScheduleConflicts()` against a pairwise oracle over 400 generated days, a moved visit included; `suggestSlots()` over 150 generated worlds never offers a time the oracle finds a clash in, nor one outside the working day; and a case of two visits ending together.
+  - The keyboard path: the visit form's logic moved into tested helpers in `screens/schedule.ts` (`targetPlan`, `targetClashes`, `visitOf`, `planProblem`, `visitStep`, `checkInputOf`, `saveInputOf`). Tests cover the move's own place, the changed time, the check and the save with the visit's id; a drop's clashes carried into the form; a reason asked before saving over them; and a new visit's proposal.
+  - The journey now focuses the booked visit, presses Enter, chooses Move, changes the time to 15:00 and saves with the keyboard, then finds the visit at 15:00.
+  - Nothing here is a DOM-driven component test: `apps/web` has no DOM test library (jsdom or Testing Library), and adding one is a package change. The browser half is the journey's.
+- **L1**: the map's points are memoised on the board and the day.
+- **L2**: in the engineer view a crew's visit also shows in each member's row, read only and not draggable, labelled "with a crew". The board DTO carries `crewMembers`, and `slotInRow()` answers `own`, `member` or nothing, so its comment is now true.
+- **L3**: the gating moved into `mapTileUrlFrom()` and `offeredMapTiles()`, which the page calls. Unit tests cover the https address with `{z}`, `{x}` and `{y}`, no tiles with the flag off, and none with no address. The journey asserts that no "Show map" button appears with the flag off.
+- **L4**: SECURITY says the tile address, key included, reaches every scheduler's browser, so the vendor's key must be limited to the environment's origin.
+- **L5**: `projects.unavailability.record` locks the person before the insert.
+- **L6**: the board DTO's `truncated` is true at 2,000 visits or over 200 people, and the board then says so in a status line.
+- **L7**: `J5_PERSON` now sits above `PEOPLE_ONLY_INPUTS`' comment.
+
+**Follow-up for STATUS (M4):** J1's cancel and hold should cancel a project's open visits, or the board should mark them. Until then such a visit cannot be confirmed or moved, only cancelled.
+
+**Test counts after the round:** `packages/domain/src/projects/schedule.test.ts` 23, `packages/domain/tests/commands/schedule.test.ts` 26, `packages/db/tests/security/schedule.test.ts` 13, `apps/web/src/screens/schedule.test.ts` 16, `apps/web/src/components/schedule/schedule.test.tsx` 6, `apps/web/e2e/schedule.spec.ts` 2 journeys (not run here: no sign-in on a seat; the prep runs them and makes the baselines).
+
+**Checks run (this seat, Postgres 54332):**
+- `pnpm test:security` (on the new database, migrated and seeded first): `@shakti/db` 69 files, 2,044 passed; `@shakti/domain` 116 files, 1,623 passed; `web` 42 files, 499 of 500. `tests/outbox-event-route.test.ts` ("the publisher delivers a subscribed event to its worker") failed once while another agent's journeys ran on the VM; it is not this slice's file, and alone it passed 25 of 25.
+- `pnpm typecheck`: 12 tasks successful. `pnpm lint` (the whole repository): clean. `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: clean.
+- Unit tests: `@shakti/domain` 114 files, 2,895 passed; `web` 171 files, 1,302 passed (1 skipped, as on `main`); `@shakti/db` 12 files, 163 passed (the generated documents are current; `pnpm db:docs` was re-run for 0262).
+- `pnpm build`: 2 tasks successful. `pnpm --filter web js-budget`: "Every page is within its budget (70 pages)"; `/projects/schedule` 229.4 kB of 241.
+- Not run: the journeys (no sign-in on a seat), and the `EXPLAIN` spike again (the queries' plans are unchanged; `app.schedule_busy()` changed only in a selected column).
 
 ## Review
 
