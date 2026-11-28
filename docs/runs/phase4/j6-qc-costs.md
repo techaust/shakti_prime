@@ -256,3 +256,52 @@ Diff `origin/main...feat/j6-qc-costs` (merge base `eb0f3017`). No critical or hi
 - **L4:** a turned-down inspection's photos may be named again; one photo id under two items is refused. Tests for both.
 - **L5:** "Open photo" only when the viewer can read the file (entity scope, or the viewer submitted the check); DATABASE and SECURITY say `own` readers see only their own photos.
 - **L6:** the lead edits phase4 §7.3's Built record at integration once the owner answers question 1.
+
+### Integration prep, blocked (28-11-2026, cloud VM, seat worktree `j6-qc-costs`, Postgres 54331; `integrate.sh` on 54340)
+`main` at 055332d8 (#309 FN1, with #308 H2 before it; HR1 had not merged) taken in by the merge commit f31e29de, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says: `merge-union.py` on the lists, then every hunk read by hand; `merge-json.py` on `en.json` (no key changed on both sides); `merge-copylint.py`; the rest by hand; `pnpm install --offline --frozen-lockfile`; `renumber-migrations.mjs origin/main 5d369070`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs`. `.env` took F1's four keys, empty, from `.env.example`. A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** J6's two move after FN1's 0268, with journal times after it: 0260 → 0269 `j6_qc_costs`, 0261 → 0270 `j6_qc_costs_rls`. Their SQL is the slice's as written, except the one change below. DATABASE's J6 rows cite the new numbers (7 lines); the code cites none.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | FN1's 0266 (Q1's `label_sheet`, FN1's `proforma_pdf`) | **Broken by the merge, fixed.** J6's 0270 was written from Q1's 0242 and would have dropped `proforma_pdf`. It now holds every line of 0266, plus `qc_photo` in write (`projects.write:own`) and read (`projects.read`). A diff against 0266 shows only those two added lines. The edit was made after `renumber-migrations.mjs` ran. |
+| `files_purpose_check` | FN1's 0265 | Not redefined by J6. `qc_photo` has been in the check since 0040, and 0265 keeps it with `label_sheet` and `proforma_pdf`. The schema matches, since `db:generate` reports no change. |
+| `vendors_kind_check` | None (J6's own new column and check) | No clash. Nothing in 0260 to 0268 touches `vendors`. `enum-sync` pairs `VENDOR_KINDS`. |
+| J1's `project_milestones` and its step guard | J1's 0245 to 0259 | No clash. FN1 and H2 add nothing to `project_milestones`: no column, trigger or check in 0260 to 0268, and no change to its schema. J6's `project_milestones_qc_guard` trigger and its functions (`qc_step_clear`, `project_qc_signed_off`, `project_milestones_qc_guard`, `qc_inspections_guard`, `project_cost_lines_guard`) are new names that no other migration uses. |
+| `app.platform_only_permissions()`, the activity and notification type checks | — | Not redefined by J6. |
+| Foreign keys | — | J6 adds keys only on its own three tables, pointing to entities, principals, projects, milestones, vendors and checklists. It changes no key on `main`'s tables and adds none on a customer or lead id. |
+
+**Shared lists:** I searched every merged list for a key used twice and found none: the menu's ids and labels, the command and machine registries, the event catalogue, the permissions, the copy-lint button keys, the journeys' users and the testing lists. The union in `nav.ts` had lost the closing `},` between J6's Checklists entry and FN1's Payment terms entry; I put it back. In `client-namespaces.ts`, `/projects` keeps J6's `files` and `/quotes` takes H2's `holds`. The matrix fixture's `per(e, 0xa0)` to `0xa2` are used both by J6 (checklist, inspection, cost line) and by FN1 (proforma, its line, a milestone). They name rows in different tables, and `main` already shares offsets the same way (0x90 four times). The security suite passes, so I left them.
+
+**Fixed after a part ran, as the merge broke it:** the first `unit` run failed `data-docs.test.ts`, because I had run `db:docs` before correcting DATABASE's migration numbers. I regenerated it (3b2c1544).
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), on 3b2c1544 except the first part, which ran on f31e29de. The first `security dbverify` run was killed by the VM's restart and run again:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)` (on the second run). contracts 347, db 166, domain 3021, web 1299 (1 skipped), field 31, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 71 files, 2171 passed; domain 121 files, 1677 passed; web 43 files, 506 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: `=== INTEGRATION FAILED`, failed only by `jsbudget`. The audit found nothing new (3 moderate, already ignored), the build passed, and gitleaks scanned 31 commits and found no leaks. `/price-master` loads 248.1 kB against its budget of 248 kB. It measured 247.6 kB at FN1's prep, and J6 does not touch the page: the shared staff menu grew by J6's Checklists entry, and every staff page grew by 0.1 to 0.5 kB with it. Following the seat's note, `js-budget.json` is not edited. Measured against their budgets: `/price-master` 248.1 of 248, `/projects/[entityId]/[projectId]` 230.6 of 242, `/settings/checklists` 208.3 of 219, `/settings/project-steps` 207.7 of 217, `/settings/payment-terms` 198.5 of 208, `/home` 191.5 of 195.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 255 passed; 11 pictures written | 255 passed, nothing written; committed c9316d6b |
+| desktop-dark | 241 passed, 14 skipped; 11 pictures written | 241 passed, 14 skipped, nothing written; committed 7ae9e47b |
+| phone | **240 passed, 1 failed, 14 skipped**; 11 pictures written | not run; no phone picture committed |
+
+What the pictures show, on both desktop projects:
+- **New (6):** `qc-costs.spec.ts`'s own screens: `qc-form`, `qc-waiting`, `costs-form`, `costs-tab`, `qc-engineer` and `checklists`.
+- **Changed by the menu (4):** `design`, `admin-agents`, `integration-health` and `settings-pipelines`. In each, only the Executive's menu mask grew by one entry, Settings › Checklists (7,582 pixels at 8,1496 to 231,1530).
+- **Changed on the home page (1):** `home-executive` shows the new Quality checklists card under Where to go, so the cards after it move along and the page is 20 pixels taller.
+
+The QC project's number is 0031 on desktop-light and 0032 on desktop-dark. The seed sets it per project, and it was the same in each verify run.
+
+**Why this is blocked (the slice's own, not the merge's).** On phone, `qc-costs.spec.ts:121` "a labour charge is added, its amount worked out, then reversed" fails at line 149, `table.getByRole('button', { name: 'Reverse' }).click()`. The click times out after 60 s with `<dt …>People on this project</dt> … subtree intercepts pointer events`, and on other tries `<th scope="col">` intercepts. The retry then fails at line 125, since the first try had already added the charge. The phone `costs-tab` picture shows the cause: in `components/projects/costs-panel.tsx`, the table's eight columns are squeezed into the phone's width inside `overflow-x-auto`. The amounts overlap ("Labour2.5", "₹1,200₹3,000"), the note wraps one letter at a time, and Reverse is cut off at the right edge, where it cannot be clicked. The merge changed nothing this panel uses (no change on `main` to `packages/ui`, `components/ui` or `components/projects`). The seat could not run its journeys, so this is the first time the test has run. It needs a fix by the slice, for example a phone layout for the charges or columns that keep their width. After the fix, phone needs its update and verify runs, and the desktop `costs-tab` pictures need checking too. The phone pictures of this run are kept outside the repository.
+
+**Other problems to report (not fixed):**
+- `qc-waiting` and `costs-tab` are taken while their notice is still on screen ("Quality check submitted.", "Charge added."). The spec waits for the notice to appear and then takes the picture, so whether the notice is caught depends on the runner's speed. That is [§10](../../runbooks/slice-integration.md#10-lessons)'s floating-notice lesson: wait for `[data-sonner-toast]` to reach count 0 before `snap`. Both desktop pictures show the notice and passed their verify here, but CI's faster runners may differ.
+- `qc-form` shows "Enter a number in the range shown." under 231, which is inside 200 to 250. `costs-form` shows "Enter a quantity above zero, with at most three decimals." under 2.5. Both are left over from the journey's earlier refused submit, because the form clears its errors only on the next submit. The pictures are stable, but each shows a sentence that is wrong for the value beside it.
+- Phone's `catalogue-items` and `catalogue-read-only` (`catalogue.spec.ts`, from `main`, not J6) changed only in the date each item was made: 28-11-20… became 29-11-20…, because the run crossed midnight IST. These pictures show a date that changes from run to run on phone, and nothing masks it. They are left as `main` has them.
+- DATABASE's list of who writes and reads each file purpose ("Who creates and reads a file") still has no `qc_photo` line and says "the field purposes by no request yet". The slice's branch never had that line, so the merge did not drop it.
