@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 28-11-2026 13:50 UTC
+updated: 28-11-2026 14:10 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -146,3 +146,11 @@ run_file: docs/runs/phase4/j3-documents.md
 wait_for: none
 done_when: report: j3-documents prepped after j1
 note: a full prep after J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 115 (one prep at a time): take main in as the prep prompt says, migrations after 0259 (others wait with 0260 onward). Besides the prep prompt, three integration items that J1's merge makes due (they are allowed beyond "fix only what the merge broke"): (1) the foreign key from J3's project column to projects (id, entity_id) now that J1's table is on main; (2) redefine J1's stub app.project_missing_documents() over J3's definer, keeping J1's signature, grants and search_path, with a test that a project lacking a required document answers it and one with it does not; (3) write app.file_purpose_grant() and files_purpose_check from main's latest (0242, Q1's label_sheet) plus J3's customer_document. Diff each against main's latest in the entry. Commit with the subject "report: j3-documents prepped after j1".
+
+lane: 130
+role: prep
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: none
+done_when: report: h3-stock-counts prepped after h2
+note: a full prep after H2 (#308, migrations 0260 to 0262, merged at 2cd02a14), J1 (#307, 0253 to 0259) and F1 (#306, 0247 to 0252), after lane 126 (one prep at a time): take main in as the prep prompt says, migrations after main's last. Besides the prep prompt, C1 from the addendum's re-check is due now that H2 is on main: redefine H2's app.line_availability() (and app.free_availability() if that is where the counts are read) from main's latest so that a holder of inventory.count.record without inventory.stock.adjust gets no quantity for an item while a live count covers it, every other reader unchanged, with one test. H3 also checks its restrictive policies on stock_balances, stock_movements and serials against H2's definers (app.stock_reserve(), app.stock_unreserve(), app.fill_backorders(): definers, so unaffected, but say so) and its redefinitions (app.platform_only_permissions() now with H2's inventory.reservations.process, app.next_document_no(), document_sequences_doc_type_check, app.stock_move() with H2's reserved rule) against main's latest. Commit with the subject "report: h3-stock-counts prepped after h2".

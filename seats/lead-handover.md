@@ -8,7 +8,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **#306 F1 field app foundation:** migrations 0247 to 0252. The first native Android build failed on AGP 9 (`BuildConfig` in WatermelonDB). It was fixed by the config plugin `apps/field/plugins/with-watermelondb-build-config.js`, after which the Android job passed.
 - **#307 J1 projects:** migrations 0253 to 0259.
 - **Dev and staging:** migrated through 0259, `db:verify` passed, `/api/v1/health` and `/health/ready` 200 on both (12:10 UTC).
-- **Open:** #308 H2 (migrations 0260 to 0262, no checks file; merges itself on green). The lead's session is subscribed to it.
+- **#308 H2 merged** at 14:02 (migrations 0260 to 0262, `main` 2cd02a14). CI on `main` then dev and staging migrations: see below or the CHANGELOG.
+- **FN1's re-prep after H2 runs in the lead's VM** (worktree `/home/user/shakti-wt/fn1-proformas`, Postgres 54331): it ends `report: fn1-proformas prepped after h2`; migrations 0263 to 0268.
 - **J5's packages:** the lead added `@dnd-kit/core` 6.3.1 and `maplibre-gl` 6.18.0 (question 12; 6.19 and 6.20 were under two weeks old) to `apps/web` on `feat/j5-scheduling` (`c0ff052c`).
 
 ## Owner decisions today (record in DECISIONS at end-session, with the documents PR)
@@ -21,7 +22,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **Seat 2** (max 5): J5 continue (121); full preps of R3 (123), then U2 (124).
 - **Seat 3** (max 5): HR1's full prep (115, baselines running at 14:00); J6 build (116, early check not yet); J3's full prep (126) after 115.
 - **Seat 4** (max 2): F2 continue (122; the site merge check moved into `crm.site.upsert`'s transaction); TC2's full prep (125).
-- The next lane id is **130**.
+- **Seat 3** also: H3's full prep after H2 with C1 (lane 130), after 126.
+- The next lane id is **131**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)
