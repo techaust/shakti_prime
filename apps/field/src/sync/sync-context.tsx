@@ -1,0 +1,74 @@
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import type { Api } from '../auth/api';
+import type { Session } from '../auth/session';
+import { useSession } from '../auth/session-context';
+import type { SyncEngine, SyncStatus, SyncTransport } from './engine';
+import { startSyncLoop } from './loop';
+
+const SyncContext = createContext<SyncEngine | undefined>(undefined);
+
+/** The engine for the screens below, without the loop: for tests, which run syncs themselves. */
+export const SyncEngineProvider = SyncContext.Provider;
+
+/**
+ * The sync routes through the person's session: the bearer token kept fresh, one retry after a
+ * token the phone's clock thought still good. A phone signed out on the way answers `unauthorized`.
+ */
+export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>): SyncTransport {
+  const signedOut = { ok: false as const, reason: 'unauthorized' };
+  return {
+    pull: async (since, limit) =>
+      (await session.withBearer((token) => api.syncPull(token, since, limit))) ?? signedOut,
+    push: async (batchKey, commands) =>
+      (await session.withBearer((token) => api.syncPush(token, batchKey, commands))) ?? signedOut,
+  };
+}
+
+/**
+ * Holds the app's sync engine and runs its loop while the person works (on start, back on the
+ * screen, every 5 minutes, sooner while offline). A refusal goes to the session: an app below the
+ * minimum version shows the update gate, a phone signed out at the office signs out here.
+ */
+export function SyncProvider({ engine, children }: { engine: SyncEngine; children: ReactNode }) {
+  const session = useSession();
+  useEffect(
+    () =>
+      startSyncLoop(engine, {
+        onForeground(listener) {
+          const subscription = AppState.addEventListener('change', (next) => {
+            if (next === 'active') listener();
+          });
+          return () => {
+            subscription.remove();
+          };
+        },
+        onOutcome(outcome) {
+          if (outcome.kind === 'refused') void session.refused(outcome.reason);
+        },
+      }),
+    [engine, session],
+  );
+  return <SyncContext.Provider value={engine}>{children}</SyncContext.Provider>;
+}
+
+/** The engine where the app has one (the person is signed in and the app open), else undefined. */
+export function useMaybeSyncEngine(): SyncEngine | undefined {
+  return useContext(SyncContext);
+}
+
+export function useSyncEngine(): SyncEngine {
+  const engine = useContext(SyncContext);
+  if (engine === undefined) throw new Error('useSyncEngine is used outside SyncProvider');
+  return engine;
+}
+
+export function useSyncStatus(given?: SyncEngine): SyncStatus {
+  const fromContext = useContext(SyncContext);
+  const engine = given ?? fromContext;
+  if (engine === undefined) throw new Error('useSyncStatus is used outside SyncProvider');
+  return useSyncExternalStore(
+    (listener) => engine.subscribe(listener),
+    () => engine.getStatus(),
+  );
+}

@@ -257,6 +257,15 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     /** The access token for a call: the one in memory while it has time left, else a new one. */
     accessToken: currentToken,
 
+    /** A bearer call made elsewhere (the sync engine), with the same refresh and one retry. */
+    withBearer,
+
+    /**
+     * Acts on a refusal such a call gave: the update gate, or the end of the phone's sign-in;
+     * answers whether it did.
+     */
+    refused,
+
     /** The app went to the background (React Native's `AppState`). */
     wentToBackground(): void {
       backgroundSince ??= now();

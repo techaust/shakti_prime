@@ -4,7 +4,10 @@ import {
   MeResponse,
   MobileRevokeResponse,
   MobileTokenResponse,
+  SyncPullResponse,
+  SyncPushResponse,
   type MobileDevice,
+  type SyncCommand,
 } from '@shakti/contracts';
 import { apiBaseUrl, appVersion } from '../config';
 
@@ -22,11 +25,19 @@ interface Parser<T> {
 
 async function call<T>(
   path: string,
-  init: { method: 'GET' | 'POST'; body?: unknown; accessToken?: string },
+  init: {
+    method: 'GET' | 'POST';
+    body?: unknown;
+    accessToken?: string;
+    headers?: Record<string, string>;
+  },
   parser: Parser<T>,
   fetchImpl: typeof fetch,
 ): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { [API_HEADERS.appVersion]: appVersion() };
+  const headers: Record<string, string> = {
+    ...init.headers,
+    [API_HEADERS.appVersion]: appVersion(),
+  };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.accessToken !== undefined) headers.authorization = `Bearer ${init.accessToken}`;
   let response: Response;
@@ -85,6 +96,29 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         fetchImpl,
       ),
     me: (accessToken: string) => call('/me', { method: 'GET', accessToken }, MeResponse, fetchImpl),
+    // F2: the sync routes (docs/06-api.md §3.2).
+    syncPull: (accessToken: string, since: string | undefined, limit: number) =>
+      call(
+        `/sync/pull?${new URLSearchParams({
+          ...(since === undefined ? {} : { since }),
+          limit: String(limit),
+        }).toString()}`,
+        { method: 'GET', accessToken },
+        SyncPullResponse,
+        fetchImpl,
+      ),
+    syncPush: (accessToken: string, batchKey: string, commands: readonly SyncCommand[]) =>
+      call(
+        '/sync/push',
+        {
+          method: 'POST',
+          accessToken,
+          body: { commands },
+          headers: { [API_HEADERS.idempotencyKey]: batchKey },
+        },
+        SyncPushResponse,
+        fetchImpl,
+      ),
   };
 }
 

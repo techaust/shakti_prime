@@ -50,7 +50,8 @@
   },
   "tabs": {
     "today": "Today",
-    "settings": "Settings"
+    "settings": "Settings",
+    "conflicts": "To check"
   },
   "errors": {
     "invalid_credentials": "That email and password don't match. Check them and try again.",
@@ -68,5 +69,71 @@
     "integration_unavailable": "Signing in isn't working right now. Try again in a few minutes.",
     "validation_failed": "Check the email and password and try again.",
     "unexpected": "Something went wrong on our side. Try again in a few minutes."
+  },
+  "sync": {
+    "heading": "Your changes",
+    "lastSent": "Last sent to the office at {time}.",
+    "neverSent": "Nothing sent to the office from this phone yet.",
+    "waiting": "{count, plural, one {# change is waiting to be sent.} other {# changes are waiting to be sent.}}",
+    "allSent": "Every change you made has been sent.",
+    "offline": "No signal. Your changes are kept on this phone and sent when you are back online.",
+    "toCheck": "{count, plural, one {# change needs you to check it.} other {# changes need you to check them.}}",
+    "retry": "Send now",
+    "sending": "Sending…"
+  },
+  "conflicts": {
+    "title": "Changes to check",
+    "intro": "These changes could not be made as you sent them. Look at both versions, then choose.",
+    "emptyTitle": "Nothing to check",
+    "emptyBody": "Every change you made has reached the office, or is waiting to be sent.",
+    "yours": "Yours",
+    "office": "At the office",
+    "notFilled": "Not filled in",
+    "gone": "No longer on your list",
+    "madeAt": "You made this change on {time}.",
+    "keep": "Send mine again",
+    "discard": "Keep the office's",
+    "dismiss": "OK",
+    "reasons": {
+      "state_changed": "Someone at the office moved this on before your change arrived, so it was not made.",
+      "field_newer_on_server": "Someone else changed these details after you did. Your other changes were made. Choose which version to keep.",
+      "record_removed": "This is no longer on your list, so your change was not made.",
+      "stock_short": "There was not enough stock for this, so it was not recorded."
+    },
+    "refused": {
+      "forbidden": "You're not allowed to make this change. Ask your manager.",
+      "not_found": "What this change was for is no longer there.",
+      "validation_failed": "Some details of this change were not right, so it was not made.",
+      "conflict": "This change clashed with another one and was not made.",
+      "sync_command_unknown": "This change can't be sent from the app. Make it on the website instead.",
+      "documents_missing": "Some documents this step needs are not filed yet. File them, then mark the step done again.",
+      "other": "This change was not accepted."
+    },
+    "commands": {
+      "completeStep": "Step marked done",
+      "editSite": "Site's details changed",
+      "other": "A change you made"
+    },
+    "fields": {
+      "step": "Step",
+      "type": "Kind of site",
+      "address": "Address",
+      "village": "Village",
+      "tehsil": "Tehsil",
+      "district": "District",
+      "pin": "PIN code",
+      "stateCode": "State code",
+      "location": "Map point"
+    },
+    "states": {
+      "open": "Not done",
+      "done": "Done",
+      "skipped": "Skipped"
+    },
+    "siteTypes": {
+      "borewell": "Borewell",
+      "rooftop": "Rooftop",
+      "factory": "Factory"
+    }
   }
 }

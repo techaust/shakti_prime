@@ -1,0 +1,439 @@
+import { Q, type Database, type Model } from '@nozbe/watermelondb';
+import {
+  SYNC_RECORD_SCHEMAS,
+  type SyncChange,
+  type SyncCommand,
+  type SyncCommandResult,
+  type SyncPullResponse,
+  type SyncPushResponse,
+} from '@shakti/contracts';
+import * as Crypto from 'expo-crypto';
+import type { ApiResult } from '../auth/api';
+import type { OutboxModel } from './models';
+import { SYNC_TABLES } from './schema';
+import { uuidv7 } from './uuid';
+
+/**
+ * The field app's side of the sync protocol (docs/03-roadmap-appendix/phase4.md §7.4, ADR 0012):
+ * a pull of the changes since the stored cursor into the store, then a push of the outbox, the
+ * commands made offline, in the order they were made.
+ *
+ * - A page's changes are written in one batch with the cursor that follows them, so an interrupted
+ *   pull goes on from the last page it kept. A full pull (no cursor, or the server's
+ *   `cursor_expired`) keeps its cursor only at its end and then removes every record it did not
+ *   send: what the person no longer holds leaves the phone.
+ * - A command is sent with the key it was given when it was made, however often it is sent, so an
+ *   answer lost on a weak signal is answered again from the server's record of it and nothing
+ *   happens twice. It leaves the outbox only once the server applied it (or had already).
+ * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
+ *   they choose on the Conflicts screen. A later command for the same record waits behind it.
+ *   Nothing is discarded unseen.
+ */
+
+/** Each collection's table, and the columns the screens look its records up by. */
+const COLLECTION_TABLES = {
+  projects: {
+    table: SYNC_TABLES.projects,
+    columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
+  },
+  project_milestones: {
+    table: SYNC_TABLES.projectMilestones,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
+  customer_sites: { table: SYNC_TABLES.customerSites, columns: () => ({}) },
+  reference: {
+    table: SYNC_TABLES.reference,
+    columns: (r: Record<string, unknown>) => ({ kind: String(r.kind) }),
+  },
+} as const satisfies Record<
+  keyof typeof SYNC_RECORD_SCHEMAS,
+  { table: string; columns: (r: Record<string, unknown>) => Record<string, string> }
+>;
+type KeptCollection = keyof typeof COLLECTION_TABLES;
+const isKept = (collection: string): collection is KeptCollection =>
+  collection in COLLECTION_TABLES;
+
+/** The most commands in one push: the contract's batch. */
+export const PUSH_BATCH = 100;
+/** The changes asked for in one page of a pull. */
+export const PULL_PAGE = 500;
+
+/**
+ * Refusals that say "not now" rather than "no": the command stays in the outbox and is sent with
+ * the next sync, never shown as a conflict.
+ */
+const RETRY_LATER = new Set([
+  'concurrent_change',
+  'internal',
+  'integration_unavailable',
+  'rate_limited',
+]);
+
+const CURSOR_KEY = 'sync.cursor';
+const SEQ_KEY = 'sync.outboxSeq';
+const LAST_SYNC_KEY = 'sync.lastSyncedAt';
+const OWNER_KEY = 'sync.owner';
+
+/** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
+export interface SyncTransport {
+  pull(since: string | undefined, limit: number): Promise<ApiResult<SyncPullResponse>>;
+  push(batchKey: string, commands: readonly SyncCommand[]): Promise<ApiResult<SyncPushResponse>>;
+}
+
+export type SyncOutcome =
+  | { kind: 'done'; changes: number; sent: number; toCheck: number }
+  | { kind: 'offline' }
+  | { kind: 'refused'; reason: string }
+  | { kind: 'busy' };
+
+export interface SyncStatus {
+  running: boolean;
+  /** The last time a sync reached the office, in milliseconds on the phone's clock. */
+  lastSyncedAt: number | null;
+  offline: boolean;
+  /** Commands waiting to be sent. */
+  waiting: number;
+  /** Conflicts and refusals waiting for the person's choice. */
+  toCheck: number;
+}
+
+export interface NewCommand {
+  /** The record the command touches, by its id (a UUIDv7 made here for a record made offline). */
+  recordId: string;
+  collection: KeptCollection;
+  name: string;
+  input: Record<string, unknown>;
+}
+
+export interface EngineOptions {
+  /**
+   * Whose work the store holds (the signed-in person's email): a store of someone else's, from an
+   * earlier sign-in on a shared phone, is emptied before the first sync, so no one reads another's.
+   */
+  owner?: string;
+  /** The phone's clock, in milliseconds. */
+  now?: () => number;
+  randomUUID?: () => string;
+}
+
+type Choice = 'mine' | 'theirs';
+
+export function createSyncEngine(
+  database: Database,
+  transport: SyncTransport,
+  options: EngineOptions = {},
+) {
+  const now = options.now ?? (() => Date.now());
+  const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
+  const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
+  let running = false;
+  let status: SyncStatus = {
+    running: false,
+    lastSyncedAt: null,
+    offline: false,
+    waiting: 0,
+    toCheck: 0,
+  };
+  const listeners = new Set<() => void>();
+
+  async function refreshStatus(patch: Partial<SyncStatus> = {}): Promise<void> {
+    const waiting = await outbox.query(Q.where('status', 'pending')).fetchCount();
+    const toCheck = await outbox.query(Q.where('status', Q.notEq('pending'))).fetchCount();
+    const lastSyncedAt = (await database.localStorage.get<number>(LAST_SYNC_KEY)) ?? null;
+    status = { ...status, lastSyncedAt, ...patch, waiting, toCheck, running };
+    for (const listener of listeners) listener();
+  }
+
+  /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
+  async function applyPage(
+    changes: readonly SyncChange[],
+    seen: Map<string, Set<string>> | undefined,
+    cursor: string | undefined,
+  ): Promise<number> {
+    let applied = 0;
+    await database.write(async () => {
+      const operations: Model[] = [];
+      for (const change of changes) {
+        if (!isKept(change.collection)) continue; // a collection a newer app keeps
+        const { table, columns } = COLLECTION_TABLES[change.collection];
+        const collection = database.get<Model>(table);
+        const existing = await collection.query(Q.where('id', change.id)).fetch();
+        if (change.op === 'delete') {
+          for (const row of existing) operations.push(row.prepareDestroyPermanently());
+          continue;
+        }
+        const parsed = SYNC_RECORD_SCHEMAS[change.collection].safeParse(change.record);
+        if (!parsed.success) continue; // the contract guards the store
+        seen?.get(table)?.add(change.id);
+        const raw = {
+          record: JSON.stringify(parsed.data),
+          changed_at: change.updatedAt,
+          ...columns(parsed.data),
+        };
+        const [row] = existing;
+        operations.push(
+          row === undefined
+            ? collection.prepareCreate((created) => {
+                created._raw.id = change.id;
+                for (const [name, value] of Object.entries(raw)) created._setRaw(name, value);
+              })
+            : row.prepareUpdate((updated) => {
+                for (const [name, value] of Object.entries(raw)) updated._setRaw(name, value);
+              }),
+        );
+        applied += 1;
+      }
+      await database.batch(...operations);
+      if (cursor !== undefined) await database.localStorage.set(CURSOR_KEY, cursor);
+    });
+    return applied;
+  }
+
+  /** After a full pull: every record it did not send leaves the phone. */
+  async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
+    await database.write(async () => {
+      const operations: Model[] = [];
+      for (const [table, ids] of seen) {
+        const rows = await database.get<Model>(table).query().fetch();
+        for (const row of rows)
+          if (!ids.has(row.id)) operations.push(row.prepareDestroyPermanently());
+      }
+      await database.batch(...operations);
+    });
+  }
+
+  async function pull(): Promise<{ changes: number } | SyncOutcome> {
+    let cursor = await database.localStorage.get<string>(CURSOR_KEY);
+    let restarted = false;
+    let full = cursor === undefined;
+    let seen = full ? newSeen() : undefined;
+    let changes = 0;
+    for (let page = 0; page < 10_000; page += 1) {
+      const answer = await transport.pull(cursor, PULL_PAGE);
+      if (!answer.ok) {
+        if (answer.reason === 'cursor_expired' && !restarted) {
+          // The server cannot say what left the person's work since the cursor: start again.
+          restarted = true;
+          cursor = undefined;
+          full = true;
+          seen = newSeen();
+          continue;
+        }
+        return answer.reason === 'offline'
+          ? { kind: 'offline' }
+          : { kind: 'refused', reason: answer.reason };
+      }
+      const { data } = answer;
+      changes += await applyPage(data.changes, seen, full ? undefined : data.nextCursor);
+      cursor = data.nextCursor;
+      if (!data.hasMore) {
+        if (full && seen !== undefined) {
+          await dropUnseen(seen);
+          await database.write(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+        }
+        return { changes };
+      }
+    }
+    return { kind: 'refused', reason: 'unexpected' };
+  }
+
+  async function claim(owner: string): Promise<void> {
+    const current = await database.localStorage.get<string>(OWNER_KEY);
+    if (current === owner) return;
+    await database.write(async () => {
+      if (current !== undefined) await database.unsafeResetDatabase();
+      await database.localStorage.set(OWNER_KEY, owner);
+    });
+  }
+
+  function newSeen(): Map<string, Set<string>> {
+    return new Map(Object.values(COLLECTION_TABLES).map(({ table }) => [table, new Set<string>()]));
+  }
+
+  /** Records with a conflict or a refusal waiting for the person: their later commands wait. */
+  async function heldRecords(): Promise<Set<string>> {
+    const rows = await outbox.query(Q.where('status', Q.notEq('pending'))).fetch();
+    return new Set(rows.map((r) => r.recordId));
+  }
+
+  async function settle(rows: readonly OutboxModel[], results: readonly SyncCommandResult[]) {
+    const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
+    await database.write(async () => {
+      const operations: Model[] = [];
+      for (const result of results) {
+        const row = byKey.get(result.idempotencyKey);
+        if (row === undefined) continue;
+        if (result.status === 'applied' || result.status === 'replayed') {
+          operations.push(row.prepareDestroyPermanently());
+        } else if (result.status === 'conflict') {
+          operations.push(
+            row.prepareUpdate((r) => {
+              r._setRaw('status', 'conflict');
+              r._setRaw('reason', result.reason);
+              r._setRaw('server', JSON.stringify(result.server));
+            }),
+          );
+        } else if (result.status === 'rejected') {
+          const reason = result.error.reason ?? result.error.code;
+          const later = RETRY_LATER.has(reason) || RETRY_LATER.has(result.error.code);
+          operations.push(
+            row.prepareUpdate((r) => {
+              r._setRaw('attempts', r.attempts + 1);
+              if (!later) {
+                r._setRaw('status', 'rejected');
+                r._setRaw('reason', reason);
+              }
+            }),
+          );
+        }
+        // `held`: it stays waiting, behind the command it names.
+      }
+      await database.batch(...operations);
+    });
+  }
+
+  async function push(): Promise<{ sent: number } | SyncOutcome> {
+    let sent = 0;
+    const tried = new Set<string>();
+    for (let round = 0; round < 1_000; round += 1) {
+      const held = await heldRecords();
+      const pending = await outbox
+        .query(Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+        .fetch();
+      const batch = pending
+        .filter((row) => !held.has(row.recordId) && !tried.has(row.id))
+        .slice(0, PUSH_BATCH);
+      if (batch.length === 0) return { sent };
+      for (const row of batch) tried.add(row.id);
+      const answer = await transport.push(
+        randomUUID(),
+        batch.map((row) => ({
+          id: row.recordId,
+          name: row.name,
+          input: row.input,
+          idempotencyKey: row.idempotencyKey,
+          clientTime: row.clientTime,
+        })),
+      );
+      if (!answer.ok) {
+        return answer.reason === 'offline'
+          ? { kind: 'offline' }
+          : { kind: 'refused', reason: answer.reason };
+      }
+      await settle(batch, answer.data.results);
+      sent += answer.data.results.filter(
+        (r) => r.status === 'applied' || r.status === 'replayed',
+      ).length;
+    }
+    return { sent };
+  }
+
+  return {
+    database,
+    getStatus: (): SyncStatus => status,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    /** A new record's id, made on the phone. */
+    newRecordId: (): string => uuidv7(now()),
+
+    /** Records a command made offline; it is sent with the next sync, in this order. */
+    async enqueue(command: NewCommand): Promise<string> {
+      const id = uuidv7(now());
+      await database.write(async () => {
+        const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
+        await database.localStorage.set(SEQ_KEY, seq);
+        await outbox.create((row) => {
+          row._raw.id = id;
+          row._setRaw('seq', seq);
+          row._setRaw('record_id', command.recordId);
+          row._setRaw('collection', command.collection);
+          row._setRaw('name', command.name);
+          row._setRaw('input', JSON.stringify(command.input));
+          row._setRaw('idempotency_key', randomUUID());
+          row._setRaw('client_time', new Date(now()).toISOString());
+          row._setRaw('status', 'pending');
+          row._setRaw('attempts', 0);
+        });
+      });
+      await refreshStatus();
+      return id;
+    },
+
+    /** Pull, then push; one at a time. */
+    async syncOnce(): Promise<SyncOutcome> {
+      if (running) return { kind: 'busy' };
+      running = true;
+      await refreshStatus();
+      try {
+        if (options.owner !== undefined) await claim(options.owner);
+        const pulled = await pull();
+        if ('kind' in pulled) {
+          await refreshStatus({ offline: pulled.kind === 'offline' });
+          return pulled;
+        }
+        const pushed = await push();
+        if ('kind' in pushed) {
+          await refreshStatus({ offline: pushed.kind === 'offline' });
+          return pushed;
+        }
+        // What the office made of the commands sent, on the phone before the person looks.
+        if (pushed.sent > 0) {
+          const after = await pull();
+          if ('kind' in after) {
+            await refreshStatus({ offline: after.kind === 'offline' });
+            return after;
+          }
+          pulled.changes += after.changes;
+        }
+        await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        running = false;
+        await refreshStatus({ offline: false });
+        return {
+          kind: 'done',
+          changes: pulled.changes,
+          sent: pushed.sent,
+          toCheck: status.toCheck,
+        };
+      } finally {
+        if (running) {
+          running = false;
+          await refreshStatus();
+        }
+      }
+    },
+
+    /** The conflicts and refusals waiting for the person, oldest first. */
+    toCheck: (): Promise<OutboxModel[]> =>
+      outbox.query(Q.where('status', Q.notEq('pending')), Q.sortBy('seq', Q.asc)).fetch(),
+
+    /**
+     * The person's choice on a conflict or a refusal: `theirs` keeps what the office holds and
+     * removes the command, which they have now seen; `mine` (an edit whose fields someone else
+     * changed later) sends it again as a new command, made now, so it is the later change.
+     */
+    async resolve(outboxId: string, choice: Choice): Promise<void> {
+      const row = await outbox.find(outboxId);
+      await database.write(async () => {
+        if (choice === 'theirs' || row.status === 'rejected') {
+          await row.destroyPermanently();
+          return;
+        }
+        await row.update((r) => {
+          r._setRaw('status', 'pending');
+          r._setRaw('reason', null);
+          r._setRaw('server', null);
+          r._setRaw('idempotency_key', randomUUID());
+          r._setRaw('client_time', new Date(now()).toISOString());
+        });
+      });
+      await refreshStatus();
+    },
+
+    refreshStatus,
+  };
+}
+
+export type SyncEngine = ReturnType<typeof createSyncEngine>;
