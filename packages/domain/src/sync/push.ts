@@ -139,10 +139,7 @@ export async function syncPush(
 
     // A field merge is the command's own, under the record's lock: the push only dates the
     // fields the person set and reads back the ones the server kept.
-    const input =
-      spec.merge === undefined
-        ? command.input
-        : spec.merge.dated(command.input);
+    const input = spec.merge === undefined ? command.input : spec.merge.dated(command.input);
     let output: unknown;
     let failure: unknown;
     try {

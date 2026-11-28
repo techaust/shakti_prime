@@ -241,9 +241,9 @@ const siteMerge: FieldMerge = {
     const times =
       typeof named === 'object' && named !== null ? (named as Record<string, unknown>) : {};
     const editedAt = Object.fromEntries(
-      SITE_EDIT_FIELDS.filter((field) => input[field] !== undefined && times[field] !== undefined).map(
-        (field) => [field, times[field]],
-      ),
+      SITE_EDIT_FIELDS.filter(
+        (field) => input[field] !== undefined && times[field] !== undefined,
+      ).map((field) => [field, times[field]]),
     );
     return { ...input, editedAt };
   },
