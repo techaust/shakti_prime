@@ -5,9 +5,9 @@
 | Branch | `feat/f2-sync` on GitHub, from `main` after F1 and J1 merged |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): offline sync of commands, with conflicts |
-| Usage | briefed 28-11-2026; built from 28-11-2026 on Opus 5.5 at high effort, on the seat's own account |
-| State | early check |
-| Next step | the lead reads the early check; then the builder continues with the app |
+| Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort, on the seat's own account (early check and done) |
+| State | done |
+| Next step | the reviewer |
 
 ## Brief
 Build [phase4 §7.4](../../03-roadmap-appendix/phase4.md#74-f2-sync-engine-and-conflict-review) as written, with ADR 0012 (accepted). Read `packages/contracts/src/api/sync.ts` first; it is the protocol. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -102,6 +102,39 @@ The server half is built and its protocol tests pass: the routes, the collection
 12. Once, by mistake, I ran `npx --no-install drizzle-kit --help` (the local binary, output discarded, nothing installed or fetched) before generating the custom migration with `pnpm exec drizzle-kit`.
 
 **Not yet done:** the app half of the brief (item 4 and the jest protocol tests with LokiJS), phase4 §7.4's Built record, and the journeys (none: no web screen in this slice).
+
+### 28-11-2026, seat (worktree `f2-sync`, Postgres 54332): done
+Built on from the early check (85756cd9) with the lead's two changes, then the app half. Skills: none loaded (the brief names none).
+
+**The lead's changes:**
+- (a) The site's field merge is decided inside `crm.site.upsert`, in one transaction. `UpsertSiteInput` takes an optional `editedAt` (a time per field, `SITE_EDIT_FIELDS`; the push sets every field the phone set to its `clientTime`; the website sends none and its edits apply as before). The command reads the row `for update` with its stamps, keeps a field someone else changed after its time (`fieldsNewerOnServer`, now taking a time per field), applies the rest and answers the kept fields in `CustomerChangeDto.newerOnServer`. The push answers `field_newer_on_server` with the record when that list is not empty, so a replay answers the same. The push's separate merge read is gone. New test: an office edit holding the site's row while the push starts, the push's command waiting on the lock (seen in `pg_stat_activity`), the office's edit committing: the office's village is kept, the phone's PIN applied, the answer a conflict with the record. The two-phone test stays.
+- (b) `apps/field/src/sync/conflict-copy.test.ts` reads every `reason: '…'` of `packages/domain/src/sync/conflicts.ts` and checks `conflicts.reasons.<reason>` in `apps/field/messages/en.json`, and that every key the Conflicts screen can show exists.
+
+**The app half (`apps/field`):**
+- `src/sync/schema.ts`, `models.ts`, `database.ts`, `native-database.ts`: WatermelonDB schema version 1 with one table per F2 collection (the server's record kept whole as JSON, checked against `SYNC_RECORD_SCHEMAS` as it arrives, with the columns looked up by) and the outbox; models without decorators; the phone's store on WatermelonDB's SQLite adapter with JSI. `src/test/memory-database.ts`: the LokiJS store for the tests, outside the app bundle.
+- `src/sync/engine.ts`: pull into the store a page at a time (the page and its cursor in one write; a full pull keeps its cursor at its end and drops every record it did not send, also after `cursor_expired`); push the outbox in order, batches of 100, each command with the key it got when made; then pull again when anything was sent. Applied and replayed leave the outbox; a conflict or a refusal stays with the server's record for the person; a later command for the same record waits behind it; `concurrent_change`, `internal`, `integration_unavailable` and `rate_limited` stay waiting and are sent again. `resolve()`: Keep the office's (the command leaves, seen) or Send mine again (an edit whose fields someone changed later, as a new command made now). A store of another person (by email) is emptied before the first sync.
+- `src/sync/uuid.ts` (UUIDv7 from expo-crypto's random bytes), `loop.ts` (on start, back on the screen, every 5 minutes, every 30 seconds while the last try found no network; stops at a refusal, which goes to the session), `sync-context.tsx` (the provider, the transport through the session's bearer and refresh), `describe.ts`, `sync-status-panel.tsx`.
+- Screens: `app/conflicts.tsx` and `src/screens/conflicts-screen.tsx`, the tab "To check" with its count, each change with why, both versions field by field, and the choice; Settings shows what was sent and what waits, with Send now. `app/_layout.tsx` wraps the tabs in the provider. Copy in `apps/field/messages/en.json` (`tabs.conflicts`, `sync.*`, `conflicts.*`).
+- F1's files touched for the sync parts: `auth/api.ts` (`syncPull`, `syncPush`, a call may carry headers), `auth/session.ts` (`withBearer` and `refused` exposed), `screens/settings-screen.tsx` (the panel), `app/_layout.tsx` (the provider and the tab), `test/jest-globals.d.ts` (the matchers and timers the new tests call).
+
+**Tests added since the early check:** web suite `sync.test.ts` now 12 (the concurrency case); domain unit tests now `conflicts.test.ts` 10 and `collections.test.ts` 5; field jest: `engine.test.ts` 7 (full and paged pull with a refused record, changes since the cursor and the full pull after a removal, the shared phone, FLD-02 with 500 commands made over five days offline, the third batch's answer lost, each command acting once and first sent in order, at most 100 a batch; `state_changed` kept with its record and the next held; `record_removed`, `sync_command_unknown` and a "not now" sent again; two phones merging one site and Send mine again), `loop.test.ts` 3, `uuid.test.ts` 1, `conflict-copy.test.ts` 2, `conflicts-screen.test.tsx` 1.
+
+**Checks (one run through the lock, after the last code change):**
+- `pnpm typecheck`: 12 of 12.
+- Unit tests: contracts 344, db 163 (after regenerating `docs/data`, which the DATABASE row edit had made stale; `src/docs` 23 of 23 again), domain 2,849, web 1,279 and 1 skipped, field 45, ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 and 1 skipped.
+- `pnpm test:security`: db 2,015, domain 1,597, web 512 (4 of 4 tasks).
+- `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm build` and `js-budget`: every page within its budget (69). `pnpm lint` (whole repository): no finding.
+- `EXPLAIN (ANALYZE)`: as at the early check (the sources have not changed since).
+
+**Not run:** the native build (Gradle), which CI's android job does; journeys: none, as the slice has no web screen (the app's screens are covered by jest).
+
+**Further decisions:**
+1. `editedAt` is a time per field rather than one time, as the lead asked; the push gives every field the command's `clientTime`.
+2. Records are kept whole as the server's JSON with a few indexed columns, so a later record shape needs no column change; a later slice adds its table to the schema with a migration.
+3. The app has no network listener (none of the approved packages gives one): a 30-second retry while offline stands in for "on regaining a network".
+4. After a push that sent anything the app pulls once more, so the phone shows what the office made of it before the person looks.
+5. Refusals that say "not now" stay waiting, counted in `attempts`, and are never shown as conflicts.
+6. On a shared phone the store belongs to the person by email; another person's sign-in empties it before the first sync, unsent commands included (they were the earlier person's, and the server would refuse them under the new one).
 
 ## Review
 
