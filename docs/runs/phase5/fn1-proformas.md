@@ -367,3 +367,53 @@ Committed as "test(e2e): fn1-proformas's Linux baselines" (b6348cec desktop-ligh
 - **The two `finance-order-payments-*` pictures show "Due on 28-11-2026" unmasked**: the advance falls due on the confirmation day, which is the run's day, and the column is plain text, not a `<time>` the mask covers. They pass today and will differ on any other day's CI run. This is the slice's, not the merge's, so it is not fixed here: either mask the Due on cell in `finance.spec.ts` (and remake those six pictures), or render the date as a `<time>`.
 - `js-budget.json` changed again, so the pull request waits for the owner's `checks-ok`.
 - The reviewer's N1 to N5 stay open as low follow-ups.
+
+### Integration prep after H2 (28-11-2026, cloud VM, worktree `fn1-proformas`, Postgres 54331; `integrate.sh` on 54340)
+`main` at 2cd02a14 (#308 H2, migrations 0260 to 0262) taken in by the merge commit 7207ff73, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says: `merge-union.py` on the lists (each hunk read by hand), `merge-json.py` on `en.json` (no key changed on both sides), `merge-copylint.py`, the rest by hand; the three pictures `order-page`, `roles` and `notification-settings` of each project taken from `main`; `pnpm install --offline --frozen-lockfile`; `renumber-migrations.mjs origin/main 16bcaa36`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` (after the last edit of DATABASE) and `machines:docs`. `.env` took F1's four keys, empty, again from `.env.example`.
+
+**Migrations:** FN1's six move after H2's 0262, with journal times after it: 0260 → 0263 `fn1_proformas`, 0261 → 0264 `fn1_proformas_rls`, 0262 → 0265 `fn1_proforma_pdf`, 0263 → 0266 `fn1_proforma_pdf_rls`, 0264 → 0267 `fn1_fix_round`, 0265 → 0268 `fn1_fix_round_rls`. DATABASE's FN1 rows cite the new numbers (18 lines; H2's 0260 and 0261 rows untouched); 0268's three comments now cite 0264 §10, 0264 §11 and 0266 §4.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.platform_only_permissions()` | H2's 0261 (J1's twenty keys and `inventory.reservations.process`) | **Broken by the merge, fixed.** 0264 held J1's twenty plus `finance.milestones.process`, which would have dropped H2's key. It now holds H2's twenty-one and FN1's key (diffed: the one added line). `PLATFORM_ONLY_PERMISSIONS`, the seeds, `system:workers` and SECURITY's list hold both. |
+| `notifications_type_check`, `notification_preferences_type_check` | H2's 0262 (adds `reservation_expiring`) | **Broken by the merge, fixed.** 0267 rebuilt both from J1's list with `payments_not_planned`, which would have dropped `reservation_expiring`. Both now hold H2's list plus `payments_not_planned`; the schema's `NOTICE_TYPES` matches (the last snapshot too); `enum-sync` passes. |
+| `app.order_loan_gate()` | J2's 0244 (H2 does not touch it) | Same: 0264 is J2's body plus `or app.has_perm('finance.milestones.process:all')` (diffed). |
+| `files_purpose_check` | Q1's 0241 | Same: 0265 is Q1's list plus `proforma_pdf` (diffed). |
+| `app.file_purpose_grant()` | Q1's 0242 | Same: 0266 is Q1's body plus `proforma_pdf` in write (`files.process:entity`) and read (`finance.read`) (diffed). |
+| `app.next_document_no()` | J1's 0254 | Not redefined by FN1 or H2: J1's body keeps the `project` series and `when 'proforma' then 'finance.proforma.write:own'`. |
+| `document_sequences_doc_type_check` | J1's 0253 | Not redefined by FN1 or H2; it holds `proforma` and `project`. |
+| H2's other definers and triggers (`app.stock_move()`, `app.sales_order_lines_append_only()`, the reservation definers) | H2's 0261 | None is redefined by FN1. FN1's keys stay on its own four tables; H2's are on its two. |
+
+**H2's `sales.order.confirm` and `sales.order.cancel`:** H2 changed both commands (reserving on confirm, releasing holds on cancel, in the command's transaction); FN1 changes neither and plans its milestones and cancels its proforma from the `sales.order.confirmed` and `sales.order.cancelled` events, so the two do not meet. H2 added no handler on either event, so `EVENT_WORKERS` keeps one `sales.order.confirmed` (J1, then FN1's message and milestones) and one `sales.order.cancelled` (J1 and FN1); H2's own entries (`inventory.stock.moved`, the three hold moves to the fill, `inventory.reservation.expiring` to the notices) sit beside FN1's loan moves. One place did meet: H2's `qty_backordered` on `sales_order_lines` broke typecheck, because the proforma read passed a proforma line to `toLineDto()` posed as an order line. `toLineDto()` now takes the priced columns the three line tables share, and the proforma read passes its line as it is (deeb0a5c). `finance.proforma.issue` copies the order's lines column by column, so `qty_backordered` never reaches a proforma line.
+
+**Shared lists, keys used twice:** every file both sides changed was searched (each merged line counted against the file; `en.json`, `copy-lint.config.json` and `js-budget.json` parsed for doubled keys; the button alternation has 271 keys, none twice): none. The notice contract union needed its `.strict()` closing between FN1's and H2's entries; `grants.test.ts`'s `app_reader` list keeps its alphabetical order (`app.line_availability` before FN1's two `app.order_*`, `app.preview_availability` before `app.proforma_for_print`); the entity-matrix fixture's offsets do not clash (FN1's 0xa0 to 0xa4 against H2's 0x90 and 0x91). Hand merges: the order page reads the order, the Loan tab, H2's availability, holds and hubs and FN1's Payments tab at once, and shows H2's Stock column and holds with J2's Loan tab and FN1's Payments tab below; `/orders` loads `finance`, `holds`, `loans`, `orders`, `projects` and `quotes` messages; DATABASE's `sales_orders` row is FN1's and its `sales_order_lines` row H2's (each side changed one); SECURITY lists both platform-only keys and both rows of the workers' table.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), all on deeb0a5c:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 166, domain 2974, web 1293 (1 skipped), tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31.
+- `security dbverify`: first run `=== INTEGRATION FAILED` on one H2 test outside the merge (below); the second run `=== INTEGRATION PARTIAL (security dbverify)`. db 70 files, 2073 passed; domain 120 files, 1661 passed; web 43 files, 506 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit has nothing new (3 moderate, already decided), every page (70) is within its budget with no change to `js-budget.json` (`/orders/[entityId]/[orderId]` 218.8 kB of 223, `/catalogue` 246.3 of 247, `/admin/integrations` 242.3 of 243), gitleaks scanned 35 commits with no leaks.
+
+**Journeys and Linux baselines** (`e2e:snap` in the Linux image, each project on a fresh slot database by `fresh-db.sh shakti-pg-fn1-proformas 54331`, through `heavy.sh`; `--update-snapshots=changed`, then a fresh database and the run without updating):
+
+| Project | Update run | Pictures written | Verify run |
+|---|---|---|---|
+| desktop-light | 251 passed | 5 remade | 251 passed, nothing changed |
+| desktop-dark | 237 passed | 5 remade | 237 passed, nothing changed |
+| phone | 237 passed | 5 remade | 237 passed, nothing changed |
+
+The same five in each project, each opened and measured against `main`'s (or FN1's) picture:
+- `orders.spec.ts`'s `order-page` (`main`'s, with H2's Stock column): FN1's Payments tab under J2's Loan tab ("This order's payments are planned when it is confirmed", no proforma); 167 px taller on desktop, 206 px on phone.
+- `notifications.spec.ts`'s `notification-settings` (`main`'s): FN1's row "An order's payments could not be planned" between J1's and J2's rows, under H2's "Stock held for an order is released soon".
+- `roles.spec.ts`'s `roles` (`main`'s): the counts FN1's `finance.read` adds, as at the last prep (Executive 77, General Manager 44, Sales Team Lead 25, Lead Calling 20, Accounts 28).
+- `finance.spec.ts`'s `finance-order-payments-accounts` (FN1's): H2's Stock column ("Out of stock", "0 held · 2 waiting · 0 dispatched") and its "Stock held for orders" section ("No stock is held"), since Accounts reads stock; 232 px taller on desktop, 376 px on phone.
+- `finance.spec.ts`'s `finance-order-payments-converter` (FN1's): H2's Stock column, status only (the converter does not read stock).
+No menu picture changed: H2 added no menu entry. Committed as "test(e2e): fn1-proformas's Linux baselines" (c2856301 desktop-light, 9095c3b7 desktop-dark, 6134bef7 phone).
+
+**For the lead:**
+- **H2's `reservations.test.ts` is flaky on `main`, outside the merge.** "sales.order.confirm reserves › free stock, the PIN code's hub first…" failed the first security run: the panel line's two holds came back as `[binA, 2]`, `[otherBin, 3]`. `reservationsOf()` (`packages/domain/tests/stock/reservation-fixture.ts`) orders by `created_at, id`; both rows come from one transaction, so they share `created_at`, and `app.uuid_v7()` fills the bits after the millisecond at random, so two ids of the same millisecond sort either way ([slice-integration §10](../../runbooks/slice-integration.md#10-lessons), C5's lesson). It passed on the second run. Not fixed here, as it is H2's: the test should compare the holds as a set, or the helper order by a column that tells them apart. A follow-up for `main`.
+- The "Due on 28-11-2026" cell of the two `finance-order-payments-*` pictures is still unmasked (the last prep's note); these pictures were remade today, so they fail on any other day's CI run until the cell is masked or rendered as a `<time>`.
+- `js-budget.json` is unchanged by this prep, but the branch still carries the earlier preps' budget changes, so the pull request waits for the owner's `checks-ok`.
+- The reviewer's N1 to N5 stay open as low follow-ups.
