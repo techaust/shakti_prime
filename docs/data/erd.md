@@ -1605,6 +1605,19 @@ erDiagram
     uuid person_id FK
     timestamptz created_at
   }
+  project_cost_lines {
+    uuid id PK
+    smallint entity_id FK
+    uuid project_id FK
+    text kind
+    uuid vendor_id FK "null"
+    numeric quantity "(12,3)"
+    numeric rate "(14,2)"
+    numeric amount "(14,2)"
+    text note "null"
+    uuid reverses_id FK, UK "null"
+    timestamptz created_at
+  }
   project_flow_templates {
     uuid id PK
     smallint entity_id FK
@@ -1672,6 +1685,10 @@ erDiagram
   project_assignments }o--|| entities : "entity_id"
   project_assignments }o--|| principals : "person_id"
   project_assignments }o--|| projects : "project_id, entity_id"
+  project_cost_lines }o--|| entities : "entity_id"
+  project_cost_lines }o--|| projects : "project_id, entity_id"
+  project_cost_lines }o--o| project_cost_lines : "reverses_id, entity_id"
+  project_cost_lines }o--o| vendors : "vendor_id"
   project_flow_templates }o--|| entities : "entity_id"
   project_flow_templates }o--|| principals : "published_by"
   project_milestones }o--o| principals : "done_by"
@@ -1906,29 +1923,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  project_cost_lines {
-    uuid id PK
-    smallint entity_id FK
-    uuid project_id FK
-    text kind
-    uuid vendor_id FK "null"
-    numeric quantity "(12,3)"
-    numeric rate "(14,2)"
-    numeric amount "(14,2)"
-    text note "null"
-    uuid reverses_id FK, UK "null"
-    timestamptz created_at
-  }
-  project_cost_lines }o--|| entities : "entity_id"
-  project_cost_lines }o--|| projects : "project_id, entity_id"
-  project_cost_lines }o--o| project_cost_lines : "reverses_id, entity_id"
-  project_cost_lines }o--o| vendors : "vendor_id"
 ```
 
 ## Planned tables

@@ -11,10 +11,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Platform:** [`audit_logs`](#audit_logs), [`feature_flags`](#feature_flags), [`files`](#files), [`idempotency_keys`](#idempotency_keys), [`import_jobs`](#import_jobs), [`import_mapping_templates`](#import_mapping_templates), [`import_rows`](#import_rows), [`notification_preferences`](#notification_preferences), [`notifications`](#notifications), [`outbox_events`](#outbox_events), [`push_subscriptions`](#push_subscriptions), [`retention_runs`](#retention_runs), [`saved_views`](#saved_views), [`webhook_inbox`](#webhook_inbox)
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
 - **Inventory and logistics:** [`bins`](#bins), [`item_vendors`](#item_vendors), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses)
-- **Projects and field:** [`checklists`](#checklists), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`qc_inspections`](#qc_inspections)
+- **Projects and field:** [`checklists`](#checklists), [`project_assignments`](#project_assignments), [`project_cost_lines`](#project_cost_lines), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`qc_inspections`](#qc_inspections)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`project_cost_lines`](#project_cost_lines)
 - [Planned tables](#planned-tables)
 
 ## Org
@@ -5206,7 +5205,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### vendors
 
-**Catalogue entry** (05-database.md §6.5; created in 0232): `name`, `gstin` (the entities' format, unique where set, starting with `state_code`), `state_code`, `pan` (a registered vendor's is inside its GSTIN), `address_json`, `payment_terms_days`, `lead_time_days`, `is_active`, `notes`; one master for the group, with no company (design phase3 question 6): read by a principal acting in any company with `inventory.stock.read` or `procurement.po.write`, written with `procurement.po.write` by the `procurement.vendor.*` commands (column grants); no rate
+**Catalogue entry** (05-database.md §6.5; created in 0232): `name`, `gstin` (the entities' format, unique where set, starting with `state_code`), `state_code`, `pan` (a registered vendor's is inside its GSTIN), `address_json`, `payment_terms_days`, `lead_time_days`, `kind` (`supplier` by default, or `contractor`, whose charges are a project's cost lines, J6, 0260), `is_active`, `notes`; one master for the group, with no company (design phase3 question 6): read by a principal acting in any company with `inventory.stock.read` or `procurement.po.write`, written with `procurement.po.write` by the `procurement.vendor.*` commands (column grants); no rate
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5318,7 +5317,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### checklists
 
-**Catalogue entry** (05-database.md §6.6): `project_id`, `items_json`, `signed_off_by`
+**Catalogue entry** (05-database.md §6.6; created in 0260; append-only): `entity_id`, `segment` (the three install segments), `step_key` (a step's key), `version` (one per company, segment and step, from 1), `items_json` (0 to 40 items `{ key, label, kind, min, max }`, `kind` `yes_no`, `number` with optional bounds, `text` or `photo_required`, `ChecklistItemsSchema`; none takes the checklist off the step), `published_at`, `published_by`; read by any holder of `projects.read` in the company, published by the Executive (`projects.write:all`, `projects.checklist.publish`); a new inspection is filled on the newest version
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5398,6 +5397,66 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `project_assignments_delete` (delete, to app_user): using `(select app.has_perm('projects.write:entity')) and entity_id = any ((select app.entity_ids())::int[])`
 - `project_assignments_insert` (insert, to app_user): with check `(select app.has_perm('projects.write:entity')) and entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id()) and exists (select 1 from projects p where p.id = project_assignments.project_id and p.entity_id = project_assignments.entity_id)`
 - `project_assignments_read` (select, to app_user, app_reader): using `exists (select 1 from projects p where p.id = project_assignments.project_id)`
+
+### project_cost_lines
+
+**Catalogue entry** (05-database.md §6.6; created in 0260; restricted, append-only): `entity_id`, `project_id` (composite foreign key), `kind` (`labour`, `contractor`, `other_direct`), `vendor_id` (exactly for a contractor's charge, an active vendor of kind `contractor`), `quantity numeric(12,3)` (above zero; a reversal's negated), `rate numeric(14,2)` (above zero), `amount numeric(14,2)` (equal to quantity × rate rounded to the paisa), `note`, `reverses_id` (composite self-reference, unique: a line is reversed once), `created_at`, `created_by`; read only with `finance.cost.read:entity` on a project the caller reads, by `app_user` and `app_reader`; inserted only with `finance.cost.read:entity` by a person who also writes the project (`projects.cost.add`, `.reverse`); never updated or deleted; no event carries it and the audit trail names a line by its id and kind only (PRD PRJ-05)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `project_id` | uuid | no |  |  |
+| `kind` | text | no |  |  |
+| `vendor_id` | uuid | yes |  | → `vendors.id` |
+| `quantity` | numeric(12, 3) | no |  |  |
+| `rate` | numeric(14, 2) | no |  |  |
+| `amount` | numeric(14, 2) | no |  |  |
+| `note` | text | yes |  |  |
+| `reverses_id` | uuid | yes |  |  |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+| `created_by` | uuid | no |  | → `principals.id` |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `project_cost_lines_id_entity_unique`: (`id`, `entity_id`)
+- `project_cost_lines_reverses_unique`: (`reverses_id`)
+
+**Foreign keys**
+
+- `project_cost_lines_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `project_cost_lines_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `project_cost_lines_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
+- `project_cost_lines_reverses_fk`: (`reverses_id`, `entity_id`) → `project_cost_lines` (`id`, `entity_id`)
+- `project_cost_lines_vendor_id_vendors_id_fk`: (`vendor_id`) → `vendors` (`id`)
+
+**Check constraints**
+
+- `project_cost_lines_amount_check`: `"project_cost_lines"."amount" = round("project_cost_lines"."quantity" * "project_cost_lines"."rate", 2)`
+- `project_cost_lines_kind_check`: `"project_cost_lines"."kind" in ('labour', 'contractor', 'other_direct')`
+- `project_cost_lines_note_check`: `"project_cost_lines"."note" is null or length("project_cost_lines"."note") between 1 and 300`
+- `project_cost_lines_quantity_check`: `("project_cost_lines"."reverses_id" is null) = ("project_cost_lines"."quantity" > 0) and "project_cost_lines"."quantity" <> 0`
+- `project_cost_lines_rate_check`: `"project_cost_lines"."rate" > 0`
+- `project_cost_lines_vendor_check`: `("project_cost_lines"."kind" = 'contractor') = ("project_cost_lines"."vendor_id" is not null)`
+
+**Indexes**
+
+- `project_cost_lines_project_idx` (btree): `project_id, created_at, id`
+- `project_cost_lines_vendor_idx` (btree): `vendor_id`
+
+**Triggers**
+
+- `project_cost_lines_append_only`: before update or delete, runs `app.raise_append_only()`
+- `project_cost_lines_guard`: before insert, runs `app.project_cost_lines_guard()`
+
+**Row-level security:** enabled and forced; 2 policies.
+
+- `project_cost_lines_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id()) and (select app.has_perm('finance.cost.read:entity')) and exists (select 1 from projects p where p.id = project_cost_lines.project_id and p.entity_id = project_cost_lines.entity_id and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id))))`
+- `project_cost_lines_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.cost.read:entity')) and exists (select 1 from projects p where p.id = project_cost_lines.project_id)`
 
 ### project_flow_templates
 
@@ -5577,7 +5636,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### qc_inspections
 
-**Catalogue entry** (05-database.md §6.6): `project_id`, `items_json`, `signed_off_by`
+**Catalogue entry** (05-database.md §6.6; created in 0260): `entity_id`, `project_id` (composite foreign key), `milestone_id`, `checklist_id` (composite foreign key to the version filled on, kept), `state` (`submitted`, `signed_off`, `rejected`; the `qc_inspection` machine), `answers_json` (one `{ key, value }` per item, `QcAnswerSchema`), `photo_file_ids` (the `qc_photo` files the answers name, each the submitter's own ready upload, named by one inspection), `submitted_at`, `submitted_by`, `decided_at`, `decided_by` (never the submitter, `qc_inspections_signer_check`), `reject_reason` (exactly when rejected); one inspection not rejected per step (`qc_inspections_milestone_live_unique`); read with the project by `app_user` and `app_reader`; submitted by whoever writes the project, as themselves, on an open step of a project in progress, on a checklist of its company, segment and step; decided once with `projects.qc.signoff:entity` (column grants); no delete
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6179,68 +6238,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### project_cost_lines
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `project_id` | uuid | no |  |  |
-| `kind` | text | no |  |  |
-| `vendor_id` | uuid | yes |  | → `vendors.id` |
-| `quantity` | numeric(12, 3) | no |  |  |
-| `rate` | numeric(14, 2) | no |  |  |
-| `amount` | numeric(14, 2) | no |  |  |
-| `note` | text | yes |  |  |
-| `reverses_id` | uuid | yes |  |  |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-| `created_by` | uuid | no |  | → `principals.id` |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `project_cost_lines_id_entity_unique`: (`id`, `entity_id`)
-- `project_cost_lines_reverses_unique`: (`reverses_id`)
-
-**Foreign keys**
-
-- `project_cost_lines_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `project_cost_lines_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `project_cost_lines_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
-- `project_cost_lines_reverses_fk`: (`reverses_id`, `entity_id`) → `project_cost_lines` (`id`, `entity_id`)
-- `project_cost_lines_vendor_id_vendors_id_fk`: (`vendor_id`) → `vendors` (`id`)
-
-**Check constraints**
-
-- `project_cost_lines_amount_check`: `"project_cost_lines"."amount" = round("project_cost_lines"."quantity" * "project_cost_lines"."rate", 2)`
-- `project_cost_lines_kind_check`: `"project_cost_lines"."kind" in ('labour', 'contractor', 'other_direct')`
-- `project_cost_lines_note_check`: `"project_cost_lines"."note" is null or length("project_cost_lines"."note") between 1 and 300`
-- `project_cost_lines_quantity_check`: `("project_cost_lines"."reverses_id" is null) = ("project_cost_lines"."quantity" > 0) and "project_cost_lines"."quantity" <> 0`
-- `project_cost_lines_rate_check`: `"project_cost_lines"."rate" > 0`
-- `project_cost_lines_vendor_check`: `("project_cost_lines"."kind" = 'contractor') = ("project_cost_lines"."vendor_id" is not null)`
-
-**Indexes**
-
-- `project_cost_lines_project_idx` (btree): `project_id, created_at, id`
-- `project_cost_lines_vendor_idx` (btree): `vendor_id`
-
-**Triggers**
-
-- `project_cost_lines_append_only`: before update or delete, runs `app.raise_append_only()`
-- `project_cost_lines_guard`: before insert, runs `app.project_cost_lines_guard()`
-
-**Row-level security:** enabled and forced; 2 policies.
-
-- `project_cost_lines_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id()) and (select app.has_perm('finance.cost.read:entity')) and exists (select 1 from projects p where p.id = project_cost_lines.project_id and p.entity_id = project_cost_lines.entity_id and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id))))`
-- `project_cost_lines_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.cost.read:entity')) and exists (select 1 from projects p where p.id = project_cost_lines.project_id)`
 
 ## Planned tables
 
