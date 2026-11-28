@@ -138,4 +138,57 @@ Built on from the early check (85756cd9) with the lead's two changes, then the a
 
 ## Review
 
+### 28-11-2026, slice reviewer (worktree `f2-sync`, Postgres 54332), at 191d8587
+Two findings block the merge (1 and 2, both high). The cursor, the pull's scope, the push's runner path and replay safety hold up.
+
+| # | Severity | Where | What is wrong, and the failure | Fix | Status |
+|---|---|---|---|---|---|
+| 1 | high | `packages/domain/src/sync/collections.ts:236` (`siteMerge.dated`), `packages/contracts/src/commands/crm/customer.ts:95` (`type` required) | The push dates every field the input carries at `clientTime`, including fields the engineer did not edit. `type` is required, so every phone edit sends the phone's copy of it, which may be out of date. Failure: the engineer pulls at 09:00 and goes offline. The office changes the site's type to rooftop at 11:00. At 14:00 the engineer changes only the village. The push applies the phone's old `borewell` and answers `applied` with `newerOnServer: []`: the office's edit is overwritten and nobody sees it. Reproduced on 54332 by running `upsertSite` as the push calls it: the row ends `{"type":"borewell","village":"phone village"}`. The same happens to any unedited field a later screen sends with the edit. The reverse case shows a false conflict: when the office's change came after `clientTime`, `type` is reported as `field_newer_on_server` although the engineer never touched it. | Date only the fields the person changed. Either the app sends per-field `editedAt` (or the base values it edited from) and `dated()` keeps those times, or `type` becomes optional on an update with `siteId` and `dated()` never dates a field the outbox row does not mark as edited. Add a web-suite case: the office changes the type after the phone's pull, the phone edits the village, and the office's type is kept. | confirmed (reproduced) |
+| 2 | high | `apps/field/src/sync/engine.ts:240-244` (`claim`), asserted by `engine.test.ts:130` | When another person signs in on a shared phone, `unsafeResetDatabase()` deletes the first person's outbox before their first sync: unsent commands and conflicts still waiting for a choice. The brief says nothing is discarded without the person's choice. Failure: an engineer completes steps offline, signs out at the depot, and a colleague signs in on the same phone. The steps are gone with no trace on the phone or at the office. The test asserts that the outbox ends empty. | Keep each outbox row's owner and push only the signed-in person's rows. Wipe only the records the other person pulled, never their unsent commands. Or refuse the new sign-in's sync, with a message, while another person's commands wait. Change the test to assert that the first person's commands survive and go out under their own sign-in. | confirmed (code path and test read) |
+| 3 | medium | `packages/domain/src/sync/push.ts:128`, `packages/domain/src/sync/conflicts.ts` (`fieldsNewerOnServer`) | `clientTime` is the phone's clock, trusted without a bound, and an office stamp counts as newer only when it is after `clientTime`. Failure: a phone whose clock runs hours or days ahead (manual time, a fresh battery) wins every field merge against office edits made in that window, silently, and so does an outbox replayed with future times. | Clamp the date to the server's time of receipt (`min(clientTime, now)`) in `dated()`, and add a unit test. | confirmed (read) |
+| 4 | medium | `apps/field/src/sync/loop.ts:55`, `apps/field/src/sync/engine.ts:222,319` | Any non-offline failure of a whole pull or push ends the loop: route-level `internal` (500), `integration_unavailable` (key-value store or keys down), `rate_limited` (429), and `unexpected` (a gateway's HTML 502). The engine answers `refused`, `session.refused()` acts only on sign-out and update reasons, and the loop clears its timer and waits for the app to come back to the foreground. Failure: an engineer with the app open on site all day gets one 502 at 10:00, and nothing syncs again until they leave and reopen the app, against "every 5 minutes while open". | Treat `internal`, `integration_unavailable`, `rate_limited` and `unexpected` like `offline` (retry with a back-off, honouring `retry-after`), and stop only for the session's reasons. Add a loop test. | confirmed (read) |
+| 5 | low | `packages/domain/src/sync/push.ts` (`blocked` keyed by `command.id`), `apps/field/src/sync/engine.ts:254,303` | Holding is per record, never per dependency or across batches. A step whose completion gets a retry-later rejection (`internal`, `concurrent_change`) stays pending. The next step's completion, a different record, runs in the same batch, or in the next batch of the same push. It is refused as out of order and shown as `state_changed` ("someone at the office moved this on"), with only OK to choose, so it is dropped. The same goes for two edits of one site split across batches: the older one is retried after the newer one and overwrites it. | Hold every later command of the same project (or of the batch) behind a retry-later command, on the server and on the phone. On the phone, also stop the push round at the first retry-later answer. | plausible |
+| 6 | low | `apps/field/src/sync/describe.ts:104`, the `SyncConflict` result | A `field_newer_on_server` conflict does not say which fields the server kept (the output's `newerOnServer` is not passed on), and the screen never shows `address`, which the site record does not carry. When the kept field is the address, every row shown reads the same on both sides, and Send mine again overwrites the office's address unseen. | Carry `newerOnServer` in the conflict's record or result, and show those fields first, the address included, from the person's own input. | plausible |
+| 7 | low | `packages/domain/src/sync/conflicts.ts:58` | `stock_short` matches only `stock_insufficient`. `main` (H2) now also refuses stock moves with `reservation_stock_short`, so once a stock collection is pushed (F3), that refusal will show as a plain rejection. | Match both reasons when taking `main` in. | plausible |
+| 8 | low | `docs/07-security.md` (Mobile paragraph) | SECURITY does not describe the sync cursor: an HMAC key derived from the field app's private key, bound to the person and their companies, lasting `syncCursorDays`. Nor does it describe the phone's offline store of customer places and its rule when people share a phone. | Add one sentence for each. | confirmed |
+
+**Checked and found sound:**
+- **The cursor:**
+  - It is signed with HMAC-SHA256 under a key derived from `refreshKey`, which comes from the private key. It is bound to the person and the sorted company ids, compared in constant time, and versioned.
+  - Another person's cursor, another company's, an edited one, one past its days and one ahead of the clock all answer `cursor_expired`.
+  - It carries only times, a 96-bit membership hash and a position, and every read is under row security, so a forged or replayed cursor can at most make the person's own pull miss rows. It cannot reach anyone else's.
+  - Rotating the key pair invalidates every cursor, and the app then pulls everything again.
+- **The pull:**
+  - Every source reads as the person under row security, from their own assignments and owned projects, through `executeQuery` with a name.
+  - `entities` is limited to the request's companies by `entities_read`. `items` holds no cost column.
+  - The milestones are read through the projects under their own policy, and the customer's details only through the J1 definer and `app.sync_project_sites()`.
+  - The membership hash catches a record leaving the set and an old one joining it.
+- **`app.sync_project_sites()`:**
+  - It runs as a definer with `search_path ''`, checks `projects.read:own` in its body, and filters by the request's companies and by `projects.read:entity` or `project_is_mine()`.
+  - Execute is revoked from `public` and `readonly_reporter` and granted to `app_user` and `app_reader`, and the grants test lists it. It is listed in DATABASE.
+  - It returns no address line and no phone. Every role holding `projects.read:entity` also holds `crm.account.read:entity`, so only Field Engineers and LC tele-callers gain the map point, and only for their own projects.
+  - The trigger `customer_sites_stamp_fields` rebuilds the stamps from `old`, so no statement can write them, and it runs after `pin_fill`. Its execute grant is revoked from `public` and `readonly_reporter`.
+- **The push:**
+  - Each command runs through `executeCommand()` as the person with its own key (the front, then `idempotency_keys`), in its own transaction, scoped to the company its input names. Another company is refused `forbidden`.
+  - Only the two listed commands can be pushed.
+  - A concurrent repeat waits on the key's claim, so it has no second effect.
+  - The batch key is stored per person and compared by hash, and a replay answers the first answer, `field_newer_on_server` included.
+  - The site merge is decided under the row's `for update` lock, which the lock test proves with `pg_stat_activity`.
+  - No new event, audit field or permission.
+- **No other slice's functions redefined:** `main` has since taken 0260 to 0262 (H2), so F2's two migrations need renumbering. No function or check that H2 redefines is touched here.
+
+**Run (slot database, through the lock):**
+- `pnpm db:migrate` and `pnpm db:seed`.
+- Web suite `tests/sync.test.ts`: 12 passed.
+- Domain security suite `customer-edits`, `agent-refusals` and `duplicates`: 118 passed.
+- Db security suite `grants.test.ts`: 230 passed.
+- Domain unit tests `src/sync` and `src/commands/crm`: 20 passed.
+- Field jest `src/sync` and the Conflicts screen: 14 passed.
+- A scratch script (in the scratchpad, not in the repository) reproduced finding 1.
+
+**Not run:**
+- The whole `pnpm test:security`, typecheck, lint, build and `js-budget`. The builder's done report lists them green, and no code changed since.
+- The Android native build (CI's job).
+- Journeys and screenshots: the slice has no web screen. The app's screens have no screenshot baselines, and the app's engine is tested against an in-memory office (`fake-office.ts`), not the real routes. That is as the brief allows, but drift between the two protocol halves is untested.
+
 ## Integration
