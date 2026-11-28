@@ -18,6 +18,7 @@ import { actors, actorsRequired, timestamps } from './columns';
 import { entities } from './entities';
 import { files } from './files';
 import { principals } from './principals';
+import { projects } from './projects';
 
 /*
  * J3 Customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3, SECURITY §5).
@@ -82,7 +83,7 @@ export const documentRequirements = pgTable(
  * company, filed against the customer it was uploaded for, and against a requirement or as a loose
  * document of its kind. `sensitive` (identity and bank papers) is read only with
  * `documents.sensitive.read`. Unfiling keeps the row with its reason; nothing is deleted.
- * `project_id` waits for J1's `projects`, whose foreign key is added when J1 merges.
+ * `project_id` names a project of the same company (J1's `projects`), or null for the customer's.
  */
 export const documents = pgTable(
   'documents',
@@ -116,6 +117,12 @@ export const documents = pgTable(
       name: 'documents_file_entity_fk',
       columns: [t.fileId, t.entityId],
       foreignColumns: [files.id, files.entityId],
+    }),
+    // A project's document belongs to a project of the same company (J1's `projects`).
+    foreignKey({
+      name: 'documents_project_entity_fk',
+      columns: [t.projectId, t.entityId],
+      foreignColumns: [projects.id, projects.entityId],
     }),
     check(
       'documents_requirement_key_check',

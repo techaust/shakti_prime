@@ -45,6 +45,10 @@ const assignmentA = (e: number): string => id(0x0500 | e);
 const templateOf = (e: number): string => id(0x0600 | e);
 /** Project A's second step, open after its first. */
 const stepA2 = (e: number): string => id(0x0800 | e);
+/** J3: a requirement of company 1's install step, and a paper filed for project A (and its file). */
+const requirement = id(0x0901);
+const paper = id(0x0902);
+const paperFile = id(0x0903);
 
 // Rows outside the matrix's prefix, so the reads above never count them: a cancelled order of
 // each company's dealer customer and its project C, in progress with one step open (J1 review 2).
@@ -65,6 +69,9 @@ type Table = (typeof TABLES)[number];
 async function removeFixture(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      await tx`delete from documents where id::text like ${like}`;
+      await tx`delete from files where id::text like ${like}`;
+      await tx`delete from document_requirements where id::text like ${like}`;
       await tx`delete from project_assignments where id::text like ${like} or project_id::text like ${like}`;
       await tx`delete from project_milestones where id::text like ${like} or project_id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
@@ -548,16 +555,67 @@ describe('the definers that make a project (ADR 0020)', () => {
     expect(row).toEqual({ listed: true, staff: false, agent: false, system: true });
   });
 
-  it('answer no missing document for any step until J3 lists them', async () => {
-    const rows = await withRequestContext(
-      actingAs('field_engineer', 1),
-      {},
-      async ({ tx }) =>
-        (await tx.execute(
-          sql`select * from app.project_missing_documents(${projectA(1)}::uuid, 'survey')`,
-        )) as unknown as unknown[],
+  it('answer the mandatory papers of a project’s step not yet filed (J3), for a caller who reads the project', async () => {
+    // A requirement of the standard flow's install step, which the seed leaves without one, and
+    // one paper filed for project A only: project C, of the same customer, still lacks it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into document_requirements (id, entity_id, flow, step_key, requirement_key, mandatory,
+                   accepted_kinds, position)
+          values (${requirement}, 1, 'standard', 'install', 'agreement', true, array['agreement'], 1)`;
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+                   account_id, created_by)
+          select ${paperFile}, 1, 'customer_document', 'projects', ${`projects/${paperFile}`}, 'projects suite paper',
+                 'image/png', 1, ${'f'.repeat(64)}, 'ready', p.account_id, ${MANAGER}
+            from projects p where p.id = ${projectA(1)}`;
+      }),
     );
-    expect(rows).toEqual([]);
+    const missing = (who: Principal, project: string) =>
+      withRequestContext(who, {}, async ({ tx }) =>
+        (
+          (await tx.execute(
+            sql`select k from app.project_missing_documents(${project}::uuid, 'install') as k`,
+          )) as unknown as { k: string }[]
+        ).map((r) => r.k),
+      );
+    const manager = actingAs('project_manager', 1, MANAGER);
+    const engineer = actingAs('field_engineer', 1);
+    expect(await missing(manager, projectA(1))).toEqual(['agreement']);
+    expect(await missing(engineer, projectA(1))).toEqual(['agreement']);
+    expect(await missing(manager, projectC(1))).toEqual(['agreement']);
+    await asMigrator(
+      (m) => m`insert into documents (id, entity_id, account_id, project_id, requirement_key, kind, file_id,
+                 sensitive, filed_by_kind, filed_by)
+        select ${paper}, 1, p.account_id, p.id, 'agreement', 'agreement', ${paperFile}, false, 'person', ${MANAGER}
+          from projects p where p.id = ${projectA(1)}`,
+    );
+    expect(await missing(manager, projectA(1))).toEqual([]);
+    expect(await missing(engineer, projectA(1))).toEqual([]);
+    expect(await missing(manager, projectC(1))).toEqual(['agreement']);
+    // A step with no requirement in the company asks for nothing.
+    expect(
+      await withRequestContext(manager, {}, async ({ tx }) =>
+        (
+          (await tx.execute(
+            sql`select k from app.project_missing_documents(${projectA(1)}::uuid, 'handover') as k`,
+          )) as unknown as unknown[]
+        ).length,
+      ),
+    ).toBe(0);
+    // The engineer is on no project C, and nobody asks of another company's project.
+    expect(
+      codeOf(
+        await attempt(engineer, sql`select * from app.project_missing_documents(${projectC(1)}::uuid, 'install')`),
+      ),
+    ).toBe('42501');
+    expect(
+      codeOf(
+        await attempt(
+          actingAs('project_manager', 2, MANAGER),
+          sql`select * from app.project_missing_documents(${projectA(1)}::uuid, 'install')`,
+        ),
+      ),
+    ).toBe('42501');
   });
 });
 

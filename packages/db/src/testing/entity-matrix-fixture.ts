@@ -768,8 +768,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         }
         // J3: the company's customer's bill and identity paper, each filed from its own customer
         // document, the paper's last four digits, and a requirement of the company.
-        const billFile = per(e, 0x90);
-        const idFile = per(e, 0x91);
+        // Offsets of their own: Q1's label sheet holds the file at 0x90.
+        const billFile = per(e, 0xa0);
+        const idFile = per(e, 0xa1);
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by) values
           (${billFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${billFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId}),
           (${idFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${idFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId})`;

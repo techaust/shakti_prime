@@ -91,6 +91,9 @@ async function removeRows(): Promise<void> {
       await tx`delete from quotes where price_list_id = ${PRICE_LIST}`;
       await tx`delete from opportunities where id::text like ${`${P}%`}`;
       await tx`delete from customer_sites where id::text like ${`${P}%`}`;
+      // J3: the papers filed for the standard flow's customers (fileRequiredDocuments).
+      await tx`delete from documents where account_id::text like ${`${P}%`}`;
+      await tx`delete from files where account_id::text like ${`${P}%`}`;
       await tx`delete from account_entities where account_id::text like ${`${P}%`}`;
       await tx`delete from accounts where id::text like ${`${P}%`}`;
       await tx`delete from price_lists where id = ${PRICE_LIST}`;
@@ -221,6 +224,37 @@ async function eventsOf(aggregateId: string): Promise<string[]> {
       select type from outbox_events where aggregate_id = ${aggregateId} order by sequence`,
   );
   return rows.map((r) => r.type);
+}
+
+/**
+ * J3: files each mandatory paper of the standard flow's steps in company E for the order's
+ * customer, as the migrator, so the guard `documents_missing` lets every step be done.
+ */
+async function fileRequiredDocuments(orderId: string): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const [order] = await tx<{ account: string; owner: string }[]>`
+        select account_id::text as account, created_by::text as owner
+          from sales_orders where id = ${orderId}`;
+      if (!order) throw new Error('no order');
+      const required = await tx<{ key: string; kind: string }[]>`
+        select distinct requirement_key as key, accepted_kinds[1] as kind
+          from document_requirements
+         where entity_id = ${E} and flow = 'standard' and active and mandatory`;
+      for (const r of required) {
+        const file = nextId();
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                    sha256, status, account_id, created_by)
+          values (${file}, ${E}, 'customer_document', 'projects', ${`projects/${file}`},
+                  'projects suite paper', 'image/png', 1, ${'f'.repeat(64)}, 'ready',
+                  ${order.account}, ${order.owner})`;
+        await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
+                                        sensitive, filed_by_kind, filed_by)
+          values (${nextId()}, ${E}, ${order.account}, ${r.key}, ${r.kind}, ${file},
+                  ${r.kind === 'identity_proof' || r.kind === 'bank_proof'}, 'person', ${order.owner})`;
+      }
+    }),
+  );
 }
 
 async function draftedId(orderId: string): Promise<string> {
@@ -437,7 +471,9 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
   let projectId: string;
 
   beforeAll(async () => {
-    projectId = await draftedId(await makeOrder({ segment: 'farmer_pumps' }));
+    const order = await makeOrder({ segment: 'farmer_pumps' });
+    projectId = await draftedId(order);
+    await fileRequiredDocuments(order);
   });
 
   const ref = () => ({ entityId: E, projectId });
@@ -555,6 +591,35 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         reason: 'x',
       }),
     ).toMatchObject({ code: 'not_found', reason: 'project_missing' });
+  });
+});
+
+describe('a step waits for its mandatory papers (J3, the guard documents_missing)', () => {
+  it('refuses the survey naming the papers missing, and does it once they are filed', async () => {
+    const order = await makeOrder({ segment: 'farmer_pumps' });
+    const projectId = await draftedId(order);
+    const step = { entityId: E, projectId, milestoneKey: 'survey' };
+    const expected = (
+      await asMigrator(
+        (m) => m<{ key: string }[]>`
+          select requirement_key as key from document_requirements
+           where entity_id = ${E} and flow = 'standard' and step_key = 'survey'
+             and active and mandatory
+           order by position, requirement_key`,
+      )
+    ).map((r) => r.key);
+    expect(expected.length).toBeGreaterThan(0);
+    const refused = (await run(manager, completeMilestone, step).then(
+      () => undefined,
+      (e: unknown) => e,
+    )) as { code?: string; details?: { reason?: unknown; missing?: unknown } } | undefined;
+    expect(refused).toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'documents_missing', missing: expected },
+    });
+    await fileRequiredDocuments(order);
+    const done = await run<ProjectDto>(manager, completeMilestone, step);
+    expect(done.milestones[0]).toMatchObject({ key: 'survey', state: 'done' });
   });
 });
 

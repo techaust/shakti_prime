@@ -18,10 +18,10 @@ create trigger set_updated_at before update on documents
   for each row execute function app.set_updated_at();
 --> statement-breakpoint
 
--- 2. The purpose's grant. Its latest definition (0235) with customer_document's writer added: a
---    holder of documents.write at any scope uploads one, for a customer in that scope (the
---    restrictive policy below). Its readers are not a permission over every such file of the
---    company, so the general rule names none: the file is read with its document
+-- 2. The purpose's grant. Its latest definition (Q1's, with label_sheet) with customer_document's
+--    writer added: a holder of documents.write at any scope uploads one, for a customer in that
+--    scope (the restrictive policy below). Its readers are not a permission over every such file
+--    of the company, so the general rule names none: the file is read with its document
 --    (files_customer_document_read). packages/domain/src/files/purposes.ts mirrors this.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
@@ -36,6 +36,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'knowledge' then 'knowledge.vault.write:all'
       when 'consent_evidence' then 'crm.account.write:own'
       when 'vendor_quote' then 'procurement.rate.read:entity'
+      when 'label_sheet' then 'files.process:entity'
       when 'customer_document' then 'documents.write:own'
     end
     when 'read' then case p_purpose
@@ -47,6 +48,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'print_proof' then 'admin.entities.write'
       when 'consent_evidence' then 'crm.account.write'
       when 'vendor_quote' then 'procurement.rate.read'
+      when 'label_sheet' then 'inventory.stock.move'
     end
   end
 $$;
@@ -304,3 +306,40 @@ revoke execute on function app.documents_missing(smallint, uuid, uuid, text, tex
 --> statement-breakpoint
 grant execute on function app.documents_missing(smallint, uuid, uuid, text, text)
   to app_user, app_reader;
+--> statement-breakpoint
+
+-- 9. J1's completeness check for a project's step, which the guard documents_missing of
+--    projects.milestone.complete reads: J1's stub (answering none) redefined over
+--    app.documents_missing() with the project's company, customer and flow, for a caller who
+--    reads the project (projects.read for the company, or own as its owner or assignee). The same
+--    signature, grants and search_path as J1's.
+create or replace function app.project_missing_documents(p_project uuid, p_step text)
+  returns setof text
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_entity smallint;
+  v_account uuid;
+  v_flow text;
+begin
+  if app.user_id() is null or not app.has_perm('projects.read:own') then
+    raise exception 'projects.read is required' using errcode = '42501';
+  end if;
+  select p.entity_id, p.account_id, p.flow into v_entity, v_account, v_flow
+    from public.projects p
+   where p.id = p_project
+     and p.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+     and (app.has_perm('projects.read:entity') or app.project_is_mine(p.id));
+  if not found then
+    raise exception 'project not found' using errcode = '42501';
+  end if;
+  return query
+    select m.k
+      from unnest(app.documents_missing(v_entity, v_account, p_project, v_flow, p_step))
+           with ordinality as m(k, n)
+     order by m.n;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.project_missing_documents(uuid, text) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.project_missing_documents(uuid, text) to app_user, app_reader;
