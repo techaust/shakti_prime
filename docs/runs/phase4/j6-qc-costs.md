@@ -128,4 +128,65 @@ Built on Opus 5.5 at high effort. Skills loaded in this lane: none new (`add-tab
 
 ## Review
 
+### 28-11-2026, slice reviewer (seat): reviewed `aaa52dbb`
+Diff `origin/main...feat/j6-qc-costs` (merge base `eb0f3017`). No critical or high finding: nothing blocks the merge. One medium, six low.
+
+| # | Severity | Where | What is wrong, and how it fails | Fix | Status |
+|---|---|---|---|---|---|
+| M1 | medium | `packages/domain/src/queries/projects/cost-read.ts` `readProjectCostLines` (`.limit(1000)`), `cost-queries.ts` `getProjectCosts` (`costTotal(lines…)`) | The Costs tab reads at most 1,000 lines and adds the total from those alone, with nothing to say the list was cut. A long commercial EPC project with daily labour lines per crew passes 1,000 lines; from then on the Costs tab shows a wrong total, the server's own figure. A line whose reversal is past the 1,000th shows no "Reversed" badge and still offers Reverse (the database then refuses it with `cost_line_reversed`). | Add the total up in SQL over every line of the project (`sum(amount)`, under the same policy), and either page the list or show that it is cut. | confirmed (code read end to end) |
+| L1 | low | `packages/domain/src/command/run-command.ts` `guardPermission` (the new `peopleOnly` branch); `checkedInput`'s `alsoRequires` loop; `define-command.ts` `Requirement.peopleOnly` | `Requirement.peopleOnly` refuses only `isAgent()`, whereas `Command.peopleOnly` refuses everyone but a person (`isPerson()`: agents, voice sessions and `system:*`). A voice session holds the person's `projects.write` (`voiceSessionPrincipal` drops only cost grants), so it passes the `qc_photo` upload guard. The `alsoRequires` loop ignores the flag entirely, though the type allows it there. No command in `alsoRequires` uses it, and the voice routes run a fixed set of commands that does not include `files.upload.*`, so nothing is reachable today. The flag's name promises what `Command.peopleOnly` does, and `run-command.test.ts` has no case for it: only the agent sweep covers it. | Refuse `!isPerson(principal)` in that branch, the same rule as `checkPerson`, with the `people_only` reason. Either honour the flag in the `alsoRequires` loop or take it out of the type there. Add unit cases for an agent, a voice session, `system:workers` and a person. | confirmed |
+| L2 | low | `packages/db/migrations/0261_j6_qc_costs_rls.sql` §7 `app.project_milestones_qc_guard()` | The guard checks only `new.state = 'done'`. A step also closes as `skipped` (`project_milestones_state_check`; `app_user` holds `update (state, …, skip_reason)`; J1's `project_milestones_guard` lets a `projects.write:entity` holder skip; `milestoneFacts` counts a skipped step as done). No command skips a step today. Once one does, a step with a checklist closes with no sign-off, which breaks "on every path". | One line: `if old.state = 'open' and new.state <> 'open' and not app.qc_step_clear(…)`, or record in DATABASE that skipping deliberately bypasses QC. | confirmed (no live path) |
+| L3 | low | `0261` §6 `app.qc_step_clear()`; `docs/05-database.md` (its row says "no request role may call it") | 0000's default privileges grant `execute` on every `app` function to `app_user`, and the migration revokes it only from `public` and `readonly_reporter`. On the slot database, `has_function_privilege('app_user', 'app.qc_step_clear(uuid,text)', 'execute')` is `t`. It is an invoker function, so it answers under the caller's own row security and reveals nothing new. The document and the migration's comment are still wrong. | One line: `revoke execute on function app.qc_step_clear(uuid, text) from app_user;` (the definer and the trigger run it as the owner). | confirmed |
+| L4 | low | `packages/domain/src/commands/projects/qc-inspections.ts` `assertPhotos`; `projects/qc-answers.ts` `photoIdsOf` | A photo named by any inspection is refused, a turned-down one included. After a send-back for one blurred photo, the engineer must take and upload every photo again before resubmitting. Separately, `photoIdsOf` removes duplicates before the count is compared, so one upload can answer two `photo_required` items. | Leave rejected inspections out of the `not exists` check, and refuse a photo id that appears under two items. | confirmed |
+| L5 | low | `packages/domain/src/files/purposes.ts` (`qc_photo` read `projects.read`) and `components/projects/qc-panel.tsx` (`Open photo` for every viewer) | A holder of `projects.read` at `own` scope (the Field Engineer) reads only the `qc_photo` files they uploaded themselves (`files.test.ts` asserts this for the Lead Converter). An engineer on the project sees "Open photo" on a check the Project Manager filled, and opening it fails. | Show "Open photo" only when the viewer can read the file (entity scope, or the viewer submitted the check), or say in DATABASE and SECURITY that `own` readers see only their own photos. | plausible (the policy is confirmed; the failure screen was not run) |
+| L6 | low | `docs/03-roadmap-appendix/phase4.md` §7.3 Built record | It says the builder's decisions were "accepted by the lead" before any review. The brief's journey "Accounts adds and reverses a labour line" runs as the Executive, because under question 10 (a) Accounts holds `finance.cost.read` without `projects.write`. The builder's question 1 is still open for the owner. | The lead confirms the decisions or edits that line at integration. If the owner wants Accounts to add charges, give Accounts a cost-only grant in a slice of its own. | confirmed |
+
+**Checked and sound:**
+- **Isolation:**
+  - All three tables are in `ENTITY_TABLES`, with a fixture row per company and a matrix rule each.
+  - RLS is enabled and forced on each table, and every policy fails closed: with no context, the suite reads 0 rows.
+  - `app_reader` is on every select policy and has execute on `app.project_qc_signed_off()` (`grants.test.ts`).
+  - Inspections are scoped through `projects`. Cost lines need `finance.cost.read:entity` plus a readable project.
+  - Grants are revoked from `readonly_reporter` and the other login roles. Writes go only through column grants (the decision only), and the append-only triggers hold.
+- **Cost isolation (PRJ-05):**
+  - Cost lines are read under `finance.cost.read`, and the query checks it again before reading. `CostLineDto` is strict.
+  - No cost event is raised, and the three QC events carry ids only.
+  - Audit rows record `costKind` and `reversedLineId`. `auditInput` keeps ids and kind, and the refusal rows use it too (`execute.ts` `refusedInput`).
+  - No log line carries the input. The stored idempotency answer is readable by its own caller only (0037) and kept for 7 days.
+  - No agent and no voice session holds the grant: tests cover both pools, and `voiceSessionPrincipal` strips it.
+- **Definers:**
+  - `app.project_qc_signed_off()` checks its permission in the body, sets `search_path = ''`, revokes execute from `public` and `readonly_reporter`, and is granted to `app_user` and `app_reader`.
+  - The trigger definers use the same pattern, and `postgres` holds `bypassrls` for their reads as the owner.
+  - `app.file_purpose_grant()` keeps every purpose of main's latest version (0242, `label_sheet` included) and adds `qc_photo`; `files_purpose_check` already listed it.
+  - No other shared function is redefined (`platform_only_permissions`, `stock_move`, `next_document_no`, the notification checks).
+- **Commands:**
+  - All six commands are `peopleOnly` and appear in `PEOPLE_ONLY_INPUTS`; cost add and reverse are also in `INPUTS`.
+  - Each has denied, wrong-company and happy-path tests, `auditFields` labelled in `screens/audit.ts`, and one `ctx.audit()` per aggregate.
+  - `constraintReasons` cover the live-inspection unique index, the signer check, the version race, the reversal unique key and the contractor and reversal checks.
+  - Submit locks the project. A decision updates only `where state = 'submitted'`. The signer is never the submitter, enforced by the machine guard and by `qc_inspections_signer_check`.
+  - The step's QC guard is held in the machine (`qc_not_signed_off`) and by the trigger. `projects.milestone.complete` is the only writer of `project_milestones.state`; L2 covers `skipped`.
+  - Cost permissions are unchanged.
+- **Money:**
+  - Amounts are worked out in bigint paise and rounded half-up, matching `round(quantity * rate, 2)` in `project_cost_lines_amount_check`.
+  - A reversal negates both quantity and amount. The overflow limit matches `numeric(14,2)`. There are no discounts and no prices.
+- **Web:**
+  - Reads go through `executeQuery` with names, and writes through `executeCommand`.
+  - Settings › Checklists uses `screenAccess(navRequires('settings-checklists'))`. The Costs tab is not found without `finance.cost.read`.
+  - Client components import only types from `@shakti/contracts`, and the forms use `useCommand`'s per-form keys.
+- **Copy:** the new strings are plain and final.
+- **Performance:** EXPLAIN evidence was given for the QC tab, the Costs tab, the newest checklist and the contractors.
+
+**Runs on the slot database (54331, migrated and seeded afresh):**
+- db security: `project-qc-costs`, `files`, `grants`, `enum-sync`, `role-entity-matrix`, `projects` (547 passed).
+- domain security: `commands/project-qc-costs`, `security/agent-refusals`, `queries/reader-parity`, `commands/projects` (J1's step completion with the new guard) (110 passed).
+
+**Not checked:**
+- The journeys in `apps/web/e2e/qc-costs.spec.ts` (all four: the QC sign-off, the labour charge and its reversal, the engineer's missing Costs tab, Settings › Checklists): this seat cannot sign in.
+- Layout (check 7): no Linux baselines or builder screenshots are on the branch.
+- `pnpm build`, `js-budget`, the whole-repository lint and typecheck, and the web security suite.
+
+**For the lead:**
+- `apps/web/js-budget.json` changed, so the pull request needs the owner's `checks-ok`.
+- Main now ends at `0262_h2_reservations_*`, so J6's `0260` and `0261` move after it.
+
 ## Integration
