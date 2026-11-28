@@ -29,6 +29,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
 | Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
@@ -59,6 +60,14 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
+| `hr.workdayStart` | 09:30 |
+| `hr.workdayEnd` | 18:00 |
+| `hr.lunchMinutes` | 30 |
+| `hr.workingDaysPerMonth` | 26 |
+| `hr.graceMinutes` | 10 |
+| `hr.halfDayUnderHours` | 4 |
+| `hr.leaveTypes` | none |
+| `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
 | `projects.schedule.roadFactor` | 1.4 |
 | `projects.schedule.averageSpeedKmh` | 30 |
