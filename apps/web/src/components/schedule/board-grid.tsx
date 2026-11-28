@@ -277,6 +277,13 @@ function AgendaItem({
   return (
     <button
       type="button"
+      aria-label={t('chipLabel', {
+        projectNo: slot.projectNo,
+        from: istTime(slot.startsAt),
+        to: istTime(slot.endsAt),
+        state: states(slot.state),
+        village: slot.village ?? t('noVillage'),
+      })}
       onClick={() => {
         onOpen(slot);
       }}
