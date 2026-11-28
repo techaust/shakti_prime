@@ -1,4 +1,9 @@
-import { isDomainError, type ErrorCode } from '@shakti/contracts';
+import {
+  isDomainError,
+  type ErrorCode,
+  type ReservationRefusal,
+  type StockRefusal,
+} from '@shakti/contracts';
 
 /**
  * The conflict rules of the field app's push (ADR 0012, docs/03-roadmap-appendix/phase4.md §7.4),
@@ -56,9 +61,12 @@ export function isStateChanged(error: unknown): boolean {
 
 /**
  * The reasons a stock movement is refused for want of stock: the ledger's own, and a reservation's
- * (H2's `reservation_stock_short`).
+ * (H2's `reservation_stock_short`), each checked against the refusals `@shakti/contracts` names.
  */
-export const STOCK_SHORT_REASONS = ['stock_insufficient', 'reservation_stock_short'] as const;
+export const STOCK_SHORT_REASONS = [
+  'stock_insufficient',
+  'reservation_stock_short',
+] as const satisfies readonly (StockRefusal | ReservationRefusal)[];
 
 /** `stock_short`: the stock could not cover the movement or its reservation. */
 export function isStockShort(error: unknown): boolean {
