@@ -25,7 +25,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **Seat 3** also: H3's full prep after H2 with C1 (lane 130), after 126.
 - **Seat 3** also: J6 continue (131); the owner was asked whether Accounts gets a cost-only permission (J6 question 1).
 - **Fix rounds (16:25):** J5 (132, seat 2), F2 (133, seat 4; re-check 135 on seat 1), J6 (134, seat 3). Triage at the end of each Review section.
-- The next lane id is **136**.
+- **17:50:** F2's re-check passed (finding 9, low, goes into F2's prep, lane 136 on seat 4); J6's fixes read and accepted, prep lane 137 on seat 2 after R3; J5's fix round still running (132). U2 prepped after J1 at 17:46 with H2 but not FN1.
+- The next lane id is **138**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)

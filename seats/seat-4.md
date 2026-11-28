@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 28-11-2026 16:25 UTC
+updated: 28-11-2026 17:49 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -170,3 +170,11 @@ run_file: docs/runs/phase4/f2-sync.md
 wait_for: docs(runs): f2-sync, the lead's triage of the review
 done_when: report: f2-sync fixes
 note: the one fix round: findings 1 to 8 as the lead's triage at the end of the Review section says (1 and 2 are high; the reviewer re-checks your diff). Do not take main in (the prep does); for finding 7 add H2's reason name as a string. pnpm format:check before the report.
+
+lane: 136
+role: prep
+branch: feat/f2-sync
+run_file: docs/runs/phase4/f2-sync.md
+wait_for: review: f2-sync fixes checked
+done_when: report: f2-sync prepped
+note: a full prep: take main in as the prep prompt says (main has H2 #308, 0260 to 0262, and FN1 #309, 0263 to 0268; HR1 may merge next, in which case take it too), F2's migrations after main's last. Besides the prep prompt, the re-check's finding 9 is allowed (the lead, 17:50): refuse a pushed change to an existing site (siteId set) that names no field with validation_failed and a new reason (its sentence in apps/field/messages/en.json, and its catalogue line if the web shows it), and make edited required for a merge command in NewCommand; one web-suite test and one jest test. H2's reservation_stock_short is now on main: STOCK_SHORT_REASONS should read it from main's name if one is exported. The slice has no web screen, so the journeys are the whole set run for the shared pictures (check none changed, or say why); CI's android job builds the app. Commit with the subject "report: f2-sync prepped".
