@@ -190,3 +190,12 @@ Diff `origin/main...feat/j6-qc-costs` (merge base `eb0f3017`). No critical or hi
 - Main now ends at `0262_h2_reservations_*`, so J6's `0260` and `0261` move after it.
 
 ## Integration
+
+**The lead's triage (28-11-2026 16:35 UTC): fix M1 and L1 to L5 in one round; L6 is the lead's at integration.** No finding is high, so there is no re-check; the lead reads the fix diff.
+- **M1:** the total is summed in SQL over every line of the project under the same policy, and the list pages (or says it is cut); a reversal's badge and the Reverse button come from the line's own state, not from the page.
+- **L1:** `Requirement.peopleOnly` refuses `!isPerson(principal)` with the `people_only` reason, the same rule as `checkPerson`; the `alsoRequires` loop honours it too; unit cases for an agent, a voice session, `system:workers` and a person in `run-command.test.ts`.
+- **L2:** the guard holds any close of a step with a checklist (`old.state = 'open' and new.state <> 'open'`), skipping included, with a test.
+- **L3:** `revoke execute on function app.qc_step_clear(uuid, text) from app_user;` and DATABASE's row stays true.
+- **L4:** a turned-down inspection's photos may be named again; one photo id under two items is refused. Tests for both.
+- **L5:** "Open photo" only when the viewer can read the file (entity scope, or the viewer submitted the check); DATABASE and SECURITY say `own` readers see only their own photos.
+- **L6:** the lead edits phase4 §7.3's Built record at integration once the owner answers question 1.
