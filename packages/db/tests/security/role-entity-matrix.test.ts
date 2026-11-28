@@ -85,6 +85,9 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
+const FINANCE_READ = grant('finance.read', 'own');
+
 /** A vault file and its chunks of staff knowledge, which every fixture row is (0123). */
 const STAFF_KNOWLEDGE = grant('knowledge.vault.read.staff', 'all');
 
@@ -118,6 +121,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   vendor_quote: RATE_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
+  proforma_pdf: FINANCE_READ,
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -218,6 +223,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   stock_movements: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   stock_movement_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   stock_balances: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // H2: a company's order needs and reservations with inventory.stock.read for the company.
+  reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -393,6 +401,12 @@ const RULES: Record<MatrixTable, TableRule> = {
   vendor_contacts: { read: VENDOR_READ, leak: () => sql`false` },
   item_vendors: { read: VENDOR_READ, leak: () => sql`false` },
   vendor_quotes: { read: RATE_READ, group: RATE_READ, leak: otherCompany },
+  // FN1: an order's proformas, their lines and its milestones with finance.read over the order
+  // (the matrix owns the lead), a company's payment terms with finance.read; no agent holds it.
+  proformas: { read: FINANCE_READ, leak: otherCompany },
+  proforma_lines: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestones: { read: FINANCE_READ, leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

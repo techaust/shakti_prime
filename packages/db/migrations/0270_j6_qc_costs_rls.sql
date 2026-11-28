@@ -10,9 +10,10 @@
 -- written only by a person who also writes the project; it never changes once written, and a
 -- correction is a reversal line.
 
--- 1. The file purposes: main's latest list (0242) kept, qc_photo added: uploaded by whoever writes
---    a project (projects.write, the engineer's `own` included) and read with projects.read (the
---    company's for a holder at entity scope, the uploader's own otherwise).
+-- 1. The file purposes: the latest list (FN1's, with Q1's label_sheet and FN1's proforma_pdf) kept,
+--    qc_photo added: uploaded by whoever writes a project (projects.write, the engineer's `own`
+--    included) and read with projects.read (the company's for a holder at entity scope, the
+--    uploader's own otherwise).
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
   select case p_access
@@ -27,6 +28,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'consent_evidence' then 'crm.account.write:own'
       when 'vendor_quote' then 'procurement.rate.read:entity'
       when 'label_sheet' then 'files.process:entity'
+      when 'proforma_pdf' then 'files.process:entity'
       when 'qc_photo' then 'projects.write:own'
     end
     when 'read' then case p_purpose
@@ -39,6 +41,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'consent_evidence' then 'crm.account.write'
       when 'vendor_quote' then 'procurement.rate.read'
       when 'label_sheet' then 'inventory.stock.move'
+      when 'proforma_pdf' then 'finance.read'
       when 'qc_photo' then 'projects.read'
     end
   end

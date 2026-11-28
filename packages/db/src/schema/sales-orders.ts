@@ -97,6 +97,13 @@ export const salesOrders = pgTable(
     creditReleaseReason: text('credit_release_reason'),
     creditReleasedAt: timestamp('credit_released_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
+    /**
+     * FN1: why the platform could not plan the order's payments on confirmation (the reason code,
+     * `milestone_amounts_exceed_total` or `forbidden`), and when; cleared once they are planned.
+     * Written only by `app.record_order_milestone_failure()` and `app.record_order_milestones()`.
+     */
+    paymentPlanFailure: text('payment_plan_failure'),
+    paymentPlanFailedAt: timestamp('payment_plan_failed_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -180,6 +187,12 @@ export const salesOrders = pgTable(
       sql`(${t.state} = 'cancelled') = (${t.cancelReason} is not null)
        and (${t.cancelReason} is null or length(btrim(${t.cancelReason})) between 1 and 300)`,
     ),
+    // FN1: a failed plan names its reason and time together.
+    check(
+      'sales_orders_payment_plan_failure_check',
+      sql`(${t.paymentPlanFailure} is null) = (${t.paymentPlanFailedAt} is null)
+       and (${t.paymentPlanFailure} is null or ${t.paymentPlanFailure} in ('milestone_amounts_exceed_total', 'forbidden'))`,
+    ),
     // `/orders` pages newest first, for one company or every company of the request: read
     // backwards, these serve the list's plain `order by created_at desc, id desc`.
     index('sales_orders_entity_created_idx').on(t.entityId, t.createdAt, t.id),
@@ -240,6 +253,11 @@ export const salesOrderLines = pgTable(
     sgst: money('sgst').notNull(),
     igst: money('igst').notNull(),
     lineTotal: money('line_total').notNull(),
+    /**
+     * What confirmation could not reserve and still waits for stock (H2), in the line's unit: for
+     * a kit line, the kits not yet wholly reserved. Kept by the reservation definers only.
+     */
+    qtyBackordered: numeric('qty_backordered', { precision: 12, scale: 3 }).notNull().default('0'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -258,6 +276,10 @@ export const salesOrderLines = pgTable(
     check('sales_order_lines_target_check', sql`(${t.itemId} is null) <> (${t.kitId} is null)`),
     check('sales_order_lines_position_check', sql`${t.position} >= 1`),
     check('sales_order_lines_qty_check', sql`${t.qty} > 0`),
+    check(
+      'sales_order_lines_backordered_check',
+      sql`${t.qtyBackordered} >= 0 and ${t.qtyBackordered} <= ${t.qty}`,
+    ),
     check(
       'sales_order_lines_unit_check',
       sql`${t.unit} in ('nos', 'set', 'metre', 'kg', 'litre', 'kw', 'hour')`,

@@ -104,6 +104,8 @@ import {
   BIN_KINDS,
   STOCK_REASONS,
   WAREHOUSE_KINDS,
+  // H2 reservations
+  RESERVATION_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -628,6 +630,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(BIN_KINDS, value) ? t(`values.binKind.${value}`) : wordsOf(value);
       case 'stockReason':
         return oneOf(STOCK_REASONS, value) ? t(`values.stockReason.${value}`) : wordsOf(value);
+      case 'reservationState':
+        return oneOf(RESERVATION_STATES, value)
+          ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':

@@ -11,10 +11,12 @@ import {
   spikeCompany,
   spikeLabels,
   spikePackageLabels,
+  spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';
+import { renderProforma } from '../../src/print/proforma-template';
 import { renderQuote } from '../../src/print/quote-template';
 import { solidPng } from '../support/png';
 
@@ -26,6 +28,7 @@ export const PRINT_PAGES = [
   'label-serial',
   'label-bin',
   'label-package',
+  'proforma',
 ] as const;
 
 const picture = (width: number, height: number, colour: [number, number, number]): PrintImage => ({
@@ -51,6 +54,8 @@ export async function writePrintPages(): Promise<void> {
       spikePackageLabels(1),
       WORKSHOP_DEFAULTS.labels.sizeByKind.package,
     ),
+    // FN1: the proforma, on the same letterhead.
+    proforma: renderProforma({ ...spikeProforma(), company }).html,
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);
