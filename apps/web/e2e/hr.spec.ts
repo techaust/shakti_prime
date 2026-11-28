@@ -248,8 +248,10 @@ test.describe('as HR, shifts, leave types and a balance', () => {
     await expect(shiftRow).toContainText('Saturday, Sunday');
     await expect(shiftRow).toContainText(SNAPSHOT_COMPANY.name);
     await expectNoAxeViolations(page);
-    // The shift's name carries this run's word.
-    await snap(page, 'hr-shifts', { mask: [shiftRow.getByRole('cell').first()] });
+    // The shift's name carries this run's word: a table cell on desktop, a card's title on phone.
+    await snap(page, 'hr-shifts', {
+      mask: [shiftRow.getByRole('cell').first(), shiftRow.getByText(shift, { exact: true })],
+    });
     await shiftRow.getByRole('button', { name: `Change the shift ${shift}` }).click();
     const change = page.getByRole('dialog', { name: `Change the shift ${shift}` });
     await change.getByLabel('Archived: no longer offered for new people').check();
@@ -275,7 +277,10 @@ test.describe('as HR, shifts, leave types and a balance', () => {
     const typeRow = rowOf(types, leaveType);
     await expect(typeRow).toContainText('12 days');
     await expectNoAxeViolations(page);
-    await snap(page, 'hr-leave-types', { mask: [typeRow.getByRole('cell').first()] });
+    // The type's name carries this run's word: a table cell on desktop, a card's title on phone.
+    await snap(page, 'hr-leave-types', {
+      mask: [typeRow.getByRole('cell').first(), typeRow.getByText(leaveType, { exact: true })],
+    });
 
     // A person's page: give the snapshot company's helper two days of it.
     await page.goto('/hr/people');
