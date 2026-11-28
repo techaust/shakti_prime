@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
-| State | fixes |
-| Next step | the lead reads the fix diff; the prep takes `main` in, runs the journey and makes the Linux baselines |
+| State | prep blocked |
+| Next step | a fix round for the queue's clash text (Integration prep below), then the journeys and the Linux baselines |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -286,3 +286,33 @@ Opus 5.5 at high effort. No critical or high finding. Of the medium ones, M1, M2
 - **M5:** `announcements` from `en.json` (`schedule.board.announce.*`), naming the visit by its project number and the cell by its person and time; never an id.
 - **M6:** the seeded generator against a pairwise oracle for `findScheduleConflicts()` (and `suggestSlots()` never offering a conflicting time), and a component test of the keyboard path: open a visit, Move, change the time, save; and the clash named with a reason asked.
 - **L1:** `useMemo` for the map's points. **L2:** show crew visits in their members' rows, read only (not draggable from there), and keep the comment true. **L3:** a test of the page's gating, and the journey asserting no "Show map" with the flag off. **L4:** SECURITY's sentence that the key is visible in the browser, so the vendor's key must be limited to the environment's origin. **L5:** `lockPeople()` before recording time away. **L6:** say on the board when a limit is reached. **L7:** move the constant above the comment.
+
+**The lead read the fix round's diff and accepts it (28-11-2026 18:35 UTC).**
+
+### Integration prep, 28-11-2026, cloud VM (worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54331, app 3031): blocked at the journeys
+- **`main` taken in** at `055332d8` (H2 reservations #308 and FN1 proformas #309; HR1 is not on `main`, so its `hr.leave.approved` hook stays the named follow-up) by a merge commit, `3b77db9f`.
+  - `merge-union.py` on `contract-values.ts` and its test, `role-entity-matrix.test.ts`, the state-machine registry and its test and the machines readme; `merge-json.py` on `en.json` (no key both sides changed); `merge-copylint.py`; `client-namespaces.ts` by hand (`/projects` keeps `schedule`, `/quotes` keeps H2's `holds`). Each hunk read.
+  - `js-budget.json` by hand: both sides raised `/admin/integrations` (243) and `/catalogue` (247) by 1 kB for one menu entry each; the reason keeps FN1's sentence and adds J5's measure, the limits unchanged.
+  - The migrations move to **0269** (`0269_j5_schedule`), **0270** (`0270_j5_schedule_rls`) and **0271** (`0271_j5_review_fixes`) after `main`'s 0268, with journal times after `main`'s last (`renumber-migrations.mjs` after `pnpm install`); `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs` rewritten. DATABASE's J5 rows now cite 0269, 0270 and 0271.
+  - `.env` took the four keys `.env.example` gained (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`), empty as there.
+- **Redefinitions checked against `main`'s latest:**
+  - J5 redefines no shared definer: its six functions (`app.crews_guard()`, `app.crew_members_guard()`, `app.unavailability_guard()`, `app.schedule_slots_guard()`, `app.schedule_busy()`, `app.schedule_site_points()`) exist nowhere on `main`; it does not touch `app.platform_only_permissions()` (H2 and FN1 redefine it; J5 adds no platform-only key).
+  - The functions it calls (`app.entity_ids()`, `app.has_perm()`, `app.project_is_mine()`, `app.request_is_person()`, `app.set_updated_at()`, `app.user_id()`) are unchanged by H2 and FN1.
+  - Its check constraints are all on its own four tables; its foreign keys point at `entities`, `principals`, `crews`, `project_milestones` and `projects (id, entity_id)`, none of which H2 or FN1 altered.
+  - Shared lists: no key used twice in `en.json`, `copy-lint.config.json` or `js-budget.json` (parsed for duplicate keys), no new duplicate in the permissions, the event catalogue, the role grants or the command registry, no journey user or menu entry twice. The matrix fixture's J5 rows use offsets `0xa0` to `0xa3`, which FN1 also uses, but in other tables (ids are per table, as `0x90` already is for four tables); the security suite passed with both.
+- **Typecheck right after the merge:** 12 of 12 tasks.
+- **`integrate.sh` in four parts** (fresh Postgres on 54340):
+  - install, lint, format, copy lint, generated, typecheck: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+  - unit: `=== INTEGRATION PARTIAL (unit)`; tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 166, tally-connector 68 (1 skipped), field 31, domain 3,040, web 1,316 (1 skipped).
+  - security and db verify: `=== INTEGRATION PARTIAL (security dbverify)`; db 2,102, domain 1,687, web 506, all passed; "db: every migration is applied as it is on disk".
+  - audit, build, js-budget, gitleaks: `=== INTEGRATION FAILED`, only `jsbudget` rc=1 (audit, build with `.env` aside and gitleaks rc=0). `/price-master` measures **248.4 kB** against its 248: the shared staff menu with FN1's Payment terms and J5's Visit schedule entries together (FN1 measured 247.6 kB with its own entry). `js-budget.json` is a checks file and is left for the lead. The other menu pages pass: `/catalogue` 246.9 of 247, `/admin/integrations` 242.9 of 243, `/calling` 207.9 of 208; `/projects/schedule` 230.0 of 241.
+- **Journeys, desktop-light** (fresh slot database, `e2e:snap -- --project=desktop-light --update-snapshots=changed`): 252 passed, **1 failed**, twice (with its retry): `schedule.spec.ts:29` "books a visit from the queue over a named clash, confirms it, and records time away", at line 58:
+  ```
+  Locator: getByRole('dialog', { name: 'Book a visit' }).getByText('Ravi Meena already has a visit for JRN/PRJ/2098-99/0051 at this time.')
+  Expected: visible
+  Error: element(s) not found
+  ```
+  The dialog shows "Ravi Meena already has a visit at this time." The clash list takes the other visit's project number only from the board's slots (`projectNos` in `schedule-screen.tsx`, from `board.slots`), and the page reads the board only on the Board tab, so a visit booked from the queue (`tab=queue`) never names the project. The conflict DTO carries `slotId` but no project number. The merge changed no schedule file (screen, page, journey, seed or queries); the journey was never run before this prep (the seat had no sign-in), so this is the slice's own failure. The second journey (time away) passed.
+  - The run changed nine desktop-light baselines, all expected: seven pictures that show the menu (`design`, `admin-agents`, `imports-identity-left-out`, `imports-job`, `integration-health`, `settings-pipelines`, `project-page`) where the same 34 rows of the menu column turn from white to the mask (the Visit schedule entry), and the two home pages (`home-executive`, `home-general-manager`) with the new Visit schedule card. The schedule's own three pictures were never reached. They are not committed: unverified, and to be made again once the journey is fixed.
+- **Not run:** the verifying desktop-light run, desktop-dark and phone, since the schedule journey stops before its pictures in every project.
+- **For the lead:** a fix round for the queue's clash text (the check names the other visit's project, or the queue tab reads the project numbers it names), then the prep's journeys and baselines; and the `/price-master` budget with both menu entries (248.4 kB).
