@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 17:49 UTC
+updated: 28-11-2026 18:31 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -290,3 +290,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs fixes
 done_when: report: j6-qc-costs prepped
 note: a full prep, after lane 123 (one prep at a time). The lead read the fix round's diff and accepts it (17:50). Take main in as the prep prompt says (main has H2 #308, 0260 to 0262, FN1 #309, 0263 to 0268, and perhaps HR1 by then), J6's migrations after main's last, on a fresh database (the builder once patched its slot's migration hashes by hand). J6 redefines app.file_purpose_grant() and files_purpose_check (main's latest is FN1's, with Q1's label_sheet and FN1's proforma_pdf) and vendors_kind_check: carry every line of main's latest plus qc_photo. The step guard trigger on J1's project_milestones: check FN1 added nothing to that table. Commit with the subject "report: j6-qc-costs prepped".
+
+lane: 138
+role: prep
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: report: j5-scheduling fixes
+done_when: report: j5-scheduling prepped
+note: a full prep, after lanes 123 and 137 (one prep at a time). The lead read the fix round's diff and accepts it (18:35). Take main in as the prep prompt says (main has H2, FN1 and perhaps HR1 by then), J5's three migrations (0260, 0261, 0262_j5_review_fixes) after main's last. J5 redefines no shared definer; confirm it against main's latest. If HR1 is on main by then, note in the entry that HR1's hr.leave.approved hook into unavailability is a follow-up (do not build it). The journeys include schedule.spec.ts: the map stays off (no tile variable in CI). Commit with the subject "report: j5-scheduling prepped".
