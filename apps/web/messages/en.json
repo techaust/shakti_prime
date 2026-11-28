@@ -7462,12 +7462,12 @@
       "crewChipLabel": "{projectNo}, {from} to {to}, {state}, {village}, with a crew",
       "withCrew": "With a crew",
       "announce": {
-        "start": "Picked up the visit for {projectNo}.",
+        "pickedUp": "Picked up the visit for {projectNo}.",
         "over": "The visit for {projectNo} is over {place}.",
         "overNone": "The visit for {projectNo} is not over a place on the board.",
-        "end": "The visit for {projectNo} was dropped on {place}.",
+        "droppedOn": "The visit for {projectNo} was dropped on {place}.",
         "endNone": "The visit for {projectNo} was put back where it was.",
-        "cancel": "Moving the visit for {projectNo} was stopped. It is where it was.",
+        "stopped": "Moving the visit for {projectNo} was stopped. It is where it was.",
         "place": "{name}, {time}",
         "aVisit": "a visit"
       }

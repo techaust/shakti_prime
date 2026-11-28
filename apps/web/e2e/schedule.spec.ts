@@ -90,6 +90,26 @@ test.describe('as the Project Manager, the visit schedule', () => {
       board.getByRole('button', { name: new RegExp(`^${waiting}, 10:30 to 11:30, Booked`) }),
     ).toBeVisible();
 
+    // The keyboard's move: focus the visit, Enter opens it, Move, a later time, saved with no
+    // clash (the 10:00 visit is over by then).
+    const booked1030 = board.getByRole('button', {
+      name: new RegExp(`^${waiting}, 10:30 to 11:30, Booked`),
+    });
+    await (await hydrated(booked1030)).focus();
+    await page.keyboard.press('Enter');
+    const opened = page.getByRole('dialog', { name: new RegExp(`^${waiting}`) });
+    await opened.getByRole('button', { name: 'Move' }).press('Enter');
+    const moveForm = page.getByRole('dialog', { name: 'Move this visit' });
+    await expect(moveForm.getByLabel('Engineer or crew')).toHaveValue(/^e:/);
+    await moveForm.getByLabel('Starts at').fill('15:00');
+    await moveForm.getByRole('button', { name: 'Move visit' }).press('Enter');
+    await expect(page.getByText('Visit moved.')).toBeVisible();
+    await expect(
+      board.getByRole('button', { name: new RegExp(`^${waiting}, 15:00 to 16:00, Booked`) }),
+    ).toBeVisible();
+    // The map is off unless the company's schedule_map flag is on: no map is offered here.
+    await expect(page.getByRole('button', { name: /^Show map/ })).toHaveCount(0);
+
     // The week view shows the same visits, with the keyboard's way to move one.
     await page.goto(boardOf(day, 'board', 'week'));
     await expect(page.getByText(/open a visit and choose Move/)).toBeVisible();

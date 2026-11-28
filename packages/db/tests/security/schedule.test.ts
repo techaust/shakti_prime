@@ -305,6 +305,8 @@ describe('writes', () => {
 
 describe('an agent writes no crew and no time away (J5 review M1)', () => {
   it('refuses the Orchestrator every write of crews, their members and time away', async () => {
+    const removeMember = sql`delete from crew_members where id = ${CREW_MEMBER} returning id`;
+    const removeAway = sql`delete from unavailability where id = ${AWAY_A} returning id`;
     const statements = [
       sql`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by)
           values (${newId()}, 1, ${engineerA.id}, '2098-08-01T00:00:00Z', '2098-08-02T00:00:00Z', 'leave',
@@ -314,8 +316,8 @@ describe('an agent writes no crew and no time away (J5 review M1)', () => {
       sql`insert into crew_members (id, entity_id, crew_id, person_id, created_by)
           values (${newId()}, 1, ${CREW}, ${engineerA.id}, (select app.user_id()))`,
       sql`update crews set name = 'schedule suite renamed' where id = ${CREW} returning id`,
-      sql`delete from crew_members where id = ${CREW_MEMBER} returning id`,
-      sql`delete from unavailability where id = ${AWAY_A} returning id`,
+      removeMember,
+      removeAway,
     ];
     // Refused by the guard (42501) before the policy is asked, by the policy, or no row found.
     for (const [i, statement] of statements.entries()) {
@@ -328,8 +330,8 @@ describe('an agent writes no crew and no time away (J5 review M1)', () => {
       expect({ i, refused }).toEqual({ i, refused: true });
     }
     // The same writes from a scheduler go through (rolled back).
-    expect(await trial(manager, [statements[5] as SQL])).toBe(1);
-    expect(await trial(manager, [statements[4] as SQL])).toBe(1);
+    expect(await trial(manager, [removeAway])).toBe(1);
+    expect(await trial(manager, [removeMember])).toBe(1);
   });
 });
 

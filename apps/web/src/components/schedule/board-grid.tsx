@@ -82,7 +82,7 @@ export function BoardGrid({
 
   // dnd-kit's own announcements name the internal ids; these name the visit and the cell in words.
   const announcements: Announcements = {
-    onDragStart: ({ active }) => t('announce.start', { projectNo: projectOf(active.id) }),
+    onDragStart: ({ active }) => t('announce.pickedUp', { projectNo: projectOf(active.id) }),
     onDragOver: ({ active, over }) => {
       const place = placeOf(over?.id);
       return place === undefined
@@ -93,9 +93,9 @@ export function BoardGrid({
       const place = placeOf(over?.id);
       return place === undefined
         ? t('announce.endNone', { projectNo: projectOf(active.id) })
-        : t('announce.end', { projectNo: projectOf(active.id), place });
+        : t('announce.droppedOn', { projectNo: projectOf(active.id), place });
     },
-    onDragCancel: ({ active }) => t('announce.cancel', { projectNo: projectOf(active.id) }),
+    onDragCancel: ({ active }) => t('announce.stopped', { projectNo: projectOf(active.id) }),
   };
 
   function dropped(event: DragEndEvent) {

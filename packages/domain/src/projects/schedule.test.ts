@@ -405,7 +405,7 @@ describe('generated schedules against a pairwise oracle', () => {
         point: pick(POINTS),
       };
       // Half the time the slot is one of the visits being moved: it never clashes with itself.
-      const moved = next() < 0.5 ? (visits[0] as VisitFact) : undefined;
+      const moved = next() < 0.5 ? visits[0] : undefined;
       const checked = moved === undefined ? slot : { ...slot, id: moved.id };
       expect({ seed, found: keys(findScheduleConflicts(checked, visits, away)) }).toEqual({
         seed,
