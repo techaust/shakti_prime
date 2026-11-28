@@ -30,7 +30,7 @@ describe('workshop defaults', () => {
       credit: { exposureCountsConfirmedOrders: true },
       dispatch: { ewayBillThresholdPaise: 5_000_000n },
       // H1 stock ledger
-      stock: { reversalDays: 7 },
+      stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
       // HR1 people and leave: HR-1's answer of 02-11-2026.
       hr: {
         workdayStart: '09:30',

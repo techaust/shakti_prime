@@ -29,6 +29,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
+| Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
 
 ## Workshop defaults
 
@@ -54,6 +55,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
 | `stock.reversalDays` | 7 |
+| `stock.reservationHoldDays` | 15 |
+| `stock.reservationReminderDays` | 2 |
 | `hr.workdayStart` | 09:30 |
 | `hr.workdayEnd` | 18:00 |
 | `hr.lunchMinutes` | 30 |

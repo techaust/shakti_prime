@@ -138,6 +138,9 @@ import {
   SerialStateSchema,
   StockAdjustmentSchema,
   StockReasonSchema,
+  // H2 reservations
+  AvailabilityStatusSchema,
+  ReservationStateSchema,
   WarehouseKindSchema,
   // HR1 people and leave
   IsoWeekdaySchema,
@@ -284,6 +287,9 @@ import {
   ISO_WEEKDAYS,
   LEAVE_MOVEMENT_KINDS as LEAVE_MOVEMENT_KINDS_WEB,
   LEAVE_REQUEST_STATES as LEAVE_REQUEST_STATES_WEB,
+  // H2 reservations
+  AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
+  RESERVATION_STATES as RESERVATION_STATES_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -429,6 +435,9 @@ describe('the contract values copied for the browser', () => {
     expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
       false,
     );
+    // H2 reservations
+    expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
+    expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);

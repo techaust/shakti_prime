@@ -111,6 +111,8 @@ import {
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
+  RESERVATION_RELEASE_KINDS,
+  RESERVATION_STATES,
   WAREHOUSE_KINDS,
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
@@ -317,6 +319,11 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
   leave_balances_source_check: ['use', 'use'],
+  // H2: a reservation's state and how a released one ended; a released one, and only one, says
+  // how, and only a person's release or a cancellation says why.
+  reservations_state_check: RESERVATION_STATES,
+  reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
+  reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,

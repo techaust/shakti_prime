@@ -111,6 +111,9 @@ import type {
   UserSort,
   UserStatus,
   VoiceSessionMode,
+  // H2 reservations
+  AvailabilityStatus,
+  ReservationState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -1096,6 +1099,21 @@ export const LEAVE_MOVEMENT_KINDS = [
 /** The ISO days of the week, Monday (1) to Sunday (7). */
 export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
+// H2 reservations and availability
+/** The states of a reservation. */
+export const RESERVATION_STATES = [
+  'active',
+  'picked',
+  'released',
+  'lapsed',
+] as const satisfies readonly ReservationState[];
+
+/** A line's availability: in stock, partly in stock, or on order. */
+export const AVAILABILITY_STATUSES = [
+  'covered',
+  'partly_covered',
+  'short',
+] as const satisfies readonly AvailabilityStatus[];
 // J1 projects
 /** A project's states, in the order the list's filter offers them. */
 export const PROJECT_STATES = [

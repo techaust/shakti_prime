@@ -60,6 +60,7 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // F1 field app foundation.
@@ -935,6 +936,10 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+// H2 reservations, after the stock journeys' hub and bins.
+progress('the reservation journeys');
+const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
 // J1 projects
 progress('the project journeys');
 await ensureProjectJourneys({
@@ -1181,6 +1186,7 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   uat,
+  reservations,
   recordings,
   hr,
   loans,

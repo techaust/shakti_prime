@@ -1,6 +1,6 @@
 {
-  "id": "e4f00727-89b4-4beb-b645-c84c7ee23815",
-  "prevId": "d4292f2d-c4e7-4b44-a795-3a261d19ff2f",
+  "id": "4afbc81c-f332-4704-9fc4-d9ef77a71315",
+  "prevId": "32b89ccf-11b2-4c89-b2ac-89e6fb0e8988",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6672,307 +6672,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.employees": {
-      "name": "employees",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "manager_id": {
-          "name": "manager_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shift_id": {
-          "name": "shift_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "office": {
-          "name": "office",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "joined_on": {
-          "name": "joined_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "left_on": {
-          "name": "left_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "employees_user_entity_unique": {
-          "name": "employees_user_entity_unique",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"employees\".\"user_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employees_entity_name_idx": {
-          "name": "employees_entity_name_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employees_manager_idx": {
-          "name": "employees_manager_idx",
-          "columns": [
-            {
-              "expression": "manager_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employees_shift_idx": {
-          "name": "employees_shift_idx",
-          "columns": [
-            {
-              "expression": "shift_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "employees_entity_id_entities_id_fk": {
-          "name": "employees_entity_id_entities_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "employees_user_id_users_id_fk": {
-          "name": "employees_user_id_users_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "employees_shift_id_shifts_id_fk": {
-          "name": "employees_shift_id_shifts_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "employees_created_by_principals_id_fk": {
-          "name": "employees_created_by_principals_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "employees_updated_by_principals_id_fk": {
-          "name": "employees_updated_by_principals_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "employees_manager_fk": {
-          "name": "employees_manager_fk",
-          "tableFrom": "employees",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "manager_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "employees_id_entity_unique": {
-          "name": "employees_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "employees_name_check": {
-          "name": "employees_name_check",
-          "value": "char_length(\"employees\".\"name\") between 1 and 120"
-        },
-        "employees_phone_check": {
-          "name": "employees_phone_check",
-          "value": "\"employees\".\"phone\" is null or \"employees\".\"phone\" ~ '^\\+[1-9][0-9]{6,14}$'"
-        },
-        "employees_office_check": {
-          "name": "employees_office_check",
-          "value": "\"employees\".\"office\" is null or char_length(\"employees\".\"office\") between 1 and 80"
-        },
-        "employees_manager_check": {
-          "name": "employees_manager_check",
-          "value": "\"employees\".\"manager_id\" is null or \"employees\".\"manager_id\" <> \"employees\".\"id\""
-        },
-        "employees_active_check": {
-          "name": "employees_active_check",
-          "value": "\"employees\".\"active\" = (\"employees\".\"left_on\" is null)"
-        },
-        "employees_left_check": {
-          "name": "employees_left_check",
-          "value": "\"employees\".\"left_on\" is null or \"employees\".\"left_on\" >= \"employees\".\"joined_on\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.entities": {
       "name": "entities",
       "schema": "",
@@ -7743,151 +7442,6 @@
         "files_name_length_check": {
           "name": "files_name_length_check",
           "value": "char_length(\"files\".\"name\") between 1 and 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.holidays": {
-      "name": "holidays",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "on_date": {
-          "name": "on_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "holidays_entity_date_unique": {
-          "name": "holidays_entity_date_unique",
-          "columns": [
-            {
-              "expression": "coalesce(\"entity_id\", 0)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "on_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "holidays_date_idx": {
-          "name": "holidays_date_idx",
-          "columns": [
-            {
-              "expression": "on_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "holidays_entity_id_entities_id_fk": {
-          "name": "holidays_entity_id_entities_id_fk",
-          "tableFrom": "holidays",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "holidays_created_by_principals_id_fk": {
-          "name": "holidays_created_by_principals_id_fk",
-          "tableFrom": "holidays",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "holidays_updated_by_principals_id_fk": {
-          "name": "holidays_updated_by_principals_id_fk",
-          "tableFrom": "holidays",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "holidays_name_check": {
-          "name": "holidays_name_check",
-          "value": "char_length(\"holidays\".\"name\") between 1 and 120"
         }
       },
       "isRLSEnabled": false
@@ -11293,665 +10847,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.leave_balances": {
-      "name": "leave_balances",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "leave_type_id": {
-          "name": "leave_type_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days": {
-          "name": "days",
-          "type": "numeric(5, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "leave_request_id": {
-          "name": "leave_request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "leave_balances_use_unique": {
-          "name": "leave_balances_use_unique",
-          "columns": [
-            {
-              "expression": "leave_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"leave_balances\".\"kind\" = 'use'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "leave_balances_employee_idx": {
-          "name": "leave_balances_employee_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "leave_type_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "leave_balances_type_idx": {
-          "name": "leave_balances_type_idx",
-          "columns": [
-            {
-              "expression": "leave_type_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "leave_balances_entity_id_entities_id_fk": {
-          "name": "leave_balances_entity_id_entities_id_fk",
-          "tableFrom": "leave_balances",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_balances_leave_type_id_leave_types_id_fk": {
-          "name": "leave_balances_leave_type_id_leave_types_id_fk",
-          "tableFrom": "leave_balances",
-          "tableTo": "leave_types",
-          "columnsFrom": [
-            "leave_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_balances_created_by_principals_id_fk": {
-          "name": "leave_balances_created_by_principals_id_fk",
-          "tableFrom": "leave_balances",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_balances_employee_fk": {
-          "name": "leave_balances_employee_fk",
-          "tableFrom": "leave_balances",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_balances_request_fk": {
-          "name": "leave_balances_request_fk",
-          "tableFrom": "leave_balances",
-          "tableTo": "leave_requests",
-          "columnsFrom": [
-            "leave_request_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "leave_balances_kind_check": {
-          "name": "leave_balances_kind_check",
-          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'adjust')"
-        },
-        "leave_balances_days_check": {
-          "name": "leave_balances_days_check",
-          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" <> 'grant' or \"leave_balances\".\"days\" > 0) and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
-        },
-        "leave_balances_source_check": {
-          "name": "leave_balances_source_check",
-          "value": "(\"leave_balances\".\"kind\" = 'use') = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
-        },
-        "leave_balances_reason_check": {
-          "name": "leave_balances_reason_check",
-          "value": "\"leave_balances\".\"reason\" is null or char_length(\"leave_balances\".\"reason\") between 1 and 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.leave_requests": {
-      "name": "leave_requests",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "leave_type_id": {
-          "name": "leave_type_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_date": {
-          "name": "from_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_date": {
-          "name": "to_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days": {
-          "name": "days",
-          "type": "numeric(5, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'requested'"
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision_note": {
-          "name": "decision_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "leave_requests_employee_idx": {
-          "name": "leave_requests_employee_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "from_date",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "leave_requests_waiting_idx": {
-          "name": "leave_requests_waiting_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"leave_requests\".\"state\" = 'requested'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "leave_requests_type_idx": {
-          "name": "leave_requests_type_idx",
-          "columns": [
-            {
-              "expression": "leave_type_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "leave_requests_entity_id_entities_id_fk": {
-          "name": "leave_requests_entity_id_entities_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_requests_leave_type_id_leave_types_id_fk": {
-          "name": "leave_requests_leave_type_id_leave_types_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "leave_types",
-          "columnsFrom": [
-            "leave_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_requests_requested_by_principals_id_fk": {
-          "name": "leave_requests_requested_by_principals_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_requests_decided_by_principals_id_fk": {
-          "name": "leave_requests_decided_by_principals_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_requests_updated_by_principals_id_fk": {
-          "name": "leave_requests_updated_by_principals_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_requests_employee_fk": {
-          "name": "leave_requests_employee_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "leave_requests_id_entity_unique": {
-          "name": "leave_requests_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "leave_requests_state_check": {
-          "name": "leave_requests_state_check",
-          "value": "\"leave_requests\".\"state\" in ('requested', 'approved', 'rejected', 'cancelled')"
-        },
-        "leave_requests_span_check": {
-          "name": "leave_requests_span_check",
-          "value": "\"leave_requests\".\"to_date\" >= \"leave_requests\".\"from_date\""
-        },
-        "leave_requests_days_check": {
-          "name": "leave_requests_days_check",
-          "value": "\"leave_requests\".\"days\" > 0 and \"leave_requests\".\"days\" <= 366 and \"leave_requests\".\"days\" * 2 = trunc(\"leave_requests\".\"days\" * 2)"
-        },
-        "leave_requests_decided_check": {
-          "name": "leave_requests_decided_check",
-          "value": "(\"leave_requests\".\"state\" = 'requested') = (\"leave_requests\".\"decided_by\" is null and \"leave_requests\".\"decided_at\" is null)"
-        },
-        "leave_requests_note_check": {
-          "name": "leave_requests_note_check",
-          "value": "\"leave_requests\".\"note\" is null or char_length(\"leave_requests\".\"note\") <= 500"
-        },
-        "leave_requests_decision_note_check": {
-          "name": "leave_requests_decision_note_check",
-          "value": "\"leave_requests\".\"decision_note\" is null or char_length(\"leave_requests\".\"decision_note\") <= 500"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.leave_types": {
-      "name": "leave_types",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days_per_year": {
-          "name": "days_per_year",
-          "type": "numeric(5, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "carries_forward": {
-          "name": "carries_forward",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_paid": {
-          "name": "is_paid",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "leave_types_entity_name_unique": {
-          "name": "leave_types_entity_name_unique",
-          "columns": [
-            {
-              "expression": "coalesce(\"entity_id\", 0)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"leave_types\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "leave_types_entity_id_entities_id_fk": {
-          "name": "leave_types_entity_id_entities_id_fk",
-          "tableFrom": "leave_types",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_types_created_by_principals_id_fk": {
-          "name": "leave_types_created_by_principals_id_fk",
-          "tableFrom": "leave_types",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leave_types_updated_by_principals_id_fk": {
-          "name": "leave_types_updated_by_principals_id_fk",
-          "tableFrom": "leave_types",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "leave_types_name_check": {
-          "name": "leave_types_name_check",
-          "value": "char_length(\"leave_types\".\"name\") between 1 and 120"
-        },
-        "leave_types_days_check": {
-          "name": "leave_types_days_check",
-          "value": "\"leave_types\".\"days_per_year\" between 0 and 366 and \"leave_types\".\"days_per_year\" * 2 = trunc(\"leave_types\".\"days_per_year\" * 2)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.lenders": {
       "name": "lenders",
       "schema": "",
@@ -12438,7 +11333,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -12637,7 +11532,7 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
@@ -18046,6 +16941,659 @@
       },
       "isRLSEnabled": false
     },
+    "public.reservation_needs": {
+      "name": "reservation_needs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_id": {
+          "name": "sales_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_line_id": {
+          "name": "sales_order_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty_needed": {
+          "name": "qty_needed",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty_backordered": {
+          "name": "qty_backordered",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queued_at": {
+          "name": "queued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requeued_at": {
+          "name": "requeued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reservation_needs_order_idx": {
+          "name": "reservation_needs_order_idx",
+          "columns": [
+            {
+              "expression": "sales_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservation_needs_queue_idx": {
+          "name": "reservation_needs_queue_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "queued_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservation_needs\".\"qty_backordered\" > 0",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservation_needs_item_idx": {
+          "name": "reservation_needs_item_idx",
+          "columns": [
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reservation_needs_entity_id_entities_id_fk": {
+          "name": "reservation_needs_entity_id_entities_id_fk",
+          "tableFrom": "reservation_needs",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservation_needs_sales_order_line_id_sales_order_lines_id_fk": {
+          "name": "reservation_needs_sales_order_line_id_sales_order_lines_id_fk",
+          "tableFrom": "reservation_needs",
+          "tableTo": "sales_order_lines",
+          "columnsFrom": [
+            "sales_order_line_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reservation_needs_item_id_items_id_fk": {
+          "name": "reservation_needs_item_id_items_id_fk",
+          "tableFrom": "reservation_needs",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservation_needs_order_fk": {
+          "name": "reservation_needs_order_fk",
+          "tableFrom": "reservation_needs",
+          "tableTo": "sales_orders",
+          "columnsFrom": [
+            "sales_order_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reservation_needs_line_item_unique": {
+          "name": "reservation_needs_line_item_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "sales_order_line_id",
+            "item_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "reservation_needs_qty_check": {
+          "name": "reservation_needs_qty_check",
+          "value": "\"reservation_needs\".\"qty_needed\" > 0"
+        },
+        "reservation_needs_backordered_check": {
+          "name": "reservation_needs_backordered_check",
+          "value": "\"reservation_needs\".\"qty_backordered\" >= 0 and \"reservation_needs\".\"qty_backordered\" <= \"reservation_needs\".\"qty_needed\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reservations": {
+      "name": "reservations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_id": {
+          "name": "sales_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_line_id": {
+          "name": "sales_order_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "warehouse_id": {
+          "name": "warehouse_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bin_id": {
+          "name": "bin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty": {
+          "name": "qty",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "state_changed_at": {
+          "name": "state_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reminded_at": {
+          "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extended_by": {
+          "name": "extended_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extended_at": {
+          "name": "extended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extend_reason": {
+          "name": "extend_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_arrivals": {
+          "name": "from_arrivals",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "release_kind": {
+          "name": "release_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "released_reason": {
+          "name": "released_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reservations_active_bin_idx": {
+          "name": "reservations_active_bin_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservations\".\"state\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_order_idx": {
+          "name": "reservations_order_idx",
+          "columns": [
+            {
+              "expression": "sales_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_line_idx": {
+          "name": "reservations_line_idx",
+          "columns": [
+            {
+              "expression": "sales_order_line_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_expiry_idx": {
+          "name": "reservations_expiry_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservations\".\"state\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_item_idx": {
+          "name": "reservations_item_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservations\".\"state\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_warehouse_idx": {
+          "name": "reservations_warehouse_idx",
+          "columns": [
+            {
+              "expression": "warehouse_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reservations_bin_idx": {
+          "name": "reservations_bin_idx",
+          "columns": [
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reservations_entity_id_entities_id_fk": {
+          "name": "reservations_entity_id_entities_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_item_id_items_id_fk": {
+          "name": "reservations_item_id_items_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_warehouse_id_warehouses_id_fk": {
+          "name": "reservations_warehouse_id_warehouses_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_extended_by_principals_id_fk": {
+          "name": "reservations_extended_by_principals_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "extended_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_created_by_principals_id_fk": {
+          "name": "reservations_created_by_principals_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_updated_by_principals_id_fk": {
+          "name": "reservations_updated_by_principals_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reservations_order_fk": {
+          "name": "reservations_order_fk",
+          "tableFrom": "reservations",
+          "tableTo": "sales_orders",
+          "columnsFrom": [
+            "sales_order_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reservations_need_fk": {
+          "name": "reservations_need_fk",
+          "tableFrom": "reservations",
+          "tableTo": "reservation_needs",
+          "columnsFrom": [
+            "sales_order_line_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "sales_order_line_id",
+            "item_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reservations_bin_fk": {
+          "name": "reservations_bin_fk",
+          "tableFrom": "reservations",
+          "tableTo": "bins",
+          "columnsFrom": [
+            "bin_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "id",
+            "warehouse_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reservations_qty_check": {
+          "name": "reservations_qty_check",
+          "value": "\"reservations\".\"qty\" > 0"
+        },
+        "reservations_state_check": {
+          "name": "reservations_state_check",
+          "value": "\"reservations\".\"state\" in ('active', 'picked', 'released', 'lapsed')"
+        },
+        "reservations_extended_check": {
+          "name": "reservations_extended_check",
+          "value": "(\"reservations\".\"extended_by\" is null) = (\"reservations\".\"extended_at\" is null)\n          and (\"reservations\".\"extended_by\" is null) = (\"reservations\".\"extend_reason\" is null)\n          and (\"reservations\".\"extend_reason\" is null or char_length(btrim(\"reservations\".\"extend_reason\")) between 1 and 300)"
+        },
+        "reservations_release_kind_check": {
+          "name": "reservations_release_kind_check",
+          "value": "\"reservations\".\"release_kind\" is null or \"reservations\".\"release_kind\" in ('by_hand', 'order_cancelled', 'moved')"
+        },
+        "reservations_released_check": {
+          "name": "reservations_released_check",
+          "value": "(\"reservations\".\"state\" = 'released') = (\"reservations\".\"release_kind\" is not null)\n          and (\"reservations\".\"released_reason\" is null or (\"reservations\".\"release_kind\" in ('by_hand', 'order_cancelled')\n               and char_length(btrim(\"reservations\".\"released_reason\")) between 1 and 300))"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.retention_runs": {
       "name": "retention_runs",
       "schema": "",
@@ -18555,6 +18103,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "qty_backordered": {
+          "name": "qty_backordered",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18701,6 +18256,10 @@
         "sales_order_lines_qty_check": {
           "name": "sales_order_lines_qty_check",
           "value": "\"sales_order_lines\".\"qty\" > 0"
+        },
+        "sales_order_lines_backordered_check": {
+          "name": "sales_order_lines_backordered_check",
+          "value": "\"sales_order_lines\".\"qty_backordered\" >= 0 and \"sales_order_lines\".\"qty_backordered\" <= \"sales_order_lines\".\"qty\""
         },
         "sales_order_lines_unit_check": {
           "name": "sales_order_lines_unit_check",
@@ -19910,184 +19469,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.shifts": {
-      "name": "shifts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_time": {
-          "name": "start_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_time": {
-          "name": "end_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lunch_min": {
-          "name": "lunch_min",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grace_min": {
-          "name": "grace_min",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weekly_off_days": {
-          "name": "weekly_off_days",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "shifts_entity_name_unique": {
-          "name": "shifts_entity_name_unique",
-          "columns": [
-            {
-              "expression": "coalesce(\"entity_id\", 0)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"shifts\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "shifts_entity_id_entities_id_fk": {
-          "name": "shifts_entity_id_entities_id_fk",
-          "tableFrom": "shifts",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "shifts_created_by_principals_id_fk": {
-          "name": "shifts_created_by_principals_id_fk",
-          "tableFrom": "shifts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "shifts_updated_by_principals_id_fk": {
-          "name": "shifts_updated_by_principals_id_fk",
-          "tableFrom": "shifts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "shifts_name_check": {
-          "name": "shifts_name_check",
-          "value": "char_length(\"shifts\".\"name\") between 1 and 120"
-        },
-        "shifts_times_check": {
-          "name": "shifts_times_check",
-          "value": "\"shifts\".\"start_time\" <> \"shifts\".\"end_time\""
-        },
-        "shifts_lunch_check": {
-          "name": "shifts_lunch_check",
-          "value": "\"shifts\".\"lunch_min\" between 0 and 240"
-        },
-        "shifts_grace_check": {
-          "name": "shifts_grace_check",
-          "value": "\"shifts\".\"grace_min\" between 0 and 120"
-        },
-        "shifts_weekly_off_check": {
-          "name": "shifts_weekly_off_check",
-          "value": "\"shifts\".\"weekly_off_days\" <@ '{1,2,3,4,5,6,7}'::smallint[] and cardinality(\"shifts\".\"weekly_off_days\") <= 6"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sizings": {
       "name": "sizings",
       "schema": "",
@@ -20485,6 +19866,10 @@
         "stock_balances_reserved_check": {
           "name": "stock_balances_reserved_check",
           "value": "\"stock_balances\".\"qty_reserved\" >= 0"
+        },
+        "stock_balances_reserved_on_hand_check": {
+          "name": "stock_balances_reserved_on_hand_check",
+          "value": "\"stock_balances\".\"qty_reserved\" <= \"stock_balances\".\"qty_on_hand\""
         }
       },
       "isRLSEnabled": false
@@ -23352,6 +22737,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pin_codes": {
+          "name": "pin_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -23449,6 +22841,10 @@
         "warehouses_pin_code_check": {
           "name": "warehouses_pin_code_check",
           "value": "\"warehouses\".\"pin_code\" is null or \"warehouses\".\"pin_code\" ~ '^[1-9][0-9]{5}$'"
+        },
+        "warehouses_pin_codes_check": {
+          "name": "warehouses_pin_codes_check",
+          "value": "array_to_string(\"warehouses\".\"pin_codes\", ',') ~ '^([1-9][0-9]{5}(,[1-9][0-9]{5})*)?$' and cardinality(\"warehouses\".\"pin_codes\") <= 2000"
         },
         "warehouses_site_check": {
           "name": "warehouses_site_check",

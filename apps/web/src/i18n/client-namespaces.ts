@@ -62,7 +62,7 @@ export const CLIENT_SCOPES = {
   // U1 vendors and supplier quotes.
   '/procurement': ['common', 'files', 'procurement'],
   // H1 stock ledger
-  '/inventory': ['catalogue', 'common', 'inventory'],
+  '/inventory': ['catalogue', 'common', 'holds', 'inventory'],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -72,6 +72,7 @@ export const CLIENT_SCOPES = {
     'common',
     'converting',
     'customers',
+    'holds',
     'leads',
     'messaging',
     'qualification',
@@ -101,11 +102,11 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'loans', 'orders', 'projects', 'quotes'],
+  '/orders': ['common', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   '/projects': ['common', 'projects'],
-  '/quotes': ['common', 'files', 'orders', 'quotes'],
+  '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',
     'common',

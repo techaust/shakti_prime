@@ -296,7 +296,7 @@ const eventCatalogue = {
       'inventory.stock.reverse',
       'imports.job.commit_batch',
     ],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         count: z.number().int().min(1),
@@ -331,6 +331,77 @@ const eventCatalogue = {
         employeeId: IdSchema,
         fromDate: CalendarDateSchema,
         toDate: CalendarDateSchema,
+      })
+      .strict(),
+  },
+  // H2 reservations and availability
+  'inventory.reservation.filled': {
+    meaning:
+      'Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity.',
+    emittedBy: ['inventory.reservation.fill'],
+    subscribed: false,
+    payload: z
+      .object({
+        itemId: IdSchema,
+        count: z.number().int().min(1),
+        salesOrderIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.extended': {
+    meaning: "A person held an order's reservation longer, once, with a reason.",
+    emittedBy: ['inventory.reservation.extend'],
+    subscribed: false,
+    payload: z.object({ reservationId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  'inventory.reservation.released': {
+    meaning:
+      "An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue.",
+    emittedBy: ['inventory.reservation.release', 'sales.order.cancel'],
+    subscribed: true,
+    payload: z
+      .object({ reservationId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema })
+      .strict(),
+  },
+  'inventory.reservation.moved': {
+    meaning:
+      "A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations.",
+    emittedBy: ['inventory.reservation.move'],
+    subscribed: true,
+    payload: z
+      .object({
+        reservationId: IdSchema,
+        salesOrderId: IdSchema,
+        itemId: IdSchema,
+        hubId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.lapsed': {
+    meaning:
+      "The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        reservationIds: z.array(IdSchema).min(1).max(200),
+        itemIds: z.array(IdSchema).min(1).max(200),
+      })
+      .strict(),
+  },
+  'inventory.reservation.expiring': {
+    meaning:
+      "An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before.",
+    emittedBy: ['inventory.reservation.scan'],
+    subscribed: true,
+    payload: z
+      .object({
+        salesOrderId: IdSchema,
+        ownerId: IdSchema,
+        expiresAt: z.iso.datetime(),
+        reservationIds: z.array(IdSchema).min(1).max(200),
       })
       .strict(),
   },

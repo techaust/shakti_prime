@@ -433,6 +433,10 @@ export const ENTITY_TABLES = [
   'shifts',
   'holidays',
   'leave_types',
+  // H2: a company's order needs and reservations, read with inventory.stock.read for the company
+  // (docs/03-roadmap-appendix/phase3.md §7.1)
+  'reservation_needs',
+  'reservations',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
