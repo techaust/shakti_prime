@@ -237,3 +237,46 @@ Two findings block the merge (1 and 2, both high). The cursor, the pull's scope,
 - **7:** `stock_short` also matches H2's `reservation_stock_short` (on `main` now).
 - **8:** SECURITY's two sentences (the cursor's key, binding and life; the phone's offline store of customer places and the shared-phone rule).
 - **Follow-up for STATUS, not this round:** the app's engine is tested against `fake-office.ts`; a contract test that runs the app's engine against the real routes comes with F3.
+
+### 28-11-2026, slice reviewer: the fix round checked (`47d96430..851bbd81`)
+All eight findings are fixed and tested. Findings 1 and 2, the high ones, are proved on Postgres and in the app's tests, so nothing here blocks the merge. The round introduced one new low finding (9), which needs a one-line fix.
+
+| # | Fixed? | Evidence |
+|---|---|---|
+| 1 | fixed, tested | **The office's edit is kept.**<br>- The app records the fields the person changed (`NewCommand.edited`) and dates only those in `editedAt`. `dated()` passes on only the times of named fields the input carries. Given `editedAt`, `crm.site.upsert` changes only the named fields; the stale `type` stays as the row holds it.<br>- Re-run of finding 1 through `syncPush` on a fresh 54332 (scratch `f2rc-repro`): the office makes the site a rooftop, then the phone sends `type: borewell` and `village`, naming only the village. Answer: `applied`, `newerOnServer: []`. Row: `{"type":"rooftop","village":"phone village"}`.<br>- New web case: the office's later type stays, and an earlier edit of another field gives no false conflict on the type. The app's matching jest case passes too.<br>- The website path, with no `editedAt`, is unchanged: `customer-edits` and `agent-refusals` pass, 86 tests. |
+| 2 | fixed, tested | **A shared phone keeps the first person's work.**<br>- Each outbox row keeps its owner. `claim()` deletes only the pulled records, the cursor and the last-sync time. Every outbox query, `resolve()` and the hold check are filtered to the signed-in owner.<br>- The jest case: the first engineer completes two steps offline and a colleague signs in. The colleague's sync sends nothing (`other.pushes` is empty), shows nothing to check, and counts `othersWaiting: 2`. When the first engineer signs in again, both steps go out under their own sign-in, and the office's effects are those two steps.<br>- Settings tells the colleague that the other person's changes are kept. |
+| 3 | fixed, tested | **Phone clocks no longer win by running ahead.**<br>- On the server, `fieldsNewerOnServer` treats an edit time after the command's time as the command's time (unit test).<br>- On the phone, commands are dated on the office's clock, using the offset from each answer's `serverTime` (jest case with the phone's clock three days ahead). A phone running ahead is now corrected at the source, not just clamped. |
+| 4 | fixed, tested | **The loop no longer stops on a server failure.** Only `endsSession()` reasons stop it. Every other refusal backs off from 30 s, doubling up to 5 minutes, or waits the server's `Retry-After` when that is longer, which the API now reads. Two loop tests cover this. |
+| 5 | fixed, tested | **Later commands no longer jump ahead of one refused "for now".**<br>- On the server, `isRetryLater()` (unexpected errors included) holds every later command of the same `projectId` in the batch (`push.test.ts`, 3 cases).<br>- On the phone, a push round ends at the first such refusal, and that command goes first next time (jest: one batch, then the refused command first; 150 effects, none twice). |
+| 6 | fixed, tested | **A conflict now shows what the office kept.** The conflict carries `fields`, the fields the server kept, stored on the outbox row as `kept`. The screen shows those first. The address shows as "Changed by someone else. This phone does not show it." (`describe.test.ts`, and `fields` asserted in the web cases). |
+| 7 | fixed, tested | `STOCK_SHORT_REASONS` now holds `stock_insufficient` and `reservation_stock_short` (unit test). |
+| 8 | fixed | SECURITY's Mobile paragraph now describes the cursor (its key, binding, contents and life) and the phone's offline store under the shared-phone rule. API §3.2 and the design's Built record match the code. |
+
+**New in the round:**
+
+| # | Severity | Where | What is wrong, and the failure | Fix | Status |
+|---|---|---|---|---|---|
+| 9 | low | `packages/domain/src/sync/collections.ts` (`siteMerge.dated`), `packages/domain/src/commands/crm/customer.ts` (`edited`), `apps/field/src/sync/engine.ts` (`NewCommand.edited` optional) | A pushed site edit that names no field is answered `applied` and changes nothing. `dated()` turns a missing `editedAt` into `{}`, and the command then keeps every field as the row holds it. The phone removes the command from its outbox, so the person's edit is gone without anyone seeing it. Reproduced on 54332 with `syncPush`: an edit of `district` with no `editedAt` answered `applied`, and the row's district stayed null. No F2 screen makes a site edit yet, but a later screen that forgets `edited` would lose every edit this way. | Refuse a pushed change to an existing site (`siteId` set) that names no field (`validation_failed`, a new reason), or make `edited` required for a merge command in `NewCommand`. Add one test. | confirmed (reproduced), latent in the app |
+
+**Checked for breakage:**
+- **Hold, conflict and replay:** a command whose record conflicted still holds only that record's later commands. A replayed `field_newer_on_server` still answers with the same `fields`, from the stored output.
+- **The `fields` key:** `fields` is strict (letters only, at most 50) and optional, so older answers still parse.
+- **Clamping:** the clamp uses `ctx.now`, the command's own time.
+- **Who may resolve:** `resolve()` refuses another owner's row.
+- **The phone's store:** the outbox gains `owner` and `kept` within schema version 1. That is safe only because no F2 build has reached a phone, so a later change needs a WatermelonDB migration.
+
+**Run on a fresh 54332, through the lock:**
+- `pnpm db:migrate` and `pnpm db:seed`.
+- Web `tests/sync.test.ts`: 13 passed.
+- Domain unit `src/sync`: 26 passed.
+- Domain security `customer-edits` and `agent-refusals`: 86 passed.
+- Field jest, every suite: 51 passed.
+- `pnpm typecheck`: 12 of 12.
+- The scratch script `f2rc-repro` (in the scratchpad, not the repository), for findings 1 and 9.
+
+**Not run:**
+- The whole `pnpm test:security`, lint, build and `js-budget`, which the builder's fixes report lists.
+- The Android build (CI's job).
+- Journeys: the slice has no web screen.
+
+**Placement:** the lead's triage sits under `## Integration`, not `## Review`, so this check sits beside it.
