@@ -9,10 +9,7 @@ import { isDomainError, type ErrorCode } from '@shakti/contracts';
  */
 
 export type SyncConflictReason =
-  | 'state_changed'
-  | 'field_newer_on_server'
-  | 'record_removed'
-  | 'stock_short';
+  'state_changed' | 'field_newer_on_server' | 'record_removed' | 'stock_short';
 
 /**
  * - `state`: transitions are the server's; a move the record's state no longer allows is
@@ -119,6 +116,12 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
+/** The answer to an edit whose fields someone else changed later: the rest of it applied. */
+export const FIELDS_NEWER_ON_SERVER: FailureAnswer = {
+  status: 'conflict',
+  reason: 'field_newer_on_server',
+};
+
 /** How a push answers a command that failed. */
 export type FailureAnswer =
   | { status: 'conflict'; reason: SyncConflictReason }
@@ -136,7 +139,8 @@ export function answerFailure(
   if (isRecordRemoved(error, recordStillReadable)) {
     return { status: 'conflict', reason: 'record_removed' };
   }
-  if (rule === 'state' && isStateChanged(error)) return { status: 'conflict', reason: 'state_changed' };
+  if (rule === 'state' && isStateChanged(error))
+    return { status: 'conflict', reason: 'state_changed' };
   if (rule === 'stock' && isStockShort(error)) return { status: 'conflict', reason: 'stock_short' };
   if (!isDomainError(error)) return { status: 'rejected', code: 'internal' };
   const reason = reasonOf(error);

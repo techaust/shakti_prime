@@ -79,7 +79,7 @@ export interface SyncCollectionSpec {
 
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null =>
-  v === null || v === undefined ? null : Number.parseFloat(String(v));
+  typeof v === 'number' ? v : typeof v === 'string' ? Number.parseFloat(v) : null;
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
@@ -92,7 +92,7 @@ const reference: SyncCollectionSpec = {
   scope:
     'The companies of the request, each with the segments of its active pipelines, and every active stocked item of the catalogue.',
   source: () => sql`
-    select ('00000000-0000-7000-8000-' || pg_catalog.lpad(pg_catalog.to_hex(e.id), 12, '0'))::uuid as id,
+    select ('00000000-0000-7000-8000-' || pg_catalog.lpad(pg_catalog.to_hex(e.id::int), 12, '0'))::uuid as id,
            e.created_at as since,
            greatest(e.updated_at,
                     (select max(pl.updated_at) from public.pipelines pl
@@ -181,8 +181,7 @@ const projects: SyncCollectionSpec = {
     );
     return rows.map((r) => {
       const customer = facts.customers.get(String(r.id)) as
-        | { account_name: string; village: string | null }
-        | undefined;
+        { account_name: string; village: string | null } | undefined;
       return {
         entityId: r.entity_id,
         projectNo: r.project_no,
@@ -307,22 +306,19 @@ const siteMerge: FieldMerge = {
         stamps: cs.fieldChangedAt,
       })
       .from(cs)
-      .where(
-        and(eq(cs.id, input.siteId), eq(cs.accountId, input.accountId), isNull(cs.archivedAt)),
-      )
+      .where(and(eq(cs.id, input.siteId), eq(cs.accountId, input.accountId), isNull(cs.archivedAt)))
       .limit(1);
     if (site === undefined) return undefined;
     const { lat, lng, stamps, ...rest } = site;
     return { values: { ...rest, location: point(lat, lng) }, stamps: stampsOf(stamps) };
   },
   narrow(input, keep, server) {
-    const narrowed: Record<string, unknown> = { ...input };
-    for (const field of SITE_FIELDS) {
-      if (keep.has(field)) continue;
-      if (field === 'type') narrowed.type = server.type;
-      else delete narrowed[field];
-    }
-    return narrowed;
+    const fields: readonly string[] = SITE_FIELDS;
+    const narrowed = Object.fromEntries(
+      Object.entries(input).filter(([name]) => !fields.includes(name) || keep.has(name)),
+    );
+    // The type is required: where the person's is not kept, the server's stands.
+    return keep.has('type') ? narrowed : { ...narrowed, type: server.type };
   },
 };
 

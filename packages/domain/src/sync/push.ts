@@ -7,12 +7,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import {
-  answerFailure,
-  fieldsNewerOnServer,
-  sameValue,
-  type FailureAnswer,
-} from './conflicts';
+import { answerFailure, fieldsNewerOnServer, sameValue, type FailureAnswer } from './conflicts';
 import { pushableCommand, type SyncCollectionSpec } from './collections';
 import { readSyncRecords } from './pull';
 
@@ -65,7 +60,11 @@ export async function syncPush(
   options: SyncPushOptions,
 ): Promise<SyncCommandResult[]> {
   const { requestId } = options;
-  const read = <T>(name: string, entityIds: number[] | undefined, fn: (ctx: RequestContext) => Promise<T>) =>
+  const read = <T>(
+    name: string,
+    entityIds: number[] | undefined,
+    fn: (ctx: RequestContext) => Promise<T>,
+  ) =>
     executeQuery(principal, { requestId, ...(entityIds === undefined ? {} : { entityIds }) }, fn, {
       name,
       // `idempotency_keys` is read on the person's own pool, where its policy lets them see theirs.
@@ -178,7 +177,7 @@ export async function syncPush(
     let answer: FailureAnswer;
     let server: Record<string, unknown> | null;
     if (failure === undefined) {
-      answer = { status: 'conflict', reason: 'field_newer_on_server' };
+      answer = FIELDS_NEWER_ON_SERVER;
       server = await serverRecord(collection, command.id, entityIds);
     } else {
       server = await serverRecord(collection, command.id, entityIds);
@@ -203,7 +202,10 @@ export async function syncPush(
         : {
             ...base,
             status: 'rejected',
-            error: { code: answer.code, ...(answer.reason === undefined ? {} : { reason: answer.reason }) },
+            error: {
+              code: answer.code,
+              ...(answer.reason === undefined ? {} : { reason: answer.reason }),
+            },
           },
     );
   }

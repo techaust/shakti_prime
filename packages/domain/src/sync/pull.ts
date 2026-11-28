@@ -53,7 +53,9 @@ export interface SyncPullRequest {
 }
 
 /** The read-only query of one pull, for `executeQuery()`. */
-export function syncPull(request: SyncPullRequest): (ctx: RequestContext) => Promise<SyncPullOutcome> {
+export function syncPull(
+  request: SyncPullRequest,
+): (ctx: RequestContext) => Promise<SyncPullOutcome> {
   return async function syncPullQuery(ctx) {
     const owner = { personId: ctx.principal.id, entityIds: ctx.entityIds };
     let state: SyncCursorState = {};
@@ -80,7 +82,9 @@ export function syncPull(request: SyncPullRequest): (ctx: RequestContext) => Pro
       if (state.base !== undefined) {
         const covered = new Set(state.base.covered);
         const before = combine(
-          registry.filter((c) => covered.has(c.code)).map((c) => [c.code, hashes.get(c.code)?.before]),
+          registry
+            .filter((c) => covered.has(c.code))
+            .map((c) => [c.code, hashes.get(c.code)?.before]),
         );
         if (before !== state.base.membership) return { kind: 'cursor_expired' };
       }
@@ -94,7 +98,8 @@ export function syncPull(request: SyncPullRequest): (ctx: RequestContext) => Pro
     }
 
     const limit = Math.min(request.limit, WORKSHOP_DEFAULTS.field.syncPageLimit);
-    const first = position === undefined ? 0 : registry.findIndex((c) => c.code === position?.code);
+    const resumeAt = position?.code;
+    const first = resumeAt === undefined ? 0 : registry.findIndex((c) => c.code === resumeAt);
     if (first < 0) return { kind: 'cursor_expired' };
 
     const changes: SyncChange[] = [];
@@ -108,7 +113,8 @@ export function syncPull(request: SyncPullRequest): (ctx: RequestContext) => Pro
         break;
       }
       const covered = state.base?.covered.includes(spec.code) === true;
-      const mark = covered && state.base !== undefined ? state.base.at - SYNC_OVERLAP_MS : undefined;
+      const mark =
+        covered && state.base !== undefined ? state.base.at - SYNC_OVERLAP_MS : undefined;
       const after = position?.code === spec.code ? position : undefined;
       const rows = await changedRows(ctx.tx, spec, mark, after, remaining + 1);
       const page = rows.slice(0, remaining);
@@ -185,17 +191,19 @@ async function changedRows(
   limit: number,
 ): Promise<SourceRow[]> {
   const since =
-    mark === undefined ? sql`` : sql`and s.changed_at >= ${new Date(mark).toISOString()}::timestamptz`;
+    mark === undefined
+      ? sql``
+      : sql`and s.changed_at >= ${new Date(mark).toISOString()}::timestamptz`;
   const keyset =
     after === undefined
       ? sql``
       : sql`and (s.changed_at, s.id) > (timestamptz 'epoch' + ${after.changedUs}::bigint * interval '1 microsecond', ${after.id}::uuid)`;
-  return (await tx.execute(sql`
+  return await tx.execute(sql`
     select s.*, ((extract(epoch from s.changed_at) * 1000000)::bigint)::text as changed_us
       from (${spec.source()}) s
      where true ${since} ${keyset}
      order by s.changed_at, s.id
-     limit ${limit}`)) as unknown as SourceRow[];
+     limit ${limit}`);
 }
 
 /** A page's rows as upserts, each record through its collection's strict DTO. */
@@ -230,6 +238,9 @@ export async function readSyncRecords(
      where s.id = any (${`{${ids.join(',')}}`}::uuid[])`)) as unknown as SourceRow[];
   const records = await spec.toRecords(tx, rows);
   return new Map(
-    rows.map((row, i) => [String(row.id), spec.record.parse(records[i]) as Record<string, unknown>]),
+    rows.map((row, i) => [
+      String(row.id),
+      spec.record.parse(records[i]) as Record<string, unknown>,
+    ]),
   );
 }

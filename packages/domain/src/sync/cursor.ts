@@ -114,10 +114,10 @@ export function decodeCursor(
   if (b !== undefined) {
     if (!Array.isArray(b) || b.length !== 3) return undefined;
     const round = roundOf(b[0], b[1]);
-    const covered = typeof b[2] === 'string' ? (b[2] === '' ? [] : b[2].split('.')) : undefined;
-    if (round === undefined || covered === undefined || !covered.every((c) => CODE.test(c))) {
-      return undefined;
-    }
+    const codes: unknown = b[2];
+    if (round === undefined || typeof codes !== 'string') return undefined;
+    const covered = codes === '' ? [] : codes.split('.');
+    if (!covered.every((c) => CODE.test(c))) return undefined;
     state.base = { ...round, covered };
   }
   if (r !== undefined) {
