@@ -157,6 +157,9 @@ import {
   listStockBalances,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
+// H2 reservations and availability
+import { readLineAvailability } from '../../src/queries/inventory/availability';
+import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import {
   accountSalesOrders,
   getSalesOrder,
@@ -439,6 +442,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // H2 reservations and availability
+  readLineAvailability: (ctx) =>
+    readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),
+  listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
+  listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
   // J1 projects
   listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
   listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),

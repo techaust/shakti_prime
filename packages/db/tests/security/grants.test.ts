@@ -204,6 +204,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     proforma_lines: { i: true, u: false },
     payment_milestone_templates: { i: true, u: false },
     payment_milestones: { i: false, u: false },
+    // H2: needs and reservations are written only by the reservation definers, as the table
+    // owner (reservations.test.ts).
+    reservation_needs: { i: false, u: false },
+    reservations: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
@@ -537,6 +541,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
+      // A quote's or an order's availability per line, status only without inventory.stock.read
+      // (H2).
+      'app.line_availability(text,uuid)',
       // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
       // dispatch's payment gate.
       'app.order_dispatch_payment_gate(uuid)',
@@ -549,6 +556,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
+      // The quote builder's lines' availability before the quote is made (H2).
+      'app.preview_availability(smallint,jsonb)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the

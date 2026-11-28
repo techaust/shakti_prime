@@ -39,6 +39,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // FN1: also the order whose payments are to be planned, where its Payments tab is.
     case 'order_credit_held':
     case 'payments_not_planned':
+    case 'reservation_expiring':
     case 'loan_rejected':
       return orderHref(notice.entityId, notice.subjectId);
     case 'project_order_cancelled':

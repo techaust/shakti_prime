@@ -30,6 +30,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
+| Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
 
 ## Workshop defaults
 
@@ -55,6 +56,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
 | `stock.reversalDays` | 7 |
+| `stock.reservationHoldDays` | 15 |
+| `stock.reservationReminderDays` | 2 |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
 | `labels.sizeByKind.serial` | 50x25 |
 | `labels.sizeByKind.bin` | 50x25 |

@@ -72,6 +72,12 @@ describe('the event catalogue', () => {
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
+        // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told.
+        'inventory.reservation.expiring',
+        'inventory.reservation.lapsed',
+        'inventory.reservation.moved',
+        'inventory.reservation.released',
+        'inventory.stock.moved',
         'knowledge.file.index_requested',
         'knowledge.playbook.changed',
         'messaging.button.pressed',

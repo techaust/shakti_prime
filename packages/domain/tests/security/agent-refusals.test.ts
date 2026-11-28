@@ -401,6 +401,19 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     note: 'Refused gain',
   },
   'inventory.stock.reverse': { entityId: 1, movementId: newId() },
+  // H2: a reservation is extended, released or moved by a person.
+  'inventory.reservation.extend': {
+    entityId: 1,
+    reservationId: newId(),
+    authority: 'stock',
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.release': {
+    entityId: 1,
+    reservationId: newId(),
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
@@ -1109,6 +1122,9 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       removed: 0,
       failed: 0,
     },
+    // H2: the backorder fill and the daily reservation scan, the platform's alone.
+    'inventory.reservation.fill': { entityId: 1, itemId: newId() },
+    'inventory.reservation.scan': { entityId: 1 },
     // J1: a project drafted from a confirmed order, the platform's alone.
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.

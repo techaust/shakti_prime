@@ -27,6 +27,8 @@ export * from './catalogue/specs';
 // H1 stock ledger
 export * from './inventory/enums';
 export * from './inventory/stock';
+// H2 reservations and availability
+export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
 export * from './catalogue/serial-pattern';

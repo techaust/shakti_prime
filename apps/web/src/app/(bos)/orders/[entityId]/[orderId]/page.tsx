@@ -1,4 +1,4 @@
-import { hasGrant } from '@shakti/contracts';
+import { hasGrant, type ExtendAuthority, type Principal } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -6,8 +6,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
+import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
+import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
@@ -21,6 +23,13 @@ import { companyNames, screenAccess, screenTitle } from '../../../../../screens/
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
+
+/** The grant a person extends a hold with: the Inventory Manager's, else the General Manager's. */
+function extendAuthorityOf(principal: Principal): ExtendAuthority | null {
+  if (hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')) return 'stock';
+  if (hasGrant(principal.permissions, 'sales.order.cancel', 'entity')) return 'order';
+  return null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -46,12 +55,19 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   if (!Number.isInteger(entityId) || entityId < 1 || entityId > 32_767 || !UUID.test(orderId)) {
     notFound();
   }
-  // The order, its Loan tab (J2) and its Payments tab (FN1) are read at once. A caller who may not
-  // read the customer's loans sees the order without the Loan tab; a caller without finance.read
-  // sees it without the Payments tab, and the Payments tab's own failure is shown in its place.
-  const [order, loans, payments] = await Promise.all([
+  const readsStock = hasGrant(principal.permissions, 'inventory.stock.read', 'entity');
+  const canAdjust = hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity');
+  // The order, its Loan tab (J2), its stock (H2) and its Payments tab (FN1) are read at once. A
+  // caller who may not read the customer's loans sees the order without the Loan tab; a caller
+  // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
+  // shown in its place.
+  const [order, loans, availability, reservations, hubs, payments] = await Promise.all([
     getOrder({ entityId, orderId }),
     getOrderLoans({ entityId, orderId }),
+    // H2: each line's availability, and the holds for a reader of stock.
+    getLineAvailability({ entityId, kind: 'order', id: orderId }),
+    readsStock ? listReservations({ entityId, orderId }) : undefined,
+    canAdjust ? listHubs({}) : undefined,
     getOrderPayments({ entityId, orderId }),
   ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
@@ -80,9 +96,21 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   }
   return order.ok ? (
     <OrderScreen
-      key={order.data.id}
+      // A fresh screen when the order moves on, so its stock reads again with it.
+      key={`${order.data.id}:${order.data.state}`}
       initial={order.data}
       company={companyNames(access)[order.data.entityId] ?? ''}
+      availability={availability.ok ? availability.data : undefined}
+      stock={
+        reservations?.ok === true
+          ? {
+              reservations: reservations.data,
+              hubs: hubs?.ok === true ? hubs.data.hubs : [],
+              extendAuthority: extendAuthorityOf(principal),
+              canAdjust,
+            }
+          : undefined
+      }
       project={projectPart}
     >
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
