@@ -5,9 +5,9 @@
 | Branch | `feat/f4-attendance-expenses` on GitHub, from `main` `898f389c` (F2 #312 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
-| Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026) |
-| State | done |
-| Next step | the review; then the lead runs the journey and makes its Linux baselines at integration |
+| Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026); fix round by Opus 5.5 at high on the seat's own account (29-11-2026) |
+| State | fixes done (finding 2 in part: see the fix round) |
+| Next step | the lead reads the fix diff, settles `expo-file-system` for finding 2's rest, runs the journey and makes its Linux baselines at integration |
 
 ## Brief
 Build [phase4 §8.5](../../03-roadmap-appendix/phase4.md#85-f4-attendance-and-expense-capture) as written, with question 8 (a) (capture in Phase 4 on the tables DATABASE plans; approval, regularisation and the export are Phase 5's HR2, FN5 and HR4). The contracts are [API §3.2](../../06-api.md)'s `POST /attendance/check-in` and `POST /expenses`. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -143,6 +143,59 @@ Skills loaded: `add-table`, `add-command` (the early check's lane). Main `4a0309
 18. F2's `sync.test.ts` quiet-round check now names the project collections it means.
 
 **Unfinished or uncertain:** the journey is unrun and its baseline unmade (above); the app's camera and location run only on a device build (the tests use a stand-in); `selfie` and `receipt` stay for the follow-up the lead named.
+
+### Fix round, 29-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/f4-attendance-expenses`, Postgres 54331)
+
+Opus 5.5 at high. Branch from `b1db4742`; `main` not taken in. No skill loaded (no new table or command). Every finding is fixed with its test except finding 2's copy and deletion of the photo file, which needs a package the field app does not declare (below).
+
+**Findings:**
+1. **High, fixed.** The phone keeps each upload step on the photo: `upload_file_id` once `/files/presign` answered, `sent` once the bytes reached the store, and a `complete_key` made when the photo is taken (columns added to the store's version 2 `photos` table, which is this slice's and on no phone yet). A later try skips presign and the PUT once `sent` is true and goes straight to `complete` with the photo's own `Idempotency-Key`, so a raw selfie is never written back after the checks. A `file_upload_mismatch` clears `sent`, so the bytes go again. The engine drives the three calls (`PhotoTransport`: `presign`, `send`, `complete` in `apps/field/src/sync/engine.ts`; `presignPhoto`, `sendPhoto` and `completePhoto` in `apps/field/src/auth/api.ts`; bound in `sync-context.tsx`), so the tests exercise the real logic and not the fake office's. On the server side, `completeUploadFor()` (`apps/web/src/files/uploads.ts`, shared by the route, the screens' `finishUpload` and the voice route) answers the uploader's repeat of a complete already made with the file as it stands. It changes nothing and does not read the store, because after the checks the store holds the checked copy and a new comparison would refuse it. Anyone else's repeat still goes through the command and is refused. `FileCompleteResponse.status` is now `FileStatusSchema` (`scanning`, or the file's status on a repeat), and API §3.2a says so. The fake office's `complete` is now as strict as the command: it applies once, from `pending`, only with the declared bytes; it replays a repeat that carries the first call's key and refuses any other (`file_upload_transition_not_allowed`). It records every PUT and whether it came after the complete.
+2. **High, fixed in part.** Reading the photo is now a separate step from sending it: a photo the phone cannot read, or reads at another size, answers `photo_missing`, never `offline`. A missing photo (or photo row) sends only that command to To check (`rejected`, `photo_missing`, with the new sentence `conflicts.refused.photo_missing`). Later commands on the same record wait behind it, and the rest of the outbox is sent. **Not done:** copying each photo out of expo-camera's cache into the app's document folder, and deleting the local copy once `complete` has answered. Both need `expo-file-system`. It is in the tree as a dependency of `expo` (58.0.14), but `apps/field/package.json` does not declare it, so the app cannot import it. Declaring it is a `package.json` and lockfile change, which this lane may not make. Question for the lead: add `expo-file-system` to `apps/field` (in this slice or in F5, which owns background upload and resume). Until then, a selfie stays in the phone's cache until Android clears it, and a cleared photo now costs only its own record.
+3. **Low, fixed.** `checkIn.selfieIntro` now reads "only you, HR and the Executive team can see it", and SECURITY §8 names the holders of `hr.attendance.manage` for every company (HR and the Executive).
+4. **Low, fixed.** `attendance_events_pkey` and `expense_claims_pkey` now map to `record_id_taken` in `constraintReasons`.
+5. **Low, fixed.** `POST /expenses` now refuses, with `conflict` (`expense_claim_lines_differ`), a claim id already stored with other lines (draft or submitted). A replay with the same lines is still answered as before. The reason is added to `API_ERROR_REASONS`, `en.json` and API §3.2.
+6. **Low, fixed.** A check-in dated more than `CHECK_IN_CLOCK_AHEAD_MS` (5 minutes) after the BOS's clock is marked for review. It is still recorded, and an earlier time stays as it is. API §3.2 and DATABASE §6.7 say so.
+7. **Low, fixed.** A new domain test has another person (who cannot read the claim: `expense_claim_missing`) and the Executive (who can: `record_id_taken`) each try `update` and `submit` on someone's draft. The draft is unchanged afterwards.
+8. **Low, fixed.** `machineRecord()` now takes the claim's person (`claimantId`, from the caller's own `employees` row, which `ownClaim` matched to the claim) rather than the acting principal, as documented for FN5.
+
+**Tests added or extended:**
+- Field jest +6:
+  - `capture.test.ts` +3: a lost `complete` answer, then one PUT, no PUT after the complete, and the check-in sent once; spoiled bytes sent again; a photo gone from the phone goes to To check while the claim behind it is sent and the sync is not "offline".
+  - `api.test.ts` +3: an unreadable or short photo answers `photo_missing`; the PUT goes to the signed address and a failed PUT answers `offline`; `complete` carries the same key on every try.
+- Domain +2 tests:
+  - A check-in dated ahead of the clock is marked for review.
+  - Nobody else changes or submits a claim, the Executive included.
+  - Extended: a check-in id reused by someone who cannot read the check-in gets `record_id_taken`; a claim id likewise.
+- Web security +1 test: an id already used for a draft with other lines is refused and the draft is left as it was.
+- Web security, extended:
+  - The submitted claim sent again with fewer lines is refused.
+  - In `files.test.ts`, the uploader's repeat after `ready` is answered as the file stands with the key unchanged, and another person's repeat is refused.
+
+**Checks (all through `heavy.sh`):**
+- Typecheck, one workspace at a time: `@shakti/field`, `@shakti/contracts`, `@shakti/domain` and `web` clean.
+- `pnpm lint` (whole repository): exit 0.
+- `pnpm test:security` (54331), on the fix commit `30586a27`:
+  - db: 74 files, 2,317 passed.
+  - domain: 125 files, 1,784 passed.
+  - web: 47 of 48 files, 563 of 564. The failure was my own new assertion in `files.test.ts`: another company-1 Executive cannot see the file at all, so the refusal reason is `file_missing`. I loosened the assertion to a refusal; then `files.test.ts` and `attendance-expenses.test.ts` passed together, 2 files and 47 tests.
+- Unit:
+  - contracts 347: the first run had 1 failure because API §3.2's error column put the word `id` in backticks; after the fix, 347 passed.
+  - domain 3,172 passed.
+  - web 1,315 passed, 1 skipped.
+  - field (jest) 15 suites, 68 passed.
+- `pnpm copy-lint`: exit 0. `pnpm format:check`: every file in Prettier style.
+- `pnpm build`: Tasks 2 successful, 2 total. `pnpm --filter web js-budget`: every page within its budget (85 pages), with no budget changed.
+- `db:docs` and `machines:docs`: not needed (no schema or machine change).
+- Journeys: not run (a seat cannot sign in). No screen of the web changed in this round.
+
+**Decisions the brief did not settle:**
+19. A repeat of a complete is answered by the shared `completeUploadFor()`, not only by the field app's route, so the screens' uploader and the voice route answer a double complete the same way. Only the uploader gets that answer.
+20. A photo the phone no longer has goes to To check rather than waiting unseen. The person dismisses it and makes the change again with a new photo.
+21. The 5-minute allowance for a phone's clock running ahead is a technical tolerance, not client data, so it is a named constant beside the command (`CHECK_IN_CLOCK_AHEAD_MS`) and not a `WORKSHOP_DEFAULTS` entry.
+
+**Unfinished:**
+- Finding 2's copy into the document folder and the deletion after upload wait on `expo-file-system` (question above).
+- The journey and its Linux baseline remain for integration.
 
 ## Review
 
