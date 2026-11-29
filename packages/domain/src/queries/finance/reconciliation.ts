@@ -47,7 +47,10 @@ const CandidateRow = z.object({
 type CandidateRow = z.infer<typeof CandidateRow>;
 
 /** The customers' names the caller may read, by account. */
-async function customerNames(ctx: Ctx, accountIds: readonly string[]): Promise<Map<string, string>> {
+async function customerNames(
+  ctx: Ctx,
+  accountIds: readonly string[],
+): Promise<Map<string, string>> {
   if (accountIds.length === 0) return new Map();
   const rows = (await ctx.tx.execute(sql`
     select id, name from accounts

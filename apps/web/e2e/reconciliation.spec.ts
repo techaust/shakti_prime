@@ -88,9 +88,7 @@ test.describe('as Accounts, the review queue', () => {
     const receipt = receipts[projectName()];
     await page.goto(`/finance/reconciliation?company=${String(entityId)}`);
     const waiting = recordRow(page, 'Tally records waiting to be linked', receipt.voucherNo);
-    await waiting
-      .getByRole('button', { name: `Find the order for ${receipt.voucherNo}` })
-      .click();
+    await waiting.getByRole('button', { name: `Find the order for ${receipt.voucherNo}` }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Order or proforma number').fill(receipt.soNo.toLowerCase());
     await dialog.getByRole('button', { name: 'Find', exact: true }).click();

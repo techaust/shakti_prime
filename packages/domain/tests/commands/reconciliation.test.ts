@@ -656,7 +656,11 @@ describe('the review queue (finance.recon.write)', () => {
       findReconTargets(ctx, { entityId: E, number: second.soNo.toLowerCase() }),
     );
     expect(targets).toEqual([
-      expect.objectContaining({ orderId: second.id, refType: 'sales_order', method: 'buyer_order_no' }),
+      expect.objectContaining({
+        orderId: second.id,
+        refType: 'sales_order',
+        method: 'buyer_order_no',
+      }),
     ]);
     // Linked by hand, it leaves the waiting list for the linked one.
     await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
@@ -723,7 +727,11 @@ describe('dealer outstanding from Tally (question 11 (a))', () => {
   };
 
   it("reads the dealer's Tally balance by GSTIN, else by name, and the oldest linked invoice still owed", async () => {
-    const byGstin = await order({ gstin: gstin(7), name: `Tally dealer ${RUN} one`, state: 'dispatched' });
+    const byGstin = await order({
+      gstin: gstin(7),
+      name: `Tally dealer ${RUN} one`,
+      state: 'dispatched',
+    });
     const byName = await order({ name: `Tally dealer ${RUN} two` });
     await sendWith(
       [voucher(70, 'sales', '10000.00', { buyerOrderNo: byGstin.soNo })],
@@ -767,4 +775,3 @@ describe('dealer outstanding from Tally (question 11 (a))', () => {
     ).toEqual({ code: 'conflict', reason: 'outstanding_from_tally' });
   });
 });
-
