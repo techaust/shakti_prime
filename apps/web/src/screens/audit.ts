@@ -304,6 +304,8 @@ const ACTIONS = {
   'tally.connector.retire_key': 'tallyConnectorRetireKey',
   'tally.connector.revoke': 'tallyConnectorRevoke',
   'tally.connector.record_alert': 'tallyConnectorRecordAlert',
+  // TC4 the connector's releases.
+  'tally.release.publish': 'tallyReleasePublish',
   // U2 purchase orders and goods receipt.
   'procurement.po.create': 'purchaseOrderCreate',
   'procurement.po.update': 'purchaseOrderUpdate',
@@ -1077,6 +1079,10 @@ const FIELD_KINDS = [
   ['refused', 'number'],
   ['held', 'number'],
   ['alert', 'tallyAlert'],
+  // TC4 the connector's releases
+  ['releaseVersion', 'text'],
+  ['downloadUrl', 'text'],
+  ['sha256', 'text'],
   // U2 purchase orders and goods receipt (never a rate or an amount).
   ['poNo', 'text'],
   ['expectedAt', 'date'],

@@ -2017,6 +2017,20 @@
       "when": 1795883562639,
       "tag": "0287_j5_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1795985124813,
+      "tag": "0288_tc4_connector_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1795985130679,
+      "tag": "0289_tc4_connector_releases_rls",
+      "breakpoints": true
     }
   ]
 }

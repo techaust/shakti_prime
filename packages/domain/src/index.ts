@@ -1048,6 +1048,9 @@ export {
   type TallyConnectorAuth,
   type TallyConnectorCompany,
 } from './queries/tally/connector';
+// TC4 the connector's releases
+export { publishTallyRelease } from './commands/tally/releases';
+export { listTallyReleases, readLatestTallyRelease } from './queries/tally/releases';
 export {
   connectorKeyContext,
   newConnectorKey,

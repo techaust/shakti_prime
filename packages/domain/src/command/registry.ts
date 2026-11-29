@@ -243,6 +243,8 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// TC4 the connector's releases.
+import { publishTallyRelease } from '../commands/tally/releases';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -538,6 +540,8 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  // TC4 the connector's releases
+  [publishTallyRelease.name]: publishTallyRelease,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,

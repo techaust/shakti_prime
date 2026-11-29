@@ -152,6 +152,31 @@ export const TALLY_COMPANY_PROBLEMS = [
 export const TallyCompanyProblemSchema = z.enum(TALLY_COMPANY_PROBLEMS);
 export type TallyCompanyProblem = z.infer<typeof TallyCompanyProblemSchema>;
 
+/**
+ * TC4: why the connector did not install a release, reported with the heartbeat until a later
+ * release installs:
+ * - `bad_url`: the release is not on the repository's GitHub release page;
+ * - `bad_signature`: the signature does not verify with the release key the connector holds;
+ * - `download_failed`, `too_large`: the download failed, timed out or passed its size cap;
+ * - `wrong_hash`: the file is not the one the signature covers;
+ * - `failed_to_start`, `no_heartbeat`: the new version stopped, or reached no BOS heartbeat, in its
+ *   trial, so the connector kept the version it runs;
+ * - `rolled_back`: the new version did not reach the BOS after the swap, and the last good version
+ *   was put back.
+ */
+export const TALLY_UPDATE_PROBLEMS = [
+  'bad_url',
+  'bad_signature',
+  'download_failed',
+  'too_large',
+  'wrong_hash',
+  'failed_to_start',
+  'no_heartbeat',
+  'rolled_back',
+] as const;
+export const TallyUpdateProblemSchema = z.enum(TALLY_UPDATE_PROBLEMS);
+export type TallyUpdateProblem = z.infer<typeof TallyUpdateProblemSchema>;
+
 /** `POST /connector/tally/heartbeat`, every 5 minutes; 30 minutes of silence raises an alert. */
 export const ConnectorHeartbeatRequest = z
   .object({
@@ -182,6 +207,14 @@ export const ConnectorHeartbeatRequest = z
      * connector cannot read, too many times; each is in the connector's log by key and code.
      */
     heldRows: z.number().int().min(0).optional(),
+    /**
+     * TC4: the connector's last self-update that failed, until a later one installs: the version
+     * it tried and why it kept the version it runs. Absent: none failed.
+     */
+    update: z
+      .object({ version: SemverSchema, problem: z.enum(TALLY_UPDATE_PROBLEMS) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ConnectorHeartbeatRequest = z.infer<typeof ConnectorHeartbeatRequest>;
@@ -399,22 +432,51 @@ export const ConnectorAnswers = {
     held: z.array(z.object({ kind: z.string(), guid: z.string(), reason: z.string() })).optional(),
   }),
   snapshot: z.object(snapshotResponseShape),
+  // TC4: read as loosely as the others; the connector checks every value itself before it trusts it.
+  release: z.object({
+    version: SemverSchema,
+    url: z.string(),
+    sha256: z.string(),
+    signature: z.string(),
+  }),
 };
 /** A batch's answer as the connector reads it: `held` rows with any kind and reason. */
 export type ConnectorBatchAnswer = z.infer<typeof ConnectorAnswers.batch>;
 
+// --- Releases (TC4) -----------------------------------------------------------------------------
+
+/** The repository whose GitHub releases carry the connector, and the one file a release installs. */
+export const TALLY_CONNECTOR_RELEASE_REPOSITORY = 'techaust/shakti_prime';
+export const TALLY_CONNECTOR_RELEASE_TAG_PREFIX = 'tally-connector-v';
+export const TALLY_CONNECTOR_RELEASE_ASSET = 'shakti-tally-connector.exe';
+
 /**
- * `GET /connector/tally/release`: the latest release manifest, signed by CI. The connector installs an
- * update only when `signature` verifies over `version`, `sha256` and `url` with the release key
- * it ships with.
+ * The only address a release of `version` is downloaded from: its asset on the repository's GitHub
+ * release of the tag `tally-connector-v<version>` (docs/03-roadmap-appendix/phase5.md §9.2). The
+ * BOS refuses any other when a release is published, and the connector downloads from no other.
+ */
+export function tallyConnectorReleaseUrl(version: string): string {
+  return `https://github.com/${TALLY_CONNECTOR_RELEASE_REPOSITORY}/releases/download/${TALLY_CONNECTOR_RELEASE_TAG_PREFIX}${version}/${TALLY_CONNECTOR_RELEASE_ASSET}`;
+}
+
+/** A release's SHA-256, as lowercase hex. */
+export const ReleaseSha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+/** An Ed25519 signature (64 bytes) in base64. */
+export const ReleaseSignatureSchema = z.string().regex(/^[A-Za-z0-9+/]{86}==$/);
+
+/**
+ * `GET /connector/tally/release`: the latest release, as an Executive published it from the GitHub
+ * release page. The BOS only says where it is: the connector installs it only when `signature`, made
+ * by CI with the release key, verifies over `version` and `sha256` with the public key the connector
+ * was built with, the file it downloads from `url` has that SHA-256, and `version` is newer than the
+ * one it runs.
  */
 export const ConnectorReleaseResponse = z
   .object({
     version: SemverSchema,
-    minimumVersion: SemverSchema,
     url: z.url({ protocol: /^https$/ }),
-    sha256: z.hash('sha256'),
-    signature: z.base64(),
+    sha256: ReleaseSha256Schema,
+    signature: ReleaseSignatureSchema,
     publishedAt: z.iso.datetime(),
   })
   .strict();

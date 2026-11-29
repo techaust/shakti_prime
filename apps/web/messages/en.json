@@ -711,6 +711,7 @@
     "tally_connector_revoked": "This connector has been turned off. Set up a new connector instead.",
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
+    "tally_release_not_newer": "A version as new as this one, or newer, is already published. Check the version on the release page.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
     "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
     "cursor_expired": "Your phone's copy of your work is out of date. It will load everything again now.",
@@ -2276,7 +2277,8 @@
       "tallyConnectorRotate": "New Tally connector key made",
       "tallyConnectorRetireKey": "Old Tally connector key turned off",
       "tallyConnectorRevoke": "Tally connector turned off",
-      "tallyConnectorRecordAlert": "Alert sent about a Tally connector"
+      "tallyConnectorRecordAlert": "Alert sent about a Tally connector",
+      "tallyReleasePublish": "New Tally connector version published"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2814,6 +2816,9 @@
       "reappeared": "Records back in Tally",
       "tallyCompany": "Tally company",
       "nextKeyHint": "New key ends with",
+      "releaseVersion": "Version",
+      "downloadUrl": "Download address",
+      "sha256": "Check code (SHA-256)",
       "refused": "Tally records the connector could not send",
       "held": "Tally records held back for Accounts",
       "alert": "Alert"

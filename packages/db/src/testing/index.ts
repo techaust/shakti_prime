@@ -567,7 +567,13 @@ export const PERMISSION_SHARED_TABLES = ['warehouses', 'bins'] as const;
  * (`admin.integrations.write`) in a request with a company, column by column so their sealed keys
  * stay unread, and written only by the admin definers. Asserted in tally.test.ts.
  */
-export const CONNECTOR_TABLES = ['tally_connectors'] as const;
+export const CONNECTOR_TABLES = [
+  'tally_connectors',
+  // TC4: the connector's releases and update reports, read the same way and written only by their
+  // definers (tally-releases.test.ts).
+  'tally_connector_releases',
+  'tally_connector_update_reports',
+] as const;
 
 /** Every table under RLS. A new business table is added here and to one of the lists above. */
 export const RLS_TABLES = [...SHARED_TABLES, ...ENTITY_TABLES] as const;

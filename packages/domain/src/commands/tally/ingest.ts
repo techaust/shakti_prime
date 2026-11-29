@@ -624,6 +624,10 @@ export const recordTallyHeartbeat = defineCommand({
             problem: c.problem ?? null,
           })),
         )}::jsonb) as n`)) as unknown as { n: number }[];
+    // TC4: the connector's last self-update that failed, or none, for Integration health.
+    await ctx.tx.execute(sql`
+      select app.tally_update_report_write(${heartbeat.update?.version ?? null}::text,
+                                           ${heartbeat.update?.problem ?? null}::text)`);
     return { companies: row?.n ?? 0 };
   },
 });

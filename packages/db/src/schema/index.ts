@@ -91,6 +91,8 @@ export {
   tallyVoucherTombstones,
   tallyRefusedRows,
 } from './tally';
+// TC4 the connector's releases
+export { tallyConnectorReleases, tallyConnectorUpdateReports } from './tally-releases';
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
 export {
   reorderRules,
