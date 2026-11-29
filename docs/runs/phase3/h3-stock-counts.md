@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, values behind `finance.cost.read`, row security |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC |
-| State | integration prep after HR1 blocked: desktop-dark's verify run failed on `count-review`'s row order (the slice's own open point 2); phone not run |
-| Next step | the lead: decide the fix of the review's row order (`app.stock_count_review()` orders by `serial_id`), then remake the three `count-review` pictures and run the phone project |
+| State | fixes 3 |
+| Next step | the integration prep again: `main` after HR1, the journeys on all three projects and their Linux baselines |
 
 ## Brief
 Build [phase3 §7.3](../../03-roadmap-appendix/phase3.md#73-h3-stock-counts) as written. The exit gate's physical audit runs on this tool (§11). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -424,6 +424,49 @@ The domain Store Manager case also asserts `hiddenByCount`: true on the list and
 The failure is H1's "as an Executive, the stock screens" on the phone project, at its time limit. It failed again when run alone. It ended on `/inventory/hubs`, which the security suite had just filled with its test hubs (70 hubs in use; the page snapshot shows them), so the phone's accessibility check does not finish in time. The Executive holds `inventory.stock.adjust`, so this round changes nothing they see beyond one definer call per list and card. I expect it to pass on the Linux image's fresh database per project.
 
 **For integration:** C1 (H2's `app.line_availability()` for a blinded counter) is still open for whichever of H2 and H3 merges second.
+
+### 29-11-2026, lane 146 (fixes 3)
+Opus 5.5 at high. This round fixes items 1 to 6 of the lead's triage of the blocked prep. The branch keeps the merge with HR1 and the migrations at 0272 to 0274. I did not take `main` in again, and I committed no pictures. `.env` lacked F1's four keys (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`); I added them empty and left the database URLs alone.
+
+1. **The review's order.**
+   - `app.stock_count_review()` (0273, edited in place while unmerged) joins the bin and the item and orders by bin code, item SKU and serial number, with the line's id last for a stable tie. It no longer orders by the time-ordered ids.
+   - New domain test: the stock is made out of order (B1 before A1, serial 9 before serial 1, the pump before the cable). The review lists A1's cable, A1's pump serial 1, then serial 9, then B1's cable.
+   - `count-review` must be remade in all three projects at the prep.
+2. **The toast in `count-serials`.** The journey waits for `[data-sonner-toast]` to reach 0 (up to 30 s) before `snap(page, 'count-serials', …)`, as in `converting.spec.ts` and `imports.spec.ts`. The two desktop pictures must be remade.
+3. **The seed's hub names.**
+   - `STOCK_COUNT_JOURNEY` names the hubs "Back store, light", "Back store, dark" and "Back store, phone", and keeps their codes `JCT-DL`, `JCT-DD` and `JCT-PH`.
+   - The counting heading now reads "Count Back store, light".
+   - `stock-hubs`, `count-to-count` and the other pictures that show these names change at the prep. On a database seeded earlier, `ensureHub` keeps the old name; CI's databases are fresh.
+4. **A counted shortfall that meets stock held for orders.**
+   - When posting meets H2's `stock_reserved_insufficient`, `inventory.count.post` answers with the conflict `stock_count_reserved`, naming the item, the bin and its code. Its sentence: "Part of an item counted short in this count is set aside for orders in that bin. Release or move those holds, then post the count."
+   - Nothing posts, and the count stays in review.
+   - New domain test: 10 metres on hand, 8 held for orders (set as H2's confirmed orders leave a bin, by the table owner), 5 counted. The post is refused with that reason, the item and the bin, on hand stays 10, and the count stays in review.
+5. **H2's holds during a live count.**
+   - New restrictive policy `reservations_count_blind` on `reservations`, for `app_user` and `app_reader`, through the same `app.stock_count_hidden()` as the stock tables. A holder of `inventory.count.record` without `inventory.stock.adjust` sees no hold of an item in a bin a live count covers; every other reader is unchanged.
+   - `reservation_needs` (the backordered quantity of an order line) has no bin and is left as it is.
+   - New domain test in H2's `reservations.test.ts`: an order holds 3 in B1 and 1 in A1, and B1 is under a live count. On both pools, the Store Manager's `listReservations` and a direct read of `reservations` show only A1's hold. The Inventory Manager and the GM see both. Once the count is cancelled, the Store Manager sees both again.
+   - SECURITY's H3 line and DATABASE (the `reservations` row and `app.stock_count_hidden`'s row) say so, and the data dictionary is regenerated.
+6. **The slice's seed rows on other screens** (H1's hubs screen, the price lists, the catalogue): accepted, as Q1's and H2's were. Nothing changed.
+
+**Checks** (each through `heavy.sh`; the slot database was migrated and seeded fresh, and the security suite ran before any journey):
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` | db 2,128 passed (72 files); domain 1,711 passed (123 files); web 505 passed, 1 failed (43 files) |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| `db:docs` | the data dictionary gains the holds policy, committed |
+| `machines:docs` | no change |
+| `pnpm typecheck` | 12 successful |
+| `pnpm lint` | one finding (an unneeded `?? {}` in `counts-post.ts`), fixed; the folder's eslint and the domain typecheck are then clean |
+| Unit tests (`turbo run test --force`) | contracts 347, db 168, domain 3,071, web 1,306 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31 |
+| `pnpm build` | passed |
+| `js-budget` | 80 pages within budget; `/inventory/counts` 245.8 of 256 kB, the review 245.8, the counting screen 210.0 of 218, the sheet 191.9 of 201, the stock card 247.6 of 251, the stock list 241.5 of 250 |
+| Journeys (`e2e:seed`, then `playwright test e2e/stock-counts.spec.ts --ignore-snapshots --retries 0`) | 28 passed |
+
+- **The web failure:** `tests/outbox-route.test.ts` "runs the publisher for a call signed with the current key" got `skipped` 0 against at least 1. It is outside this slice; it depends on which outbox events the publisher claims. Run alone afterwards, it passed (12 of 12).
+- **The domain counts test after the lint fix:** `tests/commands/stock-counts.test.ts` passed again (14 of 14).
+
+**For the prep:** take `main` in, run the journeys on all three projects, and remake at least `count-review` (all three), `count-serials` (desktop) and the pictures showing the renamed hubs.
 
 ## Review
 
