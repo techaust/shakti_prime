@@ -94,9 +94,14 @@ revoke all on unlinked_vouchers
 grant select on unlinked_vouchers to app_user, app_reader;
 --> statement-breakpoint
 
--- 4. A party's GSTIN finds its customer: question 5's second step, on every voucher the platform
---    matches. Only customers with one.
+-- 4. Two indexes the matcher reads by. A party's GSTIN finds its customer: question 5's second
+--    step, on every voucher the platform matches; only customers with one.
 create index accounts_gstin_idx on accounts (gstin) where gstin is not null;
+--> statement-breakpoint
+-- The platform's work list in a company: the vouchers waiting to be matched or undone, oldest
+-- first (app.recon_waiting()), a small part of a company's vouchers once it has years of them.
+create index tally_vouchers_waiting_idx on tally_vouchers (entity_id, received_at, id)
+  where state in ('received', 'tombstoned');
 --> statement-breakpoint
 
 -- 5. Who reconciles in a company of the request: the platform (finance.recon.match, held only by
