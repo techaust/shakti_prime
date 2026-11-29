@@ -328,3 +328,142 @@ export const ChallanForPrintSchema = z
   })
   .strict();
 export type ChallanForPrint = z.infer<typeof ChallanForPrintSchema>;
+
+// --- The dispatch screens' reads ---------------------------------------------------------------
+
+/** The list's sections: to pick (draft), ready, in transit, and delivered today. */
+export const DISPATCH_LIST_VIEWS = ['to_pick', 'ready', 'in_transit', 'delivered_today'] as const;
+export const DispatchListViewSchema = z.enum(DISPATCH_LIST_VIEWS);
+export type DispatchListView = z.infer<typeof DispatchListViewSchema>;
+
+export const ListDispatchesInput = z
+  .object({
+    entityId: EntityIdSchema,
+    view: DispatchListViewSchema,
+    limit: z.number().int().min(1).max(100).default(50),
+    /** The last row of the page before (`createdAt` and `id`), for the next page. */
+    after: z.object({ createdAt: z.iso.datetime(), id: IdSchema }).strict().optional(),
+  })
+  .strict();
+export type ListDispatchesInput = z.input<typeof ListDispatchesInput>;
+
+/** A dispatch as a list shows it: no value, no cost. */
+export const DispatchRowDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    dispatchNo: z.number().int().min(1),
+    kind: DispatchKindSchema,
+    state: DispatchStateSchema,
+    salesOrderId: IdSchema.nullable(),
+    soNo: z.string().nullable(),
+    customerName: z.string().nullable(),
+    /** The site's village and district, where the dispatch goes. */
+    place: z.string().nullable(),
+    fromHubName: z.string(),
+    toHubName: z.string().nullable(),
+    challanNo: z.string().nullable(),
+    /** The latest e-way bill's validity. */
+    ewayValidUntil: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    departedAt: z.iso.datetime().nullable(),
+    deliveredAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type DispatchRowDto = z.infer<typeof DispatchRowDto>;
+
+export const DispatchListDto = z
+  .object({
+    items: z.array(DispatchRowDto),
+    /** The cursor of the next page, when there is one. */
+    next: z.object({ createdAt: z.iso.datetime(), id: IdSchema }).strict().nullable(),
+  })
+  .strict();
+export type DispatchListDto = z.infer<typeof DispatchListDto>;
+
+export const ListLapsingDispatchesInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ListLapsingDispatchesInput = z.input<typeof ListLapsingDispatchesInput>;
+
+export const ReadDispatchInput = z.object({ entityId: EntityIdSchema, dispatchId: IdSchema }).strict();
+export type ReadDispatchInput = z.input<typeof ReadDispatchInput>;
+
+/** A line of a dispatch, as the sheet and the picking screen show it. */
+export const DispatchLineDto = z
+  .object({
+    id: IdSchema,
+    position: z.number().int().min(1),
+    itemId: IdSchema,
+    sku: z.string(),
+    itemName: z.string(),
+    hsn: z.string().nullable(),
+    tracked: z.boolean(),
+    /** A kit's component: the kit's order line description. */
+    kitName: z.string().nullable(),
+    qty: StockQtySchema,
+    qtyPicked: StockQtySchema,
+    /** The line's value with GST, for a delivery from `ready` on; never a transfer's. */
+    value: z.string().nullable(),
+    serials: z.array(z.string()),
+  })
+  .strict();
+export type DispatchLineDto = z.infer<typeof DispatchLineDto>;
+
+export const DispatchEwayBillDto = z
+  .object({
+    id: IdSchema,
+    ewbNo: z.string(),
+    validFrom: z.iso.datetime(),
+    validUntil: z.iso.datetime(),
+    vehicleNo: z.string().nullable(),
+    linkedRefType: EwayLinkedRefTypeSchema,
+    linkedRef: z.string(),
+    recordedAt: z.iso.datetime(),
+  })
+  .strict();
+export type DispatchEwayBillDto = z.infer<typeof DispatchEwayBillDto>;
+
+/** The dispatch sheet. A transfer's consignment value is a cost: shown only with finance.cost.read. */
+export const DispatchSheetDto = DispatchRowDto.extend({
+  vehicleNo: z.string().nullable(),
+  driverName: z.string().nullable(),
+  driverPhone: z.string().nullable(),
+  addressLines: z.array(z.string()),
+  consignmentValue: z.string().nullable(),
+  needsEwayBill: z.boolean().nullable(),
+  cancelReason: z.string().nullable(),
+  arrivalPhotoFileId: IdSchema.nullable(),
+  challan: z
+    .object({ id: IdSchema, challanNo: z.string(), pdfFileId: IdSchema.nullable() })
+    .strict()
+    .nullable(),
+  lines: z.array(DispatchLineDto),
+  packages: z.array(
+    z
+      .object({
+        packageNo: z.number().int().min(1),
+        weightKg: z.string().nullable(),
+        lines: z.array(z.object({ lineId: IdSchema, qty: StockQtySchema }).strict()),
+      })
+      .strict(),
+  ),
+  ewayBills: z.array(DispatchEwayBillDto),
+}).strict();
+export type DispatchSheetDto = z.infer<typeof DispatchSheetDto>;
+
+export const ListOrderDispatchesInput = z
+  .object({ entityId: EntityIdSchema, salesOrderId: IdSchema })
+  .strict();
+export type ListOrderDispatchesInput = z.input<typeof ListOrderDispatchesInput>;
+
+/** An order's Dispatch tab: its dispatches, and the hubs holding its stock with no open dispatch. */
+export const OrderDispatchesDto = z
+  .object({
+    dispatches: z.array(DispatchRowDto),
+    hubs: z.array(
+      z
+        .object({ hubId: IdSchema, hubName: z.string(), lines: z.number().int().min(1) })
+        .strict(),
+    ),
+  })
+  .strict();
+export type OrderDispatchesDto = z.infer<typeof OrderDispatchesDto>;

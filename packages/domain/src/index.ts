@@ -255,6 +255,12 @@ export {
 } from './commands/inventory/dispatch-jobs';
 export { loadChallanForPrint } from './queries/inventory/dispatch-print';
 export {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+} from './queries/inventory/dispatch';
+export {
   previewLineAvailability,
   readLineAvailability,
   readsStockCounts,
