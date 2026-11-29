@@ -21,7 +21,12 @@ export async function GET(_request: Request, { params }: Params): Promise<Respon
   if (link === null) {
     return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
   }
-  const png = await toBuffer(link, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 512 });
+  const png = await toBuffer(link, {
+    type: 'png',
+    errorCorrectionLevel: 'M',
+    margin: 2,
+    width: 512,
+  });
   return new Response(new Uint8Array(png), {
     headers: {
       'content-type': 'image/png',

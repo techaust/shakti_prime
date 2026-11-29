@@ -3,7 +3,8 @@ import { isUpiLink, UPI_QR_VALID_MS, upiLinkOf, upiQrUrl } from './upi-qr';
 
 // A low-entropy phrase, so the secret scan never mistakes it for a real key (CLAUDE.md).
 const SECRET = 'upi-qr-test-button-secret-phrase';
-const LINK = 'upi://pay?pa=fn3.test@okaxis&pn=Agro%20Solar%20Hub&am=25000.00&tn=ASH%2FPI%2F2026-27%2F0001';
+const LINK =
+  'upi://pay?pa=fn3.test@okaxis&pn=Agro%20Solar%20Hub&am=25000.00&tn=ASH%2FPI%2F2026-27%2F0001';
 const NOW = new Date('2026-11-29T04:00:00Z');
 
 const tokenOf = (url: string) => new URL(url).pathname.split('/').at(-1) ?? '';
