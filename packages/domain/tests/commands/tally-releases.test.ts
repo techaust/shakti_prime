@@ -202,7 +202,12 @@ describe('the connector’s reads and its update report', () => {
       heartbeat({ version: '0.2.0', problem: 'no_heartbeat' }),
     );
     expect(await stored()).toEqual([{ version: '0.2.0', problem: 'no_heartbeat' }]);
-    await executeCommand(connectorPrincipal(), { entityIds: [1] }, recordTallyHeartbeat, heartbeat());
+    await executeCommand(
+      connectorPrincipal(),
+      { entityIds: [1] },
+      recordTallyHeartbeat,
+      heartbeat(),
+    );
     expect(await stored()).toEqual([]);
   });
 });

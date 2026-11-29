@@ -87,10 +87,11 @@ const KEY_REPORT = 'update_report';
 const KEY_FAILED = 'update_failed';
 const KEY_SWAPPED = 'update_swapped';
 
-function parsed<T>(text: string | undefined): T | undefined {
+/** A stored JSON value, or undefined for none or one that does not read. */
+function parsed(text: string | undefined): unknown {
   if (text === undefined || text === '') return undefined;
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(text) as unknown;
   } catch {
     return undefined;
   }
@@ -125,7 +126,7 @@ export class Updater {
 
   /** The last update that failed, for the heartbeat; none once a later release installs. */
   report(): UpdateReport | undefined {
-    const report = parsed<UpdateReport>(this.options.state.getState(KEY_REPORT));
+    const report = parsed(this.options.state.getState(KEY_REPORT)) as UpdateReport | undefined;
     // A version this one has reached since, by another way, is no longer worth reporting.
     if (report === undefined || !SemverSchema.safeParse(report.version).success) return undefined;
     return compareSemver(report.version, this.options.currentVersion) > 0 ? report : undefined;
@@ -140,7 +141,8 @@ export class Updater {
   /** Records a failure of `version`: reported with the heartbeat, and counted against it. */
   fail(version: string, problem: TallyUpdateProblem): void {
     const { state, log } = this.options;
-    const before = parsed<{ version: string; attempts: number }>(state.getState(KEY_FAILED));
+    const before = parsed(state.getState(KEY_FAILED)) as
+      { version: string; attempts: number } | undefined;
     const attempts = before?.version === version ? before.attempts + 1 : 1;
     state.setState(KEY_FAILED, JSON.stringify({ version, attempts }));
     state.setState(KEY_REPORT, JSON.stringify({ version, problem } satisfies UpdateReport));
@@ -164,7 +166,8 @@ export class Updater {
     if (release === undefined) return undefined;
     const version = SemverSchema.safeParse(release.version);
     if (!version.success || compareSemver(version.data, currentVersion) <= 0) return undefined;
-    const failed = parsed<{ version: string; attempts: number }>(state.getState(KEY_FAILED));
+    const failed = parsed(state.getState(KEY_FAILED)) as
+      { version: string; attempts: number } | undefined;
     if (failed?.version === version.data && failed.attempts >= settings.updateMaxAttempts) {
       return undefined;
     }
@@ -238,12 +241,15 @@ export class Updater {
       child.kill();
       await new Promise<void>((resolve) => {
         if (child.exitCode !== null || child.signalCode !== null) resolve();
-        else child.once('exit', () => resolve());
+        else
+          child.once('exit', () => {
+            resolve();
+          });
       });
     }
-    const marker = parsed<{ version?: unknown }>(
+    const marker = parsed(
       existsSync(trialMarker) ? readFileSync(trialMarker, 'utf8') : undefined,
-    );
+    ) as { version?: unknown } | undefined;
     rmSync(trialMarker, { force: true });
     if (marker?.version === prepared.version) return 'passed';
     return ended === 'timed_out' ? 'no_heartbeat' : 'failed_to_start';
@@ -286,9 +292,8 @@ export class Updater {
   onStart(): 'running' | 'rolled_back' {
     const { state, settings, currentVersion, executable, log } = this.options;
     rmSync(this.paths.failed, { force: true });
-    const swapped = parsed<{ version: string; from: string; starts: number }>(
-      state.getState(KEY_SWAPPED),
-    );
+    const swapped = parsed(state.getState(KEY_SWAPPED)) as
+      { version: string; from: string; starts: number } | undefined;
     if (swapped === undefined) return 'running';
     if (swapped.version !== currentVersion) {
       state.setState(KEY_SWAPPED, '');
@@ -310,7 +315,7 @@ export class Updater {
   /** A heartbeat the BOS answered: a newly installed version is good, and its report goes. */
   confirmed(): void {
     const { state, currentVersion } = this.options;
-    const swapped = parsed<{ version: string }>(state.getState(KEY_SWAPPED));
+    const swapped = parsed(state.getState(KEY_SWAPPED)) as { version: string } | undefined;
     if (swapped?.version !== currentVersion) return;
     state.setState(KEY_SWAPPED, '');
     state.setState(KEY_REPORT, '');

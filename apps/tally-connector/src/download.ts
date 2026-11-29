@@ -48,7 +48,8 @@ export interface DownloadOptions {
 export async function downloadRelease(
   options: DownloadOptions,
 ): Promise<{ sha256: string; bytes: number }> {
-  if (options.url !== tallyConnectorReleaseUrl(options.version)) throw new DownloadFailed('bad_url');
+  if (options.url !== tallyConnectorReleaseUrl(options.version))
+    throw new DownloadFailed('bad_url');
   const get = options.fetch ?? fetch;
   const signal = AbortSignal.timeout(options.timeoutMs);
   let url = new URL(options.url);
@@ -83,15 +84,13 @@ export async function downloadRelease(
   const file = openSync(options.to, 'w', 0o600);
   let whole = false;
   try {
-    const reader = response.body.getReader();
-    for (;;) {
-      let chunk: Awaited<ReturnType<typeof reader.read>>;
-      try {
-        chunk = await reader.read();
-      } catch {
+    // Node's types give a fetch body's chunks as `any`; they are bytes.
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    const next = () =>
+      reader.read().catch(() => {
         throw new DownloadFailed('download_failed');
-      }
-      if (chunk.done) break;
+      });
+    for (let chunk = await next(); !chunk.done; chunk = await next()) {
       bytes += chunk.value.byteLength;
       if (bytes > options.maxBytes) {
         await reader.cancel();
@@ -101,7 +100,8 @@ export async function downloadRelease(
       writeSync(file, chunk.value);
     }
     // A body cut short of the size the server declared is not the file.
-    if (Number.isFinite(declared) && bytes !== declared) throw new DownloadFailed('download_failed');
+    if (Number.isFinite(declared) && bytes !== declared)
+      throw new DownloadFailed('download_failed');
     whole = true;
   } finally {
     closeSync(file);

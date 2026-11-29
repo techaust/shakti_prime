@@ -89,15 +89,16 @@ export async function runService(options: ServiceOptions): Promise<number> {
   // A trial run: proves it starts and reaches the BOS, then ends.
   if (options.trialMarker !== undefined) {
     const marker = options.trialMarker;
-    let passed = false;
+    // Set from the heartbeat's callback, so kept in an object TypeScript does not narrow.
+    const trial = { passed: false };
     let answered: () => void = () => undefined;
     const reached = new Promise<void>((resolve) => {
       answered = resolve;
     });
     const scheduler = new Scheduler(
       syncerWith((ok) => {
-        if (!ok || passed) return;
-        passed = true;
+        if (!ok || trial.passed) return;
+        trial.passed = true;
         writeTrialMarker(marker, version);
         answered();
       }),
@@ -109,7 +110,7 @@ export async function runService(options: ServiceOptions): Promise<number> {
     await Promise.race([reached, options.stopped]);
     await scheduler.stop();
     outbox.close();
-    return passed ? 0 : 1;
+    return trial.passed ? 0 : 1;
   }
 
   const updating = options.executable !== undefined;
@@ -117,11 +118,12 @@ export async function runService(options: ServiceOptions): Promise<number> {
     outbox.close();
     return RESTART_EXIT_CODE;
   }
-  let lastAnswered = false;
+  // Whether the BOS answered the last heartbeat, set from the heartbeat's callback.
+  const bos = { answered: false };
   const startSync = (): Scheduler => {
     const scheduler = new Scheduler(
       syncerWith((ok) => {
-        lastAnswered = ok;
+        bos.answered = ok;
         if (ok && updating) updater.confirmed();
       }),
       settings,
@@ -132,16 +134,12 @@ export async function runService(options: ServiceOptions): Promise<number> {
     return scheduler;
   };
   let scheduler = startSync();
-  let stopping = false;
-  void options.stopped.then(() => {
-    stopping = true;
-  });
 
   for (;;) {
     const woke = await wait(timers, settings.updateLookEveryMs, options.stopped);
-    if (woke === 'stopped' || stopping) break;
+    if (woke === 'stopped') break;
     // Only while the BOS answers: a trial during an outage could not pass.
-    if (!updating || !lastAnswered || !updater.due()) continue;
+    if (!updating || !bos.answered || !updater.due()) continue;
     let prepared;
     try {
       prepared = await updater.prepare();
@@ -166,7 +164,7 @@ export async function runService(options: ServiceOptions): Promise<number> {
     } else {
       updater.discard(prepared, result);
     }
-    lastAnswered = false;
+    bos.answered = false;
     scheduler = startSync();
   }
   await scheduler.stop();

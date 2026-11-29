@@ -154,9 +154,9 @@ describe('publishing a release', () => {
         ),
       ),
     ).toMatchObject({ code: '23514', constraint: 'tally_connector_releases_sha256_check' });
-    expect(
-      await failure(run(exec, [1], publish('1.2', url('1.2')))),
-    ).toMatchObject({ code: '23514' });
+    expect(await failure(run(exec, [1], publish('1.2', url('1.2'))))).toMatchObject({
+      code: '23514',
+    });
   });
 
   it('refuses everyone else: other roles, agents, the workers and a connector', async () => {
@@ -312,9 +312,9 @@ describe('a connector’s update report', () => {
       principalFor('system:workers', [1]),
       connectorPrincipal(revoked, [1]),
     ]) {
-      expect(
-        await failure(run(principal, [1], report('1.0.4', 'too_large'))),
-      ).toMatchObject({ code: '42501' });
+      expect(await failure(run(principal, [1], report('1.0.4', 'too_large')))).toMatchObject({
+        code: '42501',
+      });
     }
   });
 });

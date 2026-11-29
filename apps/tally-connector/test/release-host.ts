@@ -22,8 +22,7 @@ export function releaseKeys(): ReleaseKeys {
   return { privateKey, publicPem: publicKey.export({ type: 'spki', format: 'pem' }).toString() };
 }
 
-export const sha256Of = (bytes: Buffer): string =>
-  createHash('sha256').update(bytes).digest('hex');
+export const sha256Of = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
 /** A release answer as the BOS gives it, signed with `keys` over the bytes' hash (or `sha256`). */
 export function releaseAnswer(
@@ -61,9 +60,10 @@ export class ReleaseHost {
     this.server = createServer((request, response) => {
       const path = request.url ?? '';
       this.requests.push(path);
-      const page = /^\/github\/techaust\/shakti_prime\/releases\/download\/tally-connector-v([^/]+)\//.exec(
-        path,
-      );
+      const page =
+        /^\/github\/techaust\/shakti_prime\/releases\/download\/tally-connector-v([^/]+)\//.exec(
+          path,
+        );
       if (page !== null) {
         response
           .writeHead(302, {
@@ -116,7 +116,10 @@ export class ReleaseHost {
     this.server?.closeAllConnections();
     await new Promise<void>((resolve) => {
       if (this.server === undefined) resolve();
-      else this.server.close(() => resolve());
+      else
+        this.server.close(() => {
+          resolve();
+        });
     });
   }
 }

@@ -97,6 +97,9 @@ const REVIEWED: Record<string, string> = {
     'The jobs check records an alert about a connector, which belongs to no company: it runs as `system:workers` with no company (`platform.jobs.check:all`), and the denied case refuses an Executive in tally.test.ts "is the jobs check\'s alone".',
   'tally.heartbeat.record':
     'A heartbeat names no company: it reports for every company mapped to the connector, and a name not mapped is left out by `app.tally_heartbeat_write()`; the denied cases refuse a person and a revoked connector in tally.test.ts "records the connector\'s report for its mapped companies only" and "unmaps a company, then revokes the connector".',
+  // TC4 the connector's releases.
+  'tally.release.publish':
+    'A connector release belongs to no company: an Executive acting for the group (`admin.integrations.write:all`, in person) publishes it; the input names no company, and the denied case refuses the GM, Accounts, an agent, the workers and the connector in tally-releases.test.ts "refuses every role without admin.integrations.write, an agent and the connector".',
 };
 
 const DENIED = "'forbidden'";

@@ -40,7 +40,8 @@ export const publishTallyRelease = defineCommand({
       after: { releaseVersion: input.version, downloadUrl: input.url, sha256: input.sha256 },
     });
     const published = (await listTallyReleases(ctx, 1))[0];
-    if (published?.id !== id) throw new DomainError('internal', 'the release just published is not the newest');
+    if (published?.id !== id)
+      throw new DomainError('internal', 'the release just published is not the newest');
     return published;
   },
 });
