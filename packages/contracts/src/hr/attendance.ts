@@ -35,32 +35,23 @@ export const AttendanceSiteDto = z
   .strict();
 export type AttendanceSiteDto = z.infer<typeof AttendanceSiteDto>;
 
-/** `hr.attendance.site.create`: an office or hub; the radius is the named default when left out. */
-export const CreateAttendanceSiteInput = z
+/**
+ * `hr.attendance.site.set`: a new office or hub, or the whole of one (with its `id`), archived or
+ * back in use. The radius is the named default when left out.
+ */
+export const SetAttendanceSiteInput = z
   .object({
+    id: IdSchema.optional(),
     entityId: EntityIdSchema,
     name: SiteNameSchema,
     kind: AttendanceSiteKindSchema,
     lat: LatSchema,
     lng: LngSchema,
     radiusM: RadiusSchema.optional(),
+    archived: z.boolean().default(false),
   })
   .strict();
-export type CreateAttendanceSiteInput = z.infer<typeof CreateAttendanceSiteInput>;
-
-/** `hr.attendance.site.update`: the fields named change; `archived` takes the site off the list. */
-export const UpdateAttendanceSiteInput = z
-  .object({
-    id: IdSchema,
-    name: SiteNameSchema.optional(),
-    kind: AttendanceSiteKindSchema.optional(),
-    lat: LatSchema.optional(),
-    lng: LngSchema.optional(),
-    radiusM: RadiusSchema.optional(),
-    archived: z.boolean().optional(),
-  })
-  .strict();
-export type UpdateAttendanceSiteInput = z.infer<typeof UpdateAttendanceSiteInput>;
+export type SetAttendanceSiteInput = z.infer<typeof SetAttendanceSiteInput>;
 
 /**
  * `hr.attendance.check_in`: the API's `CheckInRequest`, recorded offline by the app with the

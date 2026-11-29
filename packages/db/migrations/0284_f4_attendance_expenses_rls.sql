@@ -11,7 +11,7 @@
 -- only through Phase 5's approval. Offices and hubs (`attendance_sites`) are read in the company
 -- and kept by HR (hr.employee.write), as shifts and holidays are.
 --
--- The selfie (`attendance_selfie`) is uploaded by the person (hr.attendance.check_in) and read by
+-- The selfie (`attendance_selfie`) is uploaded by the person (hr.attendance.record) and read by
 -- them and by HR alone; the receipt (`expense_receipt`) is uploaded and read by the person
 -- (finance.expense.submit) until FN5 adds the approvers.
 
@@ -49,7 +49,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'label_sheet' then 'files.process:entity'
       when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
-      when 'attendance_selfie' then 'hr.attendance.check_in:own'
+      when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
     end
     when 'read' then case p_purpose
@@ -64,13 +64,13 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'label_sheet' then 'inventory.stock.move'
       when 'proforma_pdf' then 'finance.read'
       when 'purchase_order_pdf' then 'procurement.rate.read'
-      when 'attendance_selfie' then 'hr.attendance.check_in'
+      when 'attendance_selfie' then 'hr.attendance.record'
       when 'expense_receipt' then 'finance.expense.submit'
     end
   end
 $$;
 --> statement-breakpoint
--- Nobody holds hr.attendance.check_in wider than their own, so files_read shows a selfie only to
+-- Nobody holds hr.attendance.record wider than their own, so files_read shows a selfie only to
 -- the person who took it; HR reads every selfie of its companies here, and nobody else does.
 create policy files_attendance_selfie_hr_read on files for select to app_user, app_reader using (
   purpose = 'attendance_selfie'
@@ -116,7 +116,7 @@ create policy attendance_events_read on attendance_events for select to app_user
 -- passed its upload; a site check-in only at the site of a project they are assigned to.
 create policy attendance_events_insert on attendance_events for insert to app_user with check (
   entity_id = any ((select app.entity_ids())::int[])
-  and (select app.has_perm('hr.attendance.check_in:own'))
+  and (select app.has_perm('hr.attendance.record:own'))
   and created_by = (select app.user_id())
   and exists (select 1 from employees e
                where e.id = attendance_events.employee_id

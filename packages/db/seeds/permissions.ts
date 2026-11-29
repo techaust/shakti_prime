@@ -58,7 +58,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
   // F4 attendance and expense capture.
-  'hr.attendance.check_in': 'Check in and out for themselves',
+  'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',

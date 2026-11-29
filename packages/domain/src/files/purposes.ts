@@ -76,8 +76,8 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
   // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
   attendance_selfie: {
-    write: needs('hr.attendance.check_in', 'own'),
-    read: 'hr.attendance.check_in',
+    write: needs('hr.attendance.record', 'own'),
+    read: 'hr.attendance.record',
   },
   // F4: an expense line's receipt, uploaded and read by the person who claims.
   expense_receipt: {

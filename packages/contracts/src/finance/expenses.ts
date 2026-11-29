@@ -33,7 +33,7 @@ export const ExpenseClaimLineInput = z
     id: IdSchema,
     category: ExpenseCategorySchema,
     spentOn: DateOnlySchema,
-    amount: MoneySchema,
+    amount: MoneySchema.refine((a) => !/^0+\.00$/.test(a), { message: 'a spend is more than 0' }),
     description: z.string().trim().min(2).max(200),
     receiptFileId: IdSchema.nullable(),
     projectId: IdSchema.nullable(),

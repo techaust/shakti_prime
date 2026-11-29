@@ -229,7 +229,7 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'hr.employee.write': { ...EXEC, hr_admin: 'all' },
   'hr.attendance.manage': { ...EXEC, hr_admin: 'all' },
   // F4 attendance: every staff role checks in and out for itself.
-  'hr.attendance.check_in': {
+  'hr.attendance.record': {
     executive: 'own',
     general_manager: 'own',
     sales_team_lead: 'own',
