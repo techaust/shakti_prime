@@ -297,7 +297,11 @@ const eventCatalogue = {
       'imports.job.commit_batch',
       // H3 stock counts
       'inventory.count.post',
+      // U2 goods receipts.
+      'procurement.grn.post',
+      'procurement.grn.reverse',
     ],
+    // H2: the backorder fill as stock arrives; U2: the reorder check after an issue or a loss.
     subscribed: true,
     payload: z
       .object({
@@ -559,6 +563,11 @@ const eventCatalogue = {
       'print.proof.request',
       'sales.quote.create',
       'sales.quote.requote',
+      // U2: a purchase order's PDF, on approval, on cancelling an approved order, and when a
+      // person asks for it before the worker stored it.
+      'procurement.po.approve',
+      'procurement.po.cancel',
+      'procurement.po.pdf.request',
       // FN1: a proforma's PDF.
       'finance.proforma.issue',
       // FN1: a cancelled proforma's PDF, printed again with "Cancelled" across it.
@@ -929,6 +938,74 @@ const eventCatalogue = {
     emittedBy: ['procurement.quote.withdraw'],
     subscribed: false,
     payload: z.object({ vendorId: IdSchema, itemId: IdSchema, forGroup: z.boolean() }).strict(),
+  },
+  // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2): ids, codes and
+  // counts only, never a rate or an amount.
+  'procurement.po.drafted': {
+    meaning:
+      'A purchase order was drafted, by a person or by the reorder job (`source`), with its number of lines.',
+    emittedBy: ['procurement.po.create', 'procurement.reorder.draft'],
+    subscribed: true,
+    payload: z
+      .object({
+        source: z.enum(['manual', 'reorder']),
+        vendorId: IdSchema,
+        lineCount: z.number().int().min(1),
+      })
+      .strict(),
+  },
+  'procurement.po.approved': {
+    meaning: 'A purchase order was approved and may be sent to the vendor.',
+    emittedBy: ['procurement.po.approve'],
+    subscribed: false,
+    payload: z.object({ vendorId: IdSchema }).strict(),
+  },
+  'procurement.po.sent': {
+    meaning:
+      'A purchase order was sent to its vendor: by email (`email`, to the person named), or marked sent by hand. The render worker prints its PDF as approved, or finds it stored, and by email mails it, telling the sender when it cannot.',
+    emittedBy: ['procurement.po.send'],
+    // U2: the purchase order mailer.
+    subscribed: true,
+    payload: z
+      .object({
+        vendorId: IdSchema,
+        via: z.enum(['email', 'by_hand']),
+        vendorContactId: IdSchema.nullable(),
+        /** The person who sent it: the email's reply-to, and who is told when it does not go. */
+        sentBy: IdSchema,
+      })
+      .strict(),
+  },
+  'procurement.po.cancelled': {
+    meaning: 'A purchase order was cancelled before any goods came in.',
+    emittedBy: ['procurement.po.cancel'],
+    subscribed: false,
+    payload: z.object({ vendorId: IdSchema }).strict(),
+  },
+  'procurement.po.closed': {
+    meaning: 'A purchase order was closed, with what was still to come short-closed.',
+    emittedBy: ['procurement.po.close'],
+    subscribed: false,
+    payload: z.object({ vendorId: IdSchema, shortClosed: z.boolean() }).strict(),
+  },
+  'procurement.receipt.posted': {
+    meaning:
+      'Goods came in against a purchase order: the receipt, its number of lines and whether the order is now fully received.',
+    emittedBy: ['procurement.grn.post'],
+    subscribed: false,
+    payload: z
+      .object({
+        purchaseOrderId: IdSchema,
+        lineCount: z.number().int().min(1),
+        fullyReceived: z.boolean(),
+      })
+      .strict(),
+  },
+  'procurement.receipt.reversed': {
+    meaning: 'A goods receipt was reversed whole and its goods taken back out of stock.',
+    emittedBy: ['procurement.grn.reverse'],
+    subscribed: false,
+    payload: z.object({ purchaseOrderId: IdSchema }).strict(),
   },
   // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
   'finance.proforma.issued': {

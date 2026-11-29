@@ -13,6 +13,7 @@ import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
+import { purchaseOrderMachine } from './machines/purchase-order';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
@@ -55,6 +56,8 @@ export const MACHINES: readonly AnyMachine[] = [
   serialMachine,
   // H3 stock counts
   stockCountMachine,
+  // U2 purchase orders
+  purchaseOrderMachine,
   // HR1 people and leave
   leaveRequestMachine,
   // FN1 proformas and payment milestones
@@ -84,6 +87,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'serial',
   // H3 stock counts
   'stock_count',
+  // U2 purchase orders
+  'purchase_order',
   // HR1 people and leave
   'leave_request',
   // FN1 proformas and payment milestones

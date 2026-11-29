@@ -715,6 +715,47 @@ export const SNAPSHOT_VENDORS = {
 } as const;
 
 /**
+ * U2's purchase order journeys (`e2e/purchase-orders.spec.ts`): the serial-tracked pump the
+ * cables vendor supplies, each project's sent order of two pumps in company 1 to receive, and the
+ * snapshot company's approved order the sheets' screenshots show.
+ */
+export const PURCHASE_ORDER_JOURNEY = {
+  pump: { sku: 'JRN-PMP-5', name: 'Journey pump 5 HP', pattern: 'JP-[0-9]{4}' },
+  receiveNo: {
+    'desktop-light': 'JRN/PO/2026-27/0101',
+    'desktop-dark': 'JRN/PO/2026-27/0102',
+    phone: 'JRN/PO/2026-27/0103',
+  },
+  snapshotNo: 'SNP/PO/2026-27/0001',
+  /** Per project, an approved order the Inventory Manager sends by email (review R7). */
+  emailNo: {
+    'desktop-light': 'JRN/PO/2026-27/0111',
+    'desktop-dark': 'JRN/PO/2026-27/0112',
+    phone: 'JRN/PO/2026-27/0113',
+  },
+  /** The supplier those orders go to, and its person with an email address. */
+  emailVendor: 'Journey pump supplier',
+  emailContact: { name: 'Orders desk', email: 'orders@pump-supplier.example.in' },
+} as const;
+
+const poId = (n: number) => `0199e2e0-0000-7000-8000-00000000f${n.toString(16).padStart(3, '0')}`;
+
+/** The fixed ids of U2's journey fixtures (`e2e/setup/purchase-orders.ts`). */
+export const PURCHASE_ORDER_IDS = {
+  pump: poId(0x001),
+  pumpRate: poId(0x002),
+  pumpVendor: poId(0x003),
+  snapshotOrder: poId(0x010),
+  snapshotLine: poId(0x011),
+  orders: { 'desktop-light': poId(0x020), 'desktop-dark': poId(0x021), phone: poId(0x022) },
+  lines: { 'desktop-light': poId(0x030), 'desktop-dark': poId(0x031), phone: poId(0x032) },
+  emailVendor: poId(0x004),
+  emailContact: poId(0x005),
+  emailOrders: { 'desktop-light': poId(0x040), 'desktop-dark': poId(0x041), phone: poId(0x042) },
+  emailLines: { 'desktop-light': poId(0x050), 'desktop-dark': poId(0x051), phone: poId(0x052) },
+} as const;
+
+/**
  * J1's project journeys (projects.spec.ts), written by the seed (`e2e/setup/projects.ts`) afresh
  * each run: per journey project, in company 1, two confirmed orders of the journeys' customer with
  * its site, each with its project of the five standard steps, all open, run by the Project
