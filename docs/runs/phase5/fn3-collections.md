@@ -326,3 +326,8 @@ A further edge, not a finding: a hand-over that QStash delays past midnight in I
 - web unit: `src/workers` and `screens/collections`, 242 passed and 1 skipped.
 
 Journeys, the build and the whole-repository lint were not run here. No checks files changed in the round.
+
+**The lead's triage of the re-check (29-11-2026 09:40 UTC): a short second round for N1 and N2.**
+- **N1:** `app.payment_reminder_facts()` locks the milestone `for update of m` (not `for share`), so a second send waits at the facts read and answers `already`. Run the concurrency test "queues one reminder when two runs reach the same milestone at once" alone at least five times, and the whole collections file once, and say so. If your slot database refuses the changed migration's hash, stop with a report asking for a fresh database.
+- **N2:** check the budget inside the page loop and hand over from the last milestone done (the hand-over already takes `afterId`), with a test.
+The lead reads the diff; no further re-check.
