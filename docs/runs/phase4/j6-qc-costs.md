@@ -420,3 +420,53 @@ On phone:
 The QC project's number is 0031 on desktop-light, 0032 on desktop-dark and 0033 on phone. The seed sets it per project, and each verify run matched its update run.
 
 **Not run here:** Lighthouse (CI runs it on the pull request), and the e2e step of `integrate.sh`, as asked; the journeys ran through `e2e:snap` above.
+
+### Integration prep after U2 (29-11-2026, cloud VM, seat worktree `j6-qc-costs`, Postgres 54331; `integrate.sh` on 54340)
+`main` at ea57a87f (#311 U2, after #310 HR1) taken in by the merge commit 46e6a2b2, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says, over the HR1 prep (6f1884be):
+- `merge-union.py` ran on the file-purpose lists (`purposes.ts`, `limits.ts`, `purposes.test.ts`, the security suite's `files.test.ts`) and the machine registry and its test. I read every hunk by hand.
+- `merge-json.py` ran on `en.json` and found no key changed on both sides; `merge-copylint.py` took the copy-lint config.
+- `docs/data/` and the machine readme came from `main` and were generated again.
+- `js-budget.json` came from `main`, with J6's two lines put back on it: the project page at 242 kB and `/settings/checklists` at 219 kB.
+- Then `pnpm install --offline --frozen-lockfile`, `renumber-migrations.mjs origin/main 6f1884be`, `pnpm db:generate` "No schema changes, nothing to migrate", `pnpm db:docs` and `machines:docs`.
+- A typecheck right after the merge passed (12 of 12 tasks).
+
+`main` has since taken #313, a documents-only pull request; F2 had not merged.
+
+**Migrations:** J6's two now come after U2's 0280, with journal times after it: 0272 → 0281 `j6_qc_costs`, 0273 → 0282 `j6_qc_costs_rls`. In DATABASE, the J6 rows now cite the new numbers (8 lines; U2's rows keep 0272); the code cites none.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | U2's 0280 (`label_sheet`, `proforma_pdf`, U2's `purchase_order_pdf`) | **Broken by the merge, fixed in the merge commit.** J6's 0282 was written from FN1's 0266 and would have dropped `purchase_order_pdf`. It now carries every line of 0280, and its comment names U2's list. A diff against 0280 shows only the two added `qc_photo` lines: write `projects.write:own`, read `projects.read`. |
+| `files_purpose_check` | U2's 0279 | J6 does not redefine it. 0279 keeps `qc_photo`, which has been in the check since 0040. |
+| `app.platform_only_permissions()` (U2's 0273, 24 keys), `notifications_type_check` and `notifications_subject_type_check` (U2's 0274 and 0277) | U2 | J6 does not redefine them. |
+| U2's functions (`next_document_no`, `purchase_orders_guard`, `po_lines_guard`, `goods_receipt_post` and `_unpost`, `reorder_shortfalls`, `reorder_draft_po`, `notice_reorder_people`, `purchase_order_for_print`, `purchase_order_mail_to`) | U2's 0273 to 0278 | No clash: none shares a name with J6's five. |
+| `vendors`, `vendors_kind_check` | J6's own column and check | No clash. U2 adds keys from its own tables (and `serials.vendor_id`) to `vendors`, but no column or check on it. |
+| `project_milestones` and its guard | J1's | U2 does not touch them. |
+| Foreign keys | — | J6 adds keys only on its own three tables, and changes no key on U2's or HR1's tables. |
+
+**After the union:**
+- `purposes.ts` had lost the closing `},` of J6's `qc_photo` rule before U2's `purchase_order_pdf`. I put it back.
+- In the machine registry and its test, I put the two imports back in name order (`purchase-order` before `qc-inspection`).
+- No line is doubled in the other files both sides changed: the journeys' seed and users, the activity details, the client namespaces, audit and contract values, the event catalogue, the schema index, the testing lists, `enum-sync`, `grants`, the command registry, the domain index, the reader-parity and agent-refusal tests.
+- I searched every list for a key used twice and found none.
+- The matrix fixture's offsets do not clash. HR1 uses 0xb0 to 0xbb and `id(0x0701)` to `0x0703`. U2 uses 0x90 to 0x94 (rule, order, line, receipt, receipt line) and 0xa0 for its `purchase_order_pdf` file. J6 uses 0xa0 to 0xa2 for a checklist, an inspection and a cost line. Each shared id names rows in different tables, as `main` already does.
+
+**Fixed after a part ran, because the merge broke it:** the first `audit build jsbudget gitleaks` run failed only `jsbudget`, on `/price-master` at 249.3 kB against `main`'s 249 kB. I raised it to 250 kB under the 1 kB per share rule, with "Raised by 1 kB on 29-11-2026 for the shell's Checklists entry (J6) beside HR1's and U2's: measured 249.3 kB." (2bed32a7). `/admin/integrations` (243.6 of 244) and `/calling` (208.2 of 209) now fit within `main`'s raised budgets, so they were not raised. `js-budget.json` is a checks file; the owner's `checks-ok` was already due.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), on 46e6a2b2 for the first three parts and 2bed32a7 for the last:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier found nothing.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 170, domain 3176, web 1323 (1 skipped), field 31, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 73 files, 2247 passed; domain 124 files, 1750 passed; web 44 files, 515 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: first `=== INTEGRATION FAILED` (`jsbudget` only, above), then, after the fix, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found nothing new (3 moderate, already ignored). The build passed, every page is within its budget (83 pages), and gitleaks scanned 38 commits and found no leaks. Measured against their budgets: `/price-master` 249.3 of 250, `/catalogue` 247.8 of 248, `/admin/integrations` 243.6 of 244, the project page 232.5 of 242, `/settings/checklists` 209.6 of 219, `/calling` 208.2 of 209, `/home` 192.0 of 195.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 265 passed; no picture written | 265 passed, nothing written |
+| desktop-dark | 251 passed, 14 skipped; no picture written | 251 passed, 14 skipped, nothing written |
+| phone | 251 passed, 14 skipped; no picture written | 251 passed, 14 skipped, nothing written |
+
+No picture is new or changed, so there is no picture commit in this round. The HR1 prep's baselines (8f2ff2c7, 9afd6c3f, dde39f60) still match on U2's `main`. U2's own journeys and pictures (`purchase-orders.spec.ts`) pass beside J6's Checklists entry, and `qc-costs.spec.ts` passes on all three projects.
