@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, document numbering, tax snapshots |
 | Usage | briefed 27-11-2026; built by Opus 5.5 at high on the seat's own account (start, early check, done and the fix round, 27-11-2026) |
-| State | fixes |
-| Next step | the reviewer re-checks findings 1 and 2's diff; at integration, J2's `app.order_loan_gate()` replaces the stand-in and its loan events subscribe `finance.milestone.refresh` |
+| State | merged (#309) |
+| Next step | none |
 
 ## Brief
 Build [phase5 §5](../../03-roadmap-appendix/phase5.md#5-the-money-model) (its proformas and milestones) and [§6.1](../../03-roadmap-appendix/phase5.md#61-fn1-proformas-and-payment-milestones) as written, with questions 3 (a) and 6 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:

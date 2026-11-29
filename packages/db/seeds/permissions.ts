@@ -106,6 +106,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'voice.session.record': 'Record how long a Talk to Shakti session lasted and what it cost',
   // W2 media retention.
   'messaging.media.expire': 'Remove WhatsApp photos and files after the time they are kept',
+  // TC2 Tally connector.
+  'tally.connector.sync': 'Send records from Tally',
   // U2 reorder drafts.
   'procurement.reorder.draft': 'Draft purchase orders when stock falls below its reorder level',
   'procurement.po.print': 'Print a purchase order for its vendor and email it',

@@ -41,7 +41,8 @@ type Rule =
   | { kind: 'context' }
   | { kind: 'grant'; key: PermissionKey; scope: Scope }
   | { kind: 'never' }
-  | { kind: 'any'; rules: readonly Rule[] };
+  | { kind: 'any'; rules: readonly Rule[] }
+  | { kind: 'all'; rules: readonly Rule[] };
 
 interface TableRule {
   /** Who sees a row of their own company. */
@@ -85,6 +86,19 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/** J5: a crew or a visit, read with projects.read at any scope or by the company's schedulers. */
+const SCHEDULE_READ: Rule = {
+  kind: 'any',
+  rules: [grant('projects.read', 'own'), grant('projects.schedule.write', 'entity')],
+};
+
+/** TC2: the Tally mirror's readers (finance.read for the company), and the readers of a connector's
+ * companies and cursors. */
+const TALLY_READ = grant('finance.read', 'entity');
+const TALLY_SETUP_READ: Rule = {
+  kind: 'any',
+  rules: [TALLY_READ, grant('admin.integrations.write', 'all')],
+};
 /** A company's purchase orders and reorder rules (U2): its stock readers and order writers. */
 const ORDER_READ: Rule = {
   kind: 'any',
@@ -267,6 +281,13 @@ const RULES: Record<MatrixTable, TableRule> = {
   // company, as the customer's relationship there is read.
   lenders: { read: CONTEXT, leak: otherCompany },
   customer_loans: { read: ACCOUNT_READ, throughLead: LEAD_READ, leak: otherCompany },
+  // J5: crews with projects.read at any scope, or by a scheduler; the matrix acts as the project's
+  // owner, so `own` reads its visit too (app.project_is_mine()); the second person's time away by
+  // the company's schedulers.
+  crews: { read: SCHEDULE_READ, leak: otherCompany },
+  crew_members: { read: SCHEDULE_READ, leak: otherCompany },
+  schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
+  unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
   // group, read by every principal acting in some company.
@@ -435,6 +456,20 @@ const RULES: Record<MatrixTable, TableRule> = {
   vendor_contacts: { read: VENDOR_READ, leak: () => sql`false` },
   item_vendors: { read: VENDOR_READ, leak: () => sql`false` },
   vendor_quotes: { read: RATE_READ, group: RATE_READ, leak: otherCompany },
+  // TC2: a company's Tally mirror with finance.read for the company; purchase vouchers with
+  // procurement.rate.read as well; the mapped companies and cursors to an Executive too
+  // (docs/03-roadmap-appendix/phase5.md §6.3). No connector reads any of them.
+  tally_connector_companies: { read: TALLY_SETUP_READ, leak: otherCompany },
+  tally_cursors: { read: TALLY_SETUP_READ, leak: otherCompany },
+  tally_vouchers: { read: TALLY_READ, leak: otherCompany },
+  tally_purchase_vouchers: {
+    read: { kind: 'all', rules: [TALLY_READ, RATE_READ] },
+    leak: otherCompany,
+  },
+  tally_ledgers: { read: TALLY_READ, leak: otherCompany },
+  tally_snapshots: { read: TALLY_READ, leak: otherCompany },
+  tally_voucher_tombstones: { read: TALLY_READ, leak: otherCompany },
+  tally_refused_rows: { read: TALLY_READ, leak: otherCompany },
   // U2: a company's reorder rules, orders and receipts with inventory.stock.read or
   // procurement.po.write for the company (receipts also with procurement.grn.write); the rates
   // of their lines only with procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
@@ -459,6 +494,7 @@ const ROLES: RoleKey[] = ROLE_SEED.map((r) => r.key);
 function allows(principal: Principal, rule: Rule | undefined): boolean {
   if (rule === undefined || rule.kind === 'never') return false;
   if (rule.kind === 'any') return rule.rules.some((r) => allows(principal, r));
+  if (rule.kind === 'all') return rule.rules.every((r) => allows(principal, r));
   return rule.kind === 'context' || hasGrant(principal.permissions, rule.key, rule.scope);
 }
 

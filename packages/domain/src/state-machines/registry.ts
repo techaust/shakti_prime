@@ -18,6 +18,7 @@ import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
+import { scheduleSlotMachine } from './machines/schedule-slot';
 import { serialMachine } from './machines/serial';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
@@ -55,6 +56,8 @@ export const MACHINES: readonly AnyMachine[] = [
   serialMachine,
   // J6 QC inspections
   qcInspectionMachine,
+  // J5 scheduling board
+  scheduleSlotMachine,
   // U2 purchase orders
   purchaseOrderMachine,
   // HR1 people and leave
@@ -84,6 +87,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'playbook_directive',
   // H1 stock ledger
   'serial',
+  // TC2 Tally ingest
+  'tally_voucher',
   // U2 purchase orders
   'purchase_order',
   // HR1 people and leave
@@ -99,6 +104,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'customer_loan',
   // J6 QC inspections
   'qc_inspection',
+  // J5 scheduling board
+  'schedule_slot',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */
