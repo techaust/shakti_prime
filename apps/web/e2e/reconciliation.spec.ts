@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -32,6 +32,20 @@ function recordRow(page: Page, caption: string, voucherNo: string) {
     .first();
 }
 
+/** A payment's state badge, not the card's label of its paid amount. */
+function state(row: Locator, name: string) {
+  return row.getByText(name, { exact: true }).and(row.locator('span'));
+}
+
+/** The order's advance on its Payments tab: a row of the table, or a card on a phone. */
+function advanceRow(page: Page) {
+  return rows(page, 'Payments of this order')
+    .locator('tbody tr, li')
+    .filter({ hasText: 'Advance' })
+    .filter({ visible: true })
+    .first();
+}
+
 test.describe('as Accounts, the review queue', () => {
   test.use(signedInAs('accounts'));
   // The two journeys share the project's receipt: one after the other.
@@ -48,6 +62,12 @@ test.describe('as Accounts, the review queue', () => {
 
     await page.goto(queue);
     await expect(page.getByRole('heading', { level: 1, name: 'Reconciliation' })).toBeVisible();
+    // A retry after a failure past the link starts again from the queue.
+    const left = recordRow(page, 'Tally records linked to orders', receipt.voucherNo);
+    if (await left.isVisible()) {
+      await left.getByRole('button', { name: `Unlink ${receipt.voucherNo}` }).click();
+      await expect(page.getByText('Unlinked. The record is waiting again.')).toBeVisible();
+    }
     const waiting = recordRow(page, 'Tally records waiting to be linked', receipt.voucherNo);
     await expect(waiting).toBeVisible();
     await expect(waiting.getByText(receipt.dealer).first()).toBeVisible();
@@ -63,9 +83,8 @@ test.describe('as Accounts, the review queue', () => {
 
     await page.goto(order);
     await expect(page.getByRole('heading', { level: 1, name: receipt.soNo })).toBeVisible();
-    const payments = rows(page, 'Payments of this order');
-    await expect(payments.getByText('Advance')).toBeVisible();
-    await expect(payments.getByText('Paid', { exact: true })).toBeVisible();
+    const advance = advanceRow(page);
+    await expect(state(advance, 'Paid')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.goto(queue);
@@ -78,9 +97,8 @@ test.describe('as Accounts, the review queue', () => {
     ).toBeVisible();
 
     await page.goto(order);
-    const after = rows(page, 'Payments of this order');
-    await expect(after.getByText('Due', { exact: true })).toBeVisible();
-    await expect(after.getByText('Paid', { exact: true })).toHaveCount(0);
+    await expect(state(advanceRow(page), 'Due')).toBeVisible();
+    await expect(state(advanceRow(page), 'Paid')).toHaveCount(0);
   });
 
   test('finds an order by its number to link a record by hand', async ({ page }) => {
