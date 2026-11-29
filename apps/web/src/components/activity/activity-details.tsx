@@ -107,6 +107,10 @@ import {
   TALLY_CONNECTOR_ALERTS,
   TALLY_SNAPSHOT_STATES,
   WAREHOUSE_KINDS,
+  // U2 purchase orders
+  GOODS_RECEIPT_STATES,
+  PURCHASE_ORDER_SENT_VIA,
+  PURCHASE_ORDER_STATES,
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
   LEAVE_REQUEST_STATES,
@@ -643,6 +647,18 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'tallySnapshotState':
         return oneOf(TALLY_SNAPSHOT_STATES, value)
           ? t(`values.tallySnapshotState.${value}`)
+          : wordsOf(value);
+      case 'purchaseOrderState':
+        return oneOf(PURCHASE_ORDER_STATES, value)
+          ? t(`values.purchaseOrderState.${value}`)
+          : wordsOf(value);
+      case 'receiptState':
+        return oneOf(GOODS_RECEIPT_STATES, value)
+          ? t(`values.receiptState.${value}`)
+          : wordsOf(value);
+      case 'poSentVia':
+        return oneOf(PURCHASE_ORDER_SENT_VIA, value)
+          ? t(`values.poSentVia.${value}`)
           : wordsOf(value);
       // HR1 people and leave
       case 'leaveState':

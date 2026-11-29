@@ -91,6 +91,16 @@ export {
   tallyVoucherTombstones,
   tallyRefusedRows,
 } from './tally';
+// U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
+export {
+  reorderRules,
+  purchaseOrders,
+  poLines,
+  poLineRates,
+  goodsReceipts,
+  goodsReceiptLines,
+  goodsReceiptLineRates,
+} from './procurement';
 // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
 export { shifts, holidays, leaveTypes, employees, leaveRequests, leaveBalances } from './hr';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).

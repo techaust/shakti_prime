@@ -243,6 +243,18 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// U2 purchase orders and goods receipt.
+import {
+  approvePurchaseOrder,
+  cancelPurchaseOrder,
+  closePurchaseOrder,
+  createPurchaseOrder,
+  requestPurchaseOrderPdf,
+  sendPurchaseOrder,
+  updatePurchaseOrder,
+} from '../commands/procurement/orders';
+import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
+import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
 // HR1 people and leave.
 import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
 import {
@@ -513,6 +525,19 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
+  [createPurchaseOrder.name]: createPurchaseOrder,
+  [updatePurchaseOrder.name]: updatePurchaseOrder,
+  [approvePurchaseOrder.name]: approvePurchaseOrder,
+  [sendPurchaseOrder.name]: sendPurchaseOrder,
+  [cancelPurchaseOrder.name]: cancelPurchaseOrder,
+  [closePurchaseOrder.name]: closePurchaseOrder,
+  [requestPurchaseOrderPdf.name]: requestPurchaseOrderPdf,
+  [postGoodsReceipt.name]: postGoodsReceipt,
+  [reverseGoodsReceipt.name]: reverseGoodsReceipt,
+  [setReorderRule.name]: setReorderRule,
+  [removeReorderRule.name]: removeReorderRule,
+  [draftReorders.name]: draftReorders,
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,

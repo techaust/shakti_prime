@@ -82,6 +82,15 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`messaging.media.expire`): it reads what is due, records what it removed and asks which
     // stored keys still belong to a file through definers, and reads no message by a person's rule.
     { key: 'messaging.media.expire', scope: 'all' },
+    // U2: the reorder job (`procurement.reorder.draft`): it compares each reorder rule with free
+    // stock and open purchase orders and drafts purchase orders with no rate through two definers,
+    // and reads no rate, cost or stock row by a person's rule.
+    { key: 'procurement.reorder.draft', scope: 'all' },
+    // U2: the purchase order's PDF and its mail (`procurement.po.print`): the render worker reads
+    // one approved order with its rates for the vendor's copy through one definer, and the
+    // vendor's person and the sender's address of an order sent by email through another; it
+    // reads no order, rate or vendor by a person's rule.
+    { key: 'procurement.po.print', scope: 'all' },
     // H2: the backorder fill as stock arrives and the daily reservation scan
     // (`inventory.reservation.fill`, `inventory.reservation.scan`): it reserves for backorders,
     // lapses reservations past their hold and finds those due a reminder through definers, and

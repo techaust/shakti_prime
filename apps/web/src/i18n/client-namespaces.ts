@@ -61,7 +61,7 @@ export const CLIENT_SCOPES = {
   ],
   '/catalogue': ['catalogue', 'common'],
   // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'procurement'],
+  '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
   '/inventory': ['catalogue', 'common', 'holds', 'inventory'],
   // HR1 people and leave

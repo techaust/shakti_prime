@@ -304,6 +304,19 @@ const ACTIONS = {
   'tally.connector.retire_key': 'tallyConnectorRetireKey',
   'tally.connector.revoke': 'tallyConnectorRevoke',
   'tally.connector.record_alert': 'tallyConnectorRecordAlert',
+  // U2 purchase orders and goods receipt.
+  'procurement.po.create': 'purchaseOrderCreate',
+  'procurement.po.update': 'purchaseOrderUpdate',
+  'procurement.po.approve': 'purchaseOrderApprove',
+  'procurement.po.send': 'purchaseOrderSend',
+  'procurement.po.cancel': 'purchaseOrderCancel',
+  'procurement.po.close': 'purchaseOrderClose',
+  'procurement.po.pdf.request': 'purchaseOrderPdfRequest',
+  'procurement.grn.post': 'goodsReceiptPost',
+  'procurement.grn.reverse': 'goodsReceiptReverse',
+  'procurement.reorder_rule.set': 'reorderRuleSet',
+  'procurement.reorder_rule.remove': 'reorderRuleRemove',
+  'procurement.reorder.draft': 'reorderDraft',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -431,6 +444,14 @@ const EVENT_NAMES = {
   'procurement.vendor.archived': 'vendorArchived',
   'procurement.quote.recorded': 'vendorQuoteRecorded',
   'procurement.quote.withdrawn': 'vendorQuoteWithdrawn',
+  // U2 purchase orders and goods receipt.
+  'procurement.po.drafted': 'purchaseOrderDrafted',
+  'procurement.po.approved': 'purchaseOrderApproved',
+  'procurement.po.sent': 'purchaseOrderSent',
+  'procurement.po.cancelled': 'purchaseOrderCancelled',
+  'procurement.po.closed': 'purchaseOrderClosed',
+  'procurement.receipt.posted': 'goodsReceiptPosted',
+  'procurement.receipt.reversed': 'goodsReceiptReversed',
   // FN1 proformas and payment milestones.
   'finance.proforma.issued': 'proformaIssued',
   'finance.proforma.cancelled': 'proformaCancelled',
@@ -614,6 +635,10 @@ const CODE_GROUPS = [
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
+  // U2 purchase orders
+  'purchaseOrderState',
+  'receiptState',
+  'poSentVia',
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
@@ -1040,6 +1065,18 @@ const FIELD_KINDS = [
   ['refused', 'number'],
   ['held', 'number'],
   ['alert', 'tallyAlert'],
+  // U2 purchase orders and goods receipt (never a rate or an amount).
+  ['poNo', 'text'],
+  ['expectedAt', 'date'],
+  ['poNotes', 'text'],
+  ['sentVia', 'poSentVia'],
+  ['closeReason', 'text'],
+  ['grnNo', 'text'],
+  ['vendorInvoiceNo', 'text'],
+  ['vendorInvoiceDate', 'date'],
+  ['reverseReason', 'text'],
+  ['reorderLevel', 'number'],
+  ['reorderQty', 'number'],
   // HR1 people, shifts, holidays and leave (never a phone number)
   ['employeeName', 'text'],
   ['phoneOnRecord', 'yesNo'],
@@ -1117,6 +1154,9 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['quote', 'quoteState'],
   ['sales_order', 'orderState'],
   ['tally_snapshot', 'tallySnapshotState'],
+  // U2 purchase orders
+  ['purchase_order', 'purchaseOrderState'],
+  ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
 ]);

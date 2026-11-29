@@ -254,6 +254,37 @@ export { setPumpCurve } from './commands/catalogue/pump-curve';
 export { archiveVendor, createVendor, updateVendor } from './commands/procurement/vendors';
 export { setItemVendor, setVendorContacts } from './commands/procurement/vendor-links';
 export { recordVendorQuote, withdrawVendorQuote } from './commands/procurement/quotes';
+// U2 purchase orders and goods receipt.
+export {
+  approvePurchaseOrder,
+  cancelPurchaseOrder,
+  closePurchaseOrder,
+  createPurchaseOrder,
+  requestPurchaseOrderPdf,
+  sendPurchaseOrder,
+  updatePurchaseOrder,
+} from './commands/procurement/orders';
+export { postGoodsReceipt, reverseGoodsReceipt } from './commands/procurement/receipts';
+export { draftReorders, removeReorderRule, setReorderRule } from './commands/procurement/reorder';
+export { poLineAmount, purchaseOrderTotals, stockUnitCost } from './procurement/po-totals';
+export { purchaseOrderPdfFileId } from './procurement/po-pdf';
+export {
+  getPurchaseOrder,
+  getPurchaseOrderPdf,
+  purchaseOrderForPrint,
+  purchaseOrderMailTo,
+  getReceiveGoods,
+  listGoodsReceipts,
+  listPurchaseOrders,
+  listReorderRules,
+  purchaseOrderOverdue,
+  readsOrders,
+} from './queries/procurement/order-queries';
+export type {
+  PurchaseOrderMailTo,
+  PurchaseOrderPdfState,
+  PurchaseOrderPrintData,
+} from './queries/procurement/order-queries';
 export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J2 customer loans.
@@ -405,7 +436,7 @@ export type { KeyValue } from './ports/key-value';
 export { consoleMailer, memoryMailer, recipientOnlyMailer } from './ports/mailer';
 export { jsonLogger, memoryLogger, redact, redactError, redactText } from './ports/logger';
 export type { Logger, LogLevel } from './ports/logger';
-export type { Mailer, MailMessage } from './ports/mailer';
+export type { MailAttachment, Mailer, MailMessage } from './ports/mailer';
 export { listAuditPeople, queryAudit, toAuditLogDto } from './queries/audit/query-audit';
 export { companyStanding, listEntities } from './queries/org/list-entities';
 export { readOutboxHealth } from './queries/platform/outbox-health';

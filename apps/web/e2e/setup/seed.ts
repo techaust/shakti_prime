@@ -56,6 +56,8 @@ import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
 import { ensureProcurementJourneys } from './procurement';
+// U2 purchase orders.
+import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -930,6 +932,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
+
+// U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
+progress('the purchase orders');
+await ensurePurchaseOrderJourneys(ids.executive ?? '');
 
 // HR1 people and leave
 progress('the staff and leave journeys');

@@ -34,6 +34,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'procurement.po.write': 'Create purchase orders',
   'procurement.grn.write': 'Record goods received',
   'procurement.rate.read': 'See supplier rates',
+  // U2 purchase orders.
+  'procurement.po.approve': 'Approve purchase orders',
   'projects.read': 'See projects',
   'projects.write': 'Update projects',
   'projects.gate.approve': 'Approve subsidy and project gates',
@@ -106,6 +108,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'messaging.media.expire': 'Remove WhatsApp photos and files after the time they are kept',
   // TC2 Tally connector.
   'tally.connector.sync': 'Send records from Tally',
+  // U2 reorder drafts.
+  'procurement.reorder.draft': 'Draft purchase orders when stock falls below its reorder level',
+  'procurement.po.print': 'Print a purchase order for its vendor and email it',
   // H2 reservations.
   'inventory.reservations.process':
     'Set stock aside for waiting orders as it arrives, and end holds that have run out',
