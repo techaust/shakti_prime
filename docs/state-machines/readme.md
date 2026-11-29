@@ -29,6 +29,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
 | Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
@@ -51,6 +52,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `numbering.docCodes.proforma` | PI |
 | `numbering.docCodes.challan` | DC |
 | `numbering.docCodes.purchase_order` | PO |
+| `numbering.docCodes.goods_receipt` | GRN |
 | `numbering.docCodes.project` | PRJ |
 | `numbering.separator` | / |
 | `numbering.serialDigits` | 4 |
@@ -74,6 +76,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `projects.schedule.bufferMin` | 15 |
 | `projects.schedule.workingDay.startMin` | 570 |
 | `projects.schedule.workingDay.endMin` | 1080 |
+| `procurement.poApprovalFromRupees` | 200000 |
+| `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |
 | `labels.sizeByKind.bin` | 50x25 |
 | `labels.sizeByKind.package` | 100x50 |

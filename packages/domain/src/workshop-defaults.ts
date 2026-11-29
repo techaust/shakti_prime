@@ -97,6 +97,13 @@ export interface WorkshopDefaults {
     // J5 scheduling board
     readonly schedule: ScheduleDefaults;
   };
+  // U2 purchase orders
+  readonly procurement: {
+    /** The Inventory Manager approves a purchase order whose grand total is below this (rupees). */
+    readonly poApprovalFromRupees: number;
+    /** Days after its expected date when an open purchase order is overdue. */
+    readonly overdueAfterDays: number;
+  };
   // Q1 labels
   readonly labels: {
     /** The label stock each kind prints on, in millimetres (docs/03-roadmap-appendix/phase3.md §2 q9). */
@@ -333,6 +340,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       proforma: 'PI',
       challan: 'DC',
       purchase_order: 'PO',
+      // U2 goods receipts.
+      goods_receipt: 'GRN',
       // J1: the design's own code for a project (docs/03-roadmap-appendix/phase4.md §5).
       project: 'PRJ',
     },
@@ -403,6 +412,17 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       bufferMin: 15,
       workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
     },
+  },
+  // U2 purchase orders
+  procurement: {
+    /**
+     * Phase 3 design §2 question 5 (a), for the client's question 8 (who approves purchase orders
+     * and up to what amount): the Inventory Manager approves an order whose grand total including
+     * GST is below this many rupees; the Executive approves any amount.
+     */
+    poApprovalFromRupees: 200_000,
+    /** Phase 3 design §10: an order is overdue this many days after its expected date. */
+    overdueAfterDays: 7,
   },
   // Q1 labels
   labels: {

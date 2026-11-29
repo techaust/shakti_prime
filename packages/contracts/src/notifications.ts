@@ -41,6 +41,10 @@ const Count = z.number().int().min(0);
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
  *   that lead instead of making a new one (CRM-03; not when you added it yourself).
+ * - `reorder_drafted`: stock fell below its reorder level and the reorder check drafted a purchase
+ *   order of your company, for the people who write its purchase orders to add the rates (U2).
+ * - `po_mail_not_sent`: a purchase order you sent by email did not go to the vendor, so you send its
+ *   PDF yourself; the order stays sent (U2).
  * - `reservation_expiring`: stock held for your order, or for an order of your company when you
  *   manage its stock, is released within the reminder days unless someone extends it (H2,
  *   docs/03-roadmap-appendix/phase3.md §7.1).
@@ -65,6 +69,10 @@ export const NOTICE_TYPES = [
   'missed_call',
   // p2-fixes (I1 re-check N2).
   'enquiry_attached',
+  // U2 reorder drafts.
+  'reorder_drafted',
+  // U2 the purchase order mailer.
+  'po_mail_not_sent',
   // H2 reservations.
   'reservation_expiring',
   // J1: a project kept for a cancelled order.
@@ -86,6 +94,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'inbox_item',
   'sales_order',
   'whatsapp_thread',
+  // U2 reorder drafts.
+  'purchase_order',
   // J1.
   'project',
 ] as const;
@@ -293,6 +303,8 @@ export const NOTICE_EVENT_TYPES = [
   'calls.missed.recorded',
   // p2-fixes (I1 re-check N2): an enquiry that joined a nurtured lead.
   'crm.lead.attached',
+  // U2: a purchase order the reorder check drafted.
+  'procurement.po.drafted',
   // H2: an order's held stock about to be released.
   'inventory.reservation.expiring',
   // J1: a project kept for a cancelled order.
@@ -394,6 +406,27 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       opportunityId: IdSchema,
       nurtured: z.boolean(),
       attachedBy: IdSchema.nullable(),
+    })
+    .strict(),
+  // U2: a purchase order sent by email that the mailer could not send: its sender is told (the
+  // mailer asks for it itself, naming the send's event).
+  z
+    .object({
+      event: z.literal('procurement.po.sent'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      purchaseOrderId: IdSchema,
+      sentBy: IdSchema,
+    })
+    .strict(),
+  // U2: a purchase order the reorder check drafted: the company's order writers are told.
+  z
+    .object({
+      event: z.literal('procurement.po.drafted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      purchaseOrderId: IdSchema,
+      fromReorder: z.boolean(),
     })
     .strict(),
   // FN1: a confirmed order's payments the platform could not plan, for Accounts of its company.

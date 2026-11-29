@@ -200,6 +200,35 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         },
       ];
     }
+    case 'procurement.po.sent':
+      // U2: a purchase order sent by email that the mailer could not send: the person who sent
+      // it, once an order, so they send its PDF another way. The mailer asks for it itself.
+      return [
+        {
+          userId: input.sentBy,
+          type: 'po_mail_not_sent',
+          subjectType: 'purchase_order',
+          subjectId: input.purchaseOrderId,
+          payload: {},
+          dedupeKey: `po_mail_not_sent:${input.purchaseOrderId}`,
+        },
+      ];
+    case 'procurement.po.drafted': {
+      // U2: the people who write the company's purchase orders, for a reorder draft still waiting
+      // for its rates; once an order.
+      if (!input.fromReorder) return [];
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_reorder_people(${input.entityId}::smallint, ${input.purchaseOrderId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'reorder_drafted',
+        subjectType: 'purchase_order',
+        subjectId: input.purchaseOrderId,
+        payload: {},
+        dedupeKey: `reorder_drafted:${input.purchaseOrderId}`,
+      }));
+    }
     case 'finance.milestones.plan_failed': {
       // FN1: the people who plan an order's payments by hand in its company, while the failure
       // stands; one notice per failure.
