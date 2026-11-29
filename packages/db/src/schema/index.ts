@@ -79,6 +79,18 @@ export {
   stockMovementCosts,
   stockBalances,
 } from './stock';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §5, §6.3).
+export {
+  tallyConnectors,
+  tallyConnectorCompanies,
+  tallyCursors,
+  tallyVouchers,
+  tallyPurchaseVouchers,
+  tallyLedgers,
+  tallySnapshots,
+  tallyVoucherTombstones,
+  tallyRefusedRows,
+} from './tally';
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
 export {
   reorderRules,

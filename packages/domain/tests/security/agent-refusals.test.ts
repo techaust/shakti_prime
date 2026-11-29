@@ -87,6 +87,16 @@ const U1_QUOTE_INPUTS: Record<string, unknown> = {
   'procurement.quote.withdraw': { quoteId: newId() },
 };
 
+/** TC2: Admin › Integrations › Tally, an Executive's alone (admin.integrations.write). */
+const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
+  'tally.connector.register': { name: 'Refused connector', key: 'k'.repeat(43) },
+  'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
+  'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
+  'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
+  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.revoke': { connectorId: newId() },
+};
+
 /**
  * U2's approval of a purchase order and its Download PDF: restricted (procurement.rate.read) and
  * for people only.
@@ -110,6 +120,7 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
 };
 
 const INPUTS: Record<string, unknown> = {
+  ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
@@ -609,6 +620,9 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     body: 'Thank you for writing to us.',
     draftedByAgentActionId: newId(),
   },
+  // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
+  ...TC2_CONNECTOR_INPUTS,
+  'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -1108,6 +1122,37 @@ describe('agent principals cannot upload a file of any purpose', () => {
 
 describe("agent principals cannot run the platform's own work: the file checks, the nightly rescoring and the quote expiry", () => {
   const CHECKS: Record<string, unknown> = {
+    // TC2: a Tally connector's own calls, its principal's alone (tally.connector.sync).
+    'tally.batch.ingest': {
+      entityId: 1,
+      batch: {
+        company: 'Refused company',
+        entityCode: 'SS',
+        fromAlterId: 0,
+        maxAlterId: 0,
+        vouchers: [],
+        ledgers: [],
+      },
+    },
+    'tally.snapshot.record': {
+      entityId: 1,
+      snapshot: {
+        company: 'Refused company',
+        entityCode: 'SS',
+        asOf: '2026-11-27T00:00:00.000Z',
+        fromDate: '2026-04-01',
+        voucherGuids: [],
+      },
+    },
+    'tally.heartbeat.record': {
+      heartbeat: {
+        connectorVersion: '1.0.0',
+        tallyVersion: 'TallyPrime',
+        companies: [{ name: 'Refused company', lastAlterId: 0, reachable: true }],
+        queueDepth: 0,
+      },
+    },
+    'tally.connector.record_alert': { connectorId: newId(), alert: 'silent' },
     'crm.lead.score_refresh': { entityId: 1, afterId: null },
     'crm.duplicate.scan': { entityId: 1, afterId: null },
     'sales.quote.expire': { entityId: 1, afterId: null },

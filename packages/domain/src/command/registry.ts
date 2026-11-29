@@ -237,6 +237,22 @@ import { setTaxRate } from '../commands/tax/set-tax-rate';
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+import {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from '../commands/tally/ingest';
+import {
+  mapTallyCompany,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from '../commands/tally/connectors';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -515,6 +531,18 @@ export const commands = Object.freeze({
   [setItemVendor.name]: setItemVendor,
   [recordVendorQuote.name]: recordVendorQuote,
   [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+  [ingestTallyBatch.name]: ingestTallyBatch,
+  [recordTallySnapshot.name]: recordTallySnapshot,
+  [confirmTallySnapshot.name]: confirmTallySnapshot,
+  [recordTallyHeartbeat.name]: recordTallyHeartbeat,
+  [recordTallyAlert.name]: recordTallyAlert,
+  [registerTallyConnector.name]: registerTallyConnector,
+  [mapTallyCompany.name]: mapTallyCompany,
+  [unmapTallyCompany.name]: unmapTallyCompany,
+  [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
+  [retireTallyConnectorKey.name]: retireTallyConnectorKey,
+  [revokeTallyConnector.name]: revokeTallyConnector,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,

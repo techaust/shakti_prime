@@ -4,7 +4,10 @@ import {
   MeResponse,
   MobileRevokeResponse,
   MobileTokenResponse,
+  SyncPullResponse,
+  SyncPushResponse,
   type MobileDevice,
+  type SyncCommand,
 } from '@shakti/contracts';
 import { apiBaseUrl, appVersion } from '../config';
 
@@ -14,7 +17,14 @@ import { apiBaseUrl, appVersion } from '../config';
  * reason (`invalid_credentials`, `device_revoked`, `app_update_required` and the rest), the error
  * code when it gave none, or `offline` when the phone could not reach the server at all.
  */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; reason: string; status?: number };
+export type ApiResult<T> =
+  { ok: true; data: T } | { ok: false; reason: string; status?: number; retryAfterMs?: number };
+
+/** The server's `Retry-After` in milliseconds, when it gave one in seconds (F2's sync back-off). */
+function retryAfter(headers: Headers): { retryAfterMs?: number } {
+  const seconds = Number(headers.get('retry-after') ?? '');
+  return Number.isFinite(seconds) && seconds > 0 ? { retryAfterMs: seconds * 1000 } : {};
+}
 
 interface Parser<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -22,11 +32,19 @@ interface Parser<T> {
 
 async function call<T>(
   path: string,
-  init: { method: 'GET' | 'POST'; body?: unknown; accessToken?: string },
+  init: {
+    method: 'GET' | 'POST';
+    body?: unknown;
+    accessToken?: string;
+    headers?: Record<string, string>;
+  },
   parser: Parser<T>,
   fetchImpl: typeof fetch,
 ): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { [API_HEADERS.appVersion]: appVersion() };
+  const headers: Record<string, string> = {
+    ...init.headers,
+    [API_HEADERS.appVersion]: appVersion(),
+  };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.accessToken !== undefined) headers.authorization = `Bearer ${init.accessToken}`;
   let response: Response;
@@ -50,12 +68,20 @@ async function call<T>(
     return parsed.success ? { ok: true, data: parsed.data } : { ok: false, reason: 'unexpected' };
   }
   const envelope = ErrorEnvelope.safeParse(json);
-  if (!envelope.success) return { ok: false, reason: 'unexpected', status: response.status };
+  if (!envelope.success) {
+    return {
+      ok: false,
+      reason: 'unexpected',
+      status: response.status,
+      ...retryAfter(response.headers),
+    };
+  }
   const reason = envelope.data.error.details?.reason;
   return {
     ok: false,
     reason: typeof reason === 'string' ? reason : envelope.data.error.code,
     status: response.status,
+    ...retryAfter(response.headers),
   };
 }
 
@@ -85,6 +111,29 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         fetchImpl,
       ),
     me: (accessToken: string) => call('/me', { method: 'GET', accessToken }, MeResponse, fetchImpl),
+    // F2: the sync routes (docs/06-api.md §3.2).
+    syncPull: (accessToken: string, since: string | undefined, limit: number) =>
+      call(
+        `/sync/pull?${new URLSearchParams({
+          ...(since === undefined ? {} : { since }),
+          limit: String(limit),
+        }).toString()}`,
+        { method: 'GET', accessToken },
+        SyncPullResponse,
+        fetchImpl,
+      ),
+    syncPush: (accessToken: string, batchKey: string, commands: readonly SyncCommand[]) =>
+      call(
+        '/sync/push',
+        {
+          method: 'POST',
+          accessToken,
+          body: { commands },
+          headers: { [API_HEADERS.idempotencyKey]: batchKey },
+        },
+        SyncPushResponse,
+        fetchImpl,
+      ),
   };
 }
 
