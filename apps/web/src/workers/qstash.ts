@@ -27,6 +27,8 @@ export const DUPLICATE_SCAN_PATH = '/api/v1/workers/crm/duplicates';
 export const QUOTE_EXPIRE_PATH = '/api/v1/workers/quotes/expire';
 /** U2: the daily reorder check (`procurement.reorder.draft`). */
 export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
+/** Where the hourly schedule calls the e-way bill watch (D2, docs/03-roadmap-appendix/phase3.md §8.1). */
+export const EWAY_WATCH_PATH = '/api/v1/workers/inventory/eway-watch';
 
 /** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
 export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';

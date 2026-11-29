@@ -128,6 +128,19 @@ export const ReorderWorkerResponse = z
 export type ReorderWorkerResponse = z.infer<typeof ReorderWorkerResponse>;
 
 /**
+ * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
+ * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company
+ * in turn, as `system:workers`, its dispatches on the road whose e-way bill lapses within the
+ * warning hours or has lapsed told to their makers and Inventory Managers, once a stage.
+ */
+export const EwayWatchWorkerBody = z.object({}).strict();
+export type EwayWatchWorkerBody = z.infer<typeof EwayWatchWorkerBody>;
+
+/** What one watch run did: the alerts it raised, and whether it finished. */
+export const EwayWatchWorkerResponse = z.object({ alerted: Count, done: z.boolean() }).strict();
+export type EwayWatchWorkerResponse = z.infer<typeof EwayWatchWorkerResponse>;
+
+/**
  * The daily reservation scan (`inventory.reservation.scan` and `.fill`, H2,
  * docs/03-roadmap-appendix/phase3.md §7.1), called by the QStash schedule
  * `reservation-scan-<environment>` with an empty body: every company in turn, its holds past their
