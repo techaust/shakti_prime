@@ -269,7 +269,12 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // D2: a dispatch names the order, the hub, the matrix movement, serial and reservation; its
       // picks, serials, packages and e-way bills are append-only, so their triggers are set aside
       // for the fixture's own rows.
-      for (const table of ['eway_bills', 'dispatch_picks', 'dispatch_serials', 'dispatch_packages']) {
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+      ]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
       }
       await tx`delete from eway_bills where id::text like ${like}`;
@@ -279,7 +284,12 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from dispatch_picks where id::text like ${like}`;
       await tx`delete from dispatch_lines where id::text like ${like}`;
       await tx`delete from dispatches where id::text like ${like}`;
-      for (const table of ['eway_bills', 'dispatch_picks', 'dispatch_serials', 'dispatch_packages']) {
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+      ]) {
         await tx.unsafe(`alter table ${table} enable trigger ${table}_append_only`);
       }
       // H2: a reservation and its need name the order, its line, the bin and the item.

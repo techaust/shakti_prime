@@ -151,6 +151,9 @@ import {
   // H2 reservations
   AvailabilityStatusSchema,
   ReservationStateSchema,
+  // D2 dispatch
+  DispatchKindSchema,
+  DispatchStateSchema,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -319,6 +322,9 @@ import {
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
+  // D2 dispatch
+  DISPATCH_KINDS as DISPATCH_KINDS_WEB,
+  DISPATCH_STATES as DISPATCH_STATES_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -477,6 +483,9 @@ describe('the contract values copied for the browser', () => {
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
+    // D2 dispatch
+    expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
+    expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);

@@ -21,7 +21,7 @@ import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
-import { stockMovedPayload } from '../../stock/events';
+import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   dispatchCall,
@@ -39,8 +39,6 @@ import {
  * by `app.dispatch_depart()`, so a direct call of the definer cannot pass them. Audit rows and
  * events carry ids, states, numbers and quantities, never a value or a cost. People only.
  */
-
-const MAX_EVENT_MOVEMENTS = 200;
 
 function personOf(ctx: CommandContext): Actor {
   return { kind: 'principal', principal: ctx.principal };
@@ -61,23 +59,6 @@ function newRecord(): DispatchRecord {
     dcrSerialsValidated: true,
     arrivalPhotoFileId: null,
   };
-}
-
-/** `inventory.stock.moved` for the movements a dispatch definer posted, when it posted any. */
-async function emitMoved(
-  ctx: CommandContext,
-  entityId: number,
-  movementIds: readonly string[],
-): Promise<void> {
-  const first = movementIds[0];
-  if (first === undefined) return;
-  ctx.emit({
-    type: 'inventory.stock.moved',
-    entityId,
-    aggregateType: 'stock_movement',
-    aggregateId: first,
-    payload: await stockMovedPayload(ctx.tx, movementIds.slice(0, MAX_EVENT_MOVEMENTS)),
-  });
 }
 
 /** The answer every dispatch command gives, read again after its definer ran. */
@@ -158,8 +139,6 @@ export const pickDispatch = defineCommand({
   input: PickDispatchInput,
   output: DispatchPickedDto,
   auditFields: ['stockReason', 'quantity', 'serialNo'],
-  // A serial number is the maker's own long number and may be twelve digits.
-  unmaskedFields: ['serialNos'],
   async handler(ctx, input) {
     const d = await readDispatch(ctx, input.entityId, input.dispatchId);
     transition(dispatchMachine, dispatchRecord(d, {}), 'pick', {
@@ -167,7 +146,8 @@ export const pickDispatch = defineCommand({
       now: ctx.now,
       params: {},
     });
-    const serials = input.serialNos === undefined ? null : `{${input.serialNos.map(arrayItem).join(',')}}`;
+    const serials =
+      input.serialNos === undefined ? null : `{${input.serialNos.map(arrayItem).join(',')}}`;
     const [row] = await dispatchCall<{ ids: string[] }>(
       ctx.tx,
       sql`select app.dispatch_pick(${d.id}::uuid, ${input.lineId}::uuid,
@@ -189,7 +169,7 @@ export const pickDispatch = defineCommand({
         after: { stockReason: 'pick', quantity: Number(m.qty), serialNo: m.serialNo },
       });
     }
-    await emitMoved(ctx, d.entityId, movementIds);
+    await emitDispatchMoves(ctx, d.entityId, movementIds);
     const l = schema.dispatchLines;
     const [line] = await ctx.tx
       .select({ qty: l.qty, qtyPicked: l.qtyPicked })
@@ -368,7 +348,7 @@ export const departDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, kind: d.kind, salesOrderId: d.salesOrderId },
     });
-    await emitMoved(ctx, d.entityId, row?.ids ?? []);
+    await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },
 });
@@ -463,7 +443,7 @@ export const deliverDispatch = defineCommand({
         orderComplete: orderState === 'dispatched',
       },
     });
-    await emitMoved(ctx, d.entityId, result?.movementIds ?? []);
+    await emitDispatchMoves(ctx, d.entityId, result?.movementIds ?? []);
     return changed(ctx, d, orderState);
   },
 });
@@ -505,7 +485,7 @@ export const cancelDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
     });
-    await emitMoved(ctx, d.entityId, row?.ids ?? []);
+    await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },
 });

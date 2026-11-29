@@ -236,7 +236,10 @@ export const dispatchPicks = pgTable(
       foreignColumns: [dispatchLines.id, dispatchLines.dispatchId],
     }).onDelete('cascade'),
     unique('dispatch_picks_movement_unique').on(t.movementId),
-    check('dispatch_picks_qty_check', sql`${t.qty} > 0 and (${t.serialId} is null or ${t.qty} = 1)`),
+    check(
+      'dispatch_picks_qty_check',
+      sql`${t.qty} > 0 and (${t.serialId} is null or ${t.qty} = 1)`,
+    ),
     index('dispatch_picks_dispatch_idx').on(t.dispatchId),
     index('dispatch_picks_line_idx').on(t.dispatchLineId),
     index('dispatch_picks_reservation_idx').on(t.reservationId),

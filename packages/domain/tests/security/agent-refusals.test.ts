@@ -427,6 +427,37 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
+  // D2 dispatch: making, picking, readying, recording the e-way bill of, sending, delivering and
+  // cancelling a dispatch are people's work at the hub and in Accounts.
+  'inventory.dispatch.create': {
+    entityId: 1,
+    kind: 'delivery',
+    salesOrderId: newId(),
+    hubId: newId(),
+  },
+  'inventory.dispatch.pick': {
+    entityId: 1,
+    dispatchId: newId(),
+    lineId: newId(),
+    qty: '1.000',
+  },
+  'inventory.dispatch.ready': { entityId: 1, dispatchId: newId() },
+  'inventory.dispatch.eway_record': {
+    entityId: 1,
+    dispatchId: newId(),
+    ewbNo: '281234567890',
+    validFrom: '2026-11-29T06:00:00+05:30',
+    validUntil: '2026-11-30T06:00:00+05:30',
+    linkedRefType: 'challan',
+    linkedRef: 'Refused challan',
+  },
+  'inventory.dispatch.depart': { entityId: 1, dispatchId: newId() },
+  'inventory.dispatch.deliver': {
+    entityId: 1,
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
+  'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {

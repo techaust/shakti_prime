@@ -2201,6 +2201,13 @@
       "reservationMove": "Stock hold moved to another hub",
       "reservationFill": "Stock set aside for waiting orders",
       "reservationScan": "Ended stock holds checked",
+      "dispatchCreate": "Dispatch made",
+      "dispatchPick": "Dispatch picked",
+      "dispatchReady": "Dispatch ready to leave",
+      "ewayBillRecord": "E-way bill recorded",
+      "dispatchDepart": "Dispatch left the hub",
+      "dispatchDeliver": "Dispatch delivered",
+      "dispatchCancel": "Dispatch cancelled",
       "mobileSignIn": "Signed in on the field app",
       "mobileSignOut": "Signed out of the field app",
       "mobileRefreshReused": "Field app signed out for safety",
@@ -2320,6 +2327,10 @@
       "reservationMoved": "Stock hold moved to another hub",
       "reservationLapsed": "Stock holds ended",
       "reservationExpiring": "Stock holds end soon",
+      "dispatchReadied": "Dispatch ready to leave",
+      "dispatchDeparted": "Dispatch left the hub",
+      "dispatchDelivered": "Dispatch delivered",
+      "dispatchCancelled": "Dispatch cancelled",
       "projectDrafted": "Project started",
       "milestoneCompleted": "Project step done",
       "projectHeld": "Project put on hold",
@@ -2707,6 +2718,14 @@
       "filled": "Orders that got stock",
       "lapsed": "Holds that ended",
       "reminded": "Reminders sent",
+      "dispatchState": "Dispatch status",
+      "dispatchKind": "Kind of dispatch",
+      "dispatchNo": "Dispatch number",
+      "challanNo": "Challan number",
+      "vehicleNo": "Vehicle",
+      "packageCount": "Packages",
+      "ewayBillNo": "E-way bill number",
+      "ewayValidUntil": "E-way bill valid until",
       "appVersion": "Field app version",
       "projectNo": "Project number",
       "projectState": "Project status",
@@ -2966,6 +2985,18 @@
         "picked": "Picked",
         "released": "Released",
         "lapsed": "Ended"
+      },
+      "dispatchState": {
+        "draft": "Being picked",
+        "ready": "Ready to leave",
+        "in_transit": "On the way",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled"
+      },
+      "dispatchKind": {
+        "delivery": "Delivery",
+        "collect": "Collected at the hub",
+        "transfer": "Transfer between hubs"
       },
       "projectState": {
         "active": "In progress",
@@ -4029,7 +4060,9 @@
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
       "purchase_order_pdf": "Purchase order PDF",
-      "proforma_pdf": "Proforma"
+      "proforma_pdf": "Proforma",
+      "arrival_photo": "Photo of the material at the site",
+      "challan_pdf": "Delivery challan"
     },
     "types": {
       "jpeg": "JPEG picture",

@@ -85,7 +85,14 @@ function direct(principal: Principal, query: ReturnType<typeof sql>): Promise<un
 async function gain(binId: string, itemId: string, qty: string, serialNo?: string): Promise<void> {
   await asPrincipal(manager, ({ tx }) =>
     stockMove(tx, [
-      { reason: 'adjust_gain', entityId: E, itemId, toBinId: binId, qty, serialNo: serialNo ?? null },
+      {
+        reason: 'adjust_gain',
+        entityId: E,
+        itemId,
+        toBinId: binId,
+        qty,
+        serialNo: serialNo ?? null,
+      },
     ]),
   );
 }
@@ -151,7 +158,9 @@ async function confirmedOrder(
 async function photo(by: Principal, entityId = E): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${entityId}, 'arrival_photo', 'test', ${`test/${id}`}, 'arrival.jpg', 'image/jpeg',
               1, ${'b'.repeat(64)}, 'ready', ${by.id})`,
@@ -267,12 +276,15 @@ function eway(
     validUntil: (bill.until ?? new Date(Date.now() + 24 * HOUR)).toISOString(),
     ...(bill.vehicleNo === undefined ? {} : { vehicleNo: bill.vehicleNo }),
     linkedRefType: 'challan',
-    linkedRef: 'DC test',
+    linkedRef: 'DC-TEST/0001',
   });
 }
 
 /** A dispatch made from a fresh order of one untracked line in the hub, picked whole and ready. */
-async function readyDispatchOf(total: string, qty = '2.000'): Promise<{
+async function readyDispatchOf(
+  total: string,
+  qty = '2.000',
+): Promise<{
   orderId: string;
   dispatchId: string;
 }> {
@@ -367,7 +379,9 @@ describe('inventory.dispatch.create', () => {
     const item = await freshItem();
     const orderId = newId();
     await asMigrator(
-      (m) => m`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
+      (
+        m,
+      ) => m`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                  place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, created_by)
         values (${orderId}, ${E}, ${`DD${f.tag}`}, '2098-99', ${f.account}, 'farm', ${f.site}, ${f.tierId},
@@ -447,7 +461,10 @@ describe('inventory.dispatch.pick', () => {
       state: 'picked',
       binId: s.dispatch,
     });
-    expect(await serialOf(pump, `RS-${f.tag}-A1`)).toMatchObject({ state: 'in_stock', binId: s.binA });
+    expect(await serialOf(pump, `RS-${f.tag}-A1`)).toMatchObject({
+      state: 'in_stock',
+      binId: s.binA,
+    });
     const [listed] = await asMigrator(
       (m) => m<{ n: number }[]>`
         select count(*)::int as n from dispatch_serials ds join serials x on x.id = ds.serial_id
@@ -496,7 +513,14 @@ describe('inventory.dispatch.pick', () => {
       direct(
         manager,
         sql`select app.stock_move(${JSON.stringify([
-          { entity_id: E, item_id: item, qty: '1', ref_type: 'dispatch', ref_id: made.dispatchId, ...move },
+          {
+            entity_id: E,
+            item_id: item,
+            qty: '1',
+            ref_type: 'dispatch',
+            ref_id: made.dispatchId,
+            ...move,
+          },
         ])}::jsonb)`,
       );
     await expect(
@@ -542,7 +566,10 @@ describe('the e-way bill gate on depart (NFR-07, INV-05)', () => {
     // Naming another vehicle than the bill's, directly, is refused as a missing vehicle.
     await eway(accounts, dispatchId, { ewbNo: '281234567892', vehicleNo: 'MH15AB1234' });
     await expect(
-      direct(manager, sql`select app.dispatch_depart(${dispatchId}::uuid, 'RJ14CD9999', null, null)`),
+      direct(
+        manager,
+        sql`select app.dispatch_depart(${dispatchId}::uuid, 'RJ14CD9999', null, null)`,
+      ),
     ).rejects.toMatchObject({ details: { reason: 'vehicle_required' } });
     expect((await dispatchRow(dispatchId)).state).toBe('ready');
     // With a valid bill naming the vehicle, it leaves.
@@ -588,19 +615,23 @@ describe('the e-way bill gate on depart (NFR-07, INV-05)', () => {
     const { orderId, dispatchId } = await readyDispatchOf('1000.00');
     const milestone = newId();
     await asMigrator(
-      (m) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+      (
+        m,
+      ) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                                                due_rule, state, created_by)
         values (${milestone}, ${E}, ${orderId}, 2, 'balance', 'Balance', 1.00, 'before_dispatch',
                 'pending', ${lc.id})`,
     );
-    await expect(
-      run(manager, departDispatch, { entityId: E, dispatchId }),
-    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'payment_milestone_open' } });
+    await expect(run(manager, departDispatch, { entityId: E, dispatchId })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'payment_milestone_open' },
+    });
     await expect(
       direct(manager, sql`select app.dispatch_depart(${dispatchId}::uuid, null, null, null)`),
     ).rejects.toMatchObject({ details: { reason: 'payment_milestone_open' } });
     await asMigrator(
-      (m) => m`update payment_milestones set state = 'paid', paid_amount = amount where id = ${milestone}`,
+      (m) =>
+        m`update payment_milestones set state = 'paid', paid_amount = amount where id = ${milestone}`,
     );
     expect((await run(manager, departDispatch, { entityId: E, dispatchId })).state).toBe(
       'in_transit',
@@ -635,7 +666,10 @@ describe('inventory.dispatch.eway_record', () => {
     // An extension is a new row; the bills are append-only.
     await eway(manager, dispatchId, { ewbNo: '281234567899', vehicleNo: 'GJ01AA0001' });
     const [count] = await asMigrator(
-      (m) => m<{ n: number }[]>`select count(*)::int as n from eway_bills where dispatch_id = ${dispatchId}`,
+      (m) =>
+        m<
+          { n: number }[]
+        >`select count(*)::int as n from eway_bills where dispatch_id = ${dispatchId}`,
     );
     expect(count?.n).toBe(2);
   });
@@ -677,17 +711,25 @@ describe('a split order across two hubs', () => {
     }
     for (const d of [first, second]) {
       const readied = await ready(manager, d.dispatchId, {
-        packages: [{ weightKg: '12.5', lines: (await linesOf(d.dispatchId)).map((l) => ({ lineId: l.id, qty: l.qtyPicked })) }],
+        packages: [
+          {
+            weightKg: '12.5',
+            lines: (await linesOf(d.dispatchId)).map((l) => ({ lineId: l.id, qty: l.qtyPicked })),
+          },
+        ],
       });
       expect(readied.challanNo).toMatch(/DC/);
-      expect((await run(manager, departDispatch, { entityId: E, dispatchId: d.dispatchId })).state).toBe(
-        'in_transit',
-      );
+      expect(
+        (await run(manager, departDispatch, { entityId: E, dispatchId: d.dispatchId })).state,
+      ).toBe('in_transit');
     }
     // The first line's value: 3 of 5 of the line's total; the second's, 2 of 5 and the pump.
     expect((await dispatchRow(first.dispatchId)).consignmentValue).toBe('3000.00');
     expect((await dispatchRow(second.dispatchId)).consignmentValue).toBe('22000.00');
-    expect(await serialOf(pump, `SP-${f.tag}-1`)).toMatchObject({ state: 'in_transit', binId: null });
+    expect(await serialOf(pump, `SP-${f.tag}-1`)).toMatchObject({
+      state: 'in_transit',
+      binId: null,
+    });
 
     const deliverOf = async (who: Principal, dispatchId: string) =>
       run(who, deliverDispatch, { entityId: E, dispatchId, arrivalPhotoFileId: await photo(who) });
@@ -714,7 +756,10 @@ describe('a split order across two hubs', () => {
     expect(serial[0]?.warrantyUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const item of [panel, pump]) expect(await ledgerMismatches(item)).toEqual([]);
     expect(await balanceOf(E, s.dispatch, panel)).toEqual({ onHand: '0.000', reserved: '0.000' });
-    expect(await balanceOf(E, otherDispatch, panel)).toEqual({ onHand: '0.000', reserved: '0.000' });
+    expect(await balanceOf(E, otherDispatch, panel)).toEqual({
+      onHand: '0.000',
+      reserved: '0.000',
+    });
     const events = await eventsOf(second.dispatchId);
     expect(events.map((e) => e.type)).toEqual([
       'inventory.dispatch.ready',
@@ -781,10 +826,15 @@ describe('inventory.dispatch.cancel', () => {
     expect(await balanceOf(E, s.binA, pump)).toEqual(before.pump);
     expect(await balanceOf(E, s.dispatch, item)).toEqual({ onHand: '0.000', reserved: '0.000' });
     const after = await reservationsOf(orderId);
-    expect(after.filter((r) => r.state === 'active').reduce((n, r) => n + Number(r.qty), 0)).toBe(5);
+    expect(after.filter((r) => r.state === 'active').reduce((n, r) => n + Number(r.qty), 0)).toBe(
+      5,
+    );
     expect(after.every((r) => r.state === 'active')).toBe(true);
     expect(before.reservations.every(([, , state]) => state === 'active')).toBe(true);
-    expect(await serialOf(pump, `CP-${f.tag}-1`)).toMatchObject({ state: 'in_stock', binId: s.binA });
+    expect(await serialOf(pump, `CP-${f.tag}-1`)).toMatchObject({
+      state: 'in_stock',
+      binId: s.binA,
+    });
     for (const i of [item, pump]) {
       expect(await ledgerMismatches(i)).toEqual([]);
       expect(await reservedMismatches(i)).toEqual([]);
@@ -804,7 +854,10 @@ describe('inventory.dispatch.cancel', () => {
     await pick(manager, made.dispatchId, line.id, { qty: '2.000' });
     // The order's cancellation waits for the dispatch; the owner's write stands in for a path
     // that cancelled it first.
-    await asMigrator((m) => m`update sales_orders set state = 'cancelled', cancel_reason = 'Owner test' where id = ${orderId}`);
+    await asMigrator(
+      (m) =>
+        m`update sales_orders set state = 'cancelled', cancel_reason = 'Owner test' where id = ${orderId}`,
+    );
     await run(manager, cancelDispatch, {
       entityId: E,
       dispatchId: made.dispatchId,
@@ -853,14 +906,60 @@ describe('a transfer between hubs', () => {
     });
     expect(delivered).toMatchObject({ state: 'delivered', orderState: null });
     expect(await balanceOf(E, s.transitBin, item)).toEqual({ onHand: '0.000', reserved: '0.000' });
-    expect(await balanceOf(E, otherReceiving, item)).toEqual({ onHand: '4.000', reserved: '0.000' });
+    expect(await balanceOf(E, otherReceiving, item)).toEqual({
+      onHand: '4.000',
+      reserved: '0.000',
+    });
     expect(await ledgerMismatches(item)).toEqual([]);
     const events = await eventsOf(made.dispatchId);
-    expect(events.find((e) => e.type === 'inventory.dispatch.departed')?.payload_json).toMatchObject({
+    expect(
+      events.find((e) => e.type === 'inventory.dispatch.departed')?.payload_json,
+    ).toMatchObject({
       dispatchId: made.dispatchId,
       kind: 'transfer',
       salesOrderId: null,
     });
+  });
+});
+
+describe('every dispatch command', () => {
+  it('is refused without its grant, and in another company', async () => {
+    const { dispatchId } = await readyDispatchOf('100.00');
+    const photoId = await photo(manager);
+    const inputs: [AnyCommand, Record<string, unknown>][] = [
+      [readyDispatch, { dispatchId }],
+      [departDispatch, { dispatchId }],
+      [deliverDispatch, { dispatchId, arrivalPhotoFileId: photoId }],
+      [cancelDispatch, { dispatchId, reason: 'Refused cancel' }],
+      [
+        recordEwayBill,
+        {
+          dispatchId,
+          ewbNo: '281234567890',
+          validFrom: new Date(Date.now() - HOUR).toISOString(),
+          validUntil: new Date(Date.now() + HOUR).toISOString(),
+          linkedRefType: 'challan',
+          linkedRef: 'DC-REFUSED',
+        },
+      ],
+    ];
+    for (const [command, input] of inputs) {
+      await expect(run(lc, command, { entityId: E, ...input }), command.name).rejects.toMatchObject(
+        {
+          code: 'forbidden',
+        },
+      );
+      // The other company's manager, for this company and for their own.
+      await expect(
+        run(managerOther, command, { entityId: E, ...input }),
+        command.name,
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(
+        run(managerOther, command, { entityId: 3, ...input }),
+        command.name,
+      ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'dispatch_missing' } });
+    }
+    expect((await dispatchRow(dispatchId)).state).toBe('ready');
   });
 });
 
@@ -882,7 +981,11 @@ describe('the challan’s number', () => {
          where dispatch_id in (${one.dispatchId}, ${two.dispatchId}, ${three.dispatchId})
          order by seq`,
     );
-    expect(seqs.map((r) => r.dispatchId)).toEqual([one.dispatchId, two.dispatchId, three.dispatchId]);
+    expect(seqs.map((r) => r.dispatchId)).toEqual([
+      one.dispatchId,
+      two.dispatchId,
+      three.dispatchId,
+    ]);
     const [a, b, c] = seqs.map((r) => r.seq);
     expect([b, c]).toEqual([(a ?? 0) + 1, (a ?? 0) + 2]);
   });

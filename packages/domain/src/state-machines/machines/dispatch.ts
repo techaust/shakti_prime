@@ -6,13 +6,7 @@ import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine
 export { DISPATCH_STATES };
 export type DispatchMachineState = DispatchState;
 export type DispatchEvent =
-  | 'create'
-  | 'pick'
-  | 'eway.record'
-  | 'ready'
-  | 'depart'
-  | 'deliver'
-  | 'cancel';
+  'create' | 'pick' | 'eway.record' | 'ready' | 'depart' | 'deliver' | 'cancel';
 
 export interface DispatchRecord {
   state: DispatchMachineState | null;
@@ -53,7 +47,7 @@ export function needsEwayBill(consignmentValue: Money): boolean {
 }
 
 const ewayGate: G = {
-  description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, an e-way bill number, a validity not yet passed and the vehicle are recorded`,
+  description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity not yet passed (\`app.dispatch_gate()\` checks it again)`,
   check: (record, { now }) => {
     if (!needsEwayBill(record.consignmentValue)) return undefined;
     if (!present(record.ewayBillNo) || !record.ewayValidUntil) {
@@ -67,7 +61,8 @@ const ewayGate: G = {
 };
 
 const paymentGate: G = {
-  description: 'no payment due before dispatch is outstanding (FN1, `app.order_dispatch_payment_gate()`)',
+  description:
+    'no payment due before dispatch is outstanding (FN1, `app.order_dispatch_payment_gate()`)',
   check: (record) =>
     record.paymentGateOpen ? { code: 'conflict', reason: 'payment_milestone_open' } : undefined,
 };
@@ -98,7 +93,8 @@ const arrivalPhoto: G = {
 
 const ewayEffect = {
   key: 'record_eway',
-  description: 'store the e-way bill number, validity and vehicle on the dispatch',
+  description:
+    "a new `eway_bills` row with the number, validity and vehicle (append-only: an extension is a new row, and the dispatch reads the latest); the bill's vehicle becomes the dispatch's",
 };
 
 /** Dispatch with the e-way bill gate (BLUEPRINT §8.4, PRD INV-05). */
@@ -118,6 +114,7 @@ export const dispatchMachine = defineMachine<
     'DATABASE §6.5 `dispatches`',
   ],
   states: DISPATCH_STATES,
+  stored: { table: 'dispatches', stateColumn: 'state', changedAtColumn: 'state_changed_at' },
   initial: 'draft',
   terminal: ['delivered', 'cancelled'],
   transitions: [
@@ -126,7 +123,7 @@ export const dispatchMachine = defineMachine<
       event: 'create',
       to: 'draft',
       permission: 'inventory.dispatch.write',
-      note: "Against a confirmed or partially dispatched sales order, from its active reservations in one hub; or a transfer between two hubs, with no order.",
+      note: 'Against a confirmed or partially dispatched sales order, from its active reservations in one hub; or a transfer between two hubs, with no order.',
     },
     {
       from: ['draft'],
@@ -175,6 +172,7 @@ export const dispatchMachine = defineMachine<
       event: 'ready',
       to: 'ready',
       permission: 'inventory.dispatch.write',
+      emits: 'inventory.dispatch.ready',
       note: 'Picked and packed; the challan can print.',
       proposed: true,
     },
@@ -183,6 +181,7 @@ export const dispatchMachine = defineMachine<
       event: 'depart',
       to: 'in_transit',
       permission: 'inventory.dispatch.write',
+      emits: 'inventory.dispatch.departed',
       guard: allOf(ewayGate, paymentGate, loanGate, dcrSerials),
       effects: [
         { key: 'issue_stock', description: 'stock movements out of the hub (append-only ledger)' },
@@ -198,6 +197,7 @@ export const dispatchMachine = defineMachine<
       event: 'deliver',
       to: 'delivered',
       permission: 'inventory.dispatch.write',
+      emits: 'inventory.dispatch.delivered',
       guard: arrivalPhoto,
       effects: [
         {
@@ -205,13 +205,14 @@ export const dispatchMachine = defineMachine<
           description: 'fire `dispatch.partial` or `dispatch.complete` on the sales order',
         },
       ],
-      note: 'Question 7 (a): whoever holds `inventory.dispatch.write` records the arrival with its photo until the field app (Phase 4). A transfer arrives in the receiving hub\'s receiving bin and fires nothing on an order.',
+      note: "Question 7 (a): whoever holds `inventory.dispatch.write` records the arrival with its photo until the field app (Phase 4). A transfer arrives in the receiving hub's receiving bin and fires nothing on an order.",
     },
     {
       from: ['draft', 'ready'],
       event: 'cancel',
       to: 'cancelled',
       permission: 'inventory.dispatch.write',
+      emits: 'inventory.dispatch.cancelled',
       guard: reasonGiven(),
       effects: [{ key: 'release_pick', description: 'return picked stock to its bins' }],
     },

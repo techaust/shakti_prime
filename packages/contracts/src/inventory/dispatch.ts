@@ -181,7 +181,11 @@ export const RecordEwayBillInput = z
     validUntil: z.iso.datetime({ offset: true }),
     vehicleNo: VehicleNoSchema.optional(),
     linkedRefType: EwayLinkedRefTypeSchema,
-    linkedRef: z.string().trim().min(1).max(60),
+    /** The invoice's or challan's number, as printed: letters, digits and `/ . _ -`. */
+    linkedRef: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9/._-]{0,59}$/),
   })
   .strict()
   .refine((input) => new Date(input.validUntil) > new Date(input.validFrom), {

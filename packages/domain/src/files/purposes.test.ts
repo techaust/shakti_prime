@@ -53,6 +53,7 @@ describe('file purposes', () => {
         'crm.account.write',
         'files.process',
         'imports.write',
+        'inventory.dispatch.write',
         'knowledge.vault.write',
         'procurement.rate.read',
         'sales.quote.send',

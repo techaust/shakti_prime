@@ -76,7 +76,10 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // D2: the photo of a dispatch's material at the site, uploaded by whoever records its arrival
   // (question 7 (a)), and the delivery challan's PDF, stored by the render worker; both read with
   // the stock.
-  arrival_photo: { write: needs('inventory.dispatch.write', 'entity'), read: 'inventory.stock.read' },
+  arrival_photo: {
+    write: needs('inventory.dispatch.write', 'entity'),
+    read: 'inventory.stock.read',
+  },
   challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
 };
 
