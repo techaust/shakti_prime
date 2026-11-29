@@ -16,7 +16,7 @@ import {
   prepareDatabase,
   tierId,
 } from '@shakti/db/testing';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 const PREFIX = 'VSX/';
@@ -68,11 +68,13 @@ async function seed(owner: string): Promise<void> {
       // About 100 visits a day over 26 weeks around today, a third confirmed.
       await tx`
         insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
-                                    ends_at, state, proposed_by, created_by)
+                                    ends_at, state, confirmed_at, confirmed_by, proposed_by, created_by)
         select app.uuid_v7(), 1, m.project_id, m.id, ${owner},
                date_trunc('day', now()) - interval '91 days' + (g * interval '157 minutes'),
                date_trunc('day', now()) - interval '91 days' + (g * interval '157 minutes') + interval '1 hour',
-               case when g % 3 = 0 then 'confirmed' else 'proposed' end, ${owner}, ${owner}
+               case when g % 3 = 0 then 'confirmed' else 'proposed' end,
+               case when g % 3 = 0 then now() end, case when g % 3 = 0 then ${owner}::uuid end,
+               ${owner}, ${owner}
           from generate_series(1, 40000) g
           join lateral (select pm.id, pm.project_id from project_milestones pm
                          join projects p on p.id = pm.project_id
@@ -113,9 +115,9 @@ async function seed(owner: string): Promise<void> {
   await asMigrator((m) => m`analyze schedule_slots, visit_offers, whatsapp_milestone_sends`);
 }
 
-async function explainAsOwner(label: string, query: SQL): Promise<void> {
+async function explainAsOwner(label: string, query: string): Promise<void> {
   const rows = await asMigrator((m) =>
-    m.begin(async (tx) => tx.unsafe(`explain (analyze, buffers) ${query.queryChunks.join('')}`)),
+    m.begin(async (tx) => tx.unsafe(`explain (analyze, buffers) ${query}`)),
   );
   print(label, rows as unknown as Record<string, string>[]);
 }
@@ -128,7 +130,7 @@ try {
   const day = `(now() at time zone 'Asia/Kolkata')::date + 1`;
   await explainAsOwner(
     "app.visit_reminders_due(): company 1's confirmed visits tomorrow with no reminder",
-    sql.raw(`
+    `
       select s.id, s.project_id, s.starts_at
         from public.schedule_slots s
         join public.projects p on p.id = s.project_id and p.entity_id = s.entity_id
@@ -140,7 +142,7 @@ try {
                             and ms.subject_id = s.project_id
                             and ms.occasion = app.visit_milestone_occasion('visit_reminder', s.id, s.starts_at))
        order by s.starts_at, s.id
-       limit 100`),
+       limit 100`,
   );
   const [busiest] = await asMigrator(
     (m) => m<{ thread_id: string }[]>`
@@ -149,10 +151,10 @@ try {
   const thread = busiest?.thread_id ?? '';
   await explainAsOwner(
     "The Concierge's run: the chat's newest offer",
-    sql.raw(`
+    `
       select batch_id from visit_offers
        where thread_id = '${thread}' and entity_id = 1
-       order by created_at desc, id desc limit 1`),
+       order by created_at desc, id desc limit 1`,
   );
   // The conversation's read, under the policies, as an Executive of company 1.
   const plans = await asPrincipal({ ...exec, entityIds: [1] }, async ({ tx }) => {
