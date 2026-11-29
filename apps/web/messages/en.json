@@ -4499,7 +4499,7 @@
       "documents_read": "See documents",
       "documents_write": "Add documents",
       "documents_sensitive_read": "See identity documents",
-      "finance_read": "See proformas, payments due and payments",
+      "finance_read": "See proformas, payments due, payments and the Tally records",
       "finance_proforma_write": "Create proformas",
       "finance_payment_write": "Record payments",
       "finance_recon_write": "Match records with Tally",
