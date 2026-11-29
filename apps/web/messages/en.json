@@ -568,6 +568,7 @@
     "stock_count_serial_elsewhere": "A serial number counted here is recorded as on its way to another hub, with a customer or with a supplier. Check where it is before you post this count.",
     "stock_count_serial_reserved": "A serial number in this count is reserved or picked for an order. Release the reservation or put the unit back first, then post the count.",
     "stock_count_serial_faulty": "A serial number in this count is a faulty unit waiting on its warranty claim. Settle the faulty unit first, then post the count.",
+    "stock_count_reserved": "Part of an item counted short in this count is set aside for orders in that bin. Release or move those holds, then post the count.",
     "stock_count_closed": "This count is already closed, so it can't be changed.",
     "stock_count_transition": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
     "stock_count_stamp": "This count's dates and notes change only with its own step. Refresh the page to see where it stands.",

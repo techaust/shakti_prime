@@ -509,6 +509,8 @@ begin
                 and (m.ref_type is distinct from 'stock_count' or m.ref_id is distinct from p_count)),
            s.state, s.bin_id
       from l
+      join public.bins bn on bn.id = l.bin_id
+      join public.items it on it.id = l.item_id
       left join public.serials s on s.id = l.serial_id
       left join lateral (
         select true as found, m.from_bin_id
@@ -517,7 +519,8 @@ begin
            and m.moved_at > coalesce(l.t, 'infinity'::timestamptz)
          order by m.moved_at, m.id
          limit 1) f on true
-     order by l.bin_id, l.item_id, l.serial_id nulls first;
+     -- By what a person reads (bin code, item code, serial number), the line last for a stable tie.
+     order by bn.code, it.sku, s.serial_no nulls first, l.id;
 end
 $$;
 --> statement-breakpoint
@@ -639,6 +642,13 @@ create policy stock_movements_count_blind on stock_movements as restrictive for 
                  or app.stock_count_hidden(entity_id, to_bin_id, item_id)));
 --> statement-breakpoint
 create policy serials_count_blind on serials as restrictive for select to app_user, app_reader
+  using (not (select app.has_perm('inventory.count.record:own')
+                     and not app.has_perm('inventory.stock.adjust:entity'))
+         or not app.stock_count_hidden(entity_id, bin_id, item_id));
+--> statement-breakpoint
+-- H2's holds: the same counter sees no hold of an item in a bin a live count covers, so no
+-- reserved quantity tells them what the shelf holds.
+create policy reservations_count_blind on reservations as restrictive for select to app_user, app_reader
   using (not (select app.has_perm('inventory.count.record:own')
                      and not app.has_perm('inventory.stock.adjust:entity'))
          or not app.stock_count_hidden(entity_id, bin_id, item_id));

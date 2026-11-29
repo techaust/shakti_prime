@@ -150,6 +150,8 @@ test.describe('a stock count', () => {
         pumpRow.getByRole('list', { name: 'Serial numbers found' }).getByRole('listitem'),
       ).toHaveCount(2);
       await expectBlind(page);
+      // The cable's "Count saved" notice closes before the picture (slice-integration §10).
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'count-serials', { element: pumpRow });
       await expectNoAxeViolations(page);
       await pumpRow.getByRole('button', { name: 'Save count' }).click();

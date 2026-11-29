@@ -250,19 +250,19 @@ export const STOCK_COUNT_JOURNEY = {
   cableQty: [40, 10],
   projects: {
     'desktop-light': {
-      hub: { code: 'JCT-DL', name: 'Count godown, light' },
+      hub: { code: 'JCT-DL', name: 'Back store, light' },
       cable: { sku: 'JCT-CBL-DL', name: 'Count cable, light' },
       pump: { sku: 'JCT-PMP-DL', name: 'Count pump, light' },
       serials: ['JCTDL-S1', 'JCTDL-S2', 'JCTDL-S3'],
     },
     'desktop-dark': {
-      hub: { code: 'JCT-DD', name: 'Count godown, dark' },
+      hub: { code: 'JCT-DD', name: 'Back store, dark' },
       cable: { sku: 'JCT-CBL-DD', name: 'Count cable, dark' },
       pump: { sku: 'JCT-PMP-DD', name: 'Count pump, dark' },
       serials: ['JCTDD-S1', 'JCTDD-S2', 'JCTDD-S3'],
     },
     phone: {
-      hub: { code: 'JCT-PH', name: 'Count godown, phone' },
+      hub: { code: 'JCT-PH', name: 'Back store, phone' },
       cable: { sku: 'JCT-CBL-PH', name: 'Count cable, phone' },
       pump: { sku: 'JCT-PMP-PH', name: 'Count pump, phone' },
       serials: ['JCTPH-S1', 'JCTPH-S2', 'JCTPH-S3'],

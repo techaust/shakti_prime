@@ -14,9 +14,11 @@ import {
   principalFor,
 } from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   extendReservation,
@@ -302,6 +304,61 @@ describe('availability on an order', () => {
       reserved: '2.000',
       backordered: '1.000',
     });
+  });
+});
+
+describe('holds during a live stock count (H3)', () => {
+  it('shows a counter who cannot adjust no hold in a counted bin, on either pool, and everyone else every hold', async () => {
+    const item = await freshItem();
+    await gain(s.binB, item, '3');
+    await gain(s.binA, item, '1');
+    const { orderId } = await draftOrder(f, lc.id, [{ itemId: item, qty: '4' }]);
+    await confirm(orderId);
+    const storeManager = await createTestPrincipal('store_manager', [E]);
+    /** The bins of the order's holds a principal reads, through the list and the table. */
+    const holds = async (who: Principal, pool: 'app_user' | 'reader') =>
+      executeQuery(
+        who,
+        { entityIds: [E] },
+        async (ctx) => {
+          const listed = await listReservations(ctx, { entityId: E, orderId });
+          const rows = (await ctx.tx.execute(sql`
+            select bin_id as "binId" from reservations where sales_order_id = ${orderId}`)) as unknown as {
+            binId: string;
+          }[];
+          return {
+            listed: listed.items.map((r) => r.binCode).sort(),
+            rows: rows.map((r) => r.binId === s.binB).sort(),
+          };
+        },
+        { name: 'countHolds', pool },
+      );
+    const all = { listed: ['A1', 'B1'], rows: [false, true] };
+    for (const pool of ['app_user', 'reader'] as const) {
+      expect(await holds(storeManager, pool)).toEqual(all);
+    }
+    const countId = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by)
+        values (${countId}, ${E}, ${s.hub}, 'bins', ${[s.binB]}::uuid[], 'counting', ${manager.id})`,
+    );
+    try {
+      for (const pool of ['app_user', 'reader'] as const) {
+        // B1 is counted: its hold is gone for the Store Manager, A1's stays.
+        expect({ pool, ...(await holds(storeManager, pool)) }).toEqual({
+          pool,
+          listed: ['A1'],
+          rows: [false],
+        });
+        expect({ pool, ...(await holds(manager, pool)) }).toEqual({ pool, ...all });
+        expect({ pool, ...(await holds(gm, pool)) }).toEqual({ pool, ...all });
+      }
+    } finally {
+      await run(manager, cancelStockCount, { countId, cancelReason: 'Test over' });
+    }
+    expect(await holds(storeManager, 'app_user')).toEqual(all);
   });
 });
 

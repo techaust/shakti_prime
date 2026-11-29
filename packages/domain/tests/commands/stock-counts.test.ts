@@ -745,6 +745,63 @@ describe('a posted count', () => {
     await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
   });
 
+  it('lists the review by bin code, item code and serial number, whatever order the stock was made in', async () => {
+    const f = await countFixture();
+    // Made out of order: B1 before A1, serial 9 before serial 1, the pump before the cable.
+    await gain(f.binB, f.cable, { qty: '3' });
+    await gain(f.binA, f.pump, { serialNos: serialNos(f, 9, 1) });
+    await gain(f.binA, f.cable, { qty: '4' });
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const seen = await review(manager, count.id);
+    expect(seen.lines.map((l) => [l.binCode, l.sku, l.serialNo])).toEqual([
+      ['A1', `CC-${f.tag}`, null],
+      ['A1', `CP-${f.tag}`, `CT-${f.tag}-1`],
+      ['A1', `CP-${f.tag}`, `CT-${f.tag}-9`],
+      ['B1', `CC-${f.tag}`, null],
+    ]);
+    await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+  });
+
+  it('answers a shortfall that meets stock held for orders in words that fit the review', async () => {
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '10' });
+    // Eight metres held for orders, as H2's confirmed orders leave a bin (the hold rows are H2's).
+    await asMigrator(
+      (m) => m`update stock_balances set qty_reserved = 8
+                where entity_id = 1 and bin_id = ${f.binA} and item_id = ${f.cable}`,
+    );
+    try {
+      const count = await run(manager, startStockCount, {
+        entityId: 1,
+        hubId: f.hub,
+        scope: 'bins',
+        binIds: [f.binA],
+      });
+      await run(counter, recordStockCount, {
+        countId: count.id,
+        binId: f.binA,
+        itemId: f.cable,
+        qty: '5',
+      });
+      await run(counter, submitStockCount, { countId: count.id });
+      await expect(
+        run(manager, postStockCount, { countId: count.id, note: 'Month-end count' }),
+      ).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'stock_count_reserved', itemId: f.cable, binId: f.binA },
+      });
+      // Nothing posted, and the count waits in review.
+      expect(await onHand(1, f.binA, f.cable)).toBe('10.000');
+      expect((await review(manager, count.id)).count.state).toBe('review');
+      await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+    } finally {
+      await asMigrator(
+        (m) => m`update stock_balances set qty_reserved = 0
+                  where entity_id = 1 and bin_id = ${f.binA} and item_id = ${f.cable}`,
+      );
+    }
+  });
+
   it('waits for every item to be counted and every recount to be taken', async () => {
     const f = await countFixture();
     await gain(f.binA, f.cable, { qty: '12' });

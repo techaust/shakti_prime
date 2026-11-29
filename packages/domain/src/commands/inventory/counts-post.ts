@@ -1,4 +1,4 @@
-import { PostStockCountInput, StockCountPostedDto } from '@shakti/contracts';
+import { DomainError, PostStockCountInput, StockCountPostedDto } from '@shakti/contracts';
 import { defineCommand } from '../../command/define-command';
 import { readReviewLines } from '../../queries/inventory/counts';
 import { transition } from '../../state-machines/define-machine';
@@ -15,6 +15,25 @@ import {
   toCountDto,
   viaDefiner,
 } from './counts-shared';
+
+/**
+ * H2's ledger keeps what a bin holds for orders: a shortfall counted below it is refused
+ * (`stock_reserved_insufficient`, whose sentence asks for a smaller quantity). On a count's post
+ * that answer becomes one that fits the review, naming the item and the bin.
+ */
+function reservedRefusal(e: unknown): DomainError | undefined {
+  if (!(e instanceof DomainError) || e.details?.reason !== 'stock_reserved_insufficient') {
+    return undefined;
+  }
+  const { itemId, binId, binCode, sku } = e.details ?? {};
+  return new DomainError('conflict', 'a counted shortfall meets stock held for orders', {
+    reason: 'stock_count_reserved',
+    ...(itemId === undefined ? {} : { itemId }),
+    ...(binId === undefined ? {} : { binId }),
+    ...(binCode === undefined ? {} : { binCode }),
+    ...(sku === undefined ? {} : { sku }),
+  });
+}
 
 /**
  * `inventory.count.post` (`inventory.stock.adjust`): a reviewed count, every item in every bin
@@ -72,7 +91,9 @@ export const postStockCount = defineCommand({
               })),
               input.note,
             ),
-          );
+          ).catch((e: unknown) => {
+            throw reservedRefusal(e) ?? e;
+          });
     const updated = await setCountState(ctx, row, to, {
       postedAt: ctx.now,
       postedBy: ctx.principal.id,
