@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock out, costs behind `finance.cost.read`, row security |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account, 27-11-2026 (start and end of the blocked run); builder Opus 5.5 at high, 27-11-2026 (start and end of the second run, lane 7's replacement, resumed after the VM restart); builder Opus 5.5 at high, 27-11-2026 (start and end of lane 68, past the early check); builder Opus 5.5 at high, 28-11-2026 (start and end of the fix round, lane 95, resumed after the container restart) |
-| State | fixes done: review findings 1 to 9 and 12 fixed; settlement by a supplier's replacement waits for U2 |
-| Next step | the reviewer re-checks the fix diff (finding 1 was high); the lead integrates, runs the journeys and makes the baselines; the owner's `checks-ok` for `js-budget.json` |
+| State | integrated after TC2 and J5; pull request open; settlement by a supplier's replacement is a follow-up (U2's `receipt` is on `main`) |
+| Next step | the owner's `checks-ok`, then the merge; dev and staging through 0291 |
 
 ## Brief
 Build [phase3 §7.5](../../03-roadmap-appendix/phase3.md#75-r3-warranty-claims-and-supplier-returns) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -599,3 +599,26 @@ Took `main` `898f389c` (U2 #311, F2 #312) into the branch from `213690b8` (saved
   - `tax-rates-one-company` and `procurement-vendors` (desktop only): only the masked menu's box changed. It is one entry (34 px) longer with R3's Warranty claims. On the tax rates page it now reaches the window's bottom.
   - Committed as "test(e2e): r3-warranty's Linux baselines": `9ffa726b` (desktop-light), `dbe49aa5` (desktop-dark), `cfd6f06c` (phone).
 - **For the lead: `main` has moved again.** TC2 (#314, `4a0309a3`) merged during the journeys. It brings `0283_tc2_tally_ingest` and `0284_tc2_tally_ingest_rls`, which are R3's new numbers, a redefined `app.platform_only_permissions()` and `roles_key_check`, and new pictures (Tally's, and the menu or home pictures it changed). R3 does not touch the last two. Before the pull request, `main` must be taken in once more: R3 moves to 0285 to 0288, and the checks and journeys run again.
+
+### Integration after TC2, J5 and the four-part lint, 29-11-2026, lead (cloud VM, worktree `/home/user/shakti-wt/r3-warranty`, Postgres 54342)
+- **`main` taken in** at `e09d6aa8` (TC2 #314, 0283 and 0284; J5 #315, 0285 to 0287; the four-part lint #316) from `a3644473` by a merge commit, `53c47f78`.
+  - The 18 pictures both sides changed and `docs/data` taken from `main`, then remade; `merge-json.py` on `en.json` (no key both sides changed) and `merge-copylint.py`; `merge-union.py` on the code lists, each hunk read. The union cut `activity-details.tsx`'s `warrantySettlement` case before TC2's `tallyAlert` (its `: wordsOf(value);` put back) and ran R3's block in `contract-values.ts` into TC2's (a blank line put back). `js-budget.json`'s `/price-master` took `main`'s 251.
+  - The migrations move to **0288** (`0288_r3_warranty_claims`), **0289** (`0289_r3_warranty_claims_rls`), **0290** (`0290_r3_installed_base_rls`) and **0291** (`0291_r3_warranty_ledger`) after J5's 0287, with journal times after `main`'s; `pnpm db:generate`: "No schema changes, nothing to migrate"; `db:docs` and `machines:docs` rewritten; DATABASE's R3 rows cite 0288 to 0291.
+- **Redefinitions checked against `main`'s latest:** TC2's 0284 redefines only `app.platform_only_permissions()`, which R3 does not touch; J5 redefines none of R3's. `app.next_document_no()`, `document_sequences_doc_type_check` and the three import checks stand as the prep after F2 wrote them (U2's lines plus R3's).
+- **Typecheck right after the merge:** 12 of 12 tasks.
+- **`integrate.sh` in four parts** (fresh Postgres on 54340):
+  - `install lint format copylint generated typecheck`: PARTIAL, every step rc=0 (the lint now `pnpm lint` in four parts).
+  - `unit`: domain 3,248, web 1,340 (1 skipped), contracts 347, db 171, tally-connector 68 (1 skipped), tokens 146, ui 107, voice 49, voice-agent 23, copy-lint 17.
+  - `security dbverify`: db 2,348, domain 1,808, web 550, all passed; "db: every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`: failed on `jsbudget` alone, three pages over by the shell's Warranty claims entry beside J5's: `/price-master` 251.2 of 251, `/catalogue` 249.5 of 249, `/inventory/serials/[id]` 242.7 of 242; each raised by 1 kB in the file's pattern, `771e35c5`; then "Every page is within its budget (87 pages)". `/inventory/warranty` 241.2 of 250, `/inventory/warranty/[id]` 209.5 of 216.
+- **Journeys and Linux baselines,** each project on a fresh database, updating then verifying:
+
+  | Project | Update run | Verify run |
+  |---|---|---|
+  | desktop-light | 273 passed | 273 passed |
+  | desktop-dark | 258 passed, 15 skipped | 258 passed, 15 skipped |
+  | phone | 258 passed, 15 skipped | 258 passed, 15 skipped |
+
+  - 27 pictures change: the home pages of the Executive, the General Manager and Accounts in all three projects (R3's Warranty claims tile), and on desktop-light and desktop-dark the menu mask, one entry taller, on `design`, `admin-agents`, `integration-health`, `settings-pipelines`, `finance-order-payments-accounts`, `imports-identity-left-out`, `imports-job`, `project-page` and `schedule-board-day` (each differs only in a 34-pixel strip at the menu's bottom edge). Each was looked at.
+- **Follow-up:** `.settle` by a supplier's replacement through U2's `receipt` (on `main` since #311): the table, the check and the `replacement` settlement are in place; the command takes only a credit. A slice of its own after this merge.
+- **Checks files changed by the slice:** `apps/web/js-budget.json` (R3's two pages and the raises), so the pull request waits for the owner's `checks-ok`.
