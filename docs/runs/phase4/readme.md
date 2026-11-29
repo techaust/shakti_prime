@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase4/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `j3-documents`: wave 1; `j5-scheduling`, `j6-qc-costs`, `f2-sync`: wave 2 (STATUS has each one's state).
+- `j3-documents`: wave 1; `j5-scheduling`, `j6-qc-costs`: wave 2; `f4-attendance-expenses`: wave 3 (STATUS has each one’s state).
 
 ## Merged
 - [J2 Customer loans](j2-loans.md) (#300).
