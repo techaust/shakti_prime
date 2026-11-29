@@ -1,0 +1,172 @@
+import type { Page } from '@playwright/test';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+import { solidPng } from './support/png';
+import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
+
+// D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
+// Inventory Manager of company 1 makes a dispatch from a confirmed order's Dispatch tab, picks its
+// pump by scanning its serial and its panels by count, marks it ready (its challan numbered and
+// printed), and is refused departure above the e-way bill threshold; Accounts records the e-way
+// bill; the dispatch leaves and is delivered with a photo of the material at the site. A split
+// order across two godowns reaches "Delivered" only when both its dispatches are delivered. The
+// steps run in order, each project on its own orders.
+
+test.describe.configure({ mode: 'serial' });
+
+const DIALOG_ONLY = { include: '[role="dialog"]' };
+
+/** The sheet of the dispatch the first journey made, for the steps after it. */
+let sheet = '';
+
+/** A local `datetime-local` value, hours from now, in India's time. */
+function localIn(hours: number): string {
+  const ist = new Date(Date.now() + hours * 3_600_000 + 5.5 * 3_600_000);
+  return ist.toISOString().slice(0, 16);
+}
+
+async function pickAndReady(page: Page, serial: string | null): Promise<void> {
+  await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+  if (serial !== null) {
+    await page.getByRole('button', { name: new RegExp(DISPATCH_JOURNEY.pump.name) }).click();
+    const scan = await hydrated(page.getByLabel('Scan a serial number'));
+    await scan.fill(serial);
+    await scan.press('Enter');
+    await page.getByRole('button', { name: 'Pick 1 serial' }).click();
+    await expect(page.getByText(`Picked 1 of ${DISPATCH_JOURNEY.pump.name}.`)).toBeVisible();
+  }
+  await page.getByRole('button', { name: new RegExp(DISPATCH_JOURNEY.panel.name) }).click();
+  await page.getByRole('button', { name: 'Pick', exact: true }).click();
+  await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+  await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
+  await (await hydrated(page.getByRole('button', { name: 'Mark ready' }))).click();
+  const dialog = page.getByRole('dialog');
+  await expectNoAxeViolations(page, DIALOG_ONLY);
+  await dialog.getByRole('button', { name: 'Mark ready' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
+}
+
+async function sendOff(page: Page): Promise<void> {
+  await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Send off' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
+}
+
+async function recordArrival(page: Page): Promise<void> {
+  await (await hydrated(page.getByRole('button', { name: 'Record arrival' }))).click();
+  const dialog = page.getByRole('dialog');
+  await expectNoAxeViolations(page, DIALOG_ONLY);
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'Material at the site.png',
+    mimeType: 'image/png',
+    buffer: solidPng(320, 200, [210, 220, 200]),
+  });
+  // The checks run in the app itself on this machine (no queue), then the uploader says so.
+  await expect(dialog.getByText('Photo ready.')).toBeVisible({ timeout: 45_000 });
+  await dialog.getByRole('button', { name: 'Record arrival' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Delivered', { exact: true }).first()).toBeVisible();
+}
+
+test.describe('a dispatch above the e-way bill threshold', () => {
+  test.describe('as the Inventory Manager of company 1', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('makes it from the order, picks by scan, prints the challan and is refused departure', async ({
+      page,
+    }) => {
+      await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}`);
+      const tab = page.getByRole('region', { name: 'Dispatch' });
+      await expect(tab.getByText('No dispatch is made for this order yet.')).toBeVisible();
+      await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+      await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
+      // The picking screen before the run's serial is typed.
+      await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+      await expectNoAxeViolations(page);
+      await snap(page, 'dispatch-picking', { mask: [page.getByRole('heading', { level: 1 })] });
+      await pickAndReady(page, DISPATCH_JOURNEY.serial[projectName()]);
+      sheet = new URL(page.url()).pathname;
+      await expect(
+        page.getByText(/Challan .* is being printed|Open challan/).first(),
+      ).toBeVisible();
+      await expectNoAxeViolations(page);
+
+      await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Send off' }).click();
+      await expect(
+        dialog.getByText(
+          'This consignment needs an e-way bill. Record the e-way bill number and its validity before it leaves.',
+        ),
+      ).toBeVisible();
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+    });
+  });
+
+  test.describe('as Accounts of company 1', () => {
+    test.use(signedInAs('accounts'));
+
+    test('records the e-way bill', async ({ page }) => {
+      expect(sheet).not.toBe('');
+      await page.goto(sheet);
+      await (await hydrated(page.getByRole('button', { name: 'Record e-way bill' }))).click();
+      const dialog = page.getByRole('dialog');
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      await dialog.getByLabel('E-way bill number').fill('281234567890');
+      await dialog.getByLabel('Valid from').fill(localIn(-1));
+      await dialog.getByLabel('Valid until').fill(localIn(24));
+      await dialog.getByLabel('Vehicle number').fill('RJ 14 AB 1234');
+      await dialog.getByRole('button', { name: 'Record e-way bill' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('281234567890')).toBeVisible();
+      // Accounts record e-way bills; they do not send dispatches.
+      await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
+    });
+  });
+
+  test.describe('as the Inventory Manager of company 1, again', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('sends it off and records its arrival with a photo', async ({ page }) => {
+      await page.goto(sheet);
+      await sendOff(page);
+      await recordArrival(page);
+      await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()])).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+  });
+});
+
+test.describe('a split order across two godowns', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('reaches Delivered only when both dispatches are delivered', async ({ page }) => {
+    const order = `/orders/1/${DISPATCH_IDS.splits[projectName()]}`;
+    for (const [index, hub] of ['Journey godown', DISPATCH_JOURNEY.secondHub.name].entries()) {
+      await page.goto(order);
+      const tab = page.getByRole('region', { name: 'Dispatch' });
+      const row = tab.getByRole('listitem').filter({ hasText: `${hub}:` });
+      await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
+      await pickAndReady(page, null);
+      // Below the threshold: it leaves with no e-way bill.
+      await sendOff(page);
+      await recordArrival(page);
+      await page.goto(order);
+      await expect(
+        page.getByText(index === 0 ? 'Partly delivered' : 'Delivered', { exact: true }).first(),
+      ).toBeVisible();
+    }
+    await expectNoAxeViolations(page);
+  });
+});

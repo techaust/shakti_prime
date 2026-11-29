@@ -1137,7 +1137,9 @@ describe('the dispatch screens’ reads', () => {
     );
     const row = toPick.items.find((r) => r.id === made.dispatchId);
     // The Inventory Manager reads no order, yet sees which order and customer it is for.
-    expect(row).toMatchObject({ customerName: expect.stringContaining('Reservation farm') as unknown });
+    expect(row).toMatchObject({
+      customerName: expect.stringContaining('Reservation farm') as unknown,
+    });
     expect(row?.soNo).toMatch(/^D/);
     const [line] = await linesOf(made.dispatchId);
     if (!line) throw new Error('no line');
@@ -1177,7 +1179,9 @@ describe('the dispatch screens’ reads', () => {
     await pick(manager, made.dispatchId, line.id, { qty: '2.000' });
     await ready(manager, made.dispatchId);
     const read = (who: Principal) =>
-      asPrincipal(who, (ctx) => readDispatchSheet(ctx, { entityId: E, dispatchId: made.dispatchId }));
+      asPrincipal(who, (ctx) =>
+        readDispatchSheet(ctx, { entityId: E, dispatchId: made.dispatchId }),
+      );
     expect((await read(manager)).consignmentValue).toBeNull();
     expect((await read(manager)).lines.every((l) => l.value === null)).toBe(true);
     expect((await read(accounts)).consignmentValue).toMatch(/^\d+\.\d{2}$/);
@@ -1189,8 +1193,8 @@ describe('the delivery challan’s print', () => {
     const kit = newId();
     const panel = await freshItem();
     const inverter = await freshItem(true);
-    await asMigrator(
-      (m) => m.begin(async (tx) => {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
         await tx`insert into kits (id, sku, name) values (${kit}, ${`DK-${f.tag}`}, ${`Dispatch kit ${f.tag}`})`;
         await tx`insert into kit_components (id, kit_id, item_id, qty) values
           (${newId()}, ${kit}, ${panel}, 2), (${newId()}, ${kit}, ${inverter}, 1)`;
@@ -1217,7 +1221,9 @@ describe('the delivery challan’s print', () => {
     );
     await run(lc, confirmSalesOrder, { entityId: E, orderId });
     await asMigrator(
-      (m) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+      (
+        m,
+      ) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                                                paid_amount, due_rule, state, created_by)
         values (${newId()}, ${E}, ${orderId}, 1, 'advance', 'Advance', 47200, 47200, 'on_confirmation',
                 'paid', ${lc.id})`,
@@ -1233,9 +1239,14 @@ describe('the delivery challan’s print', () => {
     }
     await ready(manager, made.dispatchId);
     const [challan] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from delivery_challans where dispatch_id = ${made.dispatchId}`,
+      (m) =>
+        m<
+          { id: string }[]
+        >`select id from delivery_challans where dispatch_id = ${made.dispatchId}`,
     );
-    const printed = await asPrincipal(workers(), (ctx) => loadChallanForPrint(ctx, challan?.id ?? ''));
+    const printed = await asPrincipal(workers(), (ctx) =>
+      loadChallanForPrint(ctx, challan?.id ?? ''),
+    );
     expect(printed.lines).toHaveLength(1);
     expect(printed.lines[0]).toMatchObject({
       kit: true,
@@ -1255,7 +1266,9 @@ describe('the delivery challan’s print', () => {
     // The worker attaches the recorded PDF once; another file is refused.
     const pdf = newId();
     await asMigrator(
-      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                   status, created_by)
         values (${pdf}, ${E}, 'challan_pdf', 'test', ${`test/${pdf}`}, 'challan.pdf', 'application/pdf',
                 1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
@@ -1266,7 +1279,9 @@ describe('the delivery challan’s print', () => {
       pdfFileId: pdf,
     });
     expect(await run(workers(), attachChallanPdf, attach)).toMatchObject({ pdfFileId: pdf });
-    await expect(run(manager, attachChallanPdf, attach)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(manager, attachChallanPdf, attach)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
   });
 });
 
