@@ -330,3 +330,11 @@ run_file: docs/runs/phase5/fn4-stock-valuation.md
 wait_for: none
 done_when: report: fn4-stock-valuation early check
 note: Tier A; stop at the early check. A new slice (Phase 5 wave 2), branched from main 4a0309a3 (TC2 merged; migrations to 0284).
+
+lane: 166
+role: build
+branch: feat/fn4-stock-valuation
+run_file: docs/runs/phase5/fn4-stock-valuation.md
+wait_for: report: fn4-stock-valuation early check
+done_when: report: fn4-stock-valuation done
+note: continue to done. The lead read the early check: the eight assumptions stand (finance.recon.write with finance.cost.read and inventory.stock.read; YYYY-MM in, month_end stored; the definer for the version rule; the connector source left for TC4). Two points: (1) the action and screen read values only through the two queries, and the page's screenAccess() asks finance.cost.read as well as the screen's own grant, so no DTO with a value reaches a person without it; add a journey case where a person without finance.cost.read is refused the page. (2) J5 (#315, migrations 0285 to 0287) is likely to merge before you finish: your migrations will move at integration, so do not renumber now. Commit the done report with the subject "report: fn4-stock-valuation done".
