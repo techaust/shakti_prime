@@ -42,7 +42,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **08:50:** FN3 built and reviewed (H1 high: a ₹0 milestone stops the daily run; H2: carry U2's platform-only keys at the prep). Fix round 151 (seat 3), re-check 152 (seat 1).
 - **09:40:** FN3's re-check: H1 fixed; new N1 (high, one word: `for update` in the facts definer, a deadlock otherwise) and N2 (low); second round 153 on seat 3, the lead reads the diff. Then FN3's prep (after TC2 merges, to save a re-take).
 - **10:00:** F2's re-take after HR1 and U2 runs in the lead VM (worktree `/home/user/shakti-wt/f2-sync`, Postgres 54336), ends `report: f2-sync prepped after u2`; its PR merges itself on green (no checks file).
-- The next lane id is **154**.
+- **10:15:** FN3's fixes 2 accepted. The seats take U2's main into the queue in parallel so each final re-take is small: FN3's prep (154, seat 3), J5 (155, seat 2), J6 (156, seat 1), H3 (157, seat 4), J3 (158, seat 2 after 155). R3 stays in the lead VM after F2.
+- The next lane id is **159**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)

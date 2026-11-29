@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 29-11-2026 02:11 UTC
+updated: 29-11-2026 10:12 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -307,3 +307,18 @@ wait_for: report: h3-stock-counts fixes 3
 done_when: report: h3-stock-counts prepped after fixes 3
 note: the prep again after the fix round. Take main in again if it moved (U2 #311 may have merged: migrations after its 0280), renumber, rerun every integrate.sh part, then the journeys on all three projects (the catalogue pictures from main, then remade with H3's count items). Commit with the subject "report: h3-stock-counts prepped after fixes 3".
 
+lane: 155
+role: prep
+branch: feat/j5-scheduling
+run_file: docs/runs/phase4/j5-scheduling.md
+wait_for: none
+done_when: report: j5-scheduling prepped after u2
+note: a re-take: the branch was prepped after fixes 2 on HR1's main (0272 to 0274). Take main in as the prep prompt says: main is at ea57a87f (U2 #311, migrations 0272 to 0280, after HR1 0269 to 0271); F2 may merge before you finish, so take main as it is when you start. The slice's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() now has U2's procurement.reorder.draft and procurement.po.print (24 keys, U2's 0273); the notification checks have U2's types; app.file_purpose_grant() and files_purpose_check have FN1's proforma_pdf and U2's purchase order PDF purpose. After the union check for lost closing braces and doubled lines (every prep today found some), and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. HR1 is on main: its hr.leave.approved hook into unavailability stays a named follow-up. Commit with the subject "report: j5-scheduling prepped after u2".
+
+lane: 158
+role: prep
+branch: feat/j3-documents
+run_file: docs/runs/phase4/j3-documents.md
+wait_for: none
+done_when: report: j3-documents prepped after u2
+note: after lane 155 (one prep at a time). A re-take: the branch was prepped on HR1's main (0272 to 0274). Take main in as the prep prompt says: main is at ea57a87f (U2 #311, migrations 0272 to 0280, after HR1 0269 to 0271); F2 may merge before you finish, so take main as it is when you start. The slice's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() now has U2's procurement.reorder.draft and procurement.po.print (24 keys, U2's 0273); the notification checks have U2's types; app.file_purpose_grant() and files_purpose_check have FN1's proforma_pdf and U2's purchase order PDF purpose. After the union check for lost closing braces and doubled lines (every prep today found some), and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 redefines app.file_purpose_grant() and files_purpose_check: main's latest is U2's, with FN1's proforma_pdf and U2's purchase order PDF; carry them plus customer_document. Commit with the subject "report: j3-documents prepped after u2".

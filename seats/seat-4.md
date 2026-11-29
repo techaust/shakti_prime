@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 29-11-2026 02:11 UTC
+updated: 29-11-2026 10:12 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -178,3 +178,11 @@ run_file: docs/runs/phase4/f2-sync.md
 wait_for: review: f2-sync fixes checked
 done_when: report: f2-sync prepped
 note: a full prep: take main in as the prep prompt says (main has H2 #308, 0260 to 0262, and FN1 #309, 0263 to 0268; HR1 may merge next, in which case take it too), F2's migrations after main's last. Besides the prep prompt, the re-check's finding 9 is allowed (the lead, 17:50): refuse a pushed change to an existing site (siteId set) that names no field with validation_failed and a new reason (its sentence in apps/field/messages/en.json, and its catalogue line if the web shows it), and make edited required for a merge command in NewCommand; one web-suite test and one jest test. H2's reservation_stock_short is now on main: STOCK_SHORT_REASONS should read it from main's name if one is exported. The slice has no web screen, so the journeys are the whole set run for the shared pictures (check none changed, or say why); CI's android job builds the app. Commit with the subject "report: f2-sync prepped".
+
+lane: 157
+role: prep
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: none
+done_when: report: h3-stock-counts prepped after u2
+note: a re-take: the branch was prepped after fixes 3 on HR1's main (0272 to 0274, C1 and the reservations blind policy in). Take main in as the prep prompt says: main is at ea57a87f (U2 #311, migrations 0272 to 0280, after HR1 0269 to 0271); F2 may merge before you finish, so take main as it is when you start. The slice's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() now has U2's procurement.reorder.draft and procurement.po.print (24 keys, U2's 0273); the notification checks have U2's types; app.file_purpose_grant() and files_purpose_check have FN1's proforma_pdf and U2's purchase order PDF purpose. After the union check for lost closing braces and doubled lines (every prep today found some), and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. H3 also redefines app.next_document_no() and document_sequences_doc_type_check: U2 added goods_receipt; carry it. And app.stock_move(): check U2's receipt opening against H3's rows in X4's registry. Commit with the subject "report: h3-stock-counts prepped after u2".
