@@ -45,7 +45,7 @@ Review checklist: never two reminders a day or on a rerun; no reminder for a loa
   Journeys cannot sign in on a seat. Write your journeys and run them up to the sign-in, then say in the report which were not run. The lead runs them and makes the Linux baselines at integration.
 - **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: fn3-collections <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
 - **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: fn3-collections blocked` with the question and stop.
-- **Migrations:** number yours after `main`'s last (0259 on 28-11-2026). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Migrations:** number yours after `main`'s last (0271 on 29-11-2026). The lead renumbers them at the merge. Never cite a migration number in code.
 - **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
 - **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
 
