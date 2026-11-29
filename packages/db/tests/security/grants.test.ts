@@ -202,6 +202,14 @@ describe('app_user role (docs/05-database.md §3)', () => {
     document_requirements: { i: true, u: false },
     documents: { i: true, u: false },
     identity_documents: { i: true, u: false },
+    // HR1: every update is column by column, so a row keeps its company and person; a holiday
+    // comes off the list by its removal; a balance's movements are append-only.
+    employees: { i: true, u: false },
+    shifts: { i: true, u: false },
+    holidays: { i: true, u: false, d: true },
+    leave_types: { i: true, u: false },
+    leave_requests: { i: true, u: false },
+    leave_balances: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -546,6 +554,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J3: a file any document named as sensitive stays sensitive (files_customer_document_read,
       // documents.document.file).
       'app.file_is_sensitive(uuid)',
+      // HR1: whether an employee's manager is the caller, for the employees policy.
+      'app.hr_manages(uuid)',
+      // HR1: a person's own manager's name, for their own page.
+      'app.hr_own_manager_name(uuid)',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',

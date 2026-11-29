@@ -158,6 +158,10 @@ import {
   AvailabilityStatusSchema,
   ReservationStateSchema,
   WarehouseKindSchema,
+  // HR1 people and leave
+  IsoWeekdaySchema,
+  LeaveMovementKindSchema,
+  LeaveRequestStateSchema,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
@@ -304,6 +308,10 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // HR1 people and leave
+  ISO_WEEKDAYS,
+  LEAVE_MOVEMENT_KINDS as LEAVE_MOVEMENT_KINDS_WEB,
+  LEAVE_REQUEST_STATES as LEAVE_REQUEST_STATES_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
@@ -461,6 +469,13 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
+    // HR1 people and leave
+    expect(LEAVE_REQUEST_STATES_WEB).toEqual(LeaveRequestStateSchema.options);
+    expect(LEAVE_MOVEMENT_KINDS_WEB).toEqual(LeaveMovementKindSchema.options);
+    for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
+    expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
+      false,
+    );
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);

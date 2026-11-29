@@ -126,6 +126,9 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   IDENTITY_DOCUMENT_KINDS,
   SENSITIVE_DOCUMENT_KINDS,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
   // J2 customer loans
@@ -358,6 +361,12 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // HR1: a request's state, decided outside `requested`; a balance's movements, `use` and only
+  // `use` from an approval, every other one with its reason.
+  leave_requests_state_check: LEAVE_REQUEST_STATES,
+  leave_requests_decided_check: ['requested'],
+  leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
+  leave_balances_source_check: ['use', 'use'],
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
