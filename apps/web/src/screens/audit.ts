@@ -488,6 +488,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -1158,6 +1160,8 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

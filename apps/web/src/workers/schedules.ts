@@ -26,6 +26,9 @@ export const JOB_SCHEDULES = {
   // U2: half past midnight UTC, six in the morning in India, before the stores open: the night's
   // receipts and issues are in when the reorder check drafts the day's purchase orders.
   'procurement-reorder': '30 0 * * *',
+  // J9: half past noon UTC, six in the evening in India, the day before each visit: the day's
+  // confirmations are in, and the customer has the evening to make ready.
+  'project-reminders': '30 12 * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

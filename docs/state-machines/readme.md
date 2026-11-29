@@ -28,7 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
-| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |

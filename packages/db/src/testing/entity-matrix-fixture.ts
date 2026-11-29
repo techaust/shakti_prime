@@ -165,6 +165,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // J9 visit booking.
+  visit_offers: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -247,6 +249,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from customer_loans where id::text like ${like}`;
       await tx`alter table customer_loans enable trigger customer_loans_guard`;
       await tx`delete from lenders where id::text like ${like}`;
+      // J9: an offer names a chat, a project's step and the visit its pick made.
+      await tx`delete from visit_offers where id::text like ${like}`;
       // J5: a visit names a project's step and a crew.
       await tx`delete from schedule_slots where id::text like ${like}`;
       await tx`delete from crew_members where id::text like ${like}`;
@@ -571,6 +575,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // J9 visit booking.
+    visit_offers: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -1373,6 +1379,17 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+      }
+
+      // J9: each company's offer of a time for a visit to the owner's project's step, on its
+      // customer's chat, far ahead.
+      for (const e of ALL_ENTITY_IDS) {
+        const offer = per(e, 0xa8);
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id, position,
+                   engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${offer}, ${e}, ${per(e, 0x60)}, ${per(e, 0x90)}, ${per(e, 0x92)}, ${offer}, 1, ${ownerId},
+                  '2098-06-04T04:00:00Z', '2098-06-04T06:00:00Z', '2098-06-05T00:00:00Z', ${ownerId})`;
+        rows.visit_offers.push({ key: offer, entities: [e], leadIn: [e] });
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.

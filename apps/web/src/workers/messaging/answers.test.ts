@@ -123,6 +123,7 @@ describe('a milestone’s values (WA-01)', () => {
     state: 'sent',
     threadId: null,
     alreadySent: false,
+    visit: null,
   };
 
   it('gives a quote its number, total and the date it is valid until, an order its number and total', () => {

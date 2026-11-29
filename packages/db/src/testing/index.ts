@@ -484,6 +484,10 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
+  // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
+  // §8.2)
+  'visit_offers',
 ] as const;
 
 /**

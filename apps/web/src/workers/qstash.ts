@@ -31,6 +31,9 @@ export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
 /** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
 export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
 
+/** J9: where the daily schedule calls the visit reminders (docs/03-roadmap-appendix/phase4.md §8.2). */
+export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
+
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
 

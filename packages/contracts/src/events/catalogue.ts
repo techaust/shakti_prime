@@ -657,13 +657,15 @@ const eventCatalogue = {
    */
   'messaging.message.requested': {
     meaning:
-      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
+      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
     emittedBy: [
       'messaging.message.send',
       'messaging.message.queue',
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J9: a visit's reminder the day before.
+      'projects.visit.remind',
     ],
     subscribed: true,
     payload: MessageRequested,
@@ -1097,7 +1099,7 @@ const eventCatalogue = {
   'projects.visit.booked': {
     meaning:
       "A person confirmed a visit to a project's step, or moved a confirmed one; the customer is told who comes and when, once per visit and time.",
-    emittedBy: ['projects.slot.confirm', 'projects.slot.move'],
+    emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
   },

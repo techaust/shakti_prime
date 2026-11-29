@@ -82,7 +82,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.visit_project_open(uuid, uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.visit_project_open(uuid, uuid) to app_user, app_reader;
+grant execute on function app.visit_project_open(uuid, uuid) to app_user;
 --> statement-breakpoint
 
 -- 4. visit_offers: read by whoever reads the chat (the people answering it, and the Concierge in a

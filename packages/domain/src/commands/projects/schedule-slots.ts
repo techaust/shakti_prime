@@ -9,7 +9,6 @@ import {
   ScheduleSlotDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
@@ -25,7 +24,6 @@ import {
   slotDto,
   slotState,
   writeSlot,
-  type SlotRow,
 } from './schedule-shared';
 
 /**
@@ -35,17 +33,6 @@ import {
  * person saves over them only with a reason, audited with them. A scheduler or the Orchestrator
  * proposes; every later step is a person's (`peopleOnly`, and the database's guard).
  */
-
-/** J9: a visit a person confirmed, or moved once confirmed (`projects.visit.booked`). */
-function emitVisitBooked(ctx: CommandContext, slot: SlotRow): void {
-  ctx.emit({
-    type: 'projects.visit.booked',
-    entityId: slot.entityId,
-    aggregateType: 'schedule_slot',
-    aggregateId: slot.id,
-    payload: { projectId: slot.projectId, startsAt: slot.startsAt.toISOString() },
-  });
-}
 
 /**
  * `projects.slot.propose`: a visit to an open step of a project in progress, by an engineer of
@@ -144,7 +131,13 @@ export const confirmSlot = defineCommand({
       overrideReason: overrideReason ?? row.overrideReason,
     });
     // J9: the customer is told who comes and when (`visit_booked`, once per visit and time).
-    emitVisitBooked(ctx, written);
+    ctx.emit({
+      type: 'projects.visit.booked',
+      entityId: written.entityId,
+      aggregateType: 'schedule_slot',
+      aggregateId: written.id,
+      payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+    });
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,
@@ -203,7 +196,13 @@ export const moveSlot = defineCommand({
     });
     // J9: a confirmed visit moved to another time is told to the customer again.
     if (written.state === 'confirmed' && written.startsAt.getTime() !== row.startsAt.getTime()) {
-      emitVisitBooked(ctx, written);
+      ctx.emit({
+        type: 'projects.visit.booked',
+        entityId: written.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: written.id,
+        payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+      });
     }
     ctx.audit({
       aggregateType: 'schedule_slot',

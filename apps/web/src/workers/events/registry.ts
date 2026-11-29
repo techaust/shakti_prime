@@ -300,6 +300,15 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'inventory.reservation.expiring': { ordering: 'every', handle: notify },
   // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
+  // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
+  'projects.visit.booked': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleVisitBooked } = await import('../messaging/milestones');
+      await handleVisitBooked(event, ctx);
+    },
+  },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).

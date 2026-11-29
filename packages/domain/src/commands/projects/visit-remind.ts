@@ -4,7 +4,7 @@ import { defineCommand } from '../../command/define-command';
 import { visitMilestoneValues } from '../../projects/visits';
 import { readMilestoneSubject } from '../../queries/messaging/milestones';
 import { requireEntity } from '../crm/opportunity-shared';
-import { queueMilestone } from '../messaging/milestones';
+import { queueMilestone } from '../../messaging/queue-milestone';
 
 /** The most visits one batch reminds, in one transaction. */
 const BATCH = 100;
