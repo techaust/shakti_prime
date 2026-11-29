@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payment reminders to customers, ageing and exports |
 | Usage | briefed 29-11-2026 06:00 UTC by the lead (Opus 5.5 at high); built from 29-11-2026 by the builder (Opus 5.5 at high, on the seat's own account) |
-| State | fixes reported |
-| Next step | the reviewer re-checks H1's fix diff; then the integration prep (H2, L4) |
+| State | fixes 2 reported |
+| Next step | the reviewer re-checks N1 and N2; then the integration prep (H2, L4) |
 
 ## Brief
 Build [phase5 §7.2](../../03-roadmap-appendix/phase5.md#72-fn3-collections) as written, with question 4 (a) (a payment exists only from a Tally receipt; the UPI link and QR only invite payment). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -230,6 +230,34 @@ This is the one fix round, for H1, M1 and L1 to L3 as the lead's triage marks th
 **Decisions**
 - A failing milestone is caught whatever the error, a lock wait included, so one row never stops the day. It is counted and logged and goes again the next day.
 - L2 is fixed by the lock rather than by the queue definer checking the link's `am=`.
+
+### 29-11-2026, seat (cloud VM worktree `fn3-collections`, Postgres 54331): fixes 2 (lane 153)
+This second round fixes N1 and N2 as the lead's triage of the re-check marks them. `main` was not taken in. The slot database had been recreated empty, so I edited the unmerged `0273_fn3_collections_rls.sql` in place, then migrated and seeded it afresh; no hash was patched.
+
+**N1 (high): two sends of one milestone deadlocked**
+- `app.payment_reminder_facts()` now locks the milestone `for update of m` instead of `for share of m`. That is the lock `app.payment_reminder_queue()` takes next, so a second send of the same milestone waits at the facts read and then answers `already`. Before, two share locks waited on each other's upgrade and Postgres aborted one send with a deadlock.
+- The function stays `volatile`. The comment and DATABASE say why: the queue's own lock is taken first, so the link's amount is the recorded one and a second send waits.
+- The L2 db test still holds: a concurrent update times out on the lock.
+- "Queues one reminder when two runs reach the same milestone at once" passed 6 times out of 6 run alone (`-t`). The whole collections file passed once: 23 of 23.
+
+**N2 (low): the run's time is checked before each milestone**
+- Inside a page, `runPaymentReminders()` checks the budget before every milestone after the first. When the time is spent, it returns the last milestone done as `nextAfterId`. `runCompanyBatches` then hands over from it the same day, with `{ runDate, entityId, afterId }` and the id `payment-reminders-<day>-<company>-<milestone>`.
+- The first milestone of a page always runs, so every call makes progress.
+- New web test, "hands over from the last milestone done when its time runs out inside a page": on a stood-in clock where each send takes the whole budget, one milestone is sent, then the hand-over is published with that milestone as `afterId`.
+
+**Checks**
+- `pnpm test:security` (whole, on the fresh database): db 2118 passed, domain 1718 passed, web 518 passed.
+- The slice's own files run alone first: db `payment-reminders` 8, domain `collections` 23, web `payment-reminders` 12.
+- `pnpm typecheck`: exit 0.
+- `pnpm lint` (whole repository): exit 0.
+- Web unit tests: 1300 passed (1 skipped).
+- `pnpm build`: exit 0.
+- `pnpm --filter web js-budget`: "Every page is within its budget (77 pages)".
+- `pnpm --filter web e2e:seed`, run after the suites: exit 0, with one reminder on the first run and none on the second for each project.
+- `pnpm format:check`: clean.
+- Journeys: not run, since a seat cannot sign in.
+
+**Checks files changed in this round:** none.
 
 ## Review
 
