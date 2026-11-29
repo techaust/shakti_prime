@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): supplier rates, stock in, the moving average, row security |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; built on the seat by Opus 5.5 at high effort (start, early check and done); fix rounds 1 and 2 by Opus 5.5 at high in the lead's VM |
-| State | fix round 2 done: `main` (Q1) taken in, migrations 0243 to 0251; R1, R2, R3, R4, R5, R7 and R8 fixed (R6 gone with R2) |
-| Next step | the reviewer re-checks the second fix diff (R1 and R2 were high); the lead makes the Linux baselines on a fresh database and integrates |
+| State | merged (#311) |
+| Next step | none |
 
 ## Brief
 Build [phase3 §7.2](../../03-roadmap-appendix/phase3.md#72-u2-purchase-orders-and-goods-receipt) as written, with questions 2 (a), 5 (a) and 8 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
