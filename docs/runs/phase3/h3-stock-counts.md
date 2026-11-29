@@ -5,9 +5,9 @@
 | Branch | `feat/h3-stock-counts` on GitHub, from `main` `5913766` |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, values behind `finance.cost.read`, row security |
-| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC |
-| State | fixes 3 |
-| Next step | the integration prep again: `main` after HR1, the journeys on all three projects and their Linux baselines |
+| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC |
+| State | prepped after fixes 3 |
+| Next step | the lead's integration: the pull request, with `main` at `680b67c1` or taken in again if it has moved |
 
 ## Brief
 Build [phase3 §7.3](../../03-roadmap-appendix/phase3.md#73-h3-stock-counts) as written. The exit gate's physical audit runs on this tool (§11). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -811,3 +811,37 @@ Do not take `main` in; the prep after this round does, and runs the journeys on 
 | unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 168, domain 3,071, web 1,306 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31 (jest, 7 suites) |
 | security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,128 (72 files), domain 1,711 (123 files), web 506 (43 files), all passed; `db:verify` rc=0 |
 | audit build jsbudget gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; the build was forced and passed; 80 pages within budget (`/catalogue` 247.3 of 248, `/admin/integrations` 243.1 of 244, `/inventory/counts` and the review 245.8 of 256, the counting screen 210.0 of 218, the sheet 191.9 of 201); gitleaks: 52 commits, no leaks |
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time):
+- Each run had a fresh slot database (`fresh-db.sh shakti-pg-h3-stock-counts 54331`); `e2e:seed` migrated and seeded it.
+- The build was the one the last part forced, with `.env` in place.
+- Each project was run with `--update-snapshots=changed`, then verified on another fresh database with no updating. Nothing failed or was flaky in any run.
+
+| Project | Update run | Pictures changed / new | Verify run |
+|---|---|---|---|
+| desktop-light | 259 passed | 3 changed, 0 new, all committed (`fa6d2ae4`) | 259 passed, nothing changed |
+| desktop-dark | 245 passed, 14 skipped | 3 changed, 0 new (`ffd66c39`), then `count-review` remade (`2837babd`, below) | 245 passed, 14 skipped, nothing changed |
+| phone | 245 passed, 14 skipped | 8 changed, 0 new, all committed (`c02e215c`) | 245 passed, 14 skipped, nothing changed |
+
+I opened every changed picture and measured it against its old copy. Every change comes from the slice's own fixes or its own entries:
+- **The hubs renamed "Back store, …" (triage item 3), all three projects:**
+  - `stock-hubs`: the three count hubs' names on their cards and buttons. The size is unchanged.
+  - `count-to-count`: the heading reads "Count Back store, light", "… dark" and "… phone". Only the heading differs.
+- **The toast gone from `count-serials` (triage item 2), desktop-light and desktop-dark:** the "Count saved" toast is gone from the bottom right. Only that corner differs. Phone's picture never showed it.
+- **`count-review` in serial order (triage item 1), desktop-dark:**
+  - The committed picture listed `JCTDD-S2`, `S1`, `S3`.
+  - The fixed review lists `S1`, `S2`, `S3`. Swapping the digits in two rows changes only 154 pixels, under the config's `maxDiffPixels: 300`, so the changed-only run passed against the old picture and kept it.
+  - I remade it on its own fresh database with `--update-snapshots=all e2e/stock-counts.spec.ts` (22 passed). I kept only `count-review`; the run also rewrote `count-serials`, which differed by 13 corner pixels of noise, and I restored that one.
+  - desktop-light's and phone's committed pictures already list S1, S2, S3, so they needed no change.
+- **Phone, not remade by the blocked prep (it did not reach phone):**
+  - `catalogue-items` and `catalogue-read-only`: the slice's six count items (`JCT-CBL-*`, `JCT-PMP-*`) above the journey items, 1,536 px taller. Every "Last changed" is masked.
+  - `home-accounts`, `home-general-manager` and `home-executive`: the Stock counts card after "Hubs and bins", 110 px taller.
+  - `roles`: H3's permission in the counts, on HR1's numbers: Executive 78 → 79, Store Manager 20 → 21 and Inventory Manager 19 → 20.
+- No picture shows today's date, a passing notice or any other value that changes from run to run.
+
+**What the merge broke:** nothing. `main` had not moved, nothing failed, and I fixed nothing.
+
+**Notes for the lead:**
+1. **Within-tolerance pictures.** A changed-only run keeps any picture whose change is under 300 pixels. A one-digit difference therefore passes, as dark's `count-review` showed. Every picture these fixes touched is now right in all three projects.
+2. **Budgets.** `/catalogue` is at 247.3 of 248 kB and `/admin/integrations` at 243.1 of 244. One more menu entry from the next slice is likely to put them over.
+3. **The H2 prep's open points 1 to 6 are closed** by fixes 3. Open point 3, the slice's seed rows on other screens, is accepted as the triage said.
