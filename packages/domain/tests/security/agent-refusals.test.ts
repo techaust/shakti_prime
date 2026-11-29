@@ -87,6 +87,16 @@ const U1_QUOTE_INPUTS: Record<string, unknown> = {
   'procurement.quote.withdraw': { quoteId: newId() },
 };
 
+/** TC2: Admin › Integrations › Tally, an Executive's alone (admin.integrations.write). */
+const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
+  'tally.connector.register': { name: 'Refused connector', key: 'k'.repeat(43) },
+  'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
+  'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
+  'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
+  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.revoke': { connectorId: newId() },
+};
+
 /**
  * U2's approval of a purchase order and its Download PDF: restricted (procurement.rate.read) and
  * for people only.
@@ -110,6 +120,7 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
 };
 
 const INPUTS: Record<string, unknown> = {
+  ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
@@ -374,6 +385,9 @@ const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCo
   .filter((command) => command.peopleOnly === true)
   .sort((a, b) => a.name.localeCompare(b.name));
 
+/** J5: a crew's lead, who must be among its members. */
+const J5_PERSON = newId();
+
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
@@ -604,6 +618,9 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     body: 'Thank you for writing to us.',
     draftedByAgentActionId: newId(),
   },
+  // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
+  ...TC2_CONNECTOR_INPUTS,
+  'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -719,6 +736,32 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
+  // done, the crews and people's time away are people's.
+  'projects.slot.confirm': { entityId: 1, slotId: newId() },
+  'projects.slot.move': {
+    entityId: 1,
+    slotId: newId(),
+    engineerId: newId(),
+    startsAt: '2097-03-10T04:30:00.000Z',
+    endsAt: '2097-03-10T05:30:00.000Z',
+  },
+  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  'projects.crew.save': {
+    entityId: 1,
+    name: 'North crew',
+    leadId: J5_PERSON,
+    memberIds: [J5_PERSON],
+  },
+  'projects.unavailability.record': {
+    entityId: 1,
+    personId: newId(),
+    startsAt: '2097-03-10T00:00:00.000Z',
+    endsAt: '2097-03-11T00:00:00.000Z',
+    kind: 'leave',
+  },
+  'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
 };
 
 describe('commands for people only', () => {
@@ -1103,6 +1146,37 @@ describe('agent principals cannot upload a file of any purpose', () => {
 
 describe("agent principals cannot run the platform's own work: the file checks, the nightly rescoring and the quote expiry", () => {
   const CHECKS: Record<string, unknown> = {
+    // TC2: a Tally connector's own calls, its principal's alone (tally.connector.sync).
+    'tally.batch.ingest': {
+      entityId: 1,
+      batch: {
+        company: 'Refused company',
+        entityCode: 'SS',
+        fromAlterId: 0,
+        maxAlterId: 0,
+        vouchers: [],
+        ledgers: [],
+      },
+    },
+    'tally.snapshot.record': {
+      entityId: 1,
+      snapshot: {
+        company: 'Refused company',
+        entityCode: 'SS',
+        asOf: '2026-11-27T00:00:00.000Z',
+        fromDate: '2026-04-01',
+        voucherGuids: [],
+      },
+    },
+    'tally.heartbeat.record': {
+      heartbeat: {
+        connectorVersion: '1.0.0',
+        tallyVersion: 'TallyPrime',
+        companies: [{ name: 'Refused company', lastAlterId: 0, reachable: true }],
+        queueDepth: 0,
+      },
+    },
+    'tally.connector.record_alert': { connectorId: newId(), alert: 'silent' },
     'crm.lead.score_refresh': { entityId: 1, afterId: null },
     'crm.duplicate.scan': { entityId: 1, afterId: null },
     'sales.quote.expire': { entityId: 1, afterId: null },

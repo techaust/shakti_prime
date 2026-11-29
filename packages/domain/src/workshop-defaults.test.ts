@@ -49,7 +49,16 @@ describe('workshop defaults', () => {
         holidays: [],
       },
       // J1 projects
-      projects: { standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'] },
+      projects: {
+        standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'],
+        // J5 scheduling board
+        schedule: {
+          roadFactor: 1.4,
+          averageSpeedKmh: 30,
+          bufferMin: 15,
+          workingDay: { startMin: 570, endMin: 1080 },
+        },
+      },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
       // FN1 payment milestones

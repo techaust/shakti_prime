@@ -42,6 +42,7 @@ export const CLIENT_SCOPES = {
     'quotes',
     'roles',
     'sizing',
+    'tallyConnectors',
     'targets',
     'users',
   ],
@@ -108,7 +109,8 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  '/projects': ['common', 'projects'],
+  // J5: the scheduling board's words beside the project screens'.
+  '/projects': ['common', 'projects', 'schedule'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',
@@ -126,6 +128,8 @@ export const CLIENT_SCOPES = {
     'whatsappTemplates',
   ],
   '/targets': ['targets'],
+  // TC2 Tally checks.
+  '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

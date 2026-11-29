@@ -104,6 +104,8 @@ import {
   // H1 stock ledger
   BIN_KINDS,
   STOCK_REASONS,
+  TALLY_CONNECTOR_ALERTS,
+  TALLY_SNAPSHOT_STATES,
   WAREHOUSE_KINDS,
   // R3 warranty claims
   WARRANTY_CLAIM_STATES,
@@ -627,11 +629,13 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects: a value its catalogue does not name reads in plain words.
+      // J1 projects and J5 scheduling: a value its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
-      case 'subsidyScheme': {
+      case 'subsidyScheme':
+      case 'slotState':
+      case 'awayKind': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -648,6 +652,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'warrantySettlement':
         return oneOf(WARRANTY_SETTLEMENTS, value)
           ? t(`values.warrantySettlement.${value}`)
+          : wordsOf(value);
+      case 'tallyAlert':
+        return oneOf(TALLY_CONNECTOR_ALERTS, value)
+          ? t(`values.tallyAlert.${value}`)
+          : wordsOf(value);
+      case 'tallySnapshotState':
+        return oneOf(TALLY_SNAPSHOT_STATES, value)
+          ? t(`values.tallySnapshotState.${value}`)
           : wordsOf(value);
       case 'purchaseOrderState':
         return oneOf(PURCHASE_ORDER_STATES, value)

@@ -23,11 +23,12 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
 | Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
-| Tally voucher | no | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
+| Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
@@ -71,6 +72,11 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `projects.schedule.roadFactor` | 1.4 |
+| `projects.schedule.averageSpeedKmh` | 30 |
+| `projects.schedule.bufferMin` | 15 |
+| `projects.schedule.workingDay.startMin` | 570 |
+| `projects.schedule.workingDay.endMin` | 1080 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |
