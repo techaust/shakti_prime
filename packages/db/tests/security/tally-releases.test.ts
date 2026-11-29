@@ -161,7 +161,7 @@ describe('publishing a release', () => {
 
   it('refuses everyone else: other roles, agents, the workers and a connector', async () => {
     const others: Principal[] = [
-      principalFor('gm', [1]),
+      principalFor('general_manager', [1]),
       principalFor('accounts', [1]),
       principalFor('agent:chief', [1]),
       principalFor('system:workers', [1]),

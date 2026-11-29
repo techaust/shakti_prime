@@ -255,10 +255,13 @@ export class Updater {
     return ended === 'timed_out' ? 'no_heartbeat' : 'failed_to_start';
   }
 
-  /** A trial that failed: the file goes, and this version carries on. */
-  discard(prepared: PreparedRelease, problem: TallyUpdateProblem): void {
+  /**
+   * A trial that failed, or one cut short by the service stopping (no problem): the file goes,
+   * and this version carries on.
+   */
+  discard(prepared: PreparedRelease, problem: TallyUpdateProblem | undefined): void {
     rmSync(prepared.file, { force: true });
-    this.fail(prepared.version, problem);
+    if (problem !== undefined) this.fail(prepared.version, problem);
   }
 
   /**

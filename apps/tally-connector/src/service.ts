@@ -134,6 +134,11 @@ export async function runService(options: ServiceOptions): Promise<number> {
     return scheduler;
   };
   let scheduler = startSync();
+  // Set once the service is asked to stop, read after a trial, which may outlast the request.
+  const stop = { requested: false };
+  void options.stopped.then(() => {
+    stop.requested = true;
+  });
 
   for (;;) {
     const woke = await wait(timers, settings.updateLookEveryMs, options.stopped);
@@ -152,6 +157,12 @@ export async function runService(options: ServiceOptions): Promise<number> {
     outbox.close();
     const result = await updater.trial(prepared);
     outbox = new Outbox(options.outboxPath);
+    if (stop.requested) {
+      // Stopped while the trial ran: nothing is swapped; the next day's check starts afresh.
+      updater.discard(prepared, undefined);
+      outbox.close();
+      return 0;
+    }
     if (result === 'passed') {
       try {
         updater.swap(prepared);
