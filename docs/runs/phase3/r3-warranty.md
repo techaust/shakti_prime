@@ -517,3 +517,15 @@ Took `main` `680b67c1` (H2 #308, FN1 #309, HR1 #310) into the branch from `40482
   - `stock-hubs` gains the quarantine bin `JQ-01`. `labels-hub-dialog` reads "5 labels".
   - R3's own `warranty-list`, `warranty-claim-closed-gm`, `warranty-raise-dialog`, `warranty-identify-dialog` and `warranty-rma-dialog` show only fixed seed values (20-10-2026, 31-12-2099, 31-01-2025, `JRN/WC/DL/CLOSED`, `RMA-CLOSED`). `warranty-replace-dialog` shows the run's serial number, as in item 2 above.
 - **Not done:** desktop-dark and phone, the verification runs and the baselines' commit. Once the slice's two fixes are in, the journeys and baselines run again for each project on a fresh database. No migration or other check needs to run again, unless `main` moves.
+
+### 29-11-2026, the lead (cloud VM, worktree `r3-warranty`, Postgres 54335): the journeys after the blocked prep
+- `17113bb1` and `b41282a0`: the warranty journey looked for three names with a curly apostrophe where the screens write a straight one ("Supplier's return reference", "Record the supplier's credit"), and pictured the replacement dialog after the run's serial was typed; it is pictured before it now.
+- The whole journey set in the Linux image, one project at a time on fresh databases (`fresh-db.sh`), the build from the prep's part 4, update then verify:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 261 passed | 261 passed, nothing changed |
+  | desktop-dark | 247 passed, 14 skipped | 247 passed, 14 skipped, nothing changed |
+  | phone | 247 passed, 14 skipped | 247 passed, 14 skipped, nothing changed |
+
+- Pictures, as the prep's update run described them: R3's own warranty pictures (new, fixed seed values only); the Warranty claims menu entry on the staff pages' masked menu; its tile on the Executive's, General Manager's and Accounts' homes; R3's seeded pumps on the catalogue and price pictures; the quarantine bin `JQ-01` on Hubs and bins and "5 labels" in the bin labels dialog.
