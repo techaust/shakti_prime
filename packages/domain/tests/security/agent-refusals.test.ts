@@ -87,6 +87,15 @@ const U1_QUOTE_INPUTS: Record<string, unknown> = {
   'procurement.quote.withdraw': { quoteId: newId() },
 };
 
+/**
+ * U2's approval of a purchase order and its Download PDF: restricted (procurement.rate.read) and
+ * for people only.
+ */
+const U2_APPROVE_INPUTS: Record<string, unknown> = {
+  'procurement.po.approve': { purchaseOrderId: newId() },
+  'procurement.po.pdf.request': { purchaseOrderId: newId() },
+};
+
 /** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
@@ -101,6 +110,7 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
 };
 
 const INPUTS: Record<string, unknown> = {
+  ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
@@ -601,6 +611,31 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.vendor.archive': { vendorId: newId() },
   'procurement.vendor.contact.set': { vendorId: newId(), contacts: [] },
   'procurement.item_vendor.set': { vendorId: newId(), itemId: newId() },
+  // U2: purchase orders, goods receipts and reorder rules are changed by people only.
+  ...U2_APPROVE_INPUTS,
+  'procurement.po.create': {
+    entityId: 1,
+    vendorId: newId(),
+    deliverToWarehouseId: newId(),
+    lines: [{ itemId: newId(), qty: '10' }],
+  },
+  'procurement.po.update': { purchaseOrderId: newId(), notes: 'Deliver before noon' },
+  'procurement.po.send': { purchaseOrderId: newId(), via: 'by_hand' },
+  'procurement.po.cancel': { purchaseOrderId: newId(), reason: 'The vendor cannot supply' },
+  'procurement.po.close': { purchaseOrderId: newId(), reason: 'The rest is not needed' },
+  'procurement.grn.post': {
+    purchaseOrderId: newId(),
+    lines: [{ poLineId: newId(), qty: '1', serialNos: ['SN-0001'] }],
+  },
+  'procurement.grn.reverse': { receiptId: newId(), reason: 'Posted against the wrong order' },
+  'procurement.reorder_rule.set': {
+    entityId: 1,
+    itemId: newId(),
+    warehouseId: newId(),
+    reorderLevel: '10',
+    reorderQty: '20',
+  },
+  'procurement.reorder_rule.remove': { ruleId: newId() },
   // HR1: the staff list, HR's settings and leave are people's work only.
   'hr.employee.create': { entityId: 1, name: 'Staff member', joinedOn: '2030-01-01' },
   'hr.employee.update': {

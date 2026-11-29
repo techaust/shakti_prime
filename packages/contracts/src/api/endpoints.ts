@@ -280,7 +280,7 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     query: SyncPullQuery,
     response: SyncPullResponse,
-    errors: ['validation_failed', ...AUTHED],
+    errors: ['validation_failed', ...AUTHED, 'integration_unavailable'],
   },
   'sync.push': {
     method: 'POST',
@@ -289,7 +289,7 @@ export const API_ENDPOINTS = {
     idempotencyKey: true,
     request: SyncPushRequest,
     response: SyncPushResponse,
-    errors: ['validation_failed', ...AUTHED, 'conflict'],
+    errors: ['validation_failed', ...AUTHED, 'conflict', 'integration_unavailable'],
   },
   // The web session today; the field app's bearer tokens are accepted once they exist.
   'files.presign': {

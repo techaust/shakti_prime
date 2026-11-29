@@ -69,7 +69,7 @@ describe('the ERD and data dictionary (docs/data)', () => {
     const planned = docs.erd.slice(docs.erd.indexOf('## Planned tables'));
     expect(planned).toContain('### Inventory and logistics');
     expect(planned).toContain('  surplus_pool {');
-    expect(planned).toContain('  po_lines }o--|| purchase_orders : "po_id"');
+    expect(planned).toContain('  dispatch_lines }o--|| dispatches : "dispatch_id"');
     // A planned table points at a built one too.
     expect(planned).toContain('  dispatch_lines }o--|| sales_order_lines : "so_line_id"');
     expect(planned).toContain('  identity_documents }o--|| accounts : "account_id"');

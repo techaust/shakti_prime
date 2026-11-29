@@ -23,6 +23,8 @@ describe('workshop defaults', () => {
           purchase_order: 'PO',
           // R3 warranty claims
           warranty_claim: 'WC',
+          // U2 goods receipts.
+          goods_receipt: 'GRN',
           project: 'PRJ',
         },
         separator: '/',
@@ -33,6 +35,8 @@ describe('workshop defaults', () => {
       dispatch: { ewayBillThresholdPaise: 5_000_000n },
       // H1 stock ledger
       stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
+      // U2 purchase orders
+      procurement: { poApprovalFromRupees: 200_000, overdueAfterDays: 7 },
       // HR1 people and leave: HR-1's answer of 02-11-2026.
       hr: {
         workdayStart: '09:30',
@@ -242,7 +246,13 @@ describe('workshop defaults', () => {
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
-      field: { offlineDays: 5, minimumAppVersion: '1.0.0' },
+      field: {
+        offlineDays: 5,
+        minimumAppVersion: '1.0.0',
+        syncPageLimit: 500,
+        syncCursorDays: 30,
+        finishedProjectDays: 7,
+      },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
         unqualifiedLeadMonths: 24,

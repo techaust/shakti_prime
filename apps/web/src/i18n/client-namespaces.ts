@@ -60,7 +60,7 @@ export const CLIENT_SCOPES = {
   ],
   '/catalogue': ['catalogue', 'common'],
   // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'procurement'],
+  '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
   '/inventory': ['catalogue', 'common', 'holds', 'inventory', 'warranty'],

@@ -28,6 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
@@ -51,6 +52,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `numbering.docCodes.challan` | DC |
 | `numbering.docCodes.purchase_order` | PO |
 | `numbering.docCodes.warranty_claim` | WC |
+| `numbering.docCodes.goods_receipt` | GRN |
 | `numbering.docCodes.project` | PRJ |
 | `numbering.separator` | / |
 | `numbering.serialDigits` | 4 |
@@ -69,6 +71,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `procurement.poApprovalFromRupees` | 200000 |
+| `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |
 | `labels.sizeByKind.bin` | 50x25 |
 | `labels.sizeByKind.package` | 100x50 |
@@ -121,6 +125,9 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
+| `field.syncPageLimit` | 500 |
+| `field.syncCursorDays` | 30 |
+| `field.finishedProjectDays` | 7 |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |

@@ -201,6 +201,17 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
     warranty_claim_costs: { i: false, u: false },
+    // U2: a reorder rule, an order and its lines change only their own columns (column grants,
+    // the order's guard); a draft's lines and their rates are replaced as a set; a receipt is
+    // written once and changes only to reversed; its lines are written once and their rates only
+    // by app.goods_receipt_post() (purchase-orders.test.ts).
+    reorder_rules: { i: true, u: false, d: true },
+    purchase_orders: { i: true, u: false },
+    po_lines: { i: true, u: false, d: true },
+    po_line_rates: { i: true, u: false, d: true },
+    goods_receipts: { i: true, u: false },
+    goods_receipt_lines: { i: true, u: false },
+    goods_receipt_line_rates: { i: false, u: false },
     // HR1: every update is column by column, so a row keeps its company and person; a holiday
     // comes off the list by its removal; a balance's movements are append-only.
     employees: { i: true, u: false },
@@ -597,6 +608,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // F2: the sites of the projects in the field app's working set, read by the pull.
+      'app.sync_project_sites(uuid[])',
       // The targets' progress: a caller's own figures, a team lead's team's (0125).
       'app.target_actuals(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
       // Whether a person is in a team now and may be set a target (the targets' policies, 0125).

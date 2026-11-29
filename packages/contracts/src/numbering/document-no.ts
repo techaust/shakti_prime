@@ -9,6 +9,8 @@ export const DocTypeSchema = z.enum([
   'purchase_order',
   // R3: a warranty claim (docs/03-roadmap-appendix/phase3.md §7.5).
   'warranty_claim',
+  // U2 goods receipts.
+  'goods_receipt',
   // J1: a project's number (`PRJ`).
   'project',
 ]);
