@@ -1020,6 +1020,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.proforma_lines.push({ key: proformaLine, entities: only });
         rows.payment_milestone_templates.push({ key: paymentTerms, entities: only });
         rows.payment_milestones.push({ key: milestone, entities: only });
+        rows.payment_reminders.push({ key: per(e, 0xc0), entities: only });
         rows.projects.push({ key: project, entities: only });
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });
