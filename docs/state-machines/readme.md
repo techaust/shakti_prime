@@ -124,6 +124,9 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
+| `field.syncPageLimit` | 500 |
+| `field.syncCursorDays` | 30 |
+| `field.finishedProjectDays` | 7 |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |

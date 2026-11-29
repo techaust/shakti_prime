@@ -694,7 +694,10 @@
     "goods_receipt_moved_on": "Some of this receipt’s stock has already moved on, so the receipt cannot be reversed. Correct the stock with an adjustment instead.",
     "reorder_rule_exists": "This item already has a reorder rule at this hub. Change that rule instead.",
     "reorder_rule_whole_units": "Items with serial numbers are reordered in whole units.",
-    "reorder_rule_missing": "This reorder rule could not be found."
+    "reorder_rule_missing": "This reorder rule could not be found.",
+    "cursor_expired": "Your phone's copy of your work is out of date. It will load everything again now.",
+    "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
+    "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again."
   },
   "auth": {
     "signIn": {

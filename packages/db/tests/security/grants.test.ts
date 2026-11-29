@@ -617,6 +617,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // F2: the sites of the projects in the field app's working set, read by the pull.
+      'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a
       // snapshot or a batch is compared with, which its routes read as queries.
       'app.tally_connector_alerts()',
