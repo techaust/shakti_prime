@@ -149,6 +149,16 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// HR1 people and leave
+import {
+  getEmployee,
+  getHrChoices,
+  getLeaveScreen,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+  listShifts,
+} from '../../src/queries/hr/hr';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -452,6 +462,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
   getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
   getStockCountReview: (ctx) => getStockCountReview(ctx, { countId: newId() }),
+  // HR1 people and leave
+  listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
+  getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
+  getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
+  getLeaveScreen: (ctx) => getLeaveScreen(ctx),
+  listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
+  listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
+  listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>
     readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),

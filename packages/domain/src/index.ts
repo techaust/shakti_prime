@@ -996,6 +996,25 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// HR1 people and leave
+export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from './commands/hr/leave';
+export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
+export {
+  getEmployee,
+  getHrChoices,
+  getLeaveScreen,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+  listShifts,
+} from './queries/hr/hr';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,

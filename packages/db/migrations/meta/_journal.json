@@ -1889,21 +1889,42 @@
       "idx": 269,
       "version": "7",
       "when": 1795821395220,
-      "tag": "0269_h3_stock_counts",
+      "tag": "0269_hr1_people",
       "breakpoints": true
     },
     {
       "idx": 270,
       "version": "7",
       "when": 1795821396220,
-      "tag": "0270_h3_stock_counts_rls",
+      "tag": "0270_hr1_people_rls",
       "breakpoints": true
     },
     {
       "idx": 271,
       "version": "7",
+      "when": 1795830857500,
+      "tag": "0271_hr1_people_manager_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1795830858500,
+      "tag": "0272_h3_stock_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795830859500,
+      "tag": "0273_h3_stock_counts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
       "when": 1795903639487,
-      "tag": "0271_h3_count_availability",
+      "tag": "0274_h3_count_availability",
       "breakpoints": true
     }
   ]

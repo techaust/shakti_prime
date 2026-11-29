@@ -34,6 +34,11 @@ export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
 export * from './catalogue/serial-pattern';
+// HR1 people and leave
+export * from './hr/enums';
+export * from './hr/people';
+export * from './hr/leave';
+export * from './hr/screens';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';

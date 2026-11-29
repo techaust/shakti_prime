@@ -202,6 +202,14 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // (stock-counts.test.ts).
     stock_counts: { i: true, u: false },
     stock_count_lines: { i: false, u: false },
+    // HR1: every update is column by column, so a row keeps its company and person; a holiday
+    // comes off the list by its removal; a balance's movements are append-only.
+    employees: { i: true, u: false },
+    shifts: { i: true, u: false },
+    holidays: { i: true, u: false, d: true },
+    leave_types: { i: true, u: false },
+    leave_requests: { i: true, u: false },
+    leave_balances: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -544,6 +552,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // HR1: whether an employee's manager is the caller, for the employees policy.
+      'app.hr_manages(uuid)',
+      // HR1: a person's own manager's name, for their own page.
+      'app.hr_own_manager_name(uuid)',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',

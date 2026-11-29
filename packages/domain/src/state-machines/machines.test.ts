@@ -11,6 +11,7 @@ import { agentActionMachine } from './machines/agent-action';
 import { fileUploadMachine } from './machines/file-upload';
 import { inboxItemMachine } from './machines/inbox-item';
 import { knowledgeFileMachine } from './machines/knowledge-file';
+import { leaveRequestMachine } from './machines/leave-request';
 import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
@@ -68,6 +69,12 @@ const FIXTURES: Fixture[] = [
     params: { reason: 'Customer asked to wait' },
   },
   { machine: inboxItemMachine, record: {}, params: {} },
+  // HR1: someone else's leave, which the caller asked for.
+  {
+    machine: leaveRequestMachine,
+    record: { employeeUserId: newId(), callerAsked: true },
+    params: {},
+  },
   // FN1: a proforma of a confirmed order; a milestone whose rule's moment has come.
   {
     machine: proformaMachine,
