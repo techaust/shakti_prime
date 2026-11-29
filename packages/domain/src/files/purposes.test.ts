@@ -27,6 +27,9 @@ describe('file purposes', () => {
         'vendor_quote',
         'label_sheet',
         'purchase_order_pdf',
+        // F4: a check-in's selfie and an expense line's receipt.
+        'attendance_selfie',
+        'expense_receipt',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
@@ -50,6 +53,8 @@ describe('file purposes', () => {
         'admin.entities.write',
         'crm.account.write',
         'files.process',
+        'finance.expense.submit',
+        'hr.attendance.record',
         'imports.write',
         'knowledge.vault.write',
         'procurement.rate.read',

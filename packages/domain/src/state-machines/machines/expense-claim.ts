@@ -70,6 +70,7 @@ export const expenseClaimMachine = defineMachine<
     'SECURITY §3.2 `finance.expense.approve`',
   ],
   states: EXPENSE_CLAIM_STATES,
+  stored: { table: 'expense_claims', stateColumn: 'state' },
   initial: 'draft',
   terminal: ['rejected', 'reimbursed'],
   proposedStates: ['draft', 'submitted', 'manager_approved', 'approved', 'rejected', 'reimbursed'],

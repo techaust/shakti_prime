@@ -1,0 +1,541 @@
+import {
+  newId,
+  type AttendanceEventDto,
+  type AttendanceSiteDto,
+  type ExpenseClaimDto,
+  type Principal,
+  type RoleKey,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestTeam,
+  createTestUser,
+  principalFor,
+  tierId,
+} from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { failureOf, runCommand } from '../../src/command/run-command';
+import {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from '../../src/commands/finance/expenses';
+import { checkIn, setAttendanceSite } from '../../src/commands/hr/attendance';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+
+// F4 (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01 and FIN-07): HR's offices, a person's
+// check-ins measured against them or against a visit's site, and a person's expense claims made a
+// draft, changed and submitted. The people, offices, project and rows are this file's own, in
+// company 2 (company 1 is the wrong one). Places are synthetic points near Jaipur, far from any
+// other file's.
+
+const E = 2;
+const OTHER = 1;
+const SHA = 'b'.repeat(64);
+/** An office of this file, and points 150 metres and 1.1 kilometres north of it. */
+const OFFICE = { lat: 26.5, lng: 75.5 };
+const NEAR = { lat: 26.50135, lng: 75.5, accuracyM: 12 };
+const FAR = { lat: 26.51, lng: 75.5, accuracyM: 12 };
+
+let hr: Principal;
+let engineer: Principal;
+let stranger: Principal;
+let office: Principal;
+let other: Principal;
+let unlisted: Principal;
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ) as Promise<T>;
+}
+
+async function failure(principal: Principal, command: AnyCommand, input: unknown) {
+  const error: unknown = await run(principal, command, input).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
+  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+}
+
+async function person(role: RoleKey, name: string, employee = true): Promise<Principal> {
+  const user = await createTestUser([{ entityId: E, roleKey: role }], { name });
+  if (employee) {
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+               values (${newId()}, ${E}, ${user.id}, ${name}, '2030-01-01', ${user.id})`,
+    );
+  }
+  return createTestPrincipal(role, [E], { id: user.id });
+}
+
+/** A completed upload of `purpose` by `by`, as the migrator. */
+async function upload(purpose: string, by: string, status = 'scanning'): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                sha256, status, created_by)
+             values (${id}, ${E}, ${purpose}, 'test', ${`f4/${id}`}, 'photo.jpg', 'image/jpeg', 1,
+                     ${SHA}, ${status}, ${by})`,
+  );
+  return id;
+}
+
+/** A confirmed order of a new customer with a site at `place`, its project, `engineer` on it. */
+async function projectAt(place: { lat: number; lng: number } | null, assignee: string) {
+  const [account, site, order, project] = [newId(), newId(), newId(), newId()];
+  const team = await createTestTeam(E, 'f4 team');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${account}, 'farm', 'f4 suite customer', ${hr.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${newId()}, ${account}, ${E}, ${hr.id}, ${team}, ${hr.id})`;
+      await tx`insert into customer_sites (id, account_id, type, village, lat, lng, created_by)
+        values (${site}, ${account}, 'borewell', 'f4 suite village', ${place?.lat ?? null},
+                ${place?.lng ?? null}, ${hr.id})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
+                 tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                 tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${order}, ${E}, ${`F4/SO/2098-99/${order.slice(-6)}`}, '2098-99', ${account}, 'farm',
+                ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
+                now(), ${hr.id}, ${hr.id})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                 segment, scheme, flow, created_by)
+        values (${project}, ${E}, ${`F4/PRJ/2098-99/${project.slice(-6)}`}, '2098-99', ${order},
+                ${account}, ${site}, 'farmer_pumps', 'none', 'standard', ${hr.id})`;
+      await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${project}, ${assignee}, ${hr.id})`;
+    }),
+  );
+  return { project, site };
+}
+
+const checkInput = (
+  by: Principal,
+  selfieFileId: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  id: newId(),
+  entityId: E,
+  type: 'office_in',
+  at: new Date().toISOString(),
+  geo: NEAR,
+  selfieFileId,
+  ...extra,
+});
+
+/** The audit rows of one aggregate, as the migrator reads them. */
+async function auditOf(aggregateId: string) {
+  return asMigrator(
+    (m) => m<
+      { command: string; outcome: string; input: unknown; before: unknown; after: unknown }[]
+    >`
+      select command, outcome, input_json as input, before_json as before, after_json as after
+        from audit_logs
+       where aggregate_id = ${aggregateId} order by created_at`,
+  );
+}
+
+beforeAll(async () => {
+  hr = await person('hr_admin', 'f4 hr', false);
+  engineer = await person('field_engineer', 'f4 engineer');
+  stranger = await person('field_engineer', 'f4 stranger');
+  office = await person('accounts', 'f4 office');
+  other = await person('tele_caller_lc', 'f4 other');
+  unlisted = await person('tele_caller_cc', 'f4 unlisted', false);
+});
+
+afterAll(closeDb);
+
+describe('hr.attendance.site.set', () => {
+  it('is HR’s: anyone else is refused at the guard', async () => {
+    const input = {
+      entityId: E,
+      name: `f4 refused ${newId().slice(-6)}`,
+      kind: 'office',
+      ...OFFICE,
+    };
+    expect(await failure(office, setAttendanceSite, input)).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+  });
+
+  it('keeps a company’s office only in a request acting for it', async () => {
+    const input = { entityId: OTHER, name: 'f4 other office', kind: 'office', ...OFFICE };
+    expect(await failure(hr, setAttendanceSite, input)).toMatchObject({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
+  });
+
+  it('adds an office with the named radius, and archives it', async () => {
+    const site = await run<AttendanceSiteDto>(hr, setAttendanceSite, {
+      entityId: E,
+      name: `f4 scratch ${newId().slice(-6)}`,
+      kind: 'hub',
+      lat: 27,
+      lng: 76,
+    });
+    expect(site).toMatchObject({
+      kind: 'hub',
+      radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres,
+    });
+    const archived = await run<AttendanceSiteDto>(hr, setAttendanceSite, {
+      id: site.id,
+      entityId: E,
+      name: site.name,
+      kind: site.kind,
+      lat: site.lat,
+      lng: site.lng,
+      archived: true,
+    });
+    expect(archived.archivedAt).not.toBeNull();
+  });
+});
+
+describe('hr.attendance.check_in', () => {
+  it('is refused to an agent and to a principal without the grant', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    const agent = principalFor('agent:orchestrator', [E]);
+    expect(await failure(agent, checkIn, checkInput(agent, selfie))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    const bare = { ...engineer, permissions: [] };
+    expect(await failure(bare, checkIn, checkInput(bare, selfie))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+  });
+
+  it('is refused for a company outside the request', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    expect(
+      await failure(engineer, checkIn, checkInput(engineer, selfie, { entityId: OTHER })),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+  });
+
+  it('needs the person on the company’s staff list', async () => {
+    const selfie = await upload('attendance_selfie', unlisted.id);
+    expect(await failure(unlisted, checkIn, checkInput(unlisted, selfie))).toMatchObject({
+      code: 'forbidden',
+      reason: 'own_employee_missing',
+    });
+  });
+
+  it('needs the person’s own completed selfie', async () => {
+    const theirs = await upload('attendance_selfie', other.id);
+    const pending = await upload('attendance_selfie', engineer.id, 'pending');
+    const receipt = await upload('expense_receipt', engineer.id);
+    for (const selfie of [theirs, pending, receipt]) {
+      expect(await failure(engineer, checkIn, checkInput(engineer, selfie))).toMatchObject({
+        code: 'not_found',
+        reason: 'attendance_selfie_missing',
+      });
+    }
+  });
+
+  it('records an office check-in with no office named yet, marked for review', async () => {
+    // The offices earlier runs left are taken off the list; the next case adds this run's.
+    await asMigrator(
+      (m) => m`update attendance_sites set archived_at = now()
+                where entity_id = ${E} and archived_at is null`,
+    );
+    const selfie = await upload('attendance_selfie', other.id);
+    const event = await run<AttendanceEventDto>(other, checkIn, checkInput(other, selfie));
+    expect(event).toMatchObject({
+      attendanceSiteId: null,
+      distanceM: null,
+      withinGeofence: false,
+      needsReview: true,
+    });
+  });
+
+  it('measures against the nearest office: inside is clear, outside is recorded with its distance for review', async () => {
+    await run(hr, setAttendanceSite, {
+      entityId: E,
+      name: `f4 office ${newId().slice(-6)}`,
+      kind: 'office',
+      ...OFFICE,
+      radiusM: 200,
+    });
+    const inside = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(engineer, await upload('attendance_selfie', engineer.id)),
+    );
+    expect(inside).toMatchObject({ distanceM: 150, withinGeofence: true, needsReview: false });
+    const outside = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+        type: 'office_out',
+        geo: FAR,
+      }),
+    );
+    expect(outside).toMatchObject({ distanceM: 1112, withinGeofence: false, needsReview: true });
+    // A fix less precise than the geofence is marked for review even inside it.
+    const blurred = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+        geo: { ...NEAR, accuracyM: 500 },
+      }),
+    );
+    expect(blurred).toMatchObject({ withinGeofence: true, needsReview: true });
+  });
+
+  it('records a check-in once by its id, and once per selfie', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    const input = checkInput(engineer, selfie);
+    const first = await run<AttendanceEventDto>(engineer, checkIn, input);
+    const again = await run<AttendanceEventDto>(engineer, checkIn, { ...input, geo: FAR });
+    expect(again).toEqual(first);
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from attendance_events
+                                 where selfie_file_id = ${selfie}`,
+    );
+    expect(row?.n).toBe(1);
+    expect(await failure(engineer, checkIn, { ...input, id: newId() })).toMatchObject({
+      code: 'conflict',
+      reason: 'attendance_selfie_used',
+    });
+  });
+
+  it('checks an engineer in at the site of a visit they are on, and nobody else', async () => {
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    const atSite = (by: Principal, selfie: string) =>
+      checkInput(by, selfie, { type: 'site_in', projectId: project, siteId: site });
+    const event = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      atSite(engineer, await upload('attendance_selfie', engineer.id)),
+    );
+    expect(event).toMatchObject({
+      projectId: project,
+      attendanceSiteId: null,
+      distanceM: 150,
+      needsReview: false,
+    });
+    expect(
+      await failure(
+        stranger,
+        checkIn,
+        atSite(stranger, await upload('attendance_selfie', stranger.id)),
+      ),
+    ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
+    // Another project's site is not this visit's.
+    const elsewhere = await projectAt(OFFICE, engineer.id);
+    expect(
+      await failure(engineer, checkIn, {
+        ...atSite(engineer, await upload('attendance_selfie', engineer.id)),
+        siteId: elsewhere.site,
+      }),
+    ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
+  });
+
+  it('marks a check-in at a site with no position for review, never refusing it', async () => {
+    const { project, site } = await projectAt(null, engineer.id);
+    const event = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+        type: 'site_out',
+        projectId: project,
+        siteId: site,
+      }),
+    );
+    expect(event).toMatchObject({ distanceM: null, withinGeofence: false, needsReview: true });
+  });
+
+  it('audits the check-in with no position', async () => {
+    const event = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(engineer, await upload('attendance_selfie', engineer.id), { geo: FAR }),
+    );
+    const rows = await auditOf(event.id);
+    expect(rows).toHaveLength(1);
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain('26.51');
+    expect(text).not.toContain('"lat"');
+    expect(rows[0]?.after).toMatchObject({ needsReview: true, distanceMetres: 1112 });
+  });
+});
+
+describe('finance.expense.claim', () => {
+  const line = (receiptFileId: string | null, extra: Record<string, unknown> = {}) => ({
+    id: newId(),
+    category: 'fuel',
+    spentOn: '2031-03-02',
+    amount: '640.50',
+    description: 'Diesel for the site visit',
+    receiptFileId,
+    projectId: null,
+    ...extra,
+  });
+
+  it('is refused to an agent and to a principal without the grant', async () => {
+    const agent = principalFor('agent:orchestrator', [E]);
+    const input = { id: newId(), entityId: E, lines: [] };
+    for (const command of [createExpenseClaim, updateExpenseClaim, submitExpenseClaim]) {
+      const given = command === submitExpenseClaim ? { id: input.id, entityId: E } : input;
+      expect(await failure(agent, command, given)).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+      expect(await failure({ ...office, permissions: [] }, command, given)).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+  });
+
+  it('is refused for a company outside the request', async () => {
+    const draft = await run<ExpenseClaimDto>(office, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [],
+    });
+    for (const command of [createExpenseClaim, updateExpenseClaim, submitExpenseClaim]) {
+      const given =
+        command === submitExpenseClaim
+          ? { id: draft.id, entityId: OTHER }
+          : { id: draft.id, entityId: OTHER, lines: [] };
+      expect(await failure(office, command, given)).toMatchObject({
+        code: 'forbidden',
+        reason: 'config_company_scope',
+      });
+    }
+  });
+
+  it('makes a draft, takes its receipt, and submits it with its total', async () => {
+    const first = line(null);
+    const draft = await run<ExpenseClaimDto>(office, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [first, line(await upload('expense_receipt', office.id), { amount: '99.50' })],
+    });
+    expect(draft).toMatchObject({ state: 'draft', total: '740.00', submittedAt: null });
+    expect(await failure(office, submitExpenseClaim, { id: draft.id, entityId: E })).toMatchObject({
+      code: 'validation_failed',
+      reason: 'expense_receipts_missing',
+    });
+    const withReceipt = { ...first, receiptFileId: await upload('expense_receipt', office.id) };
+    const updated = await run<ExpenseClaimDto>(office, updateExpenseClaim, {
+      id: draft.id,
+      entityId: E,
+      lines: [withReceipt],
+    });
+    expect(updated.lines.map((l) => l.id)).toEqual([first.id]);
+    expect(updated.total).toBe('640.50');
+    expect(updated.lines[0]?.overLimit).toBe(false);
+    const submitted = await run<ExpenseClaimDto>(office, submitExpenseClaim, {
+      id: draft.id,
+      entityId: E,
+    });
+    expect(submitted).toMatchObject({ state: 'submitted', total: '640.50' });
+    expect(submitted.submittedAt).not.toBeNull();
+    // Submitted, it is the office's: no more changes, and no second submit.
+    expect(
+      await failure(office, updateExpenseClaim, { id: draft.id, entityId: E, lines: [] }),
+    ).toMatchObject({ code: 'conflict', reason: 'expense_claim_not_draft' });
+    expect(await failure(office, submitExpenseClaim, { id: draft.id, entityId: E })).toMatchObject({
+      code: 'conflict',
+      reason: 'expense_claim_transition_not_allowed',
+    });
+  });
+
+  it('refuses to submit a claim with no line', async () => {
+    const draft = await run<ExpenseClaimDto>(office, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [],
+    });
+    expect(await failure(office, submitExpenseClaim, { id: draft.id, entityId: E })).toMatchObject({
+      code: 'validation_failed',
+      reason: 'expense_receipts_missing',
+    });
+  });
+
+  it('makes a claim once by its id', async () => {
+    const input = {
+      id: newId(),
+      entityId: E,
+      lines: [line(await upload('expense_receipt', office.id))],
+    };
+    const first = await run<ExpenseClaimDto>(office, createExpenseClaim, input);
+    const again = await run<ExpenseClaimDto>(office, createExpenseClaim, input);
+    expect(again).toEqual(first);
+    const [row] = await asMigrator(
+      (m) =>
+        m<
+          { n: number }[]
+        >`select count(*)::int as n from expense_lines where claim_id = ${first.id}`,
+    );
+    expect(row?.n).toBe(1);
+    // Someone else's claim id is not theirs to send again.
+    expect(await failure(other, createExpenseClaim, { ...input, lines: [] })).toMatchObject({
+      code: 'conflict',
+    });
+  });
+
+  it('takes only the person’s own receipts and projects they read', async () => {
+    const theirs = await upload('expense_receipt', other.id);
+    expect(
+      await failure(office, createExpenseClaim, {
+        id: newId(),
+        entityId: E,
+        lines: [line(theirs)],
+      }),
+    ).toMatchObject({ code: 'not_found', reason: 'expense_receipt_missing' });
+    const { project } = await projectAt(OFFICE, engineer.id);
+    expect(
+      await failure(other, createExpenseClaim, {
+        id: newId(),
+        entityId: E,
+        lines: [line(null, { projectId: project })],
+      }),
+    ).toMatchObject({ code: 'not_found', reason: 'expense_project_missing' });
+    const onProject = await run<ExpenseClaimDto>(engineer, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [line(await upload('expense_receipt', engineer.id), { projectId: project })],
+    });
+    expect(onProject.lines[0]?.projectId).toBe(project);
+    // A receipt is one line's.
+    const used = onProject.lines[0]?.receiptFileId ?? '';
+    expect(
+      await failure(engineer, createExpenseClaim, {
+        id: newId(),
+        entityId: E,
+        lines: [line(used)],
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'expense_receipt_used' });
+  });
+
+  it('audits the claim’s state, total and lines, never a line’s amount', async () => {
+    const claim = await run<ExpenseClaimDto>(office, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [line(await upload('expense_receipt', office.id), { amount: '313.37' })],
+    });
+    await run(office, submitExpenseClaim, { id: claim.id, entityId: E });
+    const rows = await auditOf(claim.id);
+    expect(rows.map((r) => r.command)).toEqual([
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+    ]);
+    expect(rows[1]?.after).toEqual({ state: 'submitted', claimTotal: '313.37', lineCount: 1 });
+    expect(JSON.stringify(rows.map((r) => r.input))).not.toContain('313.37');
+  });
+});

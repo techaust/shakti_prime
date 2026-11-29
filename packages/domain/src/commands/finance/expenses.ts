@@ -78,7 +78,11 @@ async function claimLines(ctx: CommandContext, claim: ClaimRow): Promise<LineRow
     .orderBy(asc(l.spentOn), asc(l.id));
 }
 
-/** The claim by its id, locked, when it is the caller's own; refused otherwise. */
+/**
+ * The claim by its id when it is the caller's own; refused otherwise. With `lock`, a draft is
+ * locked for the change (a claim past its draft is not the caller's to lock: the update policy
+ * shows only drafts, so it is answered as it stands and the change refused by its state).
+ */
 async function ownClaim(
   ctx: CommandContext,
   id: string,
@@ -87,12 +91,19 @@ async function ownClaim(
 ): Promise<{ claim: ClaimRow | undefined; employeeId: string }> {
   const employee = await ownEmployee(ctx, entityId);
   const c = schema.expenseClaims;
-  const query = ctx.tx.select().from(c).where(eq(c.id, id)).limit(1);
-  const [claim] = lock ? await query.for('update') : await query;
+  let [claim] = await ctx.tx.select().from(c).where(eq(c.id, id)).limit(1);
   if (claim && (claim.entityId !== entityId || claim.employeeId !== employee.id)) {
     throw new DomainError('conflict', `claim ${id} is someone else's`, {
       reason: 'record_id_taken',
     });
+  }
+  if (lock && claim?.state === 'draft') {
+    [claim] = await ctx.tx.select().from(c).where(eq(c.id, id)).limit(1).for('update');
+    if (claim?.state !== 'draft') {
+      throw new DomainError('conflict', `claim ${id} changed while it was read`, {
+        reason: 'concurrent_change',
+      });
+    }
   }
   return { claim, employeeId: employee.id };
 }

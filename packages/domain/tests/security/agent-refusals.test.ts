@@ -693,6 +693,25 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
+  'hr.attendance.site.set': {
+    entityId: 1,
+    name: 'Head office',
+    kind: 'office',
+    lat: 28.0229,
+    lng: 73.3119,
+  },
+  'hr.attendance.check_in': {
+    id: newId(),
+    entityId: 1,
+    type: 'office_in',
+    at: '2031-03-03T04:30:00.000Z',
+    geo: { lat: 28.0229, lng: 73.3119, accuracyM: 10 },
+    selfieFileId: newId(),
+  },
+  'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.submit': { id: newId(), entityId: 1 },
 };
 
 describe('commands for people only', () => {
@@ -1049,7 +1068,12 @@ describe('agent principals cannot upload a file of any purpose', () => {
               entityId: 1,
               purpose,
               name: 'Refused upload.pdf',
-              contentType: purpose === 'signature' ? 'image/png' : 'application/pdf',
+              contentType:
+                purpose === 'signature'
+                  ? 'image/png'
+                  : purpose === 'attendance_selfie'
+                    ? 'image/jpeg'
+                    : 'application/pdf',
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
