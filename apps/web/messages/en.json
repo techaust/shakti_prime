@@ -827,7 +827,8 @@
     "hrHolidays": "Holidays",
     "hrLeaveTypes": "Leave types",
     "adminTally": "Tally connector",
-    "tallyChecks": "Tally checks"
+    "tallyChecks": "Tally checks",
+    "myExpenses": "My expenses"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -938,7 +939,8 @@
       "hrHolidays": "The holidays of each company.",
       "hrLeaveTypes": "The kinds of leave people can ask for.",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
-      "tallyChecks": "Confirm a daily Tally check that would mark many records as removed."
+      "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
+      "myExpenses": "Claim what you spent for work, with a receipt for each spend."
     },
     "progress": {
       "period": {
@@ -8631,5 +8633,69 @@
       "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
     },
     "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
+  },
+  "expenses": {
+    "title": "My expenses",
+    "intro": "Claim what you spent for work. Add a receipt for each spend, then send the claim for approval.",
+    "mineTitle": "Your claims",
+    "mineCaption": "Your expense claims, newest first",
+    "newClaim": "New claim",
+    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
+    "noClaims": "You have not made a claim yet.",
+    "columns": {
+      "started": "Started",
+      "company": "Company",
+      "spends": "Spends",
+      "total": "Total",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "open": "Open",
+    "openLabel": "Open the claim started on {day}",
+    "states": {
+      "draft": "Not sent yet",
+      "submitted": "Waiting for approval",
+      "manager_approved": "Approved by the manager",
+      "approved": "Approved",
+      "rejected": "Turned down",
+      "reimbursed": "Paid back"
+    },
+    "newTitle": "New expense claim",
+    "draftTitle": "Expense claim not sent yet",
+    "company": "Company",
+    "noSpends": "Add a spend to this claim.",
+    "spendHeading": "Spend {number}",
+    "category": "What was it for?",
+    "categories": {
+      "travel": "Travel",
+      "fuel": "Fuel",
+      "food": "Food",
+      "site_purchase": "Bought for a site"
+    },
+    "spentOn": "Day spent",
+    "amount": "Amount in rupees",
+    "amountHelper": "Like 640 or 640.50.",
+    "for": "Which job was it for?",
+    "overhead": "Office spending, not for a job",
+    "job": "Job {number}",
+    "description": "What you bought or paid for",
+    "receipt": "Receipt",
+    "receiptHelper": "A photo or PDF of the bill.",
+    "receiptOnFile": "A receipt is already saved for this spend. Upload another to replace it.",
+    "receiptChecking": "We are still checking the receipt. You can send the claim once it is done.",
+    "receiptReady": "Receipt added.",
+    "removeSpend": "Remove",
+    "removeSpendLabel": "Remove spend {number}",
+    "addSpend": "Add a spend",
+    "send": "Send for approval",
+    "saveDraft": "Save for later",
+    "backToList": "Back to your claims",
+    "savedDraft": "Claim saved. You can finish it later.",
+    "sent": "Claim sent for approval.",
+    "problems": {
+      "amount": "Type the amount in rupees, like 640 or 640.50.",
+      "description": "Say what you bought or paid for.",
+      "spentOn": "Choose the day you spent it."
+    }
   }
 }

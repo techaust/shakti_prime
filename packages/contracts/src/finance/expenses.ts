@@ -108,3 +108,24 @@ export const ExpenseClaimDto = z
   })
   .strict();
 export type ExpenseClaimDto = z.infer<typeof ExpenseClaimDto>;
+
+/** A job a person may claim a spend against: one they run or are on, live. */
+export const ExpenseProjectOptionDto = z
+  .object({ id: IdSchema, entityId: EntityIdSchema, projectNo: z.string() })
+  .strict();
+export type ExpenseProjectOptionDto = z.infer<typeof ExpenseProjectOptionDto>;
+
+/**
+ * The web's My expenses (`getMyExpenses`): the person's own claims in the companies of the
+ * request, newest first, at most `MY_EXPENSES_LIMIT`; the companies they may claim in (where they
+ * are on the staff list); and the jobs they may claim against.
+ */
+export const MY_EXPENSES_LIMIT = 100;
+export const MyExpensesDto = z
+  .object({
+    claims: z.array(ExpenseClaimDto),
+    companies: z.array(EntityIdSchema),
+    projects: z.array(ExpenseProjectOptionDto),
+  })
+  .strict();
+export type MyExpensesDto = z.infer<typeof MyExpensesDto>;

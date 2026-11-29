@@ -66,6 +66,8 @@ export const CLIENT_SCOPES = {
   '/inventory': ['catalogue', 'common', 'holds', 'inventory'],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
+  // F4: My expenses, with the receipt uploader's words.
+  '/expenses': ['expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',

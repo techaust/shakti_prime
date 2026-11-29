@@ -1073,6 +1073,7 @@ export {
   updateExpenseClaim,
 } from './commands/finance/expenses';
 export { lineOverLimit } from './commands/finance/expense-limits';
+export { getMyExpenses } from './queries/finance/expenses';
 export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,
