@@ -627,6 +627,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a
       // snapshot or a batch is compared with, which its routes read as queries.
+      // TC3: whether a company has synced from Tally, for the dealer credit screen.
+      'app.tally_company_synced(smallint)',
       'app.tally_connector_alerts()',
       'app.tally_connector_auth(uuid)',
       'app.tally_cursor(smallint,text)',
