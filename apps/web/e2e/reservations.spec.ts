@@ -82,6 +82,12 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Reason').fill('Site not ready, the customer asked to wait');
     await expectNoAxeViolations(page);
+    // The picture masks the page's dates behind the dialog too, and where they fall depends on how
+    // far the click scrolled the stock card: the page goes back to its top first.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await snap(page, 'reservations-extend-dialog', { element: dialog });
     await dialog.getByRole('button', { name: 'Extend hold' }).click();
     await expect(page.getByText('Hold extended.')).toBeVisible();
