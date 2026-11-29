@@ -189,8 +189,16 @@ begin
         join public.tally_vouchers v on v.id = l.tally_voucher_id
         join public.sales_orders so on so.id = l.sales_order_id
        where so.entity_id = p_entity and so.account_id = p_account
-         and v.type = 'sales' and l.id = app.recon_live_link(v.id)
-         and app.recon_order_balance(so.id) > 0
+         and v.type = 'sales' and l.reverses_id is null
+         and not exists (select 1 from public.reconciliation_links u where u.reverses_id = l.id)
+         -- What the order still owes (app.recon_order_balance(), written out so it plans in).
+         and case when exists (select 1 from public.payment_milestones m
+                                where m.sales_order_id = so.id)
+                  then exists (select 1 from public.payment_milestones m
+                                where m.sales_order_id = so.id
+                                  and m.state in ('pending', 'due', 'part_paid')
+                                  and m.amount > m.paid_amount)
+                  else so.grand_total > 0 end
     )
     select t.credit_limit, t.credit_days, t.created_at, v_owed, u.voucher_date,
            nullif(u.voucher_no, ''), v_ledger.as_of,
@@ -203,7 +211,9 @@ begin
                and not exists (select 1 from public.reconciliation_links l
                                  join public.tally_vouchers v on v.id = l.tally_voucher_id
                                 where l.sales_order_id = so.id and v.type = 'sales'
-                                  and l.id = app.recon_live_link(v.id)))
+                                  and l.reverses_id is null
+                                  and not exists (select 1 from public.reconciliation_links u
+                                                   where u.reverses_id = l.id)))
       from (select 1) one
       left join lateral (select dt.credit_limit, dt.credit_days, dt.created_at
                            from public.dealer_terms dt
