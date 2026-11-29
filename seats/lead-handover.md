@@ -1,6 +1,6 @@
 # Lead handover (the lead writes this; seats ignore it)
 
-Updated 29-11-2026 11:40 UTC by the lead of days 2 and 3, for a fresh lead conversation. Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main` (the documents pull request #313 brings them up to date; it merges itself). Everything is pushed; nothing runs in the old lead's VM.
+Updated 29-11-2026 11:15 UTC by the lead of days 2 and 3, for a fresh lead conversation. Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main` (the documents pull request #313 brings them up to date; it merges itself). Everything is pushed; nothing runs in the old lead's VM.
 
 ## Merged on 28 and 29-11 (all CI-green; hosted steps done)
 #300 J2, #302, #303 TC1, #304, #305, #306 F1, #307 J1, #308 H2 (0260 to 0262), #309 FN1 (0263 to 0268), #310 HR1 (0269 to 0271), #311 U2 (0272 to 0280). Dev and staging migrated through 0280 from `main` `ea57a87f` (29-11 08:08 UTC), `db:verify` passed, health and ready 200.
