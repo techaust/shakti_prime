@@ -84,6 +84,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'playbook_directive',
   // H1 stock ledger
   'serial',
+  // TC2 Tally ingest
+  'tally_voucher',
   // U2 purchase orders
   'purchase_order',
   // HR1 people and leave

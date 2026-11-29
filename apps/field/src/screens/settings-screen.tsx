@@ -3,6 +3,7 @@ import { useSession, useSessionState } from '../auth/session-context';
 import { Body, Button, Screen } from '../components/ui';
 import { appVersion } from '../config';
 import { t } from '../i18n';
+import { SyncStatusPanel } from '../sync/sync-status-panel';
 
 /** Who is signed in, the app's version, and signing this phone out. */
 export function SettingsScreen() {
@@ -15,6 +16,7 @@ export function SettingsScreen() {
       {person === null ? null : <Body>{t('settings.signedInAs', { name: person.name })}</Body>}
       {person === null || person.email === '' ? null : <Body muted>{person.email}</Body>}
       <Body muted>{t('settings.version', { version: appVersion() })}</Body>
+      <SyncStatusPanel />
       <Body muted>{t('settings.signOutConfirm')}</Body>
       <Button
         variant="secondary"

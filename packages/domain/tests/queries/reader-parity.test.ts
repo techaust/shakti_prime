@@ -14,6 +14,16 @@ import { removeAskData, seedAskData, type AskData } from '../fixtures/ask-data';
 import { serialOf, stockFixture } from '../stock/stock-fixture';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { executeQuery } from '../../src/command/execute';
+import { readTallyConnector } from '../../src/commands/tally/connectors';
+import {
+  findTallyConnector,
+  listHeldTallySnapshots,
+  listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorAlerts,
+  readTallyConnectorHealth,
+  readTallyCursor,
+} from '../../src/queries/tally/connector';
 import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
@@ -470,6 +480,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // TC2: a connector's cursor (its definer refuses anyone but the connector) and a connector as
+  // the Executive sees it.
+  readTallyCursor: (ctx) => readTallyCursor(ctx, { entityId: 1, company: 'Parity company' }),
+  readTallyConnector: (ctx) => readTallyConnector(ctx, newId()),
+  readTallyConnectorAlerts: (ctx) => readTallyConnectorAlerts(ctx),
+  readTallyConnectorHealth: (ctx) => readTallyConnectorHealth(ctx, QUOTES_AT),
+  listTallyConnectors: (ctx) => listTallyConnectors(ctx),
+  listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
+  listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>
@@ -515,6 +534,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // TC2: a connector's keys, asked only as that connector.
+  findTallyConnector: (ctx) => findTallyConnector(ctx, newId()),
   // Q1 labels: a scanned bin label and the render worker's read of a bin sheet, on a real bin.
   resolveScannedBin: (ctx) =>
     resolveScannedCode(ctx, { code: labelPayload('bin', labelled.binId) }),

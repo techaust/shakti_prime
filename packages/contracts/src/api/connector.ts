@@ -253,6 +253,27 @@ export const ConnectorBatchRequest = z
   });
 export type ConnectorBatchRequest = z.infer<typeof ConnectorBatchRequest>;
 
+/**
+ * TC2: why the BOS held a row of a batch back for Accounts instead of storing it, so the rest of
+ * the batch applies and the cursor moves on: its GUID is held by another company or Tally company
+ * (`other_company`), a voucher moved between a purchase and a sale (`type_changed`), or a ledger
+ * sits under one of Tally's own groups other than Sundry Debtors (`not_debtor`).
+ */
+export const TALLY_HELD_REASONS = ['other_company', 'type_changed', 'not_debtor'] as const;
+export const TallyHeldReasonSchema = z.enum(TALLY_HELD_REASONS);
+export type TallyHeldReason = z.infer<typeof TallyHeldReasonSchema>;
+
+/** TC2: a row of a batch the BOS held back for Accounts' review queue, with why. */
+export const TallyHeldRow = z
+  .object({
+    kind: z.enum(['voucher', 'ledger']),
+    guid: TallyGuidSchema,
+    alterId: AlterIdSchema,
+    reason: TallyHeldReasonSchema,
+  })
+  .strict();
+export type TallyHeldRow = z.infer<typeof TallyHeldRow>;
+
 const batchAcceptedShape = {
   vouchersNew: z.number().int().min(0),
   vouchersChanged: z.number().int().min(0),
@@ -265,7 +286,15 @@ const batchResponseShape = {
   lastAlterId: AlterIdSchema,
 };
 export const ConnectorBatchResponse = z
-  .object({ ...batchResponseShape, accepted: z.object(batchAcceptedShape).strict() })
+  .object({
+    ...batchResponseShape,
+    accepted: z.object(batchAcceptedShape).strict(),
+    /**
+     * TC2: rows the BOS held back for Accounts (the batch applied without them); the connector
+     * need not send them again. The BOS always answers it; absent, none.
+     */
+    held: z.array(TallyHeldRow).max(CONNECTOR_BATCH_MAX_REFUSED).optional(),
+  })
   .strict();
 export type ConnectorBatchResponse = z.infer<typeof ConnectorBatchResponse>;
 
@@ -289,6 +318,9 @@ export type TallyLedgerBalance = z.infer<typeof TallyLedgerBalance>;
  * `asOf`. A GUID the BOS holds that is missing here becomes a tombstone for review. With it, the
  * closing balance of every party ledger under Sundry Debtors, each GUID once.
  */
+/** TC2: the most parts one snapshot is sent in. */
+export const SNAPSHOT_MAX_PARTS = 20;
+
 export const ConnectorSnapshotRequest = z
   .object({
     company: TallyCompanySchema,
@@ -297,6 +329,20 @@ export const ConnectorSnapshotRequest = z
     fromDate: DateOnlySchema,
     voucherGuids: z.array(TallyGuidSchema).max(500_000),
     ledgerBalances: z.array(TallyLedgerBalance).max(50_000).optional(),
+    /**
+     * TC2: a snapshot too large for one call (a function takes at most 4.5 MB, about 80,000 GUIDs)
+     * is sent in parts under one `snapshotId`, part `part` of `parts`, each with the same
+     * `asOf` and `fromDate`. The BOS keeps the parts and compares the snapshot once the last one
+     * arrives; one still incomplete a day later is dropped. Absent: the whole snapshot in one call.
+     */
+    part: z
+      .object({
+        snapshotId: z.uuid(),
+        part: z.number().int().min(1).max(SNAPSHOT_MAX_PARTS),
+        parts: z.number().int().min(1).max(SNAPSHOT_MAX_PARTS),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine(
@@ -304,7 +350,11 @@ export const ConnectorSnapshotRequest = z
       v.ledgerBalances === undefined ||
       new Set(v.ledgerBalances.map((l) => l.guid)).size === v.ledgerBalances.length,
     { message: 'a ledger appears twice', path: ['ledgerBalances'] },
-  );
+  )
+  .refine((v) => v.part === undefined || v.part.part <= v.part.parts, {
+    message: 'a part beyond the snapshot',
+    path: ['part'],
+  });
 export type ConnectorSnapshotRequest = z.infer<typeof ConnectorSnapshotRequest>;
 
 const snapshotResponseShape = {
@@ -342,12 +392,19 @@ export type ConnectorCursorResponse = z.infer<typeof ConnectorCursorResponse>;
 export const ConnectorAnswers = {
   cursor: z.object(cursorResponseShape),
   heartbeat: z.object(heartbeatResponseShape),
-  batch: z.object({ ...batchResponseShape, accepted: z.object(batchAcceptedShape) }),
+  batch: z.object({
+    ...batchResponseShape,
+    accepted: z.object(batchAcceptedShape),
+    // A reason added later still reads.
+    held: z.array(z.object({ kind: z.string(), guid: z.string(), reason: z.string() })).optional(),
+  }),
   snapshot: z.object(snapshotResponseShape),
 };
+/** A batch's answer as the connector reads it: `held` rows with any kind and reason. */
+export type ConnectorBatchAnswer = z.infer<typeof ConnectorAnswers.batch>;
 
 /**
- * `GET /connector/release`: the latest release manifest, signed by CI. The connector installs an
+ * `GET /connector/tally/release`: the latest release manifest, signed by CI. The connector installs an
  * update only when `signature` verifies over `version`, `sha256` and `url` with the release key
  * it ships with.
  */

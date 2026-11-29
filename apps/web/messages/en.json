@@ -696,7 +696,26 @@
     "goods_receipt_moved_on": "Some of this receipt’s stock has already moved on, so the receipt cannot be reversed. Correct the stock with an adjustment instead.",
     "reorder_rule_exists": "This item already has a reorder rule at this hub. Change that rule instead.",
     "reorder_rule_whole_units": "Items with serial numbers are reordered in whole units.",
-    "reorder_rule_missing": "This reorder rule could not be found."
+    "reorder_rule_missing": "This reorder rule could not be found.",
+    "cursor_mismatch": "The Tally records arrived out of order. The connector will read them again from where the last ones stopped.",
+    "tally_batch_invalid": "Some Tally records in this delivery don't fit together. The connector will read them again.",
+    "tally_body_too_large": "This delivery from Tally is too large. The connector will send it again in smaller parts.",
+    "tally_connector_refused": "This Tally connector is not recognised or its key has been turned off. Ask an Executive for a new key.",
+    "tally_company_not_mapped": "This Tally company is not linked to any of our companies. Ask an Executive to link it on the Tally connector page.",
+    "tally_idempotency_key_missing": "This delivery from Tally has no reference, so it was not saved. The connector will send it again.",
+    "tally_voucher_other_company": "A Tally record in this delivery already belongs to another company. Check that the connector reads the right company.",
+    "tally_voucher_type_changed": "A Tally record changed between a purchase and a sale. Ask Accounts to check it in Tally.",
+    "tally_snapshot_missing": "This Tally check is no longer available. Refresh the page to see the current ones.",
+    "tally_snapshot_not_held": "This Tally check is no longer waiting. A newer one may have replaced it. Refresh the page.",
+    "tally_company_already_mapped": "This company is already linked to a Tally company. Remove that link first.",
+    "tally_connector_revoked": "This connector has been turned off. Set up a new connector instead.",
+    "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
+    "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
+    "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
+    "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
+    "cursor_expired": "Your phone's copy of your work is out of date. It will load everything again now.",
+    "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
+    "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again."
   },
   "auth": {
     "signIn": {
@@ -813,7 +832,9 @@
     "hrLeave": "Leave",
     "hrShifts": "Shifts",
     "hrHolidays": "Holidays",
-    "hrLeaveTypes": "Leave types"
+    "hrLeaveTypes": "Leave types",
+    "adminTally": "Tally connector",
+    "tallyChecks": "Tally checks"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -923,7 +944,9 @@
       "hrLeave": "Ask for leave and decide the leave waiting for you.",
       "hrShifts": "Working hours, lunch breaks and weekly days off.",
       "hrHolidays": "The holidays of each company.",
-      "hrLeaveTypes": "The kinds of leave people can ask for."
+      "hrLeaveTypes": "The kinds of leave people can ask for.",
+      "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
+      "tallyChecks": "Confirm a daily Tally check that would mark many records as removed."
     },
     "progress": {
       "period": {
@@ -2242,7 +2265,18 @@
       "goodsReceiptReverse": "Goods receipt reversed",
       "reorderRuleSet": "Reorder rule set",
       "reorderRuleRemove": "Reorder rule removed",
-      "reorderDraft": "Purchase orders drafted to reorder"
+      "reorderDraft": "Purchase orders drafted to reorder",
+      "tallyBatchIngest": "Records received from Tally",
+      "tallySnapshotRecord": "Daily Tally check received",
+      "tallySnapshotConfirm": "Daily Tally check confirmed",
+      "tallyHeartbeatRecord": "Tally connector checked in",
+      "tallyConnectorRegister": "Tally connector added",
+      "tallyConnectorMap": "Tally company linked",
+      "tallyConnectorUnmap": "Tally company unlinked",
+      "tallyConnectorRotate": "New Tally connector key made",
+      "tallyConnectorRetireKey": "Old Tally connector key turned off",
+      "tallyConnectorRevoke": "Tally connector turned off",
+      "tallyConnectorRecordAlert": "Alert sent about a Tally connector"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2768,7 +2802,21 @@
       "vendorInvoiceDate": "Vendor’s invoice date",
       "reverseReason": "Why it was reversed",
       "reorderLevel": "Reorder level",
-      "reorderQty": "Quantity to reorder"
+      "reorderQty": "Quantity to reorder",
+      "lastAlterId": "Last Tally change read",
+      "vouchersNew": "New Tally records",
+      "vouchersChanged": "Changed Tally records",
+      "vouchersUnchanged": "Tally records already up to date",
+      "ledgers": "Tally accounts updated",
+      "guidCount": "Records in Tally",
+      "tombstoned": "Records removed in Tally",
+      "missing": "Records still to come from Tally",
+      "reappeared": "Records back in Tally",
+      "tallyCompany": "Tally company",
+      "nextKeyHint": "New key ends with",
+      "refused": "Tally records the connector could not send",
+      "held": "Tally records held back for Accounts",
+      "alert": "Alert"
     },
     "values": {
       "percent": "{value}%",
@@ -3035,6 +3083,17 @@
       "poSentVia": {
         "email": "Email",
         "by_hand": "By hand"
+      },
+      "tallyAlert": {
+        "silent": "Tally connector stopped checking in",
+        "rows_held": "Tally connector holding records it could not send"
+      },
+      "tallySnapshotState": {
+        "receiving": "Arriving in parts",
+        "applied": "Checked",
+        "held": "Waiting for Accounts",
+        "confirmed": "Confirmed by Accounts",
+        "superseded": "Replaced by a newer check"
       }
     }
   },
@@ -4024,6 +4083,39 @@
         "customer": "Customer"
       },
       "open": "Open the customer"
+    },
+    "tally": {
+      "heading": "Tally",
+      "intro": "Each Tally company the office computer sends records from, and when it last checked in. Records in Tally reach the system within a few minutes while the computer is on.",
+      "caption": "Each Tally company and its connector",
+      "empty": "No Tally connector is set up yet. Set one up in Admin, Tally connector.",
+      "otherCompany": "A company you are not working in",
+      "never": "Not yet",
+      "notKnown": "Not known yet",
+      "setAside": "{count, plural, one {# record set aside} other {# records set aside}}",
+      "noneSetAside": "None",
+      "noProblem": "Reading normally",
+      "columns": {
+        "connector": "Connector",
+        "company": "Company",
+        "health": "Checking in",
+        "lastCheckIn": "Last check-in",
+        "behind": "Changes still to arrive",
+        "waiting": "Waiting on the office computer",
+        "setAside": "Set aside",
+        "problem": "Reading"
+      },
+      "health": {
+        "ok": "On time",
+        "late": "Late",
+        "silent": "Stopped",
+        "never_seen": "Never checked in"
+      },
+      "problem": {
+        "no_books_from": "Tally does not say when this company's books start",
+        "tally_behind_bos": "Tally holds fewer changes than the system has; a backup may have been restored",
+        "waiting_on_bos": "Waiting for the system to accept earlier records"
+      }
     }
   },
   "files": {
@@ -4531,7 +4623,8 @@
       "notifications": "Notices",
       "platform": "Upkeep",
       "webhooks": "Messages from other systems",
-      "messaging": "WhatsApp"
+      "messaging": "WhatsApp",
+      "tally": "Tally"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -4631,13 +4724,14 @@
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
       "projects_draft": "Start a project when an order that needs installing is confirmed",
-      "finance_read": "See proformas, payments due and payments",
+      "finance_read": "See proformas, payments due, payments and the Tally records",
       "finance_milestones_process": "Plan the payments of a confirmed order",
       "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
       "hr_leave_request": "Ask for their own leave",
       "procurement_po_approve": "Approve purchase orders",
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
-      "procurement_po_print": "Print a purchase order for its vendor and email it"
+      "procurement_po_print": "Print a purchase order for its vendor and email it",
+      "tally_connector_sync": "Send records from Tally"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -8670,5 +8764,85 @@
     "cameraDenied": "The camera could not be opened. Allow the camera for this site, or use a handheld scanner.",
     "cameraNone": "This device has no camera the browser can use. Use a handheld scanner, or type the code.",
     "closeCamera": "Done"
+  },
+  "tallyConnectors": {
+    "title": "Tally connector",
+    "intro": "The connector runs on the office computer beside Tally and sends its records here. It only reads Tally; nothing is ever written back.",
+    "newHeading": "Set up a connector",
+    "newIntro": "Give the connector a name, then type its number and key into its setup on the office computer. The key is shown only once.",
+    "name": "Connector name",
+    "nameHelper": "Name it after the computer it runs on, so it is easy to tell apart.",
+    "register": "Set up connector",
+    "listHeading": "Connectors",
+    "none": "No connector is set up yet.",
+    "keyMade": "{name} is set up. Type these into its setup on the office computer now.",
+    "keyRotated": "A new key for {name}. Type it into its setup on the office computer, then turn the old key off.",
+    "connectorNumber": "Connector number",
+    "key": "Key",
+    "keyOnce": "This key is shown only once and cannot be shown again. If it is lost, make a new key.",
+    "keyCopied": "I have copied the key",
+    "endsWith": "Key ends with {hint}",
+    "newEndsWith": "New key ends with {hint}; the old key still works until you turn it off",
+    "neverCheckedIn": "Has not checked in yet",
+    "lastCheckIn": "Last checked in on <time>{when}</time>.",
+    "version": "Version {version}",
+    "rotate": "Make a new key",
+    "retire": "Turn old key off",
+    "oldKeyOff": "The old key is turned off. Only the new key works now.",
+    "revoke": "Turn off",
+    "revokeLabel": "Turn off {name}",
+    "revoked": "{name} is turned off. Its keys no longer work.",
+    "off": "Turned off",
+    "companiesHeading": "Tally companies",
+    "noCompanies": "No Tally company is linked yet. Its records are not read until one is.",
+    "linkedTo": "{tally}, records go to {company}",
+    "otherCompany": "a company you are not working in",
+    "company": "Our company",
+    "tallyCompany": "Tally company name",
+    "tallyCompanyHelper": "Exactly as Tally shows it, with the financial year if Tally includes it.",
+    "link": "Link",
+    "linked": "The Tally company is linked.",
+    "unlink": "Unlink",
+    "unlinkLabel": "Unlink {tally} from {company}",
+    "unlinked": "The Tally company is unlinked. Its records are no longer read."
+  },
+  "tallyChecks": {
+    "title": "Tally checks",
+    "intro": "Each day the connector lists every record in Tally. A check that would mark many records as removed waits here, because it is more likely a wrong company or an empty list than a real removal. Confirm it only after checking Tally.",
+    "caption": "Daily Tally checks waiting for you",
+    "empty": "No check is waiting.",
+    "otherCompany": "A company you are not working in",
+    "columns": {
+      "company": "Company",
+      "taken": "Taken",
+      "wouldRemove": "Would mark removed",
+      "live": "Records now",
+      "actions": "Actions"
+    },
+    "confirmCheck": "Confirm",
+    "confirmLabel": "Confirm the check of {company}",
+    "seeRecords": "See records",
+    "seeRecordsLabel": "See the records the check of {company} would mark removed",
+    "voucherType": {
+      "sales": "Sale",
+      "receipt": "Receipt",
+      "credit_note": "Credit note",
+      "purchase": "Purchase",
+      "debit_note": "Debit note"
+    },
+    "records": {
+      "heading": "Records the check would mark removed: {tally}, {company}",
+      "intro": "Find each of these in Tally. Confirm the check only if they are deleted or cancelled there.",
+      "caption": "{count, plural, one {# record the check would mark removed} other {# records the check would mark removed}}",
+      "none": "None of these records is still here.",
+      "number": "Number",
+      "noNumber": "No number",
+      "date": "Date",
+      "party": "Party",
+      "noParty": "No party",
+      "type": "Type",
+      "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
+    },
+    "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
   }
 }

@@ -1972,22 +1972,50 @@
     {
       "idx": 281,
       "version": "7",
-      "when": 1795865806614,
-      "tag": "0281_j5_schedule",
+      "when": 1795866212899,
+      "tag": "0281_f2_site_field_stamps",
       "breakpoints": true
     },
     {
       "idx": 282,
       "version": "7",
-      "when": 1795865815940,
-      "tag": "0282_j5_schedule_rls",
+      "when": 1795866226264,
+      "tag": "0282_f2_sync",
       "breakpoints": true
     },
     {
       "idx": 283,
       "version": "7",
+      "when": 1795866227264,
+      "tag": "0283_tc2_tally_ingest",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795866228264,
+      "tag": "0284_tc2_tally_ingest_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1795866229264,
+      "tag": "0285_j5_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1795866230264,
+      "tag": "0286_j5_schedule_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
       "when": 1795883562639,
-      "tag": "0283_j5_review_fixes",
+      "tag": "0287_j5_review_fixes",
       "breakpoints": true
     }
   ]
