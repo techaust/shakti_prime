@@ -1,13 +1,18 @@
 import '../global.css';
 import { Tabs } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { SessionProvider, useSessionState } from '../src/auth/session-context';
+import { createApi } from '../src/auth/api';
+import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
 import { t } from '../src/i18n';
 import { SignInScreen } from '../src/screens/sign-in-screen';
 import { UnlockScreen } from '../src/screens/unlock-screen';
 import { UpdateScreen } from '../src/screens/update-screen';
 import { startSentry } from '../src/observability/sentry';
+import { createSyncEngine } from '../src/sync/engine';
+import { phoneDatabase } from '../src/sync/native-database';
+import { sessionTransport, SyncProvider, useSyncStatus } from '../src/sync/sync-context';
 import { ThemeRoot } from '../src/theme';
 
 startSentry();
@@ -45,11 +50,41 @@ function Gate() {
     case 'updateRequired':
       return <UpdateScreen minimum={state.minimum} />;
     case 'ready':
-      return (
-        <Tabs screenOptions={{ headerShown: false }}>
-          <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
-          <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
-        </Tabs>
-      );
+      return <ReadyApp owner={state.person?.email} />;
   }
+}
+
+/**
+ * The app once open: the tabs, with the sync engine on the phone's own store (F2). The store
+ * belongs to the person signed in; another person's is emptied before the first sync.
+ */
+function ReadyApp({ owner }: { owner: string | undefined }) {
+  const session = useSession();
+  const [engine] = useState(() =>
+    createSyncEngine(phoneDatabase(), sessionTransport(createApi(), session), {
+      ...(owner === undefined || owner === '' ? {} : { owner }),
+    }),
+  );
+  return (
+    <SyncProvider engine={engine}>
+      <AppTabs />
+    </SyncProvider>
+  );
+}
+
+function AppTabs() {
+  const status = useSyncStatus();
+  return (
+    <Tabs screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
+      <Tabs.Screen
+        name="conflicts"
+        options={{
+          title: t('tabs.conflicts'),
+          ...(status.toCheck === 0 ? {} : { tabBarBadge: status.toCheck }),
+        }}
+      />
+      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+    </Tabs>
+  );
 }

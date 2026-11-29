@@ -322,6 +322,10 @@ export {
   type FeatureFlagRow,
 } from './queries/field/feature-flags';
 export { fieldAppProfile } from './queries/field/me';
+// F2 sync engine.
+export { syncPull, SYNC_OVERLAP_MS, type SyncPullOutcome, type SyncPullRequest } from './sync/pull';
+export { syncPush, type SyncPushOptions } from './sync/push';
+export { SYNC_REGISTRY, pushableCommand, type SyncCollectionSpec } from './sync/collections';
 export { replayDeadLetter } from './commands/integrations/replay-dead-letter';
 export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';
@@ -685,6 +689,7 @@ export {
   HEARTBEAT_SILENCE_MS,
   shouldAlertSilence,
 } from './tally/sync-rules';
+export { isDebtorLedgerParent } from './tally/ledger-groups';
 export type {
   BatchCheck,
   BatchOutcome,
@@ -1013,6 +1018,42 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+export {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from './commands/tally/ingest';
+export {
+  mapTallyCompany,
+  readTallyConnector,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from './commands/tally/connectors';
+export {
+  findTallyConnector,
+  listHeldTallySnapshots,
+  listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorAlerts,
+  readTallyConnectorHealth,
+  readTallyCursor,
+  shouldAlertHeldRows,
+  type TallyConnectorAlertFacts,
+  type TallyConnectorAuth,
+  type TallyConnectorCompany,
+} from './queries/tally/connector';
+export {
+  connectorKeyContext,
+  newConnectorKey,
+  openConnectorKeys,
+  sealConnectorKey,
+} from './tally/connector-key';
 // HR1 people and leave
 export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
 export {
@@ -1086,3 +1127,33 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+export {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from './commands/projects/schedule-slots';
+export { saveCrew } from './commands/projects/schedule-crews';
+export {
+  recordUnavailability,
+  removeUnavailability,
+} from './commands/projects/schedule-unavailability';
+export {
+  findScheduleConflicts,
+  suggestSlots,
+  travelMinutes,
+  type SlotSuggestion,
+  type VisitFact,
+} from './projects/schedule';
+export {
+  boardSlotsQuery,
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  scheduleQueueQuery,
+  suggestScheduleSlots,
+} from './queries/projects/schedule-board';

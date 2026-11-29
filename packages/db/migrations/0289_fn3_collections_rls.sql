@@ -9,9 +9,9 @@
 -- one (a payment exists only from a Tally receipt).
 -- Reminders are read with finance.read over the order, as its milestones are, and never change.
 
--- 1. finance.reminders.process is platform-only, like the other workers' grants: the twenty-four
---    keys of U2's definition (FN1's twenty-two, procurement.reorder.draft and
---    procurement.po.print), kept, and this one.
+-- 1. finance.reminders.process is platform-only, like the other workers' grants: the twenty-five
+--    keys of TC2's definition (FN1's twenty-two, U2's procurement.reorder.draft and
+--    procurement.po.print, and TC2's tally.connector.sync), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -25,6 +25,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'finance.milestones.process',
                -- U2 reorder drafts and the purchase order's PDF and mail
                'procurement.reorder.draft', 'procurement.po.print',
+               -- TC2 a Tally connector's own calls
+               'tally.connector.sync',
                -- FN3 payment reminders
                'finance.reminders.process']::text[]
 $$;

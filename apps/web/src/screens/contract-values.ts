@@ -1,4 +1,9 @@
 import type {
+  // J5 scheduling board
+  UnavailabilityKind,
+  // TC2 Tally ingest
+  TallyCompanyProblem,
+  TallyConnectorAlert,
   // HR1 people and leave
   LeaveMovementKind,
   LeaveRequestState,
@@ -1097,6 +1102,29 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// TC2 Tally ingest.
+/** Why a connector is not reading a Tally company, from its heartbeat. */
+export const TALLY_COMPANY_PROBLEMS = [
+  'no_books_from',
+  'tally_behind_bos',
+  'waiting_on_bos',
+] as const satisfies readonly TallyCompanyProblem[];
+
+/** The alerts the jobs check raises about a connector. */
+export const TALLY_CONNECTOR_ALERTS = [
+  'silent',
+  'rows_held',
+] as const satisfies readonly TallyConnectorAlert[];
+
+/** A daily Tally snapshot's states. */
+export const TALLY_SNAPSHOT_STATES = [
+  'receiving',
+  'applied',
+  'held',
+  'confirmed',
+  'superseded',
+] as const;
+
 // U2 purchase orders
 /** A purchase order's states, in the order the machine moves through them. */
 export const PURCHASE_ORDER_STATES = [
@@ -1234,6 +1262,13 @@ export const AGEING_KINDS = ['all', 'customer', 'dealer'] as const satisfies rea
 /** At most this many labels in one sheet, and in one reprint. */
 export const LABEL_SHEET_MAX = 500;
 export const LABEL_REPRINT_MAX = 100;
+// J5 scheduling board
+/** The kinds of a person's time away. */
+export const UNAVAILABILITY_KINDS = [
+  'leave',
+  'training',
+  'other',
+] as const satisfies readonly UnavailabilityKind[];
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 /** When a payment falls due, in the order Settings › Payment terms offers them. */

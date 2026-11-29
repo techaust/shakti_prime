@@ -138,6 +138,11 @@ const SyncConflict = z
     status: z.literal('conflict'),
     reason: z.enum(['state_changed', 'field_newer_on_server', 'record_removed', 'stock_short']),
     server: z.record(z.string(), z.unknown()).nullable(),
+    /** `field_newer_on_server`: the fields of the edit the server kept as it has them. */
+    fields: z
+      .array(z.string().regex(/^[a-zA-Z]+$/))
+      .max(50)
+      .optional(),
   })
   .strict();
 
@@ -160,7 +165,9 @@ const SyncRejected = z
 
 /**
  * A later command for the same record is not run while an earlier one in the batch conflicted or
- * was rejected; the app sends it again once the engineer resolves the first.
+ * was rejected, nor a later command of the same project while an earlier one was refused for now
+ * (the server busy, a record changing at that moment); the app sends it again once the engineer
+ * resolves the first, or with the first when it is sent again.
  */
 const SyncHeld = z
   .object({

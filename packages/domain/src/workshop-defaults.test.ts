@@ -47,7 +47,16 @@ describe('workshop defaults', () => {
         holidays: [],
       },
       // J1 projects
-      projects: { standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'] },
+      projects: {
+        standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'],
+        // J5 scheduling board
+        schedule: {
+          roadFactor: 1.4,
+          averageSpeedKmh: 30,
+          bufferMin: 15,
+          workingDay: { startMin: 570, endMin: 1080 },
+        },
+      },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
       // FN1 payment milestones
@@ -247,7 +256,13 @@ describe('workshop defaults', () => {
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
-      field: { offlineDays: 5, minimumAppVersion: '1.0.0' },
+      field: {
+        offlineDays: 5,
+        minimumAppVersion: '1.0.0',
+        syncPageLimit: 500,
+        syncCursorDays: 30,
+        finishedProjectDays: 7,
+      },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
         unqualifiedLeadMonths: 24,

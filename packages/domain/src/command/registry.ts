@@ -227,6 +227,22 @@ import { setTaxRate } from '../commands/tax/set-tax-rate';
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+import {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from '../commands/tally/ingest';
+import {
+  mapTallyCompany,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from '../commands/tally/connectors';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -271,6 +287,19 @@ import { createLender, updateLender } from '../commands/crm/loans-lenders';
 // FN3 collections.
 import { sendPaymentReminder } from '../commands/finance/reminders';
 import { exportAgeing } from '../commands/finance/ageing-export';
+// J5 scheduling board.
+import {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from '../commands/projects/schedule-slots';
+import { saveCrew } from '../commands/projects/schedule-crews';
+import {
+  recordUnavailability,
+  removeUnavailability,
+} from '../commands/projects/schedule-unavailability';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -500,6 +529,18 @@ export const commands = Object.freeze({
   [setItemVendor.name]: setItemVendor,
   [recordVendorQuote.name]: recordVendorQuote,
   [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+  [ingestTallyBatch.name]: ingestTallyBatch,
+  [recordTallySnapshot.name]: recordTallySnapshot,
+  [confirmTallySnapshot.name]: confirmTallySnapshot,
+  [recordTallyHeartbeat.name]: recordTallyHeartbeat,
+  [recordTallyAlert.name]: recordTallyAlert,
+  [registerTallyConnector.name]: registerTallyConnector,
+  [mapTallyCompany.name]: mapTallyCompany,
+  [unmapTallyCompany.name]: unmapTallyCompany,
+  [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
+  [retireTallyConnectorKey.name]: retireTallyConnectorKey,
+  [revokeTallyConnector.name]: revokeTallyConnector,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,
@@ -560,6 +601,15 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+  [proposeSlot.name]: proposeSlot,
+  [confirmSlot.name]: confirmSlot,
+  [moveSlot.name]: moveSlot,
+  [cancelSlot.name]: cancelSlot,
+  [doneSlot.name]: doneSlot,
+  [saveCrew.name]: saveCrew,
+  [recordUnavailability.name]: recordUnavailability,
+  [removeUnavailability.name]: removeUnavailability,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

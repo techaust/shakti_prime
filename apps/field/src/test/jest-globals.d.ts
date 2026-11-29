@@ -8,6 +8,7 @@ declare global {
   function describe(name: string, body: () => void): void;
   function it(name: string, body: TestBody, timeout?: number): void;
   function beforeEach(body: TestBody): void;
+  function afterEach(body: TestBody): void;
   function afterAll(body: TestBody): void;
 
   function expect<T = unknown>(actual: T): jest.Matchers<void, T>;
@@ -33,6 +34,10 @@ declare global {
       toHaveBeenCalled(): R;
       toHaveBeenCalledTimes(times: number): R;
       toHaveBeenCalledWith(...args: unknown[]): R;
+      toHaveLength(length: number): R;
+      toHaveProperty(path: string): R;
+      toBeGreaterThanOrEqual(expected: number): R;
+      toBeLessThanOrEqual(expected: number): R;
     }
 
     interface Mock<T = unknown> {
@@ -47,6 +52,9 @@ declare global {
     function requireActual(moduleName: string): unknown;
     function spyOn(object: object, method: string): Mock;
     function clearAllMocks(): void;
+    function useFakeTimers(): void;
+    function useRealTimers(): void;
+    function advanceTimersByTimeAsync(ms: number): Promise<void>;
   }
 }
 

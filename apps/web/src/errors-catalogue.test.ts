@@ -22,9 +22,13 @@ vi.setConfig({ testTimeout: 60_000 });
 /**
  * Files whose `reason: '…'` is not a reason a person meets. The recorded API examples carry a
  * provider's own field of that name (a sync conflict's `state_changed`), which the screens never
- * show as an error.
+ * show as an error; the sync's conflict rules give those conflict reasons, which the field app's
+ * Conflicts screen words from its own catalogue (F2).
  */
-const NOT_ERROR_REASONS = new Set([join(here, '../../../packages/contracts/src/api/fixtures.ts')]);
+const NOT_ERROR_REASONS = new Set([
+  join(here, '../../../packages/contracts/src/api/fixtures.ts'),
+  join(here, '../../../packages/domain/src/sync/conflicts.ts'),
+]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
