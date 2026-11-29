@@ -179,11 +179,10 @@ wait_for: review: f2-sync fixes checked
 done_when: report: f2-sync prepped
 note: a full prep: take main in as the prep prompt says (main has H2 #308, 0260 to 0262, and FN1 #309, 0263 to 0268; HR1 may merge next, in which case take it too), F2's migrations after main's last. Besides the prep prompt, the re-check's finding 9 is allowed (the lead, 17:50): refuse a pushed change to an existing site (siteId set) that names no field with validation_failed and a new reason (its sentence in apps/field/messages/en.json, and its catalogue line if the web shows it), and make edited required for a merge command in NewCommand; one web-suite test and one jest test. H2's reservation_stock_short is now on main: STOCK_SHORT_REASONS should read it from main's name if one is exported. The slice has no web screen, so the journeys are the whole set run for the shared pictures (check none changed, or say why); CI's android job builds the app. Commit with the subject "report: f2-sync prepped".
 
-
-lane: 139
+lane: 145
 role: prep
-branch: feat/r3-warranty
-run_file: docs/runs/phase3/r3-warranty.md
-wait_for: none
-done_when: report: r3-warranty prepped
-note: replaces seat 2's lane 123, which never restarted (the lead, 19:10). After lane 136 (one prep at a time). The lead's commit 40482434 fixed the two journeys that blocked the last prep (labels counts 5 bins; the supplier field by exact label). Take main in as the prep prompt says (main now has H2 0260 to 0262 and FN1 0263 to 0268, and HR1 0269 to 0271 if #310 has merged), R3's migrations after main's last. R3 redefines app.next_document_no() and document_sequences_doc_type_check (J1's project series), the import kind checks, and adds rows to X4's reason registry: carry every line of main's latest; check app.platform_only_permissions() and the notification checks are untouched. R3's audit field is claimRejectedReason. If #310 has not merged, the catalogue pictures may change only by their date: say so and do not count it as the slice's. Commit with the subject "report: r3-warranty prepped".
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: report: h3-stock-counts prepped after h2
+done_when: report: h3-stock-counts prepped after hr1
+note: a light re-take: the branch was prepped on main up to FN1 (migrations 0269 to 0271, C1 in). HR1 (#310, 0269 to 0271) has since merged at 680b67c1. Take main in (a merge commit), H3's migrations after 0271 (0272 to 0274), the catalogue pictures and js-budget from main (re-raise a page only if it still fails, by 1 kB per share), check the redefinitions again against main's latest (HR1 redefines no shared function), typecheck, then every integrate.sh part and the journeys on all three projects. Commit with the subject "report: h3-stock-counts prepped after hr1".
