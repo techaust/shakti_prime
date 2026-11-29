@@ -39,7 +39,7 @@ export function milestoneMisfit(
 ): 'unfit' | 'values' | 'shape' | null {
   if (template.purpose !== null || template.category === 'authentication') return 'unfit';
   const plain = WHATSAPP_MILESTONE_PLAIN_SHAPES[milestone];
-  if (plain !== undefined && template.header === plain.header) {
+  if (plain?.header === template.header) {
     if (template.params.length !== plain.values) return 'values';
     return sameKinds(template.buttons, plain.buttons) ? null : 'shape';
   }

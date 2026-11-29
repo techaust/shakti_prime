@@ -314,6 +314,8 @@ const ACTIONS = {
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
   'finance.milestone.refresh': 'milestonesFellDue',
+  // FN3 collections.
+  'finance.reminder.send': 'paymentReminderSend',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',

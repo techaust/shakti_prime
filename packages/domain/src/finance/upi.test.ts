@@ -10,7 +10,9 @@ describe('upiIntentLink', () => {
         amount: '34104.50',
         note: 'ASH/PI/2026-27/0007',
       }),
-    ).toBe('upi://pay?pa=agrosolar.hub@okaxis&pn=Agro%20Solar%20Hub&am=34104.50&tn=ASH%2FPI%2F2026-27%2F0007');
+    ).toBe(
+      'upi://pay?pa=agrosolar.hub@okaxis&pn=Agro%20Solar%20Hub&am=34104.50&tn=ASH%2FPI%2F2026-27%2F0007',
+    );
   });
 
   it('escapes a name or note that would break the link', () => {

@@ -2166,7 +2166,8 @@
       "paymentTermsPublish": "Payment terms published",
       "proformaPdfAttach": "Proforma document attached",
       "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
-      "milestonesFellDue": "Payments fell due"
+      "milestonesFellDue": "Payments fell due",
+      "paymentReminderSend": "Payment reminder sent on WhatsApp"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -6656,7 +6657,8 @@
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
-      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total."
+      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
+      "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",

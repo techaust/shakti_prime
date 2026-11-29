@@ -1,7 +1,11 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { tierId } from '../../seeds/price-tiers';
 import { asMigrator } from './index';
-import { whatsappChannel, whatsappCustomer, type WhatsAppCustomerFixture } from './whatsapp-fixture';
+import {
+  whatsappChannel,
+  whatsappCustomer,
+  type WhatsAppCustomerFixture,
+} from './whatsapp-fixture';
 
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2): a customer a payment reminder can
 // reach, their confirmed order and its payment milestones, and the company's `payment_due`
@@ -92,7 +96,13 @@ export async function paymentDueTemplate(
   options: { withQr: boolean; status?: 'approved' | 'pending' },
 ): Promise<string> {
   const id = newId();
-  const params = ['Order', 'Payment', 'Amount', 'Due on', ...(options.withQr ? ['Pay by UPI'] : [])];
+  const params = [
+    'Order',
+    'Payment',
+    'Amount',
+    'Due on',
+    ...(options.withQr ? ['Pay by UPI'] : []),
+  ];
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into whatsapp_templates (id, entity_id, name, label, category, status, params, header, created_by)

@@ -89,18 +89,24 @@ const send = (milestoneId: string, remindedOn: string, who: Principal = workers(
 const due = (today: string) =>
   asPrincipal(workers(), (context) => readDueReminders(context, { entityId: E, today }));
 
-async function remindersOf(milestoneId: string): Promise<
+async function remindersOf(
+  milestoneId: string,
+): Promise<
   { days_after_due: number; reminded_on: string; with_upi: boolean; amount_due: string }[]
 > {
   return asMigrator(
-    (m) => m<{ days_after_due: number; reminded_on: string; with_upi: boolean; amount_due: string }[]>`
+    (m) => m<
+      { days_after_due: number; reminded_on: string; with_upi: boolean; amount_due: string }[]
+    >`
       select days_after_due, reminded_on::text, with_upi, amount_due::text
         from payment_reminders where payment_milestone_id = ${milestoneId}
        order by reminded_on`,
   );
 }
 
-async function messagesOn(threadId: string): Promise<{ template_params: unknown; status: string }[]> {
+async function messagesOn(
+  threadId: string,
+): Promise<{ template_params: unknown; status: string }[]> {
   return asMigrator(
     (m) => m<{ template_params: unknown; status: string }[]>`
       select template_params, status from whatsapp_messages
@@ -148,8 +154,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setUpi(upiBefore);
-  await asMigrator((m) => m`update whatsapp_milestones set is_active = false
-                              where entity_id = ${E} and milestone = 'payment_due'`);
+  await asMigrator(
+    (m) => m`update whatsapp_milestones set is_active = false
+                              where entity_id = ${E} and milestone = 'payment_due'`,
+  );
   await closeDb();
 });
 
@@ -157,12 +165,14 @@ describe('finance.reminder.send: who may run it', () => {
   it('refuses every person, the Executive and Accounts included, at the guard', async () => {
     const { milestoneId } = await customerWithDue(DAY);
     for (const who of [exec, accounts, lc]) {
-      expect(await failure(who, sendPaymentReminder, {
-        entityId: E,
-        milestoneId,
-        remindedOn: DAY,
-        values: VALUES,
-      })).toMatchObject({ code: 'forbidden', stage: 'guard' });
+      expect(
+        await failure(who, sendPaymentReminder, {
+          entityId: E,
+          milestoneId,
+          remindedOn: DAY,
+          values: VALUES,
+        }),
+      ).toMatchObject({ code: 'forbidden', stage: 'guard' });
     }
     expect(await remindersOf(milestoneId)).toEqual([]);
   });
@@ -365,8 +375,10 @@ describe('finance.reminder.send: what is not reminded', () => {
 
   it('sends nothing while the company has no active payment template', async () => {
     const { milestoneId } = await customerWithDue(DAY);
-    await asMigrator((m) => m`update whatsapp_milestones set is_active = false
-                                where entity_id = ${E} and milestone = 'payment_due'`);
+    await asMigrator(
+      (m) => m`update whatsapp_milestones set is_active = false
+                                where entity_id = ${E} and milestone = 'payment_due'`,
+    );
     try {
       expect((await send(milestoneId, DAY)).outcome).toBe('not_mapped');
     } finally {

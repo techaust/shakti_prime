@@ -130,6 +130,23 @@ export const ReservationScanWorkerResponse = z
 export type ReservationScanWorkerResponse = z.infer<typeof ReservationScanWorkerResponse>;
 
 /**
+ * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the
+ * QStash schedule `payment-reminders-<environment>` with an empty body: every company in turn,
+ * each milestone due a reminder queued in its own transaction as `system:workers`.
+ */
+export const PaymentRemindersWorkerBody = z.object({}).strict();
+export type PaymentRemindersWorkerBody = z.infer<typeof PaymentRemindersWorkerBody>;
+
+/**
+ * What one reminder run did: reminders queued, milestones it could not remind today (the
+ * WhatsApp rules, the customer already reminded, a template waiting), and whether it finished.
+ */
+export const PaymentRemindersWorkerResponse = z
+  .object({ queued: Count, notSent: Count, done: z.boolean() })
+  .strict();
+export type PaymentRemindersWorkerResponse = z.infer<typeof PaymentRemindersWorkerResponse>;
+
+/**
  * The nightly anonymisation of unqualified leads idle for the retention period
  * (`crm.lead.anonymise`, BLUEPRINT §7.9), called by the QStash schedule
  * `lead-anonymise-<environment>` with an empty body: every company in turn, each batch in its own

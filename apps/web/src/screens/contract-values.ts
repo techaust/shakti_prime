@@ -349,6 +349,8 @@ export const WHATSAPP_MILESTONES = [
 export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   quote_sent: 3,
   order_confirmed: 2,
+  // FN3: with the QR code; a plain template takes the first four.
+  payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
 
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */

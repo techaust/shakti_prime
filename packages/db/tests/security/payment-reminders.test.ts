@@ -124,7 +124,9 @@ describe('payment_reminders row security', () => {
   it('never changes, not even for its owner', async () => {
     expect(
       await failure(
-        asMigrator((m) => m`update payment_reminders set with_upi = false where id = ${reminderId}`),
+        asMigrator(
+          (m) => m`update payment_reminders set with_upi = false where id = ${reminderId}`,
+        ),
       ),
     ).toMatch(/never changed or removed/);
     expect(

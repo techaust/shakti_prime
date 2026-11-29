@@ -65,6 +65,7 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     expect(checkInMarginMinutes('lead-rescore')).toBe(60);
     expect(checkInMarginMinutes('lead-anonymise')).toBe(60);
     expect(checkInMarginMinutes('reservation-scan')).toBe(60);
-    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(10);
+    expect(checkInMarginMinutes('payment-reminders')).toBe(60);
+    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(11);
   });
 });

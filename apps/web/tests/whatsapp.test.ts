@@ -763,6 +763,7 @@ describe('the messaging worker', () => {
     hosted: false,
     buttonSecret: undefined,
     store: undefined,
+    siteUrl: undefined,
   });
 
   it('sends a queued message once and records Meta’s id; a repeat sends nothing', async () => {
