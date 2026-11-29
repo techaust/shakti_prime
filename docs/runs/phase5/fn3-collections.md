@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payment reminders to customers, ageing and exports |
 | Usage | briefed 29-11-2026 06:00 UTC by the lead (Opus 5.5 at high); built from 29-11-2026 by the builder (Opus 5.5 at high, on the seat's own account) |
-| State | prepped for integration (main at `ea57a87f`, U2 #311) |
+| State | prepped for integration (main at `e09d6aa8`, J5 #315) |
 | Next step | the lead integrates: the owner's `checks-ok` for `js-budget.json`, then the pull request |
 
 ## Brief
@@ -434,3 +434,71 @@ The lead reads the diff; no further re-check.
   - `main` moved during the prep to `7986a133` (#313, documents only: status and run files). It is not taken in, and no check reads those files.
   - Once, before the baselines, I ran `docker ps` (read-only), against the lane's rule. Nothing else ran `docker` except `fresh-db.sh` and `e2e:snap`, as the prompt allowed.
 - **For the lead:** `apps/web/js-budget.json` changed (the slice's `/finance/ageing` and `/price-master`), so the owner's `checks-ok` is needed.
+
+### 29-11-2026, Integration prep after J5 (cloud VM worktree `fn3-collections`, Postgres 54333, app 3033)
+- **Main taken in:** `origin/main` at `e09d6aa8` (#315, J5; with F2 #312, TC2 #314 and the four-part lint #316), by the merge commit `09b626a3` over the slice's `b3e99e0e`.
+  - Thirty-one files conflicted. Nineteen were screenshots, and `main`'s were taken, since every project was remade below.
+  - `en.json` went through `merge-json.py` with no key changed on both sides; a key-level check found the result equal to `main` plus the slice's own keys (7,584 keys), and a duplicate-key parse found none.
+  - `copy-lint.config.json` went through `merge-copylint.py`: 309 button keys, `main`'s 308 and the slice's `download`, none twice.
+  - `audit.ts` (`ageingKind` beside J5's `slotState` and `awayKind`), the schema index (`paymentReminders` beside J5's schedule tables) and the registry (FN3's two imports beside J5's) went through `merge-union.py`, and every hunk was read. J5's commands and FN3's are each registered once.
+  - `js-budget.json`: `main`'s `/price-master` entry (251, raised for TC2 and J5) was kept over the slice's 250. `/finance/ageing` is the slice's entry.
+  - SECURITY §3.1: `main`'s list of platform-only keys, plus `finance.reminders.process` at the end.
+  - `docs/data/*` were taken from `main` and regenerated.
+  - `pnpm install --offline --frozen-lockfile`: done in under a second from the store; `pnpm-lock.yaml` equals `main`'s.
+  - The worktree's `.env` lacked F1's four mobile keys again (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`); they were copied from `.env.example`, empty as there. Every database URL stays on 54333.
+- **Migrations:** `0281_fn3_collections` and `0282_fn3_collections_rls` are now `0288_fn3_collections` and `0289_fn3_collections_rls`.
+  - Their journal times stay after J5's `0287` (`1795883562639`): 0288 is at `1795934933880` and 0289 at `1795934946213`.
+  - Snapshots and SQL of 0281 to 0287 are `main`'s, byte for byte.
+  - `pnpm db:generate`: "No schema changes, nothing to migrate".
+  - DATABASE's status cell for `payment_reminders` went from "Built (0281)" to "Built (0288)", then `pnpm db:docs` ran. No other document cites the slice's numbers.
+- **Redefinitions (§10, Merging with main):**
+  - `app.platform_only_permissions()`: `main`'s latest is TC2's `0284_tc2_tally_ingest_rls.sql` (U2's 24 keys and `tally.connector.sync`). The moved `0289` was edited after the renumbering to carry all 25, then `finance.reminders.process`: 26 keys. Diffed against `0284`, the only change is the added key and its comment; the header comment now names TC2's definition. `PLATFORM_ONLY_PERMISSIONS` merged cleanly with the same 26, and SECURITY §3.1 lists the same 26.
+  - `app.whatsapp_send_extras()`: `main`'s latest is still `0227`; the slice's adds only the `template_header` column and `wt.header`.
+  - `whatsapp_templates_header_check`: `main`'s only definition is still `0204` (`none`, `document`); the slice's adds `image`.
+  - `app.order_loan_gate()` is called, not redefined; `main`'s latest is still FN1's `0264`.
+  - `entities_upi_id_check`, `payment_milestones_open_due_idx`, `app.payment_reminders_append_only()` and the five reminder definers: no migration of `main` names them.
+  - The slice does not touch `app.file_purpose_grant()`, `files_purpose_check`, the notification or activity type checks, or `app.next_document_no()`. None of `main`'s new migrations (0281 to 0287) redefines anything the slice's migrations define or call.
+  - Foreign keys: unchanged since the last prep; `main`'s new keys are on F2's, TC2's and J5's own tables.
+- **Shared lists, checked for a key used twice:**
+  - `nav.ts` held `CalendarClock` twice in its import, J5's Visit schedule and FN3's Payments due by age each adding it, with no conflict marker. Typecheck caught it ("Duplicate identifier 'CalendarClock'"); one import stays, with a comment naming both entries.
+  - None other. Checked: `en.json`, the copy-lint button keys, `PLATFORM_ONLY_PERMISSIONS`, `SYSTEM_MATRIX`, the permission and role-permission seeds, the registry, the events catalogue (its repeated command names are the same ten as on `main`), the testing lists, the workshop defaults and `audit.ts`'s code groups.
+  - Every one of the 38 non-picture files both sides changed was compared with the slice's own diff by changed lines. Only the hunks resolved above differ, so no closing brace was lost, no switch case cut and no line doubled.
+  - The matrix fixture: FN3's reminder row is `per(e, 0xc0)` in `payment_reminders`. TC2 uses `0xc0` to `0xc6` for its cursor, vouchers, ledger, snapshot, tombstone and refused row, and J5 uses `0xa0` to `0xa3` and `0x90`/`0x92` for its crew, member, slot and absence. Each id is a row key of a different table, as the fixture's many reused offsets are (`0x90` five times), and no table or polymorphic reference reads `payment_reminders` beside `tally_cursors`, so this is not a clash. The security suite's matrix passed.
+- **Typecheck right after the merge:** `Tasks: 12 successful, 12 total`, after the `nav.ts` fix (the first run failed only on it).
+- **integrate.sh in parts:** each on a fresh Postgres on 54340, `urls_not_on_54340=0`, the e2e step not run.
+  - `install lint format copylint generated typecheck`: every step `rc=0`, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Lint is `main`'s four-part `tools/lint/run.mjs`. No Prettier finding.
+  - `unit`: `rc=0`, 12 of 12 tasks, 0 cached, `=== INTEGRATION PARTIAL (unit)`. Counts:
+    - tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 349, db 172 and field 52 passed;
+    - tally-connector 68 passed and 1 skipped (69);
+    - domain 3,230 passed;
+    - web 1,343 passed and 1 skipped (1,344).
+  - `security dbverify`: `rc=0`, `=== INTEGRATION PARTIAL (security dbverify)`.
+    - Counts: db 2,327 (75 files), domain 1,807 (126 files) and web 562 (48 files), all passed.
+    - `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED` on `jsbudget` (`rc=1`): "/inventory/serials/[id] loads 242.1 kB of JavaScript (gzip), over its budget of 242 kB".
+    - The merge caused this: FN3's menu entry beside TC2's and J5's. `main`'s 242 held without FN3's entry, and the slice's last prep held without TC2's and J5's.
+    - Fix in `79176126`: `/inventory/serials/[id]` goes to 243, with the reason in the file's pattern. `/price-master` measured 250.0 kB under `main`'s 251, so it was not raised. No other page was raised.
+  - `audit build jsbudget gitleaks`, after the fix: every step `rc=0`, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, already reviewed and ignored.
+    - Build: 2 of 2 tasks, 0 cached.
+    - Budget: "Every page is within its budget (86 pages)".
+    - Gitleaks: 28 commits scanned, no leaks found.
+- **Journeys and Linux baselines:** one project at a time in the Linux image (`e2e:snap`). Before each run, `fresh-db.sh shakti-pg-fn3-collections 54333` gave the slot an empty database. The build was the worktree's own, from the last integrate part.
+
+  | Project | Update run (`--update-snapshots=changed`) | Changed / new pictures | Verify run, on a fresh database again |
+  |---|---|---|---|
+  | desktop-light | 272 passed | 10 changed, 0 new | 272 passed, nothing changed |
+  | desktop-dark | 257 passed, 15 skipped | 10 changed, 0 new | 257 passed, 15 skipped, nothing changed |
+  | phone | 257 passed, 15 skipped | 3 changed, 0 new | 257 passed, 15 skipped, nothing changed |
+
+  - Each changed picture was measured against its old one and opened as a side-by-side. The same ten pictures changed in both desktop themes, with the same areas.
+    - **The menu entry ("Payments due by age"), desktop only, 6 pictures per theme:** `design`, `admin-agents`, `integration-health` and `settings-pipelines` (`main`'s pictures, which lacked FN3's entry), and `imports-identity-left-out` and `imports-job` (the slice's pictures, which lacked TC2's and J5's). In each, the change is inside the menu column (x 8 to 230), where the menu's mask grows by one entry: 0.05 % to 0.30 % of the pixels. Light `settings-pipelines` also has 190 pixels of rendering noise in the page (a colour difference of at most 3 of 765).
+    - **The home pages' card "Payments due by age", in every project:** `home-accounts`, `home-general-manager` and `home-executive`, taken from `main` with J5's Visit schedule card. The new card goes in its menu order and the cards after it move along. The desktop executive and general manager pages grow by 88 and 108 px, and each phone page by 110 px.
+    - **The slice's "Payment reminders" panel on the order page, desktop:** `finance-order-payments-accounts`, taken from `main`. The panel is at the foot, with "No reminder has been sent for this order", and the page grows by 158 px.
+    - The slice's own pictures (`collections-ageing`, `collections-order-reminders`, `whatsapp-templates`, `order-page`, `finance-order-payments-converter`) and every other picture passed unchanged.
+  - The pictures went in per project as `cee55f16` (desktop-light), `0028c6bc` (desktop-dark) and `c55739d1` (phone), each with the subject "test(e2e): fn3-collections's Linux baselines (<project>)", committed after its update run and before its verify run.
+- **Fixes:** the `nav.ts` import, the moved `0289`'s platform-only list (TC2's key), DATABASE's status cell (the moved number) and the `/inventory/serials/[id]` budget. The merge broke each of them, and nothing else changed.
+- **Unfinished or uncertain:**
+  - J5's Visit schedule and FN3's Payments due by age now show the same `CalendarClock` icon, side by side in the menu and on the home pages. The merge kept both as built; whether FN3 takes another icon is the lead's call.
+  - R3 (0288 to 0291 on its own branch) waits for the owner's `checks-ok`. Whichever of R3 and FN3 merges second moves its migrations again.
+- **For the lead:** `apps/web/js-budget.json` changed (the slice's `/finance/ageing` and now `/inventory/serials/[id]` at 243), so the owner's `checks-ok` is needed.
