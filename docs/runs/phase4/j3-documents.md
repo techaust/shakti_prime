@@ -454,3 +454,68 @@ FN1 (#309, migrations 0263 to 0268) merged while the first pass ran. `main` was 
   - `documents.document.file` with a project;
   - `own` widened to the project's assignee;
   - the two questions: the milestones' `requires`, and customer merges.
+
+### 29-11-2026, Integration prep after U2 (the lead's VM, worktree `/home/user/shakti-wt/j3-documents`, Postgres 54331, app 3031; the slice builder on Opus 5.5 at high)
+`main` was taken in at `7986a133` (#313, documents only, after U2 #311 `ea57a87f`, migrations 0272 to 0280). This section holds where it differs from the three above.
+- **Merge commit `342e20b1`** from `4dd4a70c`, as §5 says: `git merge --no-commit origin/main`, `pnpm install --offline --frozen-lockfile`, `renumber-migrations.mjs origin/main 4dd4a70c`, `pnpm db:generate` ("No schema changes, nothing to migrate"), then `pnpm db:docs` and `machines:docs`.
+  - `en.json` by `merge-json.py`: no key both sides changed. `copy-lint.config.json` by `merge-copylint.py`.
+  - The migrations' journal and snapshots and `docs/data/*` were taken from `main`, then renumbered or regenerated.
+  - The lists by `merge-union.py`, each hunk read. Four needed a hand:
+    - `activity-details.tsx`: J3's `documentState` case had lost its `: wordsOf(value);` before U2's `purchaseOrderState`.
+    - `e2e/support/users.ts`: `DOCUMENTS_JOURNEY` had lost its `} as const;` and U2's doc comment its `/**`.
+    - `e2e/setup/seed.ts`: a blank line between J3's and U2's blocks.
+    - `enum-sync.test.ts`: U2's imports got their `// U2 purchase orders` comment back.
+  - `05-database.md`'s `files` row by hand: `main`'s purposes (with `purchase_order_pdf`) and J3's `account_id`.
+  - `js-budget.json` from `main`. That also dropped J3's own `/settings/document-requirements` entry, which the budget step caught (below).
+  - Typecheck at once: 12 of 12 tasks successful.
+- **Migrations' new numbers:**
+  - 0272 → **0281** `j3_documents`, 0273 → **0282** `j3_documents_rls`, 0274 → **0283** `j3_documents_project_fk`.
+  - 0281 and 0283 are byte for byte their earlier SQL. 0282 changed only as the next item says.
+  - Journal times: 0280 `1795830866500`, 0281 `…867500`, 0282 `…868500`, 0283 `1795875790135`.
+  - The chain 0280 → 0281 → 0282 → 0283 links by `prevId`.
+  - DATABASE cites 0281, 0282 and 0283 in J3's rows. U2's rows keep 0272.
+- **Redefinitions against `main`'s latest:**
+  - `app.file_purpose_grant()`: `main`'s latest is U2's 0280. J3's 0282 was FN1's 0266 plus `customer_document`, so it **dropped U2's `purchase_order_pdf` writer (`files.process:entity`) and reader (`procurement.rate.read`)**.
+    - Fixed in 0282 after the renumbering: U2's two lines are back.
+    - The function now differs from 0280 only by J3's one `customer_document` writer line. Its comment names U2's definition as the base.
+  - `files_purpose_check`: J3 does not redefine it. `main`'s latest, U2's 0279, lists `customer_document`, `proforma_pdf` and `purchase_order_pdf`. J3 adds only its own `files_account_check`.
+  - `app.platform_only_permissions()` and the notification checks: J3 redefines neither. U2's 24 keys (0273) and its notification types stand as `main` has them.
+  - `app.project_missing_documents()`: redefined only by J1's 0254 and J3's 0282. `app.file_is_filed()`, `app.file_is_sensitive()`, `app.documents_guard_update()` and `app.documents_missing()` are J3's alone.
+  - Policies on `files`: J3 adds `files_customer_document_read` and the restrictive `files_customer_document_insert`. It replaces none of `main`'s.
+  - Foreign keys: J3's (`documents`, `identity_documents`, `files.account_id`, `documents_project_entity_fk`) are its own and unchanged. No foreign key of `main`'s is redefined.
+- **The matrix fixture's offsets:** U2's `purchase_order_pdf` file is at `per(e, 0xa0)`, the offset J3's bill file had in `files`, so they would collide.
+  - J3's bill and identity files (and the document, identity and requirement rows keyed by them) move to **`0xa5` and `0xa6`**. Free in every table: FN1's proforma PDF file is at `0xa4`, U2's rows at `0x90` to `0x94`, HR1's at `0xb0` to `0xbb` and `id(0x0701)` to `id(0x0703)`.
+- **Keys used twice:** none new.
+  - Checked: the registry, `audit.ts`'s actions, value kinds and `FIELD_KINDS`, journey user keys, `testing/index.ts`, the fixture's maps, `grants.test.ts`, the matrix, `enum-sync`'s checks, `nav.ts` ids and addresses, the event catalogue, the permissions, and `copy-lint.config.json`'s lists.
+  - `catalogue.pump_curve.set` twice in `audit.ts`, and the repeated keys across `agent-refusals.test.ts`'s separate maps, are as `main` has them. J3's third `files.upload.begin` is in its own map, as before.
+- **`integrate.sh`, four parts on a fresh Postgres on 54340** (`urls_not_on_54340=0` in each):
+  - `install lint format copylint generated typecheck`: every step rc=0; `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: rc=0; `=== INTEGRATION PARTIAL (unit)`. Domain 3,132; web 1,314 passed and 1 skipped; contracts 347; db 172; tokens 146; ui 107; voice 49; voice-agent 23; copy-lint 17; tally-connector 68 passed and 1 skipped; field 31.
+  - `security dbverify`, with CI's OCR model in `OCR_LANG_PATH` (SHA-256 `45b4cb34…fcff91` checked): rc=0 both; `=== INTEGRATION PARTIAL (security dbverify)`.
+    - db: 73 files, 2,198 passed. Domain: 124 files, 1,753 passed. Web: 45 files, 520 passed.
+    - The 5 masking cases of `customer-documents.test.ts` ran. `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED`, on the JavaScript budget alone:
+    - "/price-master loads 249.2 kB of JavaScript (gzip), over its budget of 249 kB". Cause: J3's Document requirements entry beside U2's.
+    - "/settings/document-requirements … has no budget". Cause: J3's own entry lost with `main`'s file.
+    - Fixed (`c3b531ff`): J3's entry restored as it was (219), and `/price-master` raised by 1 kB, 249 → 250, with its reason. `/admin/integrations` and `/calling` pass on `main`'s raised budgets and were not touched.
+  - The same part again: rc=0 each; `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, all reviewed and ignored. Build: 2 of 2 tasks.
+    - JavaScript budget: every page within its budget (83 pages). Gitleaks: 36 commits, no leaks.
+- **Journeys and Linux baselines** (owner, 28-11-2026: "seats baselines: yes").
+  - Each run was on a fresh slot database: `fresh-db.sh shakti-pg-j3-documents 54331`, `db:migrate`, `db:seed`, then `e2e:snap -- --project=<project>`. Update first with `--update-snapshots=changed`, then verify without it.
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 264 passed, 1 skipped, no picture written | 264 passed, 1 skipped, nothing changed |
+  | desktop-dark | 250 passed, 15 skipped, no picture written | 250 passed, 15 skipped, nothing changed |
+  | phone | 250 passed, 15 skipped, no picture written | 250 passed, 15 skipped, nothing changed |
+
+  - The skipped desktop-light case is J3's upload journey (`documents.spec.ts:48`). It needs the OCR model on the server, so it skips here as it does in CI's journeys job. The desktop-dark and phone skips are the journeys that run on desktop-light only.
+  - U2's own journeys (`purchase-orders.spec.ts`) and J3's pass side by side.
+- **Pictures:** none new or changed, so there is no baselines commit this time.
+  - U2 adds no menu entry (its orders and receipts are tabs of Procurement) and no home-page card.
+  - So the J3 pictures of the HR1 prep stand as they are: the four Executive menu pictures, `home-executive`, and J3's own `customer-documents` and `document-requirements`.
+  - J3's own pictures were opened again. They show the seed's fixed dates (01-04-2026), nothing that changes from run to run.
+- **`main` moved during this prep:** F2 and TC2 merged (#314, `4a0309a3`), with migrations 0281 to 0284 and new menu pictures (`design`, `admin-agents`, `integration-health`, `settings-pipelines` and others).
+  - The branch now repeats 0281 to 0283 and needs `main` taken in again before its pull request, with the same checks.
+- **Left for the lead at integration**, as before: the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions (the milestones' `requires`, customer merges).
