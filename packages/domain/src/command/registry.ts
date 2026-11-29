@@ -256,6 +256,8 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// FN3 collections.
+import { sendPaymentReminder } from '../commands/finance/reminders';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -507,6 +509,8 @@ export const commands = Object.freeze({
   [attachProformaPdf.name]: attachProformaPdf,
   [settleCancelledOrder.name]: settleCancelledOrder,
   [refreshMilestones.name]: refreshMilestones,
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+  [sendPaymentReminder.name]: sendPaymentReminder,
   // J1 projects
   [draftProject.name]: draftProject,
   [createProject.name]: createProject,

@@ -381,6 +381,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
+  'finance.reminders.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

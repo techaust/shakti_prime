@@ -506,6 +506,7 @@
     "whatsapp_milestone_template_unfit": "This template is sent for something else and cannot be used here. Choose another template.",
     "whatsapp_milestone_values": "This template has a different number of blanks from what this update fills in. Choose a template with the right blanks.",
     "whatsapp_milestone_template_shape": "This template does not have the buttons or the document this update sends with it. Choose a template made for this update.",
+    "whatsapp_milestone_needs_upi": "This template sends a QR code to pay by UPI, and this company has no UPI ID. Add the UPI ID in Settings › Companies, or choose a template without the QR code.",
     "whatsapp_template_purpose_shape": "The code template must be an authentication template with one copy-code button. Register it that way, as it was sent to WhatsApp.",
     "whatsapp_template_mapped": "A customer update is sent with this template, so only its label can change. Choose another template for that update first.",
     "whatsapp_code_required": "A quote of this value is accepted on WhatsApp only with the code sent to the customer.",
@@ -4473,7 +4474,8 @@
       "projects_draft": "Start a project when an order that needs installing is confirmed",
       "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
       "finance_read": "See proformas, payments due and payments",
-      "finance_milestones_process": "Plan the payments of a confirmed order"
+      "finance_milestones_process": "Plan the payments of a confirmed order",
+      "finance_reminders_process": "Remind customers on WhatsApp of payments due"
     },
     "empty": "There are no roles to show.",
     "locked": {

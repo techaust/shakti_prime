@@ -95,5 +95,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // FN3: the daily payment reminders (`finance.reminder.send`): it reads the company's due
+    // milestones and queues each reminder on the customer's chat through three definers, and reads
+    // no order or customer by a person's rule. A loan-gated milestone's loan is read through
+    // app.order_loan_gate() with finance.milestones.process above.
+    { key: 'finance.reminders.process', scope: 'all' },
   ],
 };

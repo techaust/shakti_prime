@@ -1905,6 +1905,20 @@
       "when": 1795830857500,
       "tag": "0271_hr1_people_manager_name",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1795931496630,
+      "tag": "0272_fn3_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795931511346,
+      "tag": "0273_fn3_collections_rls",
+      "breakpoints": true
     }
   ]
 }

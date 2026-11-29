@@ -68,6 +68,9 @@ describe('workshop defaults', () => {
             loanGate: 'none',
           },
         ],
+        // FN3 collections
+        reminderDays: [0, 3, 7],
+        ageingBucketDays: [30, 60, 90],
       },
       crm: {
         dispositions: [

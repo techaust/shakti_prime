@@ -93,6 +93,14 @@ export interface WorkshopDefaults {
      * segment (Settings › Payment terms).
      */
     readonly milestoneSteps: readonly MilestoneStep[];
+    // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2, §10).
+    /**
+     * When a payment still unpaid is reminded on WhatsApp: days after its due date, the due date
+     * itself first. Each step is sent once; a step missed is not sent once a later one is.
+     */
+    readonly reminderDays: readonly number[];
+    /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
+    readonly ageingBucketDays: readonly [number, number, number];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -412,6 +420,10 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
         loanGate: 'none',
       },
     ],
+    // FN3: phase5.md §10, on the due date, after 3 days and after 7 days; buckets of 30, 60 and 90
+    // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
+    reminderDays: [0, 3, 7],
+    ageingBucketDays: [30, 60, 90],
   },
   crm: {
     /**

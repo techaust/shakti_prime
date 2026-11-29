@@ -1,4 +1,5 @@
 import {
+  WHATSAPP_MILESTONE_PLAIN_SHAPES,
   WHATSAPP_MILESTONE_SHAPES,
   WHATSAPP_MILESTONE_VALUES,
   WHATSAPP_PURPOSE_SHAPES,
@@ -27,12 +28,21 @@ const sameKinds = (
   kinds: readonly string[],
 ): boolean => buttons.length === kinds.length && buttons.every((b, i) => b.kind === kinds[i]);
 
-/** Why a template cannot be mapped to a milestone, or null when it fits. */
+/**
+ * Why a template cannot be mapped to a milestone, or null when it fits: the milestone's shape
+ * with all its values, or its plain shape (`WHATSAPP_MILESTONE_PLAIN_SHAPES`: a payment reminder
+ * without the UPI link's QR code) with the values before the link.
+ */
 export function milestoneMisfit(
   milestone: (typeof WHATSAPP_LIVE_MILESTONES)[number],
   template: TemplateParts,
 ): 'unfit' | 'values' | 'shape' | null {
   if (template.purpose !== null || template.category === 'authentication') return 'unfit';
+  const plain = WHATSAPP_MILESTONE_PLAIN_SHAPES[milestone];
+  if (plain !== undefined && template.header === plain.header) {
+    if (template.params.length !== plain.values) return 'values';
+    return sameKinds(template.buttons, plain.buttons) ? null : 'shape';
+  }
   if (template.params.length !== WHATSAPP_MILESTONE_VALUES[milestone].length) return 'values';
   const shape = WHATSAPP_MILESTONE_SHAPES[milestone];
   if (template.header !== shape.header || !sameKinds(template.buttons, shape.buttons)) {
