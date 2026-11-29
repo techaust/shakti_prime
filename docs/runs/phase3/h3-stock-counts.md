@@ -781,3 +781,33 @@ Error: expect(locator).toHaveScreenshot(expected) failed
 5. **H2's reservation lists during a live count (open point 6):** extend the blind restrictive policies to `reservations` the way C1 did for availability: a holder of `inventory.count.record` without `inventory.stock.adjust` sees no reserved quantity of an item a live count covers; every other reader unchanged. A test on both pools.
 6. **The slice's seed rows on other screens (open point 3):** accepted as Q1's and H2's were; say so in the report.
 Do not take `main` in; the prep after this round does, and runs the journeys on all three projects.
+
+### 29-11-2026, integration prep after fixes 3 (cloud VM, PC worktree rules, Opus 5.5 at high)
+**`main`:** still `680b67c1` (#310 HR1), already merged into the branch by `e475c0c3`. `main` had not moved (U2 #311 had not merged), so no new merge commit was made. The branch starts at `1216e056` (fixes 3).
+- `pnpm install --offline --frozen-lockfile`: lockfile up to date, nothing changed.
+- `renumber-migrations.mjs origin/main HEAD`: `main`'s last is 0271, and H3's stay **0272** (`h3_stock_counts`), **0273** (`h3_stock_counts_rls`) and **0274** (`h3_count_availability`). The journal came out the same as the branch's. The only change was fresh snapshot ids in 0272 to 0274, so I restored the committed snapshots.
+- `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs`: no change.
+- `pnpm typecheck` straight after: 12 successful.
+- `.env` again lacked F1's four keys (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`). I added them empty and left the database URLs alone.
+
+**Redefinitions checked against `main`'s latest:**
+
+| What | Result |
+|---|---|
+| `app.free_availability()`, `app.line_availability()` (0274) | Still defined only in H2's 0261 before 0274. Diffed function by function: the only change is the `hidden` flag from `app.stock_count_hides()`, which nulls the quantities. Everything else is 0261's text. |
+| `reservations` policies | `main` has one, H2's permissive `reservations_read` (0261), and no later migration touches it. H3's new `reservations_count_blind` (0273) is a restrictive `for select to app_user, app_reader` policy beside it. It leaves `reservations_read` and H2's grants as they are. H2's definers (`app.stock_reserve()`, `app.stock_unreserve()`, `app.fill_backorders()`) are security definers run as the owner, so the policy does not reach them. |
+| `stock_balances`, `stock_movements`, `serials` | H3 only adds its restrictive `*_count_blind` policies. No migration from 0262 to 0271 touches a policy or grant on these tables. |
+| `app.platform_only_permissions()`, `app.stock_move()`, `app.next_document_no()`, `document_sequences_doc_type_check`, permission rows | 0272 to 0274 redefine none of them and insert no permission. H3's `inventory.count.record` lives in the code seed only (`PERMISSION_KEYS` 122 on `main`, 123 here). |
+| U2's stock reason rows and its `app.stock_move()` | U2 is not on `main`, so there was nothing to check. H3 does not redefine `app.stock_move()` or add a reason row (posting uses H1's `count` reason). |
+| H3's 14 `app.stock_count*` functions | No migration before 0272 defines any of them. |
+| H3's foreign keys and checks (0272) | All of them are on H3's own two tables. Their targets (`bins`, `items`, `warehouses`, `serials (id, entity_id, item_id)`, `principals`, `entities`) are unchanged on `main`. |
+| Shared lists checked for a key used twice | None new:<br>- `en.json` (object-pairs check) and the copy-lint lists: none.<br>- `PERMISSION_KEYS`: none.<br>- `packages/db/src/testing/index.ts`: `user` and `voice_session` repeat, exactly as on `main`.<br>- The matrix fixture's offsets: the repeated set is exactly `main`'s. |
+
+**`integrate.sh` in four parts** (each through `heavy.sh`, its own Postgres on 54340):
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0; no Prettier finding |
+| unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 168, domain 3,071, web 1,306 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31 (jest, 7 suites) |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,128 (72 files), domain 1,711 (123 files), web 506 (43 files), all passed; `db:verify` rc=0 |
+| audit build jsbudget gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; the build was forced and passed; 80 pages within budget (`/catalogue` 247.3 of 248, `/admin/integrations` 243.1 of 244, `/inventory/counts` and the review 245.8 of 256, the counting screen 210.0 of 218, the sheet 191.9 of 201); gitleaks: 52 commits, no leaks |
