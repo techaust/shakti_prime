@@ -904,3 +904,39 @@ I opened every changed picture beside `main`'s copy (and the branch's own before
 2. **The lead's note listed `app.next_document_no()`, `document_sequences_doc_type_check`, `app.platform_only_permissions()`, the notification checks and the file purpose function and check** as H3 redefinitions to carry. H3's migrations redefine none of them (checked by grep over 0281 to 0283), so `main`'s latest definitions, with U2's `goods_receipt`, `procurement.reorder.draft`, `procurement.po.print`, its notification types and the purchase order PDF purpose, stand as `main` has them.
 3. **Budgets near their limits:** `/catalogue` 247.6 of 248 and `/admin/integrations` 243.4 of 244; the next slice's menu entry will likely put them over.
 4. **`stock-card`'s hub select** now shows H3's "Back store, dark" in every project (above). If the lead wants it back on "Journey godown", the U2 form's default or H3's hub names would have to change; I did neither.
+
+### 29-11-2026, integration prep after J5 (cloud VM, slot 3, PC worktree rules, Opus 5.5 at high)
+**`main` taken in:** `e09d6aa8` (#315 J5, after #316 the four-part lint, #314 TC2 and #312 F2), by the merge commit `a028f93c`, from the branch's `6798f27a`, with [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) and its helpers:
+- **`merge-union.py`** on the nine list files: `contract-values.ts` and its test, `schema/index.ts`, the matrix fixture, `testing/index.ts`, `enum-sync`, `grants`, the machine registry and reader parity. Each hunk was a plain union of H3's and TC2's or J5's entries, and I read each one by hand.
+  - In `enum-sync` the union put the `// U2 purchase orders` comment above TC2's imports. I moved it back above U2's.
+  - I added a blank line after H3's block in `contract-values.ts`.
+- **`merge-json.py`** on `en.json`: no key changed on both sides.
+- **`merge-copylint.py`:** the button pattern is the exact union of both sides, 312 keys.
+- **Lost or doubled lines:** I checked every file both sides changed (28) for a line of either side missing from the result, and for a doubled adjacent line `main` and the branch do not have. I found none: no lost closing brace, no cut switch case.
+- **`js-budget.json`:** `main`'s `/price-master` entry (251) kept in place of H3's 250; H3's four count pages kept.
+- **Taken from `main`, then regenerated or remade:** the 17 conflicting pictures, `docs/data/*`, `docs/state-machines/readme.md`, and the migration journal and snapshots.
+- **`pnpm install --offline --frozen-lockfile`:** nothing changed.
+- **`renumber-migrations.mjs origin/main 6798f27a`:** `main`'s last is 0287, so H3's migrations move:
+  - **0281 → 0288** (`h3_stock_counts`);
+  - **0282 → 0289** (`h3_stock_counts_rls`);
+  - **0283 → 0290** (`h3_count_availability`).
+  - The SQL is byte for byte the same. The journal times come after 0287 (`1795883562639`): 0288 `…563639`, 0289 `…564639`, 0290 `1795903639487`.
+- **`pnpm db:generate`:** "No schema changes, nothing to migrate". `db:docs` and `machines:docs` regenerated.
+- **`05-database.md`'s H3 numbers corrected:**
+  - the two tables 0288;
+  - the six definer rows and the four `*_count_blind` policies 0289;
+  - `app.line_availability()` and `app.free_availability()` "0261, 0290".
+  - F2's and TC2's own 0281 to 0284 citations stand.
+- **`pnpm typecheck` straight after the merge:** 12 successful.
+- **`.env`:** it again lacked F1's four keys, which I added empty; the database URLs stay on 54333.
+
+**Redefinitions checked against `main`'s latest:**
+
+| What | Result |
+|---|---|
+| What 0288 to 0290 redefine | Only `app.free_availability()` and `app.line_availability()` (0290), and H3's own restrictive `*_count_blind` policies on `stock_balances`, `stock_movements`, `serials` and `reservations` (0289). Every other function is H3's own `app.stock_count*`, and no earlier migration defines one. |
+| `app.free_availability()`, `app.line_availability()` | Still defined only in H2's 0261 before 0290. None of F2's, TC2's or J5's migrations (0281 to 0287) names them or `app.preview_availability()`. |
+| Policies and grants on the stock tables and `reservations` | None of 0281 to 0287 adds a policy, grant or alteration on them. TC2's 0284 names `inventory.reservations.process` only in its platform-only list. |
+| `app.platform_only_permissions()` (TC2's 0284: U2's 24 keys plus `tally.connector.sync`), `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks, `app.next_document_no()`, `document_sequences_doc_type_check`, `app.stock_move()` and the reason rows | H3 redefines none of them; no statement in 0288 to 0290 names any. So `main`'s latest stands as `main` has it, with nothing to carry. H3 adds no file purpose (its sheet is a print template), no notification, activity or document number. Its one permission, `inventory.count.record`, is a person's permission in the code seed, the only difference in `permissions.ts`. |
+| H3's foreign keys and checks (0288) | All on H3's two tables. Their targets are unchanged by F2, TC2 and J5. |
+| Shared lists checked for a key used twice | None new: `en.json`, the copy-lint config and `js-budget.json` (object-pairs check). The matrix fixture's repeated offsets are exactly `main`'s set. H3's `0x83` and `0x84` are used once each, clear of TC2's and J5's. |
