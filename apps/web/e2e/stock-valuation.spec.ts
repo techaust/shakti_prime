@@ -44,6 +44,13 @@ test.describe('the month-end stock check as Accounts', () => {
     const months = dataGrid(page, 'Months checked against Tally, newest first');
     // A fresh database has none; a run again on the same one opens the month it recorded before.
     if ((await months.getByRole('link', { name: label }).count()) === 0) {
+      // The form as it opens. Its month and year start at last month, so they are masked; the grid
+      // is left out, since the other projects record their months beside this one.
+      const form = page.getByRole('region', { name: 'Record a month' });
+      await snap(page, 'stock-valuation-record', {
+        element: form,
+        mask: [form.getByLabel('Month', { exact: true }), form.getByLabel('Year', { exact: true })],
+      });
       await (await hydrated(page.getByLabel('Month', { exact: true }))).selectOption(month.value);
       await page.getByLabel('Year', { exact: true }).selectOption('2026');
       await page.getByLabel('Tally closing stock value').fill('12,45,000.50');

@@ -211,9 +211,26 @@ describe('correcting a stock valuation check', () => {
       asMigrator(
         (m) => m`update stock_valuation_checks set tally_value = 1 where id = ${fixed(1)}`,
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/stock_valuation_checks is append-only/);
     await expect(
       asMigrator((m) => m`delete from stock_valuation_checks where id = ${fixed(1)}`),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/stock_valuation_checks is append-only/);
+  });
+
+  it('is never emptied, even by the owner', async () => {
+    // Rolled back whatever happens: a truncate that went through would empty every company's months.
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`truncate stock_valuation_checks`;
+          throw new Error('the truncate went through');
+        }),
+      ),
+    ).rejects.toThrow(/stock_valuation_checks is append-only/);
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from stock_valuation_checks where id = ${fixed(1)}`,
+    );
+    expect(row?.n).toBe(1);
   });
 });

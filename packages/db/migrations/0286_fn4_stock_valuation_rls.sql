@@ -7,10 +7,15 @@
 -- is entered by a person (tally_source 'entered'); the connector's stock summary will arrive
 -- through a definer of its own. No agent holds either grant, and readonly_reporter reads no cost.
 
--- 1. A check is never changed or removed, by any role.
+-- 1. A check is never changed or removed, by any role, the table owner included: a row trigger
+--    for update and delete, and a statement trigger for truncate, which a row trigger never sees.
 create trigger stock_valuation_checks_append_only
   before update or delete on stock_valuation_checks
   for each row execute function app.raise_append_only();
+--> statement-breakpoint
+create trigger stock_valuation_checks_no_truncate
+  before truncate on stock_valuation_checks
+  for each statement execute function app.raise_append_only();
 --> statement-breakpoint
 
 -- 2. Whether a check is the next version of a company's month the caller reads, with the BOS

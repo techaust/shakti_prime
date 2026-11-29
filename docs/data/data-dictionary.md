@@ -6194,6 +6194,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Triggers**
 
 - `stock_valuation_checks_append_only`: before update or delete, runs `app.raise_append_only()`
+- `stock_valuation_checks_no_truncate`: before truncate, runs `app.raise_append_only()`
 
 **Row-level security:** enabled and forced; 2 policies.
 
