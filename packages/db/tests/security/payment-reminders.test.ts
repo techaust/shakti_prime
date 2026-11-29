@@ -175,6 +175,23 @@ describe('the reminder definers', () => {
     }
   });
 
+  it('hold the milestone from the facts to the queue, so the link asks for what is recorded (L2)', async () => {
+    const message = await asPrincipal(workers(), async (ctx) => {
+      await ctx.tx.execute(sql`select * from app.payment_reminder_facts(${milestoneId}::uuid)`);
+      // A payment landing now waits for the reminder's transaction instead of changing the amount.
+      return failure(
+        asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`set local lock_timeout = '300ms'`;
+            await tx`set local session_replication_role = replica`;
+            await tx`update payment_milestones set updated_at = now() where id = ${milestoneId}`;
+          }),
+        ),
+      );
+    });
+    expect(message).toMatch(/lock timeout/);
+  });
+
   it('read nothing of a company outside the request', async () => {
     const outside: Principal = {
       ...principalFor('system:workers', [1]),

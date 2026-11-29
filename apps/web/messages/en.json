@@ -8114,11 +8114,11 @@
     },
     "reminders": {
       "heading": "Payment reminders",
-      "intro": "Reminders sent to the customer on WhatsApp for payments still due.",
-      "caption": "Payment reminders sent on WhatsApp",
+      "intro": "Reminders queued for the customer on WhatsApp for payments still due. A reminder is recorded when it is queued, so one the customer has stopped messages for may not reach them.",
+      "caption": "Payment reminders queued on WhatsApp",
       "empty": "No reminder has been sent for this order.",
       "columns": {
-        "sentOn": "Sent on",
+        "queuedOn": "Queued on",
         "payment": "Payment",
         "when": "Reminder",
         "amount": "Amount due",

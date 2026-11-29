@@ -20,13 +20,28 @@ import {
   reminderCustomer,
 } from '@shakti/db/testing';
 import { createHash, createHmac } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { GET as qrImage } from '../src/app/api/v1/pay/qr/[token]/route';
-import { POST } from '../src/app/api/v1/workers/finance/reminders/route';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateMessage, WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
-import { reminderValues, runPaymentReminders } from '../src/workers/payment-reminders';
+
+// The queue client is a stand-in, so a run out of time hands over without a network call.
+const queue = vi.hoisted(() => ({ published: [] as unknown[] }));
+
+vi.mock('@upstash/qstash', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  Client: class {
+    publishJSON(message: unknown) {
+      queue.published.push(message);
+      return Promise.resolve({ messageId: 'test-message' });
+    }
+  },
+}));
+
+const { GET: qrImage } = await import('../src/app/api/v1/pay/qr/[token]/route');
+const { POST } = await import('../src/app/api/v1/workers/finance/reminders/route');
+const { paymentRemindersRunId, reminderValues, runPaymentReminders } =
+  await import('../src/workers/payment-reminders');
 
 // The daily payment reminders outside a Next.js request (FN3, docs/03-roadmap-appendix/phase5.md
 // §7.2): the signature check, the commands and the database are real. Which milestones are
@@ -65,6 +80,7 @@ beforeEach(() => {
   process.env.QSTASH_CURRENT_SIGNING_KEY = CURRENT_KEY;
   process.env.QSTASH_NEXT_SIGNING_KEY = 'payment-reminders-test-next-signing-key';
   process.env.BETTER_AUTH_URL = 'http://localhost:3000';
+  queue.published.length = 0;
 });
 afterEach(() => {
   for (const [name, value] of saved) {
@@ -116,8 +132,9 @@ describe('POST /api/v1/workers/finance/reminders', () => {
     expect(ErrorEnvelope.parse(await response.json()).error.code).toBe('unauthorized');
   });
 
-  it('refuses for good a body that is not empty', async () => {
-    const body = JSON.stringify({ entityId: 2 });
+  it('refuses for good a body that does not parse', async () => {
+    // A milestone to start after with no company.
+    const body = JSON.stringify({ afterId: newId() });
     const response = await call(body, sign(body));
     expect(response.status).toBe(400);
     expect(response.headers.get('upstash-nonretryable-error')).toBe('true');
@@ -127,6 +144,7 @@ describe('POST /api/v1/workers/finance/reminders', () => {
     const response = await call('{}', sign('{}'));
     expect(response.status).toBe(200);
     expect(PaymentRemindersWorkerResponse.parse(await response.json()).done).toBe(true);
+    expect(queue.published).toEqual([]);
   }, 120_000);
 });
 
@@ -135,10 +153,10 @@ describe('the reminder run', () => {
     const today = istCalendarDate(new Date(CLOCK));
     const customer = await reminderCustomer(E);
     const { milestoneId } = await dueMilestone(customer, { dueOn: today, amount: '18500.00' });
-    const first = await runPaymentReminders({ now: () => CLOCK });
+    const first = await runPaymentReminders({}, { now: () => CLOCK });
     expect(first.done).toBe(true);
     expect(first.queued).toBeGreaterThanOrEqual(1);
-    const again = await runPaymentReminders({ now: () => CLOCK });
+    const again = await runPaymentReminders({}, { now: () => CLOCK });
     expect(again.queued).toBe(0);
     const rows = await asMigrator(
       (m) => m<{ reminded_on: string; template_params: unknown }[]>`
@@ -220,13 +238,69 @@ describe('the reminder run', () => {
     }
   }, 120_000);
 
-  it('stops starting reminders when its time is spent', async () => {
-    expect(await runPaymentReminders({ budgetMs: 0 })).toEqual({
+  it('hands the rest to a fresh call the same day when its time is spent, once per place', async () => {
+    // 22:00 UTC is already the next day in India: the hand-over carries India's day.
+    const late = Date.parse('2097-03-10T22:00:00Z');
+    expect(await runPaymentReminders({ entityId: 2 }, { budgetMs: 0, now: () => late })).toEqual({
       queued: 0,
       notSent: 0,
       done: false,
     });
+    expect(queue.published).toEqual([
+      expect.objectContaining({
+        url: ROUTE_URL,
+        body: { runDate: '2097-03-11', entityId: 2 },
+        deduplicationId: 'payment-reminders-2097-03-11-2-start',
+      }),
+    ]);
+    const after = newId();
+    expect(paymentRemindersRunId({ runDate: '2097-03-11', entityId: 3, afterId: after })).toBe(
+      `payment-reminders-2097-03-11-3-${after}`,
+    );
   });
+
+  it('queues the day the hand-over names, from where it stopped', async () => {
+    const day = '2097-05-20';
+    const customer = await reminderCustomer(E);
+    const { milestoneId } = await dueMilestone(customer, { dueOn: day });
+    // Received the next morning, the hand-over still reminds on its own day.
+    const result = await runPaymentReminders(
+      { runDate: day, entityId: E },
+      { now: () => Date.parse('2097-05-21T05:00:00Z') },
+    );
+    expect(result.done).toBe(true);
+    const [row] = await asMigrator(
+      (m) => m<{ reminded_on: string }[]>`
+        select reminded_on::text from payment_reminders where payment_milestone_id = ${milestoneId}`,
+    );
+    expect(row?.reminded_on).toBe(day);
+  }, 120_000);
+
+  it('logs a milestone whose reminder fails and goes on with the next', async () => {
+    const day = '2097-06-15';
+    const failing = await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    const next = await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    const result = await runPaymentReminders(
+      { runDate: day, entityId: E },
+      {
+        send: (principal, scope, input) => {
+          if (input.milestoneId === failing.milestoneId) {
+            return Promise.reject(new Error('the database refused the reminder'));
+          }
+          return executeCommand(principal, scope, sendPaymentReminder, input);
+        },
+      },
+    );
+    expect(result.done).toBe(true);
+    expect(result.notSent).toBeGreaterThanOrEqual(1);
+    expect(result.queued).toBeGreaterThanOrEqual(1);
+    const rows = await asMigrator(
+      (m) => m<{ payment_milestone_id: string }[]>`
+        select payment_milestone_id from payment_reminders
+         where payment_milestone_id in (${failing.milestoneId}, ${next.milestoneId})`,
+    );
+    expect(rows.map((r) => r.payment_milestone_id)).toEqual([next.milestoneId]);
+  }, 120_000);
 
   it('writes the template values as the printed documents show them', () => {
     expect(

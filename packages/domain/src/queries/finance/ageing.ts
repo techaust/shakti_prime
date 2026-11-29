@@ -31,7 +31,7 @@ const amountsOf = (r: AmountsRow): AgeingAmountsDto =>
 
 /**
  * The ageing view (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04): one company's payments
- * still waiting for money (due or part paid) today in India, per customer and dealer, bucketed by
+ * still waiting for money (due or part paid, with something left to pay) today in India, per customer and dealer, bucketed by
  * days past their due date at `WORKSHOP_DEFAULTS.finance.ageingBucketDays` (0–30, 31–60, 61–90,
  * over 90). Read under the viewer's own `finance.read` (the milestones' row security, over each
  * order's lead or dealer relationship), so a team lead sees their team's and a caller their own;
@@ -67,6 +67,7 @@ export async function readAgeing(
       join sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
      where m.entity_id = ${input.entityId}
        and m.state in ('due', 'part_paid')
+       and m.amount - m.paid_amount > 0
        and m.due_on is not null
        ${kind}`;
   const sums = sql`

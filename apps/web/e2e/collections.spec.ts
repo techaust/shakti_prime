@@ -90,7 +90,7 @@ test.describe('as Accounts, an order’s payment reminders', () => {
     await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
     const section = page.getByRole('region', { name: 'Payment reminders', exact: true });
     await expect(section).toBeVisible();
-    const reminders = dataGrid(page, 'Payment reminders sent on WhatsApp');
+    const reminders = dataGrid(page, 'Payment reminders queued on WhatsApp');
     await expect(reminders.getByText('On the due date')).toHaveCount(1);
     await expect(reminders.getByText('Advance')).toBeVisible();
     await expect(reminders.getByText('₹13,945.00')).toBeVisible();

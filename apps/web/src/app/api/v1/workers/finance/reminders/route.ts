@@ -13,8 +13,9 @@ export const maxDuration = 60;
 /**
  * The daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2, docs/06-api.md §3.6).
  * Only QStash calls it, on the schedule `payment-reminders-<environment>` each morning; the
- * signature, the body and the answers are `nightlyWorkerRoute`'s. The body carries nothing the
- * run reads.
+ * signature, the body and the answers are `nightlyWorkerRoute`'s. The schedule's body is empty;
+ * a run out of time hands the rest to a fresh call the same day with the company, the milestone
+ * it reached and the day.
  */
 export const POST = nightlyWorkerRoute({
   path: PAYMENT_REMINDERS_PATH,
@@ -22,5 +23,5 @@ export const POST = nightlyWorkerRoute({
   logPrefix: 'finance.reminders',
   body: PaymentRemindersWorkerBody,
   budgetMs: PAYMENT_REMINDERS_RUN_BUDGET_MS,
-  run: (_body, options) => runPaymentReminders(options),
+  run: (body, options) => runPaymentReminders(body, options),
 });

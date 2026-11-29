@@ -143,9 +143,9 @@ export async function ensureCollectionsJourneys(
     made.push({ project, orderId });
   }
   const clock = Date.now();
-  await runPaymentReminders({ now: () => clock });
+  await runPaymentReminders({}, { now: () => clock });
   const first = await Promise.all(made.map(({ orderId }) => remindersOf(orderId)));
-  await runPaymentReminders({ now: () => clock });
+  await runPaymentReminders({}, { now: () => clock });
   const second = await Promise.all(made.map(({ orderId }) => remindersOf(orderId)));
   const orders = {} as CollectionsJourneySeed['orders'];
   made.forEach(({ project, orderId }, i) => {

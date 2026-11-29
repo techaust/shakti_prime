@@ -318,6 +318,15 @@ describe('finance.reminder.send: what is not reminded', () => {
     }
   });
 
+  it('never reminds a payment with nothing left to pay, as a fixed amount can plan one (H1)', async () => {
+    // A ₹500 booking on a ₹500 order leaves a balance of nothing, due like any other step.
+    const { customer, milestoneId } = await customerWithDue(DAY, { amount: '0.00' });
+    expect((await due(DAY)).map((d) => d.milestoneId)).not.toContain(milestoneId);
+    expect((await send(milestoneId, DAY)).outcome).toBe('not_due');
+    expect(await remindersOf(milestoneId)).toEqual([]);
+    expect(await messagesOn(customer.threadId)).toEqual([]);
+  });
+
   it('holds a milestone whose loan has not reached its gate, and reminds it once it has', async () => {
     const { customer, orderId, milestoneId } = await customerWithDue(DAY, {
       loanGate: 'sanctioned',
@@ -500,6 +509,15 @@ describe('readAgeing (FIN-04: the ageing view buckets outstanding per company)',
       amounts: { first: '0.00', second: '0.00', third: '0.00', beyond: '500.50', total: '500.50' },
     });
     expect(rowOf(ageing, farmer)?.name).toMatch(/^FN3 ageing /);
+  });
+
+  it('leaves out a customer whose only open payment has nothing left to pay', async () => {
+    const nothing = await ageingCustomer(owner, false);
+    await dueMilestone(
+      { entityId: E, accountId: nothing, owner },
+      { dueOn: AGEING_DAY, amount: '0.00' },
+    );
+    expect(rowOf(await read(accounts), nothing)).toBeUndefined();
   });
 
   it('shows customers or dealers alone when asked', async () => {

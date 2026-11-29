@@ -5,10 +5,12 @@ import { RowsTable } from './rows-table';
 
 /**
  * The order's payment reminders (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04): each
- * reminder the platform sent the customer on WhatsApp for a payment still due, newest first,
- * with the step it was (on the due date, then days after it), the amount it asked for and whether
- * it carried the company's UPI link and QR code. Shown under the Payments tab to whoever reads the
- * order's payments; a reminder only invites payment, so nothing here records one.
+ * reminder the platform queued for the customer on WhatsApp for a payment still due, newest
+ * first, by the day it was queued, with the step it was (on the due date, then days after it),
+ * the amount it asked for and whether it carried the company's UPI link and QR code. The
+ * messaging worker may still hold a queued reminder back (a STOP meanwhile), so the panel never
+ * says one was delivered. Shown under the Payments tab to whoever reads the order's payments; a
+ * reminder only invites payment, so nothing here records one.
  */
 export async function OrderRemindersPanel({ reminders }: { reminders: PaymentReminderDto[] }) {
   const t = await getTranslations('collections.reminders');
@@ -28,7 +30,7 @@ export async function OrderRemindersPanel({ reminders }: { reminders: PaymentRem
       ) : (
         <RowsTable
           caption={t('caption')}
-          titleLabel={t('columns.sentOn')}
+          titleLabel={t('columns.queuedOn')}
           actionsLabel=""
           columns={[
             { id: 'payment', label: t('columns.payment') },

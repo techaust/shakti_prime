@@ -132,14 +132,27 @@ export type ReservationScanWorkerResponse = z.infer<typeof ReservationScanWorker
 /**
  * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the
  * QStash schedule `payment-reminders-<environment>` with an empty body: every company in turn,
- * each milestone due a reminder queued in its own transaction as `system:workers`.
+ * each milestone due a reminder queued in its own transaction as `system:workers`. A run out of
+ * time hands the rest to a fresh call the same day with the company and the milestone it reached
+ * (`afterId`) and the day (IST) the reminders belong to (`runDate`).
  */
-export const PaymentRemindersWorkerBody = z.object({}).strict();
+export const PaymentRemindersWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    afterId: IdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
+    message: 'a milestone to start after belongs to a company',
+    path: ['afterId'],
+  });
 export type PaymentRemindersWorkerBody = z.infer<typeof PaymentRemindersWorkerBody>;
 
 /**
  * What one reminder run did: reminders queued, milestones it could not remind today (the
- * WhatsApp rules, the customer already reminded, a template waiting), and whether it finished.
+ * WhatsApp rules, the customer already reminded, a template waiting, or a failure, logged), and
+ * whether it finished or handed the rest on.
  */
 export const PaymentRemindersWorkerResponse = z
   .object({ queued: Count, notSent: Count, done: z.boolean() })

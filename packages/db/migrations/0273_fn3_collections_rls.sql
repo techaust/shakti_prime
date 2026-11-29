@@ -93,7 +93,9 @@ revoke execute on function app.payment_reminder_step(date, date, smallint[]) fro
 --> statement-breakpoint
 
 -- 6. The milestones of a company the platform reminds on `p_today`, by id after `p_after`, at most
---    `p_limit`: still waiting for money (due or part paid) on an order not cancelled, past a step
+--    `p_limit`: still waiting for money (due or part paid, with something left to pay: a step
+--    planned at nothing, as a fixed amount can leave it, is never reminded) on an order not
+--    cancelled, past a step
 --    not yet reminded (`p_steps`, the days after the due date), not reminded today, with no
 --    reminder to the customer today, and not held by a loan. The WhatsApp rules are checked when
 --    each is queued (§8). For the platform alone (finance.reminders.process).
@@ -132,6 +134,7 @@ begin
       join public.sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
      where m.entity_id = p_entity
        and m.state in ('due', 'part_paid')
+       and m.amount - m.paid_amount > 0
        and m.due_on <= p_today
        and (p_after is null or m.id > p_after)
        and so.state <> 'cancelled'
@@ -158,10 +161,12 @@ grant execute on function app.payment_reminders_due(smallint, date, smallint[], 
 -- 7. What a reminder's UPI link is made of (docs/03-roadmap-appendix/phase5.md §7.2): the
 --    company's UPI id (null when it has none) and the name customers see, what is still to pay,
 --    and the note: the order's live proforma's number, else the order's own. For the platform
---    alone; nothing for a milestone outside the request.
+--    alone; nothing for a milestone outside the request. The milestone is read `for share`, so
+--    no payment changes what is left to pay before app.payment_reminder_queue() locks it in the
+--    same transaction: the link's amount and the reminder's record agree.
 create or replace function app.payment_reminder_facts(p_milestone uuid)
   returns table (upi_id text, payee text, amount_due numeric, note text)
-  language plpgsql stable security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.user_id() is null or not app.has_perm('finance.reminders.process:all') then
     raise exception 'finance.reminders.process is required' using errcode = '42501';
@@ -178,7 +183,8 @@ begin
       join public.sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
       join public.entities e on e.id = m.entity_id
      where m.id = p_milestone
-       and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+       and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+       for share of m;
 end
 $$;
 --> statement-breakpoint
@@ -188,7 +194,8 @@ grant execute on function app.payment_reminder_facts(uuid) to app_user;
 --> statement-breakpoint
 
 -- 8. Queues one milestone's reminder on `p_today`, for the platform alone, rechecking everything
---    under the milestone's lock: it still waits for money, its order is not cancelled, a step not
+--    under the milestone's lock: it still waits for money (something is left to pay), its order is
+--    not cancelled, a step not
 --    yet reminded is reached, no reminder of it or to its customer today, no loan holds it. Then
 --    the WhatsApp rules, as app.whatsapp_queue_milestone() keeps them: the company's active map
 --    of `payment_due` and its template (one not yet approved queues nothing, so the reminder goes
@@ -239,7 +246,7 @@ begin
    where so.id = v_m.sales_order_id and so.entity_id = v_m.entity_id;
   v_step := app.payment_reminder_step(v_m.due_on, p_today, p_steps);
   if v_m.state not in ('due', 'part_paid') or v_m.due_on is null or v_order.state = 'cancelled'
-     or v_step is null then
+     or v_m.amount - v_m.paid_amount <= 0 or v_step is null then
     return query select 'not_due'::text, null::uuid, null::uuid, null::smallint;
     return;
   end if;

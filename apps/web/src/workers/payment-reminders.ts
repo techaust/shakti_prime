@@ -1,10 +1,13 @@
 import {
+  DUE_REMINDERS_PAGE,
   PaymentRemindersWorkerResponse,
   type DueReminderDto,
   type PaymentReminderSent,
+  type PaymentRemindersWorkerBody,
+  type Principal,
+  type SendPaymentReminderInput,
 } from '@shakti/contracts';
 import {
-  companyStanding,
   executeCommand,
   executeQuery,
   istCalendarDate,
@@ -13,21 +16,36 @@ import {
 } from '@shakti/domain';
 import { logger } from '../log';
 import { formatDate, formatRupees } from '../print/format';
-import { systemWorkersPrincipal } from './events/system-principal';
+import {
+  companyBatchRunId,
+  runCompanyBatches,
+  type CompanyBatchOptions,
+  type CompanyBatchSpec,
+} from './company-batches';
+import { PAYMENT_REMINDERS_PATH } from './qstash';
 
 /**
- * How long one reminder run keeps starting reminders: each is one short transaction, well inside
- * the twenty seconds left to the route's `maxDuration` of 60 seconds. A run out of time leaves
- * the rest to QStash's retry of the day's call, which finds the queued ones done.
+ * How long one reminder run keeps starting pages before it hands the rest to a fresh call the same
+ * day (`runCompanyBatches`). A page is at most `DUE_REMINDERS_PAGE` milestones, each queued in a
+ * short transaction of its own, well inside the twenty seconds left to the route's `maxDuration`
+ * of 60 seconds.
  */
 export const PAYMENT_REMINDERS_RUN_BUDGET_MS = 40_000;
 
-export interface PaymentRemindersOptions {
-  budgetMs?: number | undefined;
-  /** The clock: the run's day is its date in IST. */
-  now?: () => number;
-  requestId?: string | undefined;
+/** Queues one reminder: `finance.reminder.send` as `system:workers` scoped to the company. */
+export type SendReminder = (
+  principal: Principal,
+  scope: { entityIds: number[]; requestId?: string },
+  input: SendPaymentReminderInput,
+) => Promise<PaymentReminderSent>;
+
+export interface PaymentRemindersOptions extends CompanyBatchOptions {
+  /** How a reminder is queued; the command by default (a test stands in a failing one). */
+  send?: SendReminder;
 }
+
+const queueReminder: SendReminder = (principal, scope, input) =>
+  executeCommand(principal, scope, sendPaymentReminder, input);
 
 /**
  * A reminder's template values, in the order `WHATSAPP_MILESTONE_VALUES.payment_due` names them
@@ -38,73 +56,77 @@ export function reminderValues(due: DueReminderDto): string[] {
   return [due.orderNo, due.label, formatRupees(due.amountDue), formatDate(due.dueOn)];
 }
 
+/** The queue's deduplication id for a hand-over of the reminders (`companyBatchRunId`). */
+export function paymentRemindersRunId(
+  body: PaymentRemindersWorkerBody & { runDate: string },
+): string {
+  return companyBatchRunId('payment-reminders', body);
+}
+
 /**
  * The daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04): every live
  * company in turn as `system:workers` scoped to it, which holds the platform-only
  * `finance.reminders.process` and nothing a person's role holds. Each page of the company's due
  * milestones (`readDueReminders`) is queued one milestone a transaction through
- * `finance.reminder.send`, which checks everything again; a run again the same day queues
- * nothing twice. Logs carry counts, never a customer or an amount.
+ * `finance.reminder.send`, which checks everything again; a run again the same day queues nothing
+ * twice. A milestone whose reminder fails is logged and counted as not sent, and the run goes on
+ * with the next. When the run's time is spent, the company and the milestone it reached go to a
+ * fresh call the same day (`runCompanyBatches`), with the day the reminders belong to, so a long
+ * day still finishes that day. Logs carry ids and counts, never a customer or an amount.
  */
 export async function runPaymentReminders(
+  body: PaymentRemindersWorkerBody,
   options: PaymentRemindersOptions = {},
 ): Promise<PaymentRemindersWorkerResponse> {
   const now = options.now ?? Date.now;
-  const started = now();
-  const today = istCalendarDate(new Date(started));
-  const { requestId } = options;
-  const scope = (entityId: number) =>
-    requestId === undefined ? { entityIds: [entityId] } : { entityIds: [entityId], requestId };
-  const outOfTime = () => options.budgetMs !== undefined && now() - started >= options.budgetMs;
+  // The day in India the reminders belong to, carried by every hand-over of this run.
+  const runDate = body.runDate ?? istCalendarDate(new Date(now()));
+  const send = options.send ?? queueReminder;
   let queued = 0;
   let notSent = 0;
-  const answer = (done: boolean) => {
-    logger.log('info', done ? 'finance.reminders_run' : 'finance.reminders_stopped', {
-      requestId,
-      queued,
-      notSent,
-    });
-    return PaymentRemindersWorkerResponse.parse({ queued, notSent, done });
-  };
-  for (let entityId = 1; ; entityId += 1) {
-    const principal = systemWorkersPrincipal(entityId);
-    const standing = await executeQuery(
-      principal,
-      scope(entityId),
-      (context) => companyStanding(context, entityId),
-      { name: 'paymentRemindersCompany' },
-    );
-    if (standing === 'missing') break;
-    if (standing === 'archived') continue;
-    let afterId: string | null = null;
-    for (;;) {
-      if (outOfTime()) return answer(false);
+  const spec: CompanyBatchSpec = {
+    runName: 'payment-reminders',
+    logPrefix: 'finance.reminders',
+    path: PAYMENT_REMINDERS_PATH,
+    async batch(principal, scope, entityId, afterId) {
       const page: DueReminderDto[] = await executeQuery(
         principal,
-        scope(entityId),
-        (context) => readDueReminders(context, { entityId, today, afterId }),
+        scope,
+        (context) => readDueReminders(context, { entityId, today: runDate, afterId }),
         { name: 'paymentRemindersDue' },
       );
+      let sentHere = 0;
       for (const due of page) {
-        if (outOfTime()) return answer(false);
-        const sent: PaymentReminderSent = await executeCommand(
-          principal,
-          scope(entityId),
-          sendPaymentReminder,
-          {
+        try {
+          const sent = await send(principal, scope, {
             entityId,
             milestoneId: due.milestoneId,
-            remindedOn: today,
+            remindedOn: runDate,
             values: reminderValues(due),
-          },
-        );
-        if (sent.outcome === 'queued') queued += 1;
-        else notSent += 1;
+          });
+          if (sent.outcome === 'queued') sentHere += 1;
+          else notSent += 1;
+        } catch (error) {
+          // One milestone that cannot be reminded never stops the others; it is tried again the
+          // next day.
+          notSent += 1;
+          logger.log('error', 'finance.reminder_failed', {
+            requestId: scope.requestId,
+            entityId,
+            milestoneId: due.milestoneId,
+            error,
+          });
+        }
       }
+      queued += sentHere;
       const last = page.at(-1);
-      if (last === undefined) break;
-      afterId = last.milestoneId;
-    }
-  }
-  return answer(true);
+      return {
+        count: sentHere,
+        nextAfterId:
+          last === undefined || page.length < DUE_REMINDERS_PAGE ? null : last.milestoneId,
+      };
+    },
+  };
+  const result = await runCompanyBatches(spec, { ...body, runDate }, options);
+  return PaymentRemindersWorkerResponse.parse({ queued, notSent, done: result.done });
 }
