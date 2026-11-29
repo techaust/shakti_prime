@@ -32,7 +32,8 @@ export function pickVisitOffers(
     picked.push(s);
   }
   return picked.sort(
-    (a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.engineerId.localeCompare(b.engineerId),
+    (a, b) =>
+      a.startsAt.getTime() - b.startsAt.getTime() || a.engineerId.localeCompare(b.engineerId),
   );
 }
 

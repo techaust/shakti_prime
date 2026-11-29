@@ -359,6 +359,11 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // J9 visit booking
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',

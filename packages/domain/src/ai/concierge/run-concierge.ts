@@ -26,11 +26,7 @@ import {
   type RunModel,
 } from '../runtime';
 import { conciergeFilterFacts } from './facts';
-import {
-  filterConciergeAnswer,
-  type ConciergeFilterFacts,
-  type ConciergeVerdicts,
-} from './filter';
+import { filterConciergeAnswer, type ConciergeFilterFacts, type ConciergeVerdicts } from './filter';
 import { conciergeMayRun } from './availability';
 import { buildConciergePrompt, type ConciergePrompt } from './prompt';
 import { readConciergeChat, readConciergeFacts, type ConciergeSkip } from './read-facts';

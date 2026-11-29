@@ -58,10 +58,15 @@ export async function runProjectReminders(
         logger.log('info', 'projects.reminders_stopped', { requestId, queued, held, notSent });
         return answer(false);
       }
-      const batch: VisitRemindersDto = await executeCommand(principal, scope(entityId), remindVisits, {
-        entityId,
-        after,
-      });
+      const batch: VisitRemindersDto = await executeCommand(
+        principal,
+        scope(entityId),
+        remindVisits,
+        {
+          entityId,
+          after,
+        },
+      );
       queued += batch.queued;
       held += batch.held;
       notSent += batch.notSent;

@@ -189,7 +189,9 @@ async function customerWithChat(): Promise<Customer> {
   });
   const customer = { ...fixture, owner };
   await asMigrator(
-    (m) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
+    (
+      m,
+    ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
              values (${newId()}, ${customer.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in',
                      'j9-test', now(), ${customer.owner.id})`,
   );
@@ -258,7 +260,9 @@ async function projectOf(customer: WhatsAppCustomerFixture): Promise<ProjectFact
 /** A person's message on the chat, as the reply carrying the offer is once a person sends it. */
 async function personSends(customer: Customer): Promise<void> {
   await asMigrator(
-    (m) => m`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by, created_at)
+    (
+      m,
+    ) => m`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by, created_at)
              values (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', 'the times offered',
                      'queued', ${customer.owner.id}, now())`,
   );
@@ -415,9 +419,9 @@ describe("the Concierge's visit tool", () => {
       code: 'forbidden',
       reason: 'visit_thread_unbound',
     });
-    expect(
-      await failed(runBound(concierge(), stranger.threadId, offerVisit, input)),
-    ).toMatchObject({ code: 'forbidden', reason: 'visit_thread_unbound' });
+    expect(await failed(runBound(concierge(), stranger.threadId, offerVisit, input))).toMatchObject(
+      { code: 'forbidden', reason: 'visit_thread_unbound' },
+    );
     // The chat's own run, naming the other customer's project: not one the chat may be offered.
     expect(
       await failed(
@@ -466,9 +470,9 @@ describe("the Concierge's visit tool", () => {
     const pick = { entityId: E, threadId: customer.threadId, offerId: chosen.id };
 
     // The customer never saw the offer: no person sent it.
-    expect(await failed(runBound(concierge(), customer.threadId, proposeVisit, pick))).toMatchObject(
-      { code: 'validation_failed', reason: 'visit_offer_unsent' },
-    );
+    expect(
+      await failed(runBound(concierge(), customer.threadId, proposeVisit, pick)),
+    ).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_unsent' });
 
     await personSends(customer);
     const slot = await runBound<ScheduleSlotDto>(
@@ -880,9 +884,7 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
         where agent = 'agent:concierge' and input_json ->> 'threadId' = ${customer.threadId}
           and action_type = 'messaging.reply.send'`,
     );
-    expect(draft?.body).toBe(
-      `Times offered: ${offers.map((o) => String(o.position)).join(', ')}.`,
-    );
+    expect(draft?.body).toBe(`Times offered: ${offers.map((o) => String(o.position)).join(', ')}.`);
 
     // The customer's reply picks a number; the run passes only that place to the tool.
     await personSends(customer);
@@ -903,7 +905,10 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
          where s.project_id = ${project.projectId}`,
     );
     const [first] = await asMigrator(
-      (m) => m<{ starts_at: Date }[]>`select starts_at from visit_offers where id = ${offers[0]?.id ?? ''}`,
+      (m) =>
+        m<
+          { starts_at: Date }[]
+        >`select starts_at from visit_offers where id = ${offers[0]?.id ?? ''}`,
     );
     expect(slots).toEqual([
       {

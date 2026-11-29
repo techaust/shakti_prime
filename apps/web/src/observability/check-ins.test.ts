@@ -67,6 +67,8 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     // U2: the daily reorder check.
     expect(checkInMarginMinutes('procurement-reorder')).toBe(60);
     expect(checkInMarginMinutes('reservation-scan')).toBe(60);
-    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(11);
+    // J9: the daily visit reminders.
+    expect(checkInMarginMinutes('project-reminders')).toBe(60);
+    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(12);
   });
 });

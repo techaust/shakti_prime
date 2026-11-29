@@ -1,6 +1,6 @@
 import {
   DomainError,
-  SendWhatsAppMilestoneInput,
+  type SendWhatsAppMilestoneInput,
   WHATSAPP_MILESTONE_SUBJECT_OF,
   WhatsAppMilestoneOutcomeSchema,
   type MessageRequested,
@@ -60,4 +60,3 @@ export async function queueMilestone(
   }
   return { outcome, messageId: row.message_id, threadId: row.thread_id };
 }
-

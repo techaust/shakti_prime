@@ -54,7 +54,10 @@ describe('the visit milestone values', () => {
     expect(visitTimeWords(new Date('2026-12-03T05:00:00Z'))).toBe('Thursday 03-12-2026, 10:30 am');
     expect(visitTimeWords(new Date('2026-12-03T12:30:00Z'))).toBe('Thursday 03-12-2026, 6:00 pm');
     expect(
-      visitMilestoneValues({ with: 'Field Engineer One', startsAt: new Date('2026-12-03T05:00:00Z') }),
+      visitMilestoneValues({
+        with: 'Field Engineer One',
+        startsAt: new Date('2026-12-03T05:00:00Z'),
+      }),
     ).toEqual(['Field Engineer One', 'Thursday 03-12-2026, 10:30 am']);
   });
 });

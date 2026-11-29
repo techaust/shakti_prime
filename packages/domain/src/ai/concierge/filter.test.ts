@@ -630,11 +630,7 @@ describe('a site visit (J9)', () => {
     f: ConciergeFilterFacts = withVisits,
     extra: Record<string, unknown> = {},
   ) =>
-    filterConciergeAnswer(
-      JSON.stringify({ ...JSON.parse(answer(extra)), visit }),
-      f,
-      rules,
-    ).visit;
+    filterConciergeAnswer(JSON.stringify({ ...JSON.parse(answer(extra)), visit }), f, rules).visit;
 
   it('offers only a project the run listed, by its label', () => {
     expect(visitOf({ offer: 'P1' })).toEqual({ kind: 'offer', projectId: PROJECT });

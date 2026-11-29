@@ -44,7 +44,11 @@ export const proposeVisit = defineCommand({
       .select()
       .from(o)
       .where(
-        and(eq(o.id, input.offerId), eq(o.threadId, input.threadId), eq(o.entityId, input.entityId)),
+        and(
+          eq(o.id, input.offerId),
+          eq(o.threadId, input.threadId),
+          eq(o.entityId, input.entityId),
+        ),
       )
       .limit(1);
     if (!offer) {

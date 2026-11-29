@@ -52,7 +52,7 @@ export const CONCIERGE_SYSTEM = [
   'A site visit: when the customer asks for a visit and the question lists a project a visit can',
   'be offered for, "visit":{"offer":"P1"} with its label; the business then sends the free times',
   'itself, so the reply names no day or time. When the question says times were offered and the',
-  "customer's newest message picks one by its number, \"visit\":{\"pick\":2}. Never pick from a",
+  'customer\'s newest message picks one by its number, "visit":{"pick":2}. Never pick from a',
   'date, day, time or name the customer writes, only from the number of an offered time; when',
   'unsure which number they mean, ask. Otherwise "visit" is null.',
   'Say "confidence":"low" when you are unsure what the customer wants.',
