@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { FileStatusSchema } from '../imports/enums';
 
 /**
  * Uploads (docs/06-api.md §3.2, docs/04-architecture.md §9). File bytes never pass through the API: the
@@ -214,11 +215,14 @@ export const FileCompleteParams = z.object({ id: IdSchema }).strict();
 export const FileCompleteRequest = z.object({ purpose: FilePurposeSchema }).strict();
 export type FileCompleteRequest = z.infer<typeof FileCompleteRequest>;
 
-/** `files.status` after the call; the record is usable when a later read shows `ready`. */
+/**
+ * `files.status` after the call (`scanning`); the record is usable when a later read shows
+ * `ready`. The uploader's repeat of a complete already made answers the file's status as it stands.
+ */
 export const FileCompleteResponse = z
   .object({
     fileId: IdSchema,
-    status: z.literal('scanning'),
+    status: FileStatusSchema,
   })
   .strict();
 export type FileCompleteResponse = z.infer<typeof FileCompleteResponse>;

@@ -22,8 +22,14 @@ export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>)
       (await session.withBearer((token) => api.syncPull(token, since, limit))) ?? signedOut,
     push: async (batchKey, commands) =>
       (await session.withBearer((token) => api.syncPush(token, batchKey, commands))) ?? signedOut,
-    upload: async (photo) =>
-      (await session.withBearer((token) => api.uploadPhoto(token, photo))) ?? signedOut,
+    photos: {
+      presign: async (photo) =>
+        (await session.withBearer((token) => api.presignPhoto(token, photo))) ?? signedOut,
+      send: (signed, photo) => api.sendPhoto(signed, photo),
+      complete: async (fileId, purpose, key) =>
+        (await session.withBearer((token) => api.completePhoto(token, fileId, purpose, key))) ??
+        signedOut,
+    },
   };
 }
 

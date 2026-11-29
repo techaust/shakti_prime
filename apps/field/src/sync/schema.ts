@@ -52,6 +52,12 @@ export const F4_TABLES: readonly TableSchemaSpec[] = [
       { name: 'taken_at', type: 'string' },
       { name: 'lat', type: 'number', isOptional: true },
       { name: 'lng', type: 'number', isOptional: true },
+      // The office's file id as `/files/presign` answered it, kept before the bytes are sent.
+      { name: 'upload_file_id', type: 'string', isOptional: true },
+      // The bytes reached the store under that file: a later try goes straight to `complete`.
+      { name: 'sent', type: 'boolean' },
+      // The photo's own key for `/files/:id/complete`, the same on every try.
+      { name: 'complete_key', type: 'string' },
       // The office's file id once uploaded and completed; empty until then.
       { name: 'file_id', type: 'string', isOptional: true },
     ],

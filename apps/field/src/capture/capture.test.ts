@@ -151,6 +151,100 @@ describe('FLD-01: a check-in and a claim made offline', () => {
     expect(String(claims[0]?._getRaw('state'))).toBe('submitted');
   });
 
+  it('never sends a photo’s bytes again once they landed, when the answer to complete is lost', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const at = new Date(office.now()).toISOString();
+    const checkInId = await recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      photo: photo('selfie'),
+      position: HERE,
+      at,
+    });
+
+    // The office completes the upload, but its answer never reaches the phone.
+    office.loseNextComplete();
+    expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
+    expect(office.checkIns.size).toBe(0);
+
+    // The next sync sends complete again with the photo's own key: answered, not refused, and the
+    // check-in goes; the selfie's bytes were sent once, never written back after the checks.
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 1 });
+    expect([...office.checkIns.keys()]).toEqual([checkInId]);
+    expect(office.sends).toHaveLength(1);
+    expect(office.sends.filter((s) => s.afterComplete)).toEqual([]);
+    expect(engine.getStatus()).toMatchObject({ waiting: 0, toCheck: 0 });
+  });
+
+  it('sends the bytes again when the store holds others than the photo declared', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const at = new Date(office.now()).toISOString();
+    await recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      photo: photo('selfie'),
+      position: HERE,
+      at,
+    });
+    office.spoilNextSend();
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 0 });
+    expect(engine.getStatus().waiting).toBe(1);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 1 });
+    expect(office.sends.map((s) => s.afterComplete)).toEqual([false, false]);
+    expect(office.checkIns.size).toBe(1);
+  });
+
+  it('puts a change whose photo left the phone on To check, and sends the rest', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const at = new Date(office.now()).toISOString();
+    const lost = photo('selfie-cleared');
+    office.loseOnPhone(lost.uri);
+    await recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      photo: lost,
+      position: HERE,
+      at,
+    });
+    const receipt = await keepReceipt(engine, { entityId: ENTITY, photo: photo('bill'), at });
+    const claimId = engine.newRecordId();
+    await saveClaim(
+      engine,
+      {
+        id: claimId,
+        entityId: ENTITY,
+        known: false,
+        lines: [
+          {
+            id: engine.newRecordId(),
+            category: 'fuel',
+            spentOn: '2026-11-27',
+            amount: '410',
+            description: 'Diesel for the visit',
+            receiptFileId: receipt,
+            projectId: null,
+          },
+        ],
+      },
+      { submit: true, localPhotos: new Set([receipt]) },
+    );
+
+    // Not "offline": the phone has signal, and the claim behind the check-in still goes.
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 2, toCheck: 1 });
+    expect(engine.getStatus()).toMatchObject({ offline: false, waiting: 0, toCheck: 1 });
+    expect(office.checkIns.size).toBe(0);
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+    ]);
+    const [held] = await engine.toCheck();
+    expect(held).toMatchObject({ name: 'hr.attendance.check_in', status: 'rejected' });
+    expect(held?.reason).toBe('photo_missing');
+  });
+
   it('keeps a command waiting, and those behind it on its record, until its photo is uploaded', async () => {
     const office = fakeOffice();
     const transport = office.transport(PERSON);

@@ -228,6 +228,20 @@ describe('an upload from a screen, end to end on the development store', () => {
     // The upload's own bytes are gone; only the checked copy is kept.
     expect(await store.get(`1/entity_logo/${slot.fileId}.png`)).toBeUndefined();
 
+    // The uploader's repeat of the complete (its first answer lost on the way, F4) is answered as
+    // the file stands: the checked copy is not compared again, and nothing changes.
+    expect(
+      await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
+    ).toMatchObject({ ok: true, data: { id: slot.fileId, status: 'ready' } });
+    expect((await row(slot.fileId)).key).toBe(stored.key);
+    // Anyone else's is still the command's, which takes no second complete.
+    const uploader = request.principal;
+    request.principal = await createTestPrincipal('executive', [1]);
+    expect(
+      await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
+    ).toMatchObject({ ok: false, error: 'file_upload_transition_not_allowed' });
+    request.principal = uploader;
+
     expect(await fileStatus(slot.fileId)).toMatchObject({ ok: true, data: { status: 'ready' } });
     const opened = await openFile(slot.fileId);
     expect(opened.ok && opened.data.url.startsWith(`${ORIGIN}/api/v1/files/local/`)).toBe(true);

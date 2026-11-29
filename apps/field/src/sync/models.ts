@@ -71,6 +71,19 @@ export class PhotoModel extends Model {
   get takenAt(): string {
     return String(this._getRaw('taken_at'));
   }
+  /** The office's file id as `/files/presign` answered it, before the upload is complete. */
+  get uploadFileId(): string | null {
+    const value = this._getRaw('upload_file_id');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
+  /** The bytes reached the store under `uploadFileId`; they are never sent again. */
+  get sent(): boolean {
+    return this._getRaw('sent') === true;
+  }
+  /** The photo's own key for `/files/:id/complete`. */
+  get completeKey(): string {
+    return String(this._getRaw('complete_key'));
+  }
   /** The office's file id once uploaded, or null while it waits. */
   get fileId(): string | null {
     const value = this._getRaw('file_id');

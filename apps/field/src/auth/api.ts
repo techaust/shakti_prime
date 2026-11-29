@@ -12,7 +12,7 @@ import {
   type SyncCommand,
 } from '@shakti/contracts';
 import { apiBaseUrl, appVersion } from '../config';
-import type { PhotoUpload } from '../sync/engine';
+import type { PhotoUpload, SignedUpload } from '../sync/engine';
 
 /**
  * The field app's calls to the BOS (docs/06-api.md §3.1). Each sends the app's version, which the
@@ -28,6 +28,12 @@ function retryAfter(headers: Headers): { retryAfterMs?: number } {
   const seconds = Number(headers.get('retry-after') ?? '');
   return Number.isFinite(seconds) && seconds > 0 ? { retryAfterMs: seconds * 1000 } : {};
 }
+
+/**
+ * F4: a photo the phone no longer has as it was taken (its cache cleared): that one record's
+ * problem, which the sync engine sends to To check, never `offline`.
+ */
+export const PHOTO_MISSING = 'photo_missing';
 
 interface Parser<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -138,14 +144,11 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         fetchImpl,
       ),
     /**
-     * F4: one photo uploaded in the foreground (docs/06-api.md §3.2a): the signed address, keyed
-     * by the photo's local id so the same photo gets the same file; the bytes, read from the phone
-     * as they were taken; then the upload marked complete. Answers the office's file id.
+     * F4: a photo's upload in the foreground, call by call (docs/06-api.md §3.2a); the sync engine
+     * keeps each step on the photo. First the signed address, keyed by the photo's local id so the
+     * same photo gets the same file.
      */
-    async uploadPhoto(
-      accessToken: string,
-      photo: PhotoUpload,
-    ): Promise<ApiResult<{ fileId: string }>> {
+    async presignPhoto(accessToken: string, photo: PhotoUpload): Promise<ApiResult<SignedUpload>> {
       const signed = await call(
         '/files/presign',
         {
@@ -164,21 +167,64 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         FilePresignResponse,
         fetchImpl,
       );
-      if (!signed.ok) return signed;
+      return signed.ok
+        ? {
+            ok: true,
+            data: {
+              fileId: signed.data.fileId,
+              uploadUrl: signed.data.uploadUrl,
+              headers: signed.data.headers,
+            },
+          }
+        : signed;
+    },
+    /**
+     * Then the bytes, read from the phone as they were taken, to that address. A photo the phone
+     * can no longer read, or no longer has at its size, answers `photo_missing`, never `offline`:
+     * it is that one record's problem, not the signal's.
+     */
+    async sendPhoto(
+      signed: SignedUpload,
+      photo: Pick<PhotoUpload, 'uri' | 'size'>,
+    ): Promise<ApiResult<null>> {
+      let bytes: Blob;
       try {
-        const bytes = await (await fetchImpl(photo.uri)).blob();
-        const put = await fetchImpl(signed.data.uploadUrl, {
+        bytes = await (await fetchImpl(photo.uri)).blob();
+      } catch {
+        return { ok: false, reason: PHOTO_MISSING };
+      }
+      if (bytes.size !== photo.size) return { ok: false, reason: PHOTO_MISSING };
+      try {
+        const put = await fetchImpl(signed.uploadUrl, {
           method: 'PUT',
-          headers: signed.data.headers,
+          headers: signed.headers,
           body: bytes,
         });
-        if (!put.ok) return { ok: false, reason: 'unexpected', status: put.status };
+        return put.ok
+          ? { ok: true, data: null }
+          : { ok: false, reason: 'unexpected', status: put.status };
       } catch {
         return { ok: false, reason: 'offline' };
       }
+    },
+    /**
+     * Then the upload marked complete, with the photo's own key, so a repeat after a lost answer
+     * is answered as the first was. Answers the office's file id.
+     */
+    async completePhoto(
+      accessToken: string,
+      fileId: string,
+      purpose: PhotoUpload['purpose'],
+      key: string,
+    ): Promise<ApiResult<{ fileId: string }>> {
       const completed = await call(
-        `/files/${signed.data.fileId}/complete`,
-        { method: 'POST', accessToken, body: { purpose: photo.purpose } },
+        `/files/${fileId}/complete`,
+        {
+          method: 'POST',
+          accessToken,
+          body: { purpose },
+          headers: { [API_HEADERS.idempotencyKey]: key },
+        },
         FileCompleteResponse,
         fetchImpl,
       );

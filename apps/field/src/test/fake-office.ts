@@ -7,7 +7,7 @@ import {
   type SyncCommandResult,
 } from '@shakti/contracts';
 import type { ApiResult } from '../auth/api';
-import type { PhotoUpload, SyncTransport } from '../sync/engine';
+import type { PhotoUpload, SignedUpload, SyncTransport } from '../sync/engine';
 
 /**
  * The office's side of the sync protocol for the app's tests, in memory: each request and answer
@@ -125,6 +125,17 @@ export function siteRecord(accountId: string): Record<string, unknown> {
 
 const ok = <T>(data: T): ApiResult<T> => ({ ok: true, data });
 
+/** F4: an upload as the office's `files` row holds it. */
+interface Upload {
+  fileId: string;
+  photo: PhotoUpload;
+  status: 'pending' | 'scanning';
+  /** The store holds the bytes the upload declared. */
+  stored: boolean;
+  /** The idempotency key of the `complete` that was applied. */
+  completeKey: string | undefined;
+}
+
 export function fakeOffice(options: { pageSize?: number } = {}) {
   const records = new Map<string, Stored>();
   let version = 0;
@@ -135,10 +146,20 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** Each command's effects, by key: a second effect of one key would show here. */
   const effects: { key: string; name: string; recordId: string }[] = [];
   const pushes: SyncCommand[][] = [];
-  /** F4: the photos uploaded, by their local id, and the check-ins recorded, by their id. */
-  const uploads = new Map<string, { fileId: string; photo: PhotoUpload }>();
+  /**
+   * F4: the uploads begun, by the photo's local id (presign's key), as the office's `files` holds
+   * them; the bytes each received; the photos the phone no longer has; and the check-ins recorded.
+   */
+  const uploads = new Map<string, Upload>();
+  /** Every PUT of bytes, by file id; one to a file already complete would write it back. */
+  const sends: { fileId: string; afterComplete: boolean }[] = [];
+  const missingOnPhone = new Set<string>();
   const checkIns = new Map<string, Record<string, unknown>>();
-  const fileIds = () => new Set([...uploads.values()].map((u) => u.fileId));
+  /** The files usable in a command: those whose upload was completed. */
+  const fileIds = () =>
+    new Set([...uploads.values()].filter((u) => u.status === 'scanning').map((u) => u.fileId));
+  let loseNextComplete = false;
+  let spoilNextSend = false;
   let online = true;
   let loseNextAnswer = false;
   let clock = Date.parse('2026-11-28T06:00:00.000Z');
@@ -364,13 +385,58 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     return ok(answer);
   }
 
-  /** F4: `/files/presign`, the bytes and `/files/:id/complete`, keyed by the photo's local id. */
-  function upload(photo: PhotoUpload): ApiResult<{ fileId: string }> {
+  /** F4: `/files/presign`, keyed by the photo's local id: the same file, a fresh address. */
+  function presign(photo: PhotoUpload): ApiResult<SignedUpload> {
     if (!online) return { ok: false, reason: 'offline' };
-    const earlier = uploads.get(photo.localId);
-    if (earlier !== undefined) return ok({ fileId: earlier.fileId });
-    const fileId = officeId();
-    uploads.set(photo.localId, { fileId, photo });
+    const upload = uploads.get(photo.localId) ?? {
+      fileId: officeId(),
+      photo,
+      status: 'pending',
+      stored: false,
+      completeKey: undefined,
+    };
+    uploads.set(photo.localId, upload);
+    return ok({
+      fileId: upload.fileId,
+      uploadUrl: `https://store.test/${upload.fileId}`,
+      headers: {},
+    });
+  }
+
+  /** F4: the bytes to the signed address, read from the phone. */
+  function send(signed: SignedUpload, photo: { uri: string }): ApiResult<null> {
+    if (missingOnPhone.has(photo.uri)) return { ok: false, reason: 'photo_missing' };
+    if (!online) return { ok: false, reason: 'offline' };
+    const upload = [...uploads.values()].find((u) => u.fileId === signed.fileId);
+    if (upload === undefined) return { ok: false, reason: 'unexpected', status: 403 };
+    sends.push({ fileId: upload.fileId, afterComplete: upload.status !== 'pending' });
+    upload.stored = !spoilNextSend;
+    spoilNextSend = false;
+    return ok(null);
+  }
+
+  /**
+   * F4: `/files/:id/complete`, as strict as `files.upload.complete` itself: once, from `pending`,
+   * with the bytes as declared; a repeat with the first call's key is answered as the first was,
+   * any other is refused (`file_upload_transition_not_allowed`). The office's route also answers
+   * its uploader's repeat as the file stands; the phone does not lean on that.
+   */
+  function complete(fileId: string, key: string): ApiResult<{ fileId: string }> {
+    if (!online) return { ok: false, reason: 'offline' };
+    const upload = [...uploads.values()].find((u) => u.fileId === fileId);
+    if (upload === undefined) return { ok: false, reason: 'file_missing', status: 404 };
+    if (upload.status === 'scanning') {
+      return upload.completeKey === key
+        ? ok({ fileId })
+        : { ok: false, reason: 'file_upload_transition_not_allowed', status: 409 };
+    }
+    if (!upload.stored) return { ok: false, reason: 'file_upload_mismatch', status: 409 };
+    upload.status = 'scanning';
+    upload.completeKey = key;
+    if (loseNextComplete) {
+      loseNextComplete = false;
+      return { ok: false, reason: 'offline' };
+    }
     return ok({ fileId });
   }
 
@@ -379,6 +445,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     effects,
     pushes,
     uploads,
+    sends,
     checkIns,
     put,
     /** A record leaves the person's work: removed here, and every older cursor expires. */
@@ -402,6 +469,18 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     loseNextAnswer() {
       loseNextAnswer = true;
     },
+    /** F4: the next `complete` is applied here but its answer never reaches the phone. */
+    loseNextComplete() {
+      loseNextComplete = true;
+    },
+    /** F4: the next bytes sent land other than declared (a PUT cut short), so `complete` refuses. */
+    spoilNextSend() {
+      spoilNextSend = true;
+    },
+    /** F4: the phone no longer has the photo at this address (its cache cleared). */
+    loseOnPhone(uri: string) {
+      missingOnPhone.add(uri);
+    },
     advance(ms: number) {
       clock += ms;
     },
@@ -411,7 +490,11 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       return {
         pull: (since, limit) => Promise.resolve(pull(since, limit)),
         push: (_batchKey, commands) => Promise.resolve(push(by, commands)),
-        upload: (photo) => Promise.resolve(upload(photo)),
+        photos: {
+          presign: (photo) => Promise.resolve(presign(photo)),
+          send: (signed, photo) => Promise.resolve(send(signed, photo)),
+          complete: (fileId, _purpose, key) => Promise.resolve(complete(fileId, key)),
+        },
       };
     },
   };

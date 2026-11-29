@@ -8,7 +8,7 @@ import {
   type SyncPushResponse,
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
-import type { ApiResult } from '../auth/api';
+import { PHOTO_MISSING, type ApiResult } from '../auth/api';
 import type { OutboxModel, PhotoModel } from './models';
 import { SYNC_TABLES } from './schema';
 import { uuidv7 } from './uuid';
@@ -110,15 +110,41 @@ export interface PhotoUpload {
   sha256: string;
 }
 
+/** F4: where `/files/presign` said to send a photo's bytes. */
+export interface SignedUpload {
+  fileId: string;
+  uploadUrl: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * F4: a photo's upload in the foreground, call by call (docs/06-api.md §3.2a). The engine keeps
+ * each step on the photo as it is answered, so a try after a lost answer goes on from there: the
+ * bytes are never sent again once they reached the store, and `complete` is sent with the photo's
+ * own key, so the office answers a repeat as it answered the first.
+ */
+export interface PhotoTransport {
+  /** `/files/presign`, keyed by the photo's local id: the same file, with a fresh address. */
+  presign(photo: PhotoUpload): Promise<ApiResult<SignedUpload>>;
+  /**
+   * The photo's bytes, read from the phone, to the signed address; `photo_missing` when the phone
+   * no longer has them as they were taken.
+   */
+  send(signed: SignedUpload, photo: Pick<PhotoUpload, 'uri' | 'size'>): Promise<ApiResult<null>>;
+  /** `/files/:id/complete` with the photo's own idempotency key. */
+  complete(
+    fileId: string,
+    purpose: PhotoUpload['purpose'],
+    key: string,
+  ): Promise<ApiResult<{ fileId: string }>>;
+}
+
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
 export interface SyncTransport {
   pull(since: string | undefined, limit: number): Promise<ApiResult<SyncPullResponse>>;
   push(batchKey: string, commands: readonly SyncCommand[]): Promise<ApiResult<SyncPushResponse>>;
-  /**
-   * F4: uploads a photo in the foreground (`/files/presign`, the bytes, `/files/:id/complete`)
-   * and answers the office's file id. Without it, a command naming a photo waits.
-   */
-  upload?(photo: PhotoUpload): Promise<ApiResult<{ fileId: string }>>;
+  /** F4: uploads the photos a command names. Without it, a command naming a photo waits. */
+  photos?: PhotoTransport;
 }
 
 /** A photo just taken, with its place and time (F4). */
@@ -410,46 +436,92 @@ export function createSyncEngine(
     return retryLater;
   }
 
+  /** F4: keeps an upload's step on its photo, so the next try goes on from there. */
+  const keepStep = (photo: PhotoModel, raw: Record<string, string | boolean | null>) =>
+    database.write(() =>
+      photo.update((p) => {
+        for (const [name, value] of Object.entries(raw)) p._setRaw(name, value);
+      }),
+    );
+
+  /**
+   * F4: the office's id of one photo, uploading it in the foreground when it has none yet: presign
+   * and the bytes until they reached the store, then `complete`. `waiting` while it cannot be
+   * finished now (it goes on with a later sync), `offline` when the phone has no signal, and
+   * `missing` when the phone no longer has the photo.
+   */
+  async function photoFileId(
+    photos: PhotoTransport,
+    photo: PhotoModel,
+  ): Promise<{ fileId: string } | 'waiting' | 'offline' | 'missing'> {
+    const stopped = (reason: string) =>
+      reason === 'offline' ? 'offline' : reason === PHOTO_MISSING ? 'missing' : 'waiting';
+    let fileId = photo.uploadFileId;
+    if (!photo.sent || fileId === null) {
+      const upload: PhotoUpload = {
+        localId: photo.id,
+        purpose: photo.purpose,
+        entityId: photo.entityId,
+        uri: photo.uri,
+        name: photo.name,
+        contentType: photo.contentType,
+        size: photo.size,
+        sha256: photo.sha256,
+      };
+      const signed = await photos.presign(upload);
+      if (!signed.ok) return stopped(signed.reason);
+      fileId = signed.data.fileId;
+      await keepStep(photo, { upload_file_id: fileId, sent: false });
+      const sent = await photos.send(signed.data, upload);
+      if (!sent.ok) return stopped(sent.reason);
+      await keepStep(photo, { sent: true });
+    }
+    const completed = await photos.complete(fileId, photo.purpose, photo.completeKey);
+    if (!completed.ok) {
+      // The store holds other bytes than the photo declared: they are sent again next time.
+      if (completed.reason === 'file_upload_mismatch') await keepStep(photo, { sent: false });
+      return stopped(completed.reason);
+    }
+    await keepStep(photo, { file_id: completed.data.fileId });
+    return { fileId: completed.data.fileId };
+  }
+
   /**
    * F4: a command's input with the office's id of each photo it names, uploading in the
    * foreground those not uploaded yet; `waiting` while one cannot be uploaded (it is sent with a
-   * later sync), `offline` when the phone has no signal.
+   * later sync), `offline` when the phone has no signal, `missing` when the phone no longer has
+   * one of them (the command goes to To check; the rest of the outbox goes on).
    */
   async function withPhotos(
     row: OutboxModel,
-  ): Promise<Record<string, unknown> | 'waiting' | 'offline'> {
+  ): Promise<Record<string, unknown> | 'waiting' | 'offline' | 'missing'> {
     const named = row.photos;
     if (named.length === 0) return row.input;
     let text = JSON.stringify(row.input);
     for (const localId of named) {
       const found = await photoTable.query(Q.where('id', localId)).fetch();
       const photo = found[0];
-      if (photo === undefined) return 'waiting';
+      if (photo === undefined) return 'missing';
       let fileId = photo.fileId;
       if (fileId === null) {
-        if (transport.upload === undefined) return 'waiting';
-        const answer = await transport.upload({
-          localId: photo.id,
-          purpose: photo.purpose,
-          entityId: photo.entityId,
-          uri: photo.uri,
-          name: photo.name,
-          contentType: photo.contentType,
-          size: photo.size,
-          sha256: photo.sha256,
-        });
-        if (!answer.ok) return answer.reason === 'offline' ? 'offline' : 'waiting';
-        const uploaded = answer.data.fileId;
-        fileId = uploaded;
-        await database.write(() =>
-          photo.update((p) => {
-            p._setRaw('file_id', uploaded);
-          }),
-        );
+        if (transport.photos === undefined) return 'waiting';
+        const answer = await photoFileId(transport.photos, photo);
+        if (typeof answer === 'string') return answer;
+        fileId = answer.fileId;
       }
       text = text.replaceAll(`"${localId}"`, `"${fileId}"`);
     }
     return JSON.parse(text) as Record<string, unknown>;
+  }
+
+  /** F4: a command whose photo the phone no longer has waits for the person on To check. */
+  async function photoMissing(row: OutboxModel): Promise<void> {
+    await database.write(() =>
+      row.update((r) => {
+        r._setRaw('status', 'rejected');
+        r._setRaw('reason', PHOTO_MISSING);
+      }),
+    );
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
@@ -466,6 +538,13 @@ export function createSyncEngine(
         if (held.has(row.recordId) || tried.has(row.id)) continue;
         const input = await withPhotos(row);
         if (input === 'offline') return { kind: 'offline' };
+        if (input === 'missing') {
+          // Its photo is gone from the phone: the person sees it; every later command of its
+          // record waits behind it, and the rest of the outbox goes on.
+          await photoMissing(row);
+          held.add(row.recordId);
+          continue;
+        }
         if (input === 'waiting') {
           // Its photo is not with the office yet: it and every later command of its record wait.
           held.add(row.recordId);
@@ -567,6 +646,8 @@ export function createSyncEngine(
           row._setRaw('content_type', photo.contentType);
           row._setRaw('size', photo.size);
           row._setRaw('sha256', photo.sha256);
+          row._setRaw('sent', false);
+          row._setRaw('complete_key', randomUUID());
           row._setRaw('taken_at', photo.takenAt);
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);

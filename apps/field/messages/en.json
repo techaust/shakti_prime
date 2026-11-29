@@ -112,6 +112,7 @@
       "sync_command_unknown": "This change can't be sent from the app. Make it on the website instead.",
       "site_edit_no_fields": "This change to the site didn't say which details you changed, so it was not made. Make the change again.",
       "documents_missing": "Some documents this step needs are not filed yet. File them, then mark the step done again.",
+      "photo_missing": "The photo for this change is no longer on this phone, so it was not sent. Make the change again with a new photo.",
       "other": "This change was not accepted."
     },
     "commands": {
@@ -162,7 +163,7 @@
     "noSitePosition": "This job's site has no map point yet. Your check-in will be marked for review.",
     "distance": "You are {metres} m from {place}.",
     "forReview": "You are not close enough to the place, or your phone could not find you exactly. Your check-in will still be saved, and marked for review.",
-    "selfieIntro": "Take a photo of yourself. It is kept for 90 days and only you and HR can see it.",
+    "selfieIntro": "Take a photo of yourself. It is kept for 90 days, and only you, HR and the Executive team can see it.",
     "takeSelfie": "Take your photo",
     "selfieTaken": "Your photo is ready.",
     "retake": "Take the photo again",
