@@ -5,9 +5,9 @@
 | Branch | `feat/d2-dispatch` on GitHub, from `main` `7986a133` (H2, Q1 and U2 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
-| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026 |
-| State | done |
-| Next step | the lead reviews the slice, runs its journeys and makes the `dispatch-picking` baseline on a fresh database |
+| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) on Opus 5.5 at high |
+| State | fixes |
+| Next step | the lead reads the fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
 
 ## Brief
 Build [phase3 §8.1](../../03-roadmap-appendix/phase3.md#81-d2-dispatch-challans-and-the-e-way-bill-gate) as written, with question 7 (a) (arrival recorded by holders of `inventory.dispatch.write`, photo required) and question 8 (a) (U2's scan field). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The `dispatch` machine is specified (`docs/state-machines/dispatch.md`) and comes into use (`MACHINES_IN_USE`). Points the design leaves to you, settled here:
@@ -154,6 +154,47 @@ Opus 5.5 at high. Skills loaded: none (the brief names none). Commits of this la
 - No screen makes a transfer between hubs yet (the command, the gate and the challan support it; the design's screens are order-led). The lead may want a small slice for it.
 - FN3 (`fn3-collections`) adds `payment_due`'s milestone values and may redefine `app.whatsapp_milestone_subject()` and `app.whatsapp_queue_milestone()` too; whichever merges second must carry the other's subject and due rule (both rebuilt here from 0201 and 0227).
 - The slot database is aged (above); a fresh one at integration should give the whole suite green.
+
+### 29-11-2026, fixes (lane 178 in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54332)
+Opus 5.5 at high. Skills loaded: none. Main not taken in, as the lane said. The slot database came empty; I migrated and seeded it before the first test. One edit I made after that migrate (finding 4's zero-cost rule, at first in `0286`) went back out of `0286` so that `0286` keeps the text it was applied with (the hashes checked, none patched). It is in a new migration, `0293`, instead.
+
+**Findings fixed, each with its test.**
+
+| # | Fix | Test |
+|---|---|---|
+| 1 High | `app.dispatch_order_facts()` refuses any caller that is not a person (`app.request_is_person()`); `readsDispatches()` asks `isPerson()` as well. A restrictive policy, `files_dispatch_people`, lets only a person or the render worker (`files.process`) read `challan_pdf` and `arrival_photo` files. Its first form (0291) called `app.request_is_person()`, which `app_reader` may not execute and which needs the principal's row, and the whole suite caught it. 0294 makes it again reading the request's role and voice session, as the policies of 0057 and 0125 do. The file and role × company matrices now know the rule (a `person` rule in the matrix; `PEOPLE_ONLY` in `files.test.ts`). | db `dispatch.test.ts`, the new case "keep customers' names, sites and the dispatch files from an agent that reads stock": `agent:sizing` is refused the facts (42501) and sees neither file; the Inventory Manager sees both |
+| 2 Medium | The trigger no longer reads the setting `app.dispatch_posting`. `app.dispatch_post()` writes a row of `app.dispatch_posting_scope` (tx, dispatch) and deletes it after the move, as `app.lead_anonymise_scope` does; no request role holds a privilege on that table. The trigger also asks that a `pick` goes into the hub's `dispatch` bin and an `issue` comes out of it. | domain, the ledger case of `inventory.dispatch.pick`: an insert into the scope is refused (42501); the review's probe (a ₹100 dispatch departs, then `set_config('app.dispatch_posting', …)` and an `issue` of free stock out of a storage bin, all in one transaction) is refused with `stock_dispatch_only` |
+| 3 Medium | `app.dispatch_record_eway()` takes an advisory lock on the number and refuses a number already on another dispatch of the company (`eway_bill_taken`); an extension on the same dispatch still passes. Index `eway_bills_entity_ewb_idx` (generated, 0292). | domain "refuses a number already recorded on another dispatch": the command, the definer called directly, an extension on its own dispatch, and two dispatches racing for one new number (one passes, one `eway_bill_taken`) |
+| 4 Medium | `app.dispatch_ready()` refuses a transfer while any picked item has no moving average above zero in the company (`dispatch_transfer_uncosted`, migration 0293). The GST question is added to STOCK-3 in the workshop pack and noted in the Built record. | domain "is not readied while an item has no cost above zero": stock gained at no cost is refused. The two transfer tests now gain at ₹250, and the value test expects `500.00` |
+| 5 Medium | The second option the review offers: the gap is recorded in the design's Built record and here, and `readyDispatch`'s comment no longer says that labels print. Printing package labels needs a package loader and definer beside Q1's `app.labels_for_print()`, plus the customer and place for a worker that is not a person; that is more than a fix. | none (no code path) |
+| 6 Medium | `dispatch.spec.ts`: the first step now opens `/inventory/dispatch?company=1&view=ready`, finds the dispatch's row, runs `expectNoAxeViolations` and takes the snapshot `dispatch-list` (dispatch links and times masked). The third step takes `dispatch-sheet` of the delivered dispatch (heading, times, serial, e-way bill and challan number masked). Each project records its own e-way bill number (`DISPATCH_JOURNEY.ewayBillNo`), since finding 3 refuses a shared one. | journeys not run (a seat cannot sign in); `dispatch-list` and `dispatch-sheet` are new baselines, beside `dispatch-picking` |
+| 8 Low | `readSalesOrder()` reads the same `exists` that `sales.order.cancel` reads, for an order past its draft, so `canCancel` is false once a dispatch is open or delivered; the stale comment is corrected. | domain `inventory.dispatch.create`'s first case: `canCancel` true before the dispatch, false after |
+| 11 Low | DATABASE: the movement-check row (scope, bins), a row for `app.dispatch_append_only()`, the person rule on the order facts, `eway_bill_taken`, `eway_bill_not_yet_valid`, `dispatch_transfer_uncosted`, 0293 on the dispatch definers, `arrival_photo` and `challan_pdf` in the file purposes and in the `files` row, `dispatch` in `whatsapp_milestone_sends.subject_kind`, the two notice types and the `dispatch` subject in `notifications`, the index on `eway_bills`. SECURITY §3.3's sentence matches. `docs/data/` and `docs/state-machines/` regenerated. | the doc tests (stale data and machines) |
+| 12 Low | The gate refuses a bill whose `valid_from` is after now (`eway_bill_not_yet_valid`), in `app.dispatch_gate()` and in the machine's guard (`ewayValidFrom` in the record). | domain "refuses a bill whose validity has not begun" (command and definer); `machines.test.ts`, a new refusal row |
+| 13 Low | Races tested: two departs at once (one passes, one `dispatch_transition_not_allowed`); a depart against a cancel (one passes, and the ledger equals its movements). | domain "lets one of two departs at once through, and a cancel racing a depart only one of them" |
+
+**Not fixed, and why.**
+- 7 (Low, a transfer's value in a column every stock reader reads): moving it to a restricted side table changes the table, the gate and the sheet. The review itself puts it "at the latest with G3's cost sweep", the brief allowed the column, and no DTO, event, audit value or notice carries it.
+- 9 (Low, reservation events and audit on pick and cancel): reachable today only by cancelling an order while a dispatch is open, which `sales.order.cancel` now refuses (and the order page no longer offers, finding 8). Firing the reservation machine and auditing each reservation in the pick and cancel commands is more than 30 minutes and changes the commands' audit shape; it is left for H2's or a later fix slice.
+- 10 (Low, the Dispatch section for an order reader without the stock grants): the list reads hub names from `warehouses`, which need `inventory.stock.read`. A Lead Converter would see an empty list that wrongly says nothing was dispatched. A correct fix needs nullable hub names or a definer, which is more than 30 minutes; the Built record says so.
+
+**Decisions this round.**
+- Finding 4 refuses an average of zero as well as a missing one. Stock gained or opened without a cost leaves the average at zero, not null, and that is the review's real case. A zero-cost item (R2's surplus) that is transferred will need its own rule when R2 builds it.
+- Finding 3 checks within the company only, so a number on another company's dispatch says nothing about that company.
+- New catalogue sentences: `errors.eway_bill_not_yet_valid`, `errors.eway_bill_taken`, `errors.dispatch_transfer_uncosted`.
+
+**Migrations this round** (the lead renumbers them): `0286` and `0291` edited before they were applied to the recreated database (both hashes match what was applied); `0292_d2_dispatch_eway_no` (generated, the index); `0293_d2_dispatch_transfer_cost` (custom, `app.dispatch_ready()` copied from 0286 with only the uncosted rule changed); `0294_d2_dispatch_files_people` (custom, the policy made again). Checks files changed this round: none.
+
+**Checks** (through the lock, at `955422d0e`):
+- Whole security suite (`turbo run test:security --concurrency=1 --continue`) on the slot database, recreated empty and migrated and seeded this round:
+  - db `74 passed (74)`, `2324 passed (2324)`.
+  - domain `125 passed (125)`, `1788 passed (1788)`; `dispatch.test.ts` `29 passed (29)`. On this young database H1's transit hub test passes, so its failure in the done report was the database's age.
+  - web `1 failed | 46 passed (47)`, `1 failed | 549 passed (550)`. The failure is `outbox-event-route.test.ts` "the publisher delivers a subscribed event to its worker through the same path". It publishes one batch of 100 in sequence order, so it fails whenever the outbox holds more than 100 waiting events from earlier suites and `actions.test.ts` has not yet drained them in the parallel web run. Alone it passes (`25 passed (25)`), after which nothing waits. F2's `sync.test.ts` passed on this database.
+  - An earlier run this round failed 36 db cases (the first policy form above, and a stray agent principal my db case had made, which `fail-closed.test.ts` counts). Both are fixed in `955422d0e`; I deleted the two leftover rows from the slot database.
+- Unit: domain `126 passed (126)`, `3192 passed (3192)`; contracts `26 passed (26)`, `347 passed (347)`; web `176 passed (176)`, `1316 passed | 1 skipped (1317)`.
+- Typecheck contracts, domain, db, web: clean. ESLint `packages/domain`, `packages/db`, `packages/contracts`, `apps/web/e2e`: clean. The whole-repository lint was not run again, since this round changed nothing in `apps/web/src` and the folders it touched are clean. `pnpm copy-lint`: "catalogues and templates are clean". `pnpm db:docs` and `machines:docs`: regenerated.
+- `pnpm build` with no `.env`: `✓ Compiled successfully`, exit 0. `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)." `pnpm format:check`: "All matched files use Prettier code style!"
+- Journeys: not run (seat). Baselines to make: `dispatch-picking`, `dispatch-list`, `dispatch-sheet`.
 
 ## Review
 
