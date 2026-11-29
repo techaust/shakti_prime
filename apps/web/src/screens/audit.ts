@@ -292,6 +292,18 @@ const ACTIONS = {
   'procurement.item_vendor.set': 'itemVendorSet',
   'procurement.quote.record': 'vendorQuoteRecord',
   'procurement.quote.withdraw': 'vendorQuoteWithdraw',
+  // TC2 Tally ingest.
+  'tally.batch.ingest': 'tallyBatchIngest',
+  'tally.snapshot.record': 'tallySnapshotRecord',
+  'tally.snapshot.confirm': 'tallySnapshotConfirm',
+  'tally.heartbeat.record': 'tallyHeartbeatRecord',
+  'tally.connector.register': 'tallyConnectorRegister',
+  'tally.connector.map': 'tallyConnectorMap',
+  'tally.connector.unmap': 'tallyConnectorUnmap',
+  'tally.connector.rotate': 'tallyConnectorRotate',
+  'tally.connector.retire_key': 'tallyConnectorRetireKey',
+  'tally.connector.revoke': 'tallyConnectorRevoke',
+  'tally.connector.record_alert': 'tallyConnectorRecordAlert',
   // U2 purchase orders and goods receipt.
   'procurement.po.create': 'purchaseOrderCreate',
   'procurement.po.update': 'purchaseOrderUpdate',
@@ -626,6 +638,9 @@ const CODE_GROUPS = [
   'hubKind',
   'binKind',
   'stockReason',
+  // TC2 Tally ingest
+  'tallyAlert',
+  'tallySnapshotState',
   // U2 purchase orders
   'purchaseOrderState',
   'receiptState',
@@ -1045,6 +1060,21 @@ const FIELD_KINDS = [
   ['quoteValidFrom', 'date'],
   ['restored', 'number'],
   ['quoteValidUntil', 'date'],
+  // TC2 Tally ingest: counts and Tally's own names, never an amount.
+  ['lastAlterId', 'number'],
+  ['vouchersNew', 'number'],
+  ['vouchersChanged', 'number'],
+  ['vouchersUnchanged', 'number'],
+  ['ledgers', 'number'],
+  ['guidCount', 'number'],
+  ['tombstoned', 'number'],
+  ['missing', 'number'],
+  ['reappeared', 'number'],
+  ['tallyCompany', 'text'],
+  ['nextKeyHint', 'text'],
+  ['refused', 'number'],
+  ['held', 'number'],
+  ['alert', 'tallyAlert'],
   // U2 purchase orders and goods receipt (never a rate or an amount).
   ['poNo', 'text'],
   ['expectedAt', 'date'],
@@ -1142,6 +1172,7 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['import_job', 'importState'],
   ['quote', 'quoteState'],
   ['sales_order', 'orderState'],
+  ['tally_snapshot', 'tallySnapshotState'],
   // U2 purchase orders
   ['purchase_order', 'purchaseOrderState'],
   ['goods_receipt', 'receiptState'],

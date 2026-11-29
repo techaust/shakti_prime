@@ -1986,15 +1986,29 @@
     {
       "idx": 283,
       "version": "7",
-      "when": 1795954290933,
-      "tag": "0283_f4_attendance_expenses",
+      "when": 1795866227264,
+      "tag": "0283_tc2_tally_ingest",
       "breakpoints": true
     },
     {
       "idx": 284,
       "version": "7",
+      "when": 1795866228264,
+      "tag": "0284_tc2_tally_ingest_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1795954290933,
+      "tag": "0285_f4_attendance_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
       "when": 1795954302075,
-      "tag": "0284_f4_attendance_expenses_rls",
+      "tag": "0286_f4_attendance_expenses_rls",
       "breakpoints": true
     }
   ]

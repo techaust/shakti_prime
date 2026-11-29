@@ -170,6 +170,10 @@ export const PERMISSION_KEYS = [
   // removed and asks which stored keys still belong to a file through narrow definers, nothing
   // more.
   'messaging.media.expire',
+  // TC2: a Tally connector's own calls (docs/03-roadmap-appendix/phase5.md §6.3): held only by a
+  // connector's principal, which reads its cursor and writes its vouchers, ledgers, snapshots and
+  // heartbeats through narrow definers, for the companies mapped to it, and reads no table.
+  'tally.connector.sync',
   // U2: the reorder job (docs/03-roadmap-appendix/phase3.md §4, §7.2): held only by the platform's
   // worker principal, which compares each reorder rule with free stock and open purchase orders and
   // drafts purchase orders with no rate through two narrow definers, nothing more.
@@ -280,6 +284,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'voice.session.record',
   // W2 media retention.
   'messaging.media.expire',
+  // TC2 Tally connector.
+  'tally.connector.sync',
   // U2 reorder drafts.
   'procurement.reorder.draft',
   // U2 the purchase order's PDF and its mail.
@@ -468,6 +474,9 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'voice.session.record': ['all'],
   // W2 media retention.
   'messaging.media.expire': ['all'],
+  // TC2: held for every company, as the workers' are; a connector's principal names only the
+  // companies mapped to it, and its definers check the mapping.
+  'tally.connector.sync': ['all'],
   // U2 reorder drafts.
   'procurement.reorder.draft': ['all'],
   // U2 the purchase order's PDF and its mail.

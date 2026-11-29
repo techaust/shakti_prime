@@ -473,11 +473,11 @@ export const API_ENDPOINTS = {
   },
   'connector.release': {
     method: 'GET',
-    path: '/connector/release',
+    path: '/connector/tally/release',
     auth: 'connector_hmac',
     idempotencyKey: false,
     response: ConnectorReleaseResponse,
-    errors: ['unauthorized', 'rate_limited'],
+    errors: ['unauthorized', 'not_found', 'rate_limited'],
   },
   'workers.outbox.publish': {
     method: 'POST',
