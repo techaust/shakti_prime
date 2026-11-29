@@ -40,7 +40,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **06:00:** J3 prepped after J1 (05:34; on HR1's main, migrations 0272 to 0274). FN3 briefed from `main` 680b67c1 (`feat/fn3-collections`), its build lane 148 on seat 3. J4 still needs J3 merged; TC3 and FN4 need TC2 merged. The last usage reading is from 13:45 on 28-11: until a new one, at most 2 agents per account.
 - **06:50:** FN3's early check accepted (1 to 7; 8: app_user only; the partial index on payment_milestones in FN3's migration); continue lane 149 (seat 3), review lane 150 (seat 1).
 - **08:50:** FN3 built and reviewed (H1 high: a ₹0 milestone stops the daily run; H2: carry U2's platform-only keys at the prep). Fix round 151 (seat 3), re-check 152 (seat 1).
-- The next lane id is **153**.
+- **09:40:** FN3's re-check: H1 fixed; new N1 (high, one word: `for update` in the facts definer, a deadlock otherwise) and N2 (low); second round 153 on seat 3, the lead reads the diff. Then FN3's prep (after TC2 merges, to save a re-take).
+- The next lane id is **154**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)

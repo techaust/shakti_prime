@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 29-11-2026 08:45 UTC
+updated: 29-11-2026 09:37 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -201,3 +201,11 @@ run_file: docs/runs/phase5/fn3-collections.md
 wait_for: docs(runs): fn3-collections, the lead's triage of the review
 done_when: report: fn3-collections fixes
 note: the one fix round: H1, M1, L1, L2 and L3 as the lead's triage at the end of the run file says (H1 is high; the reviewer re-checks your diff). H2 and L4 are the prep's. Do not take main in. pnpm format:check before the report.
+
+lane: 153
+role: fix
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: docs(runs): fn3-collections, the lead's triage of the re-check
+done_when: report: fn3-collections fixes 2
+note: a short second round: N1 and N2 as the lead's triage of the re-check at the end of the run file says. Do not take main in. pnpm format:check before the report. Commit the report with the subject "report: fn3-collections fixes 2".
