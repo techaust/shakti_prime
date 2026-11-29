@@ -33,7 +33,10 @@ const CONFLICTS: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
   'dispatch_nothing_picked',
   'dispatch_transition_not_allowed',
   'eway_bill_required',
+  'eway_bill_not_yet_valid',
   'eway_bill_expired',
+  'eway_bill_taken',
+  'dispatch_transfer_uncosted',
   'vehicle_required',
   'payment_milestone_open',
   'stock_dispatch_only',
@@ -121,6 +124,7 @@ export interface DispatchFacts {
   challanNo: string | null;
   /** The latest e-way bill. */
   ewayBillNo: string | null;
+  ewayValidFrom: Date | null;
   ewayValidUntil: Date | null;
   ewayVehicleNo: string | null;
 }
@@ -139,6 +143,7 @@ interface DispatchRow {
   arrivalPhotoFileId: string | null;
   challanNo: string | null;
   ewayBillNo: string | null;
+  ewayValidFrom: Date | string | null;
   ewayValidUntil: Date | string | null;
   ewayVehicleNo: string | null;
 }
@@ -160,12 +165,13 @@ export async function readDispatch(
            d.consignment_value::text as "consignmentValue",
            d.arrival_photo_file_id as "arrivalPhotoFileId",
            c.challan_no as "challanNo",
-           b.ewb_no as "ewayBillNo", b.valid_until as "ewayValidUntil",
+           b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
+           b.valid_until as "ewayValidUntil",
            b.vehicle_no as "ewayVehicleNo"
       from dispatches d
       left join delivery_challans c on c.dispatch_id = d.id
       left join lateral (
-        select e.ewb_no, e.valid_until, e.vehicle_no from eway_bills e
+        select e.ewb_no, e.valid_from, e.valid_until, e.vehicle_no from eway_bills e
          where e.dispatch_id = d.id
          order by e.recorded_at desc, e.id desc
          limit 1) b on true
@@ -189,6 +195,7 @@ export async function readDispatch(
     arrivalPhotoFileId: row.arrivalPhotoFileId,
     challanNo: row.challanNo,
     ewayBillNo: row.ewayBillNo,
+    ewayValidFrom: row.ewayValidFrom === null ? null : new Date(row.ewayValidFrom),
     ewayValidUntil: row.ewayValidUntil === null ? null : new Date(row.ewayValidUntil),
     ewayVehicleNo: row.ewayVehicleNo,
   };
@@ -223,6 +230,7 @@ export function dispatchRecord(
     state: d.state,
     consignmentValue: d.consignmentValue ?? '0.00',
     ewayBillNo: d.ewayBillNo,
+    ewayValidFrom: d.ewayValidFrom,
     ewayValidUntil: d.ewayValidUntil,
     vehicleNo: d.ewayVehicleNo !== null && d.ewayVehicleNo === vehicle ? vehicle : null,
     paymentGateOpen: options.paymentGateOpen ?? false,

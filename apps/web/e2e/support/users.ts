@@ -834,6 +834,12 @@ export const DISPATCH_JOURNEY = {
   panel: { sku: 'JRN-DSP-PNL', name: 'Journey dispatch panel' },
   /** The pump's serial each project picks. */
   serial: { 'desktop-light': 'JDP-0101', 'desktop-dark': 'JDP-0102', phone: 'JDP-0103' },
+  /** One e-way bill per consignment: a number is refused on a second dispatch of the company. */
+  ewayBillNo: {
+    'desktop-light': '281234567801',
+    'desktop-dark': '281234567802',
+    phone: '281234567803',
+  },
   orderNo: {
     'desktop-light': 'JRN/SO/2098-99/D001',
     'desktop-dark': 'JRN/SO/2098-99/D002',

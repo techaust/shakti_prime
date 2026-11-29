@@ -13,6 +13,7 @@ export interface DispatchRecord {
   consignmentValue: Money;
   /** The latest e-way bill's number and validity. */
   ewayBillNo: string | null;
+  ewayValidFrom: Date | null;
   ewayValidUntil: Date | null;
   /** The vehicle the dispatch leaves in, when the latest e-way bill names that vehicle. */
   vehicleNo: string | null;
@@ -47,13 +48,16 @@ export function needsEwayBill(consignmentValue: Money): boolean {
 }
 
 const ewayGate: G = {
-  description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity not yet passed (\`app.dispatch_gate()\` checks it again)`,
+  description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity begun and not yet passed (\`app.dispatch_gate()\` checks it again)`,
   check: (record, { now }) => {
     if (!needsEwayBill(record.consignmentValue)) return undefined;
     if (!present(record.ewayBillNo) || !record.ewayValidUntil) {
       return { code: 'conflict', reason: 'eway_bill_required' };
     }
     if (!present(record.vehicleNo)) return { code: 'conflict', reason: 'vehicle_required' };
+    if (record.ewayValidFrom !== null && record.ewayValidFrom.getTime() > now.getTime()) {
+      return { code: 'conflict', reason: 'eway_bill_not_yet_valid' };
+    }
     return record.ewayValidUntil.getTime() > now.getTime()
       ? undefined
       : { code: 'conflict', reason: 'eway_bill_expired' };

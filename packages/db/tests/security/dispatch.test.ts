@@ -271,4 +271,30 @@ describe("the second lane's definers", () => {
     )) as unknown as unknown[];
     expect(facts).toEqual([]);
   });
+
+  it('keep customers’ names, sites and the dispatch files from an agent that reads stock (review finding 1)', async () => {
+    // agent:sizing holds inventory.stock.read and no customer grant (ADR 0020).
+    const sizing = await createTestPrincipal('agent:sizing', [E]);
+    expect(
+      await failure(
+        as(sizing, sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`),
+      ),
+    ).toMatchObject({ code: '42501' });
+    const challan = newId();
+    const photo = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, created_by)
+        values (${challan}, ${E}, 'challan_pdf', 'test', ${`test/${challan}`}, 'challan.pdf',
+                'application/pdf', 1, ${'c'.repeat(64)}, 'ready', ${exec.id}),
+               (${photo}, ${E}, 'arrival_photo', 'test', ${`test/${photo}`}, 'site.png',
+                'image/png', 1, ${'d'.repeat(64)}, 'ready', ${exec.id})`,
+    );
+    for (const id of [challan, photo]) {
+      expect(await count(manager, 'files', id)).toBe(1);
+      expect(await count(sizing, 'files', id)).toBe(0);
+    }
+  });
 });

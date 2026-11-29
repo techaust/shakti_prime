@@ -109,7 +109,13 @@ function direct(principal: Principal, query: ReturnType<typeof sql>): Promise<un
   });
 }
 
-async function gain(binId: string, itemId: string, qty: string, serialNo?: string): Promise<void> {
+async function gain(
+  binId: string,
+  itemId: string,
+  qty: string,
+  serialNo?: string,
+  unitCost?: string,
+): Promise<void> {
   await asPrincipal(manager, ({ tx }) =>
     stockMove(tx, [
       {
@@ -119,6 +125,7 @@ async function gain(binId: string, itemId: string, qty: string, serialNo?: strin
         toBinId: binId,
         qty,
         serialNo: serialNo ?? null,
+        unitCost: unitCost ?? null,
       },
     ]),
   );
@@ -289,6 +296,14 @@ function ready(who: Principal, dispatchId: string, extra: Record<string, unknown
   return run(who, readyDispatch, { entityId: E, dispatchId, ...extra });
 }
 
+/**
+ * An e-way bill number of its own: one bill covers one consignment, so a number already recorded on
+ * another dispatch of the company is refused, and the suites never clean the table.
+ */
+function freshEwb(): string {
+  return String(100_000_000_000 + Math.floor(Math.random() * 899_999_999_999));
+}
+
 function eway(
   who: Principal,
   dispatchId: string,
@@ -298,7 +313,7 @@ function eway(
   return run(who, recordEwayBill, {
     entityId: E,
     dispatchId,
-    ewbNo: bill.ewbNo ?? '281234567890',
+    ewbNo: bill.ewbNo ?? freshEwb(),
     validFrom: from.toISOString(),
     validUntil: (bill.until ?? new Date(Date.now() + 24 * HOUR)).toISOString(),
     ...(bill.vehicleNo === undefined ? {} : { vehicleNo: bill.vehicleNo }),
@@ -572,6 +587,45 @@ describe('inventory.dispatch.pick', () => {
     await expect(
       direct(manager, sql`select app.dispatch_post(${made.dispatchId}::uuid, '[]'::jsonb)`),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
+    // Nor is its hold: no request role writes the scope it keeps for the transaction.
+    await expect(
+      direct(
+        manager,
+        sql`insert into app.dispatch_posting_scope (tx, dispatch_id)
+              values (pg_catalog.pg_current_xact_id(), ${made.dispatchId}::uuid)`,
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    // A setting any session sets opens nothing (review finding 2): a dispatch of ₹100 leaves, and
+    // in the same transaction an issue of free stock straight out of a storage bin, naming it and
+    // the old setting, is refused.
+    await ready(manager, made.dispatchId);
+    await expect(
+      asPrincipal(manager, async ({ tx }) => {
+        await tx.execute(
+          sql`select app.dispatch_depart(${made.dispatchId}::uuid, null, null, null)`,
+        );
+        await tx.execute(
+          sql`select pg_catalog.set_config('app.dispatch_posting', ${made.dispatchId}, true)`,
+        );
+        try {
+          return await tx.execute(
+            sql`select app.stock_move(${JSON.stringify([
+              {
+                reason: 'issue',
+                entity_id: E,
+                item_id: item,
+                qty: '1',
+                from_bin_id: s.binB,
+                ref_type: 'dispatch',
+                ref_id: made.dispatchId,
+              },
+            ])}::jsonb)`,
+          );
+        } catch (e) {
+          throw dispatchRefusal(e) ?? e;
+        }
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'stock_dispatch_only' } });
     expect(await balanceOf(E, s.binB, item)).toEqual({ onHand: '1.000', reserved: '0.000' });
     expect(await balanceOf(E, s.dispatch, item)).toEqual({ onHand: '1.000', reserved: '0.000' });
     expect(await ledgerMismatches(item)).toEqual([]);
@@ -595,14 +649,14 @@ describe('the e-way bill gate on depart (NFR-07, INV-05)', () => {
     await expect(depart()).rejects.toMatchObject({ details: { reason: 'vehicle_required' } });
     // Its extension names the vehicle, but has already lapsed.
     await eway(accounts, dispatchId, {
-      ewbNo: '281234567891',
+      ewbNo: freshEwb(),
       from: new Date(Date.now() - 48 * HOUR),
       until: new Date(Date.now() - HOUR),
       vehicleNo: 'mh 15 ab 1234',
     });
     await expect(depart()).rejects.toMatchObject({ details: { reason: 'eway_bill_expired' } });
     // Naming another vehicle than the bill's, directly, is refused as a missing vehicle.
-    await eway(accounts, dispatchId, { ewbNo: '281234567892', vehicleNo: 'MH15AB1234' });
+    await eway(accounts, dispatchId, { ewbNo: freshEwb(), vehicleNo: 'MH15AB1234' });
     await expect(
       direct(
         manager,
@@ -638,6 +692,48 @@ describe('the e-way bill gate on depart (NFR-07, INV-05)', () => {
       dispatchId: atThreshold.dispatchId,
     });
     expect(gone.state).toBe('in_transit');
+  });
+
+  it('refuses a bill whose validity has not begun, in the command and in the definer', async () => {
+    const { dispatchId } = await readyDispatchOf(ABOVE);
+    await eway(accounts, dispatchId, {
+      vehicleNo: 'MH15AB1234',
+      from: new Date(Date.now() + 2 * HOUR),
+      until: new Date(Date.now() + 26 * HOUR),
+    });
+    await expect(run(manager, departDispatch, { entityId: E, dispatchId })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'eway_bill_not_yet_valid' },
+    });
+    await expect(
+      direct(manager, sql`select app.dispatch_depart(${dispatchId}::uuid, null, null, null)`),
+    ).rejects.toMatchObject({ details: { reason: 'eway_bill_not_yet_valid' } });
+    expect((await dispatchRow(dispatchId)).state).toBe('ready');
+  });
+
+  it('lets one of two departs at once through, and a cancel racing a depart only one of them', async () => {
+    const twice = await readyDispatchOf('100.00');
+    const leave = () => run(manager, departDispatch, { entityId: E, dispatchId: twice.dispatchId });
+    const departs = await Promise.allSettled([leave(), leave()]);
+    expect(departs.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    expect(departs.find((o) => o.status === 'rejected')).toMatchObject({
+      reason: { details: { reason: 'dispatch_transition_not_allowed' } },
+    });
+    const raced = await readyDispatchOf('100.00');
+    const both = await Promise.allSettled([
+      run(manager, departDispatch, { entityId: E, dispatchId: raced.dispatchId }),
+      run(manager, cancelDispatch, {
+        entityId: E,
+        dispatchId: raced.dispatchId,
+        reason: 'Customer asked to wait',
+      }),
+    ]);
+    expect(both.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    const state = (await dispatchRow(raced.dispatchId)).state;
+    expect(['in_transit', 'cancelled']).toContain(state);
+    // Whichever won, the ledger equals its movements.
+    const [line] = await linesOf(raced.dispatchId);
+    expect(await ledgerMismatches(line?.itemId ?? '')).toEqual([]);
   });
 
   it('holds the threshold the definer reads equal to the named default', async () => {
@@ -702,7 +798,7 @@ describe('inventory.dispatch.eway_record', () => {
       code: 'validation_failed',
     });
     // An extension is a new row; the bills are append-only.
-    await eway(manager, dispatchId, { ewbNo: '281234567899', vehicleNo: 'GJ01AA0001' });
+    await eway(manager, dispatchId, { ewbNo: freshEwb(), vehicleNo: 'GJ01AA0001' });
     const [count] = await asMigrator(
       (m) =>
         m<
@@ -710,6 +806,37 @@ describe('inventory.dispatch.eway_record', () => {
         >`select count(*)::int as n from eway_bills where dispatch_id = ${dispatchId}`,
     );
     expect(count?.n).toBe(2);
+  });
+
+  it('refuses a number already recorded on another dispatch: one bill, one consignment', async () => {
+    const first = await readyDispatchOf('100.00');
+    const second = await readyDispatchOf('100.00');
+    const number = freshEwb();
+    await eway(accounts, first.dispatchId, { ewbNo: number, vehicleNo: 'GJ01AA0001' });
+    await expect(eway(accounts, second.dispatchId, { ewbNo: number })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'eway_bill_taken' },
+    });
+    // The definer refuses it alike when called directly.
+    await expect(
+      direct(
+        accounts,
+        sql`select app.dispatch_record_eway(${second.dispatchId}::uuid, ${number}, now() - interval '1 hour',
+                   now() + interval '1 day', null, 'challan', 'DC-1')`,
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'eway_bill_taken' } });
+    // The same bill extended on its own dispatch is a new row of that dispatch.
+    await eway(accounts, first.dispatchId, { ewbNo: number, vehicleNo: 'GJ01AA0001' });
+    // Two dispatches taking one new number at once: one has it.
+    const race = freshEwb();
+    const outcomes = await Promise.allSettled([
+      eway(accounts, first.dispatchId, { ewbNo: race }),
+      eway(accounts, second.dispatchId, { ewbNo: race }),
+    ]);
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.find((o) => o.status === 'rejected')).toMatchObject({
+      reason: { details: { reason: 'eway_bill_taken' } },
+    });
   });
 });
 
@@ -911,7 +1038,7 @@ describe('inventory.dispatch.cancel', () => {
 describe('a transfer between hubs', () => {
   it('moves stock into the transit hub on departure and into the receiving bin on arrival', async () => {
     const item = await freshItem();
-    await gain(s.binA, item, '6');
+    await gain(s.binA, item, '6', undefined, '250.00');
     const made = await run(manager, createDispatch, {
       entityId: E,
       kind: 'transfer',
@@ -957,6 +1084,27 @@ describe('a transfer between hubs', () => {
       kind: 'transfer',
       salesOrderId: null,
     });
+  });
+
+  it('is not readied while an item has no cost above zero, so the gate never counts it as ₹0', async () => {
+    const item = await freshItem();
+    // Stock gained at no cost leaves the company's moving average at zero.
+    await gain(s.binA, item, '3');
+    const made = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'transfer',
+      hubId: s.hub,
+      toHubId: s.otherHub,
+      lines: [{ itemId: item, qty: '3.000' }],
+    });
+    const [line] = await linesOf(made.dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, made.dispatchId, line.id, { qty: '3.000' });
+    await expect(ready(manager, made.dispatchId)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'dispatch_transfer_uncosted' },
+    });
+    expect((await dispatchRow(made.dispatchId)).state).toBe('draft');
   });
 });
 
@@ -1094,7 +1242,7 @@ describe('the e-way bill watch (INV-05)', () => {
     expect(await alerts()).toHaveLength(1);
     // The bill lapses (an extension recorded already lapsed stands in for the clock): told again.
     await eway(accounts, dispatchId, {
-      ewbNo: '281234567898',
+      ewbNo: freshEwb(),
       vehicleNo: 'RJ14AB1234',
       from: new Date(Date.now() - 48 * HOUR),
       until: new Date(Date.now() - HOUR),
@@ -1187,7 +1335,7 @@ describe('the dispatch screens’ reads', () => {
 
   it('show a transfer’s value only to a holder of finance.cost.read', async () => {
     const item = await freshItem();
-    await gain(s.binA, item, '2');
+    await gain(s.binA, item, '2', undefined, '250.00');
     const made = await run(manager, createDispatch, {
       entityId: E,
       kind: 'transfer',
@@ -1205,7 +1353,7 @@ describe('the dispatch screens’ reads', () => {
       );
     expect((await read(manager)).consignmentValue).toBeNull();
     expect((await read(manager)).lines.every((l) => l.value === null)).toBe(true);
-    expect((await read(accounts)).consignmentValue).toMatch(/^\d+\.\d{2}$/);
+    expect((await read(accounts)).consignmentValue).toBe('500.00');
   });
 });
 

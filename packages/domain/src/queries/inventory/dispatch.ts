@@ -12,6 +12,7 @@ import {
   type DispatchRowDto,
   type DispatchScanDto,
 } from '@shakti/contracts';
+import { isPerson } from '../../command/run-command';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseLabelPayload } from '../../labels/payload';
@@ -91,11 +92,15 @@ async function orderFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string,
   return new Map(rows.map((r) => [r.dispatch_id, r]));
 }
 
-/** Whether the reader holds the stock or dispatch grants that app.dispatch_order_facts() asks. */
+/**
+ * Whether the reader is a person holding the stock or dispatch grants that
+ * app.dispatch_order_facts() asks: an agent reads no customer's name or address through a dispatch.
+ */
 function readsDispatches(ctx: Ctx): boolean {
   return (
-    hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity') ||
-    hasGrant(ctx.principal.permissions, 'inventory.dispatch.write', 'entity')
+    isPerson(ctx.principal) &&
+    (hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(ctx.principal.permissions, 'inventory.dispatch.write', 'entity'))
   );
 }
 

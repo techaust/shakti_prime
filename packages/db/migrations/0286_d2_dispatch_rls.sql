@@ -153,17 +153,27 @@ insert into app.stock_reason_moves
 
 -- 5. Only a dispatch posts its picks and issues and puts a pick back. A movement of reason `pick`
 --    or `issue`, or the reversal of one, names its dispatch (ref_type `dispatch`), is posted while
---    a dispatch definer holds that dispatch (`app.dispatch_posting`, set by app.dispatch_post() for
---    the call), and finds the dispatch in the state the definer just left it in: a pick in
---    `draft`, an issue in `in_transit` departed in this transaction, a reversal of a pick in
---    `cancelled` in this transaction. Refused otherwise (stock_dispatch_only), so neither a direct
---    call of app.stock_move() nor any command but the dispatch's moves stock out of a hub past the
---    e-way bill gate.
+--    a dispatch definer holds that dispatch, and finds the dispatch in the state the definer just
+--    left it in: a pick in `draft` into its hub's dispatch bin, an issue in `in_transit` departed
+--    in this transaction out of that bin, a reversal of a pick in `cancelled` in this transaction.
+--    The hold is a row of app.dispatch_posting_scope for this transaction and dispatch, written
+--    and removed by app.dispatch_post() alone: no request role reads or writes the table, so no
+--    session can claim it, as it could a setting. Refused otherwise (stock_dispatch_only), so
+--    neither a direct call of app.stock_move() nor any command but the dispatch's moves stock out
+--    of a hub past the e-way bill gate.
+create table app.dispatch_posting_scope (
+  tx xid8 not null,
+  dispatch_id uuid not null
+);
+--> statement-breakpoint
+revoke all on app.dispatch_posting_scope from public;
+--> statement-breakpoint
+create index dispatch_posting_scope_tx_dispatch_idx on app.dispatch_posting_scope (tx, dispatch_id);
+--> statement-breakpoint
 create or replace function app.dispatch_movement_check() returns trigger
   language plpgsql security definer set search_path = '' as $$
 declare
   v_reversed text;
-  v_posting text := pg_catalog.current_setting('app.dispatch_posting', true);
 begin
   if new.reason = 'reversal' then
     select m.reason into v_reversed from public.stock_movements m where m.id = new.reverses_id;
@@ -174,13 +184,20 @@ begin
     return new;
   end if;
   if new.ref_type is distinct from 'dispatch'
-     or v_posting is distinct from new.ref_id::text
+     or not exists (select 1 from app.dispatch_posting_scope s
+                     where s.tx = pg_catalog.pg_current_xact_id() and s.dispatch_id = new.ref_id)
      or not exists (
        select 1 from public.dispatches d
         where d.id = new.ref_id and d.entity_id = new.entity_id
-          and ((new.reason = 'pick' and d.state = 'draft')
+          and ((new.reason = 'pick' and d.state = 'draft'
+                and exists (select 1 from public.bins b
+                             where b.id = new.to_bin_id and b.kind = 'dispatch'
+                               and b.warehouse_id = d.from_warehouse_id))
                or (new.reason = 'issue' and d.state = 'in_transit'
-                   and d.departed_at = pg_catalog.now())
+                   and d.departed_at = pg_catalog.now()
+                   and exists (select 1 from public.bins b
+                                where b.id = new.from_bin_id and b.kind = 'dispatch'
+                                  and b.warehouse_id = d.from_warehouse_id))
                or (new.reason = 'reversal' and v_reversed = 'pick' and d.state = 'cancelled'
                    and d.state_changed_at = pg_catalog.now()))) then
     perform app.stock_refuse('stock_dispatch_only');
@@ -328,9 +345,10 @@ create or replace function app.dispatch_post(p_id uuid, p_lines jsonb) returns u
 declare
   v_ids uuid[];
 begin
-  perform pg_catalog.set_config('app.dispatch_posting', p_id::text, true);
+  insert into app.dispatch_posting_scope (tx, dispatch_id) values (pg_catalog.pg_current_xact_id(), p_id);
   v_ids := app.stock_move(p_lines);
-  perform pg_catalog.set_config('app.dispatch_posting', '', true);
+  delete from app.dispatch_posting_scope
+   where tx = pg_catalog.pg_current_xact_id() and dispatch_id = p_id;
   return v_ids;
 end
 $$;
@@ -710,7 +728,8 @@ grant execute on function app.dispatch_pick(uuid, uuid, numeric, text[]) to app_
 --     rollback returns it and the series keeps no gaps. Its value is set: a delivery's line, the
 --     picked share of its order line's total with GST (a kit's total split evenly between its
 --     components); a transfer's, what was picked at the company's moving average, stored as the
---     consignment value only. The packages are numbered from 1, each with its weight and the
+--     consignment value only; a transfer of an item with no moving average in the company is
+--     refused (dispatch_transfer_uncosted), so the gate never counts an uncosted item as ₹0. The packages are numbered from 1, each with its weight and the
 --     dispatch lines and quantities in it, never more of a line than was picked
 --     (dispatch_package_lines). The vehicle and driver are kept when given. Answers the challan.
 create or replace function app.dispatch_ready(p_id uuid, p_fy text, p_seq integer, p_challan_no text,
@@ -741,10 +760,15 @@ begin
   end if;
 
   if v_d.kind = 'transfer' then
-    select coalesce(pg_catalog.round(sum(l.qty_picked * coalesce(c.moving_avg_cost, 0)), 2), 0)
+    if exists (select 1 from public.dispatch_lines l
+                 left join public.item_costs c on c.entity_id = l.entity_id and c.item_id = l.item_id
+                where l.dispatch_id = p_id and l.qty_picked > 0 and c.moving_avg_cost is null) then
+      perform app.stock_refuse('dispatch_transfer_uncosted');
+    end if;
+    select coalesce(pg_catalog.round(sum(l.qty_picked * c.moving_avg_cost), 2), 0)
       into v_value
       from public.dispatch_lines l
-      left join public.item_costs c on c.entity_id = l.entity_id and c.item_id = l.item_id
+      join public.item_costs c on c.entity_id = l.entity_id and c.item_id = l.item_id
      where l.dispatch_id = p_id;
   else
     update public.dispatch_lines l
@@ -807,7 +831,9 @@ grant execute on function app.dispatch_ready(uuid, text, integer, text, jsonb, t
 --     bill recorded on a dispatch not yet delivered or cancelled, by Accounts or the Inventory
 --     Manager (inventory.eway.write for the company); a new row for an extension, which the
 --     dispatch reads as its latest. The bill's vehicle, when it names one, becomes the dispatch's,
---     and the watch's alerts start again for the new bill. Answers the bill.
+--     and the watch's alerts start again for the new bill. An e-way bill covers one consignment:
+--     a number already recorded on another dispatch of the company is refused (eway_bill_taken),
+--     under a lock on the number so two dispatches cannot take it at once. Answers the bill.
 create or replace function app.dispatch_record_eway(p_id uuid, p_ewb text, p_from timestamptz,
                                                     p_until timestamptz, p_vehicle text,
                                                     p_ref_type text, p_ref text)
@@ -824,6 +850,12 @@ begin
   v_d := app.dispatch_for_change(p_id);
   if v_d.state not in ('draft', 'ready', 'in_transit') then
     perform app.stock_refuse('dispatch_transition_not_allowed');
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('app.eway_bill_no'),
+                                           pg_catalog.hashtext(p_ewb));
+  if exists (select 1 from public.eway_bills b
+              where b.entity_id = v_d.entity_id and b.ewb_no = p_ewb and b.dispatch_id <> p_id) then
+    perform app.stock_refuse('eway_bill_taken');
   end if;
   insert into public.eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until,
                                  vehicle_no, linked_ref_type, linked_ref, recorded_by)
@@ -845,7 +877,7 @@ grant execute on function app.dispatch_record_eway(uuid, text, timestamptz, time
 -- 13. app.dispatch_gate(dispatch): the departure's gate (NFR-07, INV-05), as the dispatch machine's
 --     guard has it: above app.dispatch_eway_threshold(), the latest e-way bill recorded
 --     (eway_bill_required), naming the vehicle the dispatch leaves in (vehicle_required), with a
---     validity not yet passed (eway_bill_expired); and, for a delivery or a collection, FN1's
+--     validity begun (eway_bill_not_yet_valid) and not yet passed (eway_bill_expired); and, for a delivery or a collection, FN1's
 --     payment gate (payment_milestone_open while a before-dispatch milestone is unpaid). J8 adds
 --     the loan and DCR guards; until then they pass, and app.order_loan_gate() is not read here.
 --     Raises the first refusal; called by app.dispatch_depart() only.
@@ -855,7 +887,7 @@ declare
   v_bill record;
 begin
   if p_d.consignment_value > app.dispatch_eway_threshold() then
-    select b.ewb_no, b.valid_until, b.vehicle_no into v_bill
+    select b.ewb_no, b.valid_from, b.valid_until, b.vehicle_no into v_bill
       from public.eway_bills b
      where b.dispatch_id = p_d.id
      order by b.recorded_at desc, b.id desc
@@ -865,6 +897,9 @@ begin
     end if;
     if v_bill.vehicle_no is null or p_d.vehicle_no is distinct from v_bill.vehicle_no then
       perform app.stock_refuse('vehicle_required');
+    end if;
+    if v_bill.valid_from > pg_catalog.now() then
+      perform app.stock_refuse('eway_bill_not_yet_valid');
     end if;
     if v_bill.valid_until <= pg_catalog.now() then
       perform app.stock_refuse('eway_bill_expired');

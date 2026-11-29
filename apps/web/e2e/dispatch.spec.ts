@@ -111,6 +111,18 @@ test.describe('a dispatch above the e-way bill threshold', () => {
         ),
       ).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
+
+      // The list every dispatcher opens first: the dispatch waits in Ready.
+      await page.goto(
+        `/inventory/dispatch?company=${String(DISPATCH_JOURNEY.entityId)}&view=ready`,
+      );
+      await expect(page.getByRole('heading', { level: 1, name: 'Dispatch' })).toBeVisible();
+      const row = page.locator(`a[href="${sheet}"]`);
+      await expect(row).toBeVisible();
+      await expectNoAxeViolations(page);
+      await snap(page, 'dispatch-list', {
+        mask: [page.locator('table a'), page.locator('table time')],
+      });
     });
   });
 
@@ -123,13 +135,13 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await (await hydrated(page.getByRole('button', { name: 'Record e-way bill' }))).click();
       const dialog = page.getByRole('dialog');
       await expectNoAxeViolations(page, DIALOG_ONLY);
-      await dialog.getByLabel('E-way bill number').fill('281234567890');
+      await dialog.getByLabel('E-way bill number').fill(DISPATCH_JOURNEY.ewayBillNo[projectName()]);
       await dialog.getByLabel('Valid from').fill(localIn(-1));
       await dialog.getByLabel('Valid until').fill(localIn(24));
       await dialog.getByLabel('Vehicle number').fill('RJ 14 AB 1234');
       await dialog.getByRole('button', { name: 'Record e-way bill' }).click();
       await expect(dialog).toBeHidden();
-      await expect(page.getByText('281234567890')).toBeVisible();
+      await expect(page.getByText(DISPATCH_JOURNEY.ewayBillNo[projectName()])).toBeVisible();
       // Accounts record e-way bills; they do not send dispatches.
       await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
     });
@@ -144,6 +156,18 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await recordArrival(page);
       await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()])).toBeVisible();
       await expectNoAxeViolations(page);
+      // The sheet of a delivered dispatch; its number, times, serial and e-way bill differ by run.
+      await snap(page, 'dispatch-sheet', {
+        mask: [
+          page.getByRole('heading', { level: 1 }),
+          page.locator('time'),
+          page.getByText(DISPATCH_JOURNEY.serial[projectName()]),
+          page.getByText(DISPATCH_JOURNEY.ewayBillNo[projectName()]),
+          page
+            .locator('dt', { hasText: /^Challan number$/ })
+            .locator('xpath=following-sibling::dd[1]'),
+        ],
+      });
     });
   });
 });

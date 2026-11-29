@@ -165,6 +165,7 @@ const FIXTURES: Fixture[] = [
     record: {
       consignmentValue: '75000.00',
       ewayBillNo: '281234567890',
+      ewayValidFrom: new Date(NOW.getTime() - DAY),
       ewayValidUntil: new Date(NOW.getTime() + DAY),
       vehicleNo: 'MH15AB1234',
       paymentGateOpen: false,
@@ -710,6 +711,14 @@ const GUARDS: GuardCase[] = [
     record: { ewayValidUntil: NOW },
     code: 'conflict',
     reason: 'eway_bill_expired',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { ewayValidFrom: new Date(NOW.getTime() + 60_000) },
+    code: 'conflict',
+    reason: 'eway_bill_not_yet_valid',
   },
   {
     fixture: 'dispatch',

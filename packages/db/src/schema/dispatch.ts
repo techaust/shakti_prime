@@ -407,5 +407,7 @@ export const ewayBills = pgTable(
     // The latest bill of a dispatch.
     index('eway_bills_dispatch_idx').on(t.dispatchId, t.recordedAt.desc(), t.id.desc()),
     index('eway_bills_recorded_by_idx').on(t.recordedBy),
+    // A number already recorded on another dispatch of the company (app.dispatch_record_eway()).
+    index('eway_bills_entity_ewb_idx').on(t.entityId, t.ewbNo),
   ],
 );
