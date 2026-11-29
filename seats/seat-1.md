@@ -355,3 +355,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: report: j6-qc-costs prepped after j5
 done_when: report: j6-qc-costs cost write
 note: the owner answered J6 question 1 on 29-11-2026: option (a). Add the permission projects.cost.write (entity scope): the right to add and reverse a project's cost lines, nothing else on a project. Grant it to Accounts and the Executive in the seed's role grants (with its role-editor label in en.json); no other role and no agent or platform principal holds it (the agent refusal sweep covers it). projects.cost.add and projects.cost.reverse require finance.cost.read and projects.cost.write (no longer projects.write), in the command and in every policy or definer that checks the write (a new migration after J6's last, carrying each function's latest body, if SQL checks projects.write for cost lines). Tests: Accounts adds and reverses a line; the Project Manager, the Field Engineer and an Accounts person of another company are refused; the matrix, grants and enum lists updated. The journey's cost case runs as Accounts again, as the brief wrote it. Documents: SECURITY §3.2 (Accounts' row and the permission), the permission catalogue, phase4 §7.3's Built record (fix review finding L6's line: name the owner's decision, not "accepted by the lead"), DATABASE if a definer changes. A new permission changes the roles pictures: rerun every integrate.sh part and the journeys and Linux baselines on all three projects on fresh databases, and open every changed picture. Do not take main in again. Commit with the subject "report: j6-qc-costs cost write".
+
+lane: 185
+role: review
+branch: feat/d2-dispatch
+run_file: docs/runs/phase3/d2-dispatch.md
+wait_for: report: d2-dispatch fixes 2
+done_when: review: d2-dispatch re-checked
+note: Tier A re-check of both fix rounds (finding 1 was high): confirm findings 1 to 4, 6, 8, 11 to 13 and 7 are fixed as the reports say, with evidence on the slot database (an agent principal and a person without the grants against the order facts, the files and the transfer value, on both pools; the posting scope table no request role can write; one e-way bill number on two dispatches refused under a race). Write the verdict under the Review section and commit with the subject "review: d2-dispatch re-checked".

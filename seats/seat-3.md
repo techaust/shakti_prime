@@ -257,3 +257,11 @@ run_file: docs/runs/phase3/d2-dispatch.md
 wait_for: review: d2-dispatch done
 done_when: report: d2-dispatch fixes
 note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: d2-dispatch fixes".
+
+lane: 184
+role: fix
+branch: feat/d2-dispatch
+run_file: docs/runs/phase3/d2-dispatch.md
+wait_for: report: d2-dispatch fixes
+done_when: report: d2-dispatch fixes 2
+note: the lead read the fix round and accepts findings 1 to 6, 8 and 11 to 13 as fixed, and 5, 9 and 10 as named follow-ups. Finding 7 is not left for G3: CLAUDE.md's cost rule says cost figures are enforced by row security on the table, not only by the DTO, and an agent principal holding inventory.stock.read (agent:sizing) can read dispatches.consignment_value today. Fix it now: a transfer's value (moving average × quantity, a cost) moves to a restricted side table (for example dispatch_costs, keyed by the dispatch, entity_id, append-only or written only by the ready definer) readable only with finance.cost.read:entity on both pools and in the matrix, NARROWER and grants; dispatches.consignment_value keeps only a sale's invoice value (a price, not a cost) and is null for a transfer, by a check. The gate's definer reads the side table; no DTO, event, audit value, notice or agent input carries a transfer's value. Tests: a stock reader, a dispatcher and agent:sizing read no transfer value on either pool; a holder of finance.cost.read reads it; the gate still refuses an uncosted transfer and one above the threshold without a bill. A new migration after your last, carrying each redefined function's latest body. Then every check your round runs (security suite, unit, typecheck, the folders' lint, format, copy-lint, db:docs). Commit with the subject "report: d2-dispatch fixes 2".
