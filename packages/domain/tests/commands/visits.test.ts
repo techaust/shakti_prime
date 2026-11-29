@@ -29,7 +29,10 @@ import {
   type WhatsAppCustomerFixture,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runConcierge } from '../../src/ai/concierge/run-concierge';
+import { createAiProvider } from '../../src/ai/provider';
 import { agentPrincipal } from '../../src/ai/runtime';
+import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
@@ -39,6 +42,7 @@ import {
 } from '../../src/commands/messaging/milestones';
 import {
   recordInboundWhatsApp,
+  recordWhatsAppHandOff,
   recordWhatsAppTemplateStatus,
 } from '../../src/commands/messaging/platform';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
@@ -49,6 +53,8 @@ import { offerVisit } from '../../src/commands/projects/visit-offer';
 import { proposeVisit } from '../../src/commands/projects/visit-propose';
 import { remindVisits } from '../../src/commands/projects/visit-remind';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { memoryKeyValue } from '../../src/ports/key-value';
+import { memoryLogger } from '../../src/ports/logger';
 import { addDays, istDay } from '../../src/projects/schedule';
 import { visitMilestoneValues } from '../../src/projects/visits';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
@@ -67,6 +73,7 @@ const PRICE_LIST = fixed(0x0001);
 let serial = 0x0100;
 const nextId = () => fixed((serial += 1));
 const RUN = newId().slice(-8);
+const madeConfigs: string[] = [];
 
 let manager: Principal;
 let otherManager: Principal;
@@ -161,11 +168,26 @@ async function mapMilestone(
 
 interface Customer extends WhatsAppCustomerFixture {
   threadId: string;
+  /** The customer's newest message, which a Concierge run answers. */
+  messageId: string;
 }
 
-/** A customer of company 2 with WhatsApp consent and a chat with its number, opened by them. */
+/**
+ * A customer of company 2 with WhatsApp consent and a chat with its number, opened by them; their
+ * relationship and lead owned by a caller with a role there, as the Concierge's drafts need.
+ */
 async function customerWithChat(): Promise<Customer> {
-  const customer = await whatsappCustomer(E);
+  const fixture = await whatsappCustomer(E);
+  const user = await createTestUser([
+    { entityId: E, roleKey: 'tele_caller_cc', teamId: fixture.teamId },
+  ]);
+  const owner = principalFor('tele_caller_cc', [E], { id: user.id, teamId: fixture.teamId });
+  await asMigrator(async (m) => {
+    await m`update account_entities set owner_id = ${owner.id}
+             where account_id = ${fixture.accountId} and entity_id = ${E}`;
+    await m`update opportunities set owner_id = ${owner.id} where id = ${fixture.opportunityId}`;
+  });
+  const customer = { ...fixture, owner };
   await asMigrator(
     (m) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
              values (${newId()}, ${customer.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in',
@@ -182,7 +204,7 @@ async function customerWithChat(): Promise<Customer> {
     handledBy: 'assistant',
   });
   expect(inbound.accountId).toBe(customer.accountId);
-  return { ...customer, threadId: inbound.threadId };
+  return { ...customer, threadId: inbound.threadId, messageId: inbound.messageId };
 }
 
 interface ProjectFacts {
@@ -289,6 +311,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await asMigrator((m) => m`delete from agent_configs where id = any(${madeConfigs})`);
   await removeRows();
   await closeDb();
 });
@@ -779,5 +802,139 @@ describe('the visit tool and the reminders in another company', () => {
     expect(await failed(run(workers([OTHER]), remindVisits, { entityId: E }))).toMatchObject({
       code: 'forbidden',
     });
+  });
+});
+
+describe('a Concierge run with the visit tool, on the agent’s own path', () => {
+  /** The customer's next message on the chat, as the webhook records it. */
+  async function say(customer: Customer, body: string): Promise<string> {
+    const inbound = await run<InboundWhatsAppRecorded>(workers(), recordInboundWhatsApp, {
+      phoneNumberId: channel.phoneNumberId,
+      waId: customer.waId,
+      providerMessageId: `wamid.${newId()}`,
+      kind: 'text',
+      body,
+      buttonPayload: null,
+      sentAt: new Date().toISOString(),
+      handledBy: 'assistant',
+    });
+    return inbound.messageId;
+  }
+
+  function runWith(customer: Customer, messageId: string, answer: object, eventId = newId()) {
+    const keyValue = memoryKeyValue();
+    return runConcierge(
+      { eventId, entityId: E, threadId: customer.threadId, messageId },
+      {
+        keyValue,
+        provider: createAiProvider({
+          claude: fakeModelTransport([fakeReply(JSON.stringify(answer))]),
+          voyage: undefined,
+          keyValue,
+          logger: memoryLogger(),
+        }),
+        logger: memoryLogger(),
+        handOff: async (reason) => {
+          await run(workers(), recordWhatsAppHandOff, {
+            entityId: E,
+            threadId: customer.threadId,
+            reason,
+          });
+        },
+        visitOfferWords: (offers) =>
+          `Times offered: ${offers.map((o) => String(o.position)).join(', ')}.`,
+      },
+    );
+  }
+
+  const answer = (visit: object | null, form = 'greeting', text = 'Hello, thank you.') => ({
+    reply: { text, form, directives: [] },
+    qualification: null,
+    callback: null,
+    handoff: null,
+    visit,
+    confidence: 'high',
+  });
+
+  it('offers times from the run, sends them as its reply in the catalogue’s words, and records a pick as a proposed visit only', async () => {
+    const id = newId();
+    madeConfigs.push(id);
+    await asMigrator(async (m) => {
+      await m`delete from agent_configs where agent = 'agent:concierge' and action_type is null
+               and entity_id = ${E}`;
+      await m`insert into agent_configs (id, agent, action_type, entity_id, daily_spend_cap_paise, enabled, created_by)
+               values (${id}, 'agent:concierge', null, ${E}, 10000, true, ${exec.id})`;
+    });
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const asked = await say(customer, 'Can your engineer come to see the field?');
+    const offered = await runWith(customer, asked, answer({ offer: 'P1' }));
+    expect(offered.outcome).toBe('ran');
+    const offers = await asMigrator(
+      (m) => m<{ id: string; position: number }[]>`select id::text as id, position from visit_offers
+        where thread_id = ${customer.threadId} order by position`,
+    );
+    expect(offers.length).toBeGreaterThan(0);
+    const [draft] = await asMigrator(
+      (m) => m<{ body: string }[]>`select input_json ->> 'body' as body from agent_actions
+        where agent = 'agent:concierge' and input_json ->> 'threadId' = ${customer.threadId}
+          and action_type = 'messaging.reply.send'`,
+    );
+    expect(draft?.body).toBe(
+      `Times offered: ${offers.map((o) => String(o.position)).join(', ')}.`,
+    );
+
+    // The customer's reply picks a number; the run passes only that place to the tool.
+    await personSends(customer);
+    const picked = await say(customer, '1 wala theek hai, 3 tareekh ko 4 baje bhi chalega');
+    const result = await runWith(
+      customer,
+      picked,
+      answer(
+        { pick: 1 },
+        'visit_pick',
+        'Thank you for choosing a time. Our team will get back to you shortly.',
+      ),
+    );
+    expect(result.handoff).toBeUndefined();
+    const slots = await asMigrator(
+      (m) => m<{ state: string; proposed_by: string; starts_at: Date }[]>`
+        select s.state, s.proposed_by::text as proposed_by, s.starts_at from schedule_slots s
+         where s.project_id = ${project.projectId}`,
+    );
+    const [first] = await asMigrator(
+      (m) => m<{ starts_at: Date }[]>`select starts_at from visit_offers where id = ${offers[0]?.id ?? ''}`,
+    );
+    expect(slots).toEqual([
+      {
+        state: 'proposed',
+        proposed_by: AGENT_PRINCIPAL_IDS['agent:concierge'],
+        starts_at: first?.starts_at,
+      },
+    ]);
+  });
+
+  it('hands the chat to people when the pick is refused, and passes a place no offer has to nothing', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    const asked = await say(customer, 'Please visit');
+    await runWith(customer, asked, answer({ offer: 'P1' }));
+    // No person sent the times: the pick is refused and people take the chat.
+    const picked = await say(customer, '2');
+    const refused = await runWith(
+      customer,
+      picked,
+      answer(
+        { pick: 1 },
+        'visit_pick',
+        'Thank you for choosing a time. Our team will get back to you shortly.',
+      ),
+    );
+    expect(refused.handoff).toBe('other');
+    const slots = await asMigrator(
+      (m) => m`select s.id from schedule_slots s join visit_offers o on o.project_id = s.project_id
+                where o.thread_id = ${customer.threadId}`,
+    );
+    expect(slots).toHaveLength(0);
   });
 });
