@@ -1,10 +1,17 @@
-import { newId, type DispatchChangedDto, type Principal } from '@shakti/contracts';
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type DispatchChangedDto,
+  type Principal,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
+  principalFor,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +27,23 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { attachChallanPdf, watchEwayBills } from '../../src/commands/inventory/dispatch-jobs';
 import { dispatchRefusal } from '../../src/commands/inventory/dispatch-shared';
+import {
+  sendWhatsAppMilestone,
+  setWhatsAppMilestone,
+} from '../../src/commands/messaging/milestones';
+import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
+import { notifyEvent } from '../../src/commands/notifications/notify';
+import {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from '../../src/queries/inventory/dispatch';
+import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -59,6 +82,10 @@ let accounts: Principal;
 let gm: Principal;
 /** The other hub's receiving and dispatch bins (the stock fixture gives it a storage bin only). */
 let otherReceiving: string;
+const workers = (): Principal => ({
+  ...principalFor('system:workers', [E]),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+});
 let otherDispatch: string;
 
 function run<T = DispatchChangedDto>(
@@ -1018,5 +1045,299 @@ describe('the challan’s number', () => {
                               and c.fy = (select fy from delivery_challans where dispatch_id = ${drafts[0] ?? ''}))`,
     );
     expect(gap?.n).toBe(0);
+  });
+});
+
+describe('the e-way bill watch (INV-05)', () => {
+  it('tells the maker and the Inventory Managers once a stage of each bill, again for a new one', async () => {
+    const { dispatchId } = await readyDispatchOf('67200.00');
+    await eway(accounts, dispatchId, {
+      vehicleNo: 'RJ14AB1234',
+      until: new Date(Date.now() + 2 * HOUR),
+    });
+    await run(manager, departDispatch, { entityId: E, dispatchId });
+    const alerts = async () =>
+      (await eventsOf(dispatchId)).filter((e) => e.type === 'inventory.eway.alert');
+    let batch = await run<{ alerted: number; more: boolean }>(workers(), watchEwayBills, {
+      entityId: E,
+    });
+    expect(batch.alerted).toBeGreaterThanOrEqual(1);
+    expect((await alerts()).map((e) => e.payload_json.stage)).toEqual(['lapsing']);
+    // The lapsing dispatch is on top of the list.
+    const lapsing = await asPrincipal(manager, (ctx) =>
+      listLapsingDispatches(ctx, { entityId: E }),
+    );
+    expect(lapsing.map((r) => r.id)).toContain(dispatchId);
+    // Once a stage: the next run says nothing more of it.
+    batch = await run(workers(), watchEwayBills, { entityId: E });
+    expect(await alerts()).toHaveLength(1);
+    // The bill lapses (an extension recorded already lapsed stands in for the clock): told again.
+    await eway(accounts, dispatchId, {
+      ewbNo: '281234567898',
+      vehicleNo: 'RJ14AB1234',
+      from: new Date(Date.now() - 48 * HOUR),
+      until: new Date(Date.now() - HOUR),
+    });
+    await run(workers(), watchEwayBills, { entityId: E });
+    expect((await alerts()).map((e) => e.payload_json.stage)).toEqual(['lapsing', 'lapsed']);
+    await run(workers(), watchEwayBills, { entityId: E });
+    expect(await alerts()).toHaveLength(2);
+    // The notice: the dispatch's maker and the company's Inventory Managers, not another company's.
+    const maker = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+    const keeper = await createTestUser([{ entityId: E, roleKey: 'inventory_manager' }]);
+    const elsewhere = await createTestUser([{ entityId: 3, roleKey: 'inventory_manager' }]);
+    const last = (await alerts()).at(-1);
+    const input = {
+      event: 'inventory.eway.alert',
+      entityId: E,
+      eventId: newId(),
+      dispatchId,
+      ewayBillId: String(last?.payload_json.ewayBillId),
+      createdBy: maker.id,
+      stage: 'lapsed',
+    };
+    await run(workers(), notifyEvent, input);
+    await run(workers(), notifyEvent, input);
+    const notices = await asMigrator(
+      (m) => m<{ user_id: string; type: string; subject_type: string }[]>`
+        select user_id, type, subject_type from notifications where subject_id = ${dispatchId}`,
+    );
+    expect(notices.filter((n) => n.user_id === maker.id)).toHaveLength(1);
+    expect(notices.filter((n) => n.user_id === keeper.id)).toHaveLength(1);
+    expect(notices.map((n) => n.user_id)).not.toContain(elsewhere.id);
+    expect(new Set(notices.map((n) => `${n.type}/${n.subject_type}`))).toEqual(
+      new Set(['eway_bill_lapsed/dispatch']),
+    );
+    // No value rides in the alert.
+    for (const e of await alerts()) expect(JSON.stringify(e.payload_json)).not.toMatch(/67200/);
+  });
+
+  it('is the platform’s alone, and only in the company of the request', async () => {
+    await expect(run(manager, watchEwayBills, { entityId: E })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(run(workers(), watchEwayBills, { entityId: 3 })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
+describe('the dispatch screens’ reads', () => {
+  it('list by section, read the sheet with the order’s facts, and resolve a scanned serial', async () => {
+    const pump = await freshItem(true);
+    await gain(s.binA, pump, '1', `RD-${f.tag}-1`);
+    const { orderId } = await confirmedOrder([{ itemId: pump, qty: '1', total: '9000.00' }]);
+    const tab = await asPrincipal(manager, (ctx) =>
+      listOrderDispatches(ctx, { entityId: E, salesOrderId: orderId }),
+    );
+    expect(tab.hubs.map((h) => [h.hubId, h.lines])).toEqual([[s.hub, 1]]);
+    const made = await create(manager, orderId);
+    const toPick = await asPrincipal(manager, (ctx) =>
+      listDispatches(ctx, { entityId: E, view: 'to_pick', limit: 100 }),
+    );
+    const row = toPick.items.find((r) => r.id === made.dispatchId);
+    // The Inventory Manager reads no order, yet sees which order and customer it is for.
+    expect(row).toMatchObject({ customerName: expect.stringContaining('Reservation farm') as unknown });
+    expect(row?.soNo).toMatch(/^D/);
+    const [line] = await linesOf(made.dispatchId);
+    if (!line) throw new Error('no line');
+    const scan = (code: string) =>
+      asPrincipal(manager, (ctx) =>
+        resolveDispatchScan(ctx, {
+          entityId: E,
+          dispatchId: made.dispatchId,
+          lineId: line.id,
+          code,
+        }),
+      );
+    expect(await scan(`rd-${f.tag}-1`)).toEqual({ verdict: 'known', value: `RD-${f.tag}-1` });
+    expect(await scan('NOT-A-SERIAL')).toEqual({ verdict: 'unknown' });
+    const [serial] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from serials where serial_no = ${`RD-${f.tag}-1`}`,
+    );
+    expect(await scan(`SP1:S:${serial?.id ?? ''}`)).toEqual({
+      verdict: 'known',
+      value: `RD-${f.tag}-1`,
+    });
+    expect(await scan(`SP1:B:${s.binA}`)).toEqual({ verdict: 'wrong_pattern' });
+  });
+
+  it('show a transfer’s value only to a holder of finance.cost.read', async () => {
+    const item = await freshItem();
+    await gain(s.binA, item, '2');
+    const made = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'transfer',
+      hubId: s.hub,
+      toHubId: s.otherHub,
+      lines: [{ itemId: item, qty: '2.000' }],
+    });
+    const [line] = await linesOf(made.dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, made.dispatchId, line.id, { qty: '2.000' });
+    await ready(manager, made.dispatchId);
+    const read = (who: Principal) =>
+      asPrincipal(who, (ctx) => readDispatchSheet(ctx, { entityId: E, dispatchId: made.dispatchId }));
+    expect((await read(manager)).consignmentValue).toBeNull();
+    expect((await read(manager)).lines.every((l) => l.value === null)).toBe(true);
+    expect((await read(accounts)).consignmentValue).toMatch(/^\d+\.\d{2}$/);
+  });
+});
+
+describe('the delivery challan’s print', () => {
+  it('prints a kit as the order’s kit line with its value, its parts under it without one', async () => {
+    const kit = newId();
+    const panel = await freshItem();
+    const inverter = await freshItem(true);
+    await asMigrator(
+      (m) => m.begin(async (tx) => {
+        await tx`insert into kits (id, sku, name) values (${kit}, ${`DK-${f.tag}`}, ${`Dispatch kit ${f.tag}`})`;
+        await tx`insert into kit_components (id, kit_id, item_id, qty) values
+          (${newId()}, ${kit}, ${panel}, 2), (${newId()}, ${kit}, ${inverter}, 1)`;
+      }),
+    );
+    await gain(s.binA, panel, '2');
+    await gain(s.binA, inverter, '1', `KI-${f.tag}-1`);
+    // An order line of the kit, at its total with GST.
+    const orderId = newId();
+    const lineId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
+                   place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
+                   grand_total, created_by)
+          values (${orderId}, ${E}, ${`DK${f.tag}`}, '2098-99', ${f.account}, 'farm', ${f.site}, ${f.tierId},
+                  '08', 'intra', 47200, 0, 0, 0, 0, 0, 47200, ${lc.id})`;
+        await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, kit_id, sku,
+                   description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst,
+                   sgst, igst, line_total)
+          values (${lineId}, ${E}, ${orderId}, 1, ${kit}, ${`DK-${f.tag}`}, 'Dispatch test kit', 'set', 1, 0,
+                  '8541', ${f.taxRate}, 12.00, 47200, 0, 0, 0, 47200)`;
+      }),
+    );
+    await run(lc, confirmSalesOrder, { entityId: E, orderId });
+    await asMigrator(
+      (m) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                                               paid_amount, due_rule, state, created_by)
+        values (${newId()}, ${E}, ${orderId}, 1, 'advance', 'Advance', 47200, 47200, 'on_confirmation',
+                'paid', ${lc.id})`,
+    );
+    const made = await create(manager, orderId);
+    for (const l of await linesOf(made.dispatchId)) {
+      await pick(
+        manager,
+        made.dispatchId,
+        l.id,
+        l.itemId === inverter ? { serialNos: [`KI-${f.tag}-1`] } : { qty: '2.000' },
+      );
+    }
+    await ready(manager, made.dispatchId);
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from delivery_challans where dispatch_id = ${made.dispatchId}`,
+    );
+    const printed = await asPrincipal(workers(), (ctx) => loadChallanForPrint(ctx, challan?.id ?? ''));
+    expect(printed.lines).toHaveLength(1);
+    expect(printed.lines[0]).toMatchObject({
+      kit: true,
+      qty: '1',
+      value: '47200.00',
+      description: 'Dispatch test kit',
+    });
+    expect(printed.lines[0]?.components.map((c) => [c.qty, c.serials])).toEqual([
+      ['2.000', []],
+      ['1.000', [`KI-${f.tag}-1`]],
+    ]);
+    expect(printed.consignmentValue).toBe('47200.00');
+    // Only the worker prints it; a person reads the challan's PDF, not this.
+    await expect(
+      asPrincipal(manager, (ctx) => loadChallanForPrint(ctx, challan?.id ?? '')),
+    ).rejects.toBeTruthy();
+    // The worker attaches the recorded PDF once; another file is refused.
+    const pdf = newId();
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, created_by)
+        values (${pdf}, ${E}, 'challan_pdf', 'test', ${`test/${pdf}`}, 'challan.pdf', 'application/pdf',
+                1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
+    );
+    const attach = { entityId: E, challanId: challan?.id ?? '', fileId: pdf };
+    expect(await run(workers(), attachChallanPdf, attach)).toEqual({
+      challanId: challan?.id,
+      pdfFileId: pdf,
+    });
+    expect(await run(workers(), attachChallanPdf, attach)).toMatchObject({ pdfFileId: pdf });
+    await expect(run(manager, attachChallanPdf, attach)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('the dispatched milestone (WA-01)', () => {
+  it('goes once for each delivery that left, never for a collection, with the order and challan numbers', async () => {
+    const template = await run<{ id: string }>(exec, registerWhatsAppTemplate, {
+      entityId: E,
+      name: `d2_dispatched_${f.tag.toLowerCase()}`,
+      label: 'D2 test dispatched',
+      category: 'utility',
+      params: ['Order', 'Challan'],
+    });
+    await run(exec, setWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'dispatched',
+      templateId: template.id,
+    });
+    const { dispatchId } = await readyDispatchOf('1000.00');
+    const send = () =>
+      run<{ outcome: string }>(workers(), sendWhatsAppMilestone, {
+        entityId: E,
+        milestone: 'dispatched',
+        subjectKind: 'dispatch',
+        subjectId: dispatchId,
+        threadId: null,
+        values: ['SO', 'DC'],
+      });
+    // Not yet left: not due.
+    expect((await send()).outcome).toBe('not_due');
+    await run(manager, departDispatch, { entityId: E, dispatchId });
+    const subject = await asPrincipal(workers(), (ctx) =>
+      readMilestoneSubject(ctx, {
+        entityId: E,
+        milestone: 'dispatched',
+        subjectKind: 'dispatch',
+        subjectId: dispatchId,
+        threadId: null,
+      }),
+    );
+    expect(subject).toMatchObject({ grandTotal: null, alreadySent: false });
+    expect(subject?.ref).toMatch(/^D/);
+    expect(subject?.detailRef).toMatch(/DC/);
+    // The template is not approved: held, once; a repeat sends nothing.
+    expect((await send()).outcome).toBe('held');
+    expect((await send()).outcome).toBe('already');
+    // A collection at the hub is not told.
+    const item = await freshItem();
+    await gain(s.binA, item, '1');
+    const { orderId } = await confirmedOrder([{ itemId: item, qty: '1', total: '100.00' }]);
+    const collect = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'collect',
+      salesOrderId: orderId,
+      hubId: s.hub,
+    });
+    const [line] = await linesOf(collect.dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, collect.dispatchId, line.id, { qty: '1.000' });
+    await ready(manager, collect.dispatchId);
+    await run(manager, departDispatch, { entityId: E, dispatchId: collect.dispatchId });
+    expect(
+      (
+        await run<{ outcome: string }>(workers(), sendWhatsAppMilestone, {
+          entityId: E,
+          milestone: 'dispatched',
+          subjectKind: 'dispatch',
+          subjectId: collect.dispatchId,
+          threadId: null,
+          values: ['SO', 'DC'],
+        })
+      ).outcome,
+    ).toBe('not_due');
   });
 });

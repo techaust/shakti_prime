@@ -564,6 +564,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // page lists the people of a manager's scope (0125).
       'app.caller_profile_manages(uuid,smallint)',
       'app.caller_profile_people(smallint)',
+      // D2: the delivery challan's print loader of the render worker.
+      'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
       'app.customer_search_ids(text,text,integer)',
@@ -571,6 +573,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // D2: the order a dispatch is for and where it goes, read by its dispatchers.
+      'app.dispatch_order_facts(uuid[])',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
       // HR1: whether an employee's manager is the caller, for the employees policy.

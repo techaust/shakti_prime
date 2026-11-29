@@ -1286,6 +1286,9 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     // H2: the backorder fill and the daily reservation scan, the platform's alone.
     'inventory.reservation.fill': { entityId: 1, itemId: newId() },
     'inventory.reservation.scan': { entityId: 1 },
+    // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
+    'inventory.eway.watch': { entityId: 1 },
+    'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
     // J1: a project drafted from a confirmed order, the platform's alone.
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
