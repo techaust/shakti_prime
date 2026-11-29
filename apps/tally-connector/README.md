@@ -25,6 +25,8 @@ The folder holding the settings, the outbox and the logs is `TALLY_CONNECTOR_HOM
 
 `pnpm --filter @shakti/tally-connector test` runs them against a Tally fixture server (`test/fixture-tally.ts`) and a stub BOS (`test/stub-bos.ts`): paging by AlterID and adaptive windows, the period, refused rows, throttling, a connector process killed mid-batch and restarted, a resend after a lost answer, refusals and unreadable answers, signing against the BOS's vectors, and a 3-day outage caught up in order. The Windows CI job (`.github/workflows/tally-connector.yml`) runs them on Windows too, with the real DPAPI.
 
+The 3-day outage rehearsal, `scripts/outage.ts`, runs locally and never in CI, against the stub BOS or the local BOS; how to run it and its numbers are in `docs/04-architecture-appendix/tally.md` §6.
+
 ## Building the executable
 
 `node apps/tally-connector/packaging/build-sea.ts` bundles the connector, makes a Node single executable (`packaging/sea-config.json`, `postject` 1.0.0-alpha.6) and checks it answers its version. The Windows CI job builds it with WinSW 2.12.0 (its SHA-256 checked) and `packaging/winsw/shakti-tally-connector-service.xml` into one folder.
@@ -61,6 +63,7 @@ To go back to an earlier version by hand, stop the service, rename `shakti-tally
    ```
 
    The first `icacls` removes the inherited rules and gives full control only to SYSTEM (`S-1-5-18`), the Administrators (`S-1-5-32-544`) and the service's account, for the folder and everything made in it; the second lets Users (`S-1-5-32-545`) read and run what is in `bin`, and nothing else; the third makes the Administrators the owner. The last prints `bin`'s rules, which must name only those four. Users get nothing on the folder itself, which holds the outbox, whose pages carry voucher details until they are removed. The service checks this before each update and installs nothing while another account could write the folder, `bin` or the executable (it reports "folder_unsafe" on Integration health).
+
 3. Copy the package folder to `C:\Program Files\ShaktiTallyConnector`, then copy `shakti-tally-connector.exe` from it into `%ProgramData%\ShaktiTallyConnector\bin` (`copy`, not `move`: a copy takes the locked folder's rules, a moved file keeps those of Program Files), where the service runs it and replaces it with each signed release; delete the one left in Program Files.
 4. In Tally Prime, turn on the XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server") and open each company.
 5. In the BOS, register the connector in Admin, Integrations, Tally, and keep its id and one-time key at hand.
