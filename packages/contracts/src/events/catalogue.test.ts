@@ -102,6 +102,9 @@ describe('the event catalogue', () => {
         'sales.order.credit_held',
         'sales.quote.accepted',
         'sales.quote.sent',
+        // TC3: a Tally batch or snapshot's vouchers reconciled.
+        'tally.batch.ingested',
+        'tally.vouchers.tombstoned',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);
