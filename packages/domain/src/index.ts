@@ -1151,3 +1151,9 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bookVisit } from './commands/projects/visit-book';
+export { offerVisit } from './commands/projects/visit-offer';
+export { proposeVisit } from './commands/projects/visit-propose';
+export { remindVisits } from './commands/projects/visit-remind';
+export { pickVisitOffers, visitMilestoneValues, visitTimeWords } from './projects/visits';

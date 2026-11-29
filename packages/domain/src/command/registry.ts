@@ -297,6 +297,11 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// J9 visit booking.
+import { bookVisit } from '../commands/projects/visit-book';
+import { offerVisit } from '../commands/projects/visit-offer';
+import { proposeVisit } from '../commands/projects/visit-propose';
+import { remindVisits } from '../commands/projects/visit-remind';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -604,6 +609,11 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+  [bookVisit.name]: bookVisit,
+  [offerVisit.name]: offerVisit,
+  [proposeVisit.name]: proposeVisit,
+  [remindVisits.name]: remindVisits,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

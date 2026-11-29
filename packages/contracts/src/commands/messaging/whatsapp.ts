@@ -382,11 +382,16 @@ export const SendWhatsAppMilestoneInput = z
     requestedBy: IdSchema.nullable().default(null),
     /** J9: the visit a project's visit milestone is about; null for every other milestone. */
     slotId: IdSchema.nullable().default(null),
+    /**
+     * J9: the visit's start the values were made from; a visit moved since is not due, and its
+     * own move tells the customer. Null for every other milestone.
+     */
+    visitAt: z.iso.datetime().nullable().default(null),
   })
   .strict()
   .superRefine((v, ctx) => {
     const visit = (WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(v.milestone);
-    if (visit !== (v.slotId !== null)) {
+    if (visit !== (v.slotId !== null) || visit !== (v.visitAt !== null)) {
       ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });
     }
   });

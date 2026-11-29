@@ -27,6 +27,11 @@ export interface MilestoneSubject {
   /** The customer's chat the milestone would go to; null when they have none with a number. */
   threadId: string | null;
   alreadySent: boolean;
+  /**
+   * J9: a project's visit (the milestone named its `slotId`): when it starts and who comes (the
+   * engineer's name, or the crew's); null for a quote or an order.
+   */
+  visit: { startsAt: Date; with: string } | null;
 }
 
 /**
@@ -42,30 +47,41 @@ export async function readMilestoneSubject(
     subjectKind: WhatsAppMilestoneSubject;
     subjectId: string;
     threadId: string | null;
+    /** J9: a project's visit milestone names its visit; null otherwise. */
+    slotId?: string | null;
   },
 ): Promise<MilestoneSubject | null> {
   const [r] = (await ctx.tx.execute(sql`
-    select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent
+    select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent,
+           visit_starts_at, visit_with
       from app.whatsapp_milestone_subject(${input.entityId}::smallint, ${input.milestone},
                                           ${input.subjectKind}, ${input.subjectId}::uuid,
-                                          ${input.threadId}::uuid)`)) as unknown as {
+                                          ${input.threadId}::uuid,
+                                          ${input.slotId ?? null}::uuid)`)) as unknown as {
     account_id: string;
     ref: string;
-    grand_total: string;
+    grand_total: string | null;
     valid_until: Date | string | null;
     subject_state: string;
     thread_id: string | null;
     already_sent: boolean;
+    visit_starts_at: Date | string | null;
+    visit_with: string | null;
   }[];
   if (r === undefined) return null;
   return {
     accountId: r.account_id,
     ref: r.ref,
-    grandTotal: r.grand_total,
+    // A project has no total; the visit milestones never read it.
+    grandTotal: r.grand_total ?? '0.00',
     validUntil: r.valid_until === null ? null : new Date(r.valid_until),
     state: r.subject_state,
     threadId: r.thread_id,
     alreadySent: r.already_sent,
+    visit:
+      r.visit_starts_at === null || r.visit_with === null
+        ? null
+        : { startsAt: new Date(r.visit_starts_at), with: r.visit_with },
   };
 }
 

@@ -1,0 +1,68 @@
+import { VISIT_OFFER_MAX } from '@shakti/contracts';
+import { istDay, type SlotSuggestion } from './schedule';
+
+/**
+ * Visit booking's pure parts (J9, docs/03-roadmap-appendix/phase4.md §8.2): which of the slot
+ * finder's free times the Concierge offers a customer, and the words a visit's WhatsApp milestones
+ * give their template.
+ */
+
+/**
+ * Up to `count` of the slot finder's free times to offer a customer, taken in the finder's own
+ * order (`suggestSlots()`: shortest trip first): first one a day, so the customer has days to
+ * choose from, then other times of those days; never two at the same start (the customer picks a
+ * time, not an engineer). Answered by start, as the customer reads them.
+ */
+export function pickVisitOffers(
+  found: readonly SlotSuggestion[],
+  count: number = VISIT_OFFER_MAX,
+): SlotSuggestion[] {
+  const picked: SlotSuggestion[] = [];
+  const days = new Set<string>();
+  for (const s of found) {
+    if (picked.length >= count) break;
+    const day = istDay(s.startsAt);
+    if (days.has(day)) continue;
+    days.add(day);
+    picked.push(s);
+  }
+  for (const s of found) {
+    if (picked.length >= count) break;
+    if (picked.some((p) => p.startsAt.getTime() === s.startsAt.getTime())) continue;
+    picked.push(s);
+  }
+  return picked.sort(
+    (a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.engineerId.localeCompare(b.engineerId),
+  );
+}
+
+const IST_PARTS = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'long',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/**
+ * A visit's start as a customer reads it, in India: `Thursday 03-12-2026, 10:30 am`. The date is
+ * written as every document of the platform writes it (DD-MM-YYYY).
+ */
+export function visitTimeWords(at: Date): string {
+  const parts = Object.fromEntries(IST_PARTS.formatToParts(at).map((p) => [p.type, p.value]));
+  const period = (parts.dayPeriod ?? '').toLowerCase();
+  return `${parts.weekday ?? ''} ${parts.day ?? ''}-${parts.month ?? ''}-${parts.year ?? ''}, ${
+    parts.hour ?? ''
+  }:${parts.minute ?? ''} ${period}`;
+}
+
+/**
+ * The values of a visit's milestone (`visit_booked`, `visit_reminder`), in the order
+ * `WHATSAPP_MILESTONE_VALUES` names them: who comes (the engineer's name, or the crew's) and when.
+ */
+export function visitMilestoneValues(visit: { with: string; startsAt: Date }): string[] {
+  return [visit.with, visitTimeWords(visit.startsAt)];
+}

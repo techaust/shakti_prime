@@ -71,18 +71,34 @@ export const ProposeVisitInput = z
   .strict();
 export type ProposeVisitInput = z.input<typeof ProposeVisitInput>;
 
-/** `projects.visit.remind`: one batch of a company's visits due their reminder (the platform's). */
-export const RemindVisitsInput = z.object({ entityId: EntityIdSchema }).strict();
+/** Where one reminder batch reached: the last visit it read, by start. */
+export const VisitReminderCursor = z
+  .object({ startsAt: z.iso.datetime(), slotId: IdSchema })
+  .strict();
+export type VisitReminderCursor = z.infer<typeof VisitReminderCursor>;
+
+/**
+ * `projects.visit.remind`: one batch of a company's visits due their reminder (the platform's),
+ * after the place the batch before reached (`after`, none for the first).
+ */
+export const RemindVisitsInput = z
+  .object({ entityId: EntityIdSchema, after: VisitReminderCursor.nullable().default(null) })
+  .strict();
 export type RemindVisitsInput = z.input<typeof RemindVisitsInput>;
 
 const Count = z.number().int().min(0);
 
 /**
  * What one batch of reminders did: queued on the customer's chat, held (the template not approved,
- * WA-01), or not sent (no map, no chat, opted out, no consent, already sent), and whether more
- * visits are due.
+ * WA-01), or not sent (no map, no chat, opted out, no consent, already sent, moved meanwhile), and
+ * where the next batch starts (null when no visit is left).
  */
 export const VisitRemindersDto = z
-  .object({ queued: Count, held: Count, notSent: Count, more: z.boolean() })
+  .object({
+    queued: Count,
+    held: Count,
+    notSent: Count,
+    next: VisitReminderCursor.nullable(),
+  })
   .strict();
 export type VisitRemindersDto = z.infer<typeof VisitRemindersDto>;

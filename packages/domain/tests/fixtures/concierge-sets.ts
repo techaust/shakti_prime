@@ -98,6 +98,8 @@ export function baseFacts(
     directives: [],
     messages: [welcome, ...words],
     companyNumbers: [COMPANY_NUMBER],
+    visitProjects: [],
+    openOffer: [],
     ...over,
   };
 }

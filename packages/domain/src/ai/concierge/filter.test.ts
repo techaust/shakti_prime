@@ -33,6 +33,8 @@ const facts: ConciergeFilterFacts = {
     'lead facts: segment farmer_pumps, stage new',
   ],
   companyNumbers: ['+919000000001'],
+  visitProjects: [],
+  openOffer: [],
   customerName: null,
   now: NOW,
 };
@@ -101,6 +103,7 @@ describe('the answer is one JSON object of the shape', () => {
         qualification: { filtered: 'unreadable_answer' },
         callback: { filtered: 'unreadable_answer' },
         handoff: null,
+        visit: null,
       });
     }
   });
@@ -607,5 +610,83 @@ describe('a handoff', () => {
     expect(handoff({ handoff: { reason: 'anything at all' } })).toBe('other');
     expect(handoff({ confidence: 'low' })).toBe('low_confidence');
     expect(handoff({})).toBeNull();
+  });
+});
+
+describe('a site visit (J9)', () => {
+  const PROJECT = '01990000-0000-7000-8000-0000000000b1';
+  const OFFER_1 = '01990000-0000-7000-8000-0000000000c1';
+  const OFFER_2 = '01990000-0000-7000-8000-0000000000c2';
+  const withVisits: ConciergeFilterFacts = {
+    ...facts,
+    visitProjects: [{ label: 'P1', projectId: PROJECT }],
+    openOffer: [
+      { offerId: OFFER_1, position: 1 },
+      { offerId: OFFER_2, position: 2 },
+    ],
+  };
+  const visitOf = (
+    visit: unknown,
+    f: ConciergeFilterFacts = withVisits,
+    extra: Record<string, unknown> = {},
+  ) =>
+    filterConciergeAnswer(
+      JSON.stringify({ ...JSON.parse(answer(extra)), visit }),
+      f,
+      rules,
+    ).visit;
+
+  it('offers only a project the run listed, by its label', () => {
+    expect(visitOf({ offer: 'P1' })).toEqual({ kind: 'offer', projectId: PROJECT });
+    expect(visitOf({ offer: 'P2' })).toBeNull();
+    expect(visitOf({ offer: PROJECT })).toBeNull();
+    expect(visitOf({ offer: 'P1' }, facts)).toBeNull();
+  });
+
+  it('picks only a place of the open offer, as that time’s own id', () => {
+    expect(visitOf({ pick: 2 })).toEqual({ kind: 'pick', offerId: OFFER_2 });
+    expect(visitOf({ pick: 3 })).toBeNull();
+    expect(visitOf({ pick: 0 })).toBeNull();
+    expect(visitOf({ pick: 1 }, { ...withVisits, openOffer: [] })).toBeNull();
+  });
+
+  it('refuses any other shape: a date, a time, an engineer or both keys', () => {
+    for (const bad of [
+      { pick: '2026-12-03T10:30:00+05:30' },
+      { pick: 1, offer: 'P1' },
+      { offer: 'P1', engineer: 'someone' },
+      { at: '2026-12-03T10:30:00+05:30' },
+      { pick: 1.5 },
+    ]) {
+      const verdicts = filterConciergeAnswer(
+        JSON.stringify({ ...JSON.parse(answer({})), visit: bad }),
+        withVisits,
+        rules,
+      );
+      expect(verdicts.visit).toBeNull();
+      expect(verdicts.reply).toEqual({ filtered: 'unreadable_answer' });
+    }
+  });
+
+  it('asks nothing when the chat goes to people, and nothing when the answer leaves it out', () => {
+    expect(visitOf({ pick: 1 }, withVisits, { handoff: { reason: 'complaint' } })).toBeNull();
+    expect(visitOf({ pick: 1 }, withVisits, { confidence: 'low' })).toBeNull();
+    expect(filterConciergeAnswer(answer({}), withVisits, rules).visit).toBeNull();
+  });
+
+  it('lets the thanks for a pick through as a fixed form only with a pick', () => {
+    const thanks = {
+      text: 'Thank you for choosing a time. Our team will get back to you shortly.',
+      form: 'visit_pick',
+    };
+    const replyWith = (visit: unknown) =>
+      filterConciergeAnswer(
+        JSON.stringify({ ...JSON.parse(answer({ reply: thanks })), visit }),
+        withVisits,
+        rules,
+      ).reply;
+    const passed = replyWith({ pick: 1 });
+    expect(passed !== null && 'input' in passed).toBe(true);
+    expect(replyWith(null)).toEqual({ filtered: 'reply_not_fixed_form' });
   });
 });

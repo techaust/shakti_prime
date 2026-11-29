@@ -1,0 +1,138 @@
+import { DomainError } from '@shakti/contracts';
+import type { RequestTx } from '@shakti/db';
+import { sql } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
+import type { AwayFact, GeoPoint, ScheduleFacts, VisitFact } from '../../projects/schedule';
+import { requireEntity } from '../crm/opportunity-shared';
+
+/**
+ * What the WhatsApp Concierge's visit tool shares (J9, docs/03-roadmap-appendix/phase4.md §8.2):
+ * the chat its run is bound to, the chat's customer's projects waiting for a visit
+ * (`app.visit_projects()`), and the company's Field Engineers' busy times
+ * (`app.visit_offer_busy()`), all read through narrow definers, since the Concierge holds no
+ * project or schedule grant. Nothing here reads the customer's words.
+ */
+
+/** A project of the chat's own customer whose current step waits for a visit. */
+export interface VisitProject {
+  projectId: string;
+  projectNo: string;
+  milestoneId: string;
+  stepKey: string;
+  stepTitle: string | null;
+  point: GeoPoint | null;
+}
+
+const pointOf = (lat: string | null, lng: string | null): GeoPoint | null =>
+  lat === null || lng === null ? null : { lat: Number(lat), lng: Number(lng) };
+
+/**
+ * The tool acts only for the chat its run is bound to, in a company of the request: a chat named
+ * otherwise (another chat, or a run bound to none) is refused.
+ */
+export async function requireBoundThread(
+  ctx: CommandContext,
+  entityId: number,
+  threadId: string,
+): Promise<void> {
+  requireEntity(ctx, entityId);
+  const [bound] = (await ctx.tx.execute(
+    sql`select app.agent_thread_id()::text as thread_id`,
+  )) as unknown as { thread_id: string | null }[];
+  if (bound?.thread_id !== threadId) {
+    throw new DomainError('forbidden', 'the tool acts only for the chat its run is bound to', {
+      reason: 'visit_thread_unbound',
+    });
+  }
+}
+
+/** The chat's customer's projects waiting for a visit, oldest first (`app.visit_projects()`). */
+export async function visitProjects(tx: RequestTx): Promise<VisitProject[]> {
+  const rows = (await tx.execute(
+    sql`select project_id::text as project_id, project_no, milestone_id::text as milestone_id,
+               step_key, step_title, lat::text as lat, lng::text as lng
+          from app.visit_projects()`,
+  )) as unknown as {
+    project_id: string;
+    project_no: string;
+    milestone_id: string;
+    step_key: string;
+    step_title: string | null;
+    lat: string | null;
+    lng: string | null;
+  }[];
+  return rows.map((r) => ({
+    projectId: r.project_id,
+    projectNo: r.project_no,
+    milestoneId: r.milestone_id,
+    stepKey: r.step_key,
+    stepTitle: r.step_title,
+    point: pointOf(r.lat, r.lng),
+  }));
+}
+
+/** The project the tool may offer a visit to now, or `visit_project_missing`. */
+export async function requireVisitProject(tx: RequestTx, projectId: string): Promise<VisitProject> {
+  const found = (await visitProjects(tx)).find((p) => p.projectId === projectId);
+  if (found === undefined) {
+    throw new DomainError('not_found', "no project of the chat's customer waits for a visit", {
+      reason: 'visit_project_missing',
+    });
+  }
+  return found;
+}
+
+/**
+ * The company's Field Engineers and their visits and time away in every company between two times
+ * (`app.visit_offer_busy()`), as the slot finder and the conflict check read them.
+ */
+export async function visitBusy(
+  tx: RequestTx,
+  projectId: string,
+  from: Date,
+  to: Date,
+): Promise<{ engineers: string[]; facts: ScheduleFacts }> {
+  const rows = (await tx.execute(
+    sql`select person_id::text as person_id, kind, item_id::text as item_id, starts_at, ends_at,
+               lat::text as lat, lng::text as lng
+          from app.visit_offer_busy(${projectId}::uuid, ${from.toISOString()}::timestamptz,
+                                    ${to.toISOString()}::timestamptz)`,
+  )) as unknown as {
+    person_id: string;
+    kind: 'engineer' | 'slot' | 'away';
+    item_id: string | null;
+    starts_at: Date | string | null;
+    ends_at: Date | string | null;
+    lat: string | null;
+    lng: string | null;
+  }[];
+  const engineers: string[] = [];
+  const visits = new Map<string, VisitFact & { personIds: string[] }>();
+  const away: AwayFact[] = [];
+  for (const r of rows) {
+    if (r.kind === 'engineer') {
+      engineers.push(r.person_id);
+      continue;
+    }
+    if (r.item_id === null || r.starts_at === null || r.ends_at === null) continue;
+    const startsAt = new Date(r.starts_at);
+    const endsAt = new Date(r.ends_at);
+    if (r.kind === 'away') {
+      away.push({ id: r.item_id, personId: r.person_id, startsAt, endsAt, kind: null });
+      continue;
+    }
+    const known = visits.get(r.item_id);
+    if (known) {
+      if (!known.personIds.includes(r.person_id)) known.personIds.push(r.person_id);
+    } else {
+      visits.set(r.item_id, {
+        id: r.item_id,
+        personIds: [r.person_id],
+        startsAt,
+        endsAt,
+        point: pointOf(r.lat, r.lng),
+      });
+    }
+  }
+  return { engineers: engineers.sort(), facts: { visits: [...visits.values()], away } };
+}

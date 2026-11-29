@@ -36,7 +36,9 @@ export const CONCIERGE_SYSTEM = [
   '- "greeting": a short welcome, with no question;',
   '- "qualification_question": one question for a detail the lead still lacks, ending with "?";',
   '- "booking_confirmation": saying the team will call, with no day or time (the callback has it);',
-  '- "handoff": telling the customer that a member of the team will reply soon.',
+  '- "handoff": telling the customer that a member of the team will reply soon;',
+  '- "visit_pick": thanking the customer for the time they picked and saying the team will get',
+  '  back to them, with no day or time (only with a pick under "visit").',
   'Facts are numbers only, each null when the customer did not write it: pumpDepthFt (feet, a whole',
   'number), requiredHp (horsepower), monthlyBillRupees (rupees, a whole number), roofAreaSqFt',
   '(square feet, a whole number), sanctionedLoadKw (kilowatts). A lakh is 100000.',
@@ -47,12 +49,19 @@ export const CONCIERGE_SYSTEM = [
   '("asked_for_person"), complains ("complaint"), raises a legal matter ("legal"), asks about a',
   'price or cost ("price") or a subsidy ("subsidy"), or asks what the rules do not answer',
   `("out_of_scope"); otherwise null. The reasons: ${HANDOFF_REASONS.join(', ')}.`,
+  'A site visit: when the customer asks for a visit and the question lists a project a visit can',
+  'be offered for, "visit":{"offer":"P1"} with its label; the business then sends the free times',
+  'itself, so the reply names no day or time. When the question says times were offered and the',
+  "customer's newest message picks one by its number, \"visit\":{\"pick\":2}. Never pick from a",
+  'date, day, time or name the customer writes, only from the number of an offered time; when',
+  'unsure which number they mean, ask. Otherwise "visit" is null.',
   'Say "confidence":"low" when you are unsure what the customer wants.',
   'Answer with one JSON object and nothing else, in this shape:',
   '{"reply":{"text":"…","form":"greeting"|"qualification_question"|"booking_confirmation"|"handoff"|null,',
   '"directives":["D1"]}|null,"qualification":{"pumpDepthFt":null,"requiredHp":null,',
   '"monthlyBillRupees":null,"roofAreaSqFt":null,"sanctionedLoadKw":null}|null,',
-  '"callback":{"at":"…"}|null,"handoff":{"reason":"…"}|null,"confidence":"high"|"low"}',
+  '"callback":{"at":"…"}|null,"handoff":{"reason":"…"}|null,',
+  '"visit":{"offer":"P1"}|{"pick":1}|null,"confidence":"high"|"low"}',
 ].join('\n');
 
 export interface ConciergePrompt {
@@ -95,6 +104,16 @@ function leadLines(facts: ConciergeRunFacts): string[] {
         : facts.callbacks.map((c) => `${istDateTime(c.dueAt)} in India`).join(', ')
     }`,
     `a callback can be booked: ${facts.opportunityId !== null && facts.ownerId !== null ? 'yes' : 'no'}`,
+    `a site visit can be offered for: ${
+      facts.visitProjects.length === 0
+        ? 'none'
+        : facts.visitProjects.map((p) => `${p.label} (step ${p.stepKey})`).join(', ')
+    }`,
+    `times offered to the customer: ${
+      facts.openOffer.length === 0
+        ? 'none'
+        : `numbers ${facts.openOffer.map((o) => String(o.position)).join(', ')}`
+    }`,
   ];
 }
 

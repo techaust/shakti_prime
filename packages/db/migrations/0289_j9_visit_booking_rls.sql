@@ -270,7 +270,7 @@ begin
      for update;
   if v_offer.id is null then
     raise exception 'the offer is not of the chat'
-      using errcode = 'no_data_found', constraint = 'visit_offer_missing';
+      using errcode = 'check_violation', constraint = 'visit_offer_missing';
   end if;
   if v_offer.chosen_at is not null
      or exists (select 1 from public.visit_offers o

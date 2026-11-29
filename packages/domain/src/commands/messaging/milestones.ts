@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { milestoneMisfit } from '../../messaging/template-shape';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -157,18 +158,69 @@ export const setWhatsAppMilestone = defineCommand({
   },
 });
 
+/** What one milestone asks the queue for: the input of `messaging.milestone.send`, as parsed. */
+export type MilestoneAsk = z.output<typeof SendWhatsAppMilestoneInput>;
+
+/**
+ * Queues one milestone through `app.whatsapp_queue_milestone()` (`messaging.process`) and, when it
+ * was queued, emits `messaging.message.requested` for the messaging worker. The values are masked
+ * as every outbound text is. Shared by `messaging.milestone.send` and the visit reminders
+ * (`projects.visit.remind`), so both go the one way.
+ */
+export async function queueMilestone(
+  ctx: CommandContext,
+  input: MilestoneAsk,
+): Promise<WhatsAppMilestoneSent> {
+  if (WHATSAPP_MILESTONE_SUBJECT_OF[input.milestone] !== input.subjectKind) {
+    throw new DomainError('validation_failed', 'the milestone is of another kind of subject');
+  }
+  const values = input.values.map(maskMessageText);
+  const rows = (await ctx.tx.execute(sql`
+    select outcome, message_id, thread_id
+      from app.whatsapp_queue_milestone(${input.entityId}::smallint, ${input.milestone},
+                                        ${input.subjectKind}, ${input.subjectId}::uuid,
+                                        ${input.threadId}::uuid,
+                                        ${JSON.stringify(values)}::jsonb,
+                                        ${input.requestedBy}::uuid,
+                                        ${input.slotId}::uuid,
+                                        ${input.visitAt}::timestamptz)`)) as unknown as {
+    outcome: string;
+    message_id: string | null;
+    thread_id: string | null;
+  }[];
+  const row = rows[0];
+  if (row === undefined) throw new DomainError('internal', 'the milestone answered nothing');
+  const outcome = WhatsAppMilestoneOutcomeSchema.parse(row.outcome);
+  if (outcome === 'queued' && row.message_id !== null && row.thread_id !== null) {
+    const payload: MessageRequested = {
+      messageId: row.message_id,
+      threadId: row.thread_id,
+      kind: 'template',
+    };
+    ctx.emit({
+      type: 'messaging.message.requested',
+      entityId: input.entityId,
+      aggregateType: 'whatsapp_thread',
+      aggregateId: row.thread_id,
+      payload,
+    });
+  }
+  return { outcome, messageId: row.message_id, threadId: row.thread_id };
+}
+
 /**
  * `messaging.milestone.send` (docs/03-roadmap-appendix/phase2.md §7.1, PRD WA-01): the platform
- * sends a milestone of a quote or an order once, in English, from the company's number, through
- * `app.whatsapp_queue_milestone()`, which checks `messaging.process`: the company's active map
- * and its template, the subject at the milestone (a quote sent, an order confirmed), the once-per-
- * subject record, then the customer's chat (`threadId` when it is the customer's, else their chat
- * with the latest message), its opt-out and a WhatsApp consent. A template not yet approved holds
- * the milestone, recorded once and never sent. The values, made by the worker from
- * `app.whatsapp_milestone_subject()`, are masked as every outbound text is; a quote's message
- * carries its PDF. A queued message emits `messaging.message.requested` for the messaging worker,
- * which checks it again before it sends. Delivery bookkeeping: no audit row (the message and the
- * record are the trail).
+ * sends a milestone of a quote, an order or (J9) a project's visit once, in English, from the
+ * company's number, through `app.whatsapp_queue_milestone()`, which checks `messaging.process`:
+ * the company's active map and its template, the subject at the milestone (a quote sent, an order
+ * confirmed, a visit confirmed at the time the values were made from), the once-per-subject record
+ * (once per visit and time for a visit), then the customer's chat (`threadId` when it is the
+ * customer's, else their chat with the latest message), its opt-out and a WhatsApp consent. A
+ * template not yet approved holds the milestone, recorded once and never sent. The values, made by
+ * the worker from `app.whatsapp_milestone_subject()`, are masked as every outbound text is; a
+ * quote's message carries its PDF. A queued message emits `messaging.message.requested` for the
+ * messaging worker, which checks it again before it sends. Delivery bookkeeping: no audit row (the
+ * message and the record are the trail).
  */
 export const sendWhatsAppMilestone = defineCommand({
   name: 'messaging.milestone.send',
@@ -186,38 +238,6 @@ export const sendWhatsAppMilestone = defineCommand({
   }),
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    if (WHATSAPP_MILESTONE_SUBJECT_OF[input.milestone] !== input.subjectKind) {
-      throw new DomainError('validation_failed', 'the milestone is of another kind of subject');
-    }
-    const values = input.values.map(maskMessageText);
-    const rows = (await ctx.tx.execute(sql`
-      select outcome, message_id, thread_id
-        from app.whatsapp_queue_milestone(${input.entityId}::smallint, ${input.milestone},
-                                          ${input.subjectKind}, ${input.subjectId}::uuid,
-                                          ${input.threadId}::uuid,
-                                          ${JSON.stringify(values)}::jsonb,
-                                          ${input.requestedBy}::uuid)`)) as unknown as {
-      outcome: string;
-      message_id: string | null;
-      thread_id: string | null;
-    }[];
-    const row = rows[0];
-    if (row === undefined) throw new DomainError('internal', 'the milestone answered nothing');
-    const outcome = WhatsAppMilestoneOutcomeSchema.parse(row.outcome);
-    if (outcome === 'queued' && row.message_id !== null && row.thread_id !== null) {
-      const payload: MessageRequested = {
-        messageId: row.message_id,
-        threadId: row.thread_id,
-        kind: 'template',
-      };
-      ctx.emit({
-        type: 'messaging.message.requested',
-        entityId: input.entityId,
-        aggregateType: 'whatsapp_thread',
-        aggregateId: row.thread_id,
-        payload,
-      });
-    }
-    return { outcome, messageId: row.message_id, threadId: row.thread_id };
+    return queueMilestone(ctx, input);
   },
 });
