@@ -25,6 +25,7 @@ import {
   WhatsAppMilestoneOutcomeSchema,
   WhatsAppMilestoneSubjectSchema,
   WHATSAPP_LIVE_MILESTONES,
+  WHATSAPP_VISIT_MILESTONES,
 } from '../../whatsapp';
 
 /**
@@ -362,9 +363,12 @@ export const SetWhatsAppMilestoneInput = z
 export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput>;
 
 /**
- * `messaging.milestone.send`: the platform sends a milestone of a quote or an order once, on the
- * customer's chat in the company (`threadId` when one is named, as a quote sent on WhatsApp names
- * it), with the template's body values in order, made from the subject by the worker.
+ * `messaging.milestone.send`: the platform sends a milestone of a quote, an order or a project
+ * once, on the customer's chat in the company (`threadId` when one is named, as a quote sent on
+ * WhatsApp names it), with the template's body values in order, made from the subject by the
+ * worker. A project's visit milestone (J9) names its visit (`slotId`), and goes once per visit and
+ * confirmed time (`visit_booked`) or per visit and day (`visit_reminder`); no other milestone names
+ * one.
  */
 export const SendWhatsAppMilestoneInput = z
   .object({
@@ -376,8 +380,16 @@ export const SendWhatsAppMilestoneInput = z
     values: z.array(WhatsAppTemplateValueSchema).max(20),
     /** The person whose action brought the milestone (a quote's sender), told if it is refused. */
     requestedBy: IdSchema.nullable().default(null),
+    /** J9: the visit a project's visit milestone is about; null for every other milestone. */
+    slotId: IdSchema.nullable().default(null),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    const visit = (WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(v.milestone);
+    if (visit !== (v.slotId !== null)) {
+      ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });
+    }
+  });
 export type SendWhatsAppMilestoneInput = z.input<typeof SendWhatsAppMilestoneInput>;
 
 export const WhatsAppMilestoneSent = z

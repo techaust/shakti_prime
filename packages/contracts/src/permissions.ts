@@ -193,6 +193,15 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §4, §8.2): the WhatsApp Concierge's one
+  // narrow tool, held only by the Concierge's own principal for the one chat its run is bound to,
+  // which offers the chat's customer free times for a visit to their own project and records the
+  // time they pick as a proposed visit a person confirms; nothing more.
+  'projects.visit.propose',
+  // J9: the visit reminder the day before (and, with J11, the yearly CMC reminder and the document
+  // nudges): held only by the platform's worker principal, which finds the visits due a reminder
+  // through one narrow definer and queues the company's template, nothing more.
+  'projects.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -293,6 +302,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // J9 visit reminders.
+  'projects.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -336,6 +347,8 @@ export const EXECUTIVE_ONLY_PERMISSIONS = [
  */
 export const AGENT_ONLY_PERMISSIONS = [
   'agents.note.write',
+  // J9: the Concierge's visit tool.
+  'projects.visit.propose',
 ] as const satisfies readonly PermissionKey[];
 
 export function isAgentOnlyPermission(key: string): boolean {
@@ -482,6 +495,10 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // J9: the Concierge's visit tool, for the one chat its run is bound to.
+  'projects.visit.propose': ['own'],
+  // J9 visit reminders.
+  'projects.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

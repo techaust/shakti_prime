@@ -118,6 +118,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // J9 visit booking.
+  'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
+  'projects.reminders.process': 'Remind customers of their site visit the day before',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

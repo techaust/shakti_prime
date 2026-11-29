@@ -1091,6 +1091,16 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
+  // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit
+  // and confirmed time). The aggregate is the visit; ids and the time only.
+  'projects.visit.booked': {
+    meaning:
+      "A person confirmed a visit to a project's step, or moved a confirmed one; the customer is told who comes and when, once per visit and time.",
+    emittedBy: ['projects.slot.confirm', 'projects.slot.move'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
+  },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.
   'crm.loan.created': {

@@ -116,3 +116,5 @@ export { featureFlags } from './feature-flags';
 export { lenders, customerLoans } from './loans';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { visitOffers } from './visit-offers';

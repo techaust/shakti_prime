@@ -358,6 +358,9 @@ export const WHATSAPP_MILESTONES = [
 export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   quote_sent: 3,
   order_confirmed: 2,
+  // J9 visit booking
+  visit_booked: 2,
+  visit_reminder: 2,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
 
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */

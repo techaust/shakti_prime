@@ -1,0 +1,88 @@
+import { z } from 'zod';
+import { EntityIdSchema, IdSchema } from '../ids';
+import { ProposeSlotInput } from './schedule';
+
+/**
+ * Visit booking and the customer's messages (J9, docs/03-roadmap-appendix/phase4.md §8.2, PRD
+ * PRJ-04): a person books a visit from the slot finder's free times; the WhatsApp Concierge offers
+ * the chat's customer up to three of them and records the one they pick as a proposed visit, which
+ * a person confirms on the board; the customer is told when a visit is confirmed and reminded the
+ * day before.
+ */
+
+/** The most free times one offer holds. */
+export const VISIT_OFFER_MAX = 3;
+
+/**
+ * `projects.visit.book`: a person books one of the slot finder's free times for a project's step
+ * (or any time they choose) in one save: J5's `projects.slot.propose`, then `.confirm`, each with
+ * its own conflict check; saving over a conflict takes the person's reason, as on the board.
+ */
+export const BookVisitInput = ProposeSlotInput;
+export type BookVisitInput = z.input<typeof BookVisitInput>;
+
+/**
+ * `projects.visit.offer`: the Concierge's tool asks the slot finder for up to three free times for
+ * the current step of a project of the chat's own customer, in the chat's company, and keeps them
+ * as one offer. The project is one the run read for the chat (`app.visit_projects()`), never one
+ * named in the customer's words.
+ */
+export const OfferVisitInput = z
+  .object({ entityId: EntityIdSchema, threadId: IdSchema, projectId: IdSchema })
+  .strict();
+export type OfferVisitInput = z.input<typeof OfferVisitInput>;
+
+/** One free time of an offer, at its place (1 to 3) in the offer the customer reads. */
+export const VisitOfferDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    threadId: IdSchema,
+    projectId: IdSchema,
+    milestoneId: IdSchema,
+    /** The offer the time belongs to: every time offered in one answer. */
+    batchId: IdSchema,
+    position: z.number().int().min(1).max(VISIT_OFFER_MAX),
+    engineerId: IdSchema,
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    /** After this the time can no longer be picked; a new offer is made. */
+    expiresAt: z.iso.datetime(),
+    /** When the customer's pick made it a proposed visit, and which. */
+    chosenAt: z.iso.datetime().nullable(),
+    slotId: IdSchema.nullable(),
+  })
+  .strict();
+export type VisitOfferDto = z.infer<typeof VisitOfferDto>;
+
+/** An offer as made: its times by place; none when the finder found no free time. */
+export const VisitOffersDto = z
+  .object({ batchId: IdSchema.nullable(), offers: z.array(VisitOfferDto).max(VISIT_OFFER_MAX) })
+  .strict();
+export type VisitOffersDto = z.infer<typeof VisitOffersDto>;
+
+/**
+ * `projects.visit.propose`: the Concierge's tool records the time the customer picked, by the
+ * offer's own id (which the run finds from the place the customer named, 1 to 3), as a proposed
+ * visit by the agent. Nothing of the customer's words gives a date, time, engineer or project.
+ */
+export const ProposeVisitInput = z
+  .object({ entityId: EntityIdSchema, threadId: IdSchema, offerId: IdSchema })
+  .strict();
+export type ProposeVisitInput = z.input<typeof ProposeVisitInput>;
+
+/** `projects.visit.remind`: one batch of a company's visits due their reminder (the platform's). */
+export const RemindVisitsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type RemindVisitsInput = z.input<typeof RemindVisitsInput>;
+
+const Count = z.number().int().min(0);
+
+/**
+ * What one batch of reminders did: queued on the customer's chat, held (the template not approved,
+ * WA-01), or not sent (no map, no chat, opted out, no consent, already sent), and whether more
+ * visits are due.
+ */
+export const VisitRemindersDto = z
+  .object({ queued: Count, held: Count, notSent: Count, more: z.boolean() })
+  .strict();
+export type VisitRemindersDto = z.infer<typeof VisitRemindersDto>;

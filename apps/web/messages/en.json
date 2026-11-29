@@ -6917,12 +6917,14 @@
   },
   "whatsappTemplates": {
     "title": "WhatsApp templates",
-    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote or order.",
+    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order or site visit.",
     "updatesHeading": "Customer updates",
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
-      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total."
+      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
+      "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
+      "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",
