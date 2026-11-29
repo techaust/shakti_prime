@@ -50,6 +50,7 @@ import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
@@ -925,6 +926,9 @@ const orders = await ensureOrderJourneys(ids.executive ?? '');
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
 const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC3: the reconciliation journeys' receipts waiting in the review queue.
+progress('the reconciliation journeys');
+const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -1196,6 +1200,7 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   finance,
+  reconciliation,
   uat,
   reservations,
   recordings,

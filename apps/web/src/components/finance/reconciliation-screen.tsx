@@ -99,7 +99,11 @@ export function ReconciliationScreen({
         {formatDate(v.voucherDate)}
       </time>
     ),
-    record: (v: { voucherNo: string; type: string; partyName: string | null }) => (
+    record: (v: {
+      voucherNo: string;
+      type: ReconQueueItemDto['type'];
+      partyName: string | null;
+    }) => (
       <span>
         <span className="block" data-dynamic>
           {t(`voucherType.${v.type}`)} {v.voucherNo === '' ? t('noNumber') : v.voucherNo}

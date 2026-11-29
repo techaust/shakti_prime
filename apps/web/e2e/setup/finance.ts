@@ -26,7 +26,7 @@ const ORDER_NO: Record<ProjectName, { accounts: string; converter: string }> = {
 };
 
 /** A dealer of company 1 held by the converter, with terms that never hold its orders. */
-async function ensureDealer(
+export async function ensureDealer(
   executiveId: string,
   converterId: string,
   name: string,
@@ -62,7 +62,7 @@ async function ensureDealer(
  * of cable at ₹85.50 with 18%, within the state (₹27,889 with rounding), written as a draft and
  * confirmed by the converter through `sales.order.confirm`.
  */
-async function ensureConfirmedOrder(
+export async function ensureConfirmedOrder(
   converterId: string,
   accountId: string,
   soNo: string,

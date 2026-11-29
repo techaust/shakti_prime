@@ -550,6 +550,18 @@ export interface FinanceJourneySeed {
   >;
 }
 
+/**
+ * TC3: per project, a dealer's Tally receipt of company 1 waiting in the review queue for its
+ * order's advance (`e2e/setup/reconciliation.ts`).
+ */
+export interface ReconciliationJourneySeed {
+  entityId: number;
+  receipts: Record<
+    ProjectName,
+    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
@@ -618,6 +630,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** TC3: the reconciliation journeys' receipts and orders. */
+  reconciliation: ReconciliationJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
   /** H2: the reservation journeys' fixtures. */

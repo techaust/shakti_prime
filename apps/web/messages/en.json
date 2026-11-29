@@ -902,6 +902,7 @@
       "adminIntegrations": "See updates waiting to go out, send held-back ones again, and time delivery.",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
+      "reconciliation": "Link the Tally records that could not be matched to their orders.",
       "catalogue": "See every item and kit the group sells, with their specifications.",
       "settingsTax": "Keep the GST rates and composite supply splits up to date.",
       "adminRoles": "Choose what each role can see and do.",
