@@ -438,8 +438,12 @@ describe('sync pull', () => {
     for (const p of projects) await age(p);
     const settled = await pullAll(manager);
     const quiet = await pullAll(manager, settled.cursor);
+    // The project's own collections: the company's reference data and offices (F4) are other
+    // suites' to change while this one runs.
     const projectRecords = (changes: readonly SyncChange[]) =>
-      changes.filter((c) => c.collection !== 'reference').map((c) => c.id);
+      changes
+        .filter((c) => ['projects', 'project_milestones', 'customer_sites'].includes(c.collection))
+        .map((c) => c.id);
     expect(projectRecords(quiet.changes)).toEqual([]);
 
     // The office completes a step: the project and its steps come again.
