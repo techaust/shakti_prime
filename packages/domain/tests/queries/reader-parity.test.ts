@@ -200,7 +200,11 @@ import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-bu
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
-import { listLinkedVouchers, listReconQueue } from '../../src/queries/finance/reconciliation';
+import {
+  searchReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -484,6 +488,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // TC3: company 1's review queue, waiting and linked, with the candidates of each.
   listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
+  searchReconTargets: (ctx) =>
+    searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>

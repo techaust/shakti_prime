@@ -1091,7 +1091,7 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
-  findReconTargets,
+  searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,

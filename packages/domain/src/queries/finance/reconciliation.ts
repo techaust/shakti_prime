@@ -1,6 +1,6 @@
 import {
   DomainError,
-  FindReconTargetsInput,
+  SearchReconTargetsInput,
   LinkedVoucherDto,
   LinkedVoucherPageDto,
   ReconCandidateDto,
@@ -259,8 +259,8 @@ export async function listLinkedVouchers(ctx: Ctx, raw: unknown): Promise<Linked
  * `/finance/reconciliation`, link by hand: the orders and proformas of the company whose number
  * is the one typed (any case), to link a waiting voucher to one the platform did not suggest.
  */
-export async function findReconTargets(ctx: Ctx, raw: unknown): Promise<ReconCandidateDto[]> {
-  const input = parseQueryInput(FindReconTargetsInput, raw, 'findReconTargets');
+export async function searchReconTargets(ctx: Ctx, raw: unknown): Promise<ReconCandidateDto[]> {
+  const input = parseQueryInput(SearchReconTargetsInput, raw, 'searchReconTargets');
   requireQueue(ctx, input.entityId);
   const found = await candidatesOf(ctx, input.entityId, input.number, null);
   const names = await customerNames(

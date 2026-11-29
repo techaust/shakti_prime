@@ -36,7 +36,7 @@ import {
 import { recordDealerOutstanding } from '../../src/commands/sales/dealer-credit';
 import { mapTallyCompany, registerTallyConnector } from '../../src/commands/tally/connectors';
 import {
-  findReconTargets,
+  searchReconTargets,
   listLinkedVouchers,
   listReconQueue,
 } from '../../src/queries/finance/reconciliation';
@@ -122,7 +122,14 @@ interface OrderMade {
  * 1 November and a balance of ₹4,000 waiting for the dispatch. The dealer's GSTIN when given.
  */
 async function order(
-  options: { state?: string; gstin?: string | null; accountId?: string; name?: string } = {},
+  options: {
+    state?: string;
+    gstin?: string | null;
+    accountId?: string;
+    name?: string;
+    /** The balance's due rule: before dispatch, or a number of days after the invoice. */
+    balanceAfterInvoiceDays?: number;
+  } = {},
 ): Promise<OrderMade> {
   const id = newId();
   const accountId = options.accountId ?? newId();
@@ -147,9 +154,11 @@ async function order(
                 ${options.state ?? 'confirmed'}, 10000.00, 0, 0, 0, 0, 0, 10000.00, now(), ${accounts.id},
                 ${accounts.id})`;
       await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, due_rule,
-                 state, due_on, created_by) values
-        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', 6000.00, 'on_confirmation', 'due', '2026-11-01', ${accounts.id}),
-        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', 4000.00, 'before_dispatch', 'pending', null, ${accounts.id})`;
+                 due_days, state, due_on, created_by) values
+        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', 6000.00, 'on_confirmation', null, 'due', '2026-11-01', ${accounts.id}),
+        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', 4000.00,
+         ${options.balanceAfterInvoiceDays === undefined ? 'before_dispatch' : 'days_after_invoice'},
+         ${options.balanceAfterInvoiceDays ?? null}, 'pending', null, ${accounts.id})`;
     }),
   );
   made.orders.push(id);
@@ -476,7 +485,7 @@ describe('a dispatched order invoiced, closed and its commission released; all u
     expect(await reconcile()).toMatchObject({ undone: 1, reversed: 1 });
     expect(await voucherState(22)).toMatchObject({ state: 'reversed' });
     expect(await paymentsOf(22)).toEqual({ count: 2, sum: '0.00' });
-    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'pending 0.00' });
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'due 0.00' });
     expect(await orderState(o)).toBe('invoiced');
     expect(await released()).toBe(false);
     const [tombstone] = await asMigrator(
@@ -653,7 +662,7 @@ describe('the review queue (finance.recon.write)', () => {
       true,
     );
     const targets: ReconCandidateDto[] = await asPrincipal(accounts, (ctx) =>
-      findReconTargets(ctx, { entityId: E, number: second.soNo.toLowerCase() }),
+      searchReconTargets(ctx, { entityId: E, number: second.soNo.toLowerCase() }),
     );
     expect(targets).toEqual([
       expect.objectContaining({
@@ -761,17 +770,131 @@ describe('dealer outstanding from Tally (question 11 (a))', () => {
     expect(page.fromTally).toBe(true);
   });
 
-  it('refuses an outstanding entered by hand for a company synced from Tally', async () => {
-    const dealer = await order({ name: `Tally dealer ${RUN} three` });
+  const enter = (accountId: string, outstanding: string) => ({
+    entityId: E,
+    accountId,
+    outstanding,
+    oldestUnpaidInvoiceDate: '2026-10-05',
+    oldestUnpaidInvoiceNo: 'OLD/1',
+    asOf: '2026-11-25',
+  });
+
+  it('refuses an outstanding entered by hand for a dealer whose ledger Tally holds', async () => {
+    const dealer = await order({ gstin: gstin(10), name: `Tally dealer ${RUN} three` });
+    await sendWith([], [ledger(100, { gstin: gstin(10), closingBalance: '-100.00' })]);
     expect(
-      await failure(accounts, recordDealerOutstanding, {
-        entityId: E,
-        accountId: dealer.accountId,
-        outstanding: '100.00',
-        oldestUnpaidInvoiceDate: null,
-        oldestUnpaidInvoiceNo: null,
-        asOf: '2026-11-25',
-      }),
+      await failure(accounts, recordDealerOutstanding, enter(dealer.accountId, '100.00')),
     ).toEqual({ code: 'conflict', reason: 'outstanding_from_tally' });
+  });
+
+  it('keeps the figure entered by hand for a dealer whose ledger Tally does not hold, and says so', async () => {
+    const name = `Tally dealer ${RUN} four`;
+    const dealer = await order({ name });
+    // A namesake's ledger carrying another dealer's GSTIN is not this dealer's.
+    await sendWith([], [ledger(101, { name, gstin: gstin(11), closingBalance: '-99999.00' })]);
+    expect(await position(dealer.accountId)).toMatchObject({ outstanding: '0.00', as_of: null });
+    await executeCommand(
+      accounts,
+      { entityIds: [E] },
+      recordDealerOutstanding,
+      enter(dealer.accountId, '2500.00'),
+    );
+    expect(await position(dealer.accountId)).toMatchObject({
+      outstanding: '2500.00',
+      as_of: '2026-11-25',
+      oldest_unpaid_invoice_date: '2026-10-05',
+      oldest_unpaid_invoice_no: 'OLD/1',
+    });
+    let cursor: string | undefined;
+    let row: DealerCreditPageDto['items'][number] | undefined;
+    for (let page = 0; page < 20 && row === undefined; page += 1) {
+      const found: DealerCreditPageDto = await asPrincipal(accounts, (ctx) =>
+        listDealerCredit(ctx, { entityId: E, limit: 100, cursor }),
+      );
+      row = found.items.find((r) => r.accountId === dealer.accountId);
+      if (found.nextCursor === null) break;
+      cursor = found.nextCursor;
+    }
+    expect(row).toMatchObject({ fromTally: false, outstanding: '2500.00' });
+  });
+
+  it("dates the oldest unpaid invoice from the dealer's Tally sales the balance still covers", async () => {
+    const dealer = await order({ gstin: gstin(12), name: `Tally dealer ${RUN} five` });
+    // Three sales before the BOS linked anything; the balance covers the newest two.
+    await sendWith(
+      [
+        { ...voucher(110, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-09-01' },
+        { ...voucher(111, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-10-01' },
+        { ...voucher(112, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-11-01' },
+      ],
+      [ledger(113, { gstin: gstin(12), closingBalance: '-1500.00' })],
+    );
+    expect(await position(dealer.accountId)).toMatchObject({
+      outstanding: '1500.00',
+      oldest_unpaid_invoice_date: '2026-10-01',
+      oldest_unpaid_invoice_no: 'TC3/111',
+    });
+    await reconcile();
+  });
+});
+
+describe('a waiting payment whose moment has come falls due (the review of 29-11-2026)', () => {
+  it('a payment taken back after the dispatch is due again, not waiting', async () => {
+    const o = await order({ state: 'dispatched' });
+    await send(voucher(120, 'receipt', '10000.00', { buyerOrderNo: o.soNo }));
+    await reconcile();
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'paid 4000.00' });
+    const voucherId = (await voucherState(120))?.id ?? '';
+    await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+    const [balance] = await asMigrator(
+      (m) => m<{ state: string; due_on: string | null }[]>`
+        select state, due_on::text from payment_milestones where id = ${o.balance}`,
+    );
+    expect(balance?.state).toBe('due');
+    expect(balance?.due_on).not.toBeNull();
+  });
+
+  it('a days-after-invoice payment falls due once its sale is linked and its days have passed', async () => {
+    const o = await order({ state: 'dispatched', balanceAfterInvoiceDays: 15 });
+    await send({
+      ...voucher(121, 'sales', '10000.00', { buyerOrderNo: o.soNo }),
+      date: '2026-11-01',
+    });
+    await reconcile();
+    const [balance] = await asMigrator(
+      (m) => m<{ state: string; due_on: string | null }[]>`
+        select state, due_on::text from payment_milestones where id = ${o.balance}`,
+    );
+    expect(balance).toEqual({ state: 'due', due_on: '2026-11-16' });
+  });
+});
+
+describe('two at once (the review of 29-11-2026)', () => {
+  it('two matchers of one company apply a voucher once', async () => {
+    const o = await order();
+    await send(voucher(130, 'receipt', '2000.00', { buyerOrderNo: o.soNo }));
+    const call = () =>
+      executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, { entityId: E });
+    const [first, second] = await Promise.all([call(), call()]);
+    expect((first?.linked ?? 0) + (second?.linked ?? 0)).toBe(1);
+    expect(await paymentsOf(130)).toEqual({ count: 1, sum: '2000.00' });
+    expect(await milestones(o)).toEqual({ advance: 'part_paid 2000.00', balance: 'pending 0.00' });
+  });
+
+  it("two of Accounts' links of one voucher apply it once", async () => {
+    const o = await order();
+    await send(voucher(131, 'receipt', '3000.00', { buyerOrderNo: 'NOT AN ORDER' }));
+    await reconcile();
+    const voucherId = (await voucherState(131))?.id ?? '';
+    const link = () =>
+      executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+        entityId: E,
+        voucherId,
+        refType: 'sales_order',
+        refId: o.id,
+      });
+    const results = await Promise.allSettled([link(), link()]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await paymentsOf(131)).toEqual({ count: 1, sum: '3000.00' });
   });
 });

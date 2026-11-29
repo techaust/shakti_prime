@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   chooseMatch,
   fitsBalance,
+  milestonesFallingDue,
   orderMoves,
   owedOn,
   spreadPayment,
   takeBack,
   type MilestoneFacts,
   type ReconcileCandidate,
+  type RuledMilestone,
 } from './reconcile';
 
 // TC3 (docs/03-roadmap-appendix/phase5.md §7.1, §13): every match path, a receipt across
@@ -238,5 +240,54 @@ describe('orderMoves', () => {
       { event: 'uninvoice', from: 'invoiced', to: 'dispatched' },
     ]);
     expect(orderMoves('closed', { salesLinked: true, owed: 0n })).toEqual([]);
+  });
+});
+
+describe('milestonesFallingDue (the review of 29-11-2026)', () => {
+  const ruled = (over: Partial<RuledMilestone>): RuledMilestone => ({
+    ...BALANCE,
+    dueRule: 'before_dispatch',
+    dueDays: null,
+    loanGate: 'none',
+    ...over,
+  });
+  const NO_LOAN = { loanState: null, waived: false };
+  const confirmed = { state: 'confirmed' as const, confirmedOn: '2026-11-01', invoicedOn: null };
+
+  it('brings a before-dispatch payment due once the order is dispatched, from today', () => {
+    expect(milestonesFallingDue([ruled({})], confirmed, NO_LOAN, '2026-11-29')).toEqual([]);
+    expect(
+      milestonesFallingDue(
+        [ruled({})],
+        { ...confirmed, state: 'dispatched' },
+        NO_LOAN,
+        '2026-11-29',
+      ),
+    ).toEqual([{ milestoneId: 'm2', dueOn: '2026-11-29' }]);
+  });
+
+  it('brings a days-after-invoice payment due only once its days have passed', () => {
+    const after = ruled({ dueRule: 'days_after_invoice', dueDays: 15 });
+    const invoiced = { ...confirmed, state: 'invoiced' as const, invoicedOn: '2026-11-20' };
+    expect(milestonesFallingDue([after], invoiced, NO_LOAN, '2026-11-29')).toEqual([]);
+    expect(milestonesFallingDue([after], invoiced, NO_LOAN, '2026-12-05')).toEqual([
+      { milestoneId: 'm2', dueOn: '2026-12-05' },
+    ]);
+  });
+
+  it('leaves alone what is not waiting, what waits on an installation, and what a loan holds', () => {
+    const dispatched = { ...confirmed, state: 'dispatched' as const };
+    expect(
+      milestonesFallingDue(
+        [
+          ruled({ state: 'paid' }),
+          ruled({ id: 'm3', dueRule: 'on_installation' }),
+          ruled({ id: 'm4', loanGate: 'disbursed' }),
+        ],
+        dispatched,
+        { loanState: 'sanctioned', waived: false },
+        '2026-11-29',
+      ),
+    ).toEqual([]);
   });
 });

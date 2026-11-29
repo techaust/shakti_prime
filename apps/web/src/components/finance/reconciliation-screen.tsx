@@ -29,7 +29,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import {
-  findReconTargets,
+  searchReconTargets,
   linkVoucher,
   listLinkedVouchers,
   listReconQueue,
@@ -351,7 +351,7 @@ function FindOrderDialog({
     e.preventDefault();
     const number = formText(new FormData(e.currentTarget), 'number').trim();
     if (number === '') return;
-    search.load(() => findReconTargets({ entityId, number }), setFound);
+    search.load(() => searchReconTargets({ entityId, number }), setFound);
   }
 
   return (

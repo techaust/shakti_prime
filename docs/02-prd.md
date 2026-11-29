@@ -397,7 +397,7 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | WA-02 | 4 | — | Masking: `apps/web/src/workers/ocr/plan-masks.test.ts`, `apps/web/src/workers/ocr/qr-cover.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts` |
 | FLD-01 to FLD-03 | 4 | — | Contracts: `packages/contracts/src/api/sync.test.ts`, `packages/contracts/src/api/field.test.ts`, `packages/contracts/src/api/mobile-auth.test.ts` |
 | FIN-01 | 5 | — | Numbering: `packages/domain/tests/numbering/next-document-no.test.ts` |
-| FIN-02, FIN-03 | 5 | — | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts` |
+| FIN-02, FIN-03 | 5 | TC3 | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts`; reconciliation (TC3): the matching rules, the spread of a receipt or credit note and the payments brought due `packages/domain/src/finance/reconcile.test.ts`, every match path, the queue, a voucher applied once, a tombstone and an alteration undone and dealer outstanding from Tally `packages/domain/tests/commands/reconciliation.test.ts`, row security and the definers `packages/db/tests/security/reconciliation.test.ts`; journeys: `apps/web/e2e/reconciliation.spec.ts` |
 | FIN-04 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
 | FIN-07 | 5 | — | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
 | HR-01 to HR-04 | 5 | — | — |

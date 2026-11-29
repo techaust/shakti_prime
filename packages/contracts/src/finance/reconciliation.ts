@@ -184,7 +184,7 @@ export const LinkedVoucherPageDto = z
 export type LinkedVoucherPageDto = z.infer<typeof LinkedVoucherPageDto>;
 
 /** The orders and proformas of a company with this number, to link a voucher by hand. */
-export const FindReconTargetsInput = z
+export const SearchReconTargetsInput = z
   .object({ entityId: EntityIdSchema, number: z.string().trim().min(1).max(60) })
   .strict();
-export type FindReconTargetsInput = z.input<typeof FindReconTargetsInput>;
+export type SearchReconTargetsInput = z.input<typeof SearchReconTargetsInput>;

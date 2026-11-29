@@ -4,7 +4,7 @@
 // wrappers (docs/06-api.md §4): parse → request context → command or query → DTO.
 
 import {
-  FindReconTargetsInput,
+  SearchReconTargetsInput,
   LinkVoucherInput,
   ReconQueueInput,
   UnlinkVoucherInput,
@@ -16,7 +16,7 @@ import {
 import {
   executeCommand,
   executeQuery,
-  findReconTargets as findReconTargetsQuery,
+  searchReconTargets as searchReconTargetsQuery,
   linkVoucher as linkVoucherCommand,
   listLinkedVouchers as listLinkedVouchersQuery,
   listReconQueue as listReconQueueQuery,
@@ -58,18 +58,18 @@ export async function listLinkedVouchers(
 }
 
 /** The orders and proformas of one company with the number typed. */
-export async function findReconTargets(
+export async function searchReconTargets(
   rawInput: unknown,
 ): Promise<ActionResult<ReconCandidateDto[]>> {
-  return toResult('findReconTargets', async () => {
+  return toResult('searchReconTargets', async () => {
     const principal = await signedIn();
-    const input = parseInput(FindReconTargetsInput, rawInput);
+    const input = parseInput(SearchReconTargetsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (ctx) => findReconTargetsQuery(ctx, input),
-      { name: 'findReconTargets' },
+      (ctx) => searchReconTargetsQuery(ctx, input),
+      { name: 'searchReconTargets' },
     );
   });
 }

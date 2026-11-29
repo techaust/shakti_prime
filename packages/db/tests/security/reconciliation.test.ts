@@ -62,6 +62,18 @@ async function failure(promise: Promise<unknown>): Promise<string | undefined> {
   throw new Error('expected the statement to fail');
 }
 
+/** The constraint a refused statement names, whether thrown bare or wrapped by Drizzle. */
+async function refusedBy(promise: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await promise;
+  } catch (e) {
+    const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
+    const name = (cause as { constraint_name?: unknown }).constraint_name;
+    return typeof name === 'string' ? name : undefined;
+  }
+  throw new Error('expected the statement to fail');
+}
+
 function run<T = Record<string, unknown>>(
   principal: Principal,
   entityIds: number[],
@@ -215,6 +227,58 @@ describe('links and payments: written only by the definers, never changed', () =
         run(accounts2, [2], sql`select app.recon_candidates(${E}::smallint, 'TC3', null)`),
       ),
     ).toBe('42501');
+  });
+
+  it.each([
+    'app.recon_caller(smallint)',
+    'app.recon_live_link(uuid)',
+    'app.recon_voucher_facts(uuid)',
+    'app.recon_order_balance(uuid)',
+    'app.dealer_tally_ledger(smallint,uuid)',
+  ])('%s is executable by no request role, only by the definers that call it', async (fn) => {
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      select has_function_privilege('app_user', ${fn}, 'execute') as u,
+             has_function_privilege('app_reader', ${fn}, 'execute') as r,
+             has_function_privilege('readonly_reporter', ${fn}, 'execute') as rep`);
+    expect(row).toEqual({ u: false, r: false, rep: false });
+  });
+
+  it('a helper refuses the request role even with a voucher of another company named', async () => {
+    expect(
+      await failure(run(accounts2, [2], sql`select app.recon_voucher_facts(${receipt}::uuid)`)),
+    ).toBe('42501');
+    expect(
+      await failure(run(accounts2, [2], sql`select app.recon_order_balance(${order1}::uuid)`)),
+    ).toBe('42501');
+  });
+
+  it('names what refused a payment past a milestone or other than the voucher', async () => {
+    expect(
+      await refusedBy(
+        run(
+          workers(),
+          [E],
+          link({
+            applied: '700.00',
+            payments: [{ id: newId(), milestoneId: milestoneA, amount: '700.00' }],
+            milestones: [{ id: milestoneA, state: 'paid' }],
+          }),
+        ),
+      ),
+    ).toMatch(/^payment_milestones_(amounts|paid)_check$/);
+    expect(
+      await refusedBy(
+        run(
+          workers(),
+          [E],
+          link({
+            applied: '600.00',
+            payments: [{ id: newId(), milestoneId: milestoneA, amount: '600.00' }],
+            milestones: [{ id: milestoneA, state: 'paid' }],
+          }),
+        ),
+      ),
+    ).toBe('reconciliation_amount_mismatch');
   });
 
   it('the platform never pays a milestone past what it owes, nor a voucher other than its amount', async () => {

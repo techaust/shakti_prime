@@ -549,7 +549,8 @@ async function queue(
     aggregateId: voucher.id,
     entityId: voucher.entityId,
     before: { state: 'received' },
-    after: refused === undefined ? { state: 'unlinked' } : { state: 'unlinked', matchRefused: refused },
+    after:
+      refused === undefined ? { state: 'unlinked' } : { state: 'unlinked', matchRefused: refused },
   });
   return { linked: false, undone, paid: null };
 }
