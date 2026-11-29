@@ -1861,6 +1861,22 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  visit_offers {
+    uuid id PK
+    smallint entity_id FK
+    uuid thread_id FK
+    uuid project_id FK
+    uuid milestone_id FK
+    uuid batch_id
+    smallint position
+    uuid engineer_id FK
+    timestamptz starts_at
+    timestamptz ends_at
+    timestamptz expires_at
+    timestamptz chosen_at "null"
+    uuid slot_id FK "null"
+    timestamptz created_at
+  }
   crew_members }o--|| crews : "crew_id, entity_id"
   crew_members }o--|| entities : "entity_id"
   crew_members }o--|| principals : "person_id"
@@ -1890,6 +1906,12 @@ erDiagram
   schedule_slots }o--|| principals : "proposed_by"
   unavailability }o--|| entities : "entity_id"
   unavailability }o--|| principals : "person_id"
+  visit_offers }o--|| principals : "engineer_id"
+  visit_offers }o--|| entities : "entity_id"
+  visit_offers }o--|| project_milestones : "milestone_id"
+  visit_offers }o--|| projects : "project_id, entity_id"
+  visit_offers }o--o| schedule_slots : "slot_id"
+  visit_offers }o--|| whatsapp_threads : "thread_id, entity_id"
 ```
 
 ## Finance and costing
@@ -2473,34 +2495,6 @@ erDiagram
   leave_requests }o--|| principals : "requested_by"
   leave_types }o--o| entities : "entity_id"
   shifts }o--o| entities : "entity_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  visit_offers {
-    uuid id PK
-    smallint entity_id FK
-    uuid thread_id FK
-    uuid project_id FK
-    uuid milestone_id FK
-    uuid batch_id
-    smallint position
-    uuid engineer_id FK
-    timestamptz starts_at
-    timestamptz ends_at
-    timestamptz expires_at
-    timestamptz chosen_at "null"
-    uuid slot_id FK "null"
-    timestamptz created_at
-  }
-  visit_offers }o--|| principals : "engineer_id"
-  visit_offers }o--|| entities : "entity_id"
-  visit_offers }o--|| project_milestones : "milestone_id"
-  visit_offers }o--|| projects : "project_id, entity_id"
-  visit_offers }o--o| schedule_slots : "slot_id"
-  visit_offers }o--|| whatsapp_threads : "thread_id, entity_id"
 ```
 
 ## Planned tables

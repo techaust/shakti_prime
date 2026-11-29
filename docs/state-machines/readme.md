@@ -76,6 +76,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `projects.schedule.bufferMin` | 15 |
 | `projects.schedule.workingDay.startMin` | 570 |
 | `projects.schedule.workingDay.endMin` | 1080 |
+| `projects.visitMinutes` | 120 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |

@@ -11,11 +11,10 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Platform:** [`audit_logs`](#audit_logs), [`feature_flags`](#feature_flags), [`files`](#files), [`idempotency_keys`](#idempotency_keys), [`import_jobs`](#import_jobs), [`import_mapping_templates`](#import_mapping_templates), [`import_rows`](#import_rows), [`notification_preferences`](#notification_preferences), [`notifications`](#notifications), [`outbox_events`](#outbox_events), [`push_subscriptions`](#push_subscriptions), [`retention_runs`](#retention_runs), [`saved_views`](#saved_views), [`webhook_inbox`](#webhook_inbox)
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
 - **Inventory and logistics:** [`bins`](#bins), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses)
-- **Projects and field:** [`crew_members`](#crew_members), [`crews`](#crews), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability)
+- **Projects and field:** [`crew_members`](#crew_members), [`crews`](#crews), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability), [`visit_offers`](#visit_offers)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
 - **HR:** [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
-- **Other:** [`visit_offers`](#visit_offers)
 - [Planned tables](#planned-tables)
 
 ## Org
@@ -2541,7 +2540,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_milestone_sends
 
-**Catalogue entry** (05-database.md §6.2; created in 0200, 0201, 0226, 0227): `entity_id`, `milestone`, `subject_kind` (`quote`, `sales_order`), `subject_id`, `thread_id` (composite key to the chat's `(id, entity_id)`), `message_id` (the queued message, partitioned so no key points at it), `outcome` (`queued` with its chat and message, or `held` while the template is not approved), `requested_by` (the person whose action brought it, a quote's sender, told when the messaging worker refuses its message; null when no person asked); unique `(milestone, subject_kind, subject_id)`: each milestone once per subject; written and read only by `app.whatsapp_queue_milestone()`, `app.whatsapp_milestone_subject()` and `app.whatsapp_send_extras()` (`messaging.process`); no request role holds a privilege on it and it has no policy
+**Catalogue entry** (05-database.md §6.2; created in 0200, 0201, 0226, 0227, J9): `entity_id`, `milestone`, `subject_kind` (`quote`, `sales_order`, `project`), `subject_id`, `occasion` (J9: a project's visit and its confirmed start for `visit_booked`, the visit and its day in India for `visit_reminder`; empty for every other milestone), `thread_id` (composite key to the chat's `(id, entity_id)`), `message_id` (the queued message, partitioned so no key points at it), `outcome` (`queued` with its chat and message, or `held` while the template is not approved), `requested_by` (the person whose action brought it, a quote's sender, told when the messaging worker refuses its message; null when no person asked); unique `(milestone, subject_kind, subject_id, occasion)`: each milestone once per subject, a visit's once per visit and time; written and read only by `app.whatsapp_queue_milestone()`, `app.whatsapp_milestone_subject()` and `app.whatsapp_send_extras()` (`messaging.process`); no request role holds a privilege on it and it has no policy
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6276,6 +6275,70 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `unavailability_insert` (insert, to app_user): with check `(select app.has_perm('projects.schedule.write:entity')) and (select app.request_is_person()) and entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id())`
 - `unavailability_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.schedule.write:entity')) or person_id = (select app.user_id()))`
 
+### visit_offers
+
+**Catalogue entry** (05-database.md §6.6; created in J9): `entity_id`, `thread_id` (the chat, composite foreign key), `project_id` (composite foreign key), `milestone_id` (the step waiting for the visit), `batch_id` (the times of one answer), `position` (1 to 3, unique in its batch), `engineer_id` (a person of the company), `starts_at`, `ends_at`, `expires_at`, `chosen_at`/`slot_id` (together: the proposed visit the customer's pick made); made only by the WhatsApp Concierge's tool for the chat its run is bound to, about its customer's project waiting for a visit (`app.visit_project_open()`), picked only through `app.visit_offer_choose()`, never updated otherwise or deleted; read by whoever reads the chat and by the company's schedulers and project readers; `(thread_id, created_at)` for the run's open offer
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `thread_id` | uuid | no |  |  |
+| `project_id` | uuid | no |  |  |
+| `milestone_id` | uuid | no |  | → `project_milestones.id` |
+| `batch_id` | uuid | no |  |  |
+| `position` | smallint | no |  |  |
+| `engineer_id` | uuid | no |  | → `principals.id` |
+| `starts_at` | timestamp with time zone | no |  |  |
+| `ends_at` | timestamp with time zone | no |  |  |
+| `expires_at` | timestamp with time zone | no |  |  |
+| `chosen_at` | timestamp with time zone | yes |  |  |
+| `slot_id` | uuid | yes |  | → `schedule_slots.id` |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `visit_offers_batch_position_unique`: (`batch_id`, `position`)
+
+**Foreign keys**
+
+- `visit_offers_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `visit_offers_engineer_id_principals_id_fk`: (`engineer_id`) → `principals` (`id`)
+- `visit_offers_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `visit_offers_milestone_id_project_milestones_id_fk`: (`milestone_id`) → `project_milestones` (`id`)
+- `visit_offers_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
+- `visit_offers_slot_id_schedule_slots_id_fk`: (`slot_id`) → `schedule_slots` (`id`)
+- `visit_offers_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
+
+**Check constraints**
+
+- `visit_offers_chosen_check`: `("visit_offers"."chosen_at" is null) = ("visit_offers"."slot_id" is null)`
+- `visit_offers_expiry_check`: `"visit_offers"."expires_at" > "visit_offers"."created_at"`
+- `visit_offers_position_check`: `"visit_offers"."position" between 1 and 3`
+- `visit_offers_time_check`: `"visit_offers"."ends_at" > "visit_offers"."starts_at"`
+
+**Indexes**
+
+- `visit_offers_engineer_idx` (btree): `engineer_id`
+- `visit_offers_milestone_idx` (btree): `milestone_id`
+- `visit_offers_project_idx` (btree): `project_id`
+- `visit_offers_slot_idx` (btree): `slot_id`
+- `visit_offers_thread_created_idx` (btree): `thread_id, created_at`
+
+**Triggers**
+
+- `visit_offers_guard`: before insert, runs `app.visit_offers_guard()`
+
+**Row-level security:** enabled and forced; 2 policies.
+
+- `visit_offers_insert` (insert, to app_user): with check `(select app.has_perm('projects.visit.propose:own')) and entity_id = any ((select app.entity_ids())::int[]) and thread_id = (select app.agent_thread_id()) and created_by = (select app.user_id()) and chosen_at is null and slot_id is null and app.visit_project_open(project_id, milestone_id)`
+- `visit_offers_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.schedule.write:entity')) or (select app.has_perm('projects.read:entity')) or exists (select 1 from whatsapp_threads t where t.id = visit_offers.thread_id and t.entity_id = visit_offers.entity_id))`
+
 ## Finance and costing
 
 ### dealer_outstanding
@@ -7856,72 +7919,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `shifts_insert` (insert, to app_user): with check `(select app.has_perm('hr.employee.write:all')) and created_by = (select app.user_id()) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`
 - `shifts_read` (select, to app_user, app_reader): using `cardinality((select app.entity_ids())) > 0 and (entity_id is null or entity_id = any ((select app.entity_ids())::int[]))`
 - `shifts_update` (update, to app_user): using `(select app.has_perm('hr.employee.write:all')) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`; with check `(select app.has_perm('hr.employee.write:all')) and updated_by = (select app.user_id()) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`
-
-## Other
-
-### visit_offers
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `thread_id` | uuid | no |  |  |
-| `project_id` | uuid | no |  |  |
-| `milestone_id` | uuid | no |  | → `project_milestones.id` |
-| `batch_id` | uuid | no |  |  |
-| `position` | smallint | no |  |  |
-| `engineer_id` | uuid | no |  | → `principals.id` |
-| `starts_at` | timestamp with time zone | no |  |  |
-| `ends_at` | timestamp with time zone | no |  |  |
-| `expires_at` | timestamp with time zone | no |  |  |
-| `chosen_at` | timestamp with time zone | yes |  |  |
-| `slot_id` | uuid | yes |  | → `schedule_slots.id` |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `visit_offers_batch_position_unique`: (`batch_id`, `position`)
-
-**Foreign keys**
-
-- `visit_offers_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `visit_offers_engineer_id_principals_id_fk`: (`engineer_id`) → `principals` (`id`)
-- `visit_offers_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `visit_offers_milestone_id_project_milestones_id_fk`: (`milestone_id`) → `project_milestones` (`id`)
-- `visit_offers_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
-- `visit_offers_slot_id_schedule_slots_id_fk`: (`slot_id`) → `schedule_slots` (`id`)
-- `visit_offers_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
-
-**Check constraints**
-
-- `visit_offers_chosen_check`: `("visit_offers"."chosen_at" is null) = ("visit_offers"."slot_id" is null)`
-- `visit_offers_expiry_check`: `"visit_offers"."expires_at" > "visit_offers"."created_at"`
-- `visit_offers_position_check`: `"visit_offers"."position" between 1 and 3`
-- `visit_offers_time_check`: `"visit_offers"."ends_at" > "visit_offers"."starts_at"`
-
-**Indexes**
-
-- `visit_offers_engineer_idx` (btree): `engineer_id`
-- `visit_offers_milestone_idx` (btree): `milestone_id`
-- `visit_offers_project_idx` (btree): `project_id`
-- `visit_offers_slot_idx` (btree): `slot_id`
-- `visit_offers_thread_created_idx` (btree): `thread_id, created_at`
-
-**Triggers**
-
-- `visit_offers_guard`: before insert, runs `app.visit_offers_guard()`
-
-**Row-level security:** enabled and forced; 2 policies.
-
-- `visit_offers_insert` (insert, to app_user): with check `(select app.has_perm('projects.visit.propose:own')) and entity_id = any ((select app.entity_ids())::int[]) and thread_id = (select app.agent_thread_id()) and created_by = (select app.user_id()) and chosen_at is null and slot_id is null and app.visit_project_open(project_id, milestone_id)`
-- `visit_offers_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.schedule.write:entity')) or (select app.has_perm('projects.read:entity')) or exists (select 1 from whatsapp_threads t where t.id = visit_offers.thread_id and t.entity_id = visit_offers.entity_id))`
 
 ## Planned tables
 
