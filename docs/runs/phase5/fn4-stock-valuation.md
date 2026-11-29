@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost figures behind finance.cost.read |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder on Opus 5.5 at high effort |
-| State | done |
-| Next step | the review, then the lead's integration and the Linux baselines |
+| State | fixes |
+| Next step | the lead's integration and the Linux baselines |
 
 ## Brief
 Build [phase5 §7.3](../../03-roadmap-appendix/phase5.md#73-fn4-stock-valuation-reconciliation) as written. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -132,6 +132,23 @@ After the lead's read of the early check (the eight assumptions stand), the scre
 4. The journey picks January, February and March 2026 for the three projects, and on a database where the month is already recorded it opens it instead of recording (the record path runs on a fresh database).
 5. No skill named by the brief beyond the two recipes; I did not load the React or design-guideline skills for the screen.
 
+### 29-11-2026, cloud worktree, slot 1 (fixes)
+The review found no critical, high or medium finding; I fixed all four lows. The slot database (54331) was a new container: migrated and seeded first.
+
+| # | Fix | Test |
+|---|---|---|
+| L1 | `stock_valuation_checks` added to DATABASE §5 (the append-only list, marked as refusing `TRUNCATE` too) and to SECURITY §4's cost side tables | documents only |
+| L2 | The owner's update and delete now expect the trigger's own message, `/stock_valuation_checks is append-only/` | `stock-valuation-checks.test.ts` |
+| L3 | A picture of the Record a month form, `stock-valuation-record`, taken before the record on a fresh database, with the month and year masked (they start at last month). The grid is left out because the other projects record their months beside it, so a page-level picture would differ from run to run | `stock-valuation.spec.ts` |
+| L4 | A `before truncate … for each statement` trigger (`stock_valuation_checks_no_truncate`, `app.raise_append_only()`) in the slice's own RLS migration, not yet on `main`, so even the owner cannot empty the table. The same follow-up for every other append-only table stays the lead's, as the review says | new case "is never emptied, even by the owner": the truncate runs in a transaction that is rolled back whatever happens, and expects the trigger's message |
+
+**Checks run (through the lock)**
+- `pnpm test:security`: db 74 files, 2300 passed; domain 125 files, 1766 passed; web 47 files, 550 passed; 4 of 4 tasks.
+- `pnpm --filter @shakti/db typecheck`, `pnpm --filter web typecheck`, `pnpm exec eslint --max-warnings 0 packages/db apps/web/e2e`: clean. `pnpm db:docs` regenerated (the data dictionary). `pnpm format:check`: all files use Prettier code style.
+- `pnpm build`, then `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test stock-valuation.spec.ts --ignore-snapshots`: 28 passed, none flaky, on the fresh database, so the record path ran. No picture committed.
+- Not re-run: `copy-lint` and `js-budget` (no copy or page code changed in this round).
+
+**For the lead:** the RLS migration changed (one trigger more), so it moves with the other at integration as before.
 
 ## Review
 
