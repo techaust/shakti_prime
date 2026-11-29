@@ -136,7 +136,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
 
     // The supplier's credit closes it; the Inventory Manager never sees a cost.
     await (await hydrated(page.getByRole('button', { name: 'Record the credit' }))).click();
-    const settle = page.getByRole('dialog', { name: 'Record the supplier’s credit' });
+    const settle = page.getByRole('dialog', { name: "Record the supplier's credit" });
     await snap(page, 'warranty-settle-dialog', { element: settle });
     await settle.getByLabel('Credit amount in rupees').fill('12,400.00');
     await expectNoAxeViolations(page);
