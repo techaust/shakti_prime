@@ -34,7 +34,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **22:40:** seat 4 restarted by the owner (R3's lane 139 should start); seat 1 was idle: J6's prep moved there (lane 144, replacing seat 3's 141).
 - **00:10:** seat 4 never started R3's lane 139 after its restart: R3 moves to the lead VM after U2; seat 4 gets H3's light re-take after HR1 (lane 145). H3 prepped after H2 at 23:44 on FN1's main (0269 to 0271, C1 in).
 - **00:50:** J5 prepped after fixes 2 (00:23) and J6 prepped (00:21), both on HR1's main (migrations from 0272, like U2 and TC2); F2 prepped on FN1's main. Each needs a light re-take as the queue merges. Seat 4 works again (H3's re-take, lane 145). R3's prep runs in the lead VM.
-- The next lane id is **146**.
+- **02:15:** H3's re-take after HR1 (lane 145, seat 4) blocked on its review order; lane 145 taken off; fix round 146 and prep 147 on seat 2. R3's journeys running in the lead VM. #311 green, waiting for `checks-ok`.
+- The next lane id is **148**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)

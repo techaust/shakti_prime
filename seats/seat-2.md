@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 5
-updated: 28-11-2026 21:56 UTC
+updated: 29-11-2026 02:11 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -290,3 +290,20 @@ run_file: docs/runs/phase4/j5-scheduling.md
 wait_for: report: j5-scheduling fixes 2
 done_when: report: j5-scheduling prepped after fixes 2
 note: the prep again after the second fix round. Take main in again if it moved (HR1 #310 may have merged: migrations after its 0271, the catalogue pictures from main), renumber, rerun every integrate.sh part, then the journeys on all three projects. Commit with the subject "report: j5-scheduling prepped after fixes 2".
+
+lane: 146
+role: fix
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: docs(runs): h3-stock-counts, the lead's triage of the blocked prep
+done_when: report: h3-stock-counts fixes 3
+note: a fix round: items 1 to 6 of the lead's triage of the blocked prep at the end of the run file. The branch already has main (HR1) merged and the migrations at 0272 to 0274: keep them; do not take main in again. pnpm format:check before the report. Commit the report with the subject "report: h3-stock-counts fixes 3".
+
+lane: 147
+role: prep
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: report: h3-stock-counts fixes 3
+done_when: report: h3-stock-counts prepped after fixes 3
+note: the prep again after the fix round. Take main in again if it moved (U2 #311 may have merged: migrations after its 0280), renumber, rerun every integrate.sh part, then the journeys on all three projects (the catalogue pictures from main, then remade with H3's count items). Commit with the subject "report: h3-stock-counts prepped after fixes 3".
+

@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 29-11-2026 00:06 UTC
+updated: 29-11-2026 02:11 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -178,11 +178,3 @@ run_file: docs/runs/phase4/f2-sync.md
 wait_for: review: f2-sync fixes checked
 done_when: report: f2-sync prepped
 note: a full prep: take main in as the prep prompt says (main has H2 #308, 0260 to 0262, and FN1 #309, 0263 to 0268; HR1 may merge next, in which case take it too), F2's migrations after main's last. Besides the prep prompt, the re-check's finding 9 is allowed (the lead, 17:50): refuse a pushed change to an existing site (siteId set) that names no field with validation_failed and a new reason (its sentence in apps/field/messages/en.json, and its catalogue line if the web shows it), and make edited required for a merge command in NewCommand; one web-suite test and one jest test. H2's reservation_stock_short is now on main: STOCK_SHORT_REASONS should read it from main's name if one is exported. The slice has no web screen, so the journeys are the whole set run for the shared pictures (check none changed, or say why); CI's android job builds the app. Commit with the subject "report: f2-sync prepped".
-
-lane: 145
-role: prep
-branch: feat/h3-stock-counts
-run_file: docs/runs/phase3/h3-stock-counts.md
-wait_for: report: h3-stock-counts prepped after h2
-done_when: report: h3-stock-counts prepped after hr1
-note: a light re-take: the branch was prepped on main up to FN1 (migrations 0269 to 0271, C1 in). HR1 (#310, 0269 to 0271) has since merged at 680b67c1. Take main in (a merge commit), H3's migrations after 0271 (0272 to 0274), the catalogue pictures and js-budget from main (re-raise a page only if it still fails, by 1 kB per share), check the redefinitions again against main's latest (HR1 redefines no shared function), typecheck, then every integrate.sh part and the journeys on all three projects. Commit with the subject "report: h3-stock-counts prepped after hr1".
