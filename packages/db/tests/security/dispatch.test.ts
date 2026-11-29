@@ -76,10 +76,14 @@ beforeAll(async () => {
         values (${ids.dispatchBin}, ${ids.hub}, 'DISPATCH', 'dispatch', ${exec.id})`;
       await tx`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
         values (${ids.item}, ${`DS-${tag}`}, ${`Dispatch item ${tag}`}, 'pump', '8413', 'nos', false, true)`;
-      // A transfer of each company, drafted, with a line and an e-way bill.
+      // A transfer of each company, drafted, with a line and an e-way bill; each the next number of
+      // its company, since the suites never clean the table.
       await tx`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id, to_warehouse_id, state, created_by)
-        values (${ids.transfer}, ${E}, 9101, 'transfer', ${ids.hub}, ${ids.otherHub}, 'draft', ${exec.id}),
-               (${ids.transferOther}, 2, 9101, 'transfer', ${ids.hub}, ${ids.otherHub}, 'draft', ${exec.id})`;
+        select x.id, x.entity_id,
+               (select coalesce(max(d.dispatch_no), 0) + 1 from dispatches d where d.entity_id = x.entity_id),
+               'transfer', ${ids.hub}, ${ids.otherHub}, 'draft', ${exec.id}
+          from (values (${ids.transfer}::uuid, ${E}::smallint), (${ids.transferOther}::uuid, 2::smallint))
+               as x(id, entity_id)`;
       await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, created_by)
         values (${ids.line}, ${E}, ${ids.transfer}, 1, ${ids.item}, 1, ${exec.id})`;
       await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
@@ -115,7 +119,7 @@ describe('writing a dispatch', () => {
             as(
               who,
               sql`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id, to_warehouse_id, state, created_by)
-                  values (${newId()}, ${E}, 9102, 'transfer', ${ids.hub}, ${ids.otherHub}, 'draft', ${who.id})`,
+                  values (${newId()}, ${E}, 999999, 'transfer', ${ids.hub}, ${ids.otherHub}, 'draft', ${who.id})`,
             ),
           )
         ).code,
