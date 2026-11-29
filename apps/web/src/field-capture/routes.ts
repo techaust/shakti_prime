@@ -4,6 +4,7 @@ import {
   CheckInResponse,
   CreateExpenseRequest,
   CreateExpenseResponse,
+  DomainError,
   IdempotencyKeySchema,
   isDomainError,
   type ErrorCode,
@@ -137,6 +138,27 @@ export function checkInRoute(request: Request, deps: CaptureRouteDeps): Promise<
   );
 }
 
+/**
+ * The claim the call names, as stored, has exactly the call's lines: an id already used for a
+ * draft with other lines (one the phone pushed, or one made on the web) is refused, never filed
+ * with the call's lines silently dropped.
+ */
+function sameLines(stored: ExpenseClaimDto, input: CreateExpenseRequest): boolean {
+  if (stored.lines.length !== input.lines.length) return false;
+  const byId = new Map(stored.lines.map((line) => [line.id, line]));
+  return input.lines.every((line) => {
+    const kept = byId.get(line.id);
+    return (
+      kept?.category === line.category &&
+      kept.spentOn === line.spentOn &&
+      Number(kept.amount) === Number(line.amount) &&
+      kept.description === line.description &&
+      kept.receiptFileId === line.receiptFileId &&
+      kept.projectId === input.projectId
+    );
+  });
+}
+
 /** Makes the claim a draft with its lines, then submits it, each step once by the call's key. */
 async function fileClaim(
   principal: Principal,
@@ -166,6 +188,11 @@ async function fileClaim(
     },
     deps.options({ client }, key === undefined ? undefined : stepKey(key, 'create')),
   );
+  if (!sameLines(draft, input)) {
+    throw new DomainError('conflict', `claim ${draft.id} is stored with other lines`, {
+      reason: 'expense_claim_lines_differ',
+    });
+  }
   // The same claim sent again after its answer was lost: already submitted, nothing more to do.
   if (draft.state !== 'draft') return draft;
   return executeCommand(

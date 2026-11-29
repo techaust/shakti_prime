@@ -11,7 +11,7 @@ import type { CommandContext } from '../command/context';
 export async function ownEmployee(
   ctx: Pick<CommandContext, 'tx' | 'principal' | 'entityIds'>,
   entityId: number,
-): Promise<{ id: string; entityId: number }> {
+): Promise<{ id: string; entityId: number; userId: string }> {
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'company outside the request scope', {
       reason: 'config_company_scope',
@@ -28,5 +28,6 @@ export async function ownEmployee(
       reason: 'own_employee_missing',
     });
   }
-  return row;
+  // The row's `user_id`, which the lookup matched: the person the record is.
+  return { ...row, userId: ctx.principal.id };
 }

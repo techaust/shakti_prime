@@ -209,6 +209,13 @@ async function visitPlace(
       ];
 }
 
+/**
+ * How far a check-in's time may run ahead of the office's clock before it is marked for review: a
+ * phone's clock a little fast is no matter, one set hours ahead is. An earlier time stays as it is,
+ * since a check-in made offline arrives late.
+ */
+export const CHECK_IN_CLOCK_AHEAD_MS = 5 * 60 * 1000;
+
 const CHECK_IN_AUDIT_FIELDS = [
   'attendanceType',
   'withinGeofence',
@@ -229,8 +236,12 @@ export const checkIn = defineCommand({
   input: CheckInInput,
   output: AttendanceEventDto,
   auditFields: CHECK_IN_AUDIT_FIELDS,
-  // A selfie is one check-in's: sent again under a new id, the push is refused, never doubled.
-  constraintReasons: { attendance_events_selfie_unique: 'attendance_selfie_used' },
+  // A selfie is one check-in's: sent again under a new id, the push is refused, never doubled. An
+  // id already used by a check-in the caller cannot read (someone else's) is taken.
+  constraintReasons: {
+    attendance_events_selfie_unique: 'attendance_selfie_used',
+    attendance_events_pkey: 'record_id_taken',
+  },
   auditInput: (input) => ({
     id: input.id,
     entityId: input.entityId,
@@ -269,6 +280,8 @@ export const checkIn = defineCommand({
         ? await officePlaces(ctx, input.entityId)
         : await visitPlace(ctx, input.entityId, visit.projectId, visit.siteId);
     const outcome = measureCheckIn({ ...input.geo }, places);
+    // A time later than the office's own clock allows (a phone's clock set wrong) is for review.
+    const ahead = new Date(input.at).getTime() > ctx.now.getTime() + CHECK_IN_CLOCK_AHEAD_MS;
     const [row] = await ctx.tx
       .insert(ev)
       .values({
@@ -285,7 +298,7 @@ export const checkIn = defineCommand({
         customerSiteId: visit?.siteId ?? null,
         distanceM: outcome.distanceM,
         withinGeofence: outcome.withinGeofence,
-        needsReview: outcome.needsReview,
+        needsReview: outcome.needsReview || ahead,
         selfieFileId: input.selfieFileId,
         createdBy: ctx.principal.id,
       })

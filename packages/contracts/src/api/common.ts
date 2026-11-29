@@ -54,6 +54,7 @@ export const API_ERROR_REASONS = [
   'expense_receipt_missing',
   'expense_receipt_used',
   'expense_project_missing',
+  'expense_claim_lines_differ',
   // The Tally connector's routes (docs/06-api.md §3.5, TC2).
   'tally_connector_refused',
   'tally_body_too_large',

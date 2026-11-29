@@ -88,7 +88,7 @@ async function ownClaim(
   id: string,
   entityId: number,
   lock: boolean,
-): Promise<{ claim: ClaimRow | undefined; employeeId: string }> {
+): Promise<{ claim: ClaimRow | undefined; employeeId: string; claimantId: string }> {
   const employee = await ownEmployee(ctx, entityId);
   const c = schema.expenseClaims;
   let [claim] = await ctx.tx.select().from(c).where(eq(c.id, id)).limit(1);
@@ -105,7 +105,8 @@ async function ownClaim(
       });
     }
   }
-  return { claim, employeeId: employee.id };
+  // The claim is the caller's own staff record's, so its person is that record's user.
+  return { claim, employeeId: employee.id, claimantId: employee.userId };
 }
 
 /** Every receipt the caller uploaded for a claim, and every project one they read. */
@@ -157,11 +158,15 @@ function totalOf(lines: readonly { amount: string }[]): string {
   return moneyFromPaise(lines.reduce((sum, l) => sum + toPaise(l.amount), 0n));
 }
 
-/** The machine's record of a claim with its lines as they now stand. */
-function machineRecord(claim: ClaimRow | null, principalId: string, lines: readonly LineRow[]) {
+/**
+ * The machine's record of a claim with its lines as they now stand. `claimantId` is the claim's
+ * person (its `employees.user_id`), never simply the one acting: an approver (FN5) is not the
+ * claimant, and the machine's `notOwnClaim` reads it.
+ */
+function machineRecord(claim: ClaimRow | null, claimantId: string, lines: readonly LineRow[]) {
   return {
     state: (claim?.state ?? null) as ExpenseClaimState | null,
-    claimantId: principalId,
+    claimantId,
     managerApproverId: claim?.managerApprovedBy ?? null,
     lineCount: lines.length,
     receiptsComplete: lines.every((l) => l.receiptFileId !== null),
@@ -171,6 +176,8 @@ function machineRecord(claim: ClaimRow | null, principalId: string, lines: reado
 const CONSTRAINT_REASONS = {
   expense_lines_receipt_unique: 'expense_receipt_used',
   expense_lines_pkey: 'record_id_taken',
+  // A claim id already used by a claim the caller cannot read (someone else's).
+  expense_claims_pkey: 'record_id_taken',
 };
 
 /** `finance.expense.claim.create` (machine `create`): a draft claim with its lines so far. */
@@ -185,11 +192,15 @@ export const createExpenseClaim = defineCommand({
   auditInput: auditedClaimInput,
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
-    const { claim: already, employeeId } = await ownClaim(ctx, input.id, input.entityId, false);
+    const {
+      claim: already,
+      employeeId,
+      claimantId,
+    } = await ownClaim(ctx, input.id, input.entityId, false);
     // The same claim sent again: the one already recorded, as it now stands.
     if (already) return toClaimDto(already, await claimLines(ctx, already));
     const actor = { kind: 'principal' as const, principal: ctx.principal };
-    transition(expenseClaimMachine, machineRecord(null, ctx.principal.id, []), 'create', {
+    transition(expenseClaimMachine, machineRecord(null, claimantId, []), 'create', {
       actor,
       now: ctx.now,
       params: {},
@@ -318,14 +329,14 @@ export const submitExpenseClaim = defineCommand({
   output: ExpenseClaimDto,
   auditFields: CLAIM_AUDIT_FIELDS,
   async handler(ctx, input) {
-    const { claim } = await ownClaim(ctx, input.id, input.entityId, true);
+    const { claim, claimantId } = await ownClaim(ctx, input.id, input.entityId, true);
     if (!claim) {
       throw new DomainError('not_found', `claim ${input.id} is not readable`, {
         reason: 'expense_claim_missing',
       });
     }
     const lines = await claimLines(ctx, claim);
-    transition(expenseClaimMachine, machineRecord(claim, ctx.principal.id, lines), 'submit', {
+    transition(expenseClaimMachine, machineRecord(claim, claimantId, lines), 'submit', {
       actor: { kind: 'principal', principal: ctx.principal },
       now: ctx.now,
       params: {},

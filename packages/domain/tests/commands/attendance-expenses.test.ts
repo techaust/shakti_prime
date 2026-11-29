@@ -27,6 +27,7 @@ import {
   updateExpenseClaim,
 } from '../../src/commands/finance/expenses';
 import {
+  CHECK_IN_CLOCK_AHEAD_MS,
   checkIn,
   expireAttendanceSelfie,
   setAttendanceSite,
@@ -54,6 +55,7 @@ let stranger: Principal;
 let office: Principal;
 let other: Principal;
 let unlisted: Principal;
+let executive: Principal;
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
@@ -155,6 +157,7 @@ beforeAll(async () => {
   office = await person('accounts', 'f4 office');
   other = await person('tele_caller_lc', 'f4 other');
   unlisted = await person('tele_caller_cc', 'f4 unlisted', false);
+  executive = await person('executive', 'f4 executive');
 });
 
 afterAll(closeDb);
@@ -313,6 +316,47 @@ describe('hr.attendance.check_in', () => {
       code: 'conflict',
       reason: 'attendance_selfie_used',
     });
+    // Its id, sent by someone who cannot read the check-in, is taken: the key names the reason.
+    expect(
+      await failure(stranger, checkIn, {
+        ...input,
+        selfieFileId: await upload('attendance_selfie', stranger.id),
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'record_id_taken' });
+  });
+
+  it('marks for review a check-in dated ahead of the office’s clock, and keeps it', async () => {
+    await run(hr, setAttendanceSite, {
+      entityId: E,
+      name: `f4 office ${newId().slice(-6)}`,
+      kind: 'office',
+      ...OFFICE,
+      radiusM: 200,
+    });
+    const at = (aheadMs: number) => new Date(Date.now() + aheadMs).toISOString();
+    const fast = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), { at: at(60 * 1000) }),
+    );
+    expect(fast).toMatchObject({ withinGeofence: true, needsReview: false });
+    const ahead = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), {
+        at: at(CHECK_IN_CLOCK_AHEAD_MS + 60 * 60 * 1000),
+      }),
+    );
+    expect(ahead).toMatchObject({ withinGeofence: true, needsReview: true });
+    // An earlier time is a check-in made offline, sent late: as it is.
+    const late = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), {
+        at: at(-6 * 60 * 60 * 1000),
+      }),
+    );
+    expect(late).toMatchObject({ withinGeofence: true, needsReview: false });
   });
 
   it('checks an engineer in at the site of a visit they are on, and nobody else', async () => {
@@ -486,7 +530,35 @@ describe('finance.expense.claim', () => {
     // Someone else's claim id is not theirs to send again.
     expect(await failure(other, createExpenseClaim, { ...input, lines: [] })).toMatchObject({
       code: 'conflict',
+      reason: 'record_id_taken',
     });
+  });
+
+  it('lets nobody else change or submit a person’s claim, the Executive included', async () => {
+    const draft = await run<ExpenseClaimDto>(office, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [line(await upload('expense_receipt', office.id))],
+    });
+    // Someone who cannot read it finds no claim; the Executive, who reads every claim, finds
+    // someone else's.
+    for (const [who, refused] of [
+      [other, { code: 'not_found', reason: 'expense_claim_missing' }],
+      [executive, { code: 'conflict', reason: 'record_id_taken' }],
+    ] as const) {
+      expect(
+        await failure(who, updateExpenseClaim, { id: draft.id, entityId: E, lines: [] }),
+      ).toMatchObject(refused);
+      expect(await failure(who, submitExpenseClaim, { id: draft.id, entityId: E })).toMatchObject(
+        refused,
+      );
+    }
+    const [row] = await asMigrator(
+      (m) => m<{ state: string; n: number }[]>`
+        select c.state, (select count(*)::int from expense_lines l where l.claim_id = c.id) as n
+          from expense_claims c where c.id = ${draft.id}`,
+    );
+    expect(row).toEqual({ state: 'draft', n: 1 });
   });
 
   it('takes only the person’s own receipts and projects they read', async () => {

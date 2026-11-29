@@ -223,6 +223,7 @@
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
     "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
     "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
+    "expense_claim_lines_differ": "This claim was already saved with other spends. Refresh to see it, or start a new claim.",
     "playbook_conflict_open": "This rule clashes with a rule already approved. Resolve the clash first.",
     "playbook_check_pending": "We are still checking this rule against the approved ones. Try again in a minute.",
     "playbook_directive_missing": "We couldn't find this rule. It may have been removed, or you may not have access to it.",

@@ -11,7 +11,14 @@ import {
 import { closeAuthDb } from '@shakti/db/auth';
 import { loadUserGrants } from '@shakti/db/grants';
 import { asMigrator, closeDb, createTestUser, principalFor } from '@shakti/db/testing';
-import { memoryFileStore, memoryKeyValue, memoryLogger, WORKSHOP_DEFAULTS } from '@shakti/domain';
+import {
+  createExpenseClaim,
+  executeCommand,
+  memoryFileStore,
+  memoryKeyValue,
+  memoryLogger,
+  WORKSHOP_DEFAULTS,
+} from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Auth } from '../src/auth/create-auth';
@@ -357,6 +364,34 @@ describe('POST /api/v1/expenses', () => {
           from expense_claims c join expense_lines l on l.claim_id = c.id where c.id = ${body.id}`,
     );
     expect(row).toEqual({ n: 1, lines: 2 });
+    // The id sent with other lines is refused, never filed with a line dropped.
+    const fewer = await call(
+      expensesRoute,
+      post('/expenses', { bearer: engineer }, { ...body, lines: body.lines.slice(0, 1) }),
+    );
+    expect(fewer.status).toBe(409);
+    expect(reasonOf(fewer.body)).toBe('expense_claim_lines_differ');
+  });
+
+  it('refuses an id already used for a draft with other lines, and leaves the draft', async () => {
+    const body = await expenseBody(engineer.principal.id);
+    const [first] = body.lines;
+    if (first === undefined) throw new Error('no line');
+    await executeCommand(
+      engineer.principal,
+      { entityIds: [E], requestId: newId() },
+      createExpenseClaim,
+      { id: body.id, entityId: E, lines: [{ ...first, projectId: null }] },
+    );
+    const response = await call(expensesRoute, post('/expenses', { bearer: engineer }, body));
+    expect(response.status).toBe(409);
+    expect(reasonOf(response.body)).toBe('expense_claim_lines_differ');
+    const [row] = await asMigrator(
+      (m) => m<{ state: string; lines: number }[]>`
+        select c.state, (select count(*)::int from expense_lines l where l.claim_id = c.id) as lines
+          from expense_claims c where c.id = ${body.id}`,
+    );
+    expect(row).toEqual({ state: 'draft', lines: 1 });
   });
 
   it('takes an office person’s claim from the web session', async () => {
