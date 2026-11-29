@@ -5,9 +5,9 @@
 | Branch | `feat/f4-attendance-expenses` on GitHub, from `main` `898f389c` (F2 #312 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
-| Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check 29-11-2026) |
-| State | early check |
-| Next step | the lead reads the early check's diff, then `continue` for the sync, the screens and the selfie sweep |
+| Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026) |
+| State | done |
+| Next step | the review; then the lead runs the journey and makes its Linux baselines at integration |
 
 ## Brief
 Build [phase4 §8.5](../../03-roadmap-appendix/phase4.md#85-f4-attendance-and-expense-capture) as written, with question 8 (a) (capture in Phase 4 on the tables DATABASE plans; approval, regularisation and the export are Phase 5's HR2, FN5 and HR4). The contracts are [API §3.2](../../06-api.md)'s `POST /attendance/check-in` and `POST /expenses`. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -102,3 +102,44 @@ Skills loaded: `add-table`, `add-command`.
 11. An id someone else already used answers `conflict` (`record_id_taken`).
 
 **Not yet built (after `continue`):** the sync collections (`attendance_sites`, `expense_claims` with lines) and the app's WatermelonDB schema, models, outbox holding a command until its file has an id; the app's Check in and My expenses screens with jest tests and FLD-01's offline run; the web's My expenses with its menu entry, `js-budget.json`, journeys; the selfie's 90 days (the retention list, a platform command and definer, the files sweep, a moved-clock test); `EXPLAIN` evidence; phase4 §8.5's "Built (F4)" note.
+
+### Done, 29-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/f4-attendance-expenses`, Postgres 54331)
+
+Skills loaded: `add-table`, `add-command` (the early check's lane). Main `4a0309a3` (TC2) taken in by a merge commit (slice-integration §5's helpers); this slice's migrations moved to 0285 and 0286 (`pnpm db:generate`: no changes), and 0287 is new. TC2 redefines `app.platform_only_permissions()` only; this slice redefines `app.file_purpose_grant()` and `files_purpose_check` against main's latest (unchanged by TC2) and adds no platform-only grant (the selfies' sweep uses `files.process`).
+
+**Built since the early check:**
+- The lead's point on `bearer-or-session.ts`: the session path keeps the existing session routes' check (`Origin` equal to the BOS's own origin, before the session is read). A new test sends a cross-site call carrying a session cookie (another origin, a look-alike host, `null`) to both routes: 403 each time, the session never read, nothing recorded.
+- Sync (`packages/domain/src/sync/collections.ts`, `@shakti/contracts` `sync-records.ts`): `attendance_sites` (the request's companies' offices, archived ones marked; pushes `hr.attendance.check_in`; rule `state`) and `expense_claims` (the person's own claims with their lines, every draft and the rest made within `syncCursorDays`; pushes the three claim commands; rule `state`, so a change to a submitted claim answers `state_changed` with the claim).
+- The selfie's 90 days: migration 0287 (`app.attendance_selfies_due(bucket, before, limit)` and `app.drop_attendance_selfie(entity, file, before)`, both `files.process`), the worker's command `files.selfie.expire`, the query `dueAttendanceSelfies`, `apps/web/src/workers/files/expire-selfies.ts` run by the hourly files sweep after the calls' upkeep; DATABASE §4.4 and §7, SECURITY §3.3, API §3.6.
+- `apps/field`: the store's version 2 with a schema migration (`attendance_sites`, `expense_claims`, `photos`, and the outbox's `photos` column); `addPhoto()` keeps a photo with its place and time; a command naming a photo's local id waits in the outbox, and every later command of its record waits behind it, until the photo is uploaded in the foreground (`/files/presign`, the bytes, `/complete`, keyed by the photo's local id), then is sent with the office's file id; `src/capture/` (the logic, the device's camera and position behind a `Capture` prop, the screens' reads); the Check in screen (office or one of the person's jobs, the selfie, the distance, and "marked for review" said plainly) and My expenses (claims with their state, a draft's spends with category, day, amount, job or office spending and receipt photo, save or send for approval); the two tabs; the catalogue's words and the copy-lint button keys.
+- The web's My expenses at `/expenses` (menu entry My expenses, `finance.expense.submit` at own scope; its own client scope), with `getMyExpenses` and the three claim actions, a receipt uploaded per spend through the shared uploader, and a browser UUIDv7 (`screens/client-id.ts`) for the client's ids.
+- The journey `apps/web/e2e/expenses.spec.ts` (Accounts starts a claim, is refused sending it without a receipt, adds the receipt and sends it; axe twice; one snapshot with the day masked) and its seed `e2e/setup/expenses.ts` (Accounts on company 1's staff list).
+- `EXPLAIN` spike `packages/domain/tests/spike/attendance-expenses-explain.ts`; phase4 §8.5's Built note.
+
+**Tests added since the early check (23):** web `attendance-expenses.test.ts` +3 (the cross-site cookie call, the selfie removed after 90 days with a moved clock and kept a day before, a check-in and a claim pushed offline once, replayed, a late change a `state_changed` conflict, and the pull of one person's claims only); domain `attendance-expenses.test.ts` +3 (`files.selfie.expire`: denied to people, HR included; wrong company; only a selfie, only past its cut-off); app jest `src/capture/capture.test.ts` 5 (the phone's measure, a draft's checks, FLD-01: a check-in and a claim made offline wait with their photos and reach the office once with a lost answer in between, a command waiting for its photo holds its record) and `src/screens/capture-screens.test.tsx` 5 (Check in: the distance, the selfie, the check-in kept; marked for review and still kept; no position; My expenses: refused without a receipt, then the claim and its photo kept; the list's states and a draft reopened); web unit `client-id.test.ts` 1. Extended: the reader-parity sweep (`getMyExpenses`), F2's `sync.test.ts` (its quiet round now reads the project collections only: the company's offices change under other suites).
+
+**Checks (all through `heavy.sh`):**
+- `pnpm typecheck`: Tasks 12 successful, 12 total.
+- `pnpm lint` (whole repository, the final check): no problem.
+- Unit: contracts 347; db 172; domain 3172; web 1315 passed, 1 skipped; field (jest) 62 passed.
+- `pnpm test:security`: db 74 files, 2317 passed; domain 125 files, 1781 of 1782 with `reader-parity` › "covers every query" failing on the new `getMyExpenses`, fixed, then that file 8 of 8; web (run alone after) 47 of 48 files, 562 of 563 with F2's `sync.test.ts` quiet round reading the new offices other suites write, fixed, then that file 14 of 14.
+- `pnpm copy-lint`: clean. `pnpm format:check`: every file in Prettier style. `pnpm db:docs` and `machines:docs`: regenerated and committed.
+- `pnpm build`: Tasks 2 successful, 2 total. `pnpm --filter web js-budget`: every page within its budget (85 pages) after, as measured: `/expenses` 248 (236.4 kB plus 5 %), `/catalogue` 249 (248.3), `/inventory/hubs` 247 (246.5), `/admin/activity` 241 (240.2), each for the shell's new menu entry and the error sentences; `/price-master` holds at main's 250 (249.8). `js-budget.json` changes the checks: the pull request needs the owner's `checks-ok`.
+- Journeys: not run (a seat cannot sign in). `expenses.spec.ts` needs `e2e:seed` and its Linux baseline `expenses-new-claim` at integration.
+
+**`EXPLAIN (ANALYZE, BUFFERS)`** on 2,000 people of company 1 with 40,000 claims, 80,000 lines and 40,000 check-ins and selfies (the spike, under the policies):
+- My expenses, a person's claims newest first: `employees_user_entity_unique`, then a bitmap on `expense_claims_employee_idx` (20 rows), 0.53 ms; their lines: `expense_lines_claim_idx`, 1.27 ms.
+- Sync `expense_claims`: membership 0.32 ms, a full page 0.33 ms, both on `expense_claims_employee_idx`; `attendance_sites`: 0.11 ms and 0.04 ms (empty until HR-1).
+- A person's own check-ins newest first: `attendance_events_employee_idx`, 0.16 ms; HR reading one person's: 0.17 ms.
+- The selfies' sweep (`app.attendance_selfies_due`, over 90 days): 2.9 ms (on `files_attendance_selfie_kept_idx`).
+
+**Decisions the brief did not settle (since the early check):**
+12. The check-in is pushed under `attendance_sites` (the registry needs a collection with a rule that is not `none`); the app keeps its own check-ins and none is pulled back.
+13. Claims in the phone's working set: every draft and those made within `syncCursorDays` (30), so the set changes only as claims age out.
+14. A photo is uploaded in the foreground at the next sync, keyed by its local id; one that cannot be uploaded holds its command and the later commands of its record (F5 adds compression, the background and resume).
+15. The phone shows its own measure of the distance (the visit's site by a 200 m guide, the office's named default); the office's measure is the one recorded.
+16. The web's My expenses lives at `/expenses` with a client scope of its own, so the receipt uploader's words do not ride on HR's pages.
+17. `attendance_selfies_due()` takes the store's bucket, so the sweep never pages past another store's selfies.
+18. F2's `sync.test.ts` quiet-round check now names the project collections it means.
+
+**Unfinished or uncertain:** the journey is unrun and its baseline unmade (above); the app's camera and location run only on a device build (the tests use a stand-in); `selfie` and `receipt` stay for the follow-up the lead named.
