@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase3/<slug>.md`, kept as [the Phase 2 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `h3-stock-counts`, `r3-warranty`: on their branches (STATUS has each one's state).
+- `h3-stock-counts`, `r3-warranty`, `d2-dispatch`: on their branches (STATUS has each one’s state).
 
 ## Merged
 - [Alert counts at every time of day](alert-counts-midnight.md) (#282).
