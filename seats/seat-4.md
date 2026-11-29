@@ -226,3 +226,11 @@ run_file: docs/runs/phase4/f4-attendance-expenses.md
 wait_for: review: f4-attendance-expenses done
 done_when: report: f4-attendance-expenses fixes
 note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: f4-attendance-expenses fixes".
+
+lane: 183
+role: build
+branch: feat/tc4-connector-updates
+run_file: docs/runs/phase5/tc4-connector-updates.md
+wait_for: report: tc4-connector-updates early check
+done_when: report: tc4-connector-updates done
+note: continue to done. The lead read the early check: decisions 1 to 10 stand. One security point to fix first: %ProgramData% subfolders inherit write rights for BUILTIN\Users (create files and folders), so a local user could plant or replace the executable the service runs, or race the swap. The install (the README's install steps and any script you ship) must break inheritance on %ProgramData%\ShaktiTallyConnector (and bin) and grant full control only to SYSTEM, Administrators and the service's own account, read and execute to Users (icacls, stated exactly); the updater refuses to swap, and says so in its report, when the folder or the running executable is writable by any other account (check the ACL on Windows; a unit test with the check's decision pure and the ACL reading behind an interface). Name in SECURITY that the trial's temporary file lives in the same locked folder. Then the next lane as your report says: Integration health (version against the latest release, last sync per company, lag, queue depth, the update report), Admin › Integrations › Tally's publish form, action and list, the outage script with its numbers in docs/04-architecture-appendix/, the journeys' specs (the lead runs them at integration if a seat cannot sign in), phase5 §9.2's Built record and SECURITY's lines; then build, js-budget, copy-lint, format:check and the whole-repository lint. For the owner in the done report: the signing key (openssl genpkey -algorithm ed25519), the secret TALLY_CONNECTOR_SIGNING_KEY, the public half's pull request, and checks-ok for the workflow. Commit with the subject "report: tc4-connector-updates done".
