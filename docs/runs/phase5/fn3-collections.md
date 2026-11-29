@@ -299,3 +299,30 @@ Two high findings block the merge: H1 is a defect in the slice, and H2 is the ca
 - **H2 (prep):** the migrations move after `main`'s last (0280 with U2) and `app.platform_only_permissions()` carries every key of U2's 0273 plus `finance.reminders.process`; `PLATFORM_ONLY_PERMISSIONS` and SECURITY §3.1 the same.
 - **L4 (prep):** check the chat pictures at the baselines; if one moves, deactivate the seed's map after its run.
 Do not take `main` in during the fix round; the prep does.
+
+**The reviewer's re-check of the fix round (29-11-2026, slot Postgres 54331, `a8560745e..4896d6f9a`):** H1, M1, L1 and L3 are fixed and tested. L2 is fixed, but its lock adds a new high finding, N1, which blocks the merge. Its fix is one word.
+
+| Finding | Result |
+|---|---|
+| H1 | **Fixed and tested.** The due definer requires `amount - paid_amount > 0`. The queue definer answers `not_due` when nothing is left to pay, and `readAgeing` leaves out zero rows. I reproduced the original case again on a freshly migrated and seeded slot database, in a rolled-back transaction, with a due milestone set to 0.00. It is not listed (`payment_reminders_due` count 0), and `payment_reminder_queue` answers `not_due` with no row written. The same milestone at ₹100 answers `queued`, which shows the probe would catch a real reminder. The job now wraps each send in `try/catch`, logs `finance.reminder_failed` at `error` (which reaches Sentry), counts it as `notSent` and goes on. A definer that raises becomes a rejected `executeCommand()` in its own transaction, so the catch covers it. The web test proves it: the failing milestone comes first by uuid v7, and only the next one is recorded. Tests: domain "never reminds a payment with nothing left to pay" and the ageing zero row; web "logs a milestone whose reminder fails and goes on with the next". |
+| M1 | **Fixed and tested.** The job runs on `runCompanyBatches`. A run out of time publishes `{ runDate, entityId, afterId? }`, deduplicated as `payment-reminders-<IST day>-<company>-<place>`, and a hand-over reminds on its own `runDate`. Tests: the hand-over at 22:00 UTC carries India's next day, and a hand-over received the next morning still reminds on its day. The texts in the job, the route and API §3.6 now match. |
+| L1 | **Fixed.** The row is in ARCHITECTURE §6. |
+| L2 | **Fixed, but see N1.** The facts definer reads the milestone `for share of m` and is now `volatile`. The db test shows a concurrent update waits on the lock. |
+| L3 | **Fixed** as worded: the column says "Queued on", and the caption, intro and journey match. Delivery status is a follow-up, as triaged. |
+
+**New findings from the round**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| N1 | high | `packages/db/migrations/0273_fn3_collections_rls.sql:187` (`for share of m` in `app.payment_reminder_facts()`) | The L2 lock is a share lock, and `app.payment_reminder_queue()` then upgrades it to `for update` in the same transaction. Two sends for the same milestone can both take the share lock, and then each waits for the other's upgrade, so Postgres aborts one with `deadlock detected` (40P01). Before this round the second send would have answered `already`. | Two overlapping runs, such as a retry beside a hand-over, abort one send. The job's catch turns that into a `finance.reminder_failed` error line, but it still never sends twice. Worse, the Tier A test "queues one reminder when two runs reach the same milestone at once" now fails whenever it runs alone: 4 of 4 runs failed with `PostgresError: deadlock detected`, mapped to `concurrent_change`. It passed inside the full file only by timing, so CI will flake on it. I reproduced the deadlock with two `psql` sessions on the slot database: one session read `deadlock detected` at the queue's `for update`, and the other `already`. | Lock the row `for update of m` in the facts definer instead of `for share of m`. A second send then waits at the facts read and answers `already`, and the L2 db test still holds. Then run the concurrency test alone several times. | confirmed |
+| N2 | low | `apps/web/src/workers/payment-reminders.ts:99` (the page loop under `runCompanyBatches`) | The budget is now checked only between pages of up to 200 milestones, no longer before each send, so a page started near the 40-second mark runs to its end. | A slow page, for example one with lock waits under the 10-second `lock_timeout`, can pass the route's 60-second `maxDuration`. QStash then retries the whole call from its body. The unique keys make that safe, but it repeats work. | Check the budget inside the loop and hand over from the last milestone done, or lower `DUE_REMINDERS_PAGE` for this job. | plausible |
+
+A further edge, not a finding: a hand-over that QStash delays past midnight in India would remind on the earlier `runDate`, and that day's 09:30 run could then reach the same customer again within hours. From a 09:30 start this needs a chain of hand-overs longer than 14 hours, so I take it as accepted.
+
+**Tests run here** (fresh database, migrated and seeded, one suite at a time through the lock):
+- db: `payment-reminders` and `grants`, 264 passed.
+- domain: `collections` and `reader-parity`, 31 passed (the whole file). The concurrency case run alone failed four times out of four (N1).
+- web security: `payment-reminders`, 11 passed.
+- web unit: `src/workers` and `screens/collections`, 242 passed and 1 skipped.
+
+Journeys, the build and the whole-repository lint were not run here. No checks files changed in the round.
