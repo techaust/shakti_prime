@@ -845,3 +845,62 @@ I opened every changed picture and measured it against its old copy. Every chang
 1. **Within-tolerance pictures.** A changed-only run keeps any picture whose change is under 300 pixels. A one-digit difference therefore passes, as dark's `count-review` showed. Every picture these fixes touched is now right in all three projects.
 2. **Budgets.** `/catalogue` is at 247.3 of 248 kB and `/admin/integrations` at 243.1 of 244. One more menu entry from the next slice is likely to put them over.
 3. **The H2 prep's open points 1 to 6 are closed** by fixes 3. Open point 3, the slice's seed rows on other screens, is accepted as the triage said.
+
+### 29-11-2026, integration prep after U2 (cloud VM, PC worktree rules, Opus 5.5 at high)
+**`main`:** `ea57a87f` (#311 U2, migrations 0272 to 0280, after HR1's 0269 to 0271), taken in by the merge commit `b4043f5d` from the branch's `0262795c`. F2 had not merged when I started or by the end of the merge.
+- Conflicts resolved:
+  - `en.json` with `merge-json.py` (no key changed on both sides); the copy-lint config with `merge-copylint.py` (the button pattern is the exact union of both sides, 293 keys).
+  - The lists with `merge-union.py`, then read hunk by hand: the e2e seed, `contract-values.ts` and its test, `07-security.md`, the event catalogue, the schema index, the matrix fixture, the testing lists, `enum-sync`, `grants`, the machines test and registry, reader parity. I added a blank line between the H3 and U2 blocks in `contract-values.ts` and the seed, and a `// U2 purchase orders` comment in `enum-sync`'s imports. I found no lost closing brace or doubled line (checked for repeated adjacent lines in every resolved file; typecheck passed).
+  - `js-budget.json`: `main`'s `/admin/integrations` entry kept (both sides had raised it to 244); H3's four count pages kept.
+  - The 16 conflicting pictures, `docs/data/` and `docs/state-machines/readme.md` and the migration journal and snapshots: `main`'s, then remade (the pictures below, the documents by `db:docs` and `machines:docs`, the migrations by the renumbering).
+- `pnpm install --offline --frozen-lockfile`: lockfile up to date; `pnpm-lock.yaml` unchanged.
+- `renumber-migrations.mjs origin/main 0262795c`: `main`'s last is 0280. H3's move to **0281** (`h3_stock_counts`), **0282** (`h3_stock_counts_rls`) and **0283** (`h3_count_availability`), SQL byte for byte as before. Journal times: 0280 `1795830866500`, 0281 `…867500`, 0282 `…868500`, 0283 `1795903639487` (its own, later).
+- `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` rewritten.
+- The migration numbers H3 cites in `05-database.md` moved: `stock_counts` and `stock_count_lines` Built (0281); the six H3 definer rows, `reservations_count_blind`, `stock_movements_count_blind`, `stock_balances_count_blind` and `serials_count_blind` 0282; `app.free_availability()` and `app.line_availability()` "0261, 0283".
+- `pnpm typecheck` straight after the merge (through the lock): 12 successful.
+- `.env` again lacked F1's four keys (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`); added empty from `.env.example`. The database URLs were left on 54333.
+
+**Redefinitions checked against `main`'s latest:**
+
+| What | Result |
+|---|---|
+| What 0281 to 0283 redefine at all | Only `app.free_availability()` and `app.line_availability()` (0283), plus H3's own restrictive `*_count_blind` policies on `stock_balances`, `stock_movements`, `serials` and `reservations` (0282). Every other function in 0282 is H3's own `app.stock_count*`. |
+| `app.free_availability()`, `app.line_availability()` | Still defined only in H2's 0261 before 0283; no U2 migration (0272 to 0280) touches either. 0283 is 0261's text plus the `hidden` flag, as the last prep diffed. |
+| Policies and grants on `stock_balances`, `stock_movements`, `serials`, `reservations` | Defined only in 0231 and 0261 before H3's 0282; U2 adds none. H3's policies stay restrictive and for `app_user`, `app_reader` only, beside them. |
+| `app.platform_only_permissions()` (U2's 24 keys, 0273), the notification type checks, `app.file_purpose_grant()` and `files_purpose_check`, `app.next_document_no()` and `document_sequences_doc_type_check` | H3 redefines none of them: no statement in 0281 to 0283 names any of them, H3 has no document number, notification or file purpose, and its one permission `inventory.count.record` is a person's permission in the code seed (`PERMISSION_KEYS` 104 → 105 here by the plain-key count). So `main`'s latest stands untouched; nothing to carry. |
+| `app.stock_move()` and X4's registry | H3 neither redefines `app.stock_move()` nor inserts a registry row: posting a count uses the `count` rows H1 opened (0240, `opened_by` `h1-stock-ledger`). U2's 0276 inserts only `receipt` rows (grant; `in` from `{scrapped}`; the `reversal` keyed on `receipt`), with `on conflict do nothing` on keys that do not touch `count`'s. A receipt into a counted bin during a live count lands in `stock_movements` and is summed by `app.stock_count_moved()` like any movement, so it shows on the review. |
+| U2's reorder check on `inventory.stock.moved` | The catalogue now lists `inventory.count.post` beside U2's `procurement.grn.post` and `.reverse`. U2's worker (`procurement-reorder.ts`) checks every item moved out of a bin to none, whatever the reason, so a count's losses trigger the reorder check as an issue does. |
+| H3's foreign keys and checks (0281) | All on H3's two tables; targets (`bins`, `items`, `warehouses`, `serials (id, entity_id, item_id)`, `principals`, `entities`) unchanged by U2. |
+| Shared lists checked for a key used twice | None: `en.json`, the copy-lint config and `js-budget.json` (object-pairs check); every exported list in `permissions.ts`, `testing/index.ts` and the matrix fixture. The matrix fixture's repeated `per()`/`id()` offsets are exactly `main`'s set; H3's `0x83`, `0x84` are used once, clear of HR1's `0xb0`–`0xbb` and `id(0x0701)`–`(0x0703)` and U2's `0x90`–`0x94` and `0xa0`. |
+
+**`integrate.sh` in four parts** (each through `heavy.sh`, its own Postgres on 54340):
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0; no Prettier finding |
+| unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 171, domain 3,191, web 1,324 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 31 (jest) |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,171 (73 files), domain 1,750 (124 files), web 515 (44 files), all passed; `db:verify`: "every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | first run `=== INTEGRATION FAILED` (jsbudget rc=1: "/price-master loads 249.1 kB of JavaScript (gzip), over its budget of 249 kB"); after the fix below, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; build forced, passed; 86 pages within budget (`/price-master` 249.1 of 250, `/catalogue` 247.6 of 248, `/admin/integrations` 243.4 of 244, `/calling` 208.1 of 209, `/inventory/counts` and the review 246.2 of 256, the counting screen 210.3 of 218, the sheet 191.9 of 201); gitleaks: 55 commits, no leaks |
+
+**What the merge broke, and the fix:** `/price-master` went over by 0.1 kB with H3's Stock counts menu entry beside U2's purchase order entries (`main`'s own build fits its 249). `4adaa64c` raises it by 1 kB to 250 in the file's pattern ("Raised by 1 kB on 29-11-2026 for the shell's Stock counts menu entry (H3) beside U2's purchase order entries: measured 249.1 kB."). **This is a checks change (`js-budget.json`): the pull request needs the owner's `checks-ok`.** No other budget was raised.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time; before each run `fresh-db.sh shakti-pg-h3-stock-counts 54333`, and `e2e:seed` migrated and seeded it; the build was the one the last part forced). Nothing failed or was flaky in any run.
+
+| Project | Update run (`--update-snapshots=changed`) | Pictures changed / new | Verify run (fresh database, no updating) |
+|---|---|---|---|
+| desktop-light | 264 passed | 7 changed, 0 new (`bac19893`) | 264 passed, nothing changed |
+| desktop-dark | 250 passed, 14 skipped | 7 changed, 0 new (`4141136c`) | 250 passed, 14 skipped, nothing changed |
+| phone | 250 passed, 14 skipped | 5 changed, 0 new (`9020b0cf`) | 250 passed, 14 skipped, nothing changed |
+
+I opened every changed picture beside `main`'s copy (and the branch's own before the merge). Each change is H3's own rows or entries landing on `main`'s U2 screens:
+- **`roles`, all three projects:** H3's `inventory.count.record` on U2's numbers: Executive 79 → 80, Store Manager 20 → 21, Inventory Manager 20 → 21. Nothing else differs.
+- **`catalogue-items`, `catalogue-read-only` and `price-master-executive`, all three projects:** the slice's six count items (`JCT-CBL-*`, `JCT-PMP-*`) above the journey items: 108 px taller on desktop (121 px for the price master), 1,536 px on phone. "Last changed" stays masked; the price master shows them "Not priced", "Not set".
+- **`tax-rates-one-company` and `procurement-vendors`, desktop only:** the masked menu is one entry (34 px) taller, the Stock counts entry. The rest of each picture is `main`'s pixel for pixel.
+- **`stock-card`, all three projects:** U2's new Reorder rules form on the stock card picks the company's first hub by name, which is now H3's "Back store, dark" (the count hubs are seeded in the snapshot company) in place of "Journey godown". Only that one select's text differs (948 to 1,009 px). It reads "Back store, dark" in the light and phone pictures too, since one seed serves all three projects. This is the slice's seed rows showing on another screen, as the H2 prep's point 3 accepted; I left it.
+- No picture shows today's date, a passing notice or any other value that changes from run to run.
+
+**Notes for the lead:**
+1. **Checks change:** `js-budget.json`'s `/price-master` 249 → 250 (`4adaa64c`); the pull request waits for the owner's `checks-ok`.
+2. **The lead's note listed `app.next_document_no()`, `document_sequences_doc_type_check`, `app.platform_only_permissions()`, the notification checks and the file purpose function and check** as H3 redefinitions to carry. H3's migrations redefine none of them (checked by grep over 0281 to 0283), so `main`'s latest definitions, with U2's `goods_receipt`, `procurement.reorder.draft`, `procurement.po.print`, its notification types and the purchase order PDF purpose, stand as `main` has them.
+3. **Budgets near their limits:** `/catalogue` 247.6 of 248 and `/admin/integrations` 243.4 of 244; the next slice's menu entry will likely put them over.
+4. **`stock-card`'s hub select** now shows H3's "Back store, dark" in every project (above). If the lead wants it back on "Journey godown", the U2 form's default or H3's hub names would have to change; I did neither.
