@@ -60,14 +60,8 @@ export const stockValuationChecks = pgTable(
     unique('stock_valuation_checks_version_unique').on(t.entityId, t.monthEnd, t.version),
     check('stock_valuation_checks_version_check', sql`${t.version} >= 1`),
     // The day after a month's last day is the 1st (date arithmetic, so the check is immutable).
-    check(
-      'stock_valuation_checks_month_end_check',
-      sql`extract(day from ${t.monthEnd} + 1) = 1`,
-    ),
-    check(
-      'stock_valuation_checks_values_check',
-      sql`${t.bosValue} >= 0 and ${t.tallyValue} >= 0`,
-    ),
+    check('stock_valuation_checks_month_end_check', sql`extract(day from ${t.monthEnd} + 1) = 1`),
+    check('stock_valuation_checks_values_check', sql`${t.bosValue} >= 0 and ${t.tallyValue} >= 0`),
     check(
       'stock_valuation_checks_tally_source_check',
       sql`${t.tallySource} in ('entered', 'connector')`,

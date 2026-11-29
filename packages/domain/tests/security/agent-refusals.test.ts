@@ -690,6 +690,15 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       },
     ],
   },
+  // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
+  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
+  'finance.stock_valuation.revise': {
+    entityId: 1,
+    month: '2026-01',
+    version: 1,
+    tallyValue: '1000.00',
+    reason: 'Tally figure retyped',
+  },
   // J1: projects are made, moved and staffed by people only in Phase 4; the Project Orchestrator's
   // declared grants wait for Phase 6, and no agent drafts a project.
   'projects.project.create': { entityId: 1, orderId: newId() },

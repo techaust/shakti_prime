@@ -13,7 +13,30 @@ create trigger stock_valuation_checks_append_only
   for each row execute function app.raise_append_only();
 --> statement-breakpoint
 
--- 2. Row security.
+-- 2. Whether a check is the next version of a company's month the caller reads, with the BOS
+--    value of the version before it. A definer, since a policy may not read its own table; it
+--    answers only that, and only for a holder of finance.cost.read in a company of the request.
+create or replace function app.stock_valuation_check_follows(
+  p_entity smallint, p_month_end date, p_version integer, p_bos_value numeric
+) returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select app.has_perm('finance.cost.read:entity')
+     and p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))
+     and exists (select 1 from public.stock_valuation_checks p
+                  where p.entity_id = p_entity
+                    and p.month_end = p_month_end
+                    and p.version = p_version - 1
+                    and p.bos_value = p_bos_value)
+$$;
+--> statement-breakpoint
+revoke execute on function app.stock_valuation_check_follows(smallint, date, integer, numeric)
+  from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.stock_valuation_check_follows(smallint, date, integer, numeric)
+  to app_user;
+--> statement-breakpoint
+
+-- 3. Row security.
 alter table stock_valuation_checks enable row level security;
 --> statement-breakpoint
 alter table stock_valuation_checks force row level security;
@@ -34,14 +57,10 @@ create policy stock_valuation_checks_insert on stock_valuation_checks
   and tally_source = 'entered'
   and month_end < (now() at time zone 'Asia/Kolkata')::date
   and (version = 1
-       or exists (select 1 from stock_valuation_checks p
-                   where p.entity_id = stock_valuation_checks.entity_id
-                     and p.month_end = stock_valuation_checks.month_end
-                     and p.version = stock_valuation_checks.version - 1
-                     and p.bos_value = stock_valuation_checks.bos_value)));
+       or app.stock_valuation_check_follows(entity_id, month_end, version, bos_value)));
 --> statement-breakpoint
 
--- 3. Grants: request roles select and insert; the reader selects; nobody else.
+-- 4. Grants: request roles select and insert; the reader selects; nobody else.
 revoke all on stock_valuation_checks
   from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
