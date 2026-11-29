@@ -22,7 +22,13 @@ const AGEING: AgeingDto = {
       amounts: { ...zero, second: '800.00', total: '800.00' },
     },
   ],
-  totals: { first: '12500.00', second: '800.00', third: '0.00', beyond: '4000.50', total: '17300.50' },
+  totals: {
+    first: '12500.00',
+    second: '800.00',
+    third: '0.00',
+    beyond: '4000.50',
+    total: '17300.50',
+  },
   truncated: false,
 };
 

@@ -1292,7 +1292,7 @@
     "brandName": "Brand name",
     "brandNameHelper": "The name customers know the company by, 2 to 80 characters",
     "upiId": "UPI ID",
-    "upiHelper": "The ID customers pay to, with an @ in it. Leave it empty to remove it.",
+    "upiHelper": "The UPI ID customers pay to: letters or numbers, then @ and the bank's name. Payment reminders on WhatsApp carry it with a QR code. Leave it empty to remove it.",
     "gstin": "GSTIN",
     "gstinHelper": "15 letters and numbers, as on the GST certificate. It starts with the GST state code. Leave it empty to remove it.",
     "stateCode": "GST state code",

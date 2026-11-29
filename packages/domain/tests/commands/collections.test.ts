@@ -1,6 +1,7 @@
 import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  type AgeingDto,
   type DueReminderDto,
   type PaymentReminderDto,
   type PaymentReminderSent,
@@ -12,6 +13,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestTeam,
   dueMilestone,
   paymentDueTemplate,
   principalFor,
@@ -22,7 +24,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
+import { exportAgeing } from '../../src/commands/finance/ageing-export';
 import { sendPaymentReminder } from '../../src/commands/finance/reminders';
+import { readAgeing } from '../../src/queries/finance/ageing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 
@@ -425,5 +429,140 @@ describe('listOrderReminders (the order page)', () => {
     await expect(read(await createTestPrincipal('store_manager', [E]))).rejects.toThrow(
       /finance.read/,
     );
+  });
+});
+
+// --- The ageing view and its export (§7.2) ------------------------------------------------------
+
+/** A clock in 2098, so the ageing counts days from a day only this file's milestones fall near. */
+const AGEING_AT = new Date('2098-09-01T06:00:00Z');
+const AGEING_DAY = '2098-09-01';
+
+/** A customer (or a dealer) of company 3 whose relationship `owner` holds, with no chat. */
+async function ageingCustomer(owner: Principal, dealer: boolean): Promise<string> {
+  const accountId = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${accountId}, ${dealer ? 'dealer' : 'farm'}, ${`FN3 ageing ${accountId.slice(-6)}`}, ${owner.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${newId()}, ${accountId}, ${E}, ${owner.id}, ${owner.teamId ?? null}, ${owner.id})`;
+    }),
+  );
+  return accountId;
+}
+
+describe('readAgeing (FIN-04: the ageing view buckets outstanding per company)', () => {
+  let owner: Principal;
+  let farmer: string;
+  let dealer: string;
+
+  beforeAll(async () => {
+    const teamId = await createTestTeam(E, 'fn3 ageing team');
+    owner = await createTestPrincipal('tele_caller_lc', [E], { teamId });
+    farmer = await ageingCustomer(owner, false);
+    dealer = await ageingCustomer(owner, true);
+    const of = (accountId: string) => ({ entityId: E, accountId, owner });
+    // The farmer: due 0, 30, 31, 61 and 120 days ago, one part paid; a paid one counts nothing.
+    await dueMilestone(of(farmer), { dueOn: AGEING_DAY, amount: '1000.00' });
+    await dueMilestone(of(farmer), { dueOn: plus(AGEING_DAY, -30), amount: '2000.00' });
+    await dueMilestone(of(farmer), {
+      dueOn: plus(AGEING_DAY, -31),
+      amount: '5000.00',
+      paid: '1000.00',
+    });
+    await dueMilestone(of(farmer), { dueOn: plus(AGEING_DAY, -61), amount: '8000.00' });
+    await dueMilestone(of(farmer), { dueOn: plus(AGEING_DAY, -120), amount: '16000.00' });
+    await dueMilestone(of(farmer), { dueOn: plus(AGEING_DAY, -10), state: 'paid' });
+    await dueMilestone(of(dealer), { dueOn: plus(AGEING_DAY, -91), amount: '500.50' });
+  });
+
+  const read = (who: Principal, kind: 'all' | 'customer' | 'dealer' = 'all') =>
+    asPrincipal(who, (context) => readAgeing(context, { entityId: E, kind }, AGEING_AT));
+  const rowOf = (ageing: AgeingDto, accountId: string) =>
+    ageing.rows.find((r) => r.accountId === accountId);
+
+  it('buckets each customer’s outstanding by days past the due date', async () => {
+    const ageing = await read(accounts);
+    expect(ageing).toMatchObject({ entityId: E, asOf: AGEING_DAY, bucketDays: [30, 60, 90] });
+    expect(rowOf(ageing, farmer)).toMatchObject({
+      dealer: false,
+      amounts: {
+        first: '3000.00',
+        second: '4000.00',
+        third: '8000.00',
+        beyond: '16000.00',
+        total: '31000.00',
+      },
+    });
+    expect(rowOf(ageing, dealer)).toMatchObject({
+      dealer: true,
+      amounts: { first: '0.00', second: '0.00', third: '0.00', beyond: '500.50', total: '500.50' },
+    });
+    expect(rowOf(ageing, farmer)?.name).toMatch(/^FN3 ageing /);
+  });
+
+  it('shows customers or dealers alone when asked', async () => {
+    const customers = await read(accounts, 'customer');
+    expect(rowOf(customers, farmer)).toBeDefined();
+    expect(rowOf(customers, dealer)).toBeUndefined();
+    const dealers = await read(accounts, 'dealer');
+    expect(rowOf(dealers, dealer)).toBeDefined();
+    expect(rowOf(dealers, farmer)).toBeUndefined();
+    expect(dealers.rows.every((r) => r.dealer)).toBe(true);
+  });
+
+  it('is read under the viewer’s own finance.read', async () => {
+    expect(rowOf(await read(owner), farmer)).toBeDefined();
+    const ownersView = await read(owner);
+    expect(ownersView.rows.map((r) => r.accountId).sort()).toEqual([dealer, farmer].sort());
+    expect(ownersView.totals.total).toBe('31500.50');
+    expect(rowOf(await read(lc), farmer)).toBeUndefined();
+    await expect(read(await createTestPrincipal('store_manager', [E]))).rejects.toThrow(
+      /finance.read/,
+    );
+    await expect(
+      asPrincipal(accounts, (context) => readAgeing(context, { entityId: 1 }, AGEING_AT)),
+    ).rejects.toThrow(/outside the request/);
+  });
+});
+
+describe('finance.ageing.export (audited with its filters and row count)', () => {
+  const exporting = (who: Principal, input: object = { entityId: E, kind: 'dealer' }) =>
+    run<AgeingDto>(who, exportAgeing, input);
+
+  it('answers the view’s rows to a holder of reports.export and records the export', async () => {
+    const before = await asPrincipal(accounts, (context) =>
+      readAgeing(context, { entityId: E, kind: 'dealer' }),
+    );
+    const answer = await exporting(accounts);
+    expect(answer.rows).toEqual(before.rows);
+    const [row] = await asMigrator(
+      (m) => m<{ after: Record<string, unknown> }[]>`
+        select after_json as after from audit_logs
+         where actor_principal_id = ${accounts.id} and command = 'finance.ageing.export'
+           and outcome = 'ok'
+         order by created_at desc limit 1`,
+    );
+    expect(row?.after).toEqual({
+      ageingKind: 'dealer',
+      asOf: answer.asOf,
+      rowCount: answer.rows.length,
+    });
+  });
+
+  it('refuses a caller without reports.export, an agent, and another company', async () => {
+    expect(await failure(lc, exportAgeing, { entityId: E })).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(await failure(accounts, exportAgeing, { entityId: 1 })).toMatchObject({
+      code: 'forbidden',
+    });
+    const chief = principalFor('agent:chief', [E]);
+    expect(await failure(chief, exportAgeing, { entityId: E })).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
   });
 });

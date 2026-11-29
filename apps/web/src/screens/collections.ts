@@ -6,7 +6,12 @@ import type { AgeingAmountsDto, AgeingDto } from '@shakti/contracts';
 import { csvText } from './csv';
 
 /** The buckets of an ageing row, in the order the screen and the file show them. */
-export const AGEING_BUCKETS = ['first', 'second', 'third', 'beyond'] as const satisfies readonly (keyof AgeingAmountsDto)[];
+export const AGEING_BUCKETS = [
+  'first',
+  'second',
+  'third',
+  'beyond',
+] as const satisfies readonly (keyof AgeingAmountsDto)[];
 
 export interface AgeingCsvLabels {
   customer: string;

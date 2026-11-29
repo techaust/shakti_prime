@@ -87,14 +87,12 @@ export function AgeingScreen({
       cell: (r) => r.name ?? <span className="text-text-muted">{t('hidden')}</span>,
     },
     { id: 'kind', header: t('columns.kind'), cell: (r) => kindOf(r.dealer) },
-    ...AGEING_BUCKETS.map(
-      (bucket, i): DataGridColumn<AgeingRowDto> => ({
-        id: bucket,
-        header: bucketHeadings[i],
-        numeric: true,
-        cell: (r) => formatRupees(r.amounts[bucket]),
-      }),
-    ),
+    ...AGEING_BUCKETS.map((bucket, i): DataGridColumn<AgeingRowDto> => ({
+      id: bucket,
+      header: bucketHeadings[i],
+      numeric: true,
+      cell: (r) => formatRupees(r.amounts[bucket]),
+    })),
     {
       id: 'total',
       header: t('columns.total'),

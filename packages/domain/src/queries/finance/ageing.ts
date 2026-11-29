@@ -70,11 +70,11 @@ export async function readAgeing(
        and m.due_on is not null
        ${kind}`;
   const sums = sql`
-    coalesce(sum(o.owed) filter (where o.days <= ${b1}), 0)::text as first,
-    coalesce(sum(o.owed) filter (where o.days > ${b1} and o.days <= ${b2}), 0)::text as second,
-    coalesce(sum(o.owed) filter (where o.days > ${b2} and o.days <= ${b3}), 0)::text as third,
-    coalesce(sum(o.owed) filter (where o.days > ${b3}), 0)::text as beyond,
-    coalesce(sum(o.owed), 0)::text as total`;
+    coalesce(sum(o.owed) filter (where o.days <= ${b1}), 0)::numeric(14, 2)::text as first,
+    coalesce(sum(o.owed) filter (where o.days > ${b1} and o.days <= ${b2}), 0)::numeric(14, 2)::text as second,
+    coalesce(sum(o.owed) filter (where o.days > ${b2} and o.days <= ${b3}), 0)::numeric(14, 2)::text as third,
+    coalesce(sum(o.owed) filter (where o.days > ${b3}), 0)::numeric(14, 2)::text as beyond,
+    coalesce(sum(o.owed), 0)::numeric(14, 2)::text as total`;
   const [rows, totals] = await Promise.all([
     ctx.tx.execute(sql`
       with open as (${open})
