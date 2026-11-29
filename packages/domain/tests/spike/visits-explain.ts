@@ -1,8 +1,9 @@
 // Visit booking plans (J9, docs/03-roadmap-appendix/phase4.md §8.2):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/visits-explain.ts`. Fills the local database
-// with 400 made-up projects of company 1 (numbers under `VSX/`), 26 weeks of visits around today
-// (about 40,000, a third of them confirmed, including a day's worth tomorrow in India), 20,000
-// visit messages already recorded, and 3,000 made-up chats with 30,000 offered times; then prints
+// with 400 made-up projects of company 1 (numbers under `VSX/`), 40,000 visits from 91 days ago,
+// one every 157 minutes (a third of them confirmed, a few tomorrow in India), a reminder recorded
+// for each confirmed visit already past, and 3,000 made-up chats with 9,000 offered times (300 of
+// them with ten offers each, 27,000 more); then prints
 // `EXPLAIN (ANALYZE, BUFFERS)` of the reminder's list (`app.visit_reminders_due()`'s body, as its
 // owner runs it), of a chat's open offer as the Concierge's run reads it, and of the chat's offers
 // as an Executive's conversation reads them under the policies. Rows are written with the
