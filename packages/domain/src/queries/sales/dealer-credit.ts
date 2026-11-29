@@ -54,6 +54,7 @@ interface DealerCreditRow {
   oldestUnpaidInvoiceNo: string | null;
   asOf: string | null;
   confirmedUnpaid: string;
+  fromTally: boolean;
 }
 
 /**
@@ -81,7 +82,8 @@ export function dealerCreditQuery(
            p.oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
            p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo",
            p.as_of::text as "asOf",
-           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid"
+           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid",
+           app.dealer_outstanding_from_tally(${input.entityId}::smallint, ${a.id}) as "fromTally"
       from ${a}
       join ${ae} on ${ae.accountId} = ${a.id} and ${ae.entityId} = ${input.entityId}
       cross join lateral app.dealer_credit_position(${input.entityId}::smallint, ${a.id}, null) p
@@ -141,6 +143,7 @@ export async function listDealerCredit(
         asOf: row.asOf,
         confirmedUnpaid: row.confirmedUnpaid,
         exposure: standing.exposure,
+        fromTally: row.fromTally,
       };
     }),
     nextCursor: nextCursor(

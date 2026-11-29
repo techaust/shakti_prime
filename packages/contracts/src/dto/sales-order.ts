@@ -237,6 +237,8 @@ export const DealerCreditRowDto = z
     asOf: CalendarDateSchema.nullable(),
     confirmedUnpaid: MoneySchema,
     exposure: MoneySchema,
+    /** TC3: the dealer's ledger is found in the company's synced Tally books, so Tally's figure counts. */
+    fromTally: z.boolean(),
   })
   .strict();
 export type DealerCreditRowDto = z.infer<typeof DealerCreditRowDto>;
@@ -245,7 +247,10 @@ export const DealerCreditPageDto = z
   .object({
     items: z.array(DealerCreditRowDto),
     nextCursor: z.string().nullable(),
-    /** TC3: the company has synced from Tally, so its outstanding is Tally's, not entered here. */
+    /**
+     * TC3: the company has synced from Tally: a dealer whose ledger Tally holds takes Tally's
+     * outstanding (`fromTally` on its row); any other keeps the figure entered here.
+     */
     fromTally: z.boolean(),
   })
   .strict();

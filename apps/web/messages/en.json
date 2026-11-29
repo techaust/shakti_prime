@@ -706,7 +706,7 @@
     "cursor_expired": "Your phone's copy of your work is out of date. It will load everything again now.",
     "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
     "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again.",
-    "outstanding_from_tally": "This company's outstanding now comes from Tally, so it can't be entered here. Check the dealer's balance in Tally."
+    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally."
   },
   "auth": {
     "signIn": {
@@ -2759,6 +2759,7 @@
       "applied": "Amount applied to payments",
       "paidAmount": "Amount paid",
       "undoReason": "Why the link was undone",
+      "matchRefused": "Why it was not linked",
       "hubPinCodes": "PIN codes this hub serves first",
       "reservationState": "Hold",
       "expiresAt": "Held until",
@@ -6316,6 +6317,8 @@
     "noneOverdue": "None",
     "days": "{days} days",
     "asOf": "as of {date}",
+    "asOfTally": "From Tally, as of {date}",
+    "noLedger": "No ledger found in Tally. Enter it here.",
     "overdue": "{invoice}, {days} days old",
     "unpaidDated": "Oldest unpaid invoice {invoice}, dated {date}",
     "columns": {
@@ -6372,7 +6375,7 @@
       "outstandingLine": "{amount} as of {date}",
       "entered": "Entered {time} by {name}"
     },
-    "fromTally": "This company's outstanding comes from Tally and updates with each sync. It can't be entered here."
+    "fromTally": "Where Tally holds a dealer's ledger, its outstanding comes from Tally and updates with each sync. For a dealer whose ledger is not found in Tally, enter it here."
   },
   "targets": {
     "title": "Targets",

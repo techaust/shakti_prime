@@ -1,6 +1,8 @@
 import {
   DomainError,
   LinkVoucherInput,
+  MilestoneDueRuleSchema,
+  MilestoneLoanGateSchema,
   newId,
   PaymentMilestoneStateSchema,
   RECONCILE_BATCH,
@@ -19,8 +21,10 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { translateDatabaseError } from '../../command/run-command';
 import {
   chooseMatch,
+  milestonesFallingDue,
   OPEN_ORDER_STATES,
   orderMoves,
   owedOn,
@@ -29,7 +33,9 @@ import {
   type MilestoneChange,
   type ReconcileCandidate,
 } from '../../finance/reconcile';
+import type { OrderLoan } from '../../finance/plan-milestones';
 import { moneyFromPaise, toPaise } from '../../money/paise';
+import { istCalendarDate } from '../../numbering/financial-year';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { paymentMilestoneMachine } from '../../state-machines/machines/payment-milestone';
 import {
@@ -99,8 +105,13 @@ const OrderFacts = z.object({
       paidAmount: MoneyText,
       state: PaymentMilestoneStateSchema,
       dueOn: z.string().nullable(),
+      dueRule: MilestoneDueRuleSchema,
+      dueDays: z.number().int().nullable(),
+      loanGate: MilestoneLoanGateSchema,
     }),
   ),
+  confirmedOn: z.string().nullable(),
+  invoicedOn: z.string().nullable(),
   salesLinked: z.boolean(),
   commission: z.object({ id: z.string(), state: z.string(), released: z.boolean() }).nullable(),
 });
@@ -231,9 +242,71 @@ async function settleOrder(
       after: { released: changed === 'released' },
     });
   }
+  await bringDue(ctx, orderId, actor);
   return paidBy && order.milestones.length > 0 && owed === 0n
     ? { orderId, entityId: order.entityId, voucherId }
     : null;
+}
+
+/** What `app.order_loan_gate()` (J2) tells a milestone: the loan's state and the waiver. */
+const LoanGate = z
+  .object({
+    loanState: z.enum(['applied', 'sanctioned', 'disbursed', 'rejected']).nullable(),
+    waived: z.boolean(),
+  })
+  .nullable();
+
+/** A loan read that refuses its caller holds every gated payment back. */
+const HELD: OrderLoan = { loanState: 'applied', waived: false };
+
+/**
+ * The order's waiting payments whose moment has come as its vouchers now stand brought due
+ * (`milestonesFallingDue()`, the milestone machine's `fall_due`): a payment taken back after its
+ * moment passed, and a days-after-invoice one once its sale is linked and its days have passed.
+ */
+async function bringDue(ctx: CommandContext, orderId: string, actor: Actor): Promise<void> {
+  const order = await readOrder(ctx, orderId);
+  const waiting = order.milestones.filter((m) => m.state === 'pending');
+  if (waiting.length === 0) return;
+  let loan: OrderLoan = { loanState: null, waived: false };
+  if (waiting.some((m) => m.loanGate !== 'none')) {
+    try {
+      const gate = await ctx.savepoint(() =>
+        one<unknown>(ctx, sql`select app.order_loan_gate(${orderId}::uuid) as v`),
+      );
+      loan = LoanGate.parse(gate) ?? loan;
+    } catch {
+      loan = HELD;
+    }
+  }
+  const due = milestonesFallingDue(order.milestones, order, loan, istCalendarDate(ctx.now));
+  if (due.length === 0) return;
+  for (const d of due) {
+    transition(
+      paymentMilestoneMachine,
+      { state: 'pending', ruleMet: true, loanGate: 'none' },
+      'fall_due',
+      { actor, now: ctx.now, params: {} },
+    );
+    ctx.audit({
+      aggregateType: 'payment_milestone',
+      aggregateId: d.milestoneId,
+      entityId: order.entityId,
+      before: { state: 'pending' },
+      after: { state: 'due', dueOn: d.dueOn },
+    });
+  }
+  const moved = await one<number>(
+    ctx,
+    sql`select app.recon_milestones_fall_due(${orderId}::uuid, ${JSON.stringify(
+      due.map((d) => ({ id: d.milestoneId, dueOn: d.dueOn })),
+    )}::jsonb) as v`,
+  );
+  if (moved !== due.length) {
+    throw new DomainError('conflict', 'a payment moved while it was brought due', {
+      reason: 'concurrent_change',
+    });
+  }
 }
 
 interface LinkTarget {
@@ -371,6 +444,7 @@ async function undoLink(
 /** The audit keys the reconciliation commands record. */
 const RECON_AUDIT_FIELDS = [
   'state',
+  'dueOn',
   'matchedBy',
   'orderId',
   'refType',
@@ -379,6 +453,7 @@ const RECON_AUDIT_FIELDS = [
   'paidAmount',
   'undoReason',
   'released',
+  'matchRefused',
 ];
 
 /**
@@ -416,6 +491,7 @@ async function reconcileReceived(
       { actor, now: ctx.now, params: {} },
     );
     const { candidate } = outcome;
+    let refused: string | undefined;
     try {
       const { paid } = await ctx.savepoint(() =>
         applyLink(ctx, actor, facts, {
@@ -427,9 +503,40 @@ async function reconcileReceived(
       );
       return { linked: true, undone, paid };
     } catch (error) {
-      if (!(error instanceof DomainError) || error.code !== 'conflict') throw error;
+      // The order moved meanwhile, or a definer refused the link: that voucher waits for Accounts
+      // with the reason, and the company's other vouchers go on.
+      const failure = translateDatabaseError(error, 'finance.recon.match', LINK_REFUSALS);
+      if (
+        !(failure instanceof DomainError) ||
+        (failure.code !== 'conflict' && failure.code !== 'validation_failed')
+      ) {
+        throw failure;
+      }
+      const why = failure.details?.reason;
+      refused = typeof why === 'string' ? why : failure.code;
     }
+    return queue(ctx, actor, voucher, undone, refused);
   }
+  return queue(ctx, actor, voucher, undone, undefined);
+}
+
+/** The database refusals of a link the platform names, as the person's link names them. */
+const LINK_REFUSALS: Readonly<Record<string, string>> = {
+  reconciliation_voucher_not_waiting: 'concurrent_change',
+  reconciliation_voucher_unusable: 'reconciliation_voucher_unusable',
+  reconciliation_order_not_open: 'reconciliation_order_not_open',
+  reconciliation_amount_mismatch: 'reconciliation_over_balance',
+  payment_milestones_amounts_check: 'reconciliation_over_balance',
+};
+
+/** A received voucher the platform could not link: it waits in the review queue. */
+async function queue(
+  ctx: CommandContext,
+  actor: Actor,
+  voucher: VoucherFacts,
+  undone: boolean,
+  refused: string | undefined,
+): Promise<{ linked: boolean; undone: boolean; paid: PaidInFull | null }> {
   transition(
     tallyVoucherMachine,
     { state: 'received', matchFound: false, inSnapshot: true },
@@ -442,7 +549,7 @@ async function reconcileReceived(
     aggregateId: voucher.id,
     entityId: voucher.entityId,
     before: { state: 'received' },
-    after: { state: 'unlinked' },
+    after: refused === undefined ? { state: 'unlinked' } : { state: 'unlinked', matchRefused: refused },
   });
   return { linked: false, undone, paid: null };
 }

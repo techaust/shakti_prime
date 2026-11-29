@@ -96,8 +96,9 @@ export const setDealerTerms = defineCommand({
  * `sales.dealer_outstanding.record` (docs/03-roadmap-appendix/phase1.md §8.3, workshop SALE-6): Accounts enter
  * what a dealer owes in one company as of a date, with the oldest unpaid invoice and its date,
  * until the Tally sync brings it (Phase 5). Append-only; the entry with the newest date counts. A
- * date after today is refused, and so is any entry for a company that has synced from Tally, whose
- * outstanding is Tally's (TC3, question 11 (a): `outstanding_from_tally`). People only.
+ * date after today is refused, and so is any entry for a dealer whose ledger the company's synced
+ * Tally books hold, whose outstanding is Tally's (TC3, question 11 (a): `outstanding_from_tally`).
+ * People only.
  */
 export const recordDealerOutstanding = defineCommand({
   name: 'sales.dealer_outstanding.record',
@@ -109,12 +110,14 @@ export const recordDealerOutstanding = defineCommand({
   auditFields: ['outstanding', 'oldestUnpaidInvoiceDate', 'oldestUnpaidInvoiceNo', 'asOf'],
   async handler(ctx: CommandContext, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
-    // TC3: once the company has synced from Tally, its outstanding is Tally's (question 11 (a)).
-    const [synced] = (await ctx.tx.execute(
-      sql`select app.tally_company_synced(${input.entityId}::smallint) as synced`,
-    )) as unknown as { synced: boolean }[];
-    if (synced?.synced === true) {
-      throw new DomainError('conflict', "the company's outstanding comes from Tally", {
+    // TC3: a dealer whose ledger the company's synced Tally books hold takes Tally's figure
+    // (question 11 (a)); a dealer Tally has no ledger for keeps the entry made here.
+    const [fromTally] = (await ctx.tx.execute(
+      sql`select app.dealer_outstanding_from_tally(${input.entityId}::smallint,
+                                                   ${input.accountId}::uuid) as found`,
+    )) as unknown as { found: boolean }[];
+    if (fromTally?.found === true) {
+      throw new DomainError('conflict', "the dealer's outstanding comes from Tally", {
         reason: 'outstanding_from_tally',
       });
     }

@@ -113,12 +113,16 @@ export function DealerCreditScreen({
       numeric: true,
       cell: (r) =>
         r.outstanding === null || r.asOf === null ? (
-          t('notEntered')
+          initial.fromTally ? (
+            t('noLedger')
+          ) : (
+            t('notEntered')
+          )
         ) : (
           <span className="flex flex-col items-end">
             <span>{formatRupees(r.outstanding)}</span>
             <span className="text-text-muted text-xs">
-              {t('asOf', { date: formatDate(r.asOf) })}
+              {t(r.fromTally ? 'asOfTally' : 'asOf', { date: formatDate(r.asOf) })}
             </span>
           </span>
         ),
@@ -166,8 +170,8 @@ export function DealerCreditScreen({
             >
               {t('setTerms')}
             </DropdownMenuItem>
-            {/* TC3: a company synced from Tally takes its outstanding from Tally (question 11). */}
-            {initial.fromTally ? null : (
+            {/* TC3: a dealer whose ledger Tally holds takes its outstanding from Tally (question 11). */}
+            {r.fromTally ? null : (
               <DropdownMenuItem
                 onSelect={() => {
                   ask('outstanding', r);

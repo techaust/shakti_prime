@@ -1132,6 +1132,7 @@ const FIELD_KINDS = [
   ['applied', 'money'],
   ['paidAmount', 'money'],
   ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

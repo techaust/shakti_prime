@@ -105,7 +105,9 @@ create index tally_vouchers_waiting_idx on tally_vouchers (entity_id, received_a
 --> statement-breakpoint
 
 -- 5. Who reconciles in a company of the request: the platform (finance.recon.match, held only by
---    system:workers) or a person with finance.recon.write there. Anyone else is refused.
+--    system:workers) or a person with finance.recon.write there. Anyone else is refused. This and
+--    the three helpers below are called only by the TC3 definers: no request role may execute them
+--    (the schema's default privileges give app_user every app function, so it is revoked too).
 create or replace function app.recon_caller(p_entity smallint) returns text
   language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -123,10 +125,10 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.recon_caller(smallint) from public, readonly_reporter;
+revoke execute on function app.recon_caller(smallint) from public, app_user, readonly_reporter;
 --> statement-breakpoint
 
--- 6. Whether a voucher has a live link: one no later row undoes.
+-- 6. Whether a voucher has a live link: one no later row undoes. For the definers only.
 create or replace function app.recon_live_link(p_voucher uuid) returns uuid
   language sql stable security definer set search_path = '' as $$
   select l.id from public.reconciliation_links l
@@ -134,7 +136,7 @@ create or replace function app.recon_live_link(p_voucher uuid) returns uuid
      and not exists (select 1 from public.reconciliation_links u where u.reverses_id = l.id)
 $$;
 --> statement-breakpoint
-revoke execute on function app.recon_live_link(uuid) from public, readonly_reporter;
+revoke execute on function app.recon_live_link(uuid) from public, app_user, readonly_reporter;
 --> statement-breakpoint
 
 -- 7. What reconciling needs of a stored sale, receipt or credit note: its matching fields, its
@@ -168,7 +170,7 @@ create or replace function app.recon_voucher_facts(p_voucher uuid) returns jsonb
    where v.id = p_voucher
 $$;
 --> statement-breakpoint
-revoke execute on function app.recon_voucher_facts(uuid) from public, readonly_reporter;
+revoke execute on function app.recon_voucher_facts(uuid) from public, app_user, readonly_reporter;
 --> statement-breakpoint
 
 -- 8. The platform's work in a company: up to p_limit sales, receipts and credit notes to match
@@ -187,6 +189,9 @@ begin
   if p_limit is null or p_limit not between 1 and 200 then
     raise exception 'between 1 and 200 vouchers' using errcode = 'check_violation';
   end if;
+  -- One matcher at a time per company: a batch's and a snapshot's deliveries arriving together
+  -- would otherwise lock the same orders in opposite orders.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('tc3.recon_waiting'), p_entity);
   with picked as (
     select v.id, v.received_at
       from public.tally_vouchers v
@@ -243,7 +248,7 @@ grant execute on function app.recon_voucher(uuid) to app_user;
 --> statement-breakpoint
 
 -- 10. What an order still owes: its open milestones' remainders, or its whole total while none is
---     planned. For the definers here.
+--     planned. For the definers only.
 create or replace function app.recon_order_balance(p_order uuid) returns numeric
   language sql stable security definer set search_path = '' as $$
   select case when exists (select 1 from public.payment_milestones m where m.sales_order_id = p_order)
@@ -253,7 +258,7 @@ create or replace function app.recon_order_balance(p_order uuid) returns numeric
               else (select so.grand_total from public.sales_orders so where so.id = p_order) end
 $$;
 --> statement-breakpoint
-revoke execute on function app.recon_order_balance(uuid) from public, readonly_reporter;
+revoke execute on function app.recon_order_balance(uuid) from public, app_user, readonly_reporter;
 --> statement-breakpoint
 
 -- 11. What a voucher could belong to in a company (question 5 (a)): the orders and proformas whose
@@ -350,11 +355,19 @@ begin
              'orderId', so.id, 'entityId', so.entity_id, 'accountId', so.account_id,
              'soNo', so.so_no, 'state', so.state,
              'grandTotal', so.grand_total::numeric(14, 2)::text,
+             'confirmedOn', ((so.confirmed_at at time zone 'Asia/Kolkata')::date)::text,
+             -- The date of its oldest Tally sale linked now: a days-after-invoice payment's start.
+             'invoicedOn', (select min(v.voucher_date)::text
+                              from public.reconciliation_links l
+                              join public.tally_vouchers v on v.id = l.tally_voucher_id
+                             where l.sales_order_id = so.id and v.type = 'sales'
+                               and l.id = app.recon_live_link(v.id)),
              'milestones', coalesce((
                select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                         'id', m.id, 'seq', m.seq, 'amount', m.amount::numeric(14, 2)::text,
                         'paidAmount', m.paid_amount::numeric(14, 2)::text, 'state', m.state,
-                        'dueOn', m.due_on::text) order by m.seq)
+                        'dueOn', m.due_on::text, 'dueRule', m.due_rule, 'dueDays', m.due_days,
+                        'loanGate', m.loan_gate) order by m.seq)
                  from public.payment_milestones m where m.sales_order_id = so.id), '[]'::jsonb),
              'salesLinked', exists (
                select 1 from public.reconciliation_links l
@@ -373,6 +386,61 @@ $$;
 revoke execute on function app.recon_order(uuid, boolean) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.recon_order(uuid, boolean) to app_user;
+--> statement-breakpoint
+
+-- 12a. Waiting payments of an order brought due by what its vouchers say (p_rows [{id, dueOn}]),
+--      after a link or its undoing: an on-confirmation one of a confirmed order, a before-dispatch
+--      one of an order dispatched, a days-after-invoice one whose days from the order's oldest
+--      linked sale have passed; never on installation, which this slice does not know of. Only a
+--      pending milestone of the order moves, on a day no later than today in India; the caller
+--      has checked its loan gate (app.order_loan_gate()). Answers how many moved.
+create or replace function app.recon_milestones_fall_due(p_order uuid, p_rows jsonb)
+  returns integer
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  so public.sales_orders;
+  v_today date := (pg_catalog.now() at time zone 'Asia/Kolkata')::date;
+  v_invoiced date;
+  v_n integer;
+begin
+  select * into so from public.sales_orders x
+   where x.id = p_order and x.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+     for update;
+  if not found then
+    raise exception 'the order is not one of the request' using errcode = '42501';
+  end if;
+  perform app.recon_caller(so.entity_id);
+  select min(v.voucher_date) into v_invoiced
+    from public.reconciliation_links l
+    join public.tally_vouchers v on v.id = l.tally_voucher_id
+   where l.sales_order_id = p_order and v.type = 'sales' and l.id = app.recon_live_link(v.id);
+  if exists (
+       select 1 from pg_catalog.jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) r
+         left join public.payment_milestones m
+           on m.id = (r ->> 'id')::uuid and m.sales_order_id = p_order and m.state = 'pending'
+        where m.id is null
+           or (r ->> 'dueOn')::date > v_today
+           or not case m.due_rule
+                    when 'on_confirmation' then so.confirmed_at is not null
+                    when 'before_dispatch' then so.state in ('partially_dispatched', 'dispatched',
+                                                             'invoiced', 'closed')
+                    when 'days_after_invoice' then v_invoiced is not null
+                         and v_invoiced + m.due_days <= (r ->> 'dueOn')::date
+                    else false end) then
+    raise exception 'a payment does not fall due that way' using errcode = 'check_violation';
+  end if;
+  update public.payment_milestones m
+     set state = 'due', due_on = (r ->> 'dueOn')::date, updated_by = app.user_id()
+    from pg_catalog.jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) r
+   where m.id = (r ->> 'id')::uuid and m.sales_order_id = p_order and m.state = 'pending';
+  get diagnostics v_n = row_count;
+  return v_n;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.recon_milestones_fall_due(uuid, jsonb) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.recon_milestones_fall_due(uuid, jsonb) to app_user;
 --> statement-breakpoint
 
 -- 13. A link, with what it pays (p_link: id, voucherId, orderId, refType, refId, method, applied,

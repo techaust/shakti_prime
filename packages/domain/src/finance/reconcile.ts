@@ -1,11 +1,14 @@
 import {
   DomainError,
   OPEN_MILESTONE_STATES,
+  type MilestoneDueRule,
+  type MilestoneLoanGate,
   type Money,
   type ReconciliationMethod,
   type ReconciliationRefType,
 } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '../money/paise';
+import { milestoneDueOn, milestoneLoanAnswer, type OrderLoan } from './plan-milestones';
 import type {
   PaymentMilestoneEvent,
   PaymentMilestoneMachineState,
@@ -239,4 +242,52 @@ export function orderMoves(
   if (at === 'dispatched' && facts.salesLinked) move('invoice', 'invoiced');
   if (at === 'invoiced' && facts.owed === 0n) move('close', 'closed');
   return moves;
+}
+
+/** A milestone with its rule, as `app.recon_order()` answers it. */
+export interface RuledMilestone extends MilestoneFacts {
+  dueRule: MilestoneDueRule;
+  dueDays: number | null;
+  loanGate: MilestoneLoanGate;
+}
+
+/** The order states past its dispatch: a before-dispatch payment's moment has come. */
+const DISPATCHED: readonly SalesOrderMachineState[] = [
+  'partially_dispatched',
+  'dispatched',
+  'invoiced',
+  'closed',
+];
+
+/**
+ * The waiting payments of an order whose rule's moment has come as its vouchers now stand, and the
+ * day each falls due (FN1's `milestoneDueOn()` and `milestoneLoanAnswer()`): on confirmation, from
+ * the confirmation; before dispatch, once the order is dispatched (from today, its day not being
+ * known here); days after the invoice, from its oldest linked Tally sale; never on installation.
+ * A payment its customer's loan still holds back keeps waiting. Run after every link and undo, so
+ * a payment taken back after its moment passed does not wait for good.
+ */
+export function milestonesFallingDue(
+  milestones: readonly RuledMilestone[],
+  order: {
+    state: SalesOrderMachineState;
+    confirmedOn: string | null;
+    invoicedOn: string | null;
+  },
+  loan: OrderLoan,
+  today: string,
+): { milestoneId: string; dueOn: string }[] {
+  const moments = {
+    confirmedOn: order.confirmedOn,
+    readyToDispatchOn: DISPATCHED.includes(order.state) ? today : null,
+    installedOn: null,
+    invoicedOn: order.invoicedOn,
+  };
+  return milestones.flatMap((m) => {
+    if (m.state !== 'pending' || m.dueRule === 'on_installation') return [];
+    const dueOn = milestoneDueOn(m.dueRule, m.dueDays, moments, today);
+    if (dueOn === null || dueOn > today) return [];
+    if (milestoneLoanAnswer(m.loanGate, loan) === 'pending') return [];
+    return [{ milestoneId: m.id, dueOn }];
+  });
 }
