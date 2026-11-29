@@ -47,6 +47,9 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   purchase_order_pdf: { key: 'files.process', scope: 'entity' },
   // FN1: a proforma's PDF.
   proforma_pdf: { key: 'files.process', scope: 'entity' },
+  // F4: a check-in's selfie and an expense line's receipt, each by the person themselves.
+  attendance_selfie: { key: 'hr.attendance.record', scope: 'own' },
+  expense_receipt: { key: 'finance.expense.submit', scope: 'own' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -69,6 +72,9 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   purchase_order_pdf: 'procurement.rate.read',
   // FN1: a proforma's PDF.
   proforma_pdf: 'finance.read',
+  // F4: nobody holds either wider than their own; HR reads every selfie as well (below).
+  attendance_selfie: 'hr.attendance.record',
+  expense_receipt: 'finance.expense.submit',
 };
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
@@ -141,6 +147,13 @@ describe('a file is read by its purpose (0062)', () => {
       const worker = hasGrant(principal.permissions, 'files.process', 'entity');
       const expected = FILE_PURPOSES.filter((purpose) => {
         if (worker) return true;
+        // F4: HR reads every selfie of its companies (files_attendance_selfie_hr_read).
+        if (
+          purpose === 'attendance_selfie' &&
+          hasGrant(principal.permissions, 'hr.attendance.manage', 'all')
+        ) {
+          return true;
+        }
         const read = READ[purpose];
         if (read === undefined) return false;
         return read === 'company' || hasGrant(principal.permissions, read, 'entity');
@@ -160,6 +173,9 @@ describe('a file is read by its purpose (0062)', () => {
         'letterhead@1',
         // FN1: a Lead Converter reads her own proforma PDFs (finance.read at own scope).
         'proforma_pdf@1',
+        // F4: her own check-in selfies and expense receipts.
+        'attendance_selfie@1',
+        'expense_receipt@1',
         'quote_pdf@1',
         'signed_quote@1',
       ].sort(),
