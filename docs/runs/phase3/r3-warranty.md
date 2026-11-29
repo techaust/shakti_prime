@@ -446,3 +446,74 @@ Took `main` `eb0f3017` (F1 #306, J1 #307) into the branch from `456f6628` (saved
      The spec's line 126 (`rma.getByLabel('Supplier')`) also matches the field "Supplier's return reference"; neither the spec nor that label changed in the merge. The fix is `getByLabel('Supplier', { exact: true })`.
 - **What the update run wrote** (not committed; kept aside in the seat's scratchpad): 20 changed desktop-light pictures and 5 new ones of R3's. Looked at: the catalogue items (`catalogue-items.png`) gain R3's three seeded pumps `JRN-WTY-DD/DL/PH` (the same pattern Q1's `JRN-LBL` pumps follow on `main`); Hubs and bins gains `JQ-01`; R3's own (`warranty-list`, `warranty-claim-closed-gm`, `warranty-identify-dialog`) show only fixed dates (20-10-2026, 31-12-2099, 31-01-2025). The catalogue picture's Last changed column shows today's date (28-11-2026) in `main`'s baseline too: a value that changes from run to run, `main`'s and not R3's, reported for the lead.
 - **Not done:** desktop-dark and phone, the verification runs and the baselines' commit. Once the two fixes are in, the journeys and baselines run again for each project on a fresh database.
+
+### Integration prep after HR1, 29-11-2026, cloud (worktree `r3-warranty`, Postgres 54335; integrate.sh on 54340): blocked at the journeys
+Took `main` `680b67c1` (H2 #308, FN1 #309, HR1 #310) into the branch from `40482434` (saved in `../r3-warranty-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `888f1f2d`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; no `package.json` or lockfile changed between the branch and `main`.
+- **Migrations:** `renumber-migrations.mjs origin/main 40482434` moved `0260_r3_warranty_claims` to `0272`, `0261_r3_warranty_claims_rls` to `0273`, `0262_r3_installed_base_rls` to `0274` and `0263_r3_warranty_ledger` to `0275`. Each file's SQL is byte-identical to the branch's. The journal times run on from `main`'s 0271. `pnpm db:generate` printed "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` ran again (the state machines' documents did not change). `docs/05-database.md` cites 0272 to 0275 in R3's rows (`app.next_document_no()`'s "0273: `warranty_claim`", the two claim definers, the installed base's two, the reason registry's "(0275)", `warranty_claims` and `warranty_claim_costs`).
+- **How the conflicts were settled:**
+  - Joined, keeping both sides (`merge-union.py`, each hunk read): the testing lists, the matrix fixture, `enum-sync`, `grants`, reader parity, agent refusals, the command and machine registries, the schema and contracts indexes, the e2e seed and users, the audit maps and field kinds, `contract-values` and its test, the activity details and the menu.
+  - By hand after the union (the lost closing lines and doubled lines the brief warned of):
+    - `e2e/support/users.ts`: `warrantyJourneyOf()` had lost its closing `}`, and H2's comment above `RESERVATION_JOURNEY` its `/**`.
+    - `activity-details.tsx`: the `warrantySettlement` case had lost its `: wordsOf(value);`.
+    - `nav.ts`: the Warranty claims entry had lost its `},`.
+    - The event catalogue: the warranty `closed` entry had lost its `},`, as at both earlier merges.
+    - `client-namespaces.ts`: `/inventory` was there twice; it is now one entry, `['catalogue', 'common', 'holds', 'inventory', 'warranty']`.
+    - Reader parity: a blank line the union left between two imports, removed.
+    - `data-docs.test.ts`: `main` now names `dispatch_lines` (H2 built `reservations`) and `warranty_claims` (which this slice builds). It now names `dispatch_lines` and `identity_documents`, both planned.
+    - `docs/05-database.md`: H2's `app.stock_move()` row (it cites 0261) with R3's four definer rows; R3's registry and `serials` rows with H2's `stock_balances`, `reservation_needs` and `reservations` rows. `docs/07-security.md`: R3's side-table line with H2's new line.
+  - `en.json` and the copy-lint config: their helpers. No key was changed by both sides. Every key of `main`'s `en.json` is kept. The only values that differ from `main` are R3's own seven import wizard lines. The button pattern has 287 names and no name twice.
+  - The data documents, the migration journal and the snapshots 0260 to 0263: `main`'s, then regenerated. Every picture is `main`'s (no difference from `main` under `e2e/__screenshots__`).
+- **What the merge broke, and the fixes:**
+  - The data dictionary was regenerated before I corrected `05-database.md`'s numbers, so it said "created in 0260". Part 2's first run caught it (`data-docs.test.ts`, 1 failed). Fixed by `pnpm db:docs` again in `19f42d41`.
+  - `/admin/integrations` loads 243.2 kB against `main`'s 243, pushed over by R3's Warranty claims menu entry beside HR1's five. Raised to 244 kB, one merged share, with the date and reason in the file's pattern, in `a400ddf3`. **`js-budget.json` is a checks file**, and R3 already changed it with its two new pages.
+- **Redefinitions checked against `main`'s latest:**
+  - `app.next_document_no()`: `main`'s latest is still J1's 0254 (H2, FN1 and HR1 do not redefine it). 0273's is 0254's line for line plus `when 'warranty_claim' then 'inventory.warranty.write:own'` (`diff`: one added line).
+  - `document_sequences_doc_type_check`: `main`'s latest is still J1's 0253. 0272 holds its values (`quote`, `sales_order`, `proforma`, `challan`, `purchase_order`, `project`) plus `warranty_claim`.
+  - `import_jobs_kind_check` and `import_mapping_templates_kind_check` (0272): U1's 0236 values plus `installed_base`. `import_rows_created_type_check` (0272): 0236's plus `serial`. No later migration on `main` redefines them.
+  - X4's reason registry: H2's 0261 redefines `app.stock_move()`, and it still reads `app.stock_reason_grants` and `app.stock_reason_moves`. H2 inserts no row and changes neither table's checks. R3 does not redefine `app.stock_move()`. 0275's rows are unchanged:
+    - grants: `warranty_replacement` and `return_customer` under `inventory.warranty.write:entity`, `return_supplier` under `procurement.po.write:entity`, none reversible, `opened_by` `r3-warranty`;
+    - moves: `in_stock` to `with_customer` out, `with_customer` to `faulty` in, `faulty` to `with_supplier` out, none `creates`;
+    - none of the three reasons is seeded by 0240 or added by H2.
+  - Stay untouched: no R3 migration mentions `app.platform_only_permissions()` (`main`'s latest FN1 0264), a `notifications` check (`main`'s latest FN1 0267) or `app.file_purpose_grant()` (`main`'s latest FN1 0266).
+  - No R3 migration redefines a `serials` check. H2's 0261 changes none either; it only mentions `serials_bin_check` in a comment.
+- **Keys used twice:** none in `en.json` or the copy-lint config (checked for duplicate keys in the raw JSON), `js-budget.json`, the audit field kinds (401), the audit event map (its two repeated values, `pumpCurveSet` and `twoFactorReset`, repeat on `main` too, in different maps), the testing lists, the matrix tables (89), `grants` (87), the machines (18) or the e2e users (16). R3's audit field is `claimRejectedReason` ("Why it was rejected"); J2's `rejectedReason` keeps "Why the lender turned it down".
+  - The matrix fixture's offsets match `main`'s (FN1 `0xa0` to `0xa4`, HR1 `0xb0` to `0xbb`, `id(0x0701)`, and the offsets reused across tables on `main`), plus R3's `0x83` once.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `888f1f2d`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`.
+- **Part 2** (`unit`): first run `=== INTEGRATION FAILED` (the data dictionary, above). Run again on `19f42d41`: `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 347 (26 files);
+  - db 167 (12 files);
+  - domain 3030 (119 files);
+  - web 1297 passed, 1 skipped (172 files);
+  - ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23;
+  - tally-connector 68 passed, 1 skipped; field 31.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`:
+  - db 2139 passed (72 files);
+  - domain 1719 passed (125 files);
+  - web 506 passed (43 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): first run `=== INTEGRATION FAILED` on jsbudget alone (`/admin/integrations` 243.2 of 243). Run again on `a400ddf3`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - audit rc=0 (3 moderate, already reviewed and ignored);
+  - build rc=0;
+  - jsbudget: "Every page is within its budget (78 pages)". Close to their limits: `/price-master` 248.9 of 249, `/catalogue` 247.4 of 248, `/calling` 208.0 of 208, `/inventory/warranty` 239.9 of 250, `/inventory/warranty/[id]` 208.2 of 216;
+  - gitleaks rc=0 (34 commits scanned, no leaks found);
+  - `.env` was back in place after the build.
+- **Journeys, desktop-light.** I ran `fresh-db.sh shakti-pg-r3-warranty 54335`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed`. Result: **1 failed, 260 passed (10.8m)**. The lead's two fixes from `40482434` hold: the labels journey passed, and the supplier field was found by its exact label. The failure does not come from this merge, so dark, phone and the verification runs were not started:
+  1. `warranty.spec.ts:46` "takes a claim from Account 360 through the replacement, the supplier return and the credit, ..." (both tries):
+     ```
+     Error: locator.fill: Test timeout of 60000ms exceeded.
+     Call log:
+       - waiting for getByRole('dialog', { name: 'Send the faulty item to the supplier' }).getByLabel('Supplier’s return reference')
+     > 131 |     await rma.getByLabel('Supplier’s return reference').fill(`RMA-${run}`);
+     ```
+     The spec's line 131 has a typographic apostrophe (’), and the label in `en.json` (`warranty…rmaRef`, "Supplier's return reference") has a straight one ('). The line came in with `9a95aba7` (27-11) and is unchanged since; the run before this one never got that far, because it stopped at line 126. The fix is the slice's: `rma.getByLabel("Supplier's return reference")`.
+  2. **A second defect, for the same fix round:** `warranty-replace-dialog.png` (line 117) is taken after the run's serial number has been typed. The picture shows `JWR-R15676508-HT`, from `run = R${Date.now()…}`, unmasked, so its verification run would fail every time. Take the picture before filling `Serial number of the replacement` (as `warranty-rma-dialog` already does before its reference), or mask that field.
+  - The settle dialog (`warranty-settle-dialog`) comes after line 131, so it has not been pictured or looked at yet.
+- **What the update run wrote.** Not committed: the worktree's pictures are back to `main`'s, and the run's are kept in this session's scratchpad (`dl-update/`). 20 changed desktop-light pictures and 6 new ones of R3's. All looked at:
+  - Every staff page's menu gains Warranty claims: `design`, `admin-agents`, `tax-rates-one-company`, `finance-order-payments-accounts`, `imports-identity-left-out`, `imports-job`, `integration-health`, `settings-pipelines`, `procurement-vendors`, `profile`, `project-page`, `leads-walk-in`.
+  - The Executive's, General Manager's and Accounts' home pages gain the Warranty claims tile (`home-executive` is 108 px taller).
+  - `catalogue-items`, `catalogue-read-only` and `price-master-executive` gain R3's seeded pumps `JRN-WTY-DD/DL/PH` (Last changed stays masked).
+  - `stock-hubs` gains the quarantine bin `JQ-01`. `labels-hub-dialog` reads "5 labels".
+  - R3's own `warranty-list`, `warranty-claim-closed-gm`, `warranty-raise-dialog`, `warranty-identify-dialog` and `warranty-rma-dialog` show only fixed seed values (20-10-2026, 31-12-2099, 31-01-2025, `JRN/WC/DL/CLOSED`, `RMA-CLOSED`). `warranty-replace-dialog` shows the run's serial number, as in item 2 above.
+- **Not done:** desktop-dark and phone, the verification runs and the baselines' commit. Once the slice's two fixes are in, the journeys and baselines run again for each project on a fresh database. No migration or other check needs to run again, unless `main` moves.
