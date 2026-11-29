@@ -752,3 +752,32 @@ describe('the visit messages', () => {
     });
   });
 });
+
+describe('the visit tool and the reminders in another company', () => {
+  it('refuses the Concierge acting for another company, and the workers acting for another company', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const elsewhere = agentPrincipal('agent:concierge', OTHER);
+    expect(
+      await failed(
+        runBound(elsewhere, undefined, offerVisit, {
+          entityId: E,
+          threadId: customer.threadId,
+          projectId: project.projectId,
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failed(
+        runBound(elsewhere, undefined, proposeVisit, {
+          entityId: E,
+          threadId: customer.threadId,
+          offerId: newId(),
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(await failed(run(workers([OTHER]), remindVisits, { entityId: E }))).toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
