@@ -398,7 +398,8 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | FLD-01 to FLD-03 | 4 | — | Contracts: `packages/contracts/src/api/sync.test.ts`, `packages/contracts/src/api/field.test.ts`, `packages/contracts/src/api/mobile-auth.test.ts` |
 | FIN-01 | 5 | — | Numbering: `packages/domain/tests/numbering/next-document-no.test.ts` |
 | FIN-02, FIN-03 | 5 | — | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts` |
-| FIN-04 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
+| FIN-04 | 5 | FN3 | Reminders: `packages/domain/tests/commands/collections.test.ts`, `packages/db/tests/security/payment-reminders.test.ts`, `apps/web/tests/payment-reminders.test.ts`; ageing and its export: `packages/domain/tests/commands/collections.test.ts`, `apps/web/src/screens/collections.test.ts`; journeys `apps/web/e2e/collections.spec.ts` |
+| FIN-05 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
 | FIN-07 | 5 | — | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
 | HR-01 to HR-04 | 5 | — | — |
 | RPT-01 | 1, 5 | R1 | `packages/domain/tests/queries/home.test.ts`, `apps/web/src/screens/home.test.ts`, `apps/web/e2e/targets.spec.ts` |
