@@ -1,4 +1,6 @@
 import type {
+  // FN4 stock valuation reconciliation
+  StockCheckTallySource,
   // TC2 Tally ingest
   TallyCompanyProblem,
   TallyConnectorAlert,
@@ -1289,3 +1291,11 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
+// limits.
+export const STOCK_CHECK_TALLY_SOURCES = [
+  'entered',
+  'connector',
+] as const satisfies readonly StockCheckTallySource[];
+export const STOCK_CHECK_NOTE_MAX = 500;
+export const STOCK_CHECK_REASON_MAX = 300;

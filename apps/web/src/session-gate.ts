@@ -38,6 +38,8 @@ export const BOS_PREFIXES = [
   '/procurement',
   // TC2 Tally checks.
   '/tally-checks',
+  // FN4 the month-end stock check (and the other Finance screens of Phase 5).
+  '/finance',
   '/admin',
   '/settings',
   '/design',

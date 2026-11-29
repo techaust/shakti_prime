@@ -126,6 +126,8 @@ export const CLIENT_SCOPES = {
   '/targets': ['targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
+  // FN4 the month-end stock check.
+  '/finance': ['common', 'stockValuation'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

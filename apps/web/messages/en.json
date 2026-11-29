@@ -785,6 +785,7 @@
     "adminIntegrations": "Integration health",
     "adminTally": "Tally connector",
     "tallyChecks": "Tally checks",
+    "stockValuationChecks": "Month-end stock check",
     "catalogue": "Catalogue",
     "settingsTax": "Tax rates",
     "adminRoles": "Roles",
@@ -895,6 +896,7 @@
       "adminIntegrations": "See updates waiting to go out, send held-back ones again, and time delivery.",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
+      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
       "catalogue": "See every item and kit the group sells, with their specifications.",
       "settingsTax": "Keep the GST rates and composite supply splits up to date.",
       "adminRoles": "Choose what each role can see and do.",
@@ -6726,6 +6728,85 @@
     "unlink": "Unlink",
     "unlinkLabel": "Unlink {tally} from {company}",
     "unlinked": "The Tally company is unlinked. Its records are no longer read."
+  },
+  "stockValuation": {
+    "title": "Month-end stock check",
+    "intro": "At the end of each month, set Tally's closing stock value beside the value of the stock Shakti Prime holds on that day. Shakti Prime keeps the record; any adjustment is made in Tally.",
+    "company": "Company",
+    "monthLabel": "{month} {year}",
+    "months": {
+      "january": "January",
+      "february": "February",
+      "march": "March",
+      "april": "April",
+      "may": "May",
+      "june": "June",
+      "july": "July",
+      "august": "August",
+      "september": "September",
+      "october": "October",
+      "november": "November",
+      "december": "December"
+    },
+    "list": {
+      "title": "Checked months"
+    },
+    "caption": "Months checked against Tally, newest first",
+    "empty": "No month has been checked yet.",
+    "loadMore": "Show older months",
+    "columns": {
+      "month": "Month",
+      "bosValue": "Stock value in Shakti Prime",
+      "tallyValue": "Tally closing stock",
+      "difference": "Difference",
+      "recorded": "Last recorded"
+    },
+    "corrected": "Corrected, version {version}",
+    "source": {
+      "entered": "Typed in from Tally",
+      "connector": "Read from Tally's stock summary"
+    },
+    "record": {
+      "title": "Record a month",
+      "intro": "Choose a month that has ended and type Tally's closing stock value for its last day. The stock value in Shakti Prime is read when you record it and stays as it was then.",
+      "month": "Month",
+      "year": "Year",
+      "monthOpen": "This month isn't over yet. Choose a month that has ended.",
+      "monthChecked": "This month is already recorded. Open it from the list below to correct it.",
+      "tallyValue": "Tally closing stock value",
+      "tallyValueHelper": "In rupees, as Tally's stock summary shows it for the month's last day.",
+      "valueInvalid": "Type an amount in rupees, such as 12,45,000.50.",
+      "note": "Note",
+      "noteHelper": "Optional. Say what explains the difference, if you know.",
+      "record": "Record check",
+      "done": "The stock check for {month} is recorded."
+    },
+    "month": {
+      "title": "{month}",
+      "none": "This month has no stock check yet.",
+      "bosValue": "Stock value in Shakti Prime",
+      "tallyValue": "Tally closing stock",
+      "difference": "Difference (Shakti Prime less Tally)",
+      "source": "Tally's figure",
+      "noteTerm": "Note",
+      "noNote": "No note",
+      "edit": "Correct figures",
+      "history": "History",
+      "version": "Version {version}",
+      "recordedBy": "Recorded <when></when> by {name}",
+      "someone": "a former member of staff",
+      "versionFigures": "Tally closing stock {tally}, difference {difference}",
+      "reason": "Why it was corrected: {reason}",
+      "note": "Note: {note}"
+    },
+    "correct": {
+      "title": "Correct {month}",
+      "intro": "Type Tally's figure and the note as they should be. The stock value in Shakti Prime stays as first recorded, and the earlier figures stay in the history.",
+      "reason": "Why it is being corrected",
+      "reasonMissing": "Say why the figures are being corrected.",
+      "submit": "Save correction",
+      "done": "The stock check for {month} is corrected."
+    }
   },
   "tallyChecks": {
     "title": "Tally checks",

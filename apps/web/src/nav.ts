@@ -35,6 +35,8 @@ import {
   Palette,
   Percent,
   Plug,
+  // FN4 stock valuation reconciliation
+  Scale,
   ScrollText,
   Shuffle,
   Store,
@@ -494,6 +496,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // tally.snapshot.confirm
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
+  },
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end
+  // stock check, Accounts'. Its values are read with finance.cost.read and recorded with
+  // finance.recon.write (finance.stock_valuation.record and .revise).
+  {
+    id: 'stock-valuation-checks',
+    href: '/finance/stock-valuation',
+    label: 'stockValuationChecks',
+    icon: Scale,
+    group: 'work',
+    requires: [
+      { key: 'finance.recon.write', scope: 'entity' },
+      { key: 'finance.cost.read', scope: 'entity' },
+    ],
   },
   // J1: the steps new projects follow, published by the Executive (projects.template.publish).
   {
