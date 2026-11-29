@@ -28,6 +28,7 @@ import {
   proposeSlot,
   suggestScheduleSlots,
 } from '../../actions/schedule';
+import { bookVisit } from '../../actions/visits';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import {
@@ -92,7 +93,10 @@ export function VisitForm({
   const [offered, setOffered] = useState<SlotSuggestionsDto['suggestions'] | undefined>();
   const propose = useCommand(proposeSlot);
   const move = useCommand(moveSlot);
-  const command = target.mode === 'propose' ? propose : move;
+  // J9: a new visit is proposed, or booked at once (proposed and confirmed in one save).
+  const book = useCommand(bookVisit);
+  const [intent, setIntent] = useState<'propose' | 'book'>('propose');
+  const command = target.mode === 'propose' ? (intent === 'book' ? book : propose) : move;
   const { fieldError, formFailure } = useFieldFailure(command.failure, ['overrideReason']);
 
   function change(next: Partial<VisitPlan>) {
@@ -125,9 +129,14 @@ export function VisitForm({
     if (problem !== undefined) return;
     const visit = visitOf(plan);
     const reason = formText(new FormData(e.currentTarget), 'reason');
+    // Which button sent the form: Book visit books at once, Propose visit proposes.
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const booking = submitter?.getAttribute('value') === 'book';
+    setIntent(booking ? 'book' : 'propose');
     const save = (overrideReason: string | null) => {
       const input = saveInputOf(target, visit, overrideReason);
       if ('slotId' in input) move.run(input, onDone);
+      else if (booking) book.run(input, onDone);
       else propose.run(input, onDone);
     };
     const step = visitStep(conflicts, reason);
@@ -303,13 +312,29 @@ export function VisitForm({
             <Button variant="secondary" onClick={onClose}>
               {common('cancel')}
             </Button>
-            <Button type="submit" pending={command.pending || check.pending}>
-              {clashing
-                ? t('saveAnyway')
-                : target.mode === 'propose'
-                  ? t('proposeSubmit')
-                  : t('moveSubmit')}
-            </Button>
+            {target.mode === 'propose' ? (
+              <>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  value="propose"
+                  pending={(propose.pending || check.pending) && intent === 'propose'}
+                >
+                  {clashing ? t('saveAnyway') : t('proposeSubmit')}
+                </Button>
+                <Button
+                  type="submit"
+                  value="book"
+                  pending={(book.pending || check.pending) && intent === 'book'}
+                >
+                  {clashing ? t('bookAnyway') : t('bookSubmit')}
+                </Button>
+              </>
+            ) : (
+              <Button type="submit" pending={command.pending || check.pending}>
+                {clashing ? t('saveAnyway') : t('moveSubmit')}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

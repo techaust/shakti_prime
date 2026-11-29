@@ -102,3 +102,36 @@ export const VisitRemindersDto = z
   })
   .strict();
 export type VisitRemindersDto = z.infer<typeof VisitRemindersDto>;
+
+/** `projects.visit.offers` (a read): the visit times the assistant offered on one chat. */
+export const ThreadVisitOffersInput = z
+  .object({ entityId: EntityIdSchema, threadId: IdSchema })
+  .strict();
+export type ThreadVisitOffersInput = z.input<typeof ThreadVisitOffersInput>;
+
+/**
+ * One time the assistant offered on a chat, as the chat shows it: its place, when, the project (its
+ * number only when the viewer reads the project), whether the customer picked it, and the state of
+ * the visit the pick made (null when the viewer does not read it).
+ */
+export const ThreadVisitOfferDto = z
+  .object({
+    id: IdSchema,
+    batchId: IdSchema,
+    position: z.number().int().min(1).max(VISIT_OFFER_MAX),
+    projectId: IdSchema,
+    projectNo: z.string().nullable(),
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    offeredAt: z.iso.datetime(),
+    expiresAt: z.iso.datetime(),
+    chosenAt: z.iso.datetime().nullable(),
+    slotId: IdSchema.nullable(),
+    slotState: z.enum(['proposed', 'confirmed', 'done', 'cancelled']).nullable(),
+  })
+  .strict();
+export type ThreadVisitOfferDto = z.infer<typeof ThreadVisitOfferDto>;
+
+/** The chat's newest offers, newest first, each with its times by place (at most three offers). */
+export const ThreadVisitOffersDto = z.object({ offers: z.array(ThreadVisitOfferDto) }).strict();
+export type ThreadVisitOffersDto = z.infer<typeof ThreadVisitOffersDto>;

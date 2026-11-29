@@ -6095,6 +6095,23 @@
       "takenOver": "You now answer this chat.",
       "givenBack": "The assistant drafts replies in this chat again."
     },
+    "visitOffers": {
+      "label": "Visit times offered by the assistant",
+      "heading": "Visit times the assistant offered",
+      "offeredAt": "Offered {when}",
+      "offeredFor": "Offered {when} for {projectNo}",
+      "time": "{number}. {day}, {from} to {to}",
+      "picked": "Picked by the customer",
+      "outcome": {
+        "proposed": "Waiting for a person",
+        "booked": "Booked",
+        "closed": "Not booked",
+        "lapsed": "No longer open",
+        "open": "Waiting for the customer"
+      },
+      "waitsForPerson": "The customer's pick is a proposed visit until someone confirms it.",
+      "openSchedule": "Open the visit schedule"
+    },
     "draft": {
       "heading": "Reply drafted by the assistant",
       "helper": "Read it first. Nothing goes to the customer until you send it.",
@@ -7832,6 +7849,7 @@
       "cancelReason": "Cancelled because: {reason}",
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
       "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
+      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule",
       "orderLabel": "Order"
     },
     "tabs": {
@@ -8054,6 +8072,7 @@
     "slotLabel": "{projectNo} · {step}",
     "moved": "Visit moved.",
     "proposed": "Visit proposed. Confirm it to book it.",
+    "booked": "Visit booked.",
     "previousWeek": "Previous week",
     "previousDay": "Previous day",
     "today": "Today",
@@ -8112,6 +8131,7 @@
       "agendaWhen": "{day}, {from} to {to}",
       "agendaPlace": "{village} · {state}",
       "withCrew": "With a crew",
+      "byAssistant": "Picked by the customer on WhatsApp",
       "announce": {
         "pickedUp": "Picked up the visit for {projectNo}.",
         "over": "The visit for {projectNo} is over {place}.",
@@ -8148,6 +8168,8 @@
       "reasonMissing": "Give a reason to book over the clash, or change the visit.",
       "saveAnyway": "Book anyway",
       "proposeSubmit": "Propose visit",
+      "bookSubmit": "Book visit",
+      "bookAnyway": "Book and confirm anyway",
       "moveSubmit": "Move visit"
     },
     "slot": {
@@ -8165,6 +8187,8 @@
       "travel": "Travel",
       "travelMinutes": "{minutes, plural, one {# minute} other {# minutes}} from the visit before",
       "overrideReason": "Booked over a clash because",
+      "proposedBy": "Proposed from",
+      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
       "cancelReason": "Why is the visit cancelled",
       "doneNote": "Note about the visit",
       "doneNoteHelper": "Optional. What was done, or anything the office should know.",

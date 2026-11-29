@@ -1156,4 +1156,5 @@ export { bookVisit } from './commands/projects/visit-book';
 export { offerVisit } from './commands/projects/visit-offer';
 export { proposeVisit } from './commands/projects/visit-propose';
 export { remindVisits } from './commands/projects/visit-remind';
+export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export { pickVisitOffers, visitMilestoneValues, visitTimeWords } from './projects/visits';
