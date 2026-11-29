@@ -200,6 +200,10 @@ import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-bu
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+import {
+  listStockValuationChecks,
+  readStockValuationHistory,
+} from '../../src/queries/finance/stock-valuation';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -433,6 +437,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // FN1: an order's Payments tab, a company's payment terms and a proforma's print loader.
   readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
   listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
+  // FN4: a company's stock valuation checks, with finance.cost.read only.
+  listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
+  readStockValuationHistory: (ctx) =>
+    readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
