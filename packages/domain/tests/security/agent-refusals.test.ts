@@ -95,6 +95,13 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
   'tally.connector.retire_key': { connectorId: newId() },
   'tally.connector.revoke': { connectorId: newId() },
+  // TC4: a connector release, an Executive's in person.
+  'tally.release.publish': {
+    version: '9.9.9',
+    url: 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v9.9.9/shakti-tally-connector.exe',
+    sha256: 'ab'.repeat(32),
+    signature: Buffer.alloc(64, 7).toString('base64'),
+  },
 };
 
 /**

@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, tallyConnectorReleaseUrl, type Principal } from '@shakti/contracts';
 import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import {
   envelopeCipher,
@@ -7,6 +7,7 @@ import {
   mapTallyCompany,
   memoryKeyValue,
   newConnectorKey,
+  publishTallyRelease,
   registerTallyConnector,
   retireTallyConnectorKey,
   revokeTallyConnector,
@@ -146,7 +147,16 @@ beforeAll(async () => {
   });
 });
 
+/** TC4: the releases this run published, removed afterwards (releases are append-only). */
+const releases: string[] = [];
+
 afterAll(async () => {
+  await asMigrator(async (m) => {
+    await m`delete from tally_connector_update_reports where connector_id = ${connectorId}`;
+    if (releases.length > 0) {
+      await m`delete from tally_connector_releases where id = any (${releases}::uuid[])`;
+    }
+  });
   const [row] = await asMigrator(
     (m) => m<{ revoked: boolean }[]>`
       select revoked_at is not null as revoked from tally_connectors where id = ${connectorId}`,
@@ -453,6 +463,51 @@ describe('the snapshot and heartbeat routes', () => {
     );
     expect(status).toBe(200);
     expect(body).toMatchObject({ latestVersion: '1.2.0', updateAvailable: false });
+  });
+
+  it('once a release is published, answers it to the connector and offers it with the heartbeat', async () => {
+    // Newer than any release an earlier run left: the run's seconds as the minor and patch.
+    const seconds = Math.floor(Date.now() / 1000);
+    const version = `3.${String(Math.floor(seconds / 1_000_000))}.${String(seconds % 1_000_000)}`;
+    const release = await executeCommand(exec, { entityIds: [1] }, publishTallyRelease, {
+      version,
+      url: tallyConnectorReleaseUrl(version),
+      sha256: 'ef'.repeat(32),
+      signature: Buffer.alloc(64, 5).toString('base64'),
+    });
+    releases.push(release.id);
+    const answered = await json(await tallyReleaseRoute(signed('GET', `${BASE}/release`), deps()));
+    expect(answered).toEqual({
+      status: 200,
+      body: {
+        version,
+        url: tallyConnectorReleaseUrl(version),
+        sha256: 'ef'.repeat(32),
+        signature: Buffer.alloc(64, 5).toString('base64'),
+        publishedAt: release.publishedAt,
+      },
+    });
+    const beat = await json(
+      await tallyHeartbeatRoute(
+        signed('POST', `${BASE}/heartbeat`, {
+          body: {
+            connectorVersion: '1.2.0',
+            tallyVersion: 'TallyPrime 5.1',
+            companies: [{ name: COMPANY, lastAlterId: 10, reachable: true }],
+            queueDepth: 0,
+            update: { version, problem: 'bad_signature' },
+          },
+        }),
+        deps(),
+      ),
+    );
+    expect(beat.status).toBe(200);
+    expect(beat.body).toMatchObject({ latestVersion: version, updateAvailable: true });
+    const [report] = await asMigrator(
+      (m) => m<{ version: string; problem: string }[]>`
+        select version, problem from tally_connector_update_reports where connector_id = ${connectorId}`,
+    );
+    expect(report).toEqual({ version, problem: 'bad_signature' });
   });
 
   it('refuses every call of a revoked connector', async () => {

@@ -155,6 +155,11 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // TC2: a connector key's hash.
   'tally.connector.register': { key: TALLY_KEY },
   'tally.connector.rotate': { key: TALLY_KEY },
+  // TC4: a release's SHA-256 in hex and CI's signature in base64.
+  'tally.release.publish': {
+    sha256: `${AADHAAR}${'a'.repeat(52)}`,
+    signature: `${AADHAAR}${'A'.repeat(74)}==`,
+  },
   // J2: a lender's reference for a loan application or account is a long number by design.
   'crm.loan.create': { reference: AADHAAR },
   'crm.loan.sanction': { reference: AADHAAR },

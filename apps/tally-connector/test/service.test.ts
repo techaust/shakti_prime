@@ -1,0 +1,158 @@
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createMemoryLog } from '../src/log';
+import { runService, type ServiceOptions } from '../src/service';
+import type { Settings } from '../src/settings';
+import { RESTART_EXIT_CODE, type Launch } from '../src/updater';
+import { FixtureTally } from './fixture-tally';
+import { COMPANIES, CONNECTOR_ID, FAST, KEY, tempDir } from './harness';
+import { ReleaseHost, releaseAnswer, releaseKeys } from './release-host';
+import { StubBos } from './stub-bos';
+
+// TC4 the service with its self-update (docs/03-roadmap-appendix/phase5.md §9.2): a trial run ends
+// once the BOS answered its heartbeat, and only then; the service installs a verified release that
+// passes its trial and ends for WinSW to start it; a release that fails is reported with the next
+// heartbeat while the running version carries on.
+
+const OLD_BYTES = Buffer.from('the running connector');
+const NEW_BYTES = Buffer.from('the new connector');
+const keys = releaseKeys();
+
+const QUICK: Settings = {
+  ...FAST,
+  heartbeatEveryMs: 50,
+  readEveryMs: 50,
+  updateLookEveryMs: 30,
+  trialTimeoutMs: 2_000,
+};
+
+let tally: FixtureTally;
+let bos: StubBos;
+let host: ReleaseHost;
+let dir: { dir: string; remove: () => void };
+let executable: string;
+
+/** GitHub's hosts to the release host, everything else (the stub BOS) as it is. */
+const fetchBoth: typeof fetch = (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input.toString());
+  return url.protocol === 'https:' ? host.fetch(input, init) : fetch(input, init);
+};
+
+function options(overrides: Partial<ServiceOptions>): ServiceOptions {
+  return {
+    config: {
+      bosUrl: bos.url,
+      connectorId: CONNECTOR_ID,
+      key: KEY,
+      companies: COMPANIES,
+    },
+    outboxPath: join(dir.dir, 'outbox.sqlite'),
+    tallyUrl: tally.url,
+    log: createMemoryLog(),
+    settings: QUICK,
+    executable: undefined,
+    trialMarker: undefined,
+    publicKeys: [keys.publicPem],
+    stopped: new Promise<void>(() => undefined),
+    version: '0.1.0',
+    fetch: fetchBoth,
+    ...overrides,
+  };
+}
+
+const trialPasses: Launch = (_file, env) =>
+  spawn(
+    process.execPath,
+    [
+      '-e',
+      `require('node:fs').writeFileSync(process.env.TALLY_CONNECTOR_TRIAL, JSON.stringify({ version: '0.2.0' }))`,
+    ],
+    { env, stdio: 'ignore' },
+  );
+
+beforeEach(async () => {
+  tally = new FixtureTally();
+  for (const company of COMPANIES) tally.addCompany(company.name);
+  await tally.start();
+  bos = new StubBos(CONNECTOR_ID, KEY);
+  await bos.start();
+  host = new ReleaseHost();
+  await host.start();
+  host.files.set('0.2.0', NEW_BYTES);
+  dir = tempDir();
+  executable = join(dir.dir, 'shakti-tally-connector.exe');
+  writeFileSync(executable, OLD_BYTES);
+});
+
+afterEach(async () => {
+  await tally.close();
+  await bos.close();
+  await host.close();
+  dir.remove();
+});
+
+describe('a trial run', () => {
+  it('ends once the BOS answered its heartbeat, leaving the marker its parent waits for', async () => {
+    const marker = join(dir.dir, 'update-trial.json');
+    const code = await runService(options({ trialMarker: marker, version: '0.2.0' }));
+    expect(code).toBe(0);
+    expect(JSON.parse(readFileSync(marker, 'utf8'))).toEqual({ version: '0.2.0' });
+    expect(bos.heartbeats[0]?.connectorVersion).toBe('0.2.0');
+  });
+
+  it('leaves no marker while the BOS does not answer', async () => {
+    bos.knobs.down = true;
+    const marker = join(dir.dir, 'update-trial.json');
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    setTimeout(stop, 300);
+    expect(await runService(options({ trialMarker: marker, stopped }))).toBe(1);
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe('the service’s self-update', () => {
+  it('installs a verified release that passes its trial, and ends for WinSW to start it', async () => {
+    bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
+    const code = await runService(options({ executable, launch: trialPasses }));
+    expect(code).toBe(RESTART_EXIT_CODE);
+    expect(readFileSync(executable)).toEqual(NEW_BYTES);
+    expect(readFileSync(join(dir.dir, 'shakti-tally-connector.previous.exe'))).toEqual(OLD_BYTES);
+  });
+
+  it('keeps the running version and reports a release whose signature fails', async () => {
+    bos.latestRelease = releaseAnswer(releaseKeys(), '0.2.0', NEW_BYTES);
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    const running = runService(options({ executable, launch: trialPasses, stopped }));
+    for (let i = 0; i < 100 && !bos.heartbeats.some((h) => h.update !== undefined); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    stop();
+    expect(await running).toBe(0);
+    expect(bos.heartbeats.find((h) => h.update !== undefined)?.update).toEqual({
+      version: '0.2.0',
+      problem: 'bad_signature',
+    });
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+    expect(host.requests).toEqual([]);
+  });
+
+  it('never replaces itself when not run as the packaged executable', async () => {
+    bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    setTimeout(stop, 300);
+    expect(await runService(options({ stopped, launch: trialPasses }))).toBe(0);
+    expect(host.requests).toEqual([]);
+    expect(bos.calls).not.toContain('GET /api/v1/connector/tally/release');
+  });
+});

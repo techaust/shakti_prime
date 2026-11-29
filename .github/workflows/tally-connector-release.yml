@@ -1,0 +1,90 @@
+name: Tally connector release
+
+# A release of the Tally connector (docs/03-roadmap-appendix/phase5.md §2 question 2 and §9.2): on
+# a tag tally-connector-v<version>, the connector's tests on Windows, then the single executable as
+# tally-connector.yml builds it, checked to answer the tag's version, signed with the Ed25519 key in
+# the secret TALLY_CONNECTOR_SIGNING_KEY (the owner's, never in the repository) and attached to the
+# tag's GitHub release with its SHA-256 and its signature. An Executive then publishes the release in
+# Admin, Integrations, Tally from the four values in the release's notes; each connector installs it
+# only when the signature verifies with the release key it was built with
+# (apps/tally-connector/src/release-key.ts). Without the secret, the job stops at its first step.
+
+on:
+  push:
+    tags: ['tally-connector-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tally-connector-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tally connector release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      # Only to make the tag's GitHub release and attach its three files.
+      contents: write
+    steps:
+      - name: The signing key is set
+        shell: pwsh
+        env:
+          TALLY_CONNECTOR_SIGNING_KEY: ${{ secrets.TALLY_CONNECTOR_SIGNING_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TALLY_CONNECTOR_SIGNING_KEY)) {
+            Write-Output '::error::The release cannot be signed: the secret TALLY_CONNECTOR_SIGNING_KEY is not set. The owner adds it under Settings, Secrets and variables, Actions (apps/tally-connector/README.md, Releases), then pushes the tag again under a new version.'
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @shakti/tally-connector typecheck
+      - run: pnpm --filter @shakti/tally-connector test
+      - name: The single executable
+        run: node apps/tally-connector/packaging/build-sea.ts
+      - name: The tag names the version built
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring('tally-connector-v'.Length)
+          $built = (& apps/tally-connector/dist/shakti-tally-connector.exe version | Out-String).Trim()
+          if ($built -ne $version) {
+            Write-Output "::error::The tag names version $version, but the connector built is $built. Set CONNECTOR_VERSION in apps/tally-connector/src/settings.ts to the tag's version first."
+            exit 1
+          }
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Sign the executable
+        shell: pwsh
+        env:
+          TALLY_CONNECTOR_SIGNING_KEY: ${{ secrets.TALLY_CONNECTOR_SIGNING_KEY }}
+        run: node apps/tally-connector/packaging/sign-release.ts apps/tally-connector/dist/shakti-tally-connector.exe $env:RELEASE_VERSION
+      - name: The GitHub release, with the values to publish in the BOS
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dist = 'apps/tally-connector/dist'
+          $sha256 = (Get-Content "$dist/shakti-tally-connector.exe.sha256" -Raw).Trim()
+          $signature = (Get-Content "$dist/shakti-tally-connector.exe.sig" -Raw).Trim()
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/shakti-tally-connector.exe"
+          $notes = @(
+            "The Tally connector, version $env:RELEASE_VERSION, built and signed by this workflow.",
+            '',
+            'To offer it to the office PC, an Executive opens Admin, Integrations, Tally in the BOS and publishes a new version with these four values:',
+            '',
+            "- Version: ``$env:RELEASE_VERSION``",
+            "- Download address: ``$url``",
+            "- Check code (SHA-256): ``$sha256``",
+            "- Signature: ``$signature``"
+          ) -join "`n"
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME `
+            "$dist/shakti-tally-connector.exe" `
+            "$dist/shakti-tally-connector.exe.sha256" `
+            "$dist/shakti-tally-connector.exe.sig" `
+            --verify-tag --title "Tally connector $env:RELEASE_VERSION" --notes-file release-notes.md
