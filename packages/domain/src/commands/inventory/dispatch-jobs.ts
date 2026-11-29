@@ -78,7 +78,11 @@ export const watchEwayBills = defineCommand({
         after: { alerted: rows.length },
       });
     }
-    return { entityId: input.entityId, alerted: rows.length, more: rows.length === EWAY_WATCH_BATCH };
+    return {
+      entityId: input.entityId,
+      alerted: rows.length,
+      more: rows.length === EWAY_WATCH_BATCH,
+    };
   },
 });
 
@@ -102,11 +106,9 @@ export const attachChallanPdf = defineCommand({
       sql`select app.attach_challan_pdf(${input.entityId}::smallint, ${input.challanId}::uuid, ${input.fileId}::uuid) as attached`,
     )) as unknown as { attached: boolean }[];
     if (rows[0]?.attached !== true) {
-      throw new DomainError(
-        'conflict',
-        `challan ${input.challanId} takes no PDF ${input.fileId}`,
-        { reason: 'challan_pdf_mismatch' },
-      );
+      throw new DomainError('conflict', `challan ${input.challanId} takes no PDF ${input.fileId}`, {
+        reason: 'challan_pdf_mismatch',
+      });
     }
     ctx.audit({
       aggregateType: 'delivery_challan',

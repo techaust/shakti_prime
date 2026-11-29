@@ -23,7 +23,9 @@ export interface EwayWatchOptions {
  * within the warning hours or has lapsed, in its own transaction; its events tell each dispatch's
  * maker and the company's Inventory Managers. The count of alerts is logged for G3's Sentry alert.
  */
-export async function runEwayWatch(options: EwayWatchOptions = {}): Promise<EwayWatchWorkerResponse> {
+export async function runEwayWatch(
+  options: EwayWatchOptions = {},
+): Promise<EwayWatchWorkerResponse> {
   const now = options.now ?? Date.now;
   const started = now();
   const { requestId } = options;
@@ -46,12 +48,9 @@ export async function runEwayWatch(options: EwayWatchOptions = {}): Promise<Eway
         logger.log('info', 'inventory.eway_watch_stopped', { requestId, alerted });
         return EwayWatchWorkerResponse.parse({ alerted, done: false });
       }
-      const batch: EwayWatchDto = await executeCommand(
-        principal,
-        scope(entityId),
-        watchEwayBills,
-        { entityId },
-      );
+      const batch: EwayWatchDto = await executeCommand(principal, scope(entityId), watchEwayBills, {
+        entityId,
+      });
       alerted += batch.alerted;
       if (!batch.more) break;
     }

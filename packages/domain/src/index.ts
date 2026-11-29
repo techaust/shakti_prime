@@ -259,6 +259,7 @@ export {
   listLapsingDispatches,
   listOrderDispatches,
   readDispatchSheet,
+  resolveDispatchScan,
 } from './queries/inventory/dispatch';
 export {
   previewLineAvailability,

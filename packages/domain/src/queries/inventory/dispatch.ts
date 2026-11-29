@@ -8,10 +8,13 @@ import {
   ListOrderDispatchesInput,
   OrderDispatchesDto,
   ReadDispatchInput,
+  ResolveDispatchScanInput,
   type DispatchRowDto,
+  type DispatchScanDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { parseLabelPayload } from '../../labels/payload';
 import { toPaise } from '../../money/paise';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
@@ -284,8 +287,11 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
     addressLines:
       facts === undefined
         ? []
-        : [facts.address, [facts.village, facts.tehsil].filter(Boolean).join(', '), [facts.district, facts.pin].filter(Boolean).join(' ')]
-            .filter((line): line is string => line !== null && line !== ''),
+        : [
+            facts.address,
+            [facts.village, facts.tehsil].filter(Boolean).join(', '),
+            [facts.district, facts.pin].filter(Boolean).join(' '),
+          ].filter((line): line is string => line !== null && line !== ''),
     consignmentValue: value,
     needsEwayBill:
       row.consignmentValue === null
@@ -337,4 +343,36 @@ export async function listOrderDispatches(
      group by r.warehouse_id, w.name
      order by w.name`)) as unknown as OrderDispatchesDto['hubs'];
   return OrderDispatchesDto.parse({ dispatches: await rowsOf(ctx, rows), hubs });
+}
+
+/**
+ * `inventory.dispatch.scan`: what a code scanned on the picking screen is for one line of a
+ * dispatch: Q1's serial label (`parseLabelPayload()`), or a serial number as the maker printed it.
+ * A serial of the line's item that the company holds in stock answers `known` with its number; one
+ * of another item, or another kind of label (a bin, a package), `wrong_pattern`; anything else
+ * `unknown`. Whether it is held for the order line is the pick's own check.
+ */
+export async function resolveDispatchScan(ctx: Ctx, rawInput: unknown): Promise<DispatchScanDto> {
+  const input = parseQueryInput(ResolveDispatchScanInput, rawInput, 'inventory.dispatch.scan');
+  requireCompany(ctx, input.entityId);
+  const [line] = (await ctx.tx.execute(sql`
+    select l.item_id as "itemId" from dispatch_lines l
+     where l.id = ${input.lineId} and l.dispatch_id = ${input.dispatchId}
+       and l.entity_id = ${input.entityId}`)) as unknown as { itemId: string }[];
+  if (line === undefined) return { verdict: 'unknown' };
+  const parsed = parseLabelPayload(input.code);
+  if (parsed.kind === 'unknown') return { verdict: 'wrong_pattern' };
+  if (parsed.kind === 'label' && parsed.labelKind !== 'serial') return { verdict: 'wrong_pattern' };
+  const match =
+    parsed.kind === 'label'
+      ? sql`s.id = ${parsed.id}`
+      : sql`lower(s.serial_no) = lower(${input.code}) and s.item_id = ${line.itemId}`;
+  const [serial] = (await ctx.tx.execute(sql`
+    select s.serial_no as "serialNo", s.item_id as "itemId", s.state from serials s
+     where s.entity_id = ${input.entityId} and ${match}
+     limit 1`)) as unknown as { serialNo: string; itemId: string; state: string }[];
+  if (serial === undefined) return { verdict: 'unknown' };
+  if (serial.itemId !== line.itemId) return { verdict: 'wrong_pattern' };
+  if (serial.state !== 'in_stock' && serial.state !== 'reserved') return { verdict: 'unknown' };
+  return { verdict: 'known', value: serial.serialNo };
 }

@@ -384,7 +384,9 @@ export type DispatchListDto = z.infer<typeof DispatchListDto>;
 export const ListLapsingDispatchesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ListLapsingDispatchesInput = z.input<typeof ListLapsingDispatchesInput>;
 
-export const ReadDispatchInput = z.object({ entityId: EntityIdSchema, dispatchId: IdSchema }).strict();
+export const ReadDispatchInput = z
+  .object({ entityId: EntityIdSchema, dispatchId: IdSchema })
+  .strict();
 export type ReadDispatchInput = z.input<typeof ReadDispatchInput>;
 
 /** A line of a dispatch, as the sheet and the picking screen show it. */
@@ -460,10 +462,27 @@ export const OrderDispatchesDto = z
   .object({
     dispatches: z.array(DispatchRowDto),
     hubs: z.array(
-      z
-        .object({ hubId: IdSchema, hubName: z.string(), lines: z.number().int().min(1) })
-        .strict(),
+      z.object({ hubId: IdSchema, hubName: z.string(), lines: z.number().int().min(1) }).strict(),
     ),
   })
   .strict();
 export type OrderDispatchesDto = z.infer<typeof OrderDispatchesDto>;
+
+/** What the picking screen asks of one scanned code for one line. */
+export const ResolveDispatchScanInput = z
+  .object({
+    entityId: EntityIdSchema,
+    dispatchId: IdSchema,
+    lineId: IdSchema,
+    code: z.string().trim().min(1).max(200),
+  })
+  .strict();
+export type ResolveDispatchScanInput = z.input<typeof ResolveDispatchScanInput>;
+
+/** A serial of the line's item the company holds, by its number; or why not. */
+export const DispatchScanDto = z.discriminatedUnion('verdict', [
+  z.object({ verdict: z.literal('known'), value: z.string() }).strict(),
+  z.object({ verdict: z.literal('unknown') }).strict(),
+  z.object({ verdict: z.literal('wrong_pattern') }).strict(),
+]);
+export type DispatchScanDto = z.infer<typeof DispatchScanDto>;

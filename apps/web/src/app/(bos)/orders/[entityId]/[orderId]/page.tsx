@@ -6,10 +6,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
+import { listOrderDispatches } from '../../../../../actions/dispatch';
 import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
+import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
@@ -61,7 +63,9 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // caller who may not read the customer's loans sees the order without the Loan tab; a caller
   // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
   // shown in its place.
-  const [order, loans, availability, reservations, hubs, payments] = await Promise.all([
+  // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
+  const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
+  const [order, loans, availability, reservations, hubs, payments, dispatches] = await Promise.all([
     getOrder({ entityId, orderId }),
     getOrderLoans({ entityId, orderId }),
     // H2: each line's availability, and the holds for a reader of stock.
@@ -69,6 +73,9 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     readsStock ? listReservations({ entityId, orderId }) : undefined,
     canAdjust ? listHubs({}) : undefined,
     getOrderPayments({ entityId, orderId }),
+    readsStock || canDispatch
+      ? listOrderDispatches({ entityId, salesOrderId: orderId })
+      : undefined,
   ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   const t = await getTranslations('orders');
@@ -113,6 +120,14 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       }
       project={projectPart}
     >
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderDispatches
+          entityId={entityId}
+          salesOrderId={orderId}
+          data={dispatches.data}
+          canDispatch={canDispatch}
+        />
+      ) : null}
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
       {payments.ok ? (
         <OrderPaymentsPanel initial={payments.data} />
