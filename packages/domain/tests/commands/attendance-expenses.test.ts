@@ -119,7 +119,6 @@ async function projectAt(place: { lat: number; lng: number } | null, assignee: s
 }
 
 const checkInput = (
-  by: Principal,
   selfieFileId: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> => ({
@@ -206,12 +205,12 @@ describe('hr.attendance.check_in', () => {
   it('is refused to an agent and to a principal without the grant', async () => {
     const selfie = await upload('attendance_selfie', engineer.id);
     const agent = principalFor('agent:orchestrator', [E]);
-    expect(await failure(agent, checkIn, checkInput(agent, selfie))).toMatchObject({
+    expect(await failure(agent, checkIn, checkInput(selfie))).toMatchObject({
       code: 'forbidden',
       stage: 'guard',
     });
     const bare = { ...engineer, permissions: [] };
-    expect(await failure(bare, checkIn, checkInput(bare, selfie))).toMatchObject({
+    expect(await failure(bare, checkIn, checkInput(selfie))).toMatchObject({
       code: 'forbidden',
       stage: 'guard',
     });
@@ -219,14 +218,14 @@ describe('hr.attendance.check_in', () => {
 
   it('is refused for a company outside the request', async () => {
     const selfie = await upload('attendance_selfie', engineer.id);
-    expect(
-      await failure(engineer, checkIn, checkInput(engineer, selfie, { entityId: OTHER })),
-    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+    expect(await failure(engineer, checkIn, checkInput(selfie, { entityId: OTHER }))).toMatchObject(
+      { code: 'forbidden', reason: 'config_company_scope' },
+    );
   });
 
   it('needs the person on the company’s staff list', async () => {
     const selfie = await upload('attendance_selfie', unlisted.id);
-    expect(await failure(unlisted, checkIn, checkInput(unlisted, selfie))).toMatchObject({
+    expect(await failure(unlisted, checkIn, checkInput(selfie))).toMatchObject({
       code: 'forbidden',
       reason: 'own_employee_missing',
     });
@@ -237,7 +236,7 @@ describe('hr.attendance.check_in', () => {
     const pending = await upload('attendance_selfie', engineer.id, 'pending');
     const receipt = await upload('expense_receipt', engineer.id);
     for (const selfie of [theirs, pending, receipt]) {
-      expect(await failure(engineer, checkIn, checkInput(engineer, selfie))).toMatchObject({
+      expect(await failure(engineer, checkIn, checkInput(selfie))).toMatchObject({
         code: 'not_found',
         reason: 'attendance_selfie_missing',
       });
@@ -251,7 +250,7 @@ describe('hr.attendance.check_in', () => {
                 where entity_id = ${E} and archived_at is null`,
     );
     const selfie = await upload('attendance_selfie', other.id);
-    const event = await run<AttendanceEventDto>(other, checkIn, checkInput(other, selfie));
+    const event = await run<AttendanceEventDto>(other, checkIn, checkInput(selfie));
     expect(event).toMatchObject({
       attendanceSiteId: null,
       distanceM: null,
@@ -271,13 +270,13 @@ describe('hr.attendance.check_in', () => {
     const inside = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(engineer, await upload('attendance_selfie', engineer.id)),
+      checkInput(await upload('attendance_selfie', engineer.id)),
     );
     expect(inside).toMatchObject({ distanceM: 150, withinGeofence: true, needsReview: false });
     const outside = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+      checkInput(await upload('attendance_selfie', engineer.id), {
         type: 'office_out',
         geo: FAR,
       }),
@@ -287,7 +286,7 @@ describe('hr.attendance.check_in', () => {
     const blurred = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+      checkInput(await upload('attendance_selfie', engineer.id), {
         geo: { ...NEAR, accuracyM: 500 },
       }),
     );
@@ -296,7 +295,7 @@ describe('hr.attendance.check_in', () => {
 
   it('records a check-in once by its id, and once per selfie', async () => {
     const selfie = await upload('attendance_selfie', engineer.id);
-    const input = checkInput(engineer, selfie);
+    const input = checkInput(selfie);
     const first = await run<AttendanceEventDto>(engineer, checkIn, input);
     const again = await run<AttendanceEventDto>(engineer, checkIn, { ...input, geo: FAR });
     expect(again).toEqual(first);
@@ -313,12 +312,12 @@ describe('hr.attendance.check_in', () => {
 
   it('checks an engineer in at the site of a visit they are on, and nobody else', async () => {
     const { project, site } = await projectAt(OFFICE, engineer.id);
-    const atSite = (by: Principal, selfie: string) =>
-      checkInput(by, selfie, { type: 'site_in', projectId: project, siteId: site });
+    const atSite = (selfie: string) =>
+      checkInput(selfie, { type: 'site_in', projectId: project, siteId: site });
     const event = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      atSite(engineer, await upload('attendance_selfie', engineer.id)),
+      atSite(await upload('attendance_selfie', engineer.id)),
     );
     expect(event).toMatchObject({
       projectId: project,
@@ -327,17 +326,13 @@ describe('hr.attendance.check_in', () => {
       needsReview: false,
     });
     expect(
-      await failure(
-        stranger,
-        checkIn,
-        atSite(stranger, await upload('attendance_selfie', stranger.id)),
-      ),
+      await failure(stranger, checkIn, atSite(await upload('attendance_selfie', stranger.id))),
     ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
     // Another project's site is not this visit's.
     const elsewhere = await projectAt(OFFICE, engineer.id);
     expect(
       await failure(engineer, checkIn, {
-        ...atSite(engineer, await upload('attendance_selfie', engineer.id)),
+        ...atSite(await upload('attendance_selfie', engineer.id)),
         siteId: elsewhere.site,
       }),
     ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
@@ -348,7 +343,7 @@ describe('hr.attendance.check_in', () => {
     const event = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(engineer, await upload('attendance_selfie', engineer.id), {
+      checkInput(await upload('attendance_selfie', engineer.id), {
         type: 'site_out',
         projectId: project,
         siteId: site,
@@ -361,7 +356,7 @@ describe('hr.attendance.check_in', () => {
     const event = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(engineer, await upload('attendance_selfie', engineer.id), { geo: FAR }),
+      checkInput(await upload('attendance_selfie', engineer.id), { geo: FAR }),
     );
     const rows = await auditOf(event.id);
     expect(rows).toHaveLength(1);

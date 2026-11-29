@@ -32,8 +32,7 @@ export async function assertOwnUpload(
     .where(eq(f.id, fileId))
     .limit(1);
   if (
-    !file ||
-    file.entityId !== entityId ||
+    file?.entityId !== entityId ||
     file.purpose !== purpose ||
     file.createdBy !== ctx.principal.id ||
     file.deletedAt !== null ||

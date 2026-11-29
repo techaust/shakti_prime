@@ -257,10 +257,15 @@ export const checkIn = defineCommand({
       'attendance_selfie',
       'attendance_selfie_missing',
     );
-    const atSite = input.projectId !== undefined && input.siteId !== undefined;
-    const places = atSite
-      ? await visitPlace(ctx, input.entityId, input.projectId as string, input.siteId as string)
-      : await officePlaces(ctx, input.entityId);
+    // The contract names both of a site check-in's visit, or neither for an office one.
+    const visit =
+      input.projectId !== undefined && input.siteId !== undefined
+        ? { projectId: input.projectId, siteId: input.siteId }
+        : null;
+    const places =
+      visit === null
+        ? await officePlaces(ctx, input.entityId)
+        : await visitPlace(ctx, input.entityId, visit.projectId, visit.siteId);
     const outcome = measureCheckIn({ ...input.geo }, places);
     const [row] = await ctx.tx
       .insert(ev)
@@ -273,9 +278,9 @@ export const checkIn = defineCommand({
         lat: input.geo.lat.toFixed(6),
         lng: input.geo.lng.toFixed(6),
         accuracyM: Math.round(input.geo.accuracyM),
-        attendanceSiteId: atSite ? null : outcome.placeId,
-        projectId: atSite ? (input.projectId ?? null) : null,
-        customerSiteId: atSite ? (input.siteId ?? null) : null,
+        attendanceSiteId: visit === null ? outcome.placeId : null,
+        projectId: visit?.projectId ?? null,
+        customerSiteId: visit?.siteId ?? null,
         distanceM: outcome.distanceM,
         withinGeofence: outcome.withinGeofence,
         needsReview: outcome.needsReview,
