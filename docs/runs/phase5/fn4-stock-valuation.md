@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost figures behind finance.cost.read |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder on Opus 5.5 at high effort |
-| State | early check |
-| Next step | the lead reads the early-check diff, then the builder continues with the screen |
+| State | done |
+| Next step | the review, then the lead's integration and the Linux baselines |
 
 ## Brief
 Build [phase5 §7.3](../../03-roadmap-appendix/phase5.md#73-fn4-stock-valuation-reconciliation) as written. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -96,4 +96,39 @@ Built so far: the table, its row security, the contracts, both commands, the two
 8. The first version's BOS value is not checked against the ledger by the database (that would duplicate H1's valuation in SQL); only the command writes it.
 
 **Local note:** the slot database was migrated once with an earlier version of the custom migration; I removed my own two journal rows and the table locally and migrated again. The branch's migrations have not been applied anywhere else.
+
+### 29-11-2026, cloud worktree (done)
+After the lead's read of the early check (the eight assumptions stand), the screen, its actions and the journeys. The slot database was a new container: migrated and seeded first.
+
+**Files added or changed since the early check**
+- Actions: `apps/web/src/actions/stock-valuation.ts` (`listStockValuationChecks`, `readStockValuationHistory` through `executeQuery()`; `recordStockValuation`, `reviseStockValuation` through `executeCommand()` with the form's key). Values reach the browser only through the two queries, which ask `finance.cost.read`.
+- Page: `apps/web/src/app/(bos)/finance/stock-valuation/page.tsx` and `loading.tsx`, and `apps/web/src/app/(bos)/finance/layout.tsx` (the `/finance` message scope). The guard is `screenAccess(navRequires('stock-valuation-checks'))`, whose menu item asks `finance.recon.write` and `finance.cost.read` for a company, so a person without the cost grant gets the not-found screen and no DTO. Record and Correct are offered only to holders of `inventory.stock.read` too.
+- Screen: `apps/web/src/components/finance/stock-valuation-screen.tsx`: the company choice, the selected month's figures (Shakti Prime's value, Tally's, the difference, where Tally's figure came from, the note) with Correct figures and the history of versions, the Record a month form (month, year, Tally's value, note), and the grid of checked months with Show older months.
+- Helpers: `apps/web/src/screens/stock-valuation.ts` (months in India, the offered years, the month's catalogue key) and its unit test.
+- Shared registration points, one block each under an FN4 comment: `nav.ts` (the menu item, icon `Scale`), `session-gate.ts` (`/finance`), `i18n/client-namespaces.ts` (`/finance`), `screens/contract-values.ts` and its test (the note and reason limits and the sources), `en.json` (`nav.stockValuationChecks`, `home.hint.stockValuationChecks`, the `stockValuation` group), `js-budget.json`.
+- Journeys: `apps/web/e2e/stock-valuation.spec.ts`: Accounts record a month of 2026 (one per project) and correct it, with axe on the page, the dialog and the corrected month, and the picture `stock-valuation-month` of the month's panel; a General Manager and an Inventory Manager (who reads stock but not costs) both get the not-found screen, the latter also for an address naming a month.
+- Documents: the design's **Built (FN4)** record in `docs/03-roadmap-appendix/phase5.md` §7.3.
+
+**Tests added since the early check:** `apps/web/src/screens/stock-valuation.test.ts` (5 cases); 3 journey tests × 3 projects; contract-values pairs (3 checks).
+
+**Checks run (all through the lock)**
+- `pnpm test:security`: db 74 files, 2299 passed; domain 125 files, 1766 passed; web 47 files, 550 passed; 4 of 4 tasks successful.
+- `pnpm lint` (whole repository, the final check) and `pnpm typecheck`: 12 of 12 tasks successful. `pnpm format:check`: all files use Prettier code style. `pnpm copy-lint`: catalogues and templates are clean.
+- Web unit tests: 176 files, 1319 passed, 1 skipped. (Contracts, domain and db unit tests as at the early check; no change to them since.)
+- `pnpm build` and `pnpm --filter web js-budget`: every page within its budget (85 pages); `/finance/stock-valuation` measured 236.4 kB.
+- Journeys: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test stock-valuation.spec.ts --ignore-snapshots`: 28 passed, none flaky (on the second run; see below). No picture committed: the baselines are the lead's.
+
+**What the first journey run found:** the screen kept its first grid after a save sent it to the recorded month, so the new month showed only on the retry. The page now remounts the screen whenever its rows change (`key` from the rows' ids), and the second run passed first time in every project. Before that run I removed the first run's three checks of company 1 (2026-01 to 2026-03) from the slot database as the owner, so the record path ran again.
+
+**For the lead at integration**
+- `js-budget.json` is a checks file: it needs the owner's `checks-ok`. With the new menu entry, `/price-master` (250.4 kB), `/catalogue` (248.4 kB) and `/inventory/hubs` (246.2 kB) each rose by 1 kB, with the reason added; the new page has its own budget (249).
+- `/finance` is new in `session-gate.ts`, `client-namespaces.ts` and `app/(bos)/finance/layout.tsx`. TC3 (`/finance/reconciliation`) and FN3 (`/finance/ageing`) will likely add the same: keep one entry and one layout, with every slice's message groups in the one scope.
+- The migrations move after J5's at the merge (the lead's note); nothing in code cites their numbers.
+
+**Assumptions taken in this stage**
+1. Copy says "Shakti Prime" where the design says the BOS (no screen names "BOS").
+2. The record form offers a month and a year (the current year and the four before it) and refuses a month not yet over or already in the list; the default is last month.
+3. The selected month is opened from the grid by `?month=`; the grid shows the current version of each month, with "Corrected, version N" under the date.
+4. The journey picks January, February and March 2026 for the three projects, and on a database where the month is already recorded it opens it instead of recording (the record path runs on a fresh database).
+5. No skill named by the brief beyond the two recipes; I did not load the React or design-guideline skills for the screen.
 
