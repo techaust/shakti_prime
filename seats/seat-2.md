@@ -338,3 +338,11 @@ run_file: docs/runs/phase5/fn4-stock-valuation.md
 wait_for: report: fn4-stock-valuation early check
 done_when: report: fn4-stock-valuation done
 note: continue to done. The lead read the early check: the eight assumptions stand (finance.recon.write with finance.cost.read and inventory.stock.read; YYYY-MM in, month_end stored; the definer for the version rule; the connector source left for TC4). Two points: (1) the action and screen read values only through the two queries, and the page's screenAccess() asks finance.cost.read as well as the screen's own grant, so no DTO with a value reaches a person without it; add a journey case where a person without finance.cost.read is refused the page. (2) J5 (#315, migrations 0285 to 0287) is likely to merge before you finish: your migrations will move at integration, so do not renumber now. Commit the done report with the subject "report: fn4-stock-valuation done".
+
+lane: 170
+role: review
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: report: tc3-reconciliation done
+done_when: review: tc3-reconciliation done
+note: Tier A. The brief's review checklist, and attack: a payment applied twice (a replayed batch, the event delivered twice, two matchers at once with skip locked); a link or payment past what a milestone owes, or on another company's or another order's milestone; the undo of a tombstoned or altered voucher taking back exactly what it applied (milestones, the order's moves, the commission); a purchase voucher or supplier rate reaching any DTO, view, event or audit value without procurement.rate.read; the definers' caller checks (platform vs person) and search_path; main's platform-only keys all kept in the redefinition; the two emits added to TC2's ingest; paid and closed no longer terminal in FN1's and S2's machines.

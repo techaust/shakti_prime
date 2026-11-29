@@ -233,3 +233,11 @@ run_file: docs/runs/phase3/d2-dispatch.md
 wait_for: none
 done_when: report: d2-dispatch done
 note: continue. The lead read the early check (29-11 14:20 UTC): accepted, decisions 1 to 7 included, with three points. (a) Keep 0283 and 0284 as their own migrations (no folding; the renumbering keeps SQL as written). (b) The stock_movements trigger app.dispatch_movement_check() is D2's: list it in DATABASE with D2's other definers and say in SECURITY §3.3 that a pick or issue moves only through a dispatch definer. (c) Decision 5: the challan prints a kit as the order's one kit line with its value, its components listed under it without values; the gate's consignment value stays the order lines' total as you built it. Main has moved to 4a0309a3 (F2 0281, 0282; TC2 0283, 0284): take it in first by a merge commit, your migrations after 0284. Then the not-done list of your report: screens, the order's Dispatch tab, the picking screen, queries with EXPLAIN (ANALYZE), the challan template and render worker, the e-way watch (inventory.eway.watch with app.platform_only_permissions() carrying main's 25 keys: U2's 24 and TC2's tally.connector.sync), the dispatched milestone, the journeys' specs (not run on a seat), the menu entry and budgets as measured, the documents; then build, js-budget, copy-lint and pnpm format:check before the report.
+
+lane: 171
+role: review
+branch: feat/fn4-stock-valuation
+run_file: docs/runs/phase5/fn4-stock-valuation.md
+wait_for: report: fn4-stock-valuation done
+done_when: review: fn4-stock-valuation done
+note: Tier A. The brief's review checklist, and attack: any value (the BOS value, Tally's figure, the difference) reaching a person, page, DTO, export, event or audit value without finance.cost.read, on both pools; the BOS value fixed at the month's close and never recomputed by a revise (the definer app.stock_valuation_check_follows() and its own permission check); a revise against a stale version; an open month refused by the command and the policy; append-only for every role, the owner included; no agent or reporting role reaching the table.

@@ -323,3 +323,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: report: tc3-reconciliation early check
 done_when: report: tc3-reconciliation done
 note: continue to done. The lead read the early check; the assumptions stand. On the six points: (1) the two emits in TC2's ingest are approved: events go through the outbox in the same transaction (the architecture rule), and a timed sweep would need a schedule; keep each one block under its TC3 comment, and add a domain test that a batch with no sale, receipt or credit note emits nothing. (2) the URL groups evt-tally.batch.ingested and evt-tally.vouchers.tombstoned are the owner's step before the hosted migrate: name them under "For the owner" in the done report. (3) paid and closed no longer terminal is accepted; state it in SECURITY or the finance module document beside FN1's paragraph, and keep the machines' docs regenerated. (4) invoicing a confirmed or part-dispatched order once dispatch completes is a named follow-up for whichever of D2 and TC3 merges second; do not subscribe to a D2 event now. (5) phone matching stays a method value only. (6) days_after_invoice falling due is FN3's daily scan: a named follow-up. D2 (seat 3) and FN4 (seat 2) are built beside you, and J5 (#315, 0285 to 0287) will likely merge first: do not renumber. Commit the done report with the subject "report: tc3-reconciliation done".
+
+lane: 169
+role: review
+branch: feat/d2-dispatch
+run_file: docs/runs/phase3/d2-dispatch.md
+wait_for: report: d2-dispatch done
+done_when: review: d2-dispatch done
+note: Tier A. The brief's review checklist, and attack: the depart gate (an e-way bill above the threshold, FN1's payment gate, J8's loan and DCR guards) in the command and the definer both, including a race between two departs; picking only from H2's reservations and never past them; pick and issue through X4's registry with app.stock_move() not redefined; app.dispatch_movement_check() listed in DATABASE and SECURITY §3.3; the challan printing a kit as one line with its components unpriced, and no cost or rate on any challan, DTO, event or audit value; the arrival photo purpose's readers; the e-way watch's platform-only inventory.eway.watch (main's platform-only keys all kept); the dispatched WhatsApp milestone as untrusted-free template text.
