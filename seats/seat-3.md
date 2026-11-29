@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 29-11-2026 05:43 UTC
+updated: 29-11-2026 06:47 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -185,3 +185,11 @@ run_file: docs/runs/phase5/fn3-collections.md
 wait_for: docs(runs): fn3-collections, main's last migration is 0271
 done_when: report: fn3-collections early check
 note: none
+
+lane: 149
+role: build
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: report: fn3-collections early check
+done_when: report: fn3-collections done
+note: continue. The lead accepts assumptions 1 to 7. Assumption 8: the migration is unmerged, so edit it: app.payment_reminder_facts() is executable by app_user only (it is the platform's), with grants.test.ts to match; if your slot database then refuses the changed migration's hash, commit, push and stop with a report saying you need a fresh database (never patch the hash). The partial index payment_milestones (entity_id, due_on) where state in ('due', 'part_paid') goes into FN3's own migration (FN1 is merged; the index is yours), with the EXPLAIN again. Then the ageing view /finance/ageing with its audited export (reports.export), the UPI id field in Settings › Companies, the order page's reminder history, the journeys' specs (not run on a seat), js-budget entries as measured, phase5 §7.2's Built record, then build, js-budget, copy-lint and pnpm format:check before the report.
