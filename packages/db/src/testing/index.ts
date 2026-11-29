@@ -431,6 +431,18 @@ export const ENTITY_TABLES = [
   'document_requirements',
   'documents',
   'identity_documents',
+  // TC2: a company's Tally mirror, read with finance.read for the company (purchase vouchers with
+  // procurement.rate.read as well) and written only by the connector's definers; the companies
+  // mapped to a connector and their cursors, read by an Executive too
+  // (docs/03-roadmap-appendix/phase5.md §6.3)
+  'tally_connector_companies',
+  'tally_cursors',
+  'tally_vouchers',
+  'tally_purchase_vouchers',
+  'tally_ledgers',
+  'tally_snapshots',
+  'tally_voucher_tombstones',
+  'tally_refused_rows',
   // U2: a company's reorder rules, purchase orders and goods receipts, read with
   // inventory.stock.read or procurement.po.write (receipts also with procurement.grn.write); the
   // rates of their lines only with procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2)
@@ -472,6 +484,13 @@ export const ENTITY_TABLES = [
   // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
   'lenders',
   'customer_loans',
+  // J5: a company's crews, read by any holder of projects.read there; its visits, read with
+  // projects.read for the company, by its schedulers, or by the person on one; time away, read by
+  // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)
+  'crews',
+  'crew_members',
+  'schedule_slots',
+  'unavailability',
 ] as const;
 
 /**
@@ -549,6 +568,13 @@ export const CONFIG_TABLES = [
  * inventory.stock.adjust for every company. Asserted in stock-ledger.test.ts.
  */
 export const PERMISSION_SHARED_TABLES = ['warehouses', 'bins'] as const;
+
+/**
+ * TC2: the Tally connectors, of no company (one serves several), read only by an Executive
+ * (`admin.integrations.write`) in a request with a company, column by column so their sealed keys
+ * stay unread, and written only by the admin definers. Asserted in tally.test.ts.
+ */
+export const CONNECTOR_TABLES = ['tally_connectors'] as const;
 
 /** Every table under RLS. A new business table is added here and to one of the lists above. */
 export const RLS_TABLES = [...SHARED_TABLES, ...ENTITY_TABLES] as const;

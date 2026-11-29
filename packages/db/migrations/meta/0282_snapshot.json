@@ -1,6 +1,6 @@
 {
-  "id": "1e105da3-b47d-499f-b9c2-99cbf56b643d",
-  "prevId": "9306964d-c46d-4cbf-bcc6-2435f7e4848c",
+  "id": "2f9e0c53-f964-46c9-9e18-0d296db4904f",
+  "prevId": "de7b6863-8f04-450c-a356-256c78330e75",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5670,6 +5670,13 @@
         },
         "technical_json": {
           "name": "technical_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "field_changed_at": {
+          "name": "field_changed_at",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,

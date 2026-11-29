@@ -5,6 +5,8 @@ import {
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
+  // J5 scheduling board
+  UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
@@ -154,6 +156,9 @@ import {
   SerialStateSchema,
   StockAdjustmentSchema,
   StockReasonSchema,
+  TALLY_COMPANY_PROBLEMS,
+  TALLY_CONNECTOR_ALERTS,
+  TALLY_SNAPSHOT_STATES,
   // H2 reservations
   AvailabilityStatusSchema,
   ReservationStateSchema,
@@ -313,6 +318,10 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // TC2 Tally ingest
+  TALLY_COMPANY_PROBLEMS as TALLY_COMPANY_PROBLEMS_WEB,
+  TALLY_CONNECTOR_ALERTS as TALLY_CONNECTOR_ALERTS_WEB,
+  TALLY_SNAPSHOT_STATES as TALLY_SNAPSHOT_STATES_WEB,
   // U2 purchase orders
   GOODS_RECEIPT_STATES as GOODS_RECEIPT_STATES_WEB,
   PURCHASE_ORDER_SENT_VIA as PURCHASE_ORDER_SENT_VIA_WEB,
@@ -339,6 +348,8 @@ import {
   LABEL_KINDS as LABEL_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
+  // J5 scheduling board
+  UNAVAILABILITY_KINDS,
 } from './contract-values';
 // J3 customer documents and requirements
 import {
@@ -479,6 +490,10 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
+    // TC2 Tally ingest
+    expect(TALLY_COMPANY_PROBLEMS_WEB).toEqual(TALLY_COMPANY_PROBLEMS);
+    expect(TALLY_CONNECTOR_ALERTS_WEB).toEqual(TALLY_CONNECTOR_ALERTS);
+    expect(TALLY_SNAPSHOT_STATES_WEB).toEqual(TALLY_SNAPSHOT_STATES);
     // U2 purchase orders
     expect(PURCHASE_ORDER_STATES_WEB).toEqual(PurchaseOrderStateSchema.options);
     // The states the PDF prints in: exactly those the contracts give a version once approved.
@@ -513,6 +528,8 @@ describe('the contract values copied for the browser', () => {
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
+    // J5 scheduling board
+    expect(UNAVAILABILITY_KINDS).toEqual(UnavailabilityKindSchema.options);
     // FN1 proformas and payment milestones
     expect(MILESTONE_DUE_RULES_WEB).toEqual(MilestoneDueRuleSchema.options);
     expect(MILESTONE_LOAN_GATES_WEB).toEqual(MilestoneLoanGateSchema.options);

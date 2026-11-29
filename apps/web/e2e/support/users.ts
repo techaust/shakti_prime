@@ -851,3 +851,51 @@ export const FIELD_PHONES = {
 
 /** The sign-in email of a project's phone owner. */
 export const fieldPhoneOwnerKey = (project: ProjectName) => `fieldPhoneOwner-${project}`;
+
+/**
+ * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
+ * each run: per journey project, in company 1, a project whose five standard steps are all open
+ * and none has a visit (so it waits in the queue), and a second project with a visit booked for
+ * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
+ * own, far ahead. Every name here is a test value for these journeys alone.
+ */
+export const SCHEDULE_JOURNEY = {
+  entityId: 1,
+  waiting: {
+    'desktop-light': 'JRN/PRJ/2098-99/0041',
+    'desktop-dark': 'JRN/PRJ/2098-99/0042',
+    phone: 'JRN/PRJ/2098-99/0043',
+  },
+  booked: {
+    'desktop-light': 'JRN/PRJ/2098-99/0051',
+    'desktop-dark': 'JRN/PRJ/2098-99/0052',
+    phone: 'JRN/PRJ/2098-99/0053',
+  },
+  /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
+  day: {
+    'desktop-light': '2098-06-02',
+    'desktop-dark': '2098-06-03',
+    phone: '2098-06-04',
+  },
+  typedDay: {
+    'desktop-light': '02-06-2098',
+    'desktop-dark': '03-06-2098',
+    phone: '04-06-2098',
+  },
+  /** The day the journey records the engineer away, the week after its own. */
+  awayDay: {
+    'desktop-light': '09-06-2098',
+    'desktop-dark': '10-06-2098',
+    phone: '11-06-2098',
+  },
+  customer: 'Journey schedule customer',
+  village: 'Journey schedule village',
+} as const satisfies {
+  waiting: Record<ProjectName, string>;
+  booked: Record<ProjectName, string>;
+  day: Record<ProjectName, string>;
+  typedDay: Record<ProjectName, string>;
+  awayDay: Record<ProjectName, string>;
+  [key: string]: unknown;
+};

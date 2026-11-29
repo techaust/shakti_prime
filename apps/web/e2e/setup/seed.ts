@@ -67,6 +67,8 @@ import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J5 scheduling board
+import { ensureScheduleJourneys } from './schedule';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -959,6 +961,13 @@ const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.co
 // J1 projects
 progress('the project journeys');
 await ensureProjectJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J5 scheduling board
+progress('the scheduling journeys');
+await ensureScheduleJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',

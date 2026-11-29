@@ -81,6 +81,18 @@ export {
 } from './stock';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export { documentRequirements, documents, identityDocuments } from './documents';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §5, §6.3).
+export {
+  tallyConnectors,
+  tallyConnectorCompanies,
+  tallyCursors,
+  tallyVouchers,
+  tallyPurchaseVouchers,
+  tallyLedgers,
+  tallySnapshots,
+  tallyVoucherTombstones,
+  tallyRefusedRows,
+} from './tally';
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
 export {
   reorderRules,
@@ -104,3 +116,5 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';

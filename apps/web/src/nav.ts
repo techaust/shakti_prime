@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   Calculator,
+  CalendarClock,
   Building2,
   // HR1 people and leave
   CalendarDays,
@@ -324,6 +325,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.read', scope: 'own' }],
   },
+  // J5 scheduling board: the company's schedulers book, move and confirm visits.
+  {
+    id: 'projects-schedule',
+    href: '/projects/schedule',
+    label: 'projectsSchedule',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -484,6 +494,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: FileCheck,
     group: 'admin',
     requires: [{ key: 'documents.write', scope: 'all' }],
+  },
+  // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): the connectors, an Executive's;
+  // the daily checks held for a person, Accounts'.
+  {
+    id: 'admin-tally',
+    href: '/admin/integrations/tally',
+    label: 'adminTally',
+    icon: BookCheck,
+    group: 'admin',
+    // tally.connector.register, .map, .unmap, .rotate, .retire_key and .revoke
+    requires: [{ key: 'admin.integrations.write', scope: 'all' }],
+  },
+  {
+    id: 'tally-checks',
+    href: '/tally-checks',
+    label: 'tallyChecks',
+    icon: BookCheck,
+    group: 'work',
+    // tally.snapshot.confirm
+    requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
   // J1: the steps new projects follow, published by the Executive (projects.template.publish).
   {

@@ -23,11 +23,12 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
 | Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
-| Tally voucher | no | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
+| Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
@@ -70,6 +71,11 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `projects.schedule.roadFactor` | 1.4 |
+| `projects.schedule.averageSpeedKmh` | 30 |
+| `projects.schedule.bufferMin` | 15 |
+| `projects.schedule.workingDay.startMin` | 570 |
+| `projects.schedule.workingDay.endMin` | 1080 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |
@@ -125,6 +131,9 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `documents.requirements` | flow: standard; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: standard; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: standard; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: standard; stepKey: survey; requirementKey: property_papers; mandatory: false; acceptedKinds: property_papers; position: 4<br>flow: standard; stepKey: commission; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: surya_ghar; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: surya_ghar; stepKey: survey; requirementKey: property_papers; mandatory: true; acceptedKinds: property_papers; position: 4<br>flow: surya_ghar; stepKey: feasibility; requirementKey: sanctioned_load_letter; mandatory: true; acceptedKinds: sanctioned_load_letter; position: 1<br>flow: surya_ghar; stepKey: agreement; requirementKey: agreement; mandatory: true; acceptedKinds: agreement; position: 1<br>flow: surya_ghar; stepKey: installation; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: net_metering; requirementKey: net_meter_certificate; mandatory: true; acceptedKinds: net_meter_certificate; position: 1 |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
+| `field.syncPageLimit` | 500 |
+| `field.syncCursorDays` | 30 |
+| `field.finishedProjectDays` | 7 |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |

@@ -158,7 +158,8 @@
         "BACKUP_BUCKET",
         "SES_FROM",
         "SENTRY_DSN",
-        "NEXT_PUBLIC_SENTRY_DSN"
+        "NEXT_PUBLIC_SENTRY_DSN",
+        "SCHEDULE_MAP_TILE_URL"
       ]
     },
     "db:generate": {
