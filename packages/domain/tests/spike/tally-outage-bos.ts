@@ -58,7 +58,9 @@ async function setup(file: string, bosUrl: string): Promise<void> {
     tallyCompany: company,
     entityId: 1,
   });
-  const [entity] = await asMigrator((m) => m<{ code: string }[]>`select code from entities where id = 1`);
+  const [entity] = await asMigrator(
+    (m) => m<{ code: string }[]>`select code from entities where id = 1`,
+  );
   const out: Setup = {
     bosUrl,
     connectorId: connector.id,
@@ -80,7 +82,9 @@ async function check(resultFile: string, setupFile: string): Promise<void> {
         select last_alter_id from tally_cursors where entity_id = 1 and tally_company = ${s.company}`,
     );
     if (Number(cursor?.last_alter_id ?? -1) !== s.lastAlterId) {
-      failures.push(`cursor ${String(cursor?.last_alter_id)} is not Tally's ${String(s.lastAlterId)}`);
+      failures.push(
+        `cursor ${String(cursor?.last_alter_id)} is not Tally's ${String(s.lastAlterId)}`,
+      );
     }
     const stored = await asMigrator(
       (m) => m<{ guid: string; alter_id: string }[]>`

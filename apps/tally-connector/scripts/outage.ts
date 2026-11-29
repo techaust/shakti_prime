@@ -121,7 +121,13 @@ class CutOffProxy {
 
   async close(): Promise<void> {
     this.server?.closeAllConnections();
-    await new Promise<void>((resolve) => this.server?.close(() => resolve()) ?? resolve());
+    await new Promise<void>((resolve) => {
+      if (this.server === undefined) resolve();
+      else
+        this.server.close(() => {
+          resolve();
+        });
+    });
   }
 }
 
@@ -136,7 +142,10 @@ async function main(): Promise<void> {
     setupFile === undefined || setupFile === ''
       ? undefined
       : (JSON.parse(readFileSync(setupFile, 'utf8')) as Setup);
-  const stub = setup === undefined ? new StubBos(randomUUID(), 'tally-outage-stub-key-for-the-rehearsal') : undefined;
+  const stub =
+    setup === undefined
+      ? new StubBos(randomUUID(), 'tally-outage-stub-key-for-the-rehearsal')
+      : undefined;
   if (stub !== undefined) await stub.start();
   const bosUrl = setup?.bosUrl ?? stub?.url ?? '';
   const connectorId = setup?.connectorId ?? stub?.connectorId ?? '';
@@ -160,7 +169,13 @@ async function main(): Promise<void> {
   const clock = { now: new Date(Date.now() - DAYS * 24 * 3_600_000 - 3_600_000) };
   const outbox = new Outbox(join(dir, 'outbox.sqlite'), () => clock.now.getTime());
   const log = createMemoryLog();
-  const client = new BosClient({ baseUrl: proxy.url, connectorId, key, settings: RUN_SETTINGS, log });
+  const client = new BosClient({
+    baseUrl: proxy.url,
+    connectorId,
+    key,
+    settings: RUN_SETTINGS,
+    log,
+  });
   const syncer = new Syncer({
     companies,
     reader: new TallyReader({ url: tally.url, settings: RUN_SETTINGS, log }),
@@ -211,7 +226,8 @@ async function main(): Promise<void> {
     clock.now = new Date(clock.now.getTime() + 3_600_000);
     addVouchers(perHour);
     editSome(editsPerHour);
-    if ((await syncer.cycle()) !== 'bos_unavailable') fail('a cycle reached the BOS during the outage');
+    if ((await syncer.cycle()) !== 'bos_unavailable')
+      fail('a cycle reached the BOS during the outage');
     if (await syncer.heartbeat()) fail('a heartbeat reached the BOS during the outage');
     outageCycles += 1;
   }
@@ -264,12 +280,15 @@ async function main(): Promise<void> {
     const counted = { new: 0, changed: 0, unchanged: 0 };
     for (const b of mine) {
       if (b.request.fromAlterId !== cursor) {
-        fail(`${c.name}: a batch from ${String(b.request.fromAlterId)} after the cursor ${String(cursor)}`);
+        fail(
+          `${c.name}: a batch from ${String(b.request.fromAlterId)} after the cursor ${String(cursor)}`,
+        );
       }
       cursor = b.answer.lastAlterId;
       for (const v of b.request.vouchers) {
         const before = sent.get(v.guid);
-        if (before !== undefined && before >= v.alterId) fail(`${v.guid} sent twice at ${String(v.alterId)}`);
+        if (before !== undefined && before >= v.alterId)
+          fail(`${v.guid} sent twice at ${String(v.alterId)}`);
         if (before === undefined) expectedNew += 1;
         else expectedChanged += 1;
         sent.set(v.guid, v.alterId);
@@ -279,15 +298,24 @@ async function main(): Promise<void> {
       counted.unchanged += b.answer.accepted.vouchersUnchanged;
     }
     const last = tally.lastAlterId(c.name);
-    if (cursor !== last) fail(`${c.name}: the BOS's cursor ${String(cursor)} is not Tally's ${String(last)}`);
+    if (cursor !== last)
+      fail(`${c.name}: the BOS's cursor ${String(cursor)} is not Tally's ${String(last)}`);
     const bosCursor = (await client.cursor(c.name)).lastAlterId;
-    if (bosCursor !== last) fail(`${c.name}: GET cursor answers ${String(bosCursor)}, Tally ${String(last)}`);
-    if (counted.new !== expectedNew || counted.changed !== expectedChanged || counted.unchanged !== 0) {
-      fail(`${c.name}: the BOS counted ${JSON.stringify(counted)}, sent ${String(expectedNew)} new and ${String(expectedChanged)} changed`);
+    if (bosCursor !== last)
+      fail(`${c.name}: GET cursor answers ${String(bosCursor)}, Tally ${String(last)}`);
+    if (
+      counted.new !== expectedNew ||
+      counted.changed !== expectedChanged ||
+      counted.unchanged !== 0
+    ) {
+      fail(
+        `${c.name}: the BOS counted ${JSON.stringify(counted)}, sent ${String(expectedNew)} new and ${String(expectedChanged)} changed`,
+      );
     }
     const vouchers = tally.vouchersOf(c.name);
     for (const v of vouchers) {
-      if (sent.get(v.guid) !== v.alterId) fail(`${v.guid} did not reach the BOS at its latest version`);
+      if (sent.get(v.guid) !== v.alterId)
+        fail(`${v.guid} did not reach the BOS at its latest version`);
     }
     summary.push({
       company: c.name,
@@ -296,7 +324,8 @@ async function main(): Promise<void> {
       lastAlterId: last,
       batches: mine.length,
       batchesAfterOutage: applied.filter(
-        (b) => (JSON.parse(b.body) as { company: string }).company === c.name &&
+        (b) =>
+          (JSON.parse(b.body) as { company: string }).company === c.name &&
           proxy.crossed.indexOf(b) >= beforeOutage,
       ).length,
       new: counted.new,
