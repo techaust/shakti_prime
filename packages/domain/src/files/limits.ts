@@ -59,6 +59,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // J6: a quality check's photo, as a phone takes it.
   qc_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  // U2: a purchase order of up to 200 lines on the letterhead (well under 2 MB).
+  purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // FN1: a proforma's PDF, as the render worker prints it.
   proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };

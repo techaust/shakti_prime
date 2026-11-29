@@ -42,6 +42,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reservation_expiring':
     case 'loan_rejected':
       return orderHref(notice.entityId, notice.subjectId);
+    case 'reorder_drafted':
+    case 'po_mail_not_sent':
+      return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
       return projectHref(notice.entityId, notice.subjectId);
     case 'whatsapp_reply_waiting':

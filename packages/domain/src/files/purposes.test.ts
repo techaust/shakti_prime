@@ -27,6 +27,7 @@ describe('file purposes', () => {
         'vendor_quote',
         'label_sheet',
         'qc_photo',
+        'purchase_order_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({

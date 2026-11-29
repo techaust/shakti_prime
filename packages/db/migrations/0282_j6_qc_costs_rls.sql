@@ -10,7 +10,8 @@
 -- written only by a person who also writes the project; it never changes once written, and a
 -- correction is a reversal line.
 
--- 1. The file purposes: the latest list (FN1's, with Q1's label_sheet and FN1's proforma_pdf) kept,
+-- 1. The file purposes: the latest list (U2's, with Q1's label_sheet, FN1's proforma_pdf and U2's
+--    purchase_order_pdf) kept,
 --    qc_photo added: uploaded by whoever writes a project (projects.write, the engineer's `own`
 --    included) and read with projects.read (the company's for a holder at entity scope, the
 --    uploader's own otherwise).
@@ -29,6 +30,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'vendor_quote' then 'procurement.rate.read:entity'
       when 'label_sheet' then 'files.process:entity'
       when 'proforma_pdf' then 'files.process:entity'
+      when 'purchase_order_pdf' then 'files.process:entity'
       when 'qc_photo' then 'projects.write:own'
     end
     when 'read' then case p_purpose
@@ -42,6 +44,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'vendor_quote' then 'procurement.rate.read'
       when 'label_sheet' then 'inventory.stock.move'
       when 'proforma_pdf' then 'finance.read'
+      when 'purchase_order_pdf' then 'procurement.rate.read'
       when 'qc_photo' then 'projects.read'
     end
   end
