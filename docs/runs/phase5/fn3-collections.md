@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payment reminders to customers, ageing and exports |
 | Usage | briefed 29-11-2026 06:00 UTC by the lead (Opus 5.5 at high); built from 29-11-2026 by the builder (Opus 5.5 at high, on the seat's own account) |
-| State | done reported |
-| Next step | the lead: review, then the journeys and their Linux baselines at integration |
+| State | fixes reported |
+| Next step | the reviewer re-checks H1's fix diff; then the integration prep (H2, L4) |
 
 ## Brief
 Build [phase5 §7.2](../../03-roadmap-appendix/phase5.md#72-fn3-collections) as written, with question 4 (a) (a payment exists only from a Tally receipt; the UPI link and QR only invite payment). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -178,6 +178,58 @@ I went on from the early check (lane 149) with the lead's notes. The lead accept
   - the menu gained an entry, so pictures showing the full sidebar may shift.
 - Whichever slice merges second must carry `finance.reminders.process` in `app.platform_only_permissions()`.
 - Model and effort: Opus 5.5 at high throughout.
+
+### 29-11-2026, seat (cloud VM worktree `fn3-collections`, Postgres 54331): fixes (lane 151)
+This is the one fix round, for H1, M1 and L1 to L3 as the lead's triage marks them. H2 and L4 are left to the integration prep, and `main` was not taken in. The slot database had been recreated empty, so I edited the unmerged `0273_fn3_collections_rls.sql` in place and migrated and seeded it afresh; no hash was patched.
+
+**H1 (high): a payment with nothing left to pay**
+- `app.payment_reminders_due()` lists only milestones where `amount - paid_amount > 0`.
+- `app.payment_reminder_queue()` answers `not_due` when nothing is left to pay, so `payment_reminders_amount_check` is never reached.
+- `readAgeing` leaves such milestones out, so no ₹0.00 rows appear.
+- `runPaymentReminders()` (`apps/web/src/workers/payment-reminders.ts`) catches a failing milestone, logs `finance.reminder_failed` with its company and milestone id, counts it as `notSent` and goes on with the next one; that milestone is tried again the next day.
+- Tests:
+  - domain `collections.test.ts`: a ₹0.00 due milestone is neither listed nor queued, and gets no message; a customer whose only open payment is ₹0.00 has no ageing row.
+  - web `payment-reminders.test.ts`: a milestone whose send throws does not stop the run, and the next milestone is queued.
+
+**M1 (medium): the rest of a run is handed over the same day**
+- The job now runs on `runCompanyBatches` (`company-batches.ts`). A run out of time publishes a fresh call with `{ runDate, entityId, afterId? }`, deduplicated as `payment-reminders-<day>-<company>-<milestone>`. `runDate` is the day in India, carried by every hand-over, so a hand-over received after midnight still reminds on its own day.
+- `PaymentRemindersWorkerBody` takes those fields. A milestone to start after must name its company; that refusal replaced the old empty-body test.
+- The texts in the job, the route and the API §3.6 row say so.
+- Tests (web), with QStash stood in:
+  - a run with no time left hands over once, with India's day (22:00 UTC is already the next day there) and the expected id;
+  - a hand-over's day is the one reminded on.
+- The e2e seed calls `runPaymentReminders({}, { now })`.
+
+**L1 (low):** the `payment-reminders` row is in ARCHITECTURE §6's schedule table.
+
+**L2 (low): the link's amount and the record agree**
+- `app.payment_reminder_facts()` reads the milestone `for share` (it is now `volatile`, since a locking read needs it). It runs in the same transaction as the queue's `for update`, so no payment can change what is left to pay between the link and the record.
+- Test (db `payment-reminders.test.ts`): while a transaction holds the facts read, an update of that milestone from another connection times out on the lock.
+
+**L3 (low): the reminder history says "queued"**
+- The column reads "Queued on", the caption "Payment reminders queued on WhatsApp", and the intro says a reminder is recorded when it is queued and may not reach a customer who stopped messages. The journey's caption was updated to match.
+- The delivery status is left as a follow-up. The reminder row reaches the message only through the partitioned `whatsapp_messages`, under the chat's own read rules, which Accounts may not hold, so it is not cheap.
+
+**Documents:** DATABASE (the three definers), phase5 §7.2's Built record (nothing left to pay, the failing milestone, the hand-over, "queued"), API §3.6, ARCHITECTURE §6, and `docs/data` regenerated.
+
+**Checks**
+- `pnpm test:security`, run whole on the fresh database: db 2118 passed (72 files), domain 1718 passed (123 files), web 517 passed (44 files).
+- The slice's own files run alone first: db `payment-reminders` 8, domain `collections` 23 and web `payment-reminders` 11 passed.
+- `pnpm typecheck`: clean.
+- `pnpm lint` (whole repository): exit 0.
+- Unit tests: contracts 349 passed, domain 3012 passed, web 1300 passed (1 skipped).
+- `pnpm copy-lint`: "catalogues and templates are clean".
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `pnpm build`: exit 0.
+- `pnpm --filter web js-budget`: "Every page is within its budget (77 pages)". The budgets are unchanged in this round.
+- `pnpm --filter web e2e:seed`, run after the suites: exit 0, recording one reminder from the first run and none from the second for each of the three projects.
+- Journeys: not run, since a seat cannot sign in.
+
+**Checks files changed in this round:** none.
+
+**Decisions**
+- A failing milestone is caught whatever the error, a lock wait included, so one row never stops the day. It is counted and logged and goes again the next day.
+- L2 is fixed by the lock rather than by the queue definer checking the link's `am=`.
 
 ## Review
 
