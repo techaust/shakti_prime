@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
 | State | prepped |
-| Next step | the lead: the three page budgets the shared menu now goes over (Integration prep after fixes 2), then the pull request |
+| Next step | the pull request (Integration prep after U2) |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -381,3 +381,32 @@ Do not take `main` in; the prep after this round does, and runs the journeys on 
   - The same picture keeps the error "Give a reason to book over the clash, or change the visit." under a filled reason, since it is taken before the second Book anyway.
   - On the desktop day board a visit's text (the project number, the village) runs past its one-hour card.
 - **Checks files changed by the slice:** `apps/web/js-budget.json` (the second fix round's `/price-master` limit on the lead's word, and this merge's reasons), so the pull request waits for the owner's `checks-ok`.
+
+### Integration prep after U2, 29-11-2026, cloud VM (worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54331, app 3031)
+- **`main` taken in** at `ea57a87fb` (U2 purchase orders #311, migrations 0272 to 0280) by a merge commit, `f2af5c80a`, from `c819777fe`. `main` moved during the journeys to `7986a1335` (#313, the documents of 29-11: `docs/` and CHANGELOG only, no J5 file); it is not taken in.
+  - `merge-union.py` on `role-entity-matrix.test.ts`, the state-machine registry and the machines readme; `merge-json.py` on `en.json` (no key both sides changed); `merge-copylint.py`. The union dropped the closing `};` of J5's `SCHEDULE_READ` before U2's `ORDER_READ` in `role-entity-matrix.test.ts`; put back by hand. No doubled line in any merged file, and no conflict marker left.
+  - `js-budget.json`: `main`'s entries and reasons kept whole, with J5's `/projects/schedule` added; the J5 sentences of the earlier preps are dropped with them.
+  - The migrations move to **0281** (`0281_j5_schedule`), **0282** (`0282_j5_schedule_rls`) and **0283** (`0283_j5_review_fixes`) after U2's 0280, with journal times after `main`'s last; `pnpm db:generate`: "No schema changes, nothing to migrate"; `db:docs` and `machines:docs` rewritten. DATABASE's J5 rows cite 0281, 0282 and 0283; U2's keep 0272 onwards.
+  - `.env` had lost the four keys `.env.example` has beyond it (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`); added again, empty.
+- **Redefinitions checked against `main`'s latest:**
+  - J5 redefines no shared definer and no shared check: not `app.platform_only_permissions()` (U2's 24 keys stand as 0273 wrote them), not the notification type checks, not `app.file_purpose_grant()` or `files_purpose_check` (FN1's `proforma_pdf` and U2's purchase order PDF stand). Its six functions exist nowhere on `main`.
+  - U2 changes none of the functions J5 calls (it uses `app.set_updated_at()` in triggers only) and alters none of the tables J5's foreign keys name.
+  - Shared lists: no key twice in `en.json`, `copy-lint.config.json` or `js-budget.json`; no new duplicate in the permissions, the event catalogue, the role grants, the command registry, the menu, the client namespaces, the workshop defaults or the testing lists; no journey user twice.
+  - The matrix fixture: J5's rows (`0xa0` to `0xa3`) are in its own four tables; U2's `0x90` to `0x94` and `0xa0` (its purchase order PDF in `files`), HR1's `0xb0` to `0xbb` and `id(0x0701)` to `id(0x0703)` are in theirs, and J5's visit still names J1's project and step (`0x90`, `0x92`).
+- **HR1 is on `main`:** its `hr.leave.approved` hook into `unavailability` stays a named follow-up.
+- **Typecheck right after the merge:** 12 of 12 tasks.
+- **`integrate.sh` in four parts** (fresh Postgres on 54340):
+  - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+  - `=== INTEGRATION PARTIAL (unit)`: tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 170, tally-connector 68 (1 skipped), field 31, domain 3,195, web 1,336 (1 skipped).
+  - `=== INTEGRATION PARTIAL (security dbverify)`: db 2,178, domain 1,761, web 515, all passed; "db: every migration is applied as it is on disk".
+  - audit, build, js-budget, gitleaks: the first run ended `=== INTEGRATION FAILED` on `jsbudget` alone, four pages over by the shared menu with J5's Visit schedule entry beside HR1's and FN1's: `/price-master` 249.6 kB of 249, `/catalogue` 248.1 of 248, `/inventory/hubs` 246.2 of 246, `/admin/activity` 240.3 of 240. Each is raised by 1 kB in the file's pattern ("Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured … kB"), `e69dbc4bd`; the run again: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. `/projects/schedule` 231.1 of 241.
+- **Journeys and Linux baselines,** each project on a fresh slot database, updating (`--update-snapshots=changed`) and then verifying on another fresh database:
+
+  | Project | Update run | Verify run |
+  |---|---|---|
+  | desktop-light | 263 passed, nothing changed | 263 passed |
+  | desktop-dark | 249 passed, 14 skipped, nothing changed | 249 passed, 14 skipped |
+  | phone | 249 passed, 14 skipped, nothing changed | 249 passed, 14 skipped |
+
+  - No picture changed: J5's own and its menu and home pictures were made in the last prep, and U2 adds no menu entry. U2's new and remade pictures that show the staff menu (the purchase orders list and sheet, the stock card, procurement, roles) show it masked down to the window's bottom edge, so the Visit schedule entry does not move what they show. No commit of pictures this time.
+- **Checks files changed by the slice:** `apps/web/js-budget.json` (`/projects/schedule` and the four raises above), so the pull request waits for the owner's `checks-ok`.
