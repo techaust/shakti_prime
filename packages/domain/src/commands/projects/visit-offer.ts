@@ -10,6 +10,7 @@ import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { defineCommand } from '../../command/define-command';
 import { addDays, istDay, istMidnight, suggestSlots } from '../../projects/schedule';
 import { pickVisitOffers } from '../../projects/visits';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireBoundThread, requireVisitProject, visitBusy } from './visit-shared';
 
 const HOUR_MS = 3_600_000;
@@ -69,7 +70,7 @@ export const offerVisit = defineCommand({
     );
     const picked = pickVisitOffers(
       suggestSlots(
-        { point: project.point, durationMin: d.durationMin },
+        { point: project.point, durationMin: WORKSHOP_DEFAULTS.projects.visitMinutes },
         { firstDay, days: d.days },
         busy.engineers,
         busy.facts,
