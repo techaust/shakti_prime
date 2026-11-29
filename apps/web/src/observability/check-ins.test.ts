@@ -64,8 +64,11 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     expect(checkInMarginMinutes('jobs-check')).toBe(20);
     expect(checkInMarginMinutes('lead-rescore')).toBe(60);
     expect(checkInMarginMinutes('lead-anonymise')).toBe(60);
+    // U2: the daily reorder check.
+    expect(checkInMarginMinutes('procurement-reorder')).toBe(60);
     expect(checkInMarginMinutes('reservation-scan')).toBe(60);
+    // FN3: the daily payment reminders.
     expect(checkInMarginMinutes('payment-reminders')).toBe(60);
-    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(11);
+    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(12);
   });
 });
