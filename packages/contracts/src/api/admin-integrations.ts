@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { CursorSchema, PageLimitSchema } from './common';
-import { TallyCompanyProblemSchema, TallyCompanySchema } from './connector';
+import { CursorSchema, PageLimitSchema, SemverSchema } from './common';
+import { TallyCompanyProblemSchema, TallyCompanySchema, TallyUpdateProblemSchema } from './connector';
 import { MessagingRefusalSchema } from './messaging';
 import { AgentNameSchema } from './worker-jobs';
 
@@ -131,7 +131,15 @@ export const ConnectorHealth = z
     entityId: EntityIdSchema,
     company: TallyCompanySchema,
     connectorVersion: z.string().nullable(),
+    /** TC4: the latest release published, null before the first. */
+    latestVersion: SemverSchema.nullable(),
+    /** TC4: the connector runs a version older than the latest release. */
     updateAvailable: z.boolean(),
+    /** TC4: the connector's last self-update that failed, as its heartbeat reports it. */
+    updateFailed: z
+      .object({ version: SemverSchema, problem: TallyUpdateProblemSchema, reportedAt: Instant })
+      .strict()
+      .nullable(),
     lastHeartbeatAt: Instant.nullable(),
     /** When the company's cursor last moved: its last batch. */
     lastBatchAt: Instant.nullable(),

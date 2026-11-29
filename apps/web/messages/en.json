@@ -4108,7 +4108,9 @@
         "behind": "Changes still to arrive",
         "waiting": "Waiting on the office computer",
         "setAside": "Set aside",
-        "problem": "Reading"
+        "problem": "Reading",
+        "lastSync": "Last records received",
+        "version": "Connector version"
       },
       "health": {
         "ok": "On time",
@@ -4120,6 +4122,19 @@
         "no_books_from": "Tally does not say when this company's books start",
         "tally_behind_bos": "Tally holds fewer changes than the system has; a backup may have been restored",
         "waiting_on_bos": "Waiting for the system to accept earlier records"
+      },
+      "updateWaiting": "Version {version} is waiting to be installed",
+      "updateFailed": "Version {version} was not installed.",
+      "updateProblem": {
+        "bad_url": "Its download address is not on the release page.",
+        "bad_signature": "Its signature did not check out, so it was not trusted.",
+        "download_failed": "The download failed. The computer tries again tomorrow.",
+        "too_large": "The file was larger than a connector can be.",
+        "wrong_hash": "The file did not match its check code.",
+        "folder_unsafe": "The connector’s folder on the office computer is open to other accounts. Lock it as the setup guide says.",
+        "failed_to_start": "The new version did not start, so the computer kept the version it runs.",
+        "no_heartbeat": "The new version did not reach the system, so the computer kept the version it runs.",
+        "rolled_back": "The new version stopped working, so the last good version was put back."
       }
     }
   },
@@ -8849,5 +8864,25 @@
       "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
     },
     "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
+  },
+  "tallyReleases": {
+    "heading": "Connector versions",
+    "intro": "A new version of the connector is built and signed when it is released on GitHub. Publish it here with the four values from its release page, and each office computer installs it within a day. A computer installs a version only when its signature checks out, so a wrong value is never installed.",
+    "none": "No version is published yet. The office computer keeps the version it was set up with.",
+    "listLabel": "Versions published",
+    "version": "Version {version}",
+    "publishedOn": "Published on <time>{when}</time> by {who}.",
+    "someone": "a person no longer listed",
+    "latest": "Latest",
+    "newHeading": "Publish a new version",
+    "newIntro": "Copy each value from the notes of the version’s release page on GitHub.",
+    "versionLabel": "Version",
+    "versionHelper": "Three numbers with dots, for example 0.2.0. It must be newer than every version published.",
+    "url": "Download address",
+    "sha256": "Check code (SHA-256)",
+    "signature": "Signature",
+    "signatureHelper": "The long code ending in two equals signs.",
+    "publish": "Publish version",
+    "published": "Version {version} is published. Each office computer installs it within a day."
   }
 }

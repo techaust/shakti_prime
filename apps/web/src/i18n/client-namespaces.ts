@@ -43,6 +43,8 @@ export const CLIENT_SCOPES = {
     'roles',
     'sizing',
     'tallyConnectors',
+    // TC4: the connector versions on Admin › Integrations › Tally.
+    'tallyReleases',
     'targets',
     'users',
   ],

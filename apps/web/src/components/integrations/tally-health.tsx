@@ -21,9 +21,11 @@ const HEALTH_TONES: Record<ConnectorHealth['health'], StatusTone> = {
 };
 
 /**
- * Integration health's Tally section (TC2): each company a Tally connector serves, with the
- * connector's last check-in, how far the BOS is behind Tally, the records waiting on the office PC
- * and the ones it set aside, and why the connector is not reading the company, if it is not.
+ * Integration health's Tally section (TC2, TC4): each company a Tally connector serves, with the
+ * connector's last check-in, when the company's records last arrived, how far the BOS is behind
+ * Tally, the records waiting on the office PC and the ones it set aside, the connector's version
+ * against the latest release with its last update that failed, and why the connector is not
+ * reading the company, if it is not.
  */
 export function TallyHealth({
   connectors,
@@ -63,6 +65,16 @@ export function TallyHealth({
         ),
     },
     {
+      id: 'lastSync',
+      header: t('columns.lastSync'),
+      cell: (r) =>
+        r.lastBatchAt === null ? (
+          <span className="text-text-muted">{t('never')}</span>
+        ) : (
+          <DateTime value={r.lastBatchAt} />
+        ),
+    },
+    {
       id: 'lag',
       header: t('columns.behind'),
       numeric: true,
@@ -88,6 +100,28 @@ export function TallyHealth({
         ) : (
           <span className="text-text-muted">{t('noneSetAside')}</span>
         ),
+    },
+    {
+      id: 'version',
+      header: t('columns.version'),
+      cell: (r) => (
+        <span className="flex flex-col items-start gap-1">
+          {r.connectorVersion === null ? (
+            <span className="text-text-muted">{t('notKnown')}</span>
+          ) : (
+            <span data-dynamic>{r.connectorVersion}</span>
+          )}
+          {r.updateAvailable && r.latestVersion !== null ? (
+            <StatusBadge tone="warning">{t('updateWaiting', { version: r.latestVersion })}</StatusBadge>
+          ) : null}
+          {r.updateFailed === null ? null : (
+            <span className="text-sm">
+              {t('updateFailed', { version: r.updateFailed.version })}{' '}
+              {t(`updateProblem.${r.updateFailed.problem}`)}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       id: 'problem',
