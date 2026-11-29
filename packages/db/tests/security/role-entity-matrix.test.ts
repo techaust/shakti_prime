@@ -86,6 +86,16 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/** A company's purchase orders and reorder rules (U2): its stock readers and order writers. */
+const ORDER_READ: Rule = {
+  kind: 'any',
+  rules: [grant('inventory.stock.read', 'entity'), grant('procurement.po.write', 'entity')],
+};
+/** A company's goods receipts (U2): as its orders, and whoever posts them. */
+const RECEIPT_READ: Rule = {
+  kind: 'any',
+  rules: [ORDER_READ, grant('procurement.grn.write', 'entity')],
+};
 /**
  * J3: a customer's documents by documents.read at its scope (the matrix acts as the customer's
  * owner); a sensitive one, and an identity document's last four digits, with
@@ -151,6 +161,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   customer_document: DOCUMENT_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // U2: a purchase order's PDF prints its rates.
+  purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
 };
@@ -442,6 +454,16 @@ const RULES: Record<MatrixTable, TableRule> = {
   document_requirements: { read: CONTEXT, leak: otherCompany },
   documents: { read: DOCUMENT_READ, readRow: documentRead, leak: otherCompany },
   identity_documents: { read: SENSITIVE_DOCUMENT_READ, leak: otherCompany },
+  // U2: a company's reorder rules, orders and receipts with inventory.stock.read or
+  // procurement.po.write for the company (receipts also with procurement.grn.write); the rates
+  // of their lines only with procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
+  reorder_rules: { read: ORDER_READ, leak: otherCompany },
+  purchase_orders: { read: ORDER_READ, leak: otherCompany },
+  po_lines: { read: ORDER_READ, leak: otherCompany },
+  po_line_rates: { read: RATE_READ, leak: otherCompany },
+  goods_receipts: { read: RECEIPT_READ, leak: otherCompany },
+  goods_receipt_lines: { read: RECEIPT_READ, leak: otherCompany },
+  goods_receipt_line_rates: { read: RATE_READ, leak: otherCompany },
   // FN1: an order's proformas, their lines and its milestones with finance.read over the order
   // (the matrix owns the lead), a company's payment terms with finance.read; no agent holds it.
   proformas: { read: FINANCE_READ, leak: otherCompany },

@@ -45,6 +45,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // does not, so it is refused here; documents.test.ts covers its writers.
   // Q1: a sheet of QR labels, stored by the render worker.
   label_sheet: { key: 'files.process', scope: 'entity' },
+  // U2: a purchase order's PDF, stored by the render worker.
+  purchase_order_pdf: { key: 'files.process', scope: 'entity' },
   // FN1: a proforma's PDF.
   proforma_pdf: { key: 'files.process', scope: 'entity' },
 };
@@ -65,6 +67,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   vendor_quote: 'procurement.rate.read',
   // Q1: a sheet of QR labels.
   label_sheet: 'inventory.stock.move',
+  // U2: a purchase order's PDF prints its rates.
+  purchase_order_pdf: 'procurement.rate.read',
   // FN1: a proforma's PDF.
   proforma_pdf: 'finance.read',
 };

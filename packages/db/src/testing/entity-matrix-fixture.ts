@@ -125,6 +125,14 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
   identity_documents: 'x.id::text',
+  // U2 purchase orders and goods receipt.
+  reorder_rules: 'x.id::text',
+  purchase_orders: 'x.id::text',
+  po_lines: 'x.id::text',
+  po_line_rates: 'x.po_line_id::text',
+  goods_receipts: 'x.id::text',
+  goods_receipt_lines: 'x.id::text',
+  goods_receipt_line_rates: 'x.receipt_line_id::text',
   // HR1 people and leave.
   employees: 'x.id::text',
   leave_requests: 'x.id::text',
@@ -320,6 +328,17 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from knowledge_chunks where id::text like ${like}`;
       await tx`delete from knowledge_files where id::text like ${like}`;
       await tx`delete from files where id::text like ${like}`;
+      // U2: the receipts and orders name the vendor, the hub, the bin and the matrix item; a
+      // receipt line's rate is written once, so its trigger is set aside for the fixture's rows.
+      await tx`alter table goods_receipt_line_rates disable trigger goods_receipt_line_rates_append_only`;
+      await tx`delete from goods_receipt_line_rates where receipt_line_id::text like ${like}`;
+      await tx`alter table goods_receipt_line_rates enable trigger goods_receipt_line_rates_append_only`;
+      await tx`delete from goods_receipt_lines where id::text like ${like}`;
+      await tx`delete from goods_receipts where id::text like ${like}`;
+      await tx`delete from po_line_rates where po_line_id::text like ${like}`;
+      await tx`delete from po_lines where id::text like ${like}`;
+      await tx`delete from purchase_orders where id::text like ${like}`;
+      await tx`delete from reorder_rules where id::text like ${like}`;
       // U1: the quotes, links and contacts name the vendor and the matrix item.
       await tx`delete from vendor_quotes where id::text like ${like}`;
       await tx`delete from item_vendors where id::text like ${like}`;
@@ -490,6 +509,14 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     document_requirements: [],
     documents: [],
     identity_documents: [],
+    // U2 purchase orders and goods receipt.
+    reorder_rules: [],
+    purchase_orders: [],
+    po_lines: [],
+    po_line_rates: [],
+    goods_receipts: [],
+    goods_receipt_lines: [],
+    goods_receipt_line_rates: [],
     // HR1 people and leave.
     employees: [],
     leave_requests: [],
@@ -663,6 +690,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['vendor_quote', per(e, 0x82), 'application/pdf'],
           // Q1: a sheet of QR labels, read with inventory.stock.move.
           ['label_sheet', per(e, 0x90), 'application/pdf'],
+          // U2: a purchase order's PDF, read with procurement.rate.read.
+          ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
         ] as const;
@@ -827,9 +856,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         }
         // J3: the company's customer's bill and identity paper, each filed from its own customer
         // document, the paper's last four digits, and a requirement of the company.
-        // Offsets of their own: Q1's label sheet holds the file at 0x90.
-        const billFile = per(e, 0xa0);
-        const idFile = per(e, 0xa1);
+        // Offsets of their own: Q1's label sheet holds the file at 0x90, U2's purchase order PDF
+        // at 0xa0 and FN1's proforma PDF at 0xa4.
+        const billFile = per(e, 0xa5);
+        const idFile = per(e, 0xa6);
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by) values
           (${billFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${billFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId}),
           (${idFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${idFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId})`;
@@ -1157,6 +1187,40 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
       rows.vendor_contacts.push({ key: vendorContact, entities: everyCompany });
       rows.item_vendors.push({ key: itemVendor, entities: everyCompany });
       rows.vendor_quotes.push({ key: groupQuote, entities: null });
+
+      // U2: per company a reorder rule, a sent purchase order with one line and its rate, and a
+      // goods receipt of it with its line and rate.
+      for (const e of ALL_ENTITY_IDS) {
+        const rule = per(e, 0x90);
+        const order = per(e, 0x91);
+        const orderLine = per(e, 0x92);
+        const receipt = per(e, 0x93);
+        const receiptLine = per(e, 0x94);
+        const only = [e];
+        await tx`insert into reorder_rules (id, entity_id, item_id, warehouse_id, reorder_level, reorder_qty, created_by)
+          values (${rule}, ${e}, ${item}, ${hub}, 1, 2, ${ownerId})`;
+        await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state, drafted_by,
+                                              approved_by, approved_at, sent_at, sent_via, place_of_supply_state_code, created_by)
+          values (${order}, ${e}, ${`MX${e.toString()}/PO/2098-99/0001`}, ${vendor}, ${hub}, 'partially_received', ${ownerId},
+                  ${ownerId}, now(), now(), 'by_hand', '08', ${ownerId})`;
+        await tx`insert into po_lines (id, po_id, entity_id, line_no, item_id, qty, purchase_unit, unit_factor, qty_received, hsn, created_by)
+          values (${orderLine}, ${order}, ${e}, 1, ${item}, 2, 'nos', 1, 1, '8413', ${ownerId})`;
+        await tx`insert into po_line_rates (po_line_id, entity_id, unit_rate, amount, created_by)
+          values (${orderLine}, ${e}, 95.0000, 190.00, ${ownerId})`;
+        await tx`insert into goods_receipts (id, entity_id, grn_no, po_id, warehouse_id, received_at, received_by, created_by)
+          values (${receipt}, ${e}, ${`MX${e.toString()}/GRN/2098-99/0001`}, ${order}, ${hub}, now(), ${ownerId}, ${ownerId})`;
+        await tx`insert into goods_receipt_lines (id, receipt_id, entity_id, po_line_id, item_id, bin_id, qty, stock_qty, is_serial_tracked, created_by)
+          values (${receiptLine}, ${receipt}, ${e}, ${orderLine}, ${item}, ${bin}, 1, 1, false, ${ownerId})`;
+        await tx`insert into goods_receipt_line_rates (receipt_line_id, entity_id, unit_rate)
+          values (${receiptLine}, ${e}, 95.0000)`;
+        rows.reorder_rules.push({ key: rule, entities: only });
+        rows.purchase_orders.push({ key: order, entities: only });
+        rows.po_lines.push({ key: orderLine, entities: only });
+        rows.po_line_rates.push({ key: orderLine, entities: only });
+        rows.goods_receipts.push({ key: receipt, entities: only });
+        rows.goods_receipt_lines.push({ key: receiptLine, entities: only });
+        rows.goods_receipt_line_rates.push({ key: receiptLine, entities: only });
+      }
 
       // HR1: a shift, a holiday and a leave type of the group and of each company; in each
       // company the owner's own employee record, a second person's whose manager the owner is, and

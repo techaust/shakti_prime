@@ -6,8 +6,8 @@
 | Runs on | a seat session (taking its work from `ops/seats`); the lead on the PC reviews and integrates (owner, 23-11-2026) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a test, or the code under it if the code is wrong |
 | Usage | builder on Opus 5.5 at high effort; built in the lead's cloud VM on Opus 5.5 at high effort (27-11-2026) |
-| State | fix round done; the builder's fix entry is in the Report section |
-| Next step | the lead's integration |
+| State | merged (#302) |
+| Next step | none |
 
 ## Brief
 `apps/web/tests/demo-data.test.ts` fails in the web security suite between 18:30 and 24:00 UTC (00:00 to 05:30 in India), as H1's builder recorded twice on 23-11-2026: the demo data's price lists take effect "today in India", which is still tomorrow's date in UTC in that window, and something reads them by the UTC date. The alert-counts case had the same kind of fault (#282).

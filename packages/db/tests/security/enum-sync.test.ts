@@ -126,6 +126,11 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   IDENTITY_DOCUMENT_KINDS,
   SENSITIVE_DOCUMENT_KINDS,
+  // U2 purchase orders
+  GOODS_RECEIPT_STATES,
+  PURCHASE_ORDER_SENT_VIA,
+  PURCHASE_ORDER_SOURCES,
+  PURCHASE_ORDER_STATES,
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
   LEAVE_REQUEST_STATES,
@@ -361,6 +366,18 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // U2: an order's state, source and way of sending; an order is approved past its draft (or
+  // cancelled before), carries its sending once sent, its reason once cancelled or closed; a
+  // receipt's state and its reversal.
+  purchase_orders_state_check: PURCHASE_ORDER_STATES,
+  purchase_orders_source_check: PURCHASE_ORDER_SOURCES,
+  purchase_orders_sent_via_check: PURCHASE_ORDER_SENT_VIA,
+  purchase_orders_approved_check: ['draft', 'cancelled'],
+  purchase_orders_sent_check: ['sent', 'partially_received', 'received'],
+  purchase_orders_cancel_check: ['cancelled'],
+  purchase_orders_close_check: ['closed'],
+  goods_receipts_state_check: GOODS_RECEIPT_STATES,
+  goods_receipts_reversed_check: ['reversed'],
   // HR1: a request's state, decided outside `requested`; a balance's movements, `use` and only
   // `use` from an approval, every other one with its reason.
   leave_requests_state_check: LEAVE_REQUEST_STATES,

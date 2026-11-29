@@ -18,7 +18,7 @@ import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
-import { labelsJobOf, renderJobOf } from '../pdf/job';
+import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
 import { sendJobOf } from '../messaging/job';
 import { whatsappButtonSecret } from '../messaging/button-secret';
 import { recordProbeArrival } from './probe';
@@ -266,10 +266,34 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'calls.missed.recorded': { ordering: 'every', handle: notify },
   // p2-fixes (I1 re-check N2): an enquiry that joined a nurtured lead, told to its owner.
   'crm.lead.attached': { ordering: 'every', handle: notify },
+  // U2: a reorder draft tells the company's order writers.
+  'procurement.po.drafted': { ordering: 'every', handle: notify },
+  // U2: a purchase order sent (review R2). Hosted, the publisher sends this type to the render
+  // route (`EVENT_JOB_ROUTES`); without a queue it is printed here. Its PDF as approved is printed
+  // or found stored and, sent by email, mailed to the vendor's person, or its sender is told to
+  // send it themselves.
+  'procurement.po.sent': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { renderPdfJob } = await import('../pdf/render-job');
+      const { renderDeps } = await import('../pdf/deps');
+      await renderPdfJob(purchaseOrderSentJobOf(event), renderDeps(ctx.principal, ctx.requestId));
+    },
+  },
   // H2: stock into a bin, or a hold that ended, goes to the item's backorders in order of
   // confirmation (docs/03-roadmap-appendix/phase3.md §7.1); a hold about to end is told to the
-  // order's owner and the company's Inventory Managers.
-  'inventory.stock.moved': { ordering: 'every', handle: fill },
+  // order's owner and the company's Inventory Managers. U2: a stock issue or loss runs the reorder
+  // check, debounced per company and item (review finding 5), after the fill, so it counts what
+  // the fill set aside. The two read disjoint movements (into a bin, out of one); a redelivery
+  // runs both again, and each is safe to repeat.
+  'inventory.stock.moved': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await fill(event, ctx);
+      const { handleStockMovedReorder } = await import('../procurement-reorder');
+      await handleStockMovedReorder(event, ctx);
+    },
+  },
   'inventory.reservation.released': { ordering: 'every', handle: fill },
   'inventory.reservation.moved': { ordering: 'every', handle: fill },
   'inventory.reservation.lapsed': { ordering: 'every', handle: fill },

@@ -57,6 +57,8 @@ import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
 import { ensureProcurementJourneys } from './procurement';
+// U2 purchase orders.
+import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -935,6 +937,10 @@ await ensureStockJourneys(ids.executive ?? '');
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
+
+// U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
+progress('the purchase orders');
+await ensurePurchaseOrderJourneys(ids.executive ?? '');
 
 // HR1 people and leave
 progress('the staff and leave journeys');

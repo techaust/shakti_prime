@@ -18,9 +18,9 @@ create trigger set_updated_at before update on documents
   for each row execute function app.set_updated_at();
 --> statement-breakpoint
 
--- 2. The purpose's grant. Its latest definition (FN1's, with proforma_pdf) with
---    customer_document's writer added: a holder of documents.write at any scope uploads one, for
---    a customer in that scope (the restrictive policy below). Its readers are not a permission over every such file
+-- 2. The purpose's grant. Its latest definition (U2's, with FN1's proforma_pdf and U2's
+--    purchase_order_pdf) with customer_document's writer added: a holder of documents.write at
+--    any scope uploads one, for a customer in that scope (the restrictive policy below). Its readers are not a permission over every such file
 --    of the company, so the general rule names none: the file is read with its document
 --    (files_customer_document_read). packages/domain/src/files/purposes.ts mirrors this.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
@@ -38,6 +38,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'vendor_quote' then 'procurement.rate.read:entity'
       when 'label_sheet' then 'files.process:entity'
       when 'proforma_pdf' then 'files.process:entity'
+      when 'purchase_order_pdf' then 'files.process:entity'
       when 'customer_document' then 'documents.write:own'
     end
     when 'read' then case p_purpose
@@ -51,6 +52,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'vendor_quote' then 'procurement.rate.read'
       when 'label_sheet' then 'inventory.stock.move'
       when 'proforma_pdf' then 'finance.read'
+      when 'purchase_order_pdf' then 'procurement.rate.read'
     end
   end
 $$;
