@@ -449,7 +449,7 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     validFrom: '2026-11-29T06:00:00+05:30',
     validUntil: '2026-11-30T06:00:00+05:30',
     linkedRefType: 'challan',
-    linkedRef: 'Refused challan',
+    linkedRef: 'DC-REFUSED',
   },
   'inventory.dispatch.depart': { entityId: 1, dispatchId: newId() },
   'inventory.dispatch.deliver': {
