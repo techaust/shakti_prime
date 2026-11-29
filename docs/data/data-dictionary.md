@@ -6152,7 +6152,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_connector_companies
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `connector_id`, `tally_company` (Tally's own name, key with the connector), `entity_id` (unique with `tally_company`, so a Tally company is read by one connector and a company may have several, one per financial year), `reachable`, `reported_alter_id`, `tally_last_alter_id` (Tally's own last AlterID: the lag is this less the cursor), `problem` (`no_books_from`, `tally_behind_bos`, `waiting_on_bos`), `reported_at` (the heartbeat's); read with `finance.read:entity` or by an Executive; written only by the admin definers and the heartbeat's
+**Catalogue entry** (05-database.md §6.7; created in 0283): `connector_id`, `tally_company` (Tally's own name, key with the connector), `entity_id` (unique with `tally_company`, so a Tally company is read by one connector and a company may have several, one per financial year), `reachable`, `reported_alter_id`, `tally_last_alter_id` (Tally's own last AlterID: the lag is this less the cursor), `problem` (`no_books_from`, `tally_behind_bos`, `waiting_on_bos`), `reported_at` (the heartbeat's); read with `finance.read:entity` or by an Executive; written only by the admin definers and the heartbeat's
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6192,7 +6192,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_connectors
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `id` (the connector's own `principals` row, kind `system`, role `system:tally_connector`), `name`, `key_sealed` and `next_key_sealed` (the current key and, during a rotation, the next, sealed by the field cipher as `entities.bank_json` is, bound to the connector's row; no request role selects either, the routes read them through `app.tally_connector_auth()` and open them to check a signature), `key_hint`, `next_key_hint`, `key_rotated_at`, `connector_version`, `tally_version`, `queue_depth`, `held_rows` and `held_since` (rows the connector set aside, and since when it has held any), `last_heartbeat_at`, `silence_alerted_at` and `held_alerted_at` (the jobs check's alerts, once per silence and per stretch, `app.tally_connector_alerts()` and `app.tally_connector_alerted()`), `revoked_at` and `revoked_by`; no company; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by the Admin › Integrations › Tally definers and the heartbeat's (TC2, 0282)
+**Catalogue entry** (05-database.md §6.7; created in 0283): `id` (the connector's own `principals` row, kind `system`, role `system:tally_connector`), `name`, `key_sealed` and `next_key_sealed` (the current key and, during a rotation, the next, sealed by the field cipher as `entities.bank_json` is, bound to the connector's row; no request role selects either, the routes read them through `app.tally_connector_auth()` and open them to check a signature), `key_hint`, `next_key_hint`, `key_rotated_at`, `connector_version`, `tally_version`, `queue_depth`, `held_rows` and `held_since` (rows the connector set aside, and since when it has held any), `last_heartbeat_at`, `silence_alerted_at` and `held_alerted_at` (the jobs check's alerts, once per silence and per stretch, `app.tally_connector_alerts()` and `app.tally_connector_alerted()`), `revoked_at` and `revoked_by`; no company; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by the Admin › Integrations › Tally definers and the heartbeat's (TC2, 0284)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6247,7 +6247,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_cursors
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `entity_id`, `tally_company` (unique together), `last_alter_id` (moves forward only, `app.tally_cursor_move()`), `connector_id`; read as `tally_connector_companies`; written only by the batch's definers
+**Catalogue entry** (05-database.md §6.7; created in 0283): `entity_id`, `tally_company` (unique together), `last_alter_id` (moves forward only, `app.tally_cursor_move()`), `connector_id`; read as `tally_connector_companies`; written only by the batch's definers
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6286,7 +6286,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_ledgers
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `entity_id`, `tally_company`, `connector_id`, `guid` (unique), `alter_id`, `name`, `parent` (Tally's group), `gstin`, `opening_balance`, `closing_balance` and `as_of` (a later balance sent with the daily snapshot replaces an earlier one, `app.tally_ledger_balances_write()`); read with `finance.read:entity`
+**Catalogue entry** (05-database.md §6.7; created in 0283): `entity_id`, `tally_company`, `connector_id`, `guid` (unique), `alter_id`, `name`, `parent` (Tally's group), `gstin`, `opening_balance`, `closing_balance` and `as_of` (a later balance sent with the daily snapshot replaces an earlier one, `app.tally_ledger_balances_write()`); read with `finance.read:entity`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6330,7 +6330,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_purchase_vouchers
 
-**Catalogue entry** (05-database.md §6.7; created in 0281; restricted): the same shape for `purchase` and `debit_note`; read with `finance.read:entity` and `procurement.rate.read:entity` together; the reporting role holds no grant
+**Catalogue entry** (05-database.md §6.7; created in 0283; restricted): the same shape for `purchase` and `debit_note`; read with `finance.read:entity` and `procurement.rate.read:entity` together; the reporting role holds no grant
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6387,7 +6387,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_refused_rows
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `entity_id`, `tally_company`, `connector_id`, `kind` (`voucher`, `ledger`), `guid` (unique with the company and kind: the latest refusal), `alter_id`, `reason` (`connector_refused`: the contract could not carry it; or held back by the BOS so the rest of its batch applied: `other_company`, its GUID held by another company or Tally company; `type_changed`, a voucher moved between a purchase and a sale; `not_debtor`, a ledger under one of Tally's own groups other than Sundry Debtors), `field` (the first the contract refused, or `company`, `type` or `parent`), `refused_at`, `resolved_at` (a later version was stored); Accounts' review queue (TC3 reads it); read with `finance.read:entity`; written only by the connector's definers
+**Catalogue entry** (05-database.md §6.7; created in 0283): `entity_id`, `tally_company`, `connector_id`, `kind` (`voucher`, `ledger`), `guid` (unique with the company and kind: the latest refusal), `alter_id`, `reason` (`connector_refused`: the contract could not carry it; or held back by the BOS so the rest of its batch applied: `other_company`, its GUID held by another company or Tally company; `type_changed`, a voucher moved between a purchase and a sale; `not_debtor`, a ledger under one of Tally's own groups other than Sundry Debtors), `field` (the first the contract refused, or `company`, `type` or `parent`), `refused_at`, `resolved_at` (a later version was stored); Accounts' review queue (TC3 reads it); read with `finance.read:entity`; written only by the connector's definers
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6433,7 +6433,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_snapshots
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `entity_id`, `tally_company`, `connector_id`, `as_of`, `from_date`, `guid_count`, `live`, `tombstoned`, `missing`, `reappeared`, `state` (`receiving` while it comes in parts, `applied`, `held` over `diffSnapshot`'s limits until Accounts confirm it with `finance.recon.write`, `confirmed`, `superseded` by a newer snapshot), `parts_of` (the connector's id of a snapshot in parts, unique per connector), `parts`, `parts_received` and `received_guids` (only while receiving; one still receiving a day after it began is dropped, `app.tally_snapshot_part()`), `held_guids` (only while held), `missing_guids` (the first thousand GUIDs Tally holds and the BOS lacks, for the review queue), `compared_at` (when the whole snapshot was compared, null only while receiving; the connector tombstones only for the snapshot it compared in the same transaction), `confirmed_at` and `confirmed_by`; read with `finance.read:entity`
+**Catalogue entry** (05-database.md §6.7; created in 0283): `entity_id`, `tally_company`, `connector_id`, `as_of`, `from_date`, `guid_count`, `live`, `tombstoned`, `missing`, `reappeared`, `state` (`receiving` while it comes in parts, `applied`, `held` over `diffSnapshot`'s limits until Accounts confirm it with `finance.recon.write`, `confirmed`, `superseded` by a newer snapshot), `parts_of` (the connector's id of a snapshot in parts, unique per connector), `parts`, `parts_received` and `received_guids` (only while receiving; one still receiving a day after it began is dropped, `app.tally_snapshot_part()`), `held_guids` (only while held), `missing_guids` (the first thousand GUIDs Tally holds and the BOS lacks, for the review queue), `compared_at` (when the whole snapshot was compared, null only while receiving; the connector tombstones only for the snapshot it compared in the same transaction), `confirmed_at` and `confirmed_by`; read with `finance.read:entity`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6498,7 +6498,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_voucher_tombstones
 
-**Catalogue entry** (05-database.md §6.7; created in 0281; append-only): `entity_id`, `voucher_guid`, `voucher_type`, `snapshot_id` (composite key with `entity_id`), `detected_at`, `reversal_applied_at` (set once, by TC3; the guard refuses any other change and any delete); read with `finance.read:entity`
+**Catalogue entry** (05-database.md §6.7; created in 0283; append-only): `entity_id`, `voucher_guid`, `voucher_type`, `snapshot_id` (composite key with `entity_id`), `detected_at`, `reversal_applied_at` (set once, by TC3; the guard refuses any other change and any delete); read with `finance.read:entity`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6539,7 +6539,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_vouchers
 
-**Catalogue entry** (05-database.md §6.7; created in 0281): `entity_id`, `tally_company`, `connector_id`, `guid` (unique), `alter_id` (the newest wins), `type` (`sales`, `receipt`, `credit_note`), `type_name`, `voucher_no`, `voucher_date`, `party_name`, `party_gstin`, `buyer_order_no`, `amount`, `is_cancelled`, `is_optional`, `payload_json` (the ledger and inventory entries), `state` and `state_changed_at` (the `tally-voucher` machine), `received_at`, `deleted_at` (set exactly when tombstoned or reversed), `refused_at` (the connector refused a later version: not current, kept out of matching until a later version arrives); read with `finance.read:entity`; written only by the connector's definers and the snapshot's tombstones
+**Catalogue entry** (05-database.md §6.7; created in 0283): `entity_id`, `tally_company`, `connector_id`, `guid` (unique), `alter_id` (the newest wins), `type` (`sales`, `receipt`, `credit_note`), `type_name`, `voucher_no`, `voucher_date`, `party_name`, `party_gstin`, `buyer_order_no`, `amount`, `is_cancelled`, `is_optional`, `payload_json` (the ledger and inventory entries), `state` and `state_changed_at` (the `tally-voucher` machine), `received_at`, `deleted_at` (set exactly when tombstoned or reversed), `refused_at` (the connector refused a later version: not current, kept out of matching until a later version arrives); read with `finance.read:entity`; written only by the connector's definers and the snapshot's tombstones
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
