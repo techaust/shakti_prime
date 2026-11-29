@@ -3,7 +3,7 @@
 import type { TallyConnectorDto } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, Skeleton, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import {
   listTallyConnectors,
   mapTallyCompany,
@@ -45,9 +45,28 @@ export function TallyConnectorsScreen({ companies }: { companies: readonly Compa
   const [shown, setShown] = useState<ShownKey | undefined>();
   const register = useCommand(registerTallyConnector, 'tally:register');
 
+  // Only the latest read lands, so a list read before a change never covers the change after it.
+  const reads = useRef(0);
   const reload = useCallback(() => {
-    load(() => listTallyConnectors(), setConnectors);
+    const read = ++reads.current;
+    load(
+      () => listTallyConnectors(),
+      (list) => {
+        if (read === reads.current) setConnectors(list);
+      },
+    );
   }, [load]);
+
+  /** A card's change: its connector as the command answered it at once, then the list again. */
+  const changed = useCallback(
+    (updated?: TallyConnectorDto) => {
+      if (updated !== undefined) {
+        setConnectors((list) => list?.map((c) => (c.id === updated.id ? updated : c)));
+      }
+      reload();
+    },
+    [reload],
+  );
 
   useEffect(() => {
     reload();
@@ -121,7 +140,7 @@ export function TallyConnectorsScreen({ companies }: { companies: readonly Compa
                 connector={c}
                 companies={companies}
                 onKey={setShown}
-                onChanged={reload}
+                onChanged={changed}
               />
             ))}
           </ul>
@@ -172,7 +191,7 @@ function ConnectorCard({
   connector: TallyConnectorDto;
   companies: readonly Company[];
   onKey: (shown: ShownKey) => void;
-  onChanged: () => void;
+  onChanged: (updated?: TallyConnectorDto) => void;
 }) {
   const t = useTranslations('tallyConnectors');
   const id = useId();
@@ -196,10 +215,10 @@ function ConnectorCard({
         tallyCompany: formText(data, 'tallyCompany'),
         entityId: Number(formText(data, 'entityId')),
       },
-      () => {
+      (updated) => {
         toast.success(t('linked'));
         form.reset();
-        onChanged();
+        onChanged(updated);
       },
     );
   }
@@ -242,7 +261,7 @@ function ConnectorCard({
                     key: made.key,
                     rotated: true,
                   });
-                  onChanged();
+                  onChanged(made.connector);
                 });
               }}
             >
@@ -254,9 +273,9 @@ function ConnectorCard({
                 size="sm"
                 pending={retire.pending}
                 onClick={() => {
-                  retire.run({ connectorId: connector.id }, () => {
+                  retire.run({ connectorId: connector.id }, (updated) => {
                     toast.success(t('oldKeyOff'));
-                    onChanged();
+                    onChanged(updated);
                   });
                 }}
               >
@@ -269,9 +288,9 @@ function ConnectorCard({
               pending={revoke.pending}
               aria-label={t('revokeLabel', { name: connector.name })}
               onClick={() => {
-                revoke.run({ connectorId: connector.id }, () => {
+                revoke.run({ connectorId: connector.id }, (updated) => {
                   toast.success(t('revoked', { name: connector.name }));
-                  onChanged();
+                  onChanged(updated);
                 });
               }}
             >
@@ -313,9 +332,9 @@ function ConnectorCard({
                           entityId: m.entityId,
                           tallyCompany: m.tallyCompany,
                         },
-                        () => {
+                        (updated) => {
                           toast.success(t('unlinked'));
-                          onChanged();
+                          onChanged(updated);
                         },
                       );
                     }}
