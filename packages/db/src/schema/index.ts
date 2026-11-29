@@ -114,3 +114,5 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { stockValuationChecks } from './stock-valuation';
