@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents, masking, sensitive files, row security |
 | Usage | briefed 27-11-2026; built from 27-11-2026 on Opus 5.5 at high (a seat's own account; worktree j3-documents, Postgres 54332, app 3032); finished 28-11-2026 on Opus 5.5 at high (lane 92, the lead's VM) |
-| State | prep blocked (after FN1): two of main's phone catalogue pictures |
-| Next step | the lead: `main` (`055332d8`) taken in, migrations 0269 to 0271, the three J1 items done, every integrate part and the desktop baselines pass; the phone verify fails only on `catalogue.spec.ts`'s two pictures, whose unmasked date is `main`'s (Integration prep after FN1, 28-11-2026) |
+| State | prepped (after HR1) |
+| Next step | the lead's integration: `main` (`680b67c1`) taken in, migrations 0272 to 0274, the three J1 items done, every integrate part and all three projects' baselines passing (Integration prep after HR1, 29-11-2026) |
 
 ## Brief
 Build [phase4 §6.3](../../03-roadmap-appendix/phase4.md#63-j3-customer-documents-and-requirements) as written. SECURITY §5 and §11 items 7 and 8 are the heart of this slice. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -391,3 +391,66 @@ FN1 (#309, migrations 0263 to 0268) merged while the first pass ran. `main` was 
 - **Left for the lead, as in the first pass:** the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions (the milestones' `requires`, customer merges).
 
 **The lead, 28-11-2026 22:45 UTC: the answer to the blocked prep.** The block was `main`'s, not J3's: HR1 (#310, migrations 0269 to 0271, merged at `680b67c1`) renders the catalogue's Last changed as a `<time>` element and remade those pictures. The prep goes on: take `main` again (a merge commit), J3's migrations after 0271, the catalogue pictures and `js-budget.json` from `main` (re-raise a page only if it still fails, by 1 kB per share), the redefinitions checked again against `main`'s latest (HR1 redefines no shared function), every integrate.sh part, then the journeys on all three projects. Commit "report: j3-documents prepped after j1" as the lane says. The points left for the lead (the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions) are taken at integration.
+
+### 29-11-2026, Integration prep after HR1 (the same lane, worktree `/home/user/shakti-wt/j3-documents`, Postgres 54333; the slice builder on Opus 5.5 at high)
+`main` was taken in at `680b67c1` (HR1 #310, migrations 0269 to 0271). It is still `main`'s head at this report: H3, J5 and J6 have not merged. This section holds where it differs from the two above.
+- **Merge commit `dded1537`** from `0f53fc61`, as §5 says: `git merge --no-commit origin/main`, `pnpm install --offline --frozen-lockfile`, `renumber-migrations.mjs origin/main 0f53fc61`, `pnpm db:generate` ("No schema changes, nothing to migrate"), then `pnpm db:docs` and `machines:docs`.
+  - `en.json` by `merge-json.py`: one key both sides changed, `activity.fields.active`; `main`'s kept. `copy-lint.config.json` by `merge-copylint.py`.
+  - The lists by `merge-union.py`, each hunk read. Four needed a hand:
+    - `audit.ts`'s value formatter: a closing brace between J3's `documentKinds` and HR1's `weekdays` branches.
+    - `audit.ts`'s `FIELD_KINDS`: `active` was on both sides with the same kind, `yesNo`. It is kept once, under a comment naming both slices.
+    - `role-entity-matrix.test.ts`: the hunk began inside a doc comment, so HR1's comment got its `/**` back (§10's lesson).
+    - `agent-refusals.test.ts`: the `},` after J3's last input.
+  - `users.ts`: HR1's `hrAdmin` beside the shared J1 and J3 users.
+  - `main`'s `docs/data/*` and the eleven pictures HR1 changed were taken from `main`, then regenerated or remade below.
+  - Typecheck at once: 12 of 12 tasks successful.
+- **Migrations' new numbers:**
+  - 0269 → **0272** `j3_documents`, 0270 → **0273** `j3_documents_rls`, 0271 → **0274** `j3_documents_project_fk`.
+  - 0272 and 0273 are byte for byte their earlier SQL.
+  - Journal times: 0271 `1795830857500`, 0272 `…858500`, 0273 `…859500`, 0274 `1795875790135`.
+  - The chain 0271 → 0272 → 0273 → 0274 links by `prevId`.
+  - DATABASE cites 0272, 0273 and 0274 in J3's rows. HR1's rows keep 0269.
+- **Redefinitions against `main`'s latest:**
+  - HR1 defines only its own functions: `app.hr_manages()`, `app.leave_requests_guard()` and `app.hr_own_manager_name()`.
+  - `app.file_purpose_grant()`'s latest on `main` is still FN1's 0266. J3's 0273 is that function plus the one `customer_document` writer line.
+  - `files_purpose_check`'s latest on `main` is still FN1's 0265, which lists `customer_document`; J3 does not redefine it.
+  - `app.project_missing_documents()` is redefined only by J1's 0254 and J3's 0273. `app.file_is_filed()`, `app.file_is_sensitive()` and `app.documents_missing()` are J3's alone.
+- **Keys used twice:** none, apart from the merged `active`.
+  - Counts checked: the registry (263), events (88), `FIELD_KINDS` (396), audit actions (273), code groups (96), `nav.ts` ids and addresses (47), journey user keys (18), and the `testing/index.ts` lists.
+  - The journey file's repeated names (Neha Saini and others) are the same as `main`'s.
+  - The matrix fixture: HR1 uses offsets `0xb0` to `0xbb`, apart from J3's `0xa0` and `0xa1` files.
+- **`integrate.sh`, four parts on a fresh Postgres on 54340** (`urls_not_on_54340=0`; logs `j3prep/r3-int*.log`):
+  - `install lint format copylint generated typecheck`: every step rc=0; `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: rc=0; `=== INTEGRATION PARTIAL (unit)`. Domain 3,012; web 1,296 passed and 1 skipped; contracts 347; db 169; tokens 146; ui 107; voice 49; voice-agent 23; copy-lint 17; tally-connector 68 passed and 1 skipped; field 31.
+  - `security dbverify`, with CI's OCR model: rc=0 both; `=== INTEGRATION PARTIAL (security dbverify)`.
+    - db: 72 files, 2,155 passed. Domain: 123 files, 1,714 passed. Web: 44 files, 511 passed.
+    - The 5 masking cases ran. `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED`, on the JavaScript budget alone.
+    - "/admin/integrations loads 243.2 kB of JavaScript (gzip), over its budget of 243 kB"; "/calling loads 208.0 kB …, over its budget of 208 kB".
+    - Cause: J3's Document requirements entry beside HR1's five menu entries. Neither side alone is over.
+    - Each page was raised by 1 kB with its reason: 243 → 244 and 208 → 209 (`1d6ea8bf`).
+  - The same part again: rc=0 each; `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, all reviewed and ignored. Build: 2 of 2 tasks.
+    - JavaScript budget: every page within its budget (77 pages). Gitleaks: 34 commits, no leaks.
+- **Journeys and Linux baselines**, each run on a fresh slot database (`fresh-db.sh shakti-pg-j3-documents 54333`, `db:migrate`, `db:seed`). Update first with `--update-snapshots=changed`, then verify without it:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 259 passed, 1 skipped | 259 passed, 1 skipped, nothing changed |
+  | desktop-dark | 245 passed, 15 skipped | 245 passed, 15 skipped, nothing changed |
+  | phone | 245 passed, 15 skipped | 245 passed, 15 skipped, nothing changed |
+
+  - The catalogue's phone pictures pass with HR1's `<time>` element.
+  - J1's projects journey passes with the survey's papers its seed files.
+  - The skipped case is J3's upload journey, which needs the OCR model on the server; CI's journeys job has none either.
+- **Pictures changed, each looked at** (commits `1928897d`, `610e72f1`, `b2718846`):
+  - desktop-light and desktop-dark: `design`, `admin-agents`, `integration-health` and `settings-pipelines`.
+    - The Executive's menu mask is 34 px longer (y 1666 to 1700), with Document requirements in the menu beside HR1's entries.
+    - On desktop-dark, `settings-pipelines` also differs by rendering beside a stage's Move up and Move down, with nothing visible.
+  - All three projects: `home-executive`. Its "Where to go" gains the Document requirements card, after HR1's Holidays and before WhatsApp templates. Desktop 2402 → 2510 px, phone 5750 → 5860 px.
+  - J3's own `customer-documents` and `document-requirements` matched unchanged in every project.
+- **Left for the lead at integration**, as the lead said:
+  - the project page's Documents tab;
+  - `documents.document.file` with a project;
+  - `own` widened to the project's assignee;
+  - the two questions: the milestones' `requires`, and customer merges.
