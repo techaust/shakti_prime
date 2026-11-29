@@ -56,6 +56,22 @@ export interface WorkshopDefaults {
     /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
     readonly reservationReminderDays: number;
   };
+  // HR1 people and leave
+  readonly hr: {
+    /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
+    readonly workdayStart: string;
+    readonly workdayEnd: string;
+    readonly lunchMinutes: number;
+    /** Working days in a month, for the CA's monthly sheet (HR4). */
+    readonly workingDaysPerMonth: number;
+    /** Minutes after the shift's start before a person counts as late. */
+    readonly graceMinutes: number;
+    /** A day with fewer hours worked than this counts as half a day (HR2). */
+    readonly halfDayUnderHours: number;
+    /** Leave types and holidays: none until HR-2 answers. */
+    readonly leaveTypes: readonly [];
+    readonly holidays: readonly [];
+  };
   // J1 projects
   readonly projects: {
     /**
@@ -64,6 +80,13 @@ export interface WorkshopDefaults {
      * the message catalogue (`projects.defaultSteps.*`).
      */
     readonly standardSteps: readonly string[];
+  };
+  // U2 purchase orders
+  readonly procurement: {
+    /** The Inventory Manager approves a purchase order whose grand total is below this (rupees). */
+    readonly poApprovalFromRupees: number;
+    /** Days after its expected date when an open purchase order is overdue. */
+    readonly overdueAfterDays: number;
   };
   // Q1 labels
   readonly labels: {
@@ -311,6 +334,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       proforma: 'PI',
       challan: 'DC',
       purchase_order: 'PO',
+      // U2 goods receipts.
+      goods_receipt: 'GRN',
       // J1: the design's own code for a project (docs/03-roadmap-appendix/phase4.md §5).
       project: 'PRJ',
     },
@@ -349,6 +374,17 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
     reservationReminderDays: 2,
   },
+  // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
+  hr: {
+    workdayStart: '09:30',
+    workdayEnd: '18:00',
+    lunchMinutes: 30,
+    workingDaysPerMonth: 26,
+    graceMinutes: 10,
+    halfDayUnderHours: 4,
+    leaveTypes: [],
+    holidays: [],
+  },
   // J1 projects
   projects: {
     /**
@@ -357,6 +393,17 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * company's own on Settings › Project steps.
      */
     standardSteps: STANDARD_MILESTONES,
+  },
+  // U2 purchase orders
+  procurement: {
+    /**
+     * Phase 3 design §2 question 5 (a), for the client's question 8 (who approves purchase orders
+     * and up to what amount): the Inventory Manager approves an order whose grand total including
+     * GST is below this many rupees; the Executive approves any amount.
+     */
+    poApprovalFromRupees: 200_000,
+    /** Phase 3 design §10: an order is overdue this many days after its expected date. */
+    overdueAfterDays: 7,
   },
   // Q1 labels
   labels: {

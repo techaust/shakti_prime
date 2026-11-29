@@ -37,6 +37,8 @@ export const PERMISSION_KEYS = [
   'procurement.po.write',
   'procurement.grn.write',
   'procurement.rate.read',
+  // U2: approving a purchase order (docs/03-roadmap-appendix/phase3.md §4, question 5 (a)).
+  'procurement.po.approve',
   'projects.read',
   'projects.write',
   'projects.gate.approve',
@@ -60,6 +62,9 @@ export const PERMISSION_KEYS = [
   'hr.employee.write',
   'hr.attendance.manage',
   'hr.leave.approve',
+  // HR1: a person asks for their own leave (docs/03-roadmap-appendix/phase5.md §5), as every staff
+  // role submits its own expense claims.
+  'hr.leave.request',
   'hr.incentive.manage',
   'hr.export',
   'knowledge.vault.read.staff',
@@ -162,6 +167,15 @@ export const PERMISSION_KEYS = [
   // removed and asks which stored keys still belong to a file through narrow definers, nothing
   // more.
   'messaging.media.expire',
+  // U2: the reorder job (docs/03-roadmap-appendix/phase3.md §4, §7.2): held only by the platform's
+  // worker principal, which compares each reorder rule with free stock and open purchase orders and
+  // drafts purchase orders with no rate through two narrow definers, nothing more.
+  'procurement.reorder.draft',
+  // U2: the purchase order's PDF and its mail (review R2): held only by the platform's worker
+  // principal, which reads one approved order with its rates through one narrow definer to print
+  // the vendor's copy, and, for an order sent by email, the vendor's person and the sender's
+  // address through another to mail it; nothing more.
+  'procurement.po.print',
   // H2: the backorder fill as stock arrives and the daily scan that lapses reservations and sends
   // the reminder before (docs/03-roadmap-appendix/phase3.md §4, §7.1): held only by the platform's
   // worker principal, which reserves, lapses and reminds through narrow definers, nothing more.
@@ -232,6 +246,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'crm.config.write',
   // Where leads come in from, and the keys that let a website send them (design phase2 §4).
   'crm.sources.write',
+  // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
+  'procurement.po.approve',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -261,6 +277,10 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'voice.session.record',
   // W2 media retention.
   'messaging.media.expire',
+  // U2 reorder drafts.
+  'procurement.reorder.draft',
+  // U2 the purchase order's PDF and its mail.
+  'procurement.po.print',
   // H2 reservations.
   'inventory.reservations.process',
   // J1 projects.
@@ -372,6 +392,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'procurement.po.write': ['entity', 'all'],
   'procurement.grn.write': ['entity', 'all'],
   'procurement.rate.read': ['entity', 'all'],
+  'procurement.po.approve': ['entity', 'all'],
   'projects.read': ['own', 'entity', 'all'],
   'projects.write': ['own', 'entity', 'all'],
   'projects.gate.approve': ['entity', 'all'],
@@ -393,6 +414,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'hr.employee.write': ['all'],
   'hr.attendance.manage': ['all'],
   'hr.leave.approve': ['team', 'entity', 'all'],
+  // HR1 people and leave.
+  'hr.leave.request': ['own'],
   'hr.incentive.manage': ['all'],
   'hr.export': ['all'],
   'knowledge.vault.read.staff': ['all'],
@@ -440,6 +463,10 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'voice.session.record': ['all'],
   // W2 media retention.
   'messaging.media.expire': ['all'],
+  // U2 reorder drafts.
+  'procurement.reorder.draft': ['all'],
+  // U2 the purchase order's PDF and its mail.
+  'procurement.po.print': ['all'],
   // H2 reservations.
   'inventory.reservations.process': ['all'],
   // J1 projects.

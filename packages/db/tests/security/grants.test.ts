@@ -197,6 +197,25 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // U2: a reorder rule, an order and its lines change only their own columns (column grants,
+    // the order's guard); a draft's lines and their rates are replaced as a set; a receipt is
+    // written once and changes only to reversed; its lines are written once and their rates only
+    // by app.goods_receipt_post() (purchase-orders.test.ts).
+    reorder_rules: { i: true, u: false, d: true },
+    purchase_orders: { i: true, u: false },
+    po_lines: { i: true, u: false, d: true },
+    po_line_rates: { i: true, u: false, d: true },
+    goods_receipts: { i: true, u: false },
+    goods_receipt_lines: { i: true, u: false },
+    goods_receipt_line_rates: { i: false, u: false },
+    // HR1: every update is column by column, so a row keeps its company and person; a holiday
+    // comes off the list by its removal; a balance's movements are append-only.
+    employees: { i: true, u: false },
+    shifts: { i: true, u: false },
+    holidays: { i: true, u: false, d: true },
+    leave_types: { i: true, u: false },
+    leave_requests: { i: true, u: false },
+    leave_balances: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -533,6 +552,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // HR1: whether an employee's manager is the caller, for the employees policy.
+      'app.hr_manages(uuid)',
+      // HR1: a person's own manager's name, for their own page.
+      'app.hr_own_manager_name(uuid)',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',

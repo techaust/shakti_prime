@@ -69,6 +69,15 @@ import {
   listVendors,
   readQuoteComparison,
 } from '../../src/queries/procurement/vendor-queries';
+// U2 purchase orders and goods receipt.
+import {
+  getPurchaseOrder,
+  getPurchaseOrderPdf,
+  getReceiveGoods,
+  listGoodsReceipts,
+  listPurchaseOrders,
+  listReorderRules,
+} from '../../src/queries/procurement/order-queries';
 import { listSizingPumps } from '../../src/queries/catalogue/list-sizing-pumps';
 import {
   dialNumber,
@@ -149,6 +158,16 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// HR1 people and leave
+import {
+  getEmployee,
+  getHrChoices,
+  getLeaveScreen,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+  listShifts,
+} from '../../src/queries/hr/hr';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -442,6 +461,23 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
+  // receiving and its PDF asked for an order that does not exist.
+  listPurchaseOrders: (ctx) =>
+    listPurchaseOrders(ctx, { entityId: 1, state: 'draft', limit: 20 }, QUOTES_AT),
+  getPurchaseOrder: (ctx) => getPurchaseOrder(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
+  getPurchaseOrderPdf: (ctx) => getPurchaseOrderPdf(ctx, { purchaseOrderId: newId() }),
+  getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
+  listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
+  listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // HR1 people and leave
+  listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
+  getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
+  getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
+  getLeaveScreen: (ctx) => getLeaveScreen(ctx),
+  listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
+  listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
+  listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>
     readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),

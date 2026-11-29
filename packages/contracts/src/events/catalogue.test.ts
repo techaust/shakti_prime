@@ -72,7 +72,8 @@ describe('the event catalogue', () => {
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
-        // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told.
+        // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
+        // reorder check after a stock issue or loss.
         'inventory.reservation.expiring',
         'inventory.reservation.lapsed',
         'inventory.reservation.moved',
@@ -86,6 +87,10 @@ describe('the event catalogue', () => {
         'messaging.message.received',
         'platform.probe.requested',
         'print.document.requested',
+        // U2: a reorder draft, told to the company's order writers.
+        'procurement.po.drafted',
+        // U2: the purchase order mailer.
+        'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
         // A sheet of QR labels (Q1).

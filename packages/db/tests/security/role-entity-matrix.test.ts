@@ -85,6 +85,30 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/** A company's purchase orders and reorder rules (U2): its stock readers and order writers. */
+const ORDER_READ: Rule = {
+  kind: 'any',
+  rules: [grant('inventory.stock.read', 'entity'), grant('procurement.po.write', 'entity')],
+};
+/** A company's goods receipts (U2): as its orders, and whoever posts them. */
+const RECEIPT_READ: Rule = {
+  kind: 'any',
+  rules: [ORDER_READ, grant('procurement.grn.write', 'entity')],
+};
+/**
+ * HR1: an employee row, and the leave requests and balance movements read with it: the person's
+ * own whatever their role; someone they manage with hr.leave.approve at team scope; anyone of the
+ * company with it for the company, or with hr.employee.write (docs/03-roadmap-appendix/phase5.md §5).
+ */
+const HR_ROW = (row: MatrixRow): Rule =>
+  row.hr === 'managed'
+    ? { kind: 'any', rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'team')] }
+    : row.hr === 'unmanaged'
+      ? {
+          kind: 'any',
+          rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'entity')],
+        }
+      : CONTEXT;
 /** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
 const FINANCE_READ = grant('finance.read', 'own');
 
@@ -121,6 +145,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   vendor_quote: RATE_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // U2: a purchase order's PDF prints its rates.
+  purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
 };
@@ -237,6 +263,14 @@ const RULES: Record<MatrixTable, TableRule> = {
   lenders: { read: CONTEXT, leak: otherCompany },
   customer_loans: { read: ACCOUNT_READ, throughLead: LEAD_READ, leak: otherCompany },
   document_sequences: { read: CONTEXT, leak: otherCompany },
+  // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
+  // group, read by every principal acting in some company.
+  employees: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  leave_requests: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  leave_balances: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  shifts: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
+  holidays: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
+  leave_types: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   audit_logs: {
     read: grant('audit.read', 'entity'),
     group: grant('audit.read', 'all'),
@@ -396,6 +430,16 @@ const RULES: Record<MatrixTable, TableRule> = {
   vendor_contacts: { read: VENDOR_READ, leak: () => sql`false` },
   item_vendors: { read: VENDOR_READ, leak: () => sql`false` },
   vendor_quotes: { read: RATE_READ, group: RATE_READ, leak: otherCompany },
+  // U2: a company's reorder rules, orders and receipts with inventory.stock.read or
+  // procurement.po.write for the company (receipts also with procurement.grn.write); the rates
+  // of their lines only with procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
+  reorder_rules: { read: ORDER_READ, leak: otherCompany },
+  purchase_orders: { read: ORDER_READ, leak: otherCompany },
+  po_lines: { read: ORDER_READ, leak: otherCompany },
+  po_line_rates: { read: RATE_READ, leak: otherCompany },
+  goods_receipts: { read: RECEIPT_READ, leak: otherCompany },
+  goods_receipt_lines: { read: RECEIPT_READ, leak: otherCompany },
+  goods_receipt_line_rates: { read: RATE_READ, leak: otherCompany },
   // FN1: an order's proformas, their lines and its milestones with finance.read over the order
   // (the matrix owns the lead), a company's payment terms with finance.read; no agent holds it.
   proformas: { read: FINANCE_READ, leak: otherCompany },

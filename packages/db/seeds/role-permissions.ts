@@ -152,6 +152,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'procurement.po.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.grn.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.rate.read': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
+  // U2: the Inventory Manager approves below the limit for their company (question 5 (a)).
+  'procurement.po.approve': { ...EXEC, inventory_manager: 'entity' },
   'projects.read': {
     ...EXEC,
     general_manager: 'entity',
@@ -231,6 +233,20 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     general_manager: 'entity',
     sales_team_lead: 'team',
     hr_admin: 'all',
+  },
+  // HR1 people and leave: every staff role asks for its own leave.
+  'hr.leave.request': {
+    executive: 'own',
+    general_manager: 'own',
+    sales_team_lead: 'own',
+    tele_caller_cc: 'own',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+    inventory_manager: 'own',
+    project_manager: 'own',
+    field_engineer: 'own',
+    accounts: 'own',
+    hr_admin: 'own',
   },
   'hr.incentive.manage': { ...EXEC, hr_admin: 'all' },
   'hr.export': { ...EXEC, accounts: 'all', hr_admin: 'all' },
@@ -358,6 +374,9 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // W2: the platform's removal of WhatsApp files past the retention period; no person's role holds
   // it (SECURITY §3.3).
   'messaging.media.expire': {},
+  // U2: the platform's reorder drafts; no person's role holds it (SECURITY §3.3).
+  'procurement.reorder.draft': {},
+  'procurement.po.print': {},
   // H2: the platform's backorder fill and reservation scan; no person's role holds it (SECURITY
   // §3.3).
   'inventory.reservations.process': {},

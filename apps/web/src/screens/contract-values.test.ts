@@ -152,6 +152,15 @@ import {
   AvailabilityStatusSchema,
   ReservationStateSchema,
   WarehouseKindSchema,
+  // U2 purchase orders
+  GoodsReceiptStateSchema,
+  PurchaseOrderSentViaSchema,
+  PurchaseOrderStateSchema,
+  purchaseOrderPdfVersion,
+  // HR1 people and leave
+  IsoWeekdaySchema,
+  LeaveMovementKindSchema,
+  LeaveRequestStateSchema,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
@@ -298,6 +307,15 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // U2 purchase orders
+  GOODS_RECEIPT_STATES as GOODS_RECEIPT_STATES_WEB,
+  PURCHASE_ORDER_SENT_VIA as PURCHASE_ORDER_SENT_VIA_WEB,
+  PURCHASE_ORDER_STATES as PURCHASE_ORDER_STATES_WEB,
+  PURCHASE_ORDER_PRINTED_STATES,
+  // HR1 people and leave
+  ISO_WEEKDAYS,
+  LEAVE_MOVEMENT_KINDS as LEAVE_MOVEMENT_KINDS_WEB,
+  LEAVE_REQUEST_STATES as LEAVE_REQUEST_STATES_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
@@ -439,6 +457,23 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // U2 purchase orders
+    expect(PURCHASE_ORDER_STATES_WEB).toEqual(PurchaseOrderStateSchema.options);
+    // The states the PDF prints in: exactly those the contracts give a version once approved.
+    expect(PURCHASE_ORDER_PRINTED_STATES).toEqual(
+      PurchaseOrderStateSchema.options.filter(
+        (state) => purchaseOrderPdfVersion(state, '2026-11-27T00:00:00.000Z') !== undefined,
+      ),
+    );
+    expect(PURCHASE_ORDER_SENT_VIA_WEB).toEqual(PurchaseOrderSentViaSchema.options);
+    expect(GOODS_RECEIPT_STATES_WEB).toEqual(GoodsReceiptStateSchema.options);
+    // HR1 people and leave
+    expect(LEAVE_REQUEST_STATES_WEB).toEqual(LeaveRequestStateSchema.options);
+    expect(LEAVE_MOVEMENT_KINDS_WEB).toEqual(LeaveMovementKindSchema.options);
+    for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
+    expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
+      false,
+    );
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);

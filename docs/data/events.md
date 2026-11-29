@@ -14,6 +14,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [Pricing](#pricing)
   - [Catalogue](#catalogue)
   - [inventory](#inventory)
+  - [hr](#hr)
   - [Sign-in](#sign-in)
   - [Administration](#administration)
   - [Imports](#imports)
@@ -53,7 +54,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-87 types, 34 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+95 types, 36 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -107,13 +108,19 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch` | `POST /api/v1/workers/outbox/inventory.stock.moved` (QStash URL group `evt-inventory.stock.moved`) |
+| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch`, `procurement.grn.post`, `procurement.grn.reverse` | `POST /api/v1/workers/outbox/inventory.stock.moved` (QStash URL group `evt-inventory.stock.moved`) |
 | [`inventory.reservation.filled`](#inventoryreservationfilled) | Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity. | `inventory.reservation.fill` | none |
 | [`inventory.reservation.extended`](#inventoryreservationextended) | A person held an order's reservation longer, once, with a reason. | `inventory.reservation.extend` | none |
 | [`inventory.reservation.released`](#inventoryreservationreleased) | An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue. | `inventory.reservation.release`, `sales.order.cancel` | `POST /api/v1/workers/outbox/inventory.reservation.released` (QStash URL group `evt-inventory.reservation.released`) |
 | [`inventory.reservation.moved`](#inventoryreservationmoved) | A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations. | `inventory.reservation.move` | `POST /api/v1/workers/outbox/inventory.reservation.moved` (QStash URL group `evt-inventory.reservation.moved`) |
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
+
+### hr
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | none |
 
 ### Sign-in
 
@@ -156,7 +163,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `finance.proforma.issue`, `finance.proforma.cancel`, `finance.order.settle_cancelled` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
+| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `finance.order.settle_cancelled` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
 | [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
@@ -214,6 +221,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`procurement.vendor.archived`](#procurementvendorarchived) | A vendor left the active vendor list; its quotes stay on record. | `procurement.vendor.archive` | none |
 | [`procurement.quote.recorded`](#procurementquoterecorded) | A supplier's quote for an item was recorded, for one company or the group; the rate stays in the quote. | `procurement.quote.record` | none |
 | [`procurement.quote.withdrawn`](#procurementquotewithdrawn) | A supplier's quote was withdrawn before it ended. | `procurement.quote.withdraw` | none |
+| [`procurement.po.drafted`](#procurementpodrafted) | A purchase order was drafted, by a person or by the reorder job (`source`), with its number of lines. | `procurement.po.create`, `procurement.reorder.draft` | `POST /api/v1/workers/outbox/procurement.po.drafted` (QStash URL group `evt-procurement.po.drafted`) |
+| [`procurement.po.approved`](#procurementpoapproved) | A purchase order was approved and may be sent to the vendor. | `procurement.po.approve` | none |
+| [`procurement.po.sent`](#procurementposent) | A purchase order was sent to its vendor: by email (`email`, to the person named), or marked sent by hand. The render worker prints its PDF as approved, or finds it stored, and by email mails it, telling the sender when it cannot. | `procurement.po.send` | `POST /api/v1/workers/outbox/procurement.po.sent` (QStash URL group `evt-procurement.po.sent`) |
+| [`procurement.po.cancelled`](#procurementpocancelled) | A purchase order was cancelled before any goods came in. | `procurement.po.cancel` | none |
+| [`procurement.po.closed`](#procurementpoclosed) | A purchase order was closed, with what was still to come short-closed. | `procurement.po.close` | none |
+| [`procurement.receipt.posted`](#procurementreceiptposted) | Goods came in against a purchase order: the receipt, its number of lines and whether the order is now fully received. | `procurement.grn.post` | none |
+| [`procurement.receipt.reversed`](#procurementreceiptreversed) | A goods receipt was reversed whole and its goods taken back out of stock. | `procurement.grn.reverse` | none |
 
 ### finance
 
@@ -388,6 +402,15 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `count` | whole number from 1 |
 | `movements` | list of object with `movementId`, `itemId`, `fromBinId`, `toBinId`, `qty`, `reason`, at least 1 |
 
+### hr.leave.approved
+
+| Field | Type |
+|---|---|
+| `leaveRequestId` | id |
+| `employeeId` | id |
+| `fromDate` | text matching `^\d{4}-\d{2}-\d{2}$` |
+| `toDate` | text matching `^\d{4}-\d{2}-\d{2}$` |
+
 ### inventory.reservation.filled
 
 | Field | Type |
@@ -541,14 +564,14 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `proforma_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
 
 | Field | Type |
 |---|---|
-| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof` |
+| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof`, `purchase_order` |
 | `documentId` | id |
 | `version` | whole number from 1 |
 
@@ -756,6 +779,56 @@ No fields apart from `v`.
 | `vendorId` | id |
 | `itemId` | id |
 | `forGroup` | true or false |
+
+### procurement.po.drafted
+
+| Field | Type |
+|---|---|
+| `source` | one of `manual`, `reorder` |
+| `vendorId` | id |
+| `lineCount` | whole number from 1 |
+
+### procurement.po.approved
+
+| Field | Type |
+|---|---|
+| `vendorId` | id |
+
+### procurement.po.sent
+
+| Field | Type |
+|---|---|
+| `vendorId` | id |
+| `via` | one of `email`, `by_hand` |
+| `vendorContactId` | id or null |
+| `sentBy` | id |
+
+### procurement.po.cancelled
+
+| Field | Type |
+|---|---|
+| `vendorId` | id |
+
+### procurement.po.closed
+
+| Field | Type |
+|---|---|
+| `vendorId` | id |
+| `shortClosed` | true or false |
+
+### procurement.receipt.posted
+
+| Field | Type |
+|---|---|
+| `purchaseOrderId` | id |
+| `lineCount` | whole number from 1 |
+| `fullyReceived` | true or false |
+
+### procurement.receipt.reversed
+
+| Field | Type |
+|---|---|
+| `purchaseOrderId` | id |
 
 ### finance.proforma.issued
 

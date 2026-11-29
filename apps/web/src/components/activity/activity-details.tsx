@@ -25,6 +25,7 @@ import {
   type ChangeRow,
   type ChangeValue,
   type CodeGroup,
+  WEEKDAY_CODES,
 } from '../../screens/audit';
 import {
   COMMISSION_BASES,
@@ -104,6 +105,13 @@ import {
   BIN_KINDS,
   STOCK_REASONS,
   WAREHOUSE_KINDS,
+  // U2 purchase orders
+  GOODS_RECEIPT_STATES,
+  PURCHASE_ORDER_SENT_VIA,
+  PURCHASE_ORDER_STATES,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
   // H2 reservations
   RESERVATION_STATES,
   // J2 customer loans
@@ -630,6 +638,29 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(BIN_KINDS, value) ? t(`values.binKind.${value}`) : wordsOf(value);
       case 'stockReason':
         return oneOf(STOCK_REASONS, value) ? t(`values.stockReason.${value}`) : wordsOf(value);
+      case 'purchaseOrderState':
+        return oneOf(PURCHASE_ORDER_STATES, value)
+          ? t(`values.purchaseOrderState.${value}`)
+          : wordsOf(value);
+      case 'receiptState':
+        return oneOf(GOODS_RECEIPT_STATES, value)
+          ? t(`values.receiptState.${value}`)
+          : wordsOf(value);
+      case 'poSentVia':
+        return oneOf(PURCHASE_ORDER_SENT_VIA, value)
+          ? t(`values.poSentVia.${value}`)
+          : wordsOf(value);
+      // HR1 people and leave
+      case 'leaveState':
+        return oneOf(LEAVE_REQUEST_STATES, value)
+          ? t(`values.leaveState.${value}`)
+          : wordsOf(value);
+      case 'leaveMovementKind':
+        return oneOf(LEAVE_MOVEMENT_KINDS, value)
+          ? t(`values.leaveMovementKind.${value}`)
+          : wordsOf(value);
+      case 'weekday':
+        return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)

@@ -119,6 +119,13 @@ import {
   RESERVATION_RELEASE_KINDS,
   RESERVATION_STATES,
   WAREHOUSE_KINDS,
+  GOODS_RECEIPT_STATES,
+  PURCHASE_ORDER_SENT_VIA,
+  PURCHASE_ORDER_SOURCES,
+  PURCHASE_ORDER_STATES,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
   // J2 customer loans
@@ -338,6 +345,24 @@ const PAIRS: Record<string, readonly string[]> = {
   serials_bin_check: [...SERIAL_STATES_IN_BIN, ...SERIAL_STATES_OUT, 'in_transit'],
   stock_movements_reason_check: STOCK_REASONS,
   stock_movements_reversal_check: ['reversal'],
+  // U2: an order's state, source and way of sending; an order is approved past its draft (or
+  // cancelled before), carries its sending once sent, its reason once cancelled or closed; a
+  // receipt's state and its reversal.
+  purchase_orders_state_check: PURCHASE_ORDER_STATES,
+  purchase_orders_source_check: PURCHASE_ORDER_SOURCES,
+  purchase_orders_sent_via_check: PURCHASE_ORDER_SENT_VIA,
+  purchase_orders_approved_check: ['draft', 'cancelled'],
+  purchase_orders_sent_check: ['sent', 'partially_received', 'received'],
+  purchase_orders_cancel_check: ['cancelled'],
+  purchase_orders_close_check: ['closed'],
+  goods_receipts_state_check: GOODS_RECEIPT_STATES,
+  goods_receipts_reversed_check: ['reversed'],
+  // HR1: a request's state, decided outside `requested`; a balance's movements, `use` and only
+  // `use` from an approval, every other one with its reason.
+  leave_requests_state_check: LEAVE_REQUEST_STATES,
+  leave_requests_decided_check: ['requested'],
+  leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
+  leave_balances_source_check: ['use', 'use'],
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,

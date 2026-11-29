@@ -6,6 +6,9 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStockCard, listHubs } from '../../../../../../actions/inventory';
+// U2 reorder rules on the stock card.
+import { listReorderRules } from '../../../../../../actions/purchase-orders';
+import { ReorderRules } from '../../../../../../components/procurement/reorder-rules';
 import { listItemBackorders, listReservations } from '../../../../../../actions/reservations';
 import {
   BackordersPanel,
@@ -51,9 +54,11 @@ export default async function StockCardPage({ params }: { params: Promise<Params
   ) {
     notFound();
   }
-  const [card, hubs, reservations, backorders] = await Promise.all([
+  const [card, hubs, rules, reservations, backorders] = await Promise.all([
     getStockCard({ entityId, itemId, limit: 50 }),
     listHubs({}),
+    // U2: the item's reorder rules in the company.
+    listReorderRules({ entityId, itemId }),
     // H2: the stock held for orders, and the orders waiting for the item.
     listReservations({ entityId, itemId }),
     listItemBackorders({ entityId, itemId }),
@@ -67,6 +72,7 @@ export default async function StockCardPage({ params }: { params: Promise<Params
       : null;
   if (!card.ok && card.error === 'stock_item_missing') notFound();
   const t = await getTranslations('inventory.card');
+  const units = await getTranslations('catalogue.units');
   const company = companyNames(access)[entityId] ?? '';
   return (
     <Page
@@ -100,6 +106,19 @@ export default async function StockCardPage({ params }: { params: Promise<Params
         />
       ) : null}
       {card.ok && backorders.ok ? <BackordersPanel list={backorders.data} /> : null}
+      {/* U2: reorder rules, per hub, on the item's stock card, after H2's panels. */}
+      {card.ok && hubs.ok && rules.ok ? (
+        <ReorderRules
+          entityId={entityId}
+          itemId={itemId}
+          unit={units(card.data.item.unit)}
+          hubs={hubs.data.hubs
+            .filter((h) => h.kind !== 'transit' && h.archivedAt === null)
+            .map((h) => ({ id: h.id, name: h.name }))}
+          initial={rules.data}
+          canWrite={hasGrant(principal.permissions, 'procurement.po.write', 'entity')}
+        />
+      ) : null}
     </Page>
   );
 }

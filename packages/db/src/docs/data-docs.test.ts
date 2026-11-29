@@ -59,7 +59,7 @@ describe('the ERD and data dictionary (docs/data)', () => {
 
   it('list the tables 05-database.md plans and no migration has built', () => {
     expect(docs.dictionary).toContain('| `surplus_pool` |');
-    expect(docs.dictionary).toContain('| `employees` |');
+    expect(docs.dictionary).toContain('| `salary_sheets` |');
     expect(docs.dictionary).not.toMatch(/^\| `sales_orders` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `quotes` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `opportunities` \|/m);
@@ -69,7 +69,7 @@ describe('the ERD and data dictionary (docs/data)', () => {
     const planned = docs.erd.slice(docs.erd.indexOf('## Planned tables'));
     expect(planned).toContain('### Inventory and logistics');
     expect(planned).toContain('  surplus_pool {');
-    expect(planned).toContain('  po_lines }o--|| purchase_orders : "po_id"');
+    expect(planned).toContain('  dispatch_lines }o--|| dispatches : "dispatch_id"');
     // A planned table points at a built one too.
     expect(planned).toContain('  dispatch_lines }o--|| sales_order_lines : "so_line_id"');
     expect(planned).toContain('  warranty_claims }o--|| accounts : "account_id"');

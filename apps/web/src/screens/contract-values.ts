@@ -1,4 +1,7 @@
 import type {
+  // HR1 people and leave
+  LeaveMovementKind,
+  LeaveRequestState,
   // FN1 proformas and payment milestones
   MilestoneDueRule,
   MilestoneLoanGate,
@@ -112,6 +115,10 @@ import type {
   UserSort,
   UserStatus,
   VoiceSessionMode,
+  // U2 purchase orders
+  GoodsReceiptState,
+  PurchaseOrderSentVia,
+  PurchaseOrderState,
   // H2 reservations
   AvailabilityStatus,
   ReservationState,
@@ -943,6 +950,8 @@ export const FILE_PURPOSES = [
   'vendor_quote',
   // Q1 labels.
   'label_sheet',
+  // U2 purchase orders.
+  'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
 ] as const satisfies readonly FilePurpose[];
@@ -988,6 +997,8 @@ export const PDF_DOCUMENT_TYPES = [
   'delivery_challan',
   'handover_kit',
   'company_letterhead_proof',
+  // U2 purchase orders.
+  'purchase_order',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [
@@ -1082,6 +1093,62 @@ export const STOCK_ADJUSTMENTS = [
   'loss',
   'damage',
 ] as const satisfies readonly StockAdjustment[];
+
+// U2 purchase orders
+/** A purchase order's states, in the order the machine moves through them. */
+export const PURCHASE_ORDER_STATES = [
+  'draft',
+  'approved',
+  'sent',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+] as const satisfies readonly PurchaseOrderState[];
+
+/** How a purchase order reached its vendor. */
+export const PURCHASE_ORDER_SENT_VIA = [
+  'email',
+  'by_hand',
+] as const satisfies readonly PurchaseOrderSentVia[];
+
+/**
+ * The states a purchase order's PDF prints in once the order was approved
+ * (`purchaseOrderPdfVersion` in the contracts): never a draft.
+ */
+export const PURCHASE_ORDER_PRINTED_STATES = [
+  'approved',
+  'sent',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+] as const satisfies readonly PurchaseOrderState[];
+
+/** A goods receipt's states. */
+export const GOODS_RECEIPT_STATES = [
+  'posted',
+  'reversed',
+] as const satisfies readonly GoodsReceiptState[];
+
+// HR1 people and leave
+/** The states of a leave request, in the order the machine moves through them. */
+export const LEAVE_REQUEST_STATES = [
+  'requested',
+  'approved',
+  'rejected',
+  'cancelled',
+] as const satisfies readonly LeaveRequestState[];
+
+/** The movements of a leave balance. */
+export const LEAVE_MOVEMENT_KINDS = [
+  'grant',
+  'use',
+  'adjust',
+] as const satisfies readonly LeaveMovementKind[];
+
+/** The ISO days of the week, Monday (1) to Sunday (7). */
+export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 // H2 reservations and availability
 /** The states of a reservation. */

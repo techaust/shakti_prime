@@ -121,6 +121,14 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // HR1 people and leave: HR of every company, who sets holidays (hr.spec.ts).
+  {
+    key: 'hrAdmin',
+    name: 'Kavita Rawat',
+    roleKey: 'hr_admin',
+    entityIds: [1, 2, 3, 4],
+    twoFactor: false,
+  },
   // J1: the Project Manager of company 1, who runs the journeys' projects, and a Field Engineer
   // there, who is on one project per journey project and on no other (projects.spec.ts).
   {
@@ -547,6 +555,45 @@ export function emailFor(key: string): string {
 }
 
 /** What the seed hands the specs. */
+// HR1 people and leave
+/**
+ * HR1's journeys (hr.spec.ts), written by the seed (`e2e/setup/hr.ts`): the tele-caller on company
+ * 1's staff, reporting to the team lead, who asks for leave that the team lead approves; per
+ * project a leave type of company 1 with the tele-caller's balance topped up to `startingDays`, so
+ * each project's balance is its own; HR's holiday for RCREF, a company no leave journey asks in,
+ * on a day of each project's own; and the snapshot company's staff, which only the seed writes,
+ * for the directory's picture. Every name, day and figure is a test value for these journeys
+ * alone, never a leave rule.
+ */
+export const HR_JOURNEY = {
+  entityId: 1,
+  asker: { name: 'Neha Saini', office: 'Journey office', joinedOn: '2025-04-01' },
+  lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
+  leaveTypes: {
+    'desktop-light': 'Journey leave, light',
+    'desktop-dark': 'Journey leave, dark',
+    phone: 'Journey leave, phone',
+  },
+  startingDays: 30,
+  grantReason: 'Days for the journeys',
+  /** Each project asks for leave in a decade of its own, from these days on. */
+  firstLeaveDays: {
+    'desktop-light': '2040-01-02',
+    'desktop-dark': '2050-01-03',
+    phone: '2060-01-05',
+  },
+  holiday: {
+    company: 'RCREF',
+    /** Month and day of next year, per project, so two projects never name the same day. */
+    days: { 'desktop-light': '03-02', 'desktop-dark': '03-03', phone: '03-04' },
+  },
+  snapshot: {
+    lead: { name: 'Snapshot Team Lead', office: 'Snapshot office', joinedOn: '2024-04-01' },
+    caller: { name: 'Snapshot Tracked Caller', office: 'Snapshot office', joinedOn: '2025-04-01' },
+    helper: { name: 'Snapshot Field Helper', office: 'Snapshot godown', joinedOn: '2025-06-02' },
+  },
+} as const;
+
 export interface SeededUsers {
   /** Authenticator secrets (base32) of the enrolled roles, keyed by role key. */
   totpSecrets: Record<string, string>;
@@ -582,6 +629,8 @@ export interface SeededUsers {
    * later files push them.
    */
   recordings: { snapshot: string; reader: string };
+  /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
+  hr: { leaveDays: Record<ProjectName, string> };
 }
 
 export const AUTH_DIR = join(import.meta.dirname, '..', '.auth');
@@ -631,6 +680,47 @@ export const SNAPSHOT_VENDORS = {
   search: 'Marudhar',
   cables: 'Marudhar Cables and Wires',
   solar: 'Marudhar Solar Traders',
+} as const;
+
+/**
+ * U2's purchase order journeys (`e2e/purchase-orders.spec.ts`): the serial-tracked pump the
+ * cables vendor supplies, each project's sent order of two pumps in company 1 to receive, and the
+ * snapshot company's approved order the sheets' screenshots show.
+ */
+export const PURCHASE_ORDER_JOURNEY = {
+  pump: { sku: 'JRN-PMP-5', name: 'Journey pump 5 HP', pattern: 'JP-[0-9]{4}' },
+  receiveNo: {
+    'desktop-light': 'JRN/PO/2026-27/0101',
+    'desktop-dark': 'JRN/PO/2026-27/0102',
+    phone: 'JRN/PO/2026-27/0103',
+  },
+  snapshotNo: 'SNP/PO/2026-27/0001',
+  /** Per project, an approved order the Inventory Manager sends by email (review R7). */
+  emailNo: {
+    'desktop-light': 'JRN/PO/2026-27/0111',
+    'desktop-dark': 'JRN/PO/2026-27/0112',
+    phone: 'JRN/PO/2026-27/0113',
+  },
+  /** The supplier those orders go to, and its person with an email address. */
+  emailVendor: 'Journey pump supplier',
+  emailContact: { name: 'Orders desk', email: 'orders@pump-supplier.example.in' },
+} as const;
+
+const poId = (n: number) => `0199e2e0-0000-7000-8000-00000000f${n.toString(16).padStart(3, '0')}`;
+
+/** The fixed ids of U2's journey fixtures (`e2e/setup/purchase-orders.ts`). */
+export const PURCHASE_ORDER_IDS = {
+  pump: poId(0x001),
+  pumpRate: poId(0x002),
+  pumpVendor: poId(0x003),
+  snapshotOrder: poId(0x010),
+  snapshotLine: poId(0x011),
+  orders: { 'desktop-light': poId(0x020), 'desktop-dark': poId(0x021), phone: poId(0x022) },
+  lines: { 'desktop-light': poId(0x030), 'desktop-dark': poId(0x031), phone: poId(0x032) },
+  emailVendor: poId(0x004),
+  emailContact: poId(0x005),
+  emailOrders: { 'desktop-light': poId(0x040), 'desktop-dark': poId(0x041), phone: poId(0x042) },
+  emailLines: { 'desktop-light': poId(0x050), 'desktop-dark': poId(0x051), phone: poId(0x052) },
 } as const;
 
 /**
