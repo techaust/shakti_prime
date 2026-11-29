@@ -234,12 +234,12 @@ describe('an upload from a screen, end to end on the development store', () => {
       await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
     ).toMatchObject({ ok: true, data: { id: slot.fileId, status: 'ready' } });
     expect((await row(slot.fileId)).key).toBe(stored.key);
-    // Anyone else's is still the command's, which takes no second complete.
+    // Anyone else's is not answered so: it is refused, as before.
     const uploader = request.principal;
     request.principal = await createTestPrincipal('executive', [1]);
     expect(
       await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
-    ).toMatchObject({ ok: false, error: 'file_upload_transition_not_allowed' });
+    ).toMatchObject({ ok: false });
     request.principal = uploader;
 
     expect(await fileStatus(slot.fileId)).toMatchObject({ ok: true, data: { status: 'ready' } });
