@@ -17,6 +17,14 @@ import { assertLocalDatabase } from './local-database';
 export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// FN3 collections.
+export {
+  dueMilestone,
+  paymentDueTemplate,
+  reminderCustomer,
+  type DueMilestone,
+  type ReminderCustomer,
+} from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
@@ -440,6 +448,9 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // FN3: a milestone's payment reminders, read with finance.read over the order
+  // (docs/03-roadmap-appendix/phase5.md §7.2)
+  'payment_reminders',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

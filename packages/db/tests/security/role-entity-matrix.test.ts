@@ -424,6 +424,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   proforma_lines: { read: FINANCE_READ, leak: otherCompany },
   payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
   payment_milestones: { read: FINANCE_READ, leak: otherCompany },
+  // FN3: a milestone's reminders with finance.read over the order, as the milestone.
+  payment_reminders: { read: FINANCE_READ, leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];
