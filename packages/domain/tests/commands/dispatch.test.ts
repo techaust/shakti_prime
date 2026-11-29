@@ -1303,6 +1303,10 @@ describe('the delivery challan’s print', () => {
     await expect(run(manager, attachChallanPdf, attach)).rejects.toMatchObject({
       code: 'forbidden',
     });
+    // The workers act only for the company of the request: another company is refused.
+    await expect(
+      run(workers(), attachChallanPdf, { ...attach, entityId: 3 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 
