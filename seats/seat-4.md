@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 29-11-2026 10:12 UTC
+updated: 29-11-2026 12:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -186,3 +186,11 @@ run_file: docs/runs/phase3/h3-stock-counts.md
 wait_for: none
 done_when: report: h3-stock-counts prepped after u2
 note: a re-take: the branch was prepped after fixes 3 on HR1's main (0272 to 0274, C1 and the reservations blind policy in). Take main in as the prep prompt says: main is at ea57a87f (U2 #311, migrations 0272 to 0280, after HR1 0269 to 0271); F2 may merge before you finish, so take main as it is when you start. The slice's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() now has U2's procurement.reorder.draft and procurement.po.print (24 keys, U2's 0273); the notification checks have U2's types; app.file_purpose_grant() and files_purpose_check have FN1's proforma_pdf and U2's purchase order PDF purpose. After the union check for lost closing braces and doubled lines (every prep today found some), and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. H3 also redefines app.next_document_no() and document_sequences_doc_type_check: U2 added goods_receipt; carry it. And app.stock_move(): check U2's receipt opening against H3's rows in X4's registry. Commit with the subject "report: h3-stock-counts prepped after u2".
+
+lane: 160
+role: build
+branch: feat/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: none
+done_when: report: f4-attendance-expenses early check
+note: Tier B; stop at the early check. A new slice (Phase 4 wave 3), branched from main 898f389c (F2 #312 merged, migrations to 0282); it runs beside lane 157 (H3's prep) when cloud-capacity.sh says yes. F2's collections registry is on main: add yours there.

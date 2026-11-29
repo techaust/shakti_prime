@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 29-11-2026 10:12 UTC
+updated: 29-11-2026 12:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -299,3 +299,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: none
 done_when: report: j6-qc-costs prepped after u2
 note: a re-take: the branch was prepped on HR1's main (0272, 0273). Take main in as the prep prompt says: main is at ea57a87f (U2 #311, migrations 0272 to 0280, after HR1 0269 to 0271); F2 may merge before you finish, so take main as it is when you start. The slice's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() now has U2's procurement.reorder.draft and procurement.po.print (24 keys, U2's 0273); the notification checks have U2's types; app.file_purpose_grant() and files_purpose_check have FN1's proforma_pdf and U2's purchase order PDF purpose. After the union check for lost closing braces and doubled lines (every prep today found some), and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. Commit with the subject "report: j6-qc-costs prepped after u2".
+
+lane: 161
+role: prep
+branch: feat/r3-warranty
+run_file: docs/runs/phase3/r3-warranty.md
+wait_for: none
+done_when: report: r3-warranty prepped after f2
+note: a re-take: the branch was prepped on HR1's main (0272 to 0275, baselines 213690b8). Take main in as the prep prompt says: main is at 898f389c (U2 #311, 0272 to 0280; F2 #312, 0281 and 0282); TC2 may merge before you finish, so take main as it is when you start. R3's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.next_document_no() and document_sequences_doc_type_check now have U2's goods_receipt (and purchase order lines) besides J1's project: R3's is main's latest line for line plus warranty_claim; the import kind checks against U2's and C5's latest if either redefined them; X4's reason registry rows against U2's receipt row and H2's app.stock_move(). After the union check for lost closing braces and doubled lines, and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. Commit with the subject "report: r3-warranty prepped after f2". Runs beside lane 156 (J6's prep); one browser run at a time is fine.
