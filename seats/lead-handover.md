@@ -1,26 +1,26 @@
 # Lead handover (the lead writes this; seats ignore it)
 
-Updated 29-11-2026 11:15 UTC by the lead of days 2 and 3, for a fresh lead conversation. Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main` (the documents pull request #313 brings them up to date; it merges itself). Everything is pushed; nothing runs in the old lead's VM.
+Updated 29-11-2026 21:50 UTC by the lead of day 3 (the owner asleep; the lead keeps working through the night on the owner's word: at least 3 to 5 agents per seat, and agents in the lead session too). Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main`.
 
-## Merged on 28 and 29-11 (all CI-green; hosted steps done)
-#300 J2, #302, #303 TC1, #304, #305, #306 F1, #307 J1, #308 H2 (0260 to 0262), #309 FN1 (0263 to 0268), #310 HR1 (0269 to 0271), #311 U2 (0272 to 0280). Dev and staging migrated through 0280 from `main` `ea57a87f` (29-11 08:08 UTC), `db:verify` passed, health and ready 200.
+## Merged on 29-11 (all CI-green; hosted steps done)
+#312 F2 (0281, 0282), #313 the documents, #314 TC2 (0283, 0284), #316 the four-part lint, #315 J5 (0285 to 0287). Dev and staging migrated through 0287 from `main` `e09d6aa8` (29-11 ~20:10 UTC), `db:verify` passed in the workflow, health and ready 200 on both. Not yet in STATUS or CHANGELOG: the end-of-day documents pull request records them.
 
 ## Open pull requests
-- **#312 F2 the sync engine** (migrations 0281, 0282; no checks file): merges itself on green. After it merges: CI on `main` (the merge workflow starts it), migrate dev and staging through 0282, health on both, and add its CHANGELOG line with the next documents PR.
-- **#313 the documents for days 2 and 3**: merges itself.
+- **R3** (`feat/r3-warranty`): main `e09d6aa8` taken in (`53c47f78`), migrations 0288 to 0291, every integrate.sh part passed after three budgets raised by 1 kB (`771e35c5`); journeys and pictures running in the lead VM (worktree `/home/user/shakti-wt/r3-warranty`, db 54342). Then its entry in the run file, push, the pull request. Needs the owner's `checks-ok` (`js-budget.json`), so it waits for the morning.
 
-## The queue, in order (all prepped and reviewed; each needs a re-take after the merge before it)
-1. **TC2** (`feat/tc2-tally-ingest`): prepped after U2 (0281, 0282 = F2's numbers: renumber after F2's 0282). Needs the owner's `checks-ok` (`/price-master` 250, `/admin/integrations` 245). Worktree in the old VM only; set up again.
-2. **R3** (`feat/r3-warranty`): prepped on HR1's main, journeys and baselines done (`213690b8`); a re-take after U2, F2 (and TC2). Needs `checks-ok` (`/admin/integrations`).
-3. **J5, J6, H3, FN3, J3**: the seats are taking U2's main into each now (lanes 155 J5 and then 158 J3 on seat 2, 156 J6 on seat 1, 157 H3 on seat 4, 154 FN3's first prep on seat 3); each ends `report: <slug> prepped after u2` (FN3: `report: fn3-collections prepped`). Then each needs only a small re-take before its PR. All change `js-budget.json`: `checks-ok`.
-- **FN3** (Phase 5 wave 2): built, reviewed (H1 high fixed and re-checked; N1 fixed: `for update` in the facts definer, the concurrency test 6 of 6 alone), fixes 2 accepted. Its prep carries U2's platform-only keys (review H2) and checks the chat pictures (L4).
-- **Briefs ready on this branch** (`seats/briefs/`): J4 (needs J3 merged), TC3 (needs TC2 and FN1), FN4 (needs TC2). The next lane id is **159**.
+## The queue after R3 (each needs a light re-take after R3 merges)
+J6, H3, J3, FN3: prepped on the seats tonight after J5 (lanes 173, 175, 177, 180). Then D2, F4, TC3, FN4: reviewed (169, 172, 170, 171) and fixed (178, 181, 174, 176) tonight; the lead reads each fix diff, then integrates. That is eight slices waiting, over the six-slice limit of 27-11; the owner asked for more agents, so the two new builds (J9, TC4) are the only ones whose dependencies are all on `main`.
+
+## New tonight
+- **J9** visit booking (`feat/j9-visit-booking`, Tier A): briefed from `e09d6aa8`; its builder runs in the lead VM (worktree `/home/user/shakti-wt/j9-visit-booking`) once R3's journeys end and `cloud-capacity.sh` says yes; stops at its early check.
+- **TC4** connector updates (`feat/tc4-connector-updates`, Tier A): briefed from `e09d6aa8`; lane 179 on seat 4, to its early check. Its release workflow will need `checks-ok` and the owner's signing key secret.
+- Not startable: J4 (needs J3), H4 (needs H3, R3), J7 (J3), HR2 and FN5 (F4), J8, J10, J11, F3 (unmerged dependencies).
 
 ## Seats now
-All four run one agent each on the re-takes above (seat 2 then J3). The usage reading is from 28-11 13:45: ask the owner; until then at most 2 agents per account.
+`max_agents` 4 on every seat (the owner's word, 29-11 night; the last usage reading was 11:30 UTC). Seat 1: 169 review D2, 173 prep J6, 174 fix TC3. Seat 2: 170 review TC3, 172 review F4 (moved from seat 4, F4's builder; lane 168 withdrawn), 175 prep H3, 176 fix FN4. Seat 3: 171 review FN4, 177 prep J3, 178 fix D2. Seat 4: 179 build TC4, 180 prep FN3, 181 fix F4. One prep at a time per seat. The next lane id is **182**.
 
 ## Waiting on the owner (also in STATUS)
-`checks-ok` on each queued PR as it opens; the QStash schedules `reservation-scan-<env>` and `procurement-reorder-<env>` on dev and staging; J6's question 1 ((a) `projects.cost.write` for Accounts, recommended, or (b) as decided; J6 runs on (b)); a usage reading; the client's new questions (payment terms per company and business line, hubs per PIN code, the PO approval limit, the hold and reminder timing, leave types and holidays).
+`checks-ok` on R3 and each queued PR as it opens; a fresh usage line; the QStash schedules `reservation-scan-<env>` and `procurement-reorder-<env>` on dev and staging (later `eway-watch-<env>` from D2, `project-reminders-<env>` from J9, and the URL groups `evt-tally.batch.ingested` and `evt-tally.vouchers.tombstoned` from TC3 before it reaches a hosted environment); J6's question 1 ((a) `projects.cost.write` for Accounts, recommended, or (b)); a decisions row for tonight's agent count and the six-slice limit.
 
 ## How a merge goes (the lessons of days 1 to 3)
 - After a slice's PR is green and labelled, start a look: `gh api -X POST repos/techaust/shakti_prime/actions/workflows/automerge.yml/dispatches -f ref=main -f 'inputs[pull_request]=N'`. A held `pull_request` run (`action_required`) after the workflow took `main` in: `POST /actions/runs/{id}/rerun`, then a look again.
@@ -31,6 +31,7 @@ All four run one agent each on the re-takes above (seat 2 then J3). The usage re
 - Unmasked changing values break pictures on another day or run: dates in IST (the catalogue failed at 18:30 UTC), a run's serial or word typed into a field, a picture of a dialog that also masks the page's dates behind it (`snap()` masks every `time` on the page). Render dates as `<time>`; picture before typing run values; scroll to the top before a dialog's picture.
 - After a lead VM restart: Docker may not start (`failed to save containerd pid`): `rm /var/run/docker/containerd/containerd.pid`, then `. tools/integration/lib.sh && ensure_docker`, then start the needed containers (`docker start shakti-postgres` and the slot databases).
 - Use no `| tail -1` after a check in an `&&` chain (it hides failures; it let two bad commits through today).
+- The whole-repository lint is `pnpm lint` in four parts (#316): one ESLint process outgrew 8 GB on 29-11. A pull request whose latest CI run failed is skipped by the merge workflow even after `main` fixes the cause: take `main` in by a merge commit; if that brings a changed `package.json` script, `checks-ok` lapses and the owner adds it again.
 - After a container restart, remove `~/.shakti-heavy.lock` (the stopped run cannot), restart stopped Postgres containers, and resume the interrupted run.
 
 ## The watch list at every merge (shared definers and checks; carry every line of `main`'s latest)

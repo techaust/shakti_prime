@@ -1,6 +1,6 @@
 seat: 3
-max_agents: 5
-updated: 29-11-2026 14:25 UTC
+max_agents: 4
+updated: 29-11-2026 21:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -241,3 +241,19 @@ run_file: docs/runs/phase5/fn4-stock-valuation.md
 wait_for: report: fn4-stock-valuation done
 done_when: review: fn4-stock-valuation done
 note: Tier A. The brief's review checklist, and attack: any value (the BOS value, Tally's figure, the difference) reaching a person, page, DTO, export, event or audit value without finance.cost.read, on both pools; the BOS value fixed at the month's close and never recomputed by a revise (the definer app.stock_valuation_check_follows() and its own permission check); a revise against a stale version; an open month refused by the command and the policy; append-only for every role, the owner included; no agent or reporting role reaching the table.
+
+lane: 177
+role: prep
+branch: feat/j3-documents
+run_file: docs/runs/phase4/j3-documents.md
+wait_for: none
+done_when: report: j3-documents prepped after j5
+note: A re-take: take main in as the prep prompt says. main is at e09d6aa8: F2 #312 (0281, 0282), TC2 #314 (0283, 0284), J5 #315 (0285 to 0287) and the four-part lint #316 (pnpm lint is now tools/lint/run.mjs; integrate.sh calls it). R3 (0288 to 0291) is integrated and waits for the owner's checks-ok; do not wait for it. The slice's migrations go after 0287, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() is now TC2's 0284 (U2's 24 keys plus tally.connector.sync); check app.file_purpose_grant(), files_purpose_check, the notification and activity checks and app.next_document_no() against main's latest before keeping yours. After the union check for lost closing braces, cut switch cases and doubled lines (every merge today lost one), and the matrix fixture's offsets against TC2's and J5's. js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 redefines app.file_purpose_grant() and files_purpose_check: carry main's latest values plus customer_document. Commit with the subject "report: j3-documents prepped after j5".
+
+lane: 178
+role: fix
+branch: feat/d2-dispatch
+run_file: docs/runs/phase3/d2-dispatch.md
+wait_for: review: d2-dispatch done
+done_when: report: d2-dispatch fixes
+note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: d2-dispatch fixes".

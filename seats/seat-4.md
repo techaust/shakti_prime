@@ -1,6 +1,6 @@
 seat: 4
-max_agents: 2
-updated: 29-11-2026 14:25 UTC
+max_agents: 4
+updated: 29-11-2026 21:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -202,3 +202,27 @@ run_file: docs/runs/phase4/f4-attendance-expenses.md
 wait_for: none
 done_when: report: f4-attendance-expenses done
 note: continue. The lead read the early check (29-11 14:20 UTC): accepted, decisions 1 to 11 included; for 7, the older selfie and receipt purposes stay as they are (a follow-up retires them). The reviewer will attack bearer-or-session.ts: keep the session path's same-origin check as strict as the existing session routes', with a test for a cross-origin call with a cookie. Main has moved to 4a0309a3 (TC2 0283, 0284, the same numbers as yours): take it in first by a merge commit, your migrations after 0284; app.file_purpose_grant() and files_purpose_check against main's latest. Then the not-done list of your report (sync collections and the app's models and outbox, the app's two screens with jest tests and FLD-01's offline run, the web's My expenses with its menu entry and budgets as measured and its journey's spec, the selfie's 90 days with a moved-clock test, EXPLAIN evidence, phase4 §8.5's Built note); give the journeys' office person an employees row in the e2e seed. Then build, js-budget, copy-lint and pnpm format:check before the report.
+
+lane: 179
+role: build
+branch: feat/tc4-connector-updates
+run_file: docs/runs/phase5/tc4-connector-updates.md
+wait_for: none
+done_when: report: tc4-connector-updates early check
+note: Tier A; stop at the early check. A new slice (Phase 5 wave 4), branched from main e09d6aa8 (TC1 and TC2 merged); the brief is the run file on the branch. Migrations after 0287; they will move at integration, so do not renumber later.
+
+lane: 180
+role: prep
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: none
+done_when: report: fn3-collections prepped after j5
+note: A re-take: take main in as the prep prompt says. main is at e09d6aa8: F2 #312 (0281, 0282), TC2 #314 (0283, 0284), J5 #315 (0285 to 0287) and the four-part lint #316 (pnpm lint is now tools/lint/run.mjs; integrate.sh calls it). R3 (0288 to 0291) is integrated and waits for the owner's checks-ok; do not wait for it. The slice's migrations go after 0287, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() is now TC2's 0284 (U2's 24 keys plus tally.connector.sync); check app.file_purpose_grant(), files_purpose_check, the notification and activity checks and app.next_document_no() against main's latest before keeping yours. After the union check for lost closing braces, cut switch cases and doubled lines (every merge today lost one), and the matrix fixture's offsets against TC2's and J5's. js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. Commit with the subject "report: fn3-collections prepped after j5".
+
+lane: 181
+role: fix
+branch: feat/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: review: f4-attendance-expenses done
+done_when: report: f4-attendance-expenses fixes
+note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: f4-attendance-expenses fixes".

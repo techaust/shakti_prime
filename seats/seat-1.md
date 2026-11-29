@@ -1,6 +1,6 @@
 seat: 1
-max_agents: 2
-updated: 29-11-2026 14:25 UTC
+max_agents: 4
+updated: 29-11-2026 21:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -331,3 +331,19 @@ run_file: docs/runs/phase3/d2-dispatch.md
 wait_for: report: d2-dispatch done
 done_when: review: d2-dispatch done
 note: Tier A. The brief's review checklist, and attack: the depart gate (an e-way bill above the threshold, FN1's payment gate, J8's loan and DCR guards) in the command and the definer both, including a race between two departs; picking only from H2's reservations and never past them; pick and issue through X4's registry with app.stock_move() not redefined; app.dispatch_movement_check() listed in DATABASE and SECURITY §3.3; the challan printing a kit as one line with its components unpriced, and no cost or rate on any challan, DTO, event or audit value; the arrival photo purpose's readers; the e-way watch's platform-only inventory.eway.watch (main's platform-only keys all kept); the dispatched WhatsApp milestone sent only through its approved template, with no customer text in it.
+
+lane: 173
+role: prep
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: none
+done_when: report: j6-qc-costs prepped after j5
+note: A re-take: take main in as the prep prompt says. main is at e09d6aa8: F2 #312 (0281, 0282), TC2 #314 (0283, 0284), J5 #315 (0285 to 0287) and the four-part lint #316 (pnpm lint is now tools/lint/run.mjs; integrate.sh calls it). R3 (0288 to 0291) is integrated and waits for the owner's checks-ok; do not wait for it. The slice's migrations go after 0287, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.platform_only_permissions() is now TC2's 0284 (U2's 24 keys plus tally.connector.sync); check app.file_purpose_grant(), files_purpose_check, the notification and activity checks and app.next_document_no() against main's latest before keeping yours. After the union check for lost closing braces, cut switch cases and doubled lines (every merge today lost one), and the matrix fixture's offsets against TC2's and J5's. js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J6 question 1 is still open with the owner: keep the branch as it is on that point. Commit with the subject "report: j6-qc-costs prepped after j5".
+
+lane: 174
+role: fix
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: review: tc3-reconciliation done
+done_when: report: tc3-reconciliation fixes
+note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: tc3-reconciliation fixes".
