@@ -24,6 +24,7 @@ import {
   readTallyConnectorHealth,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
+import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
 import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
@@ -489,6 +490,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC4: the latest release (its definer refuses anyone but a connector) and the releases an
+  // Executive reads.
+  readLatestTallyRelease: (ctx) => readLatestTallyRelease(ctx),
+  listTallyReleases: (ctx) => listTallyReleases(ctx),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>
