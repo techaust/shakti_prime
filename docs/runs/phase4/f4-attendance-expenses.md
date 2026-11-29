@@ -179,4 +179,13 @@ Tier B, Opus 5.5 at high. Read: the brief, phase4 §8.5, AGENTS §5, §6 and §1
 
 **Merge note for the lead:** `main` has moved to `e09d6aa8` (J5 #315), whose migrations take 0285 to 0287. F4's three migrations move to 0288 to 0290. J5 does not redefine `app.file_purpose_grant()`, `files_purpose_check` or `app.platform_only_permissions()`, so there is no hidden clash.
 
-**Suites run:** see below.
+**Suites run (through `heavy.sh`, on this slot's Postgres 54332, migrated and seeded by the suite):**
+- `pnpm test:security`: db 74 files and 2,317 tests passed; domain 125 files and 1,782 passed; web 48 files and 563 passed (exit 0). This includes `attendance-expenses` (db 15, domain 23, web 13), `files`, `sync`, the role × company matrix, `grants`, `enum-sync` and the agent refusal sweep.
+- `pnpm --filter @shakti/field test` (jest): 15 suites and 62 tests passed. They pass because the fake office hides finding 1.
+
+**Not run or not checked:**
+- The journey `apps/web/e2e/expenses.spec.ts` was not run here, so it needs a build and a journey run at integration. I read its spec: it signs in as Accounts, refuses a send without a receipt, sends with the receipt, runs axe three times and takes one snapshot of the new claim, which has no Linux baseline yet. No screenshot exists yet, so layout (check 7) was not looked at.
+- The app's camera and location were not checked on a device build.
+- Typecheck, lint and the build were not re-run, since the builder's report covers them and I changed no code.
+
+**Verdict:** findings 1 and 2 block the merge. Both are in the field app's photo upload: a lost answer to `complete` strands the record and leaves a raw selfie outside the 90-day sweep, and a photo removed from the phone's cache stops the whole outbox. Findings 3 and 4 are one-line fixes and worth doing in the same round. Findings 5 to 8 are follow-ups.
