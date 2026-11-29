@@ -25,7 +25,7 @@ function reservedRefusal(e: unknown): DomainError | undefined {
   if (!(e instanceof DomainError) || e.details?.reason !== 'stock_reserved_insufficient') {
     return undefined;
   }
-  const { itemId, binId, binCode, sku } = e.details ?? {};
+  const { itemId, binId, binCode, sku } = e.details;
   return new DomainError('conflict', 'a counted shortfall meets stock held for orders', {
     reason: 'stock_count_reserved',
     ...(itemId === undefined ? {} : { itemId }),

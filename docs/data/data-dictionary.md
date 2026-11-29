@@ -4933,7 +4933,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### reservations
 
-**Catalogue entry** (05-database.md §6.5; created in 0260): `entity_id`, `sales_order_id` (composite foreign key to the order), `sales_order_line_id` and `item_id` (a composite foreign key to the need), `warehouse_id` and `bin_id` (a storage bin of a godown or factory; composite foreign key to the bin), `qty`, `state` (the `reservation` machine: `active`, `picked`, `released`, `lapsed`), `state_changed_at`, `expires_at`, `reminded_at`, `extended_by`, `extended_at` and `extend_reason` (once, together), `from_arrivals` (made by the fill for a need put back on order, out of the stock that arrived after it; counted against that stock whatever became of it), `release_kind` (`by_hand`, `order_cancelled`, `moved`; set exactly when released) and `released_reason` (a person's release or a cancellation); the active ones of a bin are its `qty_reserved`; written only by the reservation definers (§4.1); read by company with `inventory.stock.read` for the company
+**Catalogue entry** (05-database.md §6.5; created in 0260): `entity_id`, `sales_order_id` (composite foreign key to the order), `sales_order_line_id` and `item_id` (a composite foreign key to the need), `warehouse_id` and `bin_id` (a storage bin of a godown or factory; composite foreign key to the bin), `qty`, `state` (the `reservation` machine: `active`, `picked`, `released`, `lapsed`), `state_changed_at`, `expires_at`, `reminded_at`, `extended_by`, `extended_at` and `extend_reason` (once, together), `from_arrivals` (made by the fill for a need put back on order, out of the stock that arrived after it; counted against that stock whatever became of it), `release_kind` (`by_hand`, `order_cancelled`, `moved`; set exactly when released) and `released_reason` (a person's release or a cancellation); the active ones of a bin are its `qty_reserved`; written only by the reservation definers (§4.1); read by company with `inventory.stock.read` for the company, less a counted bin's holds for a counter who cannot adjust while the count is live (`reservations_count_blind`, 0273)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4998,8 +4998,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 
-**Row-level security:** enabled and forced; 1 policy.
+**Row-level security:** enabled and forced; 2 policies.
 
+- `reservations_count_blind` (select, restrictive, to app_user, app_reader): using `not (select app.has_perm('inventory.count.record:own') and not app.has_perm('inventory.stock.adjust:entity')) or not app.stock_count_hidden(entity_id, bin_id, item_id)`
 - `reservations_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('inventory.stock.read:entity'))`
 
 ### serials
