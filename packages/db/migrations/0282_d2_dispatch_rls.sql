@@ -942,7 +942,7 @@ grant execute on function app.dispatch_depart(uuid, text, text, text) to app_use
 --     takes `dispatch.complete` when every need of the order is delivered in full by its delivered
 --     dispatches, `dispatch.partial` otherwise. A transfer's stock moves from the transit hub's bin
 --     into the receiving hub's receiving bin (H1's transfer, so inventory.stock.move is needed).
---     Answers the movements' ids, the order's event and the state the order moved from.
+--     Answers the movements' ids and the order's event.
 create or replace function app.dispatch_deliver(p_id uuid, p_photo uuid)
   returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
@@ -989,8 +989,7 @@ begin
              where m.ref_type = 'dispatch' and m.ref_id = p_id and m.reason = 'issue'
              group by m.item_id, m.serial_id, m.to_bin_id) x;
     v_ids := app.stock_move(v_moves);
-    return pg_catalog.jsonb_build_object('movementIds', pg_catalog.to_jsonb(v_ids), 'orderEvent', null,
-                                         'orderFrom', null);
+    return pg_catalog.jsonb_build_object('movementIds', pg_catalog.to_jsonb(v_ids), 'orderEvent', null);
   end if;
 
   select so.id, so.account_id, so.site_id, so.state into v_order
@@ -1024,8 +1023,7 @@ begin
            updated_by = v_actor
      where id = v_d.sales_order_id;
   end if;
-  return pg_catalog.jsonb_build_object('movementIds', pg_catalog.to_jsonb(v_ids), 'orderEvent', v_event,
-                                       'orderFrom', v_order.state);
+  return pg_catalog.jsonb_build_object('movementIds', pg_catalog.to_jsonb(v_ids), 'orderEvent', v_event);
 end
 $$;
 --> statement-breakpoint

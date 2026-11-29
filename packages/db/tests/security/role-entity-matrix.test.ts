@@ -90,6 +90,15 @@ const ORDER_READ: Rule = {
   kind: 'any',
   rules: [grant('inventory.stock.read', 'entity'), grant('procurement.po.write', 'entity')],
 };
+/** A company's dispatches (D2): its stock readers and dispatchers, and the order's readers. */
+const DISPATCH_READ: Rule = {
+  kind: 'any',
+  rules: [
+    grant('inventory.stock.read', 'entity'),
+    grant('inventory.dispatch.write', 'entity'),
+    LEAD_READ,
+  ],
+};
 /** A company's goods receipts (U2): as its orders, and whoever posts them. */
 const RECEIPT_READ: Rule = {
   kind: 'any',
@@ -149,6 +158,9 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
+  // D2: the arrival photo and the challan's PDF, with inventory.stock.read (the matrix owns them).
+  arrival_photo: grant('inventory.stock.read', 'own'),
+  challan_pdf: grant('inventory.stock.read', 'own'),
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -252,6 +264,17 @@ const RULES: Record<MatrixTable, TableRule> = {
   // H2: a company's order needs and reservations with inventory.stock.read for the company.
   reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // D2: a company's dispatch with inventory.stock.read or inventory.dispatch.write for the
+  // company, or with its order (the fixture's is the lead's: read with the lead); its lines,
+  // picks, serials, packages, challan and e-way bills with it (docs/03-roadmap-appendix/phase3.md
+  // §8.1).
+  dispatches: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_lines: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_picks: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_serials: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_packages: { read: DISPATCH_READ, leak: otherCompany },
+  delivery_challans: { read: DISPATCH_READ, leak: otherCompany },
+  eway_bills: { read: DISPATCH_READ, leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -481,7 +504,15 @@ const THREAD_BOUND_FOR_AGENTS: ReadonlySet<MatrixTable> = new Set<MatrixTable>([
   'customer_loans',
   'dealer_outstanding',
   'dealer_terms',
+  // D2: a dispatch and its rows, read with its order by an agent without the stock grants.
+  'delivery_challans',
+  'dispatch_lines',
+  'dispatch_packages',
+  'dispatch_picks',
+  'dispatch_serials',
+  'dispatches',
   'duplicate_candidates',
+  'eway_bills',
   'lead_qualifications',
   'opportunities',
   'opportunity_tags',

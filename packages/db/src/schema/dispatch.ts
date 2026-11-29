@@ -96,11 +96,13 @@ export const dispatches = pgTable(
           and (${t.kind} = 'transfer') = (${t.toWarehouseId} is not null)
           and ${t.toWarehouseId} is distinct from ${t.fromWarehouseId}`,
     ),
-    // What each state carries: a value from `ready` on, a departure once it left, the arrival and
-    // its photo once delivered, a reason once cancelled.
+    // What each state carries: a value from `ready` on (a dispatch cancelled when ready keeps
+    // its), a departure once it left, the arrival and its photo once delivered, a reason once
+    // cancelled.
     check(
       'dispatches_value_check',
-      sql`(${t.state} in ('ready', 'in_transit', 'delivered')) = (${t.consignmentValue} is not null)
+      sql`(${t.state} = 'cancelled'
+           or (${t.state} in ('ready', 'in_transit', 'delivered')) = (${t.consignmentValue} is not null))
           and (${t.consignmentValue} is null or ${t.consignmentValue} >= 0)`,
     ),
     check(

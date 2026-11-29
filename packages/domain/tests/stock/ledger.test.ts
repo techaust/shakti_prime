@@ -108,8 +108,6 @@ describe('grants, per reason, from the request', () => {
 
   it('refuses every reason a later slice opens', async () => {
     for (const reason of [
-      'pick',
-      'issue',
       'return_customer',
       'return_supplier',
       'warranty_replacement',

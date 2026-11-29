@@ -227,6 +227,14 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // owner (reservations.test.ts).
     reservation_needs: { i: false, u: false },
     reservations: { i: false, u: false },
+    // D2: every dispatch row is written by the dispatch definers alone (dispatch.test.ts).
+    dispatches: { i: false, u: false },
+    dispatch_lines: { i: false, u: false },
+    dispatch_picks: { i: false, u: false },
+    dispatch_serials: { i: false, u: false },
+    dispatch_packages: { i: false, u: false },
+    delivery_challans: { i: false, u: false },
+    eway_bills: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
