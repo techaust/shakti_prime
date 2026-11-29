@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): print templates, an audited reprint |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder on Opus 5.5 at high, the seat's own account (started and finished 27-11-2026; fix round on Opus 5.5 at high, 27-11-2026) |
-| State | integrated; pull request open |
-| Next step | the lead: integration |
+| State | merged (#299) |
+| Next step | none |
 
 ## Brief
 Build [phase3 §7.4](../../03-roadmap-appendix/phase3.md#74-q1-labels) as written, with question 9 (a). Points the design leaves to you, settled here:

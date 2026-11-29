@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money and gates on dispatch and payments |
 | Usage | briefed 27-11-2026; built on Opus 5.5 at high (early check and lane 45, 27-11-2026); fix round on Opus 5.5 at high (27-11-2026) |
-| State | built, reviewed, fix round done |
-| Next step | integration (fresh database, Linux baselines, `checks-ok` for `js-budget.json`) |
+| State | merged (#300) |
+| Next step | none |
 
 ## Brief
 Build [phase4 §6.2](../../03-roadmap-appendix/phase4.md#62-j2-customer-loans) as written. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
