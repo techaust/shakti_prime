@@ -201,6 +201,15 @@ import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
+// D2 dispatch
+import {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from '../../src/queries/inventory/dispatch';
+import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -434,6 +443,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
   listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // D2: the dispatch list, its lapsing e-way bills, the sheet, the order's tab and the challan's
+  // print loader.
+  listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
+  listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
+  readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
+  loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
@@ -522,6 +538,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // D2: a code scanned on the picking screen, for a line no dispatch has.
+  resolveDispatchScan: (ctx) =>
+    resolveDispatchScan(ctx, {
+      entityId: 1,
+      dispatchId: newId(),
+      lineId: newId(),
+      code: labelPayload('serial', labelled.serialId),
+    }),
   // TC2: a connector's keys, asked only as that connector.
   findTallyConnector: (ctx) => findTallyConnector(ctx, newId()),
   // Q1 labels: a scanned bin label and the render worker's read of a bin sheet, on a real bin.

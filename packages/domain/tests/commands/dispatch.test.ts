@@ -1058,10 +1058,20 @@ describe('the e-way bill watch (INV-05)', () => {
     await run(manager, departDispatch, { entityId: E, dispatchId });
     const alerts = async () =>
       (await eventsOf(dispatchId)).filter((e) => e.type === 'inventory.eway.alert');
-    let batch = await run<{ alerted: number; more: boolean }>(workers(), watchEwayBills, {
-      entityId: E,
-    });
-    expect(batch.alerted).toBeGreaterThanOrEqual(1);
+    // The whole run, batch by batch as the worker takes it (other dispatches of the company may
+    // be on the road too).
+    const watch = async (): Promise<number> => {
+      let alerted = 0;
+      for (let batches = 0; batches < 500; batches += 1) {
+        const batch = await run<{ alerted: number; more: boolean }>(workers(), watchEwayBills, {
+          entityId: E,
+        });
+        alerted += batch.alerted;
+        if (!batch.more) break;
+      }
+      return alerted;
+    };
+    expect(await watch()).toBeGreaterThanOrEqual(1);
     expect((await alerts()).map((e) => e.payload_json.stage)).toEqual(['lapsing']);
     // The lapsing dispatch is on top of the list.
     const lapsing = await asPrincipal(manager, (ctx) =>
@@ -1069,7 +1079,7 @@ describe('the e-way bill watch (INV-05)', () => {
     );
     expect(lapsing.map((r) => r.id)).toContain(dispatchId);
     // Once a stage: the next run says nothing more of it.
-    batch = await run(workers(), watchEwayBills, { entityId: E });
+    await watch();
     expect(await alerts()).toHaveLength(1);
     // The bill lapses (an extension recorded already lapsed stands in for the clock): told again.
     await eway(accounts, dispatchId, {
@@ -1078,9 +1088,9 @@ describe('the e-way bill watch (INV-05)', () => {
       from: new Date(Date.now() - 48 * HOUR),
       until: new Date(Date.now() - HOUR),
     });
-    await run(workers(), watchEwayBills, { entityId: E });
+    await watch();
     expect((await alerts()).map((e) => e.payload_json.stage)).toEqual(['lapsing', 'lapsed']);
-    await run(workers(), watchEwayBills, { entityId: E });
+    await watch();
     expect(await alerts()).toHaveLength(2);
     // The notice: the dispatch's maker and the company's Inventory Managers, not another company's.
     const maker = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
