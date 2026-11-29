@@ -403,7 +403,8 @@ const PAIRS: Record<string, readonly string[]> = {
   dispatches_kind_check: DISPATCH_KINDS,
   dispatches_state_check: DISPATCH_STATES,
   dispatches_transfer_check: ['transfer', 'transfer'],
-  dispatches_value_check: ['cancelled', 'ready', 'in_transit', 'delivered'],
+  // A transfer's value is never on the dispatch (a cost, in dispatch_costs).
+  dispatches_value_check: ['transfer', 'transfer', 'cancelled', 'ready', 'in_transit', 'delivered'],
   dispatches_departed_check: ['in_transit', 'delivered'],
   dispatches_delivered_check: ['delivered', 'delivered'],
   dispatches_cancel_check: ['cancelled'],
