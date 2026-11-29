@@ -529,3 +529,73 @@ Took `main` `680b67c1` (H2 #308, FN1 #309, HR1 #310) into the branch from `40482
   | phone | 247 passed, 14 skipped | 247 passed, 14 skipped, nothing changed |
 
 - Pictures, as the prep's update run described them: R3's own warranty pictures (new, fixed seed values only); the Warranty claims menu entry on the staff pages' masked menu; its tile on the Executive's, General Manager's and Accounts' homes; R3's seeded pumps on the catalogue and price pictures; the quarantine bin `JQ-01` on Hubs and bins and "5 labels" in the bin labels dialog.
+
+### Integration prep after F2, 29-11-2026, cloud seat (worktree `r3-warranty`, Postgres 54332; integrate.sh on 54340): prepped
+Took `main` `898f389c` (U2 #311, F2 #312) into the branch from `213690b8` (saved in `../r3-warranty-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `c776994e`, pushed. `main` moved to `4a0309a3` (TC2 #314) during the journeys; it is not in this prep (see the last point).
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; no `package.json` or lockfile changed.
+- **Migrations:** `renumber-migrations.mjs origin/main 213690b8` moved `0272_r3_warranty_claims` to `0283`, `0273_r3_warranty_claims_rls` to `0284`, `0274_r3_installed_base_rls` to `0285` and `0275_r3_warranty_ledger` to `0286`. The four files were byte-identical to the branch's after the move (two then changed by hand, below). Their journal times follow `main`'s 0282. `pnpm db:generate` printed "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` ran. `docs/05-database.md` cites 0283 to 0286 in R3's rows: `app.next_document_no()`'s "0284: `warranty_claim`", `warranty_claim_record_credit` 0284, `warranty_claim_record_cost` 0286, `installed_base_add` and `_remove` 0285, the reason registry's "(0286)", `warranty_claims` and `warranty_claim_costs` "Built (0283)".
+- **How the conflicts were settled:**
+  - Joined, keeping both sides (`merge-union.py`, each hunk read): the testing lists, the matrix fixture, `enum-sync`, `grants`, reader parity, the event catalogue, the machine registry, the schema index, the doc types, the workshop defaults and their test, the e2e seed, the audit maps and field kinds, `contract-values` and its test, the activity details and the stock reasons' grants.
+  - By hand after the union:
+    - The event catalogue: the warranty `closed` entry had lost its `},` again.
+    - `activity-details.tsx`: the `warrantySettlement` case had lost its `: wordsOf(value);` again.
+    - `contract-values.ts` and the e2e seed: a blank line put back between R3's block and U2's.
+    - `document-sequences.ts`: one check with both values, `… 'project', 'goods_receipt', 'warranty_claim'`.
+    - `ledger.test.ts` ("refuses every reason a later slice opens"): R3 had taken out its three reasons and U2 had taken out `receipt`. Both are open now, so the list is `pick`, `issue`, `surplus_in`, `surplus_out`.
+    - `js-budget.json` `/admin/integrations`: `main`'s entry kept (244, U2's raise). The page measures 243.6 kB with R3's entry, so it was not raised again.
+  - `en.json` and the copy-lint config: their helpers. No key was changed by both sides and every key of `main` is kept. The only values that differ from `main` are R3's own seven import wizard lines. The button pattern has 299 names: every name from `main` and from the branch, none twice.
+  - The data documents, the state machines' readme, the migration journal and snapshots, and the 13 pictures both sides changed: `main`'s, then regenerated or re-pictured.
+- **What the merge broke, and the fixes:**
+  - **`app.next_document_no()`.** U2's 0273 redefines it after J1's 0254: `goods_receipt` (`procurement.grn.write:own`) and a purchase order the reorder job drafts (`procurement.reorder.draft:entity`). R3's 0284 was 0254 plus `warranty_claim`, so it would have dropped both of U2's lines. 0284's function is now U2's 0273 line for line plus `when 'warranty_claim' then 'inventory.warranty.write:own'`. `diff` against 0273's function shows one added line. Its comment now names U2's migration.
+  - **`document_sequences_doc_type_check`.** U2's 0272 re-adds it with `goods_receipt`, and R3's 0283 re-added it without. 0283's check is now `main`'s values plus `warranty_claim`, the same as the schema and the 0286 snapshot.
+  - **`/price-master`.** It loads 249.2 kB against `main`'s 249, after U2's shell notices and R3's menu entry. It was raised to 250 kB, one share, with the date and reason in the file's pattern, in `16a2c395`. **`js-budget.json` is a checks file.**
+- **Redefinitions checked against `main`'s latest:**
+  - `app.next_document_no()` and `document_sequences_doc_type_check`: see above.
+  - `import_jobs_kind_check` and `import_mapping_templates_kind_check` (0283): U1's 0236 values plus `installed_base`. `import_rows_created_type_check` (0283): 0236's values plus `serial`. Neither U2, F2 nor C5 redefines them after 0236 (C5's 0229 comes before).
+  - X4's reason registry: `app.stock_move()`'s latest is still H2's 0261, and neither U2, F2 nor R3 redefines it.
+    - U2's 0276 adds only `receipt` (a grant under `procurement.grn.write:entity`, reversible), its `in` move and a reversal row keyed by `receipt`.
+    - 0286's rows are unchanged and do not overlap U2's:
+      - grants: `warranty_replacement` and `return_customer` under `inventory.warranty.write:entity`, `return_supplier` under `procurement.po.write:entity`, none reversible;
+      - moves: `in_stock` to `with_customer` out, `with_customer` to `faulty` in, `faulty` to `with_supplier` out, none `creates`.
+    - Neither U2 nor R3 changes the registry tables' checks.
+  - Foreign keys: R3's three composite keys to `serials (id, entity_id, item_id)` still hold. U2 adds only `serials_vendor_id` and `serials_receipt_line_id` keys and an index. No migration on `main` redefines a customer merge after R3's account key.
+  - Untouched: no R3 migration redefines `app.platform_only_permissions()`, `app.file_purpose_grant()`, a `notifications` or `activities` check, or a `serials` check. `serials_account_idx` (0285) is defined nowhere else.
+- **Keys used twice:** none, apart from what `main` already repeats. Checked:
+  - `en.json`, the copy-lint config and `js-budget.json` (raw JSON);
+  - the audit field kinds (414) and the audit event map (388): its one repeated key, `catalogue.pump_curve.set`, is in two maps on `main` too;
+  - `ENTITY_TABLES` (94), `SHARED_TABLES` (20), the matrix row keys (99), `grants` (94), `enum-sync` (199), the event catalogue (101) and the machines (19);
+  - the e2e users' exports (46), the menu's ids and links (47), the doc types (8) and the workshop document codes (8).
+  - The matrix fixture's offsets: R3's `0x83` once, beside U2's (`0x90` to `0x94` and the `0xa0` file), FN1's (`0xa0` to `0xa4`) and HR1's (`0xb0` to `0xbb`, `id(0x0701)` to `id(0x0703)`), as on `main`.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `c776994e`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 347 (26 files);
+  - db 170 (12 files);
+  - domain 3176 (126 files);
+  - web 1315 passed, 1 skipped (176 files);
+  - ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23;
+  - tally-connector 68 passed, 1 skipped; field 52.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`:
+  - db 2182 passed (73 files);
+  - domain 1758 passed (126 files);
+  - web 529 passed (45 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): the first run was `=== INTEGRATION FAILED`, on jsbudget alone (`/price-master` 249.2 of 249). Run again on `16a2c395`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - audit rc=0 (3 moderate, already reviewed and ignored);
+  - build rc=0;
+  - jsbudget: "Every page is within its budget (84 pages)". Close to their limits: `/price-master` 249.2 of 250, `/catalogue` 247.8 of 248, `/inventory/hubs` 245.9 of 246, `/admin/integrations` 243.6 of 244, `/inventory/serials/[id]` 241.8 of 242, `/calling` 208.1 of 209, `/inventory/warranty` 240.3 of 250, `/inventory/warranty/[id]` 208.6 of 216;
+  - gitleaks rc=0 (39 commits scanned, no leaks found);
+  - `.env` was back in place after the build.
+- **Journeys and Linux baselines.** Each project ran on a fresh database (`fresh-db.sh shakti-pg-r3-warranty 54332`) with `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`. A second fresh database then ran the same command without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 266 passed (10.2m) | 266 passed (10.3m), nothing changed |
+  | desktop-dark | 252 passed, 14 skipped (9.7m) | 252 passed, 14 skipped (9.7m), nothing changed |
+  | phone | 252 passed, 14 skipped (8.9m) | 252 passed, 14 skipped (8.8m), nothing changed |
+
+- **The pictures that changed** (each opened, and compared with `main`'s): 5 on each desktop project and 3 on phone. They are the pictures both sides had changed, where the merge took `main`'s, so they lacked R3. Every other R3 picture from `213690b8` matched as it was.
+  - `catalogue-items`, `catalogue-read-only` and `price-master-executive`: R3's seeded pumps `JRN-WTY-DD/DL/PH` appear among U2's and H2's items. They are 96 px taller on desktop and 768 px (three cards) taller on phone, and Last changed stays masked.
+  - `tax-rates-one-company` and `procurement-vendors` (desktop only): only the masked menu's box changed. It is one entry (34 px) longer with R3's Warranty claims. On the tax rates page it now reaches the window's bottom.
+  - Committed as "test(e2e): r3-warranty's Linux baselines": `9ffa726b` (desktop-light), `dbe49aa5` (desktop-dark), `cfd6f06c` (phone).
+- **For the lead: `main` has moved again.** TC2 (#314, `4a0309a3`) merged during the journeys. It brings `0283_tc2_tally_ingest` and `0284_tc2_tally_ingest_rls`, which are R3's new numbers, a redefined `app.platform_only_permissions()` and `roles_key_check`, and new pictures (Tally's, and the menu or home pictures it changed). R3 does not touch the last two. Before the pull request, `main` must be taken in once more: R3 moves to 0285 to 0288, and the checks and journeys run again.
