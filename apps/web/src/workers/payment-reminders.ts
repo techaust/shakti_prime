@@ -70,8 +70,8 @@ export function paymentRemindersRunId(
  * milestones (`readDueReminders`) is queued one milestone a transaction through
  * `finance.reminder.send`, which checks everything again; a run again the same day queues nothing
  * twice. A milestone whose reminder fails is logged and counted as not sent, and the run goes on
- * with the next. When the run's time is spent, the company and the milestone it reached go to a
- * fresh call the same day (`runCompanyBatches`), with the day the reminders belong to, so a long
+ * with the next. When the run's time is spent, checked before each milestone, the company and
+ * the last milestone done go to a fresh call the same day (`runCompanyBatches`), with the day the reminders belong to, so a long
  * day still finishes that day. Logs carry ids and counts, never a customer or an amount.
  */
 export async function runPaymentReminders(
@@ -79,8 +79,10 @@ export async function runPaymentReminders(
   options: PaymentRemindersOptions = {},
 ): Promise<PaymentRemindersWorkerResponse> {
   const now = options.now ?? Date.now;
+  const started = now();
   // The day in India the reminders belong to, carried by every hand-over of this run.
-  const runDate = body.runDate ?? istCalendarDate(new Date(now()));
+  const runDate = body.runDate ?? istCalendarDate(new Date(started));
+  const outOfTime = () => options.budgetMs !== undefined && now() - started >= options.budgetMs;
   const send = options.send ?? queueReminder;
   let queued = 0;
   let notSent = 0;
@@ -96,7 +98,15 @@ export async function runPaymentReminders(
         { name: 'paymentRemindersDue' },
       );
       let sentHere = 0;
+      let done: string | null = null;
       for (const due of page) {
+        // The time is checked before each milestone after the first, so a slow page never runs
+        // past the route's limit: the run hands over from the last milestone done
+        // (`runCompanyBatches` checks the time again before the next page).
+        if (done !== null && outOfTime()) {
+          queued += sentHere;
+          return { count: sentHere, nextAfterId: done };
+        }
         try {
           const sent = await send(principal, scope, {
             entityId,
@@ -117,6 +127,7 @@ export async function runPaymentReminders(
             error,
           });
         }
+        done = due.milestoneId;
       }
       queued += sentHere;
       const last = page.at(-1);

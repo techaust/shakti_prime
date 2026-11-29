@@ -276,6 +276,41 @@ describe('the reminder run', () => {
     expect(row?.reminded_on).toBe(day);
   }, 120_000);
 
+  it('hands over from the last milestone done when its time runs out inside a page (N2)', async () => {
+    const day = '2097-07-07';
+    await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    let clock = Date.parse('2097-07-07T04:00:00Z');
+    const sent: string[] = [];
+    const result = await runPaymentReminders(
+      { runDate: day, entityId: E },
+      {
+        budgetMs: 40_000,
+        now: () => clock,
+        // Each send takes the run's whole budget; nothing is queued for real.
+        send: (_principal, _scope, input) => {
+          sent.push(input.milestoneId);
+          clock += 40_000;
+          return Promise.resolve({
+            outcome: 'queued',
+            messageId: null,
+            threadId: null,
+            daysAfterDue: 0,
+          });
+        },
+      },
+    );
+    expect(result).toEqual({ queued: 1, notSent: 0, done: false });
+    expect(sent).toHaveLength(1);
+    expect(queue.published).toEqual([
+      expect.objectContaining({
+        url: ROUTE_URL,
+        body: { runDate: day, entityId: E, afterId: sent[0] },
+        deduplicationId: `payment-reminders-${day}-${String(E)}-${sent[0] ?? ''}`,
+      }),
+    ]);
+  }, 120_000);
+
   it('logs a milestone whose reminder fails and goes on with the next', async () => {
     const day = '2097-06-15';
     const failing = await dueMilestone(await reminderCustomer(E), { dueOn: day });

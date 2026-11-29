@@ -175,7 +175,7 @@ describe('the reminder definers', () => {
     }
   });
 
-  it('hold the milestone from the facts to the queue, so the link asks for what is recorded (L2)', async () => {
+  it('hold the milestone from the facts to the queue, so the link asks for what is recorded (L2, N1)', async () => {
     const message = await asPrincipal(workers(), async (ctx) => {
       await ctx.tx.execute(sql`select * from app.payment_reminder_facts(${milestoneId}::uuid)`);
       // A payment landing now waits for the reminder's transaction instead of changing the amount.

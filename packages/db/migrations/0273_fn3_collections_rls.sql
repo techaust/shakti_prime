@@ -161,9 +161,11 @@ grant execute on function app.payment_reminders_due(smallint, date, smallint[], 
 -- 7. What a reminder's UPI link is made of (docs/03-roadmap-appendix/phase5.md §7.2): the
 --    company's UPI id (null when it has none) and the name customers see, what is still to pay,
 --    and the note: the order's live proforma's number, else the order's own. For the platform
---    alone; nothing for a milestone outside the request. The milestone is read `for share`, so
---    no payment changes what is left to pay before app.payment_reminder_queue() locks it in the
---    same transaction: the link's amount and the reminder's record agree.
+--    alone; nothing for a milestone outside the request. The milestone is locked `for update`,
+--    the lock app.payment_reminder_queue() takes after it in the same transaction, so no payment
+--    changes what is left to pay in between (the link's amount and the reminder's record agree),
+--    and a second send of the same milestone waits here and then answers `already` (a share lock
+--    upgraded later would deadlock two sends).
 create or replace function app.payment_reminder_facts(p_milestone uuid)
   returns table (upi_id text, payee text, amount_due numeric, note text)
   language plpgsql volatile security definer set search_path = '' as $$
@@ -184,7 +186,7 @@ begin
       join public.entities e on e.id = m.entity_id
      where m.id = p_milestone
        and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
-       for share of m;
+       for update of m;
 end
 $$;
 --> statement-breakpoint
