@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 29-11-2026 12:45 UTC
+updated: 29-11-2026 14:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -307,3 +307,11 @@ run_file: docs/runs/phase3/r3-warranty.md
 wait_for: none
 done_when: report: r3-warranty prepped after f2
 note: a re-take: the branch was prepped on HR1's main (0272 to 0275, baselines 213690b8). Take main in as the prep prompt says: main is at 898f389c (U2 #311, 0272 to 0280; F2 #312, 0281 and 0282); TC2 may merge before you finish, so take main as it is when you start. R3's migrations go after main's last, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: app.next_document_no() and document_sequences_doc_type_check now have U2's goods_receipt (and purchase order lines) besides J1's project: R3's is main's latest line for line plus warranty_claim; the import kind checks against U2's and C5's latest if either redefined them; X4's reason registry rows against U2's receipt row and H2's app.stock_move(). After the union check for lost closing braces and doubled lines, and the matrix fixture's offsets against HR1's (0xb0 to 0xbb, id(0x0701)) and U2's (0x90 to 0x94, 0xa0). js-budget.json: keep main's entries and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. Commit with the subject "report: r3-warranty prepped after f2". Runs beside lane 156 (J6's prep); one browser run at a time is fine.
+
+lane: 164
+role: build
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: none
+done_when: report: tc3-reconciliation early check
+note: Tier A; stop at the early check. A new slice (Phase 5 wave 2), branched from main 4a0309a3 (TC2 and FN1 merged; migrations to 0284).
