@@ -370,3 +370,11 @@ run_file: docs/runs/phase5/fn4-stock-valuation.md
 wait_for: review: fn4-stock-valuation done
 done_when: report: fn4-stock-valuation fixes
 note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: fn4-stock-valuation fixes".
+
+lane: 186
+role: review
+branch: feat/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: report: f4-attendance-expenses fixes
+done_when: review: f4-attendance-expenses re-checked
+note: Tier B re-check of the fix round (findings 1 and 2 were high): confirm 1 and 3 to 8 are fixed as the report says, with the tests run on your slot database; for 2, say exactly what is fixed and what remains (the photo left in the camera's cache until expo-file-system is added, which waits for the owner's go-ahead) and whether what remains still blocks the merge or can be a named follow-up with the 90-day promise worded truthfully meanwhile. Write the verdict under the Review section and commit with the subject "review: f4-attendance-expenses re-checked".
