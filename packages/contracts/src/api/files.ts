@@ -49,6 +49,10 @@ export const FILE_PURPOSES = [
   // FN1: a proforma's PDF, rendered by the platform and read with the proforma
   // (docs/03-roadmap-appendix/phase5.md §6.1).
   'proforma_pdf',
+  // F4: a check-in's selfie, kept 90 days and read by the person and HR alone; an expense line's
+  // receipt, read by the person who claims (docs/03-roadmap-appendix/phase4.md §8.5).
+  'attendance_selfie',
+  'expense_receipt',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;
@@ -131,6 +135,10 @@ export function withUploadRules<
     })
     .refine((v) => v.purpose !== 'signature' || v.contentType === 'image/png', {
       message: 'a signature is a PNG',
+      path: ['contentType'],
+    })
+    .refine((v) => v.purpose !== 'attendance_selfie' || v.contentType.startsWith('image/'), {
+      message: 'a selfie is a photo',
       path: ['contentType'],
     })
     .refine(

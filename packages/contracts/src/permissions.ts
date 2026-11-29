@@ -61,6 +61,9 @@ export const PERMISSION_KEYS = [
   'finance.expense.verify',
   'hr.employee.write',
   'hr.attendance.manage',
+  // F4: a person records their own check-in and check-out (docs/03-roadmap-appendix/phase4.md
+  // §8.5), as every staff role asks for its own leave.
+  'hr.attendance.check_in',
   'hr.leave.approve',
   // HR1: a person asks for their own leave (docs/03-roadmap-appendix/phase5.md §5), as every staff
   // role submits its own expense claims.
@@ -413,6 +416,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.expense.verify': ['entity', 'all'],
   'hr.employee.write': ['all'],
   'hr.attendance.manage': ['all'],
+  // F4 attendance and expense capture.
+  'hr.attendance.check_in': ['own'],
   'hr.leave.approve': ['team', 'entity', 'all'],
   // HR1 people and leave.
   'hr.leave.request': ['own'],

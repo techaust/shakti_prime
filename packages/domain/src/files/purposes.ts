@@ -73,6 +73,17 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
+  // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
+  attendance_selfie: {
+    write: needs('hr.attendance.check_in', 'own'),
+    read: 'hr.attendance.check_in',
+  },
+  // F4: an expense line's receipt, uploaded and read by the person who claims.
+  expense_receipt: {
+    write: needs('finance.expense.submit', 'own'),
+    read: 'finance.expense.submit',
+  },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

@@ -954,6 +954,9 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // F4: a check-in's selfie and an expense line's receipt.
+  'attendance_selfie',
+  'expense_receipt',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */

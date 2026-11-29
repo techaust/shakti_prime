@@ -4011,7 +4011,9 @@
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
       "purchase_order_pdf": "Purchase order PDF",
-      "proforma_pdf": "Proforma"
+      "proforma_pdf": "Proforma",
+      "attendance_selfie": "Check-in photo",
+      "expense_receipt": "Expense receipt"
     },
     "types": {
       "jpeg": "JPEG picture",

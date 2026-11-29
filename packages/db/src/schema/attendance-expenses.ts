@@ -1,0 +1,246 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+import { customerSites } from './accounts';
+import { actorsRequired, archivable, timestamps } from './columns';
+import { entities } from './entities';
+import { files } from './files';
+import { employees } from './hr';
+import { principals } from './principals';
+import { projects } from './projects';
+
+// F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, DATABASE §6.7 and
+// §6.8). A person's check-ins and claims are their own, through their `employees` row in the
+// company; approval, regularisation and the export are Phase 5's. The policies are in the custom
+// migration beside this table's.
+
+const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
+const coordinate = (name: string) => numeric(name, { precision: 9, scale: 6 });
+
+/**
+ * An office or hub people check in at: its point and the radius of its geofence. Kept by HR; none
+ * until the client names them (HR-1), when every office check-in is marked for review.
+ */
+export const attendanceSites = pgTable(
+  'attendance_sites',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    name: text('name').notNull(),
+    kind: text('kind').notNull(),
+    lat: coordinate('lat').notNull(),
+    lng: coordinate('lng').notNull(),
+    radiusM: integer('radius_m').notNull(),
+    ...archivable,
+    ...timestamps,
+    ...actorsRequired,
+  },
+  (t) => [
+    unique('attendance_sites_id_entity_unique').on(t.id, t.entityId),
+    uniqueIndex('attendance_sites_entity_name_unique')
+      .on(t.entityId, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    check('attendance_sites_name_check', sql`char_length(${t.name}) between 1 and 120`),
+    check('attendance_sites_kind_check', sql`${t.kind} in ('office', 'hub')`),
+    check('attendance_sites_lat_check', sql`${t.lat} between -90 and 90`),
+    check('attendance_sites_lng_check', sql`${t.lng} between -180 and 180`),
+    check('attendance_sites_radius_check', sql`${t.radiusM} between 10 and 5000`),
+  ],
+);
+
+/**
+ * One check-in or check-out, append-only: where and when the phone or browser said it was, the
+ * fix's accuracy, the selfie, and the distance to the nearest office or hub (an office check-in)
+ * or to the visit's site (a site check-in at a project the person is on). Outside the geofence,
+ * or with a fix less precise than it, the event is marked for review, never refused.
+ */
+export const attendanceEvents = pgTable(
+  'attendance_events',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    employeeId: uuid('employee_id').notNull(),
+    type: text('type').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    lat: coordinate('lat').notNull(),
+    lng: coordinate('lng').notNull(),
+    accuracyM: integer('accuracy_m').notNull(),
+    attendanceSiteId: uuid('attendance_site_id'),
+    projectId: uuid('project_id'),
+    customerSiteId: uuid('customer_site_id').references(() => customerSites.id),
+    distanceM: integer('distance_m'),
+    withinGeofence: boolean('within_geofence').notNull(),
+    needsReview: boolean('needs_review').notNull(),
+    selfieFileId: uuid('selfie_file_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references((): AnyPgColumn => principals.id),
+  },
+  (t) => [
+    foreignKey({
+      name: 'attendance_events_employee_fk',
+      columns: [t.employeeId, t.entityId],
+      foreignColumns: [employees.id, employees.entityId],
+    }),
+    foreignKey({
+      name: 'attendance_events_site_fk',
+      columns: [t.attendanceSiteId, t.entityId],
+      foreignColumns: [attendanceSites.id, attendanceSites.entityId],
+    }),
+    foreignKey({
+      name: 'attendance_events_project_fk',
+      columns: [t.projectId, t.entityId],
+      foreignColumns: [projects.id, projects.entityId],
+    }),
+    foreignKey({
+      name: 'attendance_events_selfie_fk',
+      columns: [t.selfieFileId, t.entityId],
+      foreignColumns: [files.id, files.entityId],
+    }),
+    // One event per selfie: a push retried under a new id is refused, never recorded twice.
+    uniqueIndex('attendance_events_selfie_unique').on(t.selfieFileId),
+    index('attendance_events_employee_idx').on(t.employeeId, t.occurredAt.desc(), t.id),
+    index('attendance_events_site_idx').on(t.attendanceSiteId),
+    index('attendance_events_project_idx').on(t.projectId),
+    index('attendance_events_customer_site_idx').on(t.customerSiteId),
+    check(
+      'attendance_events_type_check',
+      sql`${t.type} in ('office_in', 'office_out', 'site_in', 'site_out')`,
+    ),
+    check('attendance_events_lat_check', sql`${t.lat} between -90 and 90`),
+    check('attendance_events_lng_check', sql`${t.lng} between -180 and 180`),
+    check('attendance_events_accuracy_check', sql`${t.accuracyM} between 0 and 10000`),
+    check('attendance_events_distance_check', sql`${t.distanceM} is null or ${t.distanceM} >= 0`),
+    // A site check-in names the visit: its project and the project's site; an office one neither.
+    check(
+      'attendance_events_place_check',
+      sql`case when ${t.type} in ('site_in', 'site_out')
+               then ${t.projectId} is not null and ${t.customerSiteId} is not null
+                    and ${t.attendanceSiteId} is null
+               else ${t.projectId} is null and ${t.customerSiteId} is null end`,
+    ),
+    // Inside the geofence only with a distance measured; outside it is always for review.
+    check(
+      'attendance_events_review_check',
+      sql`(not ${t.withinGeofence} or ${t.distanceM} is not null)
+          and (${t.withinGeofence} or ${t.needsReview})`,
+    ),
+  ],
+);
+
+/**
+ * A person's expense claim: its lines, their total and its state (the `expense-claim` machine).
+ * Written by the person while it is a draft; submitted once, with a receipt on every line.
+ * Approval (`manager_approved_by`, `approved_by`) is Phase 5's.
+ */
+export const expenseClaims = pgTable(
+  'expense_claims',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    employeeId: uuid('employee_id').notNull(),
+    state: text('state').notNull().default('draft'),
+    total: money('total').notNull().default('0'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    managerApprovedBy: uuid('manager_approved_by').references((): AnyPgColumn => principals.id),
+    approvedBy: uuid('approved_by').references((): AnyPgColumn => principals.id),
+    ...timestamps,
+    ...actorsRequired,
+  },
+  (t) => [
+    unique('expense_claims_id_entity_unique').on(t.id, t.entityId),
+    foreignKey({
+      name: 'expense_claims_employee_fk',
+      columns: [t.employeeId, t.entityId],
+      foreignColumns: [employees.id, employees.entityId],
+    }),
+    index('expense_claims_employee_idx').on(t.employeeId, t.createdAt.desc(), t.id),
+    index('expense_claims_manager_idx').on(t.managerApprovedBy),
+    index('expense_claims_approver_idx').on(t.approvedBy),
+    check(
+      'expense_claims_state_check',
+      sql`${t.state} in ('draft', 'submitted', 'manager_approved', 'approved', 'rejected', 'reimbursed')`,
+    ),
+    check('expense_claims_total_check', sql`${t.total} >= 0`),
+    check(
+      'expense_claims_submitted_check',
+      sql`(${t.state} = 'draft') = (${t.submittedAt} is null)`,
+    ),
+  ],
+);
+
+/**
+ * One spend on a claim: its category, day, amount and receipt photo, against a project or (with
+ * none) overhead. `over_limit` is set from the policy limits once HR-3 gives them.
+ */
+export const expenseLines = pgTable(
+  'expense_lines',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    claimId: uuid('claim_id').notNull(),
+    category: text('category').notNull(),
+    spentOn: date('spent_on', { mode: 'string' }).notNull(),
+    amount: money('amount').notNull(),
+    description: text('description').notNull(),
+    receiptFileId: uuid('receipt_file_id'),
+    projectId: uuid('project_id'),
+    overLimit: boolean('over_limit').notNull().default(false),
+    ...timestamps,
+    ...actorsRequired,
+  },
+  (t) => [
+    foreignKey({
+      name: 'expense_lines_claim_fk',
+      columns: [t.claimId, t.entityId],
+      foreignColumns: [expenseClaims.id, expenseClaims.entityId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'expense_lines_receipt_fk',
+      columns: [t.receiptFileId, t.entityId],
+      foreignColumns: [files.id, files.entityId],
+    }),
+    foreignKey({
+      name: 'expense_lines_project_fk',
+      columns: [t.projectId, t.entityId],
+      foreignColumns: [projects.id, projects.entityId],
+    }),
+    // A receipt belongs to one line.
+    uniqueIndex('expense_lines_receipt_unique').on(t.receiptFileId),
+    index('expense_lines_claim_idx').on(t.claimId, t.spentOn, t.id),
+    index('expense_lines_project_idx').on(t.projectId),
+    check(
+      'expense_lines_category_check',
+      sql`${t.category} in ('travel', 'fuel', 'food', 'site_purchase')`,
+    ),
+    check('expense_lines_amount_check', sql`${t.amount} > 0`),
+    check(
+      'expense_lines_description_check',
+      sql`char_length(${t.description}) between 2 and 200`,
+    ),
+  ],
+);

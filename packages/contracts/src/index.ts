@@ -37,6 +37,8 @@ export * from './hr/enums';
 export * from './hr/people';
 export * from './hr/leave';
 export * from './hr/screens';
+// F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
+export * from './hr/attendance';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';

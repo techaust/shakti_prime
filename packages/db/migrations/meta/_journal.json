@@ -1982,6 +1982,20 @@
       "when": 1795866226264,
       "tag": "0282_f2_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1795954290933,
+      "tag": "0283_f4_attendance_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795954302075,
+      "tag": "0284_f4_attendance_expenses_rls",
+      "breakpoints": true
     }
   ]
 }
