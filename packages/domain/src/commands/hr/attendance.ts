@@ -3,6 +3,8 @@ import {
   AttendanceSiteDto,
   CheckInInput,
   DomainError,
+  ExpireAttendanceSelfieDto,
+  ExpireAttendanceSelfieInput,
   newId,
   SetAttendanceSiteInput,
   type AttendanceEventType,
@@ -302,5 +304,44 @@ export const checkIn = defineCommand({
       },
     });
     return toAttendanceEventDto(row);
+  },
+});
+
+/**
+ * `files.selfie.expire`: a check-in's selfie past `WORKSHOP_DEFAULTS.attendance.selfieDays`, whose
+ * bytes the hourly files sweep (`apps/web/src/workers/files/expire-selfies.ts`) removed from the
+ * store, recorded deleted through `app.drop_attendance_selfie()`; the file's row and the check-in
+ * stay. The worker's alone (`files.process`, platform-only): no person removes a selfie early or
+ * keeps one longer. Audited only when it changed something.
+ */
+export const expireAttendanceSelfie = defineCommand({
+  name: 'files.selfie.expire',
+  permission: 'files.process',
+  minScope: 'entity',
+  input: ExpireAttendanceSelfieInput,
+  output: ExpireAttendanceSelfieDto,
+  auditFields: ['deletedAt'],
+  auditWhen: 'changed',
+  async handler(ctx, input) {
+    if (!ctx.entityIds.includes(input.entityId)) {
+      throw new DomainError('forbidden', 'company outside the request scope', {
+        reason: 'config_company_scope',
+      });
+    }
+    const [row] = (await ctx.tx.execute(sql`
+      select app.drop_attendance_selfie(${input.entityId}::smallint, ${input.fileId}::uuid,
+                                        ${input.before}::timestamptz) as deleted`)) as unknown as {
+      deleted: boolean;
+    }[];
+    const deleted = row?.deleted === true;
+    if (deleted) {
+      ctx.audit({
+        aggregateType: 'file',
+        aggregateId: input.fileId,
+        entityId: input.entityId,
+        after: { deletedAt: ctx.now.toISOString() },
+      });
+    }
+    return { fileId: input.fileId, deleted };
   },
 });

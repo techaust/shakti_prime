@@ -285,7 +285,7 @@ import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
 // F4 attendance and expense capture.
-import { checkIn, setAttendanceSite } from '../commands/hr/attendance';
+import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
 import {
   createExpenseClaim,
   submitExpenseClaim,
@@ -595,6 +595,7 @@ export const commands = Object.freeze({
   [createExpenseClaim.name]: createExpenseClaim,
   [updateExpenseClaim.name]: updateExpenseClaim,
   [submitExpenseClaim.name]: submitExpenseClaim,
+  [expireAttendanceSelfie.name]: expireAttendanceSelfie,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

@@ -80,3 +80,32 @@ export const AttendanceEventDto = z
   })
   .strict();
 export type AttendanceEventDto = z.infer<typeof AttendanceEventDto>;
+
+/** The selfies' sweep: a stored selfie past its days, as the worker reads it. */
+export const DueAttendanceSelfieDto = z
+  .object({
+    fileId: IdSchema,
+    entityId: EntityIdSchema,
+    bucket: z.string().min(1),
+    key: z.string().min(1),
+  })
+  .strict();
+export type DueAttendanceSelfieDto = z.infer<typeof DueAttendanceSelfieDto>;
+
+/**
+ * `files.selfie.expire` (the worker's, `files.process`): a selfie whose bytes the sweep removed
+ * from the store, recorded deleted; `before` is the sweep's cut-off, checked again.
+ */
+export const ExpireAttendanceSelfieInput = z
+  .object({
+    entityId: EntityIdSchema,
+    fileId: IdSchema,
+    before: z.iso.datetime(),
+  })
+  .strict();
+export type ExpireAttendanceSelfieInput = z.infer<typeof ExpireAttendanceSelfieInput>;
+
+export const ExpireAttendanceSelfieDto = z
+  .object({ fileId: IdSchema, deleted: z.boolean() })
+  .strict();
+export type ExpireAttendanceSelfieDto = z.infer<typeof ExpireAttendanceSelfieDto>;

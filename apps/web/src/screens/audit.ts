@@ -323,6 +323,7 @@ const ACTIONS = {
   'finance.expense.claim.create': 'expenseClaimCreate',
   'finance.expense.claim.update': 'expenseClaimUpdate',
   'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',

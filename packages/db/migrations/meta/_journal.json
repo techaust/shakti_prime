@@ -2010,6 +2010,13 @@
       "when": 1795954302075,
       "tag": "0286_f4_attendance_expenses_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1795962330178,
+      "tag": "0287_f4_selfie_retention",
+      "breakpoints": true
     }
   ]
 }

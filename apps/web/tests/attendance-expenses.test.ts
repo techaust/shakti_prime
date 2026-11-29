@@ -2,6 +2,8 @@ import {
   CheckInResponse,
   CreateExpenseResponse,
   ErrorEnvelope,
+  SyncPullResponse,
+  SyncPushResponse,
   newId,
   type Principal,
   type StaffRoleKey,
@@ -9,7 +11,7 @@ import {
 import { closeAuthDb } from '@shakti/db/auth';
 import { loadUserGrants } from '@shakti/db/grants';
 import { asMigrator, closeDb, createTestUser, principalFor } from '@shakti/db/testing';
-import { memoryKeyValue, memoryLogger } from '@shakti/domain';
+import { memoryFileStore, memoryKeyValue, memoryLogger, WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Auth } from '../src/auth/create-auth';
@@ -24,6 +26,8 @@ import {
 } from '../src/field-capture/routes';
 import { completeRoute, presignRoute, type FileRouteDeps } from '../src/files/routes';
 import type { Env } from '../src/realtime/keys';
+import { syncPullRoute, syncPushRoute, type SyncRouteDeps } from '../src/sync/routes';
+import { expireSelfies } from '../src/workers/files/expire-selfies';
 
 // F4's capture routes against the real routes and Postgres (docs/06-api.md §3.2,
 // docs/03-roadmap-appendix/phase4.md §8.5): `POST /api/v1/attendance/check-in` and
@@ -249,6 +253,42 @@ describe('POST /api/v1/attendance/check-in', () => {
     expect(nobody.status).toBe(401);
   });
 
+  it('never reads the session of a call from another site, cookie and all', async () => {
+    let read = 0;
+    const d = deps();
+    const guarded: CaptureRouteDeps = {
+      ...d,
+      session: () => {
+        read += 1;
+        return Promise.resolve(office.principal);
+      },
+    };
+    const body = checkInBody(await upload('attendance_selfie', office.principal.id));
+    for (const origin of ['https://elsewhere.example', 'http://localhost:3000.elsewhere.example']) {
+      const response = await checkInRoute(
+        post('/attendance/check-in', { origin }, body, {
+          cookie: 'better-auth.session_token=a-signed-in-session',
+          'sec-fetch-site': 'cross-site',
+        }),
+        guarded,
+      );
+      expect(response.status).toBe(403);
+    }
+    const claim = await expensesRoute(
+      post('/expenses', { origin: 'null' }, await expenseBody(office.principal.id), {
+        cookie: 'better-auth.session_token=a-signed-in-session',
+      }),
+      guarded,
+    );
+    expect(claim.status).toBe(403);
+    expect(read).toBe(0);
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from attendance_events
+                                 where id = ${body.id}`,
+    );
+    expect(row?.n).toBe(0);
+  });
+
   it('refuses a phone signed out, a forged token and an app below the minimum', async () => {
     const p = await phone('field_engineer');
     const body = checkInBody(await upload('attendance_selfie', p.principal.id));
@@ -447,5 +487,168 @@ describe('the upload routes with the field app’s bearer', () => {
     );
     expect(noSession.status).toBe(401);
     expect(seen).toEqual([]);
+  });
+});
+
+describe('the selfies’ 90 days', () => {
+  it('removes a selfie from the store once it is older than its days, and none sooner', async () => {
+    const store = memoryFileStore(`f4-selfies-${newId().slice(-8)}`);
+    const id = newId();
+    const key = `selfies/${id}`;
+    await store.put(key, new Uint8Array([1, 2, 3]), 'image/jpeg');
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, created_by)
+               values (${id}, ${E}, 'attendance_selfie', ${store.bucket}, ${key}, 'selfie.jpg',
+                       'image/jpeg', 3, ${SHA}, 'ready', ${engineer.principal.id})`,
+    );
+    const day = 24 * 60 * 60 * 1000;
+    const days = WORKSHOP_DEFAULTS.attendance.selfieDays;
+    const sweep = (afterDays: number) =>
+      expireSelfies({
+        store,
+        requestId: newId(),
+        now: () => new Date(Date.now() + afterDays * day),
+      });
+    const early = await sweep(days - 1);
+    expect(early.failures).toBe(0);
+    expect(store.objects.has(key)).toBe(true);
+    const due = await sweep(days + 1);
+    expect(due.removed).toBe(1);
+    expect(store.objects.has(key)).toBe(false);
+    const [row] = await asMigrator(
+      (m) => m<{ gone: boolean; kept: boolean }[]>`
+        select deleted_at is not null as gone, true as kept from files where id = ${id}`,
+    );
+    expect(row).toEqual({ gone: true, kept: true });
+    // Swept again, nothing more happens.
+    expect((await sweep(days + 2)).removed).toBe(0);
+  });
+});
+
+describe('the sync collections', () => {
+  function syncDeps(): SyncRouteDeps {
+    const d = deps();
+    if (d.mobile === undefined) throw new Error('unreachable');
+    return { ...d.mobile, executeOptions: (meta) => ({ client: meta.client ?? {} }) };
+  }
+  const bearer = (p: Phone, extra: Record<string, string> = {}) => ({
+    authorization: `Bearer ${p.token}`,
+    'x-app-version': APP,
+    'x-forwarded-for': nextAddress(),
+    ...extra,
+  });
+
+  async function pullAll(p: Phone) {
+    const changes: SyncPullResponse['changes'] = [];
+    let since: string | undefined;
+    for (let page = 0; page < 50; page += 1) {
+      const url = new URL(`${ISSUER}/api/v1/sync/pull`);
+      if (since !== undefined) url.searchParams.set('since', since);
+      const response = await syncPullRoute(new Request(url, { headers: bearer(p) }), syncDeps());
+      expect(response.status).toBe(200);
+      const body = SyncPullResponse.parse(await response.json());
+      changes.push(...body.changes);
+      since = body.nextCursor;
+      if (!body.hasMore) return changes;
+    }
+    throw new Error('the pull never finished');
+  }
+
+  async function push(p: Phone, commands: unknown[]) {
+    const response = await syncPushRoute(
+      new Request(`${ISSUER}/api/v1/sync/push`, {
+        method: 'POST',
+        headers: bearer(p, {
+          'content-type': 'application/json',
+          'idempotency-key': crypto.randomUUID(),
+        }),
+        body: JSON.stringify({ commands }),
+      }),
+      syncDeps(),
+    );
+    expect(response.status).toBe(200);
+    return SyncPushResponse.parse(await response.json()).results;
+  }
+
+  it('takes a check-in and a claim made offline once, and pulls back only the person’s claims', async () => {
+    const p = await phone('field_engineer');
+    const claimId = newId();
+    const checkInId = newId();
+    const lineId = newId();
+    const receipt = await upload('expense_receipt', p.principal.id);
+    const commands = [
+      {
+        id: checkInId,
+        name: 'hr.attendance.check_in',
+        input: checkInBody(await upload('attendance_selfie', p.principal.id), { id: checkInId }),
+        idempotencyKey: crypto.randomUUID(),
+        clientTime: new Date().toISOString(),
+      },
+      {
+        id: claimId,
+        name: 'finance.expense.claim.create',
+        input: {
+          id: claimId,
+          entityId: E,
+          lines: [
+            {
+              id: lineId,
+              category: 'fuel',
+              spentOn: '2031-03-02',
+              amount: '410.00',
+              description: 'Diesel for the visit',
+              receiptFileId: receipt,
+              projectId: null,
+            },
+          ],
+        },
+        idempotencyKey: crypto.randomUUID(),
+        clientTime: new Date().toISOString(),
+      },
+      {
+        id: claimId,
+        name: 'finance.expense.claim.submit',
+        input: { id: claimId, entityId: E },
+        idempotencyKey: crypto.randomUUID(),
+        clientTime: new Date().toISOString(),
+      },
+    ];
+    const first = await push(p, commands);
+    expect(first.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    // The same batch again after a lost answer: nothing runs twice.
+    const again = await push(p, commands);
+    expect(again.map((r) => r.status)).toEqual(['replayed', 'replayed', 'replayed']);
+    const [counts] = await asMigrator(
+      (m) => m<{ events: number; claims: number; lines: number }[]>`
+        select (select count(*)::int from attendance_events where id = ${checkInId}) as events,
+               (select count(*)::int from expense_claims where id = ${claimId}) as claims,
+               (select count(*)::int from expense_lines where claim_id = ${claimId}) as lines`,
+    );
+    expect(counts).toEqual({ events: 1, claims: 1, lines: 1 });
+    // A change to the submitted claim is the office's to refuse: a conflict with its record.
+    const [late] = await push(p, [
+      {
+        id: claimId,
+        name: 'finance.expense.claim.update',
+        input: { id: claimId, entityId: E, lines: [] },
+        idempotencyKey: crypto.randomUUID(),
+        clientTime: new Date().toISOString(),
+      },
+    ]);
+    expect(late).toMatchObject({ status: 'conflict', reason: 'state_changed' });
+    expect(late?.status === 'conflict' ? late.server : null).toMatchObject({ state: 'submitted' });
+
+    const changes = await pullAll(p);
+    const claims = changes.filter((c) => c.collection === 'expense_claims');
+    expect(claims.map((c) => c.id)).toEqual([claimId]);
+    expect(claims[0]?.op === 'upsert' ? claims[0].record : null).toMatchObject({
+      state: 'submitted',
+      total: '410.00',
+      lines: [{ id: lineId, receiptFileId: receipt }],
+    });
+    // Another person's phone holds none of these claims.
+    const other = await pullAll(await phone('field_engineer'));
+    expect(other.filter((c) => c.collection === 'expense_claims')).toEqual([]);
   });
 });

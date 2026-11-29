@@ -2265,7 +2265,8 @@
       "tallyConnectorRotate": "New Tally connector key made",
       "tallyConnectorRetireKey": "Old Tally connector key turned off",
       "tallyConnectorRevoke": "Tally connector turned off",
-      "tallyConnectorRecordAlert": "Alert sent about a Tally connector"
+      "tallyConnectorRecordAlert": "Alert sent about a Tally connector",
+      "attendanceSelfieExpire": "Check-in photo removed after its time"
     },
     "events": {
       "entityUpdated": "Company details changed",

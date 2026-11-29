@@ -1,5 +1,6 @@
 import {
   newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
   type AttendanceEventDto,
   type AttendanceSiteDto,
   type ExpenseClaimDto,
@@ -25,7 +26,11 @@ import {
   submitExpenseClaim,
   updateExpenseClaim,
 } from '../../src/commands/finance/expenses';
-import { checkIn, setAttendanceSite } from '../../src/commands/hr/attendance';
+import {
+  checkIn,
+  expireAttendanceSelfie,
+  setAttendanceSite,
+} from '../../src/commands/hr/attendance';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -532,5 +537,65 @@ describe('finance.expense.claim', () => {
     ]);
     expect(rows[1]?.after).toEqual({ state: 'submitted', claimTotal: '313.37', lineCount: 1 });
     expect(JSON.stringify(rows.map((r) => r.input))).not.toContain('313.37');
+  });
+});
+
+describe('files.selfie.expire', () => {
+  const workers = (entityIds: number[]) =>
+    principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const later = () => new Date(Date.now() + 60_000).toISOString();
+
+  it('is the worker’s: a person, HR included, is refused at the guard', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    for (const p of [hr, engineer]) {
+      expect(
+        await failure(p, expireAttendanceSelfie, { entityId: E, fileId: selfie, before: later() }),
+      ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    }
+  });
+
+  it('is refused for a company outside the request', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    expect(
+      await failure(workers([E]), expireAttendanceSelfie, {
+        entityId: OTHER,
+        fileId: selfie,
+        before: later(),
+      }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+  });
+
+  it('records a selfie deleted only once it is older than the cut-off, and only a selfie', async () => {
+    const selfie = await upload('attendance_selfie', engineer.id);
+    const receipt = await upload('expense_receipt', engineer.id);
+    const early = new Date(Date.now() - 60_000).toISOString();
+    expect(
+      await run(workers([E]), expireAttendanceSelfie, {
+        entityId: E,
+        fileId: selfie,
+        before: early,
+      }),
+    ).toEqual({ fileId: selfie, deleted: false });
+    expect(
+      await run(workers([E]), expireAttendanceSelfie, {
+        entityId: E,
+        fileId: receipt,
+        before: later(),
+      }),
+    ).toEqual({ fileId: receipt, deleted: false });
+    expect(
+      await run(workers([E]), expireAttendanceSelfie, {
+        entityId: E,
+        fileId: selfie,
+        before: later(),
+      }),
+    ).toEqual({ fileId: selfie, deleted: true });
+    const [row] = await asMigrator(
+      (m) =>
+        m<
+          { gone: boolean }[]
+        >`select deleted_at is not null as gone from files where id = ${selfie}`,
+    );
+    expect(row?.gone).toBe(true);
   });
 });
