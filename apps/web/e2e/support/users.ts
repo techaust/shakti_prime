@@ -895,9 +895,9 @@ export const VISIT_JOURNEY = {
     phone: '2098-07-09',
   },
   customers: {
-    'desktop-light': { name: 'Journey visit customer one', phone: '98765 40071' },
-    'desktop-dark': { name: 'Journey visit customer two', phone: '98765 40072' },
-    phone: { name: 'Journey visit customer three', phone: '98765 40073' },
+    'desktop-light': { name: 'Journey visit customer one', phone: '98765 41071' },
+    'desktop-dark': { name: 'Journey visit customer two', phone: '98765 41072' },
+    phone: { name: 'Journey visit customer three', phone: '98765 41073' },
   },
   village: 'Journey visit village',
   template: { name: 'e2e_visit_booked', label: 'Site visit booked (journeys)' },

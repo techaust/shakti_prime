@@ -58,6 +58,7 @@ import { memoryLogger } from '../../src/ports/logger';
 import { addDays, istDay } from '../../src/projects/schedule';
 import { visitMilestoneValues } from '../../src/projects/visits';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 // J9 visit booking and the customer's messages (docs/03-roadmap-appendix/phase4.md §8.2, §13, PRD
 // PRJ-04 and WA-01) on real Postgres: a person books a visit through J5's propose and confirm; the
@@ -941,5 +942,42 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
                 where o.thread_id = ${customer.threadId}`,
     );
     expect(slots).toHaveLength(0);
+  });
+});
+
+describe('the visit offers in the conversation', () => {
+  it('shows the chat’s offers and the pick to whoever reads the chat, and nothing in another company', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const made = await runBound<VisitOffersDto>(concierge(), customer.threadId, offerVisit, {
+      entityId: E,
+      threadId: customer.threadId,
+      projectId: project.projectId,
+    });
+    const chosen = made.offers[0];
+    if (chosen === undefined) throw new Error('no time offered');
+    await personSends(customer);
+    const slot = await runBound<ScheduleSlotDto>(concierge(), customer.threadId, proposeVisit, {
+      entityId: E,
+      threadId: customer.threadId,
+      offerId: chosen.id,
+    });
+    const read = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) =>
+        listThreadVisitOffers(ctx, { entityId, threadId: customer.threadId }),
+      );
+    const seen = await read(exec);
+    expect(seen.offers).toHaveLength(made.offers.length);
+    expect(seen.offers.find((o) => o.id === chosen.id)).toMatchObject({
+      position: 1,
+      slotId: slot.id,
+      slotState: 'proposed',
+    });
+    // The customer's owner reads the chat, not the project: the times, without its number.
+    const byOwner = await read(customer.owner);
+    expect(byOwner.offers).toHaveLength(made.offers.length);
+    // Another company's manager reads none of it.
+    expect((await read(otherManager, OTHER)).offers).toEqual([]);
+    expect(await failed(read(otherManager))).toMatchObject({ code: 'forbidden' });
   });
 });

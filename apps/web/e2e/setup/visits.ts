@@ -94,7 +94,7 @@ export async function ensureVisitJourneys(people: {
           values (${contact}, ${customer.name}, ${people.executive}) on conflict (id) do nothing`;
         await tx`insert into contact_phones (id, contact_id, e164, is_primary, is_whatsapp, created_by)
           values (${phone}, ${contact}, ${`+${waIdOf(customer.phone)}`}, true, true, ${people.executive})
-          on conflict (id) do nothing`;
+          on conflict (id) do update set e164 = excluded.e164`;
         await tx`insert into accounts (id, type, name, created_by)
           values (${account}, 'farm', ${customer.name}, ${people.executive}) on conflict (id) do nothing`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
