@@ -96,6 +96,9 @@ async function removeRows(): Promise<void> {
       await tx`delete from quotes where price_list_id::text like ${`${P}%`}`;
       await tx`delete from opportunities where id::text like ${`${P}%`}`;
       await tx`delete from customer_sites where id::text like ${`${P}%`}`;
+      // J3: the papers filed for the customers whose survey step is completed (fileRequiredDocuments).
+      await tx`delete from documents where account_id::text like ${`${P}%`}`;
+      await tx`delete from files where account_id::text like ${`${P}%`}`;
       await tx`delete from account_entities where account_id::text like ${`${P}%`}`;
       await tx`delete from accounts where id::text like ${`${P}%`}`;
       await tx`delete from price_lists where id::text like ${`${P}%`}`;
@@ -197,6 +200,36 @@ async function makeProject(
   );
   if (!step) throw new Error('no step');
   return { projectId: drafted.projectId, stepId: step.id, entityId };
+}
+
+/**
+ * Files the papers J3's guard asks for before a step of the standard flow is done (every mandatory
+ * requirement of the company), as the project's customer's own documents.
+ */
+async function fileRequiredDocuments(project: ProjectFacts): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const [row] = await tx<{ account: string }[]>`
+        select account_id::text as account from projects where id = ${project.projectId}`;
+      if (!row) throw new Error('no project');
+      const required = await tx<{ key: string; kind: string }[]>`
+        select distinct requirement_key as key, accepted_kinds[1] as kind
+          from document_requirements
+         where entity_id = ${project.entityId} and flow = 'standard' and active and mandatory`;
+      for (const r of required) {
+        const file = nextId();
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                    sha256, status, account_id, created_by)
+          values (${file}, ${project.entityId}, 'customer_document', 'schedule', ${`schedule/${file}`},
+                  'schedule suite paper', 'image/png', 1, ${'f'.repeat(64)}, 'ready',
+                  ${row.account}, ${manager.id})`;
+        await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
+                                        sensitive, filed_by_kind, filed_by)
+          values (${nextId()}, ${project.entityId}, ${row.account}, ${r.key}, ${r.kind}, ${file},
+                  ${r.kind === 'identity_proof' || r.kind === 'bank_proof'}, 'person', ${manager.id})`;
+      }
+    }),
+  );
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
@@ -401,6 +434,7 @@ describe('projects.slot.propose', () => {
         endsAt: '2020-01-01T05:00:00.000Z',
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'slot_in_past' });
+    await fileRequiredDocuments(project);
     await run(manager, completeMilestone, {
       entityId: E,
       projectId: project.projectId,
@@ -965,6 +999,7 @@ describe('review fixes', () => {
       proposeSlot,
       visit(done, { engineerId: engineer.id }, '13:00', '14:00'),
     );
+    await fileRequiredDocuments(done);
     await run(manager, completeMilestone, {
       entityId: E,
       projectId: done.projectId,
