@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase3/<slug>.md`, kept as [the Phase 2 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `demo-data-ist-day`, `calling-hours-clock`, `h2-reservations`, `u2-purchase-orders`, `h3-stock-counts`, `r3-warranty`: on their branches (STATUS has each one's state).
+- `h3-stock-counts`, `r3-warranty`: on their branches (STATUS has each one's state).
 
 ## Merged
 - [Alert counts at every time of day](alert-counts-midnight.md) (#282).
@@ -15,3 +15,7 @@ Each run file is on its slice's branch until the slice merges.
 - [U1 Vendors and supplier quotes](u1-vendors.md) (#288).
 - [X4 The stock ledger's reason registry](x4-stock-reasons.md) (#298).
 - [Q1 Labels](q1-labels.md) (#299).
+- [The demo-data test reads every page of a price list](demo-data-ist-day.md) (#302).
+- [The calling screen outside calling hours](calling-hours-clock.md) (#305).
+- [H2 Reservations and availability](h2-reservations.md) (#308).
+- [U2 Purchase orders and goods receipt](u2-purchase-orders.md) (#311).
