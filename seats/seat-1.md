@@ -315,3 +315,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: none
 done_when: report: tc3-reconciliation early check
 note: Tier A; stop at the early check. A new slice (Phase 5 wave 2), branched from main 4a0309a3 (TC2 and FN1 merged; migrations to 0284).
+
+lane: 167
+role: build
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: report: tc3-reconciliation early check
+done_when: report: tc3-reconciliation done
+note: continue to done. The lead read the early check; the assumptions stand. On the six points: (1) the two emits in TC2's ingest are approved: events go through the outbox in the same transaction (the architecture rule), and a timed sweep would need a schedule; keep each one block under its TC3 comment, and add a domain test that a batch with no sale, receipt or credit note emits nothing. (2) the URL groups evt-tally.batch.ingested and evt-tally.vouchers.tombstoned are the owner's step before the hosted migrate: name them under "For the owner" in the done report. (3) paid and closed no longer terminal is accepted; state it in SECURITY or the finance module document beside FN1's paragraph, and keep the machines' docs regenerated. (4) invoicing a confirmed or part-dispatched order once dispatch completes is a named follow-up for whichever of D2 and TC3 merges second; do not subscribe to a D2 event now. (5) phone matching stays a method value only. (6) days_after_invoice falling due is FN3's daily scan: a named follow-up. D2 (seat 3) and FN4 (seat 2) are built beside you, and J5 (#315, 0285 to 0287) will likely merge first: do not renumber. Commit the done report with the subject "report: tc3-reconciliation done".

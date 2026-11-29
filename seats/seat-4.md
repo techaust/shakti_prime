@@ -202,3 +202,11 @@ run_file: docs/runs/phase4/f4-attendance-expenses.md
 wait_for: none
 done_when: report: f4-attendance-expenses done
 note: continue. The lead read the early check (29-11 14:20 UTC): accepted, decisions 1 to 11 included; for 7, the older selfie and receipt purposes stay as they are (a follow-up retires them). The reviewer will attack bearer-or-session.ts: keep the session path's same-origin check as strict as the existing session routes', with a test for a cross-origin call with a cookie. Main has moved to 4a0309a3 (TC2 0283, 0284, the same numbers as yours): take it in first by a merge commit, your migrations after 0284; app.file_purpose_grant() and files_purpose_check against main's latest. Then the not-done list of your report (sync collections and the app's models and outbox, the app's two screens with jest tests and FLD-01's offline run, the web's My expenses with its menu entry and budgets as measured and its journey's spec, the selfie's 90 days with a moved-clock test, EXPLAIN evidence, phase4 §8.5's Built note); give the journeys' office person an employees row in the e2e seed. Then build, js-budget, copy-lint and pnpm format:check before the report.
+
+lane: 168
+role: review
+branch: feat/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: report: f4-attendance-expenses done
+done_when: review: f4-attendance-expenses done
+note: Tier B. The brief's review checklist, and attack: the mobile bearer on presign and complete (device revoked, person disabled, another company's purpose, a staff session's file reached with a bearer); strict same-origin on the session path; the selfie's 90 days (the sweep and who reads the file, both pools); a retried push creating a second event or claim; the claim machine's submit by another person; the geofence never refusing.
