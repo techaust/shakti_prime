@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
-| State | fixes 2 |
-| Next step | the prep again: take `main` in, the journeys on all three projects and the Linux baselines |
+| State | prepped |
+| Next step | the lead: the three page budgets the shared menu now goes over (Integration prep after fixes 2), then the pull request |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -345,3 +345,39 @@ Opus 5.5 at high effort. No critical or high finding. Of the medium ones, M1, M2
 1. **The clash names the other visit's project wherever the check runs:** the conflict carries the other visit's project number from the server, for a visit of the request's companies only; another company's visit still answers by its time alone ("already has a visit at this time"), as M2 settled. The queue tab, the board and the form then show the same sentence, with no dependence on which tab read the board. Add a domain test (same company names it, another company does not) and a component test of the queue's clash text.
 2. **`/price-master` budget:** 249 kB, "Raised by 1 kB on 28-11-2026 for the shell's Visit schedule entry (J5) beside FN1's: measured 248.4 kB." (`js-budget.json` is a checks file; the owner's `checks-ok` is due anyway.)
 Do not take `main` in; the prep after this round does, and runs the journeys on all three projects.
+
+### Integration prep after fixes 2, 29-11-2026, cloud VM (worktree `/home/user/shakti-wt/j5-scheduling`, Postgres 54331, app 3031)
+- **`main` taken in again** at `680b67c1e` (HR1 people #310, with the catalogue's Last changed as a `<time>` element and its pictures) by a merge commit, `cdb621fb2`, from the second fix round's `32419ef43`.
+  - `merge-union.py` on `contract-values.ts`, `role-entity-matrix.test.ts`, the state-machine registry and the machines readme; `merge-json.py` on `en.json` (no key both sides changed); `merge-copylint.py`. Each hunk read.
+  - `js-budget.json` by hand: `main`'s limits and reasons (HR1's), each with J5's measured size added as a sentence; `/catalogue` takes `main`'s 248, `/price-master` stays at the 249 both sides set.
+  - The migrations move to **0272** (`0272_j5_schedule`), **0273** (`0273_j5_schedule_rls`) and **0274** (`0274_j5_review_fixes`) after HR1's 0271, with journal times after `main`'s last; `pnpm db:generate`: "No schema changes, nothing to migrate"; `db:docs` and `machines:docs` rewritten. DATABASE's J5 rows cite 0272, 0273 and 0274; HR1's rows keep 0269 to 0271.
+  - `.env` had lost the four keys `.env.example` has beyond it (`MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`, `FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`); added again, empty.
+- **Redefinitions checked against `main`'s latest, HR1's migrations included:**
+  - J5 still redefines no shared definer: its six functions (`app.crews_guard()`, `app.crew_members_guard()`, `app.unavailability_guard()`, `app.schedule_slots_guard()`, `app.schedule_busy()`, `app.schedule_site_points()`) exist nowhere on `main`, and it does not touch `app.platform_only_permissions()`.
+  - HR1 defines only its own functions (`app.leave_requests_guard()`, `app.hr_manages()`, `app.hr_own_manager_name()`) and uses `app.set_updated_at()` without redefining it; none of the functions J5 calls (`app.entity_ids()`, `app.has_perm()`, `app.project_is_mine()`, `app.request_is_person()`, `app.set_updated_at()`, `app.user_id()`) changed.
+  - J5's check constraints are on its own four tables; HR1 alters none of the tables J5's foreign keys name (`entities`, `principals`, `projects`, `project_milestones`, `crews`) and touches neither `unavailability` nor `schedule_slots`.
+  - Shared lists: no key twice in `en.json`, `copy-lint.config.json` or `js-budget.json`; no new duplicate in the permissions, the event catalogue, the role grants, the command registry, the menu, the client namespaces or the state-machine registry; no journey user twice. HR1's matrix rows use offsets `0xb0` to `0xb4` and group ids `0x07xx`, apart from J5's `0xa0` to `0xa3`.
+- **HR1 is on `main`:** its `hr.leave.approved` hook into `unavailability` (an approved leave writing time away) is a follow-up, not built here.
+- **Typecheck right after the merge:** 12 of 12 tasks.
+- **`integrate.sh` in four parts** (fresh Postgres on 54340):
+  - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+  - `=== INTEGRATION PARTIAL (unit)`: tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 167, tally-connector 68 (1 skipped), field 31, domain 3,075, web 1,318 (1 skipped).
+  - `=== INTEGRATION PARTIAL (security dbverify)`: db 2,135, domain 1,722, web 506, all passed; "db: every migration is applied as it is on disk".
+  - `=== INTEGRATION FAILED` for audit, build, js-budget and gitleaks: only `jsbudget` rc=1 (audit, the build with `.env` aside and gitleaks rc=0). Three pages are over by the shared staff menu alone, now with HR1's five entries, FN1's and J5's together: `/price-master` 249.2 kB of 249 (HR1 alone 248.6, J5 alone 248.4), `/admin/integrations` 243.5 of 243 (HR1 243.0), `/calling` 208.4 of 208 (HR1 207.9). `/catalogue` 247.7 of 248, `/projects/schedule` 230.8 of 241. `js-budget.json` is a checks file and is left for the lead.
+- **Journeys and Linux baselines,** each project on a fresh slot database, updating (`--update-snapshots=changed`) and then verifying on another fresh database:
+
+  | Project | Update run | Verify run |
+  |---|---|---|
+  | desktop-light | 258 passed | 258 passed, nothing changed |
+  | desktop-dark | 244 passed, 14 skipped | 244 passed, 14 skipped, nothing changed |
+  | phone | 244 passed, 14 skipped | 244 passed, 14 skipped, nothing changed |
+
+  - **New, per project (9):** `schedule-visit-clash`, `schedule-board-day` and `schedule-time-away`, J5's own: the clash now names JRN/PRJ/2098-99/0051 (0052 dark, 0053 phone), the day's board with the booked and the proposed visit, the time-away form. Every date shown is the journey's own day in 2098; no picture shows today's date or a passing notice.
+  - **Changed, desktop-light and desktop-dark (9 each):** `design`, `admin-agents`, `imports-identity-left-out`, `imports-job`, `integration-health`, `settings-pipelines` and `project-page`, where the same 34 rows of the menu column turn from white to the mask (7,582 pixels in each, the Visit schedule entry), and `home-executive` and `home-general-manager` with the Visit schedule card after Projects.
+  - **Changed, phone (2):** `home-executive` and `home-general-manager`, 110 pixels longer for the same card.
+  - Committed per project as "test(e2e): j5-scheduling's Linux baselines" (`9d2a272f3`, `b95d16340`, `74186689e`).
+- **Seen in the pictures, for the lead (each is stable from run to run):**
+  - In `schedule-visit-clash` the masks of the page behind the dialog (the queue's masked cells) are drawn over the dialog: at its right edge on desktop, and over parts of the clash heading, the reason box, the error line and the Cancel label on phone.
+  - The same picture keeps the error "Give a reason to book over the clash, or change the visit." under a filled reason, since it is taken before the second Book anyway.
+  - On the desktop day board a visit's text (the project number, the village) runs past its one-hour card.
+- **Checks files changed by the slice:** `apps/web/js-budget.json` (the second fix round's `/price-master` limit on the lead's word, and this merge's reasons), so the pull request waits for the owner's `checks-ok`.
