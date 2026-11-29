@@ -58,6 +58,8 @@ function options(overrides: Partial<ServiceOptions>): ServiceOptions {
     stopped: new Promise<void>(() => undefined),
     version: '0.1.0',
     fetch: fetchBoth,
+    // The temporary folder stands in for the locked install folder.
+    guard: { problems: () => Promise.resolve([]) },
     ...overrides,
   };
 }

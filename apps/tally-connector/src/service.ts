@@ -6,6 +6,7 @@ import { Scheduler, SYSTEM_TIMERS, type Timers } from './scheduler';
 import { CONNECTOR_VERSION, type Settings } from './settings';
 import { Syncer } from './sync';
 import { TallyReader } from './tally/reader';
+import type { FolderGuard } from './folder-guard';
 import { RESTART_EXIT_CODE, Updater, writeTrialMarker, type Launch } from './updater';
 
 /**
@@ -35,6 +36,8 @@ export interface ServiceOptions {
   version?: string;
   fetch?: typeof fetch;
   launch?: Launch;
+  /** The check that the executable's folder is locked; the platform's by default. */
+  guard?: FolderGuard;
   timers?: Timers;
   now?: () => Date;
 }
@@ -69,6 +72,7 @@ export async function runService(options: ServiceOptions): Promise<number> {
     publicKeys: options.publicKeys,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     ...(options.launch === undefined ? {} : { launch: options.launch }),
+    ...(options.guard === undefined ? {} : { guard: options.guard }),
     ...(options.now === undefined ? {} : { now: options.now }),
   });
   const reader = new TallyReader({ url: options.tallyUrl, settings, log });
@@ -165,9 +169,11 @@ export async function runService(options: ServiceOptions): Promise<number> {
     }
     if (result === 'passed') {
       try {
-        updater.swap(prepared);
-        outbox.close();
-        return RESTART_EXIT_CODE;
+        if ((await updater.swap(prepared)) === 'swapped') {
+          outbox.close();
+          return RESTART_EXIT_CODE;
+        }
+        updater.discard(prepared, 'folder_unsafe');
       } catch (error) {
         log.error('update_swap_failed', { kind: errorKind(error) });
         updater.discard(prepared, 'failed_to_start');

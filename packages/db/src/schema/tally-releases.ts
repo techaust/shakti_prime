@@ -70,7 +70,7 @@ export const tallyConnectorUpdateReports = pgTable(
     check(
       'tally_connector_update_reports_problem_check',
       sql`${t.problem} in ('bad_url', 'bad_signature', 'download_failed', 'too_large', 'wrong_hash',
-                           'failed_to_start', 'no_heartbeat', 'rolled_back')`,
+                           'folder_unsafe', 'failed_to_start', 'no_heartbeat', 'rolled_back')`,
     ),
   ],
 );

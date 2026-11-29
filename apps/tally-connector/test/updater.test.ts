@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConnectorReleaseAnswer } from '@shakti/contracts';
 import { createMemoryLog } from '../src/log';
 import { SETTINGS } from '../src/settings';
+import type { FolderGuard } from '../src/folder-guard';
 import { Updater, type Launch, type UpdateSettings } from '../src/updater';
 import { tempDir } from './harness';
 import { ReleaseHost, releaseAnswer, releaseKeys, sha256Of } from './release-host';
@@ -41,6 +42,9 @@ let executable: string;
 let answer: ConnectorReleaseAnswer | undefined;
 let state: Map<string, string>;
 let launched: string[];
+/** The folder check's answer: locked unless a test says otherwise. */
+let unsafe: string[];
+const guard: FolderGuard = { problems: () => Promise.resolve(unsafe) };
 
 function trialAs(kind: keyof typeof TRIALS): Launch {
   return (file, env) => {
@@ -73,6 +77,7 @@ function updater(
     publicKeys: options.publicKeys ?? [keys.publicPem],
     fetch: host.fetch,
     launch: options.launch ?? trialAs('passes'),
+    guard,
   });
   return { u, log };
 }
@@ -93,6 +98,7 @@ beforeEach(async () => {
   answer = releaseAnswer(keys, NEW, NEW_BYTES);
   state = new Map();
   launched = [];
+  unsafe = [];
 });
 
 afterEach(async () => {
@@ -108,7 +114,7 @@ describe('a release that verifies', () => {
     expect(await u.trial(prepared ?? { version: '', file: '' })).toBe('passed');
     expect(launched).toEqual([NEW_BYTES.toString('utf8')]);
     if (prepared === undefined) return;
-    u.swap(prepared);
+    expect(await u.swap(prepared)).toBe('swapped');
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
     expect(readFileSync(u.paths.previous)).toEqual(OLD_BYTES);
     expect(leftovers()).toEqual(['shakti-tally-connector.previous.exe']);
@@ -199,6 +205,28 @@ describe('nothing installs without a verified signature and a newer version', ()
   });
 });
 
+describe('the folder the connector runs from', () => {
+  it('downloads nothing while another account may write it', async () => {
+    unsafe = ['C:\\ProgramData\\ShaktiTallyConnector\\bin S-1-5-32-545'];
+    const { u } = updater();
+    expect(await u.prepare()).toBeUndefined();
+    expect(host.requests).toEqual([]);
+    expect(u.report()).toEqual({ version: NEW, problem: 'folder_unsafe' });
+    expect(leftovers()).toEqual([]);
+  });
+
+  it('swaps nothing when it became writable after the trial, and the running version stays', async () => {
+    const { u } = updater();
+    const prepared = await u.prepare();
+    if (prepared === undefined) throw new Error('expected a release');
+    expect(await u.trial(prepared)).toBe('passed');
+    unsafe = ['bin S-1-5-11'];
+    expect(await u.swap(prepared)).toBe('folder_unsafe');
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+    expect(existsSync(u.paths.previous)).toBe(false);
+  });
+});
+
 describe('the download is bounded', () => {
   it('downloads only from the release page of the repository', async () => {
     answer = releaseAnswer(keys, NEW, NEW_BYTES, {
@@ -281,7 +309,7 @@ describe('a new version that fails is rolled back', () => {
     const prepared = await u.prepare();
     if (prepared === undefined) throw new Error('expected a release');
     expect(await u.trial(prepared)).toBe('passed');
-    u.swap(prepared);
+    await u.swap(prepared);
     // WinSW starts the new version; it never reaches the BOS.
     const started = updater({ version: NEW }).u;
     for (let start = 1; start <= FAST.updateMaxStarts; start += 1) {
@@ -302,7 +330,7 @@ describe('a new version that fails is rolled back', () => {
     const { u } = updater();
     const prepared = await u.prepare();
     if (prepared === undefined) throw new Error('expected a release');
-    u.swap(prepared);
+    await u.swap(prepared);
     const started = updater({ version: NEW }).u;
     expect(started.onStart()).toBe('running');
     started.confirmed();

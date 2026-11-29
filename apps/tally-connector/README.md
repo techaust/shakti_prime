@@ -50,9 +50,19 @@ To go back to an earlier version by hand, stop the service, rename `shakti-tally
 ## Installing on the office PC (final phase)
 
 1. Make a local Windows account for the service that is not an administrator, for example `ShaktiTally`.
-2. Copy the package folder to `C:\Program Files\ShaktiTallyConnector`, then move `shakti-tally-connector.exe` from it to `%ProgramData%\ShaktiTallyConnector\bin`, where the service runs it and replaces it with each signed release.
-3. In Tally Prime, turn on the XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server") and open each company.
-4. In the BOS, register the connector in Admin, Integrations, Tally, and keep its id and one-time key at hand.
-5. Run the setup under the service's account, so the sealed settings open for the service: `runas /user:.\ShaktiTally "%ProgramData%\ShaktiTallyConnector\bin\shakti-tally-connector.exe setup"`. It asks for the BOS address, the id, the key (nothing shows as it is typed) and each Tally company with its BOS company, then checks that the BOS answers.
-6. From an administrator's window: `shakti-tally-connector-service.exe install /p` (give the service's account), then `shakti-tally-connector-service.exe start`.
-7. Give only the service's account and Administrators access to `%ProgramData%\ShaktiTallyConnector`: it holds the outbox, whose pages carry voucher details until they are removed, and the executable, which the service replaces only with a release signed by the release key.
+2. Lock the service's folder before anything is put in it. Subfolders of `%ProgramData%` let every local user create files there by inheritance, so a user could plant or replace the executable the service runs. From an administrator's Command Prompt (not PowerShell), with the service's account in place of `ShaktiTally`:
+
+   ```bat
+   mkdir "%ProgramData%\ShaktiTallyConnector\bin"
+   icacls "%ProgramData%\ShaktiTallyConnector" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "ShaktiTally:(OI)(CI)F"
+   icacls "%ProgramData%\ShaktiTallyConnector\bin" /grant:r "*S-1-5-32-545:(OI)(CI)RX"
+   icacls "%ProgramData%\ShaktiTallyConnector" /setowner "*S-1-5-32-544" /T /C
+   icacls "%ProgramData%\ShaktiTallyConnector\bin"
+   ```
+
+   The first `icacls` removes the inherited rules and gives full control only to SYSTEM (`S-1-5-18`), the Administrators (`S-1-5-32-544`) and the service's account, for the folder and everything made in it; the second lets Users (`S-1-5-32-545`) read and run what is in `bin`, and nothing else; the third makes the Administrators the owner. The last prints `bin`'s rules, which must name only those four. Users get nothing on the folder itself, which holds the outbox, whose pages carry voucher details until they are removed. The service checks this before each update and installs nothing while another account could write the folder, `bin` or the executable (it reports "folder_unsafe" on Integration health).
+3. Copy the package folder to `C:\Program Files\ShaktiTallyConnector`, then copy `shakti-tally-connector.exe` from it into `%ProgramData%\ShaktiTallyConnector\bin` (`copy`, not `move`: a copy takes the locked folder's rules, a moved file keeps those of Program Files), where the service runs it and replaces it with each signed release; delete the one left in Program Files.
+4. In Tally Prime, turn on the XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server") and open each company.
+5. In the BOS, register the connector in Admin, Integrations, Tally, and keep its id and one-time key at hand.
+6. Run the setup under the service's account, so the sealed settings open for the service: `runas /user:.\ShaktiTally "%ProgramData%\ShaktiTallyConnector\bin\shakti-tally-connector.exe setup"`. It asks for the BOS address, the id, the key (nothing shows as it is typed) and each Tally company with its BOS company, then checks that the BOS answers.
+7. From an administrator's window: `shakti-tally-connector-service.exe install /p` (give the service's account), then `shakti-tally-connector-service.exe start`.

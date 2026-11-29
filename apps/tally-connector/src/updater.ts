@@ -9,6 +9,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { basename, dirname, extname, join } from 'node:path';
 import type { BosClient } from './client';
 import { DownloadFailed, downloadRelease } from './download';
+import { platformGuard, type FolderGuard } from './folder-guard';
 import { errorKind, logId, type Log } from './log';
 import { verifyRelease } from './release-signing';
 import type { Settings } from './settings';
@@ -20,6 +21,8 @@ import type { Settings } from './settings';
  * - the address is the release's own on the repository's GitHub release page;
  * - CI's Ed25519 signature verifies over the version and the SHA-256 with a release key the
  *   connector was built with (`release-key.ts`);
+ * - the executable's folder is locked to SYSTEM, the Administrators and the service's own account
+ *   (`folder-guard.ts`), checked before the download and again before the swap;
  * - the download, bounded in size and time, has that SHA-256.
  * The new file then runs as a trial while this version waits, stopped: it must start and get the
  * BOS's answer to a heartbeat within `trialTimeoutMs`, or it is removed and this version carries on.
@@ -74,6 +77,8 @@ export interface UpdaterOptions {
   fetch?: typeof fetch;
   launch?: Launch;
   now?: () => Date;
+  /** Whether the executable's folder is locked to the service; the platform's check by default. */
+  guard?: FolderGuard;
 }
 
 /** A release downloaded and verified, waiting for its trial. */
@@ -183,6 +188,11 @@ export class Updater {
       this.fail(version.data, 'bad_signature');
       return undefined;
     }
+    // Nothing is downloaded into a folder another account could write.
+    if (!(await this.folderLocked())) {
+      this.fail(version.data, 'folder_unsafe');
+      return undefined;
+    }
     const { download, next } = this.paths;
     let got;
     try {
@@ -264,13 +274,24 @@ export class Updater {
     if (problem !== undefined) this.fail(prepared.version, problem);
   }
 
+  /** True when no account but SYSTEM, the Administrators and the service can write the folder. */
+  private async folderLocked(): Promise<boolean> {
+    const guard = this.options.guard ?? platformGuard();
+    const problems = await guard.problems(this.options.executable);
+    if (problems.length > 0)
+      this.options.log.error('update_folder_unsafe', { accounts: problems.length });
+    return problems.length === 0;
+  }
+
   /**
    * Puts the trialled file in the running one's place, keeping the running one as the last good
-   * version. Windows lets a running executable be renamed, never overwritten; a failed second step
+   * version, once the folder is checked again to be locked (`folder_unsafe` otherwise: nothing is
+   * swapped). Windows lets a running executable be renamed, never overwritten; a failed second step
    * puts the first back.
    */
-  swap(prepared: PreparedRelease): void {
+  async swap(prepared: PreparedRelease): Promise<'swapped' | 'folder_unsafe'> {
     const { executable, state, log, currentVersion } = this.options;
+    if (!(await this.folderLocked())) return 'folder_unsafe';
     const { previous } = this.paths;
     rmSync(previous, { force: true });
     renameSync(executable, previous);
@@ -285,6 +306,7 @@ export class Updater {
       JSON.stringify({ version: prepared.version, from: currentVersion, starts: 0 }),
     );
     log.info('update_installed');
+    return 'swapped';
   }
 
   /**

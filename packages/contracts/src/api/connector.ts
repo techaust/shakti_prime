@@ -159,6 +159,8 @@ export type TallyCompanyProblem = z.infer<typeof TallyCompanyProblemSchema>;
  * - `bad_signature`: the signature does not verify with the release key the connector holds;
  * - `download_failed`, `too_large`: the download failed, timed out or passed its size cap;
  * - `wrong_hash`: the file is not the one the signature covers;
+ * - `folder_unsafe`: an account besides SYSTEM, the Administrators and the service may write the
+ *   folder the connector runs from, or its executable, so nothing is downloaded or swapped there;
  * - `failed_to_start`, `no_heartbeat`: the new version stopped, or reached no BOS heartbeat, in its
  *   trial, so the connector kept the version it runs;
  * - `rolled_back`: the new version did not reach the BOS after the swap, and the last good version
@@ -170,6 +172,7 @@ export const TALLY_UPDATE_PROBLEMS = [
   'download_failed',
   'too_large',
   'wrong_hash',
+  'folder_unsafe',
   'failed_to_start',
   'no_heartbeat',
   'rolled_back',
