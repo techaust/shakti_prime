@@ -29,5 +29,6 @@ ALTER TABLE "payment_reminders" ADD CONSTRAINT "payment_reminders_thread_fk" FOR
 CREATE INDEX "payment_reminders_order_idx" ON "payment_reminders" USING btree ("sales_order_id");--> statement-breakpoint
 CREATE INDEX "payment_reminders_thread_idx" ON "payment_reminders" USING btree ("thread_id");--> statement-breakpoint
 CREATE INDEX "payment_reminders_message_idx" ON "payment_reminders" USING btree ("message_id");--> statement-breakpoint
+CREATE INDEX "payment_milestones_open_due_idx" ON "payment_milestones" USING btree ("entity_id","due_on") WHERE "payment_milestones"."state" in ('due', 'part_paid');--> statement-breakpoint
 ALTER TABLE "entities" ADD CONSTRAINT "entities_upi_id_check" CHECK ("entities"."upi_id" is null or "entities"."upi_id" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}$') NOT VALID;--> statement-breakpoint
 ALTER TABLE "whatsapp_templates" ADD CONSTRAINT "whatsapp_templates_header_check" CHECK ("whatsapp_templates"."header" in ('none', 'document', 'image')) NOT VALID;

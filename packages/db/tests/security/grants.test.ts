@@ -568,9 +568,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
-      // FN3: what the daily reminder job reads for the platform: the due milestones and a
-      // reminder's UPI link parts (finance.reminders.process, checked in each).
-      'app.payment_reminder_facts(uuid)',
+      // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
+      // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',

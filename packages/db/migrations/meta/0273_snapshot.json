@@ -1,6 +1,6 @@
 {
-  "id": "d3ce35e5-24b8-4652-bf8b-71f478941f6b",
-  "prevId": "af357096-bf1f-4bc0-8ab4-f71cf93b2b5c",
+  "id": "4db724e0-fcdd-4e5e-a035-f2ef0b10be52",
+  "prevId": "3cf257b9-62b3-41ee-b05c-c9896e31624f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13958,6 +13958,28 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "payment_milestones_open_due_idx": {
+          "name": "payment_milestones_open_due_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"payment_milestones\".\"state\" in ('due', 'part_paid')",
           "concurrently": false
         }
       },

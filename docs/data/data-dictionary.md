@@ -11,10 +11,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Platform:** [`audit_logs`](#audit_logs), [`feature_flags`](#feature_flags), [`files`](#files), [`idempotency_keys`](#idempotency_keys), [`import_jobs`](#import_jobs), [`import_mapping_templates`](#import_mapping_templates), [`import_rows`](#import_rows), [`notification_preferences`](#notification_preferences), [`notifications`](#notifications), [`outbox_events`](#outbox_events), [`push_subscriptions`](#push_subscriptions), [`retention_runs`](#retention_runs), [`saved_views`](#saved_views), [`webhook_inbox`](#webhook_inbox)
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
 - **Inventory and logistics:** [`bins`](#bins), [`item_vendors`](#item_vendors), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses)
-- **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas)
+- **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`payment_reminders`](#payment_reminders), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
 - **HR:** [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
-- **Other:** [`payment_reminders`](#payment_reminders)
 - **Projects and field:** [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects)
 - [Planned tables](#planned-tables)
 
@@ -5594,6 +5593,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 **Indexes**
 
+- `payment_milestones_open_due_idx` (btree): `entity_id, due_on` where `"payment_milestones"."state" in ('due', 'part_paid')`
 - `payment_milestones_template_idx` (btree): `template_id`
 
 **Triggers**
@@ -5605,6 +5605,64 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `payment_milestones_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and app.order_finance_readable(sales_order_id)`
 - `payment_milestones_waive` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.payment.write:all'))`; with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.payment.write:all')) and updated_by = (select app.user_id())`
+
+### payment_reminders
+
+**Catalogue entry** (05-database.md §6.7; created in FN3; append-only): `entity_id`, `payment_milestone_id`, `sales_order_id` (composite foreign key), `account_id`, `days_after_due` (the step of `WORKSHOP_DEFAULTS.finance.reminderDays`: 0 on the due date, then 3 and 7), `reminded_on` (IST), `amount_due` (what was still to pay), `with_upi` (whether it carried the company's UPI link and its QR code), `thread_id` (composite foreign key), `message_id` (the queued `whatsapp_messages` row); unique per milestone and step, per milestone and day, and per customer and day, so a run again queues nothing twice and a customer hears at most once a day from any company; written only by `app.payment_reminder_queue()` for the platform (`finance.reminders.process`), never changed or removed (`app.payment_reminders_append_only()`); read with `finance.read` over the order, as its milestones
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `payment_milestone_id` | uuid | no |  | → `payment_milestones.id` |
+| `sales_order_id` | uuid | no |  |  |
+| `account_id` | uuid | no |  | → `accounts.id` |
+| `days_after_due` | smallint | no |  |  |
+| `reminded_on` | date | no |  |  |
+| `amount_due` | numeric(14, 2) | no |  |  |
+| `with_upi` | boolean | no |  |  |
+| `thread_id` | uuid | no |  |  |
+| `message_id` | uuid | no |  |  |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `payment_reminders_account_day_unique`: (`account_id`, `reminded_on`)
+- `payment_reminders_milestone_day_unique`: (`payment_milestone_id`, `reminded_on`)
+- `payment_reminders_milestone_step_unique`: (`payment_milestone_id`, `days_after_due`)
+
+**Foreign keys**
+
+- `payment_reminders_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
+- `payment_reminders_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `payment_reminders_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `payment_reminders_order_entity_fk`: (`sales_order_id`, `entity_id`) → `sales_orders` (`id`, `entity_id`)
+- `payment_reminders_payment_milestone_id_payment_milestones_id_fk`: (`payment_milestone_id`) → `payment_milestones` (`id`)
+- `payment_reminders_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
+
+**Check constraints**
+
+- `payment_reminders_amount_check`: `"payment_reminders"."amount_due" > 0`
+- `payment_reminders_days_check`: `"payment_reminders"."days_after_due" between 0 and 365`
+
+**Indexes**
+
+- `payment_reminders_message_idx` (btree): `message_id`
+- `payment_reminders_order_idx` (btree): `sales_order_id`
+- `payment_reminders_thread_idx` (btree): `thread_id`
+
+**Triggers**
+
+- `payment_reminders_append_only`: before update or delete, runs `app.payment_reminders_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `payment_reminders_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and app.order_finance_readable(sales_order_id)`
 
 ### proforma_lines
 
@@ -6577,66 +6635,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `shifts_insert` (insert, to app_user): with check `(select app.has_perm('hr.employee.write:all')) and created_by = (select app.user_id()) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`
 - `shifts_read` (select, to app_user, app_reader): using `cardinality((select app.entity_ids())) > 0 and (entity_id is null or entity_id = any ((select app.entity_ids())::int[]))`
 - `shifts_update` (update, to app_user): using `(select app.has_perm('hr.employee.write:all')) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`; with check `(select app.has_perm('hr.employee.write:all')) and updated_by = (select app.user_id()) and (entity_id = any ((select app.entity_ids())::int[]) or (entity_id is null and (select app.request_covers_group())))`
-
-## Other
-
-### payment_reminders
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `payment_milestone_id` | uuid | no |  | → `payment_milestones.id` |
-| `sales_order_id` | uuid | no |  |  |
-| `account_id` | uuid | no |  | → `accounts.id` |
-| `days_after_due` | smallint | no |  |  |
-| `reminded_on` | date | no |  |  |
-| `amount_due` | numeric(14, 2) | no |  |  |
-| `with_upi` | boolean | no |  |  |
-| `thread_id` | uuid | no |  |  |
-| `message_id` | uuid | no |  |  |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `payment_reminders_account_day_unique`: (`account_id`, `reminded_on`)
-- `payment_reminders_milestone_day_unique`: (`payment_milestone_id`, `reminded_on`)
-- `payment_reminders_milestone_step_unique`: (`payment_milestone_id`, `days_after_due`)
-
-**Foreign keys**
-
-- `payment_reminders_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
-- `payment_reminders_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `payment_reminders_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `payment_reminders_order_entity_fk`: (`sales_order_id`, `entity_id`) → `sales_orders` (`id`, `entity_id`)
-- `payment_reminders_payment_milestone_id_payment_milestones_id_fk`: (`payment_milestone_id`) → `payment_milestones` (`id`)
-- `payment_reminders_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
-
-**Check constraints**
-
-- `payment_reminders_amount_check`: `"payment_reminders"."amount_due" > 0`
-- `payment_reminders_days_check`: `"payment_reminders"."days_after_due" between 0 and 365`
-
-**Indexes**
-
-- `payment_reminders_message_idx` (btree): `message_id`
-- `payment_reminders_order_idx` (btree): `sales_order_id`
-- `payment_reminders_thread_idx` (btree): `thread_id`
-
-**Triggers**
-
-- `payment_reminders_append_only`: before update or delete, runs `app.payment_reminders_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `payment_reminders_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and app.order_finance_readable(sales_order_id)`
 
 ## Projects and field
 

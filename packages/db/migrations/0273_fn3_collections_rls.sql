@@ -184,7 +184,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.payment_reminder_facts(uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.payment_reminder_facts(uuid) to app_user, app_reader;
+grant execute on function app.payment_reminder_facts(uuid) to app_user;
 --> statement-breakpoint
 
 -- 8. Queues one milestone's reminder on `p_today`, for the platform alone, rechecking everything

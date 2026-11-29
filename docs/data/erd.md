@@ -1675,6 +1675,20 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  payment_reminders {
+    uuid id PK
+    smallint entity_id FK
+    uuid payment_milestone_id FK
+    uuid sales_order_id FK
+    uuid account_id FK
+    smallint days_after_due
+    date reminded_on
+    numeric amount_due "(14,2)"
+    boolean with_upi
+    uuid thread_id FK
+    uuid message_id
+    timestamptz created_at
+  }
   proforma_lines {
     uuid id PK
     smallint entity_id FK
@@ -1735,6 +1749,11 @@ erDiagram
   payment_milestones }o--|| sales_orders : "sales_order_id, entity_id"
   payment_milestones }o--o| payment_milestone_templates : "template_id"
   payment_milestones }o--o| principals : "waived_by"
+  payment_reminders }o--|| accounts : "account_id"
+  payment_reminders }o--|| entities : "entity_id"
+  payment_reminders }o--|| sales_orders : "sales_order_id, entity_id"
+  payment_reminders }o--|| payment_milestones : "payment_milestone_id"
+  payment_reminders }o--|| whatsapp_threads : "thread_id, entity_id"
   proforma_lines }o--|| entities : "entity_id"
   proforma_lines }o--|| sales_order_lines : "sales_order_line_id"
   proforma_lines }o--|| proformas : "proforma_id, entity_id"
@@ -2039,31 +2058,6 @@ erDiagram
   leave_requests }o--|| principals : "requested_by"
   leave_types }o--o| entities : "entity_id"
   shifts }o--o| entities : "entity_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  payment_reminders {
-    uuid id PK
-    smallint entity_id FK
-    uuid payment_milestone_id FK
-    uuid sales_order_id FK
-    uuid account_id FK
-    smallint days_after_due
-    date reminded_on
-    numeric amount_due "(14,2)"
-    boolean with_upi
-    uuid thread_id FK
-    uuid message_id
-    timestamptz created_at
-  }
-  payment_reminders }o--|| accounts : "account_id"
-  payment_reminders }o--|| entities : "entity_id"
-  payment_reminders }o--|| sales_orders : "sales_order_id, entity_id"
-  payment_reminders }o--|| payment_milestones : "payment_milestone_id"
-  payment_reminders }o--|| whatsapp_threads : "thread_id, entity_id"
 ```
 
 ## Projects and field
