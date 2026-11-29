@@ -120,7 +120,7 @@ async function explainAsOwner(label: string, query: string): Promise<void> {
   const rows = await asMigrator((m) =>
     m.begin(async (tx) => tx.unsafe(`explain (analyze, buffers) ${query}`)),
   );
-  print(label, rows as unknown as Record<string, string>[]);
+  print(label, rows);
 }
 
 await prepareDatabase();
