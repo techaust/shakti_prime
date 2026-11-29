@@ -132,3 +132,38 @@ After the lead's read of the early check (the eight assumptions stand), the scre
 4. The journey picks January, February and March 2026 for the three projects, and on a database where the month is already recorded it opens it instead of recording (the record path runs on a fresh database).
 5. No skill named by the brief beyond the two recipes; I did not load the React or design-guideline skills for the screen.
 
+
+## Review
+
+### 29-11-2026, slice reviewer (Tier A), on `5f6b65a78`
+**Verdict:** no critical, high or medium finding; the slice may merge. The four low findings are follow-ups (L1 and L2 are one-line fixes the lead may take at integration).
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| L1 | low | `docs/05-database.md` §5 (the append-only list); `docs/07-security.md` line 414 (the cost side tables) | Neither list names `stock_valuation_checks`, though it is append-only (trigger and grants) and holds stock values at cost behind `finance.cost.read`. | A later reader of §5 or of SECURITY's cost-table list misses the table when auditing append-only tables or cost isolation (for example G5's isolation sweep built from those lists). | Add `stock_valuation_checks` to the §5 list and to SECURITY's side-table list. | confirmed |
+| L2 | low | `packages/db/tests/security/stock-valuation-checks.test.ts:210-217` | The owner's update and delete are asserted with `.rejects.toThrow()`, which passes on any error. | A typo in the statement, or a missing column, would keep the test green with the trigger removed. | Assert the trigger's message: `.rejects.toThrow(/append-only/)`. | confirmed |
+| L3 | low | `apps/web/e2e/stock-valuation.spec.ts:46-55, 81` | The only picture is the month panel (`element: panel`); the record form, the company choice and the grid of months have no snapshot in any project. The record path runs only when the month is not yet in the grid, so a re-run silently skips it. | A layout fault in the form or the grid (a button out of line, a cut-off column header at phone width) reaches `main` unseen. | Add a page-level `snap` before the record (on the fresh database it shows the form and the empty grid), or one of the form section. | confirmed |
+| L4 | low | `packages/db/migrations/0286_fn4_stock_valuation_rls.sql:11-13` (codebase-wide) | The append-only trigger is `before update or delete` per row; `TRUNCATE` bypasses it, so the owner (the migrator) can still empty the table. Probed on the slot database: `truncate stock_valuation_checks` as the migrator succeeds (rolled back). No append-only table in the repository has a `before truncate` trigger, so this is the house pattern, not a defect of this slice. | A mistaken maintenance script run as the owner removes every month's record. | Follow-up for all append-only tables: a `before truncate ... for each statement execute function app.raise_append_only()` trigger. | confirmed |
+
+**What I checked and found sound (evidence)**
+- *No value without `finance.cost.read`, on both pools:* the read policy names `app_user` and `app_reader` with `finance.cost.read:entity` in a company of the request; probed as `app_user` (rolled back): a holder of only `finance.recon.write`, empty `app.entity_ids`, empty `app.permissions` and another company all read 0 rows. Both queries call `checkPermission('finance.cost.read')` and the entity check before reading; the page guard is `screenAccess(navRequires('stock-valuation-checks'))` with both grants; the server actions reach values only through `executeQuery()`; the command outputs go only to callers holding `finance.cost.read` (`alsoRequires`). No event (`outbox_events` asserted empty), no notification, no export, no agent input. The audit row is `{ entityId, month }` plus `{ monthEnd, version }` (asserted), and a refused call records only `auditInput`'s summary (`recordRefusal` → `refusedInput`). `readonly_reporter` holds no grant; `app_reader` cannot execute the definer (probed: permission denied) and cannot insert.
+- *BOS value fixed:* `record` reads `readStockValuation` (cut at the next day's 00:00 IST) inside its own transaction; `revise` copies the current version's value; the insert policy accepts version > 1 only when `app.stock_valuation_check_follows()` finds version − 1 with the same value. Probed: version 2 with another BOS value is refused by row security, with the same value accepted, a second version 2 refused by the unique key. The definer sets `search_path = ''`, checks `finance.cost.read:entity` and the company in its body (probed: false without the grant and for another company), is revoked from `public` and `readonly_reporter` and granted to `app_user` only; DATABASE §4.1 lists it. Movements are always dated `now()` by the ledger, so the value read at recording is the value at the close.
+- *Stale revise and races:* the command refuses a version no longer current (`concurrent_change`, tested); two concurrent revises or records meet the unique key, mapped by `constraintReasons` to `concurrent_change` and `stock_check_exists`.
+- *Open month:* refused by the command (`stock_check_month_open`, tested) and by the policy (`month_end < today in IST`, tested with the current month's end).
+- *Append-only:* no update or delete grant for any request role (`grants.test.ts` `NARROWER`, probed: permission denied), trigger for the owner (tested), see L4 for `TRUNCATE`.
+- *Agents and reporting:* both commands `peopleOnly`, in `INPUTS` and `PEOPLE_ONLY_INPUTS` of the refusal sweep; matrix rule `grant('finance.cost.read','entity')` with a fixture row per company; no permission or cost grant changed.
+- *Commands:* denied, wrong-company and happy-path tests for both; `auditFields` `monthEnd` (new label, `date`) and `version` (existing) labelled; idempotency key per form through `useCommand`; money as `numeric(14,2)` strings, the total summed in paise; the generated `difference`; values zero or more.
+- *Web:* browser code imports only types from `@shakti/contracts` (limits mirrored in `contract-values.ts`, paired by its test); nothing opens a connection at import; every string in `en.json`; axe on the page, the dialog and the corrected month in three projects; JavaScript 236.4 kB against a budget of 249 (the builder's measure).
+- *Performance:* the builder's `EXPLAIN (ANALYZE)` under RLS over 28,800 rows: backward index scan on `stock_valuation_checks_version_unique`, 0.16 to 0.24 ms.
+- *Design and PRD:* §7.3, §13 ("valuation against an entered figure; access by grant") and FIN-06 are met; nothing outside the brief. The Built record and DATABASE §6.7 and §4.1 match the code; `docs/data/` is current (`src/docs` tests pass).
+
+**Runs on the slot database (port 54331)**
+- `bash tools/integration/heavy.sh pnpm test:security`: db 74 files, 2299 passed; domain 125 files, 1766 passed; web 47 files, 550 passed; 4 of 4 tasks successful.
+- `vitest run src/screens src/nav src/i18n` (web): 38 files, 307 passed. `vitest run src/docs` (db): 2 files, 23 passed.
+- Policy and definer probes as `app_user` and `app_reader`, each in a transaction rolled back.
+
+**Not checked**
+- The journeys (`stock-valuation.spec.ts`, 3 tests × 3 projects): not run, since a seat cannot sign in; the lead runs them at integration.
+- The screenshots: none committed (the Linux baselines are the lead's), so the layout check (item 7) waits for them.
+- `pnpm lint`, `pnpm typecheck`, `pnpm build`, `js-budget` and `format:check`: not re-run; the builder's done report records them clean.
+- `js-budget.json` is a checks file and needs the owner's `checks-ok`.
