@@ -347,3 +347,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: review: tc3-reconciliation done
 done_when: report: tc3-reconciliation fixes
 note: Fix every finding of medium or worse as the review states it, each with its test; a low finding when it takes under 30 minutes; for any finding you do not fix, say why in the report. The lead reads the fix diff at integration (overnight: no lead triage first). Do not take main in. Commit with the subject "report: tc3-reconciliation fixes".
+
+lane: 182
+role: fix
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: report: j6-qc-costs prepped after j5
+done_when: report: j6-qc-costs cost write
+note: the owner answered J6 question 1 on 29-11-2026: option (a). Add the permission projects.cost.write (entity scope): the right to add and reverse a project's cost lines, nothing else on a project. Grant it to Accounts and the Executive in the seed's role grants (with its role-editor label in en.json); no other role and no agent or platform principal holds it (the agent refusal sweep covers it). projects.cost.add and projects.cost.reverse require finance.cost.read and projects.cost.write (no longer projects.write), in the command and in every policy or definer that checks the write (a new migration after J6's last, carrying each function's latest body, if SQL checks projects.write for cost lines). Tests: Accounts adds and reverses a line; the Project Manager, the Field Engineer and an Accounts person of another company are refused; the matrix, grants and enum lists updated. The journey's cost case runs as Accounts again, as the brief wrote it. Documents: SECURITY §3.2 (Accounts' row and the permission), the permission catalogue, phase4 §7.3's Built record (fix review finding L6's line: name the owner's decision, not "accepted by the lead"), DATABASE if a definer changes. A new permission changes the roles pictures: rerun every integrate.sh part and the journeys and Linux baselines on all three projects on fresh databases, and open every changed picture. Do not take main in again. Commit with the subject "report: j6-qc-costs cost write".
