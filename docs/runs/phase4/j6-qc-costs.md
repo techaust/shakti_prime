@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
 | Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
-| State | fixes |
-| Next step | the lead reads the fix diff; the prep runs the journeys and makes the Linux baselines |
+| State | prepped |
+| Next step | the lead reads the prep, then opens the pull request |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -364,3 +364,59 @@ The QC project's number is 0031 on desktop-light and 0032 on desktop-dark. The s
 4. **DATABASE's "Who creates and reads a file":** add the `qc_photo` line (written by people with `projects.write:own`, read with `projects.read`, `own` readers only their own photos).
 5. **`/price-master` budget:** 249 kB, "Raised by 1 kB on 28-11-2026 for the shell's Checklists entry (J6) beside FN1's: measured 248.1 kB." (`js-budget.json` is a checks file; the owner's `checks-ok` was due anyway.)
 Do not take `main` in; the prep after this round does, and runs the journeys on all three projects.
+
+### Integration prep (29-11-2026, cloud VM, seat worktree `j6-qc-costs`, Postgres 54331; `integrate.sh` on 54340)
+`main` at 680b67c1 (#310 HR1) taken in by the merge commit 25ef62c7, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says, over the first prep's merge of FN1. `merge-union.py` ran on `contract-values.ts` and the machine registry, and I read every hunk by hand. `merge-json.py` ran on `en.json` and found no key changed on both sides; `merge-copylint.py` took the copy-lint config. The ten desktop pictures both sides had changed came from `main`, along with the catalogue pictures (Last changed masked), `docs/data/` and the machine readme, which were then generated again. `js-budget.json` came from `main`, with J6's own two lines put back on it: the project page at 242 kB and `/settings/checklists` at 219 kB. Then `pnpm install --offline --frozen-lockfile`, `renumber-migrations.mjs origin/main cec362e5`, `pnpm db:generate` "No schema changes, nothing to migrate", `pnpm db:docs` and `machines:docs`. A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** J6's two now come after HR1's 0271, with journal times after it: 0269 → 0272 `j6_qc_costs`, 0270 → 0273 `j6_qc_costs_rls`. Their SQL is unchanged from the first prep. In DATABASE, the J6 rows now cite the new numbers (8 lines; HR1's rows keep 0269); the code cites none.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | FN1's 0266 (`label_sheet`, `proforma_pdf`); HR1 does not redefine it | No clash. A diff of J6's 0273 against 0266 shows only the two added `qc_photo` lines: write `projects.write:own`, read `projects.read`. |
+| HR1's functions (`app.hr_manages`, `app.hr_own_manager_name`, `app.leave_requests_guard`) | HR1's 0270 and 0271 | No clash. The names differ from J6's (`qc_step_clear`, `project_qc_signed_off`, `project_milestones_qc_guard`, `qc_inspections_guard`, `project_cost_lines_guard`), and neither side redefines the other's. |
+| `vendors_kind_check`, `vendors.kind` | none | No clash. HR1's migrations do not touch `vendors`. |
+| `project_milestones` and its guard trigger | J1's | No clash. HR1 touches neither `project_milestones` nor `files_purpose_check`, and adds no file purpose. |
+| `app.platform_only_permissions()`, the activity and notification type checks | — | Neither side redefines them. |
+| Foreign keys | — | J6 adds keys only on its own three tables; HR1 adds keys only on its own six. Neither changes a key on the other's tables, or one on a customer or lead id. |
+
+**Shared lists:** I searched every merged list for a key used twice and found none: the menu's ids, labels and links; the client namespaces' scopes; the permission keys; the event catalogue; the command and machine registries; the keys of `en.json` and the copy-lint config; and the testing lists, whose repeated `'user'` and `'voice_session'` are the same as on `main`. The matrix fixture's offsets do not clash: HR1 uses 0xb0 to 0xbb and `id(0x0701)` to `0x0703`, and J6 uses 0xa0 to 0xa2, the same offsets FN1 uses on other tables, as the first prep found.
+
+**Fixed after a part ran, because the merge broke it:** the first `audit build jsbudget gitleaks` run failed only `jsbudget`. `/admin/integrations` loaded 243.3 kB against its 243 kB budget, and `/calling` 208.1 kB against 208 kB. Each page fit with HR1's five menu entries alone (243.0 and 207.9 kB). Together with J6's Checklists entry, the shared shell goes over. Following the lead's rule of 1 kB per share, I raised them to 244 and 209 kB, each with the sentence "Raised by 1 kB on 28-11-2026 for the shell's Checklists entry (J6) beside HR1's", plus its measurement (f339e834). `/price-master` now measures 249.0 kB, under `main`'s 249 kB (HR1 had already raised it), so it was not raised again. Its reason now records that measurement. `js-budget.json` is a checks file; the owner's `checks-ok` was already due.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), on 25ef62c7 for the first three parts and f339e834 for the last:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 167, domain 3056, web 1305 (1 skipped), field 31, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 72 files, 2204 passed; domain 123 files, 1711 passed; web 43 files, 506 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: first `=== INTEGRATION FAILED` (`jsbudget` only, above), then, after the fix, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found nothing new (3 moderate, already ignored). The build passed, every page is within its budget (77 pages), and gitleaks scanned 36 commits and found no leaks. Measured against their budgets: `/price-master` 249.0 of 249, `/catalogue` 247.5 of 248, the project page 232.2 of 242, `/settings/checklists` 209.3 of 219, `/home` 192.0 of 195.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 260 passed; 11 pictures written | 260 passed, nothing written; committed 8f2ff2c7 |
+| desktop-dark | 246 passed, 14 skipped; 11 pictures written | 246 passed, 14 skipped, nothing written; committed 9afd6c3f |
+| phone | 246 passed, 14 skipped; 3 pictures changed, 6 new | 246 passed, 14 skipped, nothing written; committed dde39f60 |
+
+`qc-costs.spec.ts` now passes on phone: the Costs tab shows each charge as a card, with Reverse in view.
+
+What the pictures show (I opened each one), on both desktop projects:
+- **J6's own screens (6, changed from the first prep's):**
+  - `costs-tab` and `qc-waiting` no longer show the notice ("Charge added.", "Quality check submitted.").
+  - `qc-form` and `costs-form` lose their stale error sentences, so each is 26 pixels shorter.
+  - In `checklists` and `qc-engineer`, only the menu mask changed, now taller with HR1's entries beside J6's.
+  - The desktop `costs-tab` table looks as it did.
+- **Changed by the menu (4):** `design`, `admin-agents`, `integration-health` and `settings-pipelines`. In each, the Executive's menu mask grew by one entry, Settings › Checklists (8,1666 to 231,1700), on top of `main`'s pictures with HR1's entries. Two show a little extra, from anti-aliasing: 57 pixels on light `admin-agents`'s agent tabs, and 102 pixels on dark `settings-pipelines` (at most 2 levels apart).
+- **Home (1):** `home-executive` shows the new Quality checklists card after Project steps. The cards after it move along, and the page is 108 pixels taller (2402 → 2510).
+
+On phone:
+- **New (6):** `qc-costs.spec.ts`'s own screens:
+  - `costs-tab`: the charge as a card (kind, date, quantity, rate, amount, note, who added it, Reverse) under the three tabs;
+  - `qc-waiting`, `qc-form`, `costs-form`, `qc-engineer` and `checklists`.
+  - None shows a notice or a stale error.
+- **Changed (3):** `project-page` and `project-page-engineer` (`projects.spec.ts`) show J6's Quality checks tab beside Steps. Their desktop pictures already had it from the first prep. `home-executive` shows the Quality checklists card (110 pixels taller).
+
+The QC project's number is 0031 on desktop-light, 0032 on desktop-dark and 0033 on phone. The seed sets it per project, and each verify run matched its update run.
+
+**Not run here:** Lighthouse (CI runs it on the pull request), and the e2e step of `integrate.sh`, as asked; the journeys ran through `e2e:snap` above.
