@@ -6,6 +6,11 @@ import {
   Boxes,
   Calculator,
   Building2,
+  // HR1 people and leave
+  CalendarDays,
+  CalendarRange,
+  Clock,
+  IdCard,
   Cable,
   Combine,
   Contact,
@@ -18,6 +23,7 @@ import {
   Layers,
   IndianRupee,
   Library,
+  HandCoins,
   MessageCircle,
   ListChecks,
   ListTodo,
@@ -339,6 +345,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // inventory.warranty.write, which every holder of the first that raises claims also holds).
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
+  // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.
+  {
+    id: 'hr-people',
+    href: '/hr/people',
+    label: 'hrPeople',
+    icon: IdCard,
+    group: 'work',
+    // listEmployees: HR and the Executive read everyone, the GM their company, a team lead the
+    // people they manage; every holder of hr.leave.approve holds it at team scope or wider.
+    requires: [{ key: 'hr.leave.approve', scope: 'team' }],
+  },
+  {
+    id: 'hr-leave',
+    href: '/hr/leave',
+    label: 'hrLeave',
+    icon: CalendarDays,
+    group: 'work',
+    // Every staff role asks for its own leave; approvers decide theirs on the same screen.
+    requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
   {
     id: 'imports',
     href: '/imports',
@@ -426,6 +452,31 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // tax.rate.set and tax.composite.set; a change also needs a request for every company.
     requires: [{ key: 'tax.rates.write', scope: 'entity' }],
   },
+  // HR1: HR's settings, written with hr.employee.write for every company.
+  {
+    id: 'hr-shifts',
+    href: '/hr/shifts',
+    label: 'hrShifts',
+    icon: Clock,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
+  {
+    id: 'hr-holidays',
+    href: '/hr/holidays',
+    label: 'hrHolidays',
+    icon: CalendarRange,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
+  {
+    id: 'hr-leave-types',
+    href: '/hr/leave-types',
+    label: 'hrLeaveTypes',
+    icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
   {
     id: 'settings-whatsapp-templates',
     href: '/settings/whatsapp-templates',
@@ -443,6 +494,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ListChecks,
     group: 'admin',
     requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // FN1: each company's payment terms per kind of order (finance.terms.publish).
+  {
+    id: 'settings-payment-terms',
+    href: '/settings/payment-terms',
+    label: 'settingsPaymentTerms',
+    icon: HandCoins,
+    group: 'admin',
+    requires: [{ key: 'finance.payment.write', scope: 'all' }],
   },
   // J2 customer loans: each company's lenders (crm.lender.create and .update).
   {

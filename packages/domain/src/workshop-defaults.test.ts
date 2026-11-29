@@ -32,11 +32,45 @@ describe('workshop defaults', () => {
       credit: { exposureCountsConfirmedOrders: true },
       dispatch: { ewayBillThresholdPaise: 5_000_000n },
       // H1 stock ledger
-      stock: { reversalDays: 7 },
+      stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
+      // HR1 people and leave: HR-1's answer of 02-11-2026.
+      hr: {
+        workdayStart: '09:30',
+        workdayEnd: '18:00',
+        lunchMinutes: 30,
+        workingDaysPerMonth: 26,
+        graceMinutes: 10,
+        halfDayUnderHours: 4,
+        leaveTypes: [],
+        holidays: [],
+      },
       // J1 projects
       projects: { standardSteps: ['survey', 'dispatch', 'install', 'commission', 'handover'] },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
+      // FN1 payment milestones
+      finance: {
+        milestoneSteps: [
+          {
+            key: 'advance',
+            label: 'Advance',
+            percent: '50.00',
+            amount: null,
+            dueRule: 'on_confirmation',
+            dueDays: null,
+            loanGate: 'none',
+          },
+          {
+            key: 'balance',
+            label: 'Balance',
+            percent: '50.00',
+            amount: null,
+            dueRule: 'before_dispatch',
+            dueDays: null,
+            loanGate: 'none',
+          },
+        ],
+      },
       crm: {
         dispositions: [
           { key: 1, code: 'interested', label: 'Interested', nextAction: 'callback' },

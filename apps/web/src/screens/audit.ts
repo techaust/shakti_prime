@@ -150,6 +150,12 @@ const ACTIONS = {
   'inventory.warranty.settle': 'warrantySettle',
   'inventory.warranty.replace': 'warrantyReplace',
   'inventory.warranty.rma_raise': 'warrantyRmaRaise',
+  // H2 reservations
+  'inventory.reservation.extend': 'reservationExtend',
+  'inventory.reservation.release': 'reservationRelease',
+  'inventory.reservation.move': 'reservationMove',
+  'inventory.reservation.fill': 'reservationFill',
+  'inventory.reservation.scan': 'reservationScan',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -293,6 +299,28 @@ const ACTIONS = {
   'procurement.item_vendor.set': 'itemVendorSet',
   'procurement.quote.record': 'vendorQuoteRecord',
   'procurement.quote.withdraw': 'vendorQuoteWithdraw',
+  // HR1 people and leave.
+  'hr.employee.create': 'employeeCreate',
+  'hr.employee.update': 'employeeUpdate',
+  'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.shift.set': 'shiftSet',
+  'hr.holiday.set': 'holidaySet',
+  'hr.leave_type.set': 'leaveTypeSet',
+  'hr.leave.request': 'leaveRequest',
+  'hr.leave.approve': 'leaveApprove',
+  'hr.leave.reject': 'leaveReject',
+  'hr.leave.cancel': 'leaveCancel',
+  'hr.leave.adjust': 'leaveAdjust',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issue': 'proformaIssue',
+  'finance.proforma.cancel': 'proformaCancel',
+  'finance.milestone.plan': 'milestonesPlan',
+  'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
+  'finance.milestone.waive': 'milestoneWaive',
+  'finance.terms.publish': 'paymentTermsPublish',
+  'finance.proforma.pdf.attach': 'proformaPdfAttach',
+  'finance.order.settle_cancelled': 'orderFinanceSettled',
+  'finance.milestone.refresh': 'milestonesFellDue',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -348,6 +376,8 @@ const EVENT_NAMES = {
   'catalogue.item.created': 'itemCreated',
   // H1 stock ledger
   'inventory.stock.moved': 'stockMoved',
+  // HR1 people and leave
+  'hr.leave.approved': 'leaveApproved',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
   'catalogue.kit.created': 'kitCreated',
@@ -403,6 +433,20 @@ const EVENT_NAMES = {
   'inventory.warranty.closed': 'warrantyClosed',
   'inventory.warranty.replaced': 'warrantyReplaced',
   'inventory.warranty.rma_raised': 'warrantyRmaRaised',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issued': 'proformaIssued',
+  'finance.proforma.cancelled': 'proformaCancelled',
+  'finance.milestones.planned': 'milestonesPlanned',
+  'finance.milestone.waived': 'milestoneWaived',
+  'finance.terms.published': 'paymentTermsPublished',
+  'finance.milestones.plan_failed': 'milestonesPlanFailed',
+  // H2 reservations
+  'inventory.reservation.filled': 'reservationFilled',
+  'inventory.reservation.extended': 'reservationExtended',
+  'inventory.reservation.released': 'reservationReleased',
+  'inventory.reservation.moved': 'reservationMoved',
+  'inventory.reservation.lapsed': 'reservationLapsed',
+  'inventory.reservation.expiring': 'reservationExpiring',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',
@@ -572,6 +616,12 @@ const CODE_GROUPS = [
   // R3 warranty claims
   'warrantyClaimState',
   'warrantySettlement',
+  // HR1 people and leave
+  'leaveState',
+  'leaveMovementKind',
+  'weekday',
+  // H2 reservations
+  'reservationState',
   // J2 customer loans
   'loanState',
   'loanDispatchGate',
@@ -580,6 +630,9 @@ const CODE_GROUPS = [
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
+
+/** HR1: a shift's days off as the audit trail records them, the ISO day numbers as text. */
+export const WEEKDAY_CODES = ['1', '2', '3', '4', '5', '6', '7'] as const;
 
 /** How a sign-in went, as the sign-in hook records it (`apps/web/src/auth/create-auth.ts`). */
 export const SIGN_IN_DETAILS = ['locked', 'inactive', 'code_required', 'complete'] as const;
@@ -744,12 +797,21 @@ const FIELD_KINDS = [
   ['hubAddress', 'text'],
   ['hubStateCode', 'text'],
   ['hubPinCode', 'text'],
+  ['hubPinCodes', 'text'],
   ['binCode', 'text'],
   ['binKind', 'binKind'],
   ['stockReason', 'stockReason'],
   ['quantity', 'number'],
   ['serialNo', 'text'],
   ['adjustNote', 'text'],
+  // Reservations (H2)
+  ['reservationState', 'reservationState'],
+  ['expiresAt', 'time'],
+  ['extendReason', 'text'],
+  ['releaseReason', 'text'],
+  ['filled', 'number'],
+  ['lapsed', 'number'],
+  ['reminded', 'number'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
@@ -972,6 +1034,39 @@ const FIELD_KINDS = [
   ['claimRejectedReason', 'text'],
   ['settlement', 'warrantySettlement'],
   ['supplierRmaRef', 'text'],
+  // HR1 people, shifts, holidays and leave (never a phone number)
+  ['employeeName', 'text'],
+  ['phoneOnRecord', 'yesNo'],
+  ['office', 'text'],
+  ['joinedOn', 'date'],
+  ['active', 'yesNo'],
+  ['leftOn', 'date'],
+  ['shiftName', 'text'],
+  ['startTime', 'text'],
+  ['endTime', 'text'],
+  ['lunchMinutes', 'number'],
+  ['graceMinutes', 'number'],
+  ['weeklyOffDays', 'weekdays'],
+  ['holidayDate', 'date'],
+  ['holidayName', 'text'],
+  ['leaveTypeName', 'text'],
+  ['daysPerYear', 'number'],
+  ['carriesForward', 'yesNo'],
+  ['paid', 'yesNo'],
+  ['fromDate', 'date'],
+  ['toDate', 'date'],
+  ['leaveDays', 'number'],
+  ['decisionNote', 'text'],
+  ['movementKind', 'leaveMovementKind'],
+  ['adjustReason', 'text'],
+  // FN1 proformas and payment milestones
+  ['proformaNo', 'text'],
+  ['milestoneAmount', 'money'],
+  ['dueOn', 'date'],
+  ['waiveReason', 'text'],
+  ['stepCount', 'number'],
+  ['paymentPlanFailure', 'errorCode'],
+  ['milestonesCancelled', 'number'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],
@@ -1015,6 +1110,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['import_job', 'importState'],
   ['quote', 'quoteState'],
   ['sales_order', 'orderState'],
+  // HR1 people and leave
+  ['leave_request', 'leaveState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */
@@ -1156,6 +1253,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'sizingReasons' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'sizingReason', values };
+  }
+  if (kind === 'weekdays' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

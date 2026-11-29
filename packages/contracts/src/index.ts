@@ -29,9 +29,16 @@ export * from './inventory/enums';
 export * from './inventory/stock';
 // R3 warranty claims and supplier returns.
 export * from './inventory/warranty';
+// H2 reservations and availability
+export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
 export * from './catalogue/serial-pattern';
+// HR1 people and leave
+export * from './hr/enums';
+export * from './hr/people';
+export * from './hr/leave';
+export * from './hr/screens';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -132,6 +139,8 @@ export * from './notifications';
 export * from './commands/webhooks/inbox';
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
 export * from './procurement/index';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export * from './finance/index';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export * from './projects/index';
 // J2 customer loans

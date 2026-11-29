@@ -183,6 +183,13 @@ import {
   replaceWarranty,
   settleWarrantyClaim,
 } from '../commands/inventory/warranty';
+// H2 reservations
+import {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from '../commands/inventory/reservations';
+import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -229,6 +236,28 @@ import { setTaxRate } from '../commands/tax/set-tax-rate';
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// HR1 people and leave.
+import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from '../commands/hr/leave';
+import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
+// FN1 proformas and payment milestones.
+import {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+} from '../commands/finance/index';
 // J2 customer loans.
 import { createCustomerLoan } from '../commands/crm/loans-create';
 import { sanctionCustomerLoan } from '../commands/crm/loans-sanction';
@@ -352,6 +381,12 @@ export const commands = Object.freeze({
   [replaceWarranty.name]: replaceWarranty,
   [raiseWarrantyRma.name]: raiseWarrantyRma,
   [settleWarrantyClaim.name]: settleWarrantyClaim,
+  // H2 reservations
+  [extendReservation.name]: extendReservation,
+  [releaseReservation.name]: releaseReservation,
+  [moveReservation.name]: moveReservation,
+  [fillBackorders.name]: fillBackorders,
+  [scanReservations.name]: scanReservations,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -466,6 +501,28 @@ export const commands = Object.freeze({
   [setItemVendor.name]: setItemVendor,
   [recordVendorQuote.name]: recordVendorQuote,
   [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
+  [createEmployee.name]: createEmployee,
+  [updateEmployee.name]: updateEmployee,
+  [deactivateEmployee.name]: deactivateEmployee,
+  [setShift.name]: setShift,
+  [setHoliday.name]: setHoliday,
+  [setLeaveType.name]: setLeaveType,
+  [requestLeave.name]: requestLeave,
+  [approveLeave.name]: approveLeave,
+  [rejectLeave.name]: rejectLeave,
+  [cancelLeave.name]: cancelLeave,
+  [adjustLeave.name]: adjustLeave,
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  [issueProforma.name]: issueProforma,
+  [cancelProforma.name]: cancelProforma,
+  [planMilestonesByHand.name]: planMilestonesByHand,
+  [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [waiveMilestone.name]: waiveMilestone,
+  [publishPaymentTerms.name]: publishPaymentTerms,
+  [attachProformaPdf.name]: attachProformaPdf,
+  [settleCancelledOrder.name]: settleCancelledOrder,
+  [refreshMilestones.name]: refreshMilestones,
   // J1 projects
   [draftProject.name]: draftProject,
   [createProject.name]: createProject,

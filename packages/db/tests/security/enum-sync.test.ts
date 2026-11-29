@@ -1,4 +1,9 @@
 import {
+  MilestoneDueRuleSchema,
+  MilestoneLoanGateSchema,
+  PaymentMilestoneStateSchema,
+  PaymentPlanFailureSchema,
+  ProformaStateSchema,
   VOICE_SESSION_MODES,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
@@ -113,7 +118,12 @@ import {
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
+  RESERVATION_RELEASE_KINDS,
+  RESERVATION_STATES,
   WAREHOUSE_KINDS,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
   // J2 customer loans
@@ -221,6 +231,29 @@ const PAIRS: Record<string, readonly string[]> = {
   commission_accruals_basis_check: CommissionBasisSchema.options,
   commission_accruals_state_check: CommissionAccrualStateSchema.options,
   commission_accruals_cancel_check: CommissionAccrualStateSchema.extract(['cancelled']).options,
+  // FN1 proformas and payment milestones.
+  proformas_state_check: ProformaStateSchema.options,
+  proformas_supply_kind_check: SupplyKindSchema.options,
+  proformas_gst_split_check: SupplyKindSchema.options,
+  // Only a cancelled proforma says why.
+  proformas_cancel_check: ProformaStateSchema.extract(['cancelled']).options,
+  payment_milestone_templates_segment_check: SegmentSchema.options,
+  payment_milestones_due_rule_check: MilestoneDueRuleSchema.options,
+  // Only a payment due days after the invoice names its days.
+  payment_milestones_due_days_check: MilestoneDueRuleSchema.extract(['days_after_invoice']).options,
+  payment_milestones_loan_gate_check: MilestoneLoanGateSchema.options,
+  payment_milestones_state_check: PaymentMilestoneStateSchema.options,
+  // What is paid matches the state: nothing while pending or due, part, or all.
+  payment_milestones_paid_check: PaymentMilestoneStateSchema.extract([
+    'pending',
+    'due',
+    'part_paid',
+    'paid',
+  ]).options,
+  // FN1 fix round: why the platform could not plan an order's payments.
+  sales_orders_payment_plan_failure_check: PaymentPlanFailureSchema.options,
+  // Only a waived milestone carries its waiver.
+  payment_milestones_waive_check: PaymentMilestoneStateSchema.extract(['waived']).options,
   // Only a pump sizing names a catalogue pump.
   sizings_item_kind_check: SizingKindSchema.extract(['pump']).options,
   tasks_kind_check: TaskKindSchema.options,
@@ -328,6 +361,17 @@ const PAIRS: Record<string, readonly string[]> = {
     'rejected',
     'replacement',
   ],
+  // HR1: a request's state, decided outside `requested`; a balance's movements, `use` and only
+  // `use` from an approval, every other one with its reason.
+  leave_requests_state_check: LEAVE_REQUEST_STATES,
+  leave_requests_decided_check: ['requested'],
+  leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
+  leave_balances_source_check: ['use', 'use'],
+  // H2: a reservation's state and how a released one ended; a released one, and only one, says
+  // how, and only a person's release or a cancellation says why.
+  reservations_state_check: RESERVATION_STATES,
+  reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
+  reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,

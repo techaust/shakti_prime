@@ -85,6 +85,23 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/**
+ * HR1: an employee row, and the leave requests and balance movements read with it: the person's
+ * own whatever their role; someone they manage with hr.leave.approve at team scope; anyone of the
+ * company with it for the company, or with hr.employee.write (docs/03-roadmap-appendix/phase5.md §5).
+ */
+const HR_ROW = (row: MatrixRow): Rule =>
+  row.hr === 'managed'
+    ? { kind: 'any', rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'team')] }
+    : row.hr === 'unmanaged'
+      ? {
+          kind: 'any',
+          rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'entity')],
+        }
+      : CONTEXT;
+/** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
+const FINANCE_READ = grant('finance.read', 'own');
+
 /** A vault file and its chunks of staff knowledge, which every fixture row is (0123). */
 const STAFF_KNOWLEDGE = grant('knowledge.vault.read.staff', 'all');
 
@@ -118,6 +135,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   vendor_quote: RATE_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
+  proforma_pdf: FINANCE_READ,
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -228,6 +247,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   },
   warranty_claim_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   stock_balances: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // H2: a company's order needs and reservations with inventory.stock.read for the company.
+  reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -239,6 +261,14 @@ const RULES: Record<MatrixTable, TableRule> = {
   lenders: { read: CONTEXT, leak: otherCompany },
   customer_loans: { read: ACCOUNT_READ, throughLead: LEAD_READ, leak: otherCompany },
   document_sequences: { read: CONTEXT, leak: otherCompany },
+  // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
+  // group, read by every principal acting in some company.
+  employees: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  leave_requests: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  leave_balances: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
+  shifts: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
+  holidays: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
+  leave_types: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   audit_logs: {
     read: grant('audit.read', 'entity'),
     group: grant('audit.read', 'all'),
@@ -398,6 +428,12 @@ const RULES: Record<MatrixTable, TableRule> = {
   vendor_contacts: { read: VENDOR_READ, leak: () => sql`false` },
   item_vendors: { read: VENDOR_READ, leak: () => sql`false` },
   vendor_quotes: { read: RATE_READ, group: RATE_READ, leak: otherCompany },
+  // FN1: an order's proformas, their lines and its milestones with finance.read over the order
+  // (the matrix owns the lead), a company's payment terms with finance.read; no agent holds it.
+  proformas: { read: FINANCE_READ, leak: otherCompany },
+  proforma_lines: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
+  payment_milestones: { read: FINANCE_READ, leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

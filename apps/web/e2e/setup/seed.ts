@@ -49,6 +49,7 @@ import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { deliverWaitingEvents } from './deliver-waiting';
+import { ensureFinanceJourneys } from './finance';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
@@ -60,6 +61,9 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
+// HR1 people and leave
+import { ensureHrJourneys } from './hr';
+import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // F1 field app foundation.
@@ -918,6 +922,9 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
 
+// FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
+progress('the finance journeys');
+const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -929,6 +936,19 @@ await ensureStockJourneys(ids.executive ?? '');
 // R3 warranty claims
 progress('the warranty journeys');
 await ensureWarrantyJourneys(ids.executive ?? '');
+// HR1 people and leave
+progress('the staff and leave journeys');
+const hr = await ensureHrJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+  snapshotLead: ids.snapshotLead ?? '',
+  snapshotTracker: ids.snapshotTracker ?? '',
+});
+// H2 reservations, after the stock journeys' hub and bins.
+progress('the reservation journeys');
+const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
 // J1 projects
 progress('the project journeys');
 await ensureProjectJourneys({
@@ -1174,8 +1194,11 @@ const seeded: SeededUsers = {
   quotes,
   whatsappQuotes,
   orders,
+  finance,
   uat,
+  reservations,
   recordings,
+  hr,
   loans,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));

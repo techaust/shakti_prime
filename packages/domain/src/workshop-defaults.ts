@@ -1,4 +1,5 @@
 import {
+  type MilestoneStep,
   WORKSHOP_DISPOSITIONS,
   WORKSHOP_LOCK_HOURS,
   type AccountType,
@@ -49,6 +50,27 @@ export interface WorkshopDefaults {
   readonly stock: {
     /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
     readonly reversalDays: number;
+    // H2 reservations
+    /** Days a reservation holds stock for an order (STOCK-4). */
+    readonly reservationHoldDays: number;
+    /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
+    readonly reservationReminderDays: number;
+  };
+  // HR1 people and leave
+  readonly hr: {
+    /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
+    readonly workdayStart: string;
+    readonly workdayEnd: string;
+    readonly lunchMinutes: number;
+    /** Working days in a month, for the CA's monthly sheet (HR4). */
+    readonly workingDaysPerMonth: number;
+    /** Minutes after the shift's start before a person counts as late. */
+    readonly graceMinutes: number;
+    /** A day with fewer hours worked than this counts as half a day (HR2). */
+    readonly halfDayUnderHours: number;
+    /** Leave types and holidays: none until HR-2 answers. */
+    readonly leaveTypes: readonly [];
+    readonly holidays: readonly [];
   };
   // J1 projects
   readonly projects: {
@@ -63,6 +85,14 @@ export interface WorkshopDefaults {
   readonly labels: {
     /** The label stock each kind prints on, in millimetres (docs/03-roadmap-appendix/phase3.md §2 q9). */
     readonly sizeByKind: Readonly<Record<LabelKind, LabelSize>>;
+  };
+  // FN1 payment milestones
+  readonly finance: {
+    /**
+     * The payment terms an order is planned from when its company has published none for its
+     * segment (Settings › Payment terms).
+     */
+    readonly milestoneSteps: readonly MilestoneStep[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -321,6 +351,22 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   stock: {
     /** Phase 3 design §10: a movement made in error is reversed within seven days. For STOCK-1. */
     reversalDays: 7,
+    // H2 reservations
+    /** Phase 3 design §2 question 3 (a), §10: a reservation holds 15 days. For STOCK-4. */
+    reservationHoldDays: 15,
+    /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
+    reservationReminderDays: 2,
+  },
+  // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
+  hr: {
+    workdayStart: '09:30',
+    workdayEnd: '18:00',
+    lunchMinutes: 30,
+    workingDaysPerMonth: 26,
+    graceMinutes: 10,
+    halfDayUnderHours: 4,
+    leaveTypes: [],
+    holidays: [],
   },
   // J1 projects
   projects: {
@@ -339,6 +385,35 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * final phase (INV-07).
      */
     sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' },
+  },
+  // FN1 payment milestones
+  finance: {
+    /**
+     * Phase 5 design question 6 (a) and §10, the order journey recorded on 02-11-2026: an advance
+     * and a balance, half on confirmation and half before dispatch, with no loan gate. Workshop
+     * question 3 of the final phase (the CA and Accounts) confirms or changes them, per company and
+     * segment, in Settings › Payment terms.
+     */
+    milestoneSteps: [
+      {
+        key: 'advance',
+        label: 'Advance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'on_confirmation',
+        dueDays: null,
+        loanGate: 'none',
+      },
+      {
+        key: 'balance',
+        label: 'Balance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'before_dispatch',
+        dueDays: null,
+        loanGate: 'none',
+      },
+    ],
   },
   crm: {
     /**

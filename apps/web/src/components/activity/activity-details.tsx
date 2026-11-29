@@ -25,6 +25,7 @@ import {
   type ChangeRow,
   type ChangeValue,
   type CodeGroup,
+  WEEKDAY_CODES,
 } from '../../screens/audit';
 import {
   COMMISSION_BASES,
@@ -107,6 +108,11 @@ import {
   // R3 warranty claims
   WARRANTY_CLAIM_STATES,
   WARRANTY_SETTLEMENTS,
+  // HR1 people and leave
+  LEAVE_MOVEMENT_KINDS,
+  LEAVE_REQUEST_STATES,
+  // H2 reservations
+  RESERVATION_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -638,6 +644,21 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'warrantySettlement':
         return oneOf(WARRANTY_SETTLEMENTS, value)
           ? t(`values.warrantySettlement.${value}`)
+          : wordsOf(value);
+      // HR1 people and leave
+      case 'leaveState':
+        return oneOf(LEAVE_REQUEST_STATES, value)
+          ? t(`values.leaveState.${value}`)
+          : wordsOf(value);
+      case 'leaveMovementKind':
+        return oneOf(LEAVE_MOVEMENT_KINDS, value)
+          ? t(`values.leaveMovementKind.${value}`)
+          : wordsOf(value);
+      case 'weekday':
+        return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
+      case 'reservationState':
+        return oneOf(RESERVATION_STATES, value)
+          ? t(`values.reservationState.${value}`)
           : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);

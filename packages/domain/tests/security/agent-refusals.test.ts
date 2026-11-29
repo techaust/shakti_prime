@@ -427,6 +427,19 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     vendorId: newId(),
     supplierRmaRef: 'REFUSED',
   },
+  // H2: a reservation is extended, released or moved by a person.
+  'inventory.reservation.extend': {
+    entityId: 1,
+    reservationId: newId(),
+    authority: 'stock',
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.release': {
+    entityId: 1,
+    reservationId: newId(),
+    reason: 'Refused for agents',
+  },
+  'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
@@ -588,6 +601,72 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.vendor.archive': { vendorId: newId() },
   'procurement.vendor.contact.set': { vendorId: newId(), contacts: [] },
   'procurement.item_vendor.set': { vendorId: newId(), itemId: newId() },
+  // HR1: the staff list, HR's settings and leave are people's work only.
+  'hr.employee.create': { entityId: 1, name: 'Staff member', joinedOn: '2030-01-01' },
+  'hr.employee.update': {
+    id: newId(),
+    userId: null,
+    name: 'Staff member',
+    phone: null,
+    managerId: null,
+    shiftId: null,
+    office: null,
+    joinedOn: '2030-01-01',
+  },
+  'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.shift.set': {
+    entityId: 1,
+    name: 'Day',
+    startTime: '09:30',
+    endTime: '18:00',
+    lunchMinutes: 30,
+    graceMinutes: 10,
+    weeklyOffDays: [7],
+  },
+  'hr.holiday.set': { entityId: 1, date: '2031-01-26', name: 'Republic Day' },
+  'hr.leave_type.set': {
+    entityId: 1,
+    name: 'Casual',
+    daysPerYear: 12,
+    carriesForward: false,
+    paid: true,
+  },
+  'hr.leave.request': {
+    employeeId: newId(),
+    leaveTypeId: newId(),
+    fromDate: '2031-03-03',
+    toDate: '2031-03-03',
+  },
+  'hr.leave.approve': { id: newId() },
+  'hr.leave.reject': { id: newId() },
+  'hr.leave.cancel': { id: newId() },
+  'hr.leave.adjust': {
+    employeeId: newId(),
+    leaveTypeId: newId(),
+    kind: 'grant',
+    days: 1,
+    reason: 'Opening balance',
+  },
+  // FN1: proformas, milestones by hand, waivers and payment terms are people's.
+  'finance.proforma.issue': { entityId: 1, orderId: newId() },
+  'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
+  'finance.milestone.plan': { entityId: 1, orderId: newId() },
+  'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  'finance.terms.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    steps: [
+      {
+        key: 'advance',
+        label: 'Advance',
+        percent: '100.00',
+        amount: null,
+        dueRule: 'on_confirmation',
+        dueDays: null,
+        loanGate: 'none',
+      },
+    ],
+  },
   // J1: projects are made, moved and staffed by people only in Phase 4; the Project Orchestrator's
   // declared grants wait for Phase 6, and no agent drafts a project.
   'projects.project.create': { entityId: 1, orderId: newId() },
@@ -609,7 +688,11 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
 
 describe('commands for people only', () => {
   it('are found in the registry, each with a valid input here', () => {
-    expect(PEOPLE_ONLY.map((c) => c.name)).toEqual(Object.keys(PEOPLE_ONLY_INPUTS).sort());
+    // Both lists in the registry's order (localeCompare), which puts `hr.leave_type.set` before
+    // `hr.leave.adjust` where a plain sort would not.
+    expect(PEOPLE_ONLY.map((c) => c.name)).toEqual(
+      Object.keys(PEOPLE_ONLY_INPUTS).sort((a, b) => a.localeCompare(b)),
+    );
     for (const command of PEOPLE_ONLY) {
       expect({
         command: command.name,
@@ -1115,6 +1198,9 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       removed: 0,
       failed: 0,
     },
+    // H2: the backorder fill and the daily reservation scan, the platform's alone.
+    'inventory.reservation.fill': { entityId: 1, itemId: newId() },
+    'inventory.reservation.scan': { entityId: 1 },
     // J1: a project drafted from a confirmed order, the platform's alone.
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.

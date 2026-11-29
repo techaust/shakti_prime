@@ -121,6 +121,14 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // HR1 people and leave: HR of every company, who sets holidays (hr.spec.ts).
+  {
+    key: 'hrAdmin',
+    name: 'Kavita Rawat',
+    roleKey: 'hr_admin',
+    entityIds: [1, 2, 3, 4],
+    twoFactor: false,
+  },
   // J1: the Project Manager of company 1, who runs the journeys' projects, and a Field Engineer
   // there, who is on one project per journey project and on no other (projects.spec.ts).
   {
@@ -238,6 +246,38 @@ export function warrantyJourneyOf(project: ProjectName) {
     expiredSerial: `JWS-${tag}-OLD`,
     closedClaimNo: `JRN/WC/${tag}/CLOSED`,
   };
+}
+
+/**
+ * H2's reservation journeys (reservations.spec.ts), written by the seed (`e2e/setup/reservations.ts`):
+ * per project, an item of company 1 kept at least `freeQty` free in the stock journeys' first bin,
+ * and three orders of `orderQty` of it for a farm customer of the Lead Converter's: one left a
+ * draft for the General Manager to confirm, one confirmed by the seed so the Inventory Manager
+ * finds its hold, and one left a draft for the Lead Converter to read. Every quantity is a test
+ * value for these journeys alone.
+ */
+export const RESERVATION_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey farm for held stock',
+  sitePin: '302022',
+  freeQty: 10,
+  orderQty: 2,
+  items: {
+    'desktop-light': { sku: 'JRN-RSV-DL', name: 'Journey pump set, light' },
+    'desktop-dark': { sku: 'JRN-RSV-DD', name: 'Journey pump set, dark' },
+    phone: { sku: 'JRN-RSV-PH', name: 'Journey pump set, phone' },
+  },
+} as const;
+
+/** What the reservation journeys need of the seed, per project. */
+export interface ReservationJourneySeed {
+  items: Record<ProjectName, string>;
+  /** A draft for the General Manager to confirm. */
+  confirmOrders: Record<ProjectName, string>;
+  /** Confirmed by the seed: its hold is on the item's stock card. */
+  heldOrders: Record<ProjectName, { orderId: string; soNo: string }>;
+  /** A draft the Lead Converter reads. */
+  viewOrders: Record<ProjectName, string>;
 }
 
 /**
@@ -534,11 +574,68 @@ export interface OrderJourneySeed {
   snapshotOrderNo: string;
 }
 
+/**
+ * FN1: per project, the dealers of company 1 whose confirmed orders the finance journeys open
+ * (`e2e/setup/finance.ts`): one for Accounts' proforma, one for the Lead Converter's view.
+ */
+export const FINANCE_DEALERS: Record<ProjectName, { accounts: string; converter: string }> = {
+  'desktop-light': { accounts: 'Marwar Solar Traders', converter: 'Aravali Pump House' },
+  'desktop-dark': { accounts: 'Thar Energy Mart', converter: 'Hadoti Solar Point' },
+  phone: { accounts: 'Mewar Agro Solar', converter: 'Dhundhar Pump Centre' },
+};
+
+export interface FinanceJourneySeed {
+  entityId: number;
+  orders: Record<
+    ProjectName,
+    { accounts: { orderId: string; soNo: string }; converter: { orderId: string; soNo: string } }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
 
 /** What the seed hands the specs. */
+// HR1 people and leave
+/**
+ * HR1's journeys (hr.spec.ts), written by the seed (`e2e/setup/hr.ts`): the tele-caller on company
+ * 1's staff, reporting to the team lead, who asks for leave that the team lead approves; per
+ * project a leave type of company 1 with the tele-caller's balance topped up to `startingDays`, so
+ * each project's balance is its own; HR's holiday for RCREF, a company no leave journey asks in,
+ * on a day of each project's own; and the snapshot company's staff, which only the seed writes,
+ * for the directory's picture. Every name, day and figure is a test value for these journeys
+ * alone, never a leave rule.
+ */
+export const HR_JOURNEY = {
+  entityId: 1,
+  asker: { name: 'Neha Saini', office: 'Journey office', joinedOn: '2025-04-01' },
+  lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
+  leaveTypes: {
+    'desktop-light': 'Journey leave, light',
+    'desktop-dark': 'Journey leave, dark',
+    phone: 'Journey leave, phone',
+  },
+  startingDays: 30,
+  grantReason: 'Days for the journeys',
+  /** Each project asks for leave in a decade of its own, from these days on. */
+  firstLeaveDays: {
+    'desktop-light': '2040-01-02',
+    'desktop-dark': '2050-01-03',
+    phone: '2060-01-05',
+  },
+  holiday: {
+    company: 'RCREF',
+    /** Month and day of next year, per project, so two projects never name the same day. */
+    days: { 'desktop-light': '03-02', 'desktop-dark': '03-03', phone: '03-04' },
+  },
+  snapshot: {
+    lead: { name: 'Snapshot Team Lead', office: 'Snapshot office', joinedOn: '2024-04-01' },
+    caller: { name: 'Snapshot Tracked Caller', office: 'Snapshot office', joinedOn: '2025-04-01' },
+    helper: { name: 'Snapshot Field Helper', office: 'Snapshot godown', joinedOn: '2025-06-02' },
+  },
+} as const;
+
 export interface SeededUsers {
   /** Authenticator secrets (base32) of the enrolled roles, keyed by role key. */
   totpSecrets: Record<string, string>;
@@ -561,8 +658,12 @@ export interface SeededUsers {
   whatsappQuotes: WhatsAppQuoteSeed;
   /** The order journeys' fixtures. */
   orders: OrderJourneySeed;
+  /** FN1: the finance journeys' confirmed orders. */
+  finance: FinanceJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
+  /** H2: the reservation journeys' fixtures. */
+  reservations: ReservationJourneySeed;
   /** J2: the loan journeys' orders. */
   loans: LoanJourneySeed;
   /**
@@ -570,6 +671,8 @@ export interface SeededUsers {
    * later files push them.
    */
   recordings: { snapshot: string; reader: string };
+  /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
+  hr: { leaveDays: Record<ProjectName, string> };
 }
 
 export const AUTH_DIR = join(import.meta.dirname, '..', '.auth');
