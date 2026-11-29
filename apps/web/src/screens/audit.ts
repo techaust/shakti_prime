@@ -305,6 +305,12 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -627,6 +633,10 @@ const CODE_GROUPS = [
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
   'weekday',
   // H2 reservations
   'reservationState',
@@ -1071,6 +1081,15 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
   ['adjustReason', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
@@ -1128,6 +1147,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

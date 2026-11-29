@@ -211,6 +211,18 @@
     "expense_receipts_missing": "Add a receipt photo for every line before you submit the claim.",
     "expense_self_approval": "You can't approve your own expense claim. Ask your manager.",
     "expense_accounts_step": "This step is for Accounts, and for someone other than the manager who approved the claim.",
+    "own_employee_missing": "You are not on this company's staff list yet, so this can't be recorded. Ask HR to add you.",
+    "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
+    "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
+    "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
+    "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
+    "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
+    "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
+    "expense_receipt_used": "This receipt is already on another line. Add the receipt for this spend.",
+    "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
+    "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
+    "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
     "playbook_conflict_open": "This rule clashes with a rule already approved. Resolve the clash first.",
     "playbook_check_pending": "We are still checking this rule against the approved ones. Try again in a minute.",
     "playbook_directive_missing": "We couldn't find this rule. It may have been removed, or you may not have access to it.",
@@ -2217,7 +2229,12 @@
       "leaveApprove": "Leave approved",
       "leaveReject": "Leave turned down",
       "leaveCancel": "Leave taken back",
-      "leaveAdjust": "Leave balance changed"
+      "leaveAdjust": "Leave balance changed",
+      "attendanceSiteSet": "Office or hub saved",
+      "attendanceCheckIn": "Checked in or out",
+      "expenseClaimCreate": "Expense claim started",
+      "expenseClaimUpdate": "Expense claim changed",
+      "expenseClaimSubmit": "Expense claim sent for approval"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2732,7 +2749,15 @@
       "leaveDays": "Days",
       "decisionNote": "Note on the decision",
       "movementKind": "Change to the balance",
-      "adjustReason": "Why the balance changed"
+      "adjustReason": "Why the balance changed",
+      "siteKind": "Kind of place",
+      "radiusMetres": "Check-in distance (metres)",
+      "siteInUse": "In use",
+      "attendanceType": "Check-in",
+      "withinGeofence": "At the place",
+      "needsReview": "Marked for review",
+      "distanceMetres": "Distance (metres)",
+      "claimTotal": "Claim total"
     },
     "values": {
       "percent": "{value}%",
@@ -2988,6 +3013,24 @@
         "5": "Friday",
         "6": "Saturday",
         "7": "Sunday"
+      },
+      "attendanceType": {
+        "office_in": "In at the office",
+        "office_out": "Out at the office",
+        "site_in": "In at a site",
+        "site_out": "Out at a site"
+      },
+      "attendanceSiteKind": {
+        "office": "Office",
+        "hub": "Hub"
+      },
+      "expenseClaimState": {
+        "draft": "Not sent yet",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       }
     }
   },
@@ -4592,7 +4635,8 @@
       "projects_draft": "Start a project when an order that needs installing is confirmed",
       "finance_read": "See proformas, payments due and payments",
       "finance_milestones_process": "Plan the payments of a confirmed order",
-      "hr_leave_request": "Ask for their own leave"
+      "hr_leave_request": "Ask for their own leave",
+      "hr_attendance_record": "Check in and out for themselves"
     },
     "empty": "There are no roles to show.",
     "locked": {

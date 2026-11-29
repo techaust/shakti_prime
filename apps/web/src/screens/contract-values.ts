@@ -1,4 +1,9 @@
 import type {
+  // F4 attendance and expense capture
+  AttendanceEventType,
+  AttendanceSiteKind,
+  ExpenseCategory,
+  ExpenseClaimState,
   // HR1 people and leave
   LeaveMovementKind,
   LeaveRequestState,
@@ -1152,6 +1157,42 @@ export const LEAVE_MOVEMENT_KINDS = [
 
 /** The ISO days of the week, Monday (1) to Sunday (7). */
 export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+// F4 attendance and expense capture
+/** A check-in's types: at the office or hub, or at a visit's site. */
+export const ATTENDANCE_EVENT_TYPES = [
+  'office_in',
+  'office_out',
+  'site_in',
+  'site_out',
+] as const satisfies readonly AttendanceEventType[];
+
+/** The kinds of place people check in at. */
+export const ATTENDANCE_SITE_KINDS = [
+  'office',
+  'hub',
+] as const satisfies readonly AttendanceSiteKind[];
+
+/** What an expense line is for. */
+export const EXPENSE_CATEGORIES = [
+  'travel',
+  'fuel',
+  'food',
+  'site_purchase',
+] as const satisfies readonly ExpenseCategory[];
+
+/** The states of an expense claim, in the order the machine moves through them. */
+export const EXPENSE_CLAIM_STATES = [
+  'draft',
+  'submitted',
+  'manager_approved',
+  'approved',
+  'rejected',
+  'reimbursed',
+] as const satisfies readonly ExpenseClaimState[];
+
+/** The most lines a claim carries (`EXPENSE_CLAIM_MAX_LINES`). */
+export const EXPENSE_CLAIM_MAX_LINES = 30;
 
 // H2 reservations and availability
 /** The states of a reservation. */

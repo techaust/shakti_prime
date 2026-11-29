@@ -61,14 +61,14 @@ export function toAttendanceEventDto(row: EventRow): AttendanceEventDto {
   };
 }
 
-const SITE_AUDIT_FIELDS = ['name', 'siteKind', 'radiusMetres', 'isActive'] as const;
+const SITE_AUDIT_FIELDS = ['name', 'siteKind', 'radiusMetres', 'siteInUse'] as const;
 
 function auditedSite(row: SiteRow) {
   return {
     name: row.name,
     siteKind: row.kind,
     radiusMetres: row.radiusM,
-    isActive: row.archivedAt === null,
+    siteInUse: row.archivedAt === null,
   };
 }
 
@@ -152,7 +152,12 @@ async function officePlaces(ctx: CommandContext, entityId: number): Promise<GeoP
     .select({ id: s.id, lat: s.lat, lng: s.lng, radiusM: s.radiusM })
     .from(s)
     .where(and(eq(s.entityId, entityId), isNull(s.archivedAt)));
-  return rows.map((r) => ({ id: r.id, lat: Number(r.lat), lng: Number(r.lng), radiusM: r.radiusM }));
+  return rows.map((r) => ({
+    id: r.id,
+    lat: Number(r.lat),
+    lng: Number(r.lng),
+    radiusM: r.radiusM,
+  }));
 }
 
 /**
@@ -178,7 +183,11 @@ async function visitPlace(
     ? ((await ctx.tx.execute(sql`
         select s.id, s.lat::float8 as lat, s.lng::float8 as lng
           from app.sync_project_sites(array[${projectId}]::uuid[]) s
-         where s.id = ${siteId}`)) as unknown as { id: string; lat: number | null; lng: number | null }[])
+         where s.id = ${siteId}`)) as unknown as {
+        id: string;
+        lat: number | null;
+        lng: number | null;
+      }[])
     : [];
   const site = sites[0];
   if (site === undefined) {
