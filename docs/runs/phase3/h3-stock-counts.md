@@ -729,3 +729,12 @@ Error: expect(locator).toHaveScreenshot(expected) failed
 2. **The phone project** (update and verify) was not run, and its baselines are not remade for HR1 (`roles`, the three home pages and the two catalogue pictures are likely to change).
 3. **desktop-dark needs verifying again** once the order is fixed.
 4. The H2 prep's open points 1 and 3 to 6 still stand.
+
+**The lead's triage of the blocked prep (29-11-2026 02:15 UTC): one fix round, then the prep again.** The merge with HR1, the renumbering (0272 to 0274), the redefinitions and the four parts stand. In the slice's own files:
+1. **The review's order:** `app.stock_count_review()` orders by bin code, item SKU and serial number (and the line's id last, for a stable tie), changed in 0273 itself (unmerged). A test that two serials made in any order come back by serial number.
+2. **The toast in `count-serials`:** wait for `[data-sonner-toast]` to reach count 0 before `snap()` (slice-integration §10).
+3. **The seed's hub names (open point 4):** the counting heading must not read "Count Count godown, …"; rename the seed's hubs so the heading reads naturally (for example "Back store, light"), and keep their codes.
+4. **A counted loss in a bin holding reservations (open point 5):** when posting the review meets H2's `stock_reserved_insufficient`, answer with a reason and sentence that fit the review (the bin holds stock set aside for orders; release or move those holds, then post), with a test.
+5. **H2's reservation lists during a live count (open point 6):** extend the blind restrictive policies to `reservations` the way C1 did for availability: a holder of `inventory.count.record` without `inventory.stock.adjust` sees no reserved quantity of an item a live count covers; every other reader unchanged. A test on both pools.
+6. **The slice's seed rows on other screens (open point 3):** accepted as Q1's and H2's were; say so in the report.
+Do not take `main` in; the prep after this round does, and runs the journeys on all three projects.
