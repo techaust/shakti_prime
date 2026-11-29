@@ -1,4 +1,8 @@
 import {
+  PAYMENT_SOURCES,
+  RECONCILIATION_METHODS,
+  RECONCILIATION_REF_TYPES,
+  RECONCILIATION_UNDO_REASONS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -418,6 +422,11 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
+  reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
+  reconciliation_links_method_check: RECONCILIATION_METHODS,
+  reconciliation_links_undo_reason_check: RECONCILIATION_UNDO_REASONS,
+  payments_source_check: PAYMENT_SOURCES,
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

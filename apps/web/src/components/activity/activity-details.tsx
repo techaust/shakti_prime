@@ -626,11 +626,16 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects: a value its catalogue does not name reads in plain words.
+      // J1 projects and TC3 reconciliation: a value its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
-      case 'subsidyScheme': {
+      case 'subsidyScheme':
+      case 'voucherState':
+      case 'paymentMilestoneState':
+      case 'reconMethod':
+      case 'reconRef':
+      case 'reconUndo': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }

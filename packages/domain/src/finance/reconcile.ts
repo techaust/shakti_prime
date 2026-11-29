@@ -10,7 +10,10 @@ import type {
   PaymentMilestoneEvent,
   PaymentMilestoneMachineState,
 } from '../state-machines/machines/payment-milestone';
-import type { SalesOrderEvent, SalesOrderMachineState } from '../state-machines/machines/sales-order';
+import type {
+  SalesOrderEvent,
+  SalesOrderMachineState,
+} from '../state-machines/machines/sales-order';
 
 /**
  * Reconciliation's deterministic core (docs/03-roadmap-appendix/phase5.md §7.1, questions 4 (a)
@@ -53,8 +56,7 @@ export type NoMatchReason =
   | 'unusable';
 
 export type MatchOutcome =
-  | { matched: true; candidate: ReconcileCandidate }
-  | { matched: false; reason: NoMatchReason };
+  { matched: true; candidate: ReconcileCandidate } | { matched: false; reason: NoMatchReason };
 
 /** Whether a receipt or credit note of this amount fits what the order still owes. */
 export function fitsBalance(

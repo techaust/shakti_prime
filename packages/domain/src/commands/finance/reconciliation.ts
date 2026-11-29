@@ -28,7 +28,6 @@ import {
   takeBack,
   type MilestoneChange,
   type ReconcileCandidate,
-  type ReconciledVoucherType,
 } from '../../finance/reconcile';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { transition, type Actor } from '../../state-machines/define-machine';
@@ -103,9 +102,7 @@ const OrderFacts = z.object({
     }),
   ),
   salesLinked: z.boolean(),
-  commission: z
-    .object({ id: z.string(), state: z.string(), released: z.boolean() })
-    .nullable(),
+  commission: z.object({ id: z.string(), state: z.string(), released: z.boolean() }).nullable(),
 });
 type OrderFacts = z.infer<typeof OrderFacts>;
 
@@ -161,7 +158,7 @@ function orderRecord(order: OrderFacts, state: SalesOrderMachineState): SalesOrd
       creditDays: null,
       outstanding: '0.00',
       confirmedUnpaid: '0.00',
-      orderValue: order.grandTotal as Money,
+      orderValue: order.grandTotal,
       oldestUnpaidInvoiceDate: null,
       oldestUnpaidInvoiceNo: null,
     },
@@ -217,10 +214,7 @@ async function settleOrder(
       after: { state: move.to },
     });
   }
-  const changed = await one<string>(
-    ctx,
-    sql`select app.recon_commission(${orderId}::uuid) as v`,
-  );
+  const changed = await one<string>(ctx, sql`select app.recon_commission(${orderId}::uuid) as v`);
   if (changed !== null && order.commission !== null) {
     ctx.audit({
       aggregateType: 'commission_accrual',
@@ -251,7 +245,8 @@ interface LinkTarget {
 /**
  * Links a voucher to its order and applies it: a receipt pays the order's open milestones in order,
  * a credit note from the last (each through the milestone machine), a sale pays nothing; then the
- * order moves as its vouchers now say. Answers the link's id and what it paid.
+ * order moves as its vouchers now say. `actor` is the platform, which the machines give these
+ * effects to. Answers the link's id and what it paid.
  */
 async function applyLink(
   ctx: CommandContext,
@@ -272,26 +267,24 @@ async function applyLink(
   }
   const pays = voucher.type !== 'sales';
   const changes = pays
-    ? spreadPayment(
-        order.milestones,
-        voucher.amount as Money,
-        voucher.type === 'receipt' ? 'first' : 'last',
-      )
+    ? spreadPayment(order.milestones, voucher.amount, voucher.type === 'receipt' ? 'first' : 'last')
     : [];
   checkChanges(changes, actor, ctx.now);
   const linkId = newId();
-  const applied = (pays ? voucher.amount : '0.00') as Money;
-  await ctx.tx.execute(sql`select app.recon_link(${JSON.stringify({
-    id: linkId,
-    voucherId: voucher.id,
-    orderId: order.orderId,
-    refType: target.refType,
-    refId: target.refId,
-    method: target.method,
-    applied,
-    payments: changes.map((c) => ({ id: newId(), milestoneId: c.milestoneId, amount: c.amount })),
-    milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
-  })}::jsonb)`);
+  const applied = pays ? voucher.amount : '0.00';
+  await ctx.tx.execute(
+    sql`select app.recon_link(${JSON.stringify({
+      id: linkId,
+      voucherId: voucher.id,
+      orderId: order.orderId,
+      refType: target.refType,
+      refId: target.refId,
+      method: target.method,
+      applied,
+      payments: changes.map((c) => ({ id: newId(), milestoneId: c.milestoneId, amount: c.amount })),
+      milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
+    })}::jsonb)`,
+  );
   ctx.audit({
     aggregateType: 'tally_voucher',
     aggregateId: voucher.id,
@@ -299,7 +292,7 @@ async function applyLink(
     before: { state: voucher.state },
     after: {
       state: 'linked',
-      method: target.method,
+      matchedBy: target.method,
       orderId: order.orderId,
       refType: target.refType,
       refId: target.refId,
@@ -339,20 +332,22 @@ async function undoLink(
     if (milestone === undefined) {
       throw new DomainError('internal', `milestone ${p.milestoneId} of a payment is not visible`);
     }
-    return { payment: p, change: takeBack(milestone, p.amount as Money) };
+    return { payment: p, change: takeBack(milestone, p.amount) };
   });
   checkChanges(
     changes.map((c) => c.change),
     actor,
     ctx.now,
   );
-  await ctx.tx.execute(sql`select app.recon_undo(${JSON.stringify({
-    linkId: link.id,
-    undoId: newId(),
-    reason,
-    payments: changes.map((c) => ({ id: newId(), reverses: c.payment.id })),
-    milestones: changes.map((c) => ({ id: c.change.milestoneId, state: c.change.to })),
-  })}::jsonb)`);
+  await ctx.tx.execute(
+    sql`select app.recon_undo(${JSON.stringify({
+      linkId: link.id,
+      undoId: newId(),
+      reason,
+      payments: changes.map((c) => ({ id: newId(), reverses: c.payment.id })),
+      milestones: changes.map((c) => ({ id: c.change.milestoneId, state: c.change.to })),
+    })}::jsonb)`,
+  );
   ctx.audit({
     aggregateType: 'tally_voucher',
     aggregateId: voucher.id,
@@ -375,7 +370,7 @@ async function undoLink(
 /** The audit keys the reconciliation commands record. */
 const RECON_AUDIT_FIELDS = [
   'state',
-  'method',
+  'matchedBy',
   'orderId',
   'refType',
   'refId',
@@ -409,7 +404,7 @@ async function reconcileReceived(
     ),
   ) as ReconcileCandidate[];
   const outcome = chooseMatch(
-    { type: voucher.type as ReconciledVoucherType, amount: voucher.amount as Money, usable: voucher.usable },
+    { type: voucher.type, amount: voucher.amount, usable: voucher.usable },
     candidates,
   );
   if (outcome.matched) {
@@ -543,6 +538,10 @@ async function personsVoucher(
   return voucher;
 }
 
+/** Who applies a person's link or unlink to the milestones and the order: the platform. */
+const LINK_EFFECTS: Actor = { kind: 'system', job: 'finance.recon.link' };
+const UNLINK_EFFECTS: Actor = { kind: 'system', job: 'finance.recon.unlink' };
+
 /** What a voucher's link looks like after a person linked or unlinked it. */
 function linkDto(
   voucher: VoucherFacts,
@@ -614,7 +613,9 @@ export const linkVoucher = defineCommand({
       refId: input.refId,
       method: 'manual',
     };
-    const { linkId, applied } = await applyLink(ctx, actor, voucher, target);
+    // The person fires the voucher's link; what it applies to the milestones and the order are
+    // the link's effects, which the machines leave to the platform.
+    const { linkId, applied } = await applyLink(ctx, LINK_EFFECTS, voucher, target);
     return linkDto(voucher, { linkId, target, applied });
   },
 });
@@ -642,7 +643,7 @@ export const unlinkVoucher = defineCommand({
       'unlink',
       { actor, now: ctx.now, params: {} },
     );
-    await undoLink(ctx, actor, voucher, 'unlinked');
+    await undoLink(ctx, UNLINK_EFFECTS, voucher, 'unlinked');
     return linkDto(voucher, null);
   },
 });

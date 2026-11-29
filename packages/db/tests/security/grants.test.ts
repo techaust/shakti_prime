@@ -236,6 +236,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     proforma_lines: { i: true, u: false },
     payment_milestone_templates: { i: true, u: false },
     payment_milestones: { i: false, u: false },
+    // TC3: links and payments are written only by the reconciliation definers, as the table
+    // owner, and never changed (reconciliation.test.ts).
+    reconciliation_links: { i: false, u: false },
+    payments: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table
     // owner (reservations.test.ts).
     reservation_needs: { i: false, u: false },
@@ -605,6 +609,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).
       'app.quote_search_ids(text,integer)',
+      // TC3: the orders a Tally voucher could belong to, for the review queue.
+      'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
       // Integration Health and the hourly check read each scheduled job's last run (audit 2026-10).

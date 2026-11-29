@@ -150,6 +150,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // TC3 reconciliation.
+  reconciliation_links: 'x.id::text',
+  payments: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
   // J1 projects
@@ -224,6 +227,13 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // TC3: a voucher's link and its payment name the voucher, the order and the milestone.
+      await tx`alter table payments disable trigger payments_append_only`;
+      await tx`alter table reconciliation_links disable trigger reconciliation_links_append_only`;
+      await tx`delete from payments where id::text like ${like}`;
+      await tx`delete from reconciliation_links where id::text like ${like}`;
+      await tx`alter table payments enable trigger payments_append_only`;
+      await tx`alter table reconciliation_links enable trigger reconciliation_links_append_only`;
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
       await tx`alter table payment_milestones disable trigger payment_milestones_guard`;
       await tx`alter table proforma_lines disable trigger proforma_lines_append_only`;
@@ -546,6 +556,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // TC3 reconciliation.
+    reconciliation_links: [],
+    payments: [],
     reservation_needs: [],
     reservations: [],
     // J1 projects
@@ -1230,6 +1243,25 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_ledgers.push({ key: ledger, entities: only });
         rows.tally_snapshots.push({ key: snapshot, entities: only });
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
+      }
+
+      // TC3: in each company the sale linked to the lead's order by hand, and a payment on the
+      // order's milestone, written straight past the definers.
+      for (const e of ALL_ENTITY_IDS) {
+        const link = per(e, 0xd0);
+        const payment = per(e, 0xd1);
+        const sale = per(e, 0xc1);
+        const leadOrder = per(e, 0x31);
+        await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id, sales_order_id,
+            ref_type, ref_id, method, applied, created_by)
+          values (${link}, ${e}, ${sale}, 5, ${leadOrder}, 'sales_order', ${leadOrder}, 'manual', 1.00, ${ownerId})`;
+        await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id, tally_voucher_id,
+            reconciliation_link_id, source, amount, paid_on, created_by)
+          values (${payment}, ${e}, ${per(e, 0x02)}, ${leadOrder}, ${per(e, 0xa2)}, ${sale}, ${link}, 'tally_receipt',
+            1.00, '2090-01-01', ${ownerId})`;
+        const only = [e];
+        rows.reconciliation_links.push({ key: link, entities: only });
+        rows.payments.push({ key: payment, entities: only });
       }
 
       // U2: per company a reorder rule, a sent purchase order with one line and its rate, and a

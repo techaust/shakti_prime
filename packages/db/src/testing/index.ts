@@ -462,6 +462,11 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // TC3: a voucher's links to its order and the payments they made, append-only, read with
+  // finance.read over the order and written only by the reconciliation definers
+  // (docs/03-roadmap-appendix/phase5.md §7.1)
+  'reconciliation_links',
+  'payments',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

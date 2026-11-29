@@ -91,17 +91,31 @@ describe('chooseMatch (question 5 (a))', () => {
 
   it('links a sale whatever the order owes', () => {
     expect(
-      chooseMatch({ type: 'sales', amount: '99999.00', usable: true }, [candidate({ owed: '0.00' })])
-        .matched,
+      chooseMatch({ type: 'sales', amount: '99999.00', usable: true }, [
+        candidate({ owed: '0.00' }),
+      ]).matched,
     ).toBe(true);
     expect(fitsBalance('sales', '1.00', { planned: false, owed: '0.00' })).toEqual({ fits: true });
   });
 });
 
-const milestones = (): MilestoneFacts[] => [
-  { id: 'm1', seq: 1, amount: '5000.00', paidAmount: '0.00', state: 'due', dueOn: '2026-11-01' },
-  { id: 'm2', seq: 2, amount: '5000.00', paidAmount: '0.00', state: 'pending', dueOn: null },
-];
+const ADVANCE: MilestoneFacts = {
+  id: 'm1',
+  seq: 1,
+  amount: '5000.00',
+  paidAmount: '0.00',
+  state: 'due',
+  dueOn: '2026-11-01',
+};
+const BALANCE: MilestoneFacts = {
+  id: 'm2',
+  seq: 2,
+  amount: '5000.00',
+  paidAmount: '0.00',
+  state: 'pending',
+  dueOn: null,
+};
+const milestones = (): MilestoneFacts[] => [ADVANCE, BALANCE];
 
 describe('spreadPayment', () => {
   it('pays a receipt over the milestones in order', () => {
@@ -140,8 +154,8 @@ describe('spreadPayment', () => {
 
   it('skips what is paid or waived, and refuses more than is owed', () => {
     const rows: MilestoneFacts[] = [
-      { ...milestones()[0]!, state: 'waived' },
-      { ...milestones()[1]!, paidAmount: '1000.00', state: 'part_paid' },
+      { ...ADVANCE, state: 'waived' },
+      { ...BALANCE, paidAmount: '1000.00', state: 'part_paid' },
     ];
     expect(owedOn(rows)).toBe(400_000n);
     expect(spreadPayment(rows, '4000.00', 'first')).toEqual([
@@ -162,7 +176,7 @@ describe('spreadPayment', () => {
 });
 
 describe('takeBack', () => {
-  const m = (over: Partial<MilestoneFacts>): MilestoneFacts => ({ ...milestones()[0]!, ...over });
+  const m = (over: Partial<MilestoneFacts>): MilestoneFacts => ({ ...ADVANCE, ...over });
 
   it('leaves a milestone others still pay part of part paid', () => {
     expect(takeBack(m({ paidAmount: '5000.00', state: 'paid' }), '2000.00')).toMatchObject({

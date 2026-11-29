@@ -3,14 +3,7 @@ import { defineMachine, type Guard } from '../define-machine';
 
 export { TALLY_VOUCHER_STATES, type TallyVoucherState };
 export type TallyVoucherEvent =
-  | 'ingest'
-  | 'match'
-  | 'queue'
-  | 'link'
-  | 'unlink'
-  | 'alter'
-  | 'tombstone'
-  | 'reverse';
+  'ingest' | 'match' | 'queue' | 'link' | 'unlink' | 'alter' | 'tombstone' | 'reverse';
 
 export interface TallyVoucherRecord {
   state: TallyVoucherState | null;

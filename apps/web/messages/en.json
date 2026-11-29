@@ -226,6 +226,14 @@
     "voucher_no_match": "No matching order was found for this Tally entry. It has gone to the review list.",
     "voucher_has_match": "This Tally entry already matches an order.",
     "voucher_link_target_missing": "Choose the order or proforma to link this Tally entry to.",
+    "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
+    "reconciliation_voucher_unusable": "This Tally entry is cancelled or marked optional in Tally, so it can't be linked.",
+    "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally entry can't be linked to it.",
+    "reconciliation_over_balance": "This amount is more than the order still owes. Check the amount in Tally, or choose another order.",
+    "reconciliation_not_planned": "This order has no payments planned yet. Plan its payments first, then link the entry.",
+    "order_voucher_linked": "This order still has its Tally invoice linked.",
+    "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
+    "milestone_fell_due": "This payment was already due, so it goes back to due.",
     "voucher_in_snapshot": "This Tally entry still exists in Tally, so it stays as it is.",
     "opportunity_transition_not_allowed": "This lead can't do that in its current status. Refresh the page to see where it stands.",
     "quote_transition_not_allowed": "This quote can't do that in its current status. Refresh the page to see where it stands.",
@@ -2217,6 +2225,9 @@
       "milestonesPlan": "Payments planned by hand",
       "milestonesPlanConfirmed": "Payments planned on confirmation",
       "milestoneWaive": "Payment waived",
+      "reconMatch": "Tally entries matched to orders",
+      "reconLink": "Tally entry linked to an order",
+      "reconUnlink": "Tally entry unlinked from its order",
       "paymentTermsPublish": "Payment terms published",
       "proformaPdfAttach": "Proforma document attached",
       "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
@@ -2319,6 +2330,9 @@
       "loanDisbursed": "Loan paid out",
       "loanRejected": "Loan turned down",
       "loanGatesReleased": "Loan let the order go ahead",
+      "tallyBatchIngested": "Records arrived from Tally",
+      "tallyVouchersTombstoned": "Records removed in Tally",
+      "orderPaid": "Order fully paid",
       "labelsRequested": "Labels sent for printing",
       "projectDrafted": "Project started",
       "milestoneCompleted": "Project step done",
@@ -2735,6 +2749,13 @@
       "stepCount": "Payment steps",
       "paymentPlanFailure": "Why the payments could not be planned",
       "milestonesCancelled": "Payments cancelled",
+      "matchedBy": "How it was matched",
+      "orderId": "Order",
+      "refType": "Linked to",
+      "refId": "Linked record",
+      "applied": "Amount applied to payments",
+      "paidAmount": "Amount paid",
+      "undoReason": "Why the link was undone",
       "hubPinCodes": "PIN codes this hub serves first",
       "reservationState": "Hold",
       "expiresAt": "Held until",
@@ -2969,6 +2990,37 @@
       "tallyAlert": {
         "silent": "Tally connector stopped checking in",
         "rows_held": "Tally connector holding records it could not send"
+      },
+      "voucherState": {
+        "received": "Received from Tally",
+        "linked": "Linked to an order",
+        "unlinked": "Waiting for Accounts",
+        "tombstoned": "Removed in Tally",
+        "reversed": "Removed in Tally and undone here"
+      },
+      "paymentMilestoneState": {
+        "pending": "Not due yet",
+        "due": "Due",
+        "part_paid": "Part paid",
+        "paid": "Paid",
+        "waived": "Waived",
+        "cancelled": "Cancelled"
+      },
+      "reconMethod": {
+        "buyer_order_no": "By the order number on the Tally entry",
+        "gstin": "By the customer's GSTIN",
+        "phone": "By the customer's phone",
+        "manual": "By hand"
+      },
+      "reconRef": {
+        "sales_order": "Order",
+        "proforma": "Proforma",
+        "project": "Project"
+      },
+      "reconUndo": {
+        "unlinked": "Unlinked by Accounts",
+        "altered": "Changed in Tally",
+        "tombstoned": "Removed in Tally"
       },
       "tallySnapshotState": {
         "receiving": "Arriving in parts",
