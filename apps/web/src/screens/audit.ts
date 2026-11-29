@@ -157,6 +157,8 @@ const ACTIONS = {
   'inventory.dispatch.depart': 'dispatchDepart',
   'inventory.dispatch.deliver': 'dispatchDeliver',
   'inventory.dispatch.cancel': 'dispatchCancel',
+  'inventory.eway.watch': 'ewayWatch',
+  'inventory.challan.pdf.attach': 'challanPdfAttach',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -475,8 +477,8 @@ const EVENT_NAMES = {
   'inventory.reservation.lapsed': 'reservationLapsed',
   'inventory.reservation.expiring': 'reservationExpiring',
   // D2 dispatch
-  'inventory.dispatch.ready': 'dispatchReadied',
   'inventory.dispatch.departed': 'dispatchDeparted',
+  'inventory.eway.alert': 'ewayAlert',
   'inventory.dispatch.delivered': 'dispatchDelivered',
   'inventory.dispatch.cancelled': 'dispatchCancelled',
   // J1 projects
@@ -860,6 +862,7 @@ const FIELD_KINDS = [
   ['packageCount', 'number'],
   ['ewayBillNo', 'text'],
   ['ewayValidUntil', 'time'],
+  ['alerted', 'number'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],

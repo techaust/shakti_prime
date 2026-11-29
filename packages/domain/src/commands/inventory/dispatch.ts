@@ -249,12 +249,13 @@ export const readyDispatch = defineCommand({
         packageCount: input.packages.length,
       },
     });
+    // The render worker prints the challan on the company's letterhead and attaches its PDF.
     ctx.emit({
-      type: 'inventory.dispatch.ready',
+      type: 'print.document.requested',
       entityId: d.entityId,
       aggregateType: 'dispatch',
       aggregateId: d.id,
-      payload: { dispatchId: d.id, challanId: row.challanId, salesOrderId: d.salesOrderId },
+      payload: { documentType: 'delivery_challan', documentId: row.challanId, version: 1 },
     });
     return changed(ctx, d);
   },

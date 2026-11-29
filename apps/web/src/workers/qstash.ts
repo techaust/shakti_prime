@@ -100,6 +100,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
   // U2 reorder drafts.
   'procurement.po.drafted': { path: NOTIFY_PATH, body: (event) => event },
+  // D2: an e-way bill on the road lapsing or lapsed.
+  'inventory.eway.alert': { path: NOTIFY_PATH, body: (event) => event },
   // U2: a purchase order sent is printed by the render route (ADR 0009), and mailed when sent by
   // email, so no other route runs Chromium (review R2).
   'procurement.po.sent': { path: PDF_RENDER_PATH, body: purchaseOrderSentJobOf },

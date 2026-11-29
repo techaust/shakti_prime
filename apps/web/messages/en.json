@@ -662,6 +662,7 @@
     "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
     "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again.",
     "proforma_pdf_mismatch": "This proforma already has its document. Refresh the page to see it.",
+    "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it.",
     "proforma_transition_not_allowed": "This proforma can't do that in its current status. Refresh the page to see where it stands.",
     "proforma_order_not_confirmed": "A proforma is made only for a confirmed order. Confirm the order first.",
     "proforma_already_issued": "This order already has a proforma. Cancel it first if a new one is needed.",
@@ -2231,6 +2232,8 @@
       "dispatchDepart": "Dispatch left the hub",
       "dispatchDeliver": "Dispatch delivered",
       "dispatchCancel": "Dispatch cancelled",
+      "ewayWatch": "E-way bills on the road checked",
+      "challanPdfAttach": "Delivery challan printed",
       "mobileSignIn": "Signed in on the field app",
       "mobileSignOut": "Signed out of the field app",
       "mobileRefreshReused": "Field app signed out for safety",
@@ -2361,8 +2364,8 @@
       "reservationMoved": "Stock hold moved to another hub",
       "reservationLapsed": "Stock holds ended",
       "reservationExpiring": "Stock holds end soon",
-      "dispatchReadied": "Dispatch ready to leave",
       "dispatchDeparted": "Dispatch left the hub",
+      "ewayAlert": "E-way bill on the road lapses soon or has lapsed",
       "dispatchDelivered": "Dispatch delivered",
       "dispatchCancelled": "Dispatch cancelled",
       "projectDrafted": "Project started",
@@ -2760,6 +2763,7 @@
       "packageCount": "Packages",
       "ewayBillNo": "E-way bill number",
       "ewayValidUntil": "E-way bill valid until",
+      "alerted": "Dispatches warned of",
       "appVersion": "Field app version",
       "projectNo": "Project number",
       "projectState": "Project status",
@@ -4730,6 +4734,7 @@
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
       "procurement_po_print": "Print a purchase order for its vendor and email it",
       "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
+      "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse",
       "field_device_revoke": "Sign people's phones out of the field app",
       "projects_draft": "Start a project when an order that needs installing is confirmed",
       "finance_read": "See proformas, payments due, payments and the Tally records",
@@ -5974,7 +5979,9 @@
       "loan_rejected": "A lender turned down a loan for your customer",
       "reservation_expiring": "Stock held for an order is released soon",
       "project_order_cancelled": "The order of your project was cancelled",
-      "payments_not_planned": "An order's payments could not be planned"
+      "payments_not_planned": "An order's payments could not be planned",
+      "eway_bill_lapsing": "An e-way bill on the road lapses soon",
+      "eway_bill_lapsed": "An e-way bill on the road has lapsed"
     },
     "settings": {
       "title": "Notification settings",
@@ -6177,6 +6184,14 @@
     "payments_not_planned": {
       "title": "Payments not planned",
       "body": "A confirmed order's payments could not be planned from its payment terms, so it cannot be dispatched yet. Tap to open the order and plan them."
+    },
+    "eway_bill_lapsing": {
+      "title": "E-way bill lapses soon",
+      "body": "The e-way bill of a dispatch still on the road lapses within a few hours. Ask Accounts to extend it. Tap to open the dispatch."
+    },
+    "eway_bill_lapsed": {
+      "title": "E-way bill lapsed",
+      "body": "The e-way bill of a dispatch still on the road has lapsed. Ask Accounts to extend it now. Tap to open the dispatch."
     }
   },
   "orders": {
@@ -6926,7 +6941,8 @@
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
-      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total."
+      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
+      "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",

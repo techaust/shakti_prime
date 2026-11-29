@@ -172,7 +172,12 @@ export const WhatsAppMilestoneSchema = z.enum(WHATSAPP_MILESTONES);
 export type WhatsAppMilestone = z.infer<typeof WhatsAppMilestoneSchema>;
 
 /** What a milestone is about: a quote or an order (later phases add theirs). */
-export const WHATSAPP_MILESTONE_SUBJECTS = ['quote', 'sales_order'] as const;
+export const WHATSAPP_MILESTONE_SUBJECTS = [
+  'quote',
+  'sales_order',
+  // D2: a dispatch, so a split order's customer hears of each consignment once.
+  'dispatch',
+] as const;
 export const WhatsAppMilestoneSubjectSchema = z.enum(WHATSAPP_MILESTONE_SUBJECTS);
 export type WhatsAppMilestoneSubject = z.infer<typeof WhatsAppMilestoneSubjectSchema>;
 
@@ -183,7 +188,8 @@ export type WhatsAppMilestoneSubject = z.infer<typeof WhatsAppMilestoneSubjectSc
 export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly string[]> = {
   quote_sent: ['quote_no', 'grand_total', 'valid_until'],
   order_confirmed: ['order_no', 'grand_total'],
-  dispatched: [],
+  // D2: the order's number and the dispatch's delivery challan number.
+  dispatched: ['order_no', 'dispatch_no'],
   visit_booked: [],
   visit_reminder: [],
   installed: [],
@@ -195,6 +201,8 @@ export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly strin
 export const WHATSAPP_LIVE_MILESTONES = [
   'quote_sent',
   'order_confirmed',
+  // D2: a delivery that left its hub.
+  'dispatched',
 ] as const satisfies readonly WhatsAppMilestone[];
 
 /**
@@ -209,13 +217,14 @@ export const WHATSAPP_MILESTONE_SHAPES: Record<
 > = {
   quote_sent: { header: 'document', buttons: ['quick_reply', 'quick_reply'] },
   order_confirmed: { header: 'none', buttons: [] },
+  dispatched: { header: 'none', buttons: [] },
 };
 
 /** What one milestone of one subject is about (`whatsapp_milestone_sends.subject_kind`). */
 export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
   (typeof WHATSAPP_LIVE_MILESTONES)[number],
   WhatsAppMilestoneSubject
-> = { quote_sent: 'quote', order_confirmed: 'sales_order' };
+> = { quote_sent: 'quote', order_confirmed: 'sales_order', dispatched: 'dispatch' };
 
 /** A milestone recorded for a subject: queued on the chat, or held while its template waits. */
 export const WHATSAPP_MILESTONE_RECORDS = ['queued', 'held'] as const;

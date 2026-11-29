@@ -382,6 +382,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // H2: the platform's backorder fill and reservation scan; no person's role holds it (SECURITY
   // §3.3).
   'inventory.reservations.process': {},
+  // D2: the platform's e-way bill watch; no person's role holds it (SECURITY §3.3).
+  'inventory.eway.watch': {},
   // J1: the platform's drafting of a project from a confirmed order; no person's role holds it
   // (SECURITY §3.3).
   'projects.draft': {},

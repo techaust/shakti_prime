@@ -172,7 +172,7 @@ export const dispatchMachine = defineMachine<
       event: 'ready',
       to: 'ready',
       permission: 'inventory.dispatch.write',
-      emits: 'inventory.dispatch.ready',
+      emits: 'print.document.requested',
       note: 'Picked and packed; the challan can print.',
       proposed: true,
     },

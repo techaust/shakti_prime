@@ -415,20 +415,11 @@ const eventCatalogue = {
       .strict(),
   },
   // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
-  'inventory.dispatch.ready': {
-    meaning:
-      'A dispatch was picked and packed and its delivery challan numbered: the challan is printed on the company letterhead.',
-    emittedBy: ['inventory.dispatch.ready'],
-    subscribed: false,
-    payload: z
-      .object({ dispatchId: IdSchema, challanId: IdSchema, salesOrderId: IdSchema.nullable() })
-      .strict(),
-  },
   'inventory.dispatch.departed': {
     meaning:
       "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once.",
     emittedBy: ['inventory.dispatch.depart'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         dispatchId: IdSchema,
@@ -447,6 +438,21 @@ const eventCatalogue = {
         dispatchId: IdSchema,
         salesOrderId: IdSchema.nullable(),
         orderComplete: z.boolean(),
+      })
+      .strict(),
+  },
+  'inventory.eway.alert': {
+    meaning:
+      "A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05).",
+    emittedBy: ['inventory.eway.watch'],
+    subscribed: true,
+    payload: z
+      .object({
+        dispatchId: IdSchema,
+        ewayBillId: IdSchema,
+        createdBy: IdSchema,
+        stage: z.enum(['lapsing', 'lapsed']),
+        validUntil: z.iso.datetime(),
       })
       .strict(),
   },
@@ -617,6 +623,8 @@ const eventCatalogue = {
       'finance.proforma.issue',
       // FN1: a cancelled proforma's PDF, printed again with "Cancelled" across it.
       'finance.proforma.cancel',
+      // D2: a dispatch's delivery challan, numbered when it is ready to leave.
+      'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
     ],
     subscribed: true,

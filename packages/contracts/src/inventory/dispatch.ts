@@ -242,3 +242,89 @@ export const EwayBillRecordedDto = z
   .object({ dispatchId: IdSchema, ewayBillId: IdSchema, validUntil: z.date() })
   .strict();
 export type EwayBillRecordedDto = z.infer<typeof EwayBillRecordedDto>;
+
+/** The hourly e-way bill watch of one company (`inventory.eway.watch`, the platform's alone). */
+export const EwayWatchInput = z.object({ entityId: EntityIdSchema }).strict();
+export type EwayWatchInput = z.input<typeof EwayWatchInput>;
+
+/** What one watch batch did: how many alerts it raised, and whether more were due. */
+export const EwayWatchDto = z
+  .object({ entityId: EntityIdSchema, alerted: z.number().int().min(0), more: z.boolean() })
+  .strict();
+export type EwayWatchDto = z.infer<typeof EwayWatchDto>;
+
+/** The render worker attaches a delivery challan's PDF to its challan. */
+export const AttachChallanPdfInput = z
+  .object({ entityId: EntityIdSchema, challanId: IdSchema, fileId: IdSchema })
+  .strict();
+export type AttachChallanPdfInput = z.input<typeof AttachChallanPdfInput>;
+
+export const ChallanPdfDto = z.object({ challanId: IdSchema, pdfFileId: IdSchema }).strict();
+export type ChallanPdfDto = z.infer<typeof ChallanPdfDto>;
+
+const PrintSerials = z.array(z.string());
+
+/** One line of a printed challan: an item, or a kit with its components under it (no values). */
+export const ChallanPrintLineSchema = z
+  .object({
+    sku: z.string(),
+    description: z.string(),
+    hsn: z.string().nullable(),
+    unit: z.string(),
+    kit: z.boolean(),
+    qty: z.string(),
+    /** The line's value with GST; null on a transfer, whose value would be a cost. */
+    value: z.string().nullable(),
+    serials: PrintSerials,
+    components: z.array(
+      z
+        .object({
+          sku: z.string(),
+          description: z.string(),
+          unit: z.string(),
+          qty: z.string(),
+          serials: PrintSerials,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+const PrintHub = z.object({ code: z.string(), name: z.string() }).strict();
+
+/** What the render worker prints on a delivery challan (`app.challan_for_print()`). */
+export const ChallanForPrintSchema = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    challanNo: z.string(),
+    createdAt: z.string(),
+    dispatchId: IdSchema,
+    dispatchNo: z.number().int(),
+    kind: DispatchKindSchema,
+    state: DispatchStateSchema,
+    vehicleNo: z.string().nullable(),
+    driverName: z.string().nullable(),
+    consignmentValue: z.string().nullable(),
+    fromHub: PrintHub,
+    toHub: PrintHub.nullable(),
+    soNo: z.string().nullable(),
+    placeOfSupplyState: z.string().nullable(),
+    customerName: z.string().nullable(),
+    customerGstin: z.string().nullable(),
+    site: z
+      .object({
+        address: z.string().nullable(),
+        village: z.string().nullable(),
+        tehsil: z.string().nullable(),
+        district: z.string().nullable(),
+        pin: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+    ewayBillNo: z.string().nullable(),
+    packages: z.number().int().min(0),
+    lines: z.array(ChallanPrintLineSchema),
+  })
+  .strict();
+export type ChallanForPrint = z.infer<typeof ChallanForPrintSchema>;

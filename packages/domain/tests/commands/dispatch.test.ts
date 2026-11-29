@@ -762,7 +762,7 @@ describe('a split order across two hubs', () => {
     });
     const events = await eventsOf(second.dispatchId);
     expect(events.map((e) => e.type)).toEqual([
-      'inventory.dispatch.ready',
+      'print.document.requested',
       'inventory.dispatch.departed',
       'inventory.dispatch.delivered',
     ]);

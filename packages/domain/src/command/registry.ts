@@ -191,6 +191,7 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../commands/inventory/dispatch';
+import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -417,6 +418,8 @@ export const commands = Object.freeze({
   [departDispatch.name]: departDispatch,
   [deliverDispatch.name]: deliverDispatch,
   [cancelDispatch.name]: cancelDispatch,
+  [watchEwayBills.name]: watchEwayBills,
+  [attachChallanPdf.name]: attachChallanPdf,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,

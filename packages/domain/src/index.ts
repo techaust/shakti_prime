@@ -249,6 +249,12 @@ export {
   recordEwayBill,
 } from './commands/inventory/dispatch';
 export {
+  attachChallanPdf,
+  EWAY_WATCH_BATCH,
+  watchEwayBills,
+} from './commands/inventory/dispatch-jobs';
+export { loadChallanForPrint } from './queries/inventory/dispatch-print';
+export {
   previewLineAvailability,
   readLineAvailability,
   readsStockCounts,
