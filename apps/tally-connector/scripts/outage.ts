@@ -92,7 +92,8 @@ class CutOffProxy {
             port: target.port,
             method: req.method,
             path: req.url,
-            headers: { ...req.headers, host: target.host },
+            // Uncompressed, so the proxy reads every answer it records.
+            headers: { ...req.headers, host: target.host, 'accept-encoding': 'identity' },
           },
           (answer) => {
             const parts: Buffer[] = [];

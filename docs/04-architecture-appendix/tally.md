@@ -37,3 +37,25 @@ Not built, by design: the `/api/v1/connector/tally/*` routes and every table the
 
 ## 5. Results
 Not run yet.
+
+## 6. The 3-day outage (TC4)
+**Status (29-11-2026):** rehearsed on a developer's machine against the Tally fixture server and the local BOS; passed. The run on the office PC with real Tally is a final-phase gate item ([phase 5 §11](../03-roadmap-appendix/phase5.md#11-final-phase-verification)).
+
+**How it runs** (locally, never in CI; `apps/tally-connector/scripts/outage.ts`):
+1. Build the web app and start it as a local production run (`BOS_ENVIRONMENT=local`, the root `.env` loaded, `next start -p <port>`).
+2. `pnpm --filter @shakti/domain exec tsx tests/spike/tally-outage-bos.ts setup <setup.json> http://localhost:<port>`: a connector registered as a made-up Executive, its key sealed with the local field key, a Tally company of this run mapped to company 1.
+3. `TALLY_OUTAGE_SETUP=<setup.json> TALLY_OUTAGE_OUT=<result.json> pnpm exec tsx apps/tally-connector/scripts/outage.ts`: the connector's own sync, reader, client and outbox against the fixture Tally and the BOS behind a proxy that can be cut off. A first sync of 500 vouchers and 20 dealer ledgers; then three simulated days with the BOS unreachable, Tally taking 13 vouchers an hour (300 a day) and one edit an hour, a cycle and a heartbeat each hour; then the BOS back and the connector left to catch up with its own settings (one request to Tally at a time, a second between them), the BOS's retries shortened to 50 ms so the 72 cycles of the outage run quickly.
+4. `pnpm --filter @shakti/domain exec tsx tests/spike/tally-outage-bos.ts check <result.json> <setup.json>`: the BOS's stored vouchers and cursor against Tally's, then the connector is turned off.
+Without `TALLY_OUTAGE_SETUP`, step 3 runs against the connector tests' stub BOS, two companies at once.
+
+**What it checks:** in order (each accepted batch starts at the cursor the last one left, from zero to Tally's last AlterID); nothing twice (no batch applied twice, a resend answered from its key, no voucher version sent twice, none counted unchanged by the BOS); nothing lost (the cursor `GET /connector/tally/cursor` answers is Tally's last AlterID, every voucher Tally holds reached the BOS at its latest version, and the BOS stores each once at that version and no other).
+
+**Results (29-11-2026, seat VM, Linux):**
+
+| Run | Vouchers | Last AlterID | Batches (after the outage) | New, changed, unchanged | Catch-up | Snapshots | Result |
+|---|---|---|---|---|---|---|---|
+| Local BOS, one company | 1,436 | 1,528 | 9 (6) | 1,436, 39, 0 | 1 cycle, 16.2 s | 2 | stored 1,436, each once at its latest version; cursor 1,528 |
+| Stub BOS, two companies | 1,436 each | 1,528 each | 9 (6) each | 1,436, 40 and 36, 0 | 1 cycle, 33.2 s | 4 | passed |
+
+Nothing waited in the outbox after the outage: with the BOS unreachable the connector reads nothing, since every read starts from the cursor the BOS answers, so the catch-up is a fresh read from the cursor, which carries each voucher once at its latest version. The catch-up time is mostly the one-second pause between requests to Tally (`tallyPauseMs`); the BOS took each batch of up to 500 vouchers well inside it.
+
