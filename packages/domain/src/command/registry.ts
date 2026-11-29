@@ -284,6 +284,8 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// FN4 stock valuation reconciliation.
+import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -582,6 +584,9 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+  [recordStockValuation.name]: recordStockValuation,
+  [reviseStockValuation.name]: reviseStockValuation,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

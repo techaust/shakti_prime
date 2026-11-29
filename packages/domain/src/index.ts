@@ -1121,3 +1121,10 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
+export {
+  listStockValuationChecks,
+  monthEndOf,
+  readStockValuationHistory,
+} from './queries/finance/stock-valuation';

@@ -339,6 +339,9 @@ const ACTIONS = {
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
   'finance.milestone.refresh': 'milestonesFellDue',
+  // FN4 stock valuation reconciliation.
+  'finance.stock_valuation.record': 'stockValuationRecord',
+  'finance.stock_valuation.revise': 'stockValuationRevise',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -1110,6 +1113,8 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // FN4 stock valuation reconciliation: the month checked, never a value.
+  ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],
