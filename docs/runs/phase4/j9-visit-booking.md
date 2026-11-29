@@ -5,9 +5,9 @@
 | Branch | `feat/j9-visit-booking` on GitHub, from `main` `e09d6aa8` (J5 #315 merged) |
 | Runs on | the lead's cloud VM, as an agent of the lead session (owner, 29-11-2026: agents in the lead session as well as the seats overnight) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent tool that acts on customer chat, and messages to customers |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, the lead's cloud VM) |
-| State | early check |
-| Next step | the lead reads the early check's diff; then the builder, for the screens and the journey |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, done 30-11-2026, the lead's cloud VM) |
+| State | done |
+| Next step | the lead: review, the journey and its Linux baselines, integration |
 
 ## Brief
 Build [phase4 §8.2](../../03-roadmap-appendix/phase4.md#82-j9-visit-booking-and-the-customers-messages) as written, on J5's slots and finder (`packages/domain/src/projects/schedule.ts`, `projects.slot.propose` and `.confirm`). Points the design leaves to you, settled here:
@@ -110,6 +110,49 @@ Skills loaded: `add-table`, `add-command`. Worktree `/home/user/shakti-wt/j9-vis
 3. Hosted: the URL group `evt-projects.visit.booked` and the schedule `project-reminders-<env>` are for the lead to create with the migration.
 
 **Not yet (the next round)**: the book action on the board and the project page (one link line), the Concierge's offer and pick in the conversation, the journey with axe and snapshots, phase4 §8.2's Built note, the EXPLAIN script on volume, `pnpm build` and `js-budget`.
+
+### 30-11-2026, the lead's cloud VM (an agent of the lead session): done
+The lead accepted the early check (choices 1 to 7 stand) and answered its questions; this round built the screens, the journey and the plans, moved the visit length to a workshop default, and wrote the documents. Skills loaded as before (`add-table`, `add-command`).
+
+**Built this round**
+- *The visit length (answer 1):* `WORKSHOP_DEFAULTS.projects.visitMinutes` 120 (PROJ-4, beside J5's travel defaults; the workshop pack's PROJ-4 names it and asks the usual length); `AGENT_DEFAULTS.concierge.visitOffer` keeps the window (7 days) and how long an offer stays open (48 hours).
+- *Booking on the board:* the visit form (J5's `visit-form.tsx`) offers **Book visit** beside **Propose visit**; Book runs `projects.visit.book` (`apps/web/src/actions/visits.ts`), Propose stays J5's; over a clash the two read *Book anyway* (J5's wording, still proposing) and *Book and confirm anyway*. The board's chip, the phone list and the visit's details mark a visit the assistant proposed from the customer's pick (`BoardSlotDto.byAssistant`, read from `proposed_by`), with its Confirm visit as for any proposal.
+- *The project page:* one link line, "Book a visit for … on the visit schedule", to the company's queue, for a project in progress and a viewer who schedules.
+- *The conversation:* `VisitOffersLine` (`apps/web/src/screens/concierge/visit-offers.tsx`) beside the assistant's draft, for whoever reads the chat: each of the newest three offers, its times by number, the customer's pick and what became of it (waiting for the customer, waiting for a person with a link to that day's board, booked, not booked, no longer open), read by `listThreadVisitOffers()` under the viewer's policies (the project's number and the visit's state only when the viewer reads them).
+- *The journey:* `apps/web/e2e/visits.spec.ts` with `e2e/setup/visits.ts` (company 1: the `visit_booked` template approved and mapped; per project a customer with a WhatsApp chat and consent, a project waiting for a visit, and a second whose visit the assistant proposed from the customer's pick, with its offer). As the Project Manager: Book a visit from the queue, Suggest free times, take the first, Book visit; the board shows it booked and the assistant's proposal still Proposed, picked by the customer, whose details offer Confirm visit. As the Executive: the customer's chat holds the `visit_booked` message once (polled until the event worker queued it) and the offer with the pick, waiting for a person. Axe on every view; snapshots `visit-book-from-free-times`, `visit-assistant-proposal`, `visit-chat-offer-and-confirmation`.
+- *Plans:* `packages/domain/tests/spike/visits-explain.ts` (run with `tsx`; no `package.json` script added).
+- *Documents:* phase 4 §8.2's Built record; SECURITY: the Concierge's tool under "The WhatsApp Concierge" and the agent-control line; DATABASE: the plans' indexes; `docs/data` and `docs/state-machines` regenerated (the defaults table gains `projects.visitMinutes`).
+
+**Tests added this round:** `visits.test.ts` +1 (16: the conversation's offers read by the chat's readers, none in another company); `reader-parity.test.ts` covers `listThreadVisitOffers`; `visit-offers.test.ts` 3 (the offers line's outcome and grouping); the board test's fixture; the journey (2 tests).
+
+**Checks** (cloud VM, through `heavy.sh`):
+- `pnpm test:security`: db 74 files, 2319 passed; domain 126 files, 1810 passed; web 48 files, 556 passed; 4 tasks successful. (A first run met a row the journeys' seed had left in this slot's database, `agent_configs` of the Co-pilot in company 3, which `alert-counts.test.ts` inserts itself; the row was removed and the suite run again. The journeys and the suites each want their own fresh database, as CLAUDE.md says.)
+- Unit: contracts 347; domain 128 files, 3245; web 178 files, 1340 passed, 1 skipped.
+- Whole-repository `pnpm typecheck` 12 tasks successful; whole-repository `pnpm lint` exit 0; `pnpm format:check`, `pnpm copy-lint` clean.
+- `pnpm build` succeeded; `pnpm --filter web js-budget`: every page within budget (85) after one raise: `/inventory/serials/[id]` 242 → 243 kB, measured 242.0 kB, for J9's activity names (its movements' reasons read `screens/audit.ts`'s words). `/projects/schedule` 232.0 of 241, `/messages` 205.3 of 208, `/projects/[entityId]/[projectId]` 224.7 of 233. `js-budget.json` and `tools/copy-lint/copy-lint.config.json` (two button keys) changed; the first is a checks file, so its pull request needs the owner's `checks-ok`.
+- `pnpm --filter web e2e:seed` ran clean on this slot (its visit fixtures included; a first run found my test phones were the screen-pop journey's, now `98765 41071`–`41073`).
+- **Journeys not run:** this VM has no Playwright browser (installing one is a package download) and no Docker for `e2e:snap`. The lead runs `visits.spec.ts` and `schedule.spec.ts` (its visit form gained a button, so `schedule-visit-clash` changes) and makes the Linux baselines at integration; `whatsapp-quotes.spec.ts`'s `whatsapp-templates` picture changes too (the two visit updates are now listed).
+- **EXPLAIN (ANALYZE)** on generated volume (`visits-explain.ts`: 400 projects, 40,000 visits, 3,000 chats with 36,000 offered times):
+  - the reminder's list (`app.visit_reminders_due()`'s body): Index Scan using `schedule_slots_entity_starts_idx` for tomorrow's range, hash anti join with the recorded reminders; 0.72 ms;
+  - the run's open offer: Index Scan Backward using `visit_offers_thread_created_idx`, top-N; 0.12 ms;
+  - the conversation's newest three offers under an Executive's policies: the same index, 0.26 ms; `listThreadVisitOffers()` whole 25 ms.
+
+**Review checklist:** as in the early check, now also on the screens: the board books only through J5's commands (Book visit is propose then confirm in one person's save); the assistant's proposal shows as Proposed until a person confirms it; the conversation shows the offer's times as the offer kept them, never anything the customer wrote.
+
+**For the owner**
+- The QStash schedule `project-reminders-<env>` (18:00 IST, `30 12 * * *`, retries 3), from `apps/web/scripts/qstash-schedule.ts` as the other schedules.
+- The QStash URL group `evt-projects.visit.booked` → `/api/v1/workers/outbox/projects.visit.booked`.
+- Each company's `visit_booked` and `visit_reminder` templates registered with Meta (two values: who comes, and the date and time) and mapped in Settings › WhatsApp templates; until then nothing is sent.
+
+**Follow-ups**
+- Offers by area (answer 2): every Field Engineer of the company is offered today; filter by engineers' areas once the client gives them (phase 4 §12 question 5).
+- The occasion is the visit and its start (choice 7): a confirmed visit moved back to a time already told is not told again.
+- D2 also redefines the milestone functions on its branch; the lead reconciles them at integration (no change here).
+
+**Assumptions this round**
+1. The visit form keeps J5's *Book anyway* for proposing over a clash, so J5's journey reads as before; the new button is *Book and confirm anyway*.
+2. The project page's line links to the queue rather than opening the form in place, so the booking keeps the board's one form.
+3. The offers line shows to whoever reads the chat, not only to people who may send in it, as the messages themselves do.
 
 ## Review
 
