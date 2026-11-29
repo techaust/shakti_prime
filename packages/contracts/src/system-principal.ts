@@ -105,4 +105,8 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
   ],
+  // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
+  // heartbeats through definers, for the companies mapped to it only (the principal's companies);
+  // it reads no table.
+  'system:tally_connector': [{ key: 'tally.connector.sync', scope: 'all' }],
 };

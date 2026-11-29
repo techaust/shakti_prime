@@ -1982,6 +1982,20 @@
       "when": 1795866226264,
       "tag": "0282_f2_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1795866227264,
+      "tag": "0283_tc2_tally_ingest",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795866228264,
+      "tag": "0284_tc2_tally_ingest_rls",
+      "breakpoints": true
     }
   ]
 }

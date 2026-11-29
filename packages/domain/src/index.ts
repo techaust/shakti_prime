@@ -689,6 +689,7 @@ export {
   HEARTBEAT_SILENCE_MS,
   shouldAlertSilence,
 } from './tally/sync-rules';
+export { isDebtorLedgerParent } from './tally/ledger-groups';
 export type {
   BatchCheck,
   BatchOutcome,
@@ -1017,6 +1018,42 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+export {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from './commands/tally/ingest';
+export {
+  mapTallyCompany,
+  readTallyConnector,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from './commands/tally/connectors';
+export {
+  findTallyConnector,
+  listHeldTallySnapshots,
+  listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorAlerts,
+  readTallyConnectorHealth,
+  readTallyCursor,
+  shouldAlertHeldRows,
+  type TallyConnectorAlertFacts,
+  type TallyConnectorAuth,
+  type TallyConnectorCompany,
+} from './queries/tally/connector';
+export {
+  connectorKeyContext,
+  newConnectorKey,
+  openConnectorKeys,
+  sealConnectorKey,
+} from './tally/connector-key';
 // HR1 people and leave
 export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
 export {
