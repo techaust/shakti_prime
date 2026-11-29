@@ -5,9 +5,9 @@
 | Branch | `feat/h3-stock-counts` on GitHub, from `main` `5913766` |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, values behind `finance.cost.read`, row security |
-| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC |
-| State | prepped after fixes 3 |
-| Next step | the lead's integration: the pull request, with `main` at `680b67c1` or taken in again if it has moved |
+| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC; integration prep after J5, Opus 5.5 at high, 29-11-2026 20:40 to 23:15 UTC |
+| State | prepped after J5 |
+| Next step | the lead's integration: the pull request (a checks change, `js-budget.json`, so it waits for the owner's `checks-ok`), with `main` at `e09d6aa8` or taken in again if it has moved |
 
 ## Brief
 Build [phase3 §7.3](../../03-roadmap-appendix/phase3.md#73-h3-stock-counts) as written. The exit gate's physical audit runs on this tool (§11). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -940,3 +940,73 @@ I opened every changed picture beside `main`'s copy (and the branch's own before
 | `app.platform_only_permissions()` (TC2's 0284: U2's 24 keys plus `tally.connector.sync`), `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks, `app.next_document_no()`, `document_sequences_doc_type_check`, `app.stock_move()` and the reason rows | H3 redefines none of them; no statement in 0288 to 0290 names any. So `main`'s latest stands as `main` has it, with nothing to carry. H3 adds no file purpose (its sheet is a print template), no notification, activity or document number. Its one permission, `inventory.count.record`, is a person's permission in the code seed, the only difference in `permissions.ts`. |
 | H3's foreign keys and checks (0288) | All on H3's two tables. Their targets are unchanged by F2, TC2 and J5. |
 | Shared lists checked for a key used twice | None new: `en.json`, the copy-lint config and `js-budget.json` (object-pairs check). The matrix fixture's repeated offsets are exactly `main`'s set. H3's `0x83` and `0x84` are used once each, clear of TC2's and J5's. |
+
+**`integrate.sh` in four parts** (each through `heavy.sh`, its own Postgres on 54340):
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0 (lint through the four-part `tools/lint/run.mjs`); no Prettier finding |
+| unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 172, domain 3,289, web 1,349 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 52 (jest) |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,337 (75 files), domain 1,800 (126 files), web 550 (47 files), all passed; `db:verify`: "every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | first run `=== INTEGRATION FAILED` (jsbudget rc=1: "/inventory/serials/[id] loads 242.1 kB of JavaScript (gzip), over its budget of 242 kB"); after the fix below, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; build forced, passed; 89 pages within budget; gitleaks: 57 commits, no leaks |
+
+**What the merge broke, and the fix:**
+- `/inventory/serials/[id]` went over by 0.1 kB once the shell carried H3's Stock counts entry beside J5's and TC2's entries.
+- `73678cd3` raises it by 1 kB to 243 in the file's pattern: "Raised by 1 kB on 29-11-2026 for the shell's Stock counts menu entry (H3) beside J5's and TC2's: measured 242.1 kB."
+- **This is a checks change (`js-budget.json`): the pull request needs the owner's `checks-ok`.**
+- No other page failed. `main`'s `/price-master` 251 holds H3's entry at 250.1 kB, so H3's own raise of it from the U2 prep is gone.
+- Pages within 0.6 kB of their budget:
+
+| Page | Measured | Budget |
+|---|---|---|
+| `/price-master` | 250.1 | 251 |
+| `/catalogue` | 248.6 | 249 |
+| `/inventory/hubs` | 246.7 | 247 |
+| `/admin/integrations` | 244.7 | 245 |
+| `/admin/activity` | 240.4 | 241 |
+| `/calling` | 208.6 | 209 |
+| `/imports/new` | 204.4 | 205 |
+
+- H3's own pages:
+
+| Page | Measured | Budget |
+|---|---|---|
+| `/inventory/counts` | 247.1 | 256 |
+| `/inventory/counts/[id]/review` | 247.1 | 256 |
+| `/inventory/counts/[id]` (the counting screen) | 211.2 | 218 |
+| `/inventory/counts/[id]/sheet` | 192.3 | 201 |
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time):
+- Before each run `fresh-db.sh shakti-pg-h3-stock-counts 54333`; `e2e:seed` migrated and seeded it.
+- The build was the one the last part forced.
+
+| Project | Update run (`--update-snapshots=changed`) | Pictures changed / new | Verify run (fresh database, no updating) |
+|---|---|---|---|
+| desktop-light | 271 passed | 13 changed, 0 new (`5773d982`) | 270 passed, 1 flaky, nothing changed |
+| desktop-dark | 256 passed, 15 skipped | 13 changed, 0 new (`6b6430ef`) | 256 passed, 15 skipped, nothing changed |
+| phone | 256 passed, 15 skipped | 3 changed, 0 new (`d69d38ec`) | 256 passed, 15 skipped, nothing changed |
+
+I opened every changed picture and measured it against its old copy, inside and outside the menu column:
+- **The menu's Stock counts entry beside TC2's and J5's, desktop only.**
+  - In these, the masked menu is one entry (34 px) taller and nothing else differs:
+    - `design`, `admin-agents` and `finance-order-payments-accounts`;
+    - `imports-identity-left-out`, `imports-job` and `integration-health`;
+    - `settings-pipelines`, `project-page` and J5's `schedule-board-day`.
+  - `stock-hubs` (the branch's own copy, from before TC2 and J5) is three entries (102 px) taller.
+  - Rendering noise of at most 1 colour level: `settings-pipelines` light, 217 px outside the menu; `stock-hubs` dark, 29 px.
+- **The Stock counts card after "Hubs and bins", among TC2's Tally checks and J5's Visit schedule cards:**
+  - `home-accounts`, `home-general-manager` and `home-executive` in all three projects;
+  - desktop: the accounts grid reflows at the same height, the GM page is 108 px taller and the Executive's 88 px;
+  - phone: each page is 110 px taller.
+- No picture shows today's date, a passing notice or any other value that changes from run to run.
+
+**The flaky case (not the merge's, not H3's):** desktop-light's verify run failed TC2's `tally.spec.ts:15` ("sets up a connector, links a company, rotates its key and turns it off") once, then passed on retry.
+- The failure is at line 42, waiting for "RCREF … 2026-27, records go to RCREF" on the connector's card. "The Tally company is linked." had shown, but the card had not refreshed within 15 s.
+- It passed in the update run, and in both of desktop-dark's runs and both of phone's.
+- H3 does not touch the Tally screens or their data, so I judged it a TC2 timing case and left it.
+
+**Notes for the lead:**
+1. **Checks change:** `js-budget.json`'s `/inventory/serials/[id]` 242 → 243 (`73678cd3`). The pull request waits for the owner's `checks-ok`.
+2. **Budgets:** seven pages are within 0.6 kB of their budget (above). The next slice's menu entry is likely to put several over.
+3. **TC2's journey:** `tally.spec.ts:15` can miss the card's refresh after Link (above). That is for TC2's owner.
+4. **What the lead listed to carry:** H3's migrations do not redefine `app.platform_only_permissions()`, `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks or `app.next_document_no()`. So `main`'s latest definitions (TC2's 0284 and the rest) stand untouched, and there was nothing to carry.
