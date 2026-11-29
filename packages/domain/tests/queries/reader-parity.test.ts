@@ -245,6 +245,7 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -308,6 +309,9 @@ const CIPHER = envelopeCipher(localKeyProvider(randomBytes(32).toString('base64'
 
 /** The moment the quote reads are asked at, so both pools judge validity alike. */
 const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
+
+/** J9: a chat id no row holds, for the read of its visit offers. */
+const VISIT_CHAT = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
@@ -525,6 +529,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J5 scheduling board
   listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
   listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
+  // J9: the visit times offered on a chat (none on one no message opened).
+  listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
 };
