@@ -112,7 +112,9 @@ export function TallyHealth({
             <span data-dynamic>{r.connectorVersion}</span>
           )}
           {r.updateAvailable && r.latestVersion !== null ? (
-            <StatusBadge tone="warning">{t('updateWaiting', { version: r.latestVersion })}</StatusBadge>
+            <StatusBadge tone="warning">
+              {t('updateWaiting', { version: r.latestVersion })}
+            </StatusBadge>
           ) : null}
           {r.updateFailed === null ? null : (
             <span className="text-sm">

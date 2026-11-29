@@ -51,7 +51,9 @@ test.describe('connector versions as an Executive', () => {
     await form.getByLabel('Check code (SHA-256)').fill(SHA256);
     await form.getByLabel('Signature').fill(SIGNATURE);
     await form.getByRole('button', { name: 'Publish version' }).click();
-    await expect(page.getByText('A version as new as this one, or newer, is already published.')).toBeVisible();
+    await expect(
+      page.getByText('A version as new as this one, or newer, is already published.'),
+    ).toBeVisible();
   });
 
   test('refuses an address that is not the release page', async ({ page }, testInfo) => {
@@ -62,7 +64,9 @@ test.describe('connector versions as an Executive', () => {
     });
     const version = newVersion();
     await (await hydrated(form.getByLabel('Version', { exact: true }))).fill(version);
-    await form.getByLabel('Download address').fill('https://example.com/shakti-tally-connector.exe');
+    await form
+      .getByLabel('Download address')
+      .fill('https://example.com/shakti-tally-connector.exe');
     await form.getByLabel('Check code (SHA-256)').fill(SHA256);
     await form.getByLabel('Signature').fill(SIGNATURE);
     await form.getByRole('button', { name: 'Publish version' }).click();

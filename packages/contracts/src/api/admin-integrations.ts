@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CursorSchema, PageLimitSchema, SemverSchema } from './common';
-import { TallyCompanyProblemSchema, TallyCompanySchema, TallyUpdateProblemSchema } from './connector';
+import {
+  TallyCompanyProblemSchema,
+  TallyCompanySchema,
+  TallyUpdateProblemSchema,
+} from './connector';
 import { MessagingRefusalSchema } from './messaging';
 import { AgentNameSchema } from './worker-jobs';
 

@@ -8877,7 +8877,7 @@
     "newHeading": "Publish a new version",
     "newIntro": "Copy each value from the notes of the version’s release page on GitHub.",
     "versionLabel": "Version",
-    "versionHelper": "Three numbers with dots, for example 0.2.0. It must be newer than every version published.",
+    "versionHelper": "Three numbers with dots, such as 0.2.0. It must be newer than every version published.",
     "url": "Download address",
     "sha256": "Check code (SHA-256)",
     "signature": "Signature",
