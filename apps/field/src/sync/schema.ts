@@ -1,4 +1,5 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
+import type { TableSchemaSpec } from '@nozbe/watermelondb/Schema';
 
 /**
  * The field app's offline store (ADR 0012, docs/03-roadmap-appendix/phase4.md §7.4): one table per
@@ -14,6 +15,10 @@ export const SYNC_TABLES = {
   customerSites: 'customer_sites',
   reference: 'reference',
   outbox: 'outbox',
+  // F4 attendance and expense capture.
+  attendanceSites: 'attendance_sites',
+  expenseClaims: 'expense_claims',
+  photos: 'photos',
 } as const;
 
 const record = [
@@ -21,8 +26,43 @@ const record = [
   { name: 'changed_at', type: 'string' },
 ] as const;
 
+/**
+ * F4: the offices and hubs, the person's expense claims with their lines, and the photos taken on
+ * the phone (a check-in's selfie, a receipt), each kept here with its place and time until it is
+ * uploaded; a command that names a photo waits in the outbox until the photo has the office's id.
+ */
+export const F4_TABLES: readonly TableSchemaSpec[] = [
+  { name: SYNC_TABLES.attendanceSites, columns: [...record] },
+  {
+    name: SYNC_TABLES.expenseClaims,
+    columns: [...record, { name: 'state', type: 'string', isIndexed: true }],
+  },
+  {
+    name: SYNC_TABLES.photos,
+    columns: [
+      { name: 'owner', type: 'string', isIndexed: true },
+      // `attendance_selfie` or `expense_receipt`
+      { name: 'purpose', type: 'string' },
+      { name: 'entity_id', type: 'number' },
+      { name: 'uri', type: 'string' },
+      { name: 'name', type: 'string' },
+      { name: 'content_type', type: 'string' },
+      { name: 'size', type: 'number' },
+      { name: 'sha256', type: 'string' },
+      { name: 'taken_at', type: 'string' },
+      { name: 'lat', type: 'number', isOptional: true },
+      { name: 'lng', type: 'number', isOptional: true },
+      // The office's file id once uploaded and completed; empty until then.
+      { name: 'file_id', type: 'string', isOptional: true },
+    ],
+  },
+];
+
+/** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */
+export const OUTBOX_PHOTOS_COLUMN = { name: 'photos', type: 'string', isOptional: true } as const;
+
 export const fieldSchema = appSchema({
-  version: 1,
+  version: 2,
   tables: [
     tableSchema({
       name: SYNC_TABLES.projects,
@@ -56,7 +96,9 @@ export const fieldSchema = appSchema({
         // The fields of an edit the server kept as it has them (`field_newer_on_server`), as JSON.
         { name: 'kept', type: 'string', isOptional: true },
         { name: 'attempts', type: 'number' },
+        OUTBOX_PHOTOS_COLUMN,
       ],
     }),
+    ...F4_TABLES.map((table) => tableSchema(table)),
   ],
 });

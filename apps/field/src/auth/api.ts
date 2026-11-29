@@ -1,6 +1,8 @@
 import {
   API_HEADERS,
   ErrorEnvelope,
+  FileCompleteResponse,
+  FilePresignResponse,
   MeResponse,
   MobileRevokeResponse,
   MobileTokenResponse,
@@ -10,6 +12,7 @@ import {
   type SyncCommand,
 } from '@shakti/contracts';
 import { apiBaseUrl, appVersion } from '../config';
+import type { PhotoUpload } from '../sync/engine';
 
 /**
  * The field app's calls to the BOS (docs/06-api.md §3.1). Each sends the app's version, which the
@@ -134,6 +137,53 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         SyncPushResponse,
         fetchImpl,
       ),
+    /**
+     * F4: one photo uploaded in the foreground (docs/06-api.md §3.2a): the signed address, keyed
+     * by the photo's local id so the same photo gets the same file; the bytes, read from the phone
+     * as they were taken; then the upload marked complete. Answers the office's file id.
+     */
+    async uploadPhoto(
+      accessToken: string,
+      photo: PhotoUpload,
+    ): Promise<ApiResult<{ fileId: string }>> {
+      const signed = await call(
+        '/files/presign',
+        {
+          method: 'POST',
+          accessToken,
+          body: {
+            entityId: photo.entityId,
+            purpose: photo.purpose,
+            name: photo.name,
+            contentType: photo.contentType,
+            size: photo.size,
+            sha256: photo.sha256,
+          },
+          headers: { [API_HEADERS.idempotencyKey]: photo.localId },
+        },
+        FilePresignResponse,
+        fetchImpl,
+      );
+      if (!signed.ok) return signed;
+      try {
+        const bytes = await (await fetchImpl(photo.uri)).blob();
+        const put = await fetchImpl(signed.data.uploadUrl, {
+          method: 'PUT',
+          headers: signed.data.headers,
+          body: bytes,
+        });
+        if (!put.ok) return { ok: false, reason: 'unexpected', status: put.status };
+      } catch {
+        return { ok: false, reason: 'offline' };
+      }
+      const completed = await call(
+        `/files/${signed.data.fileId}/complete`,
+        { method: 'POST', accessToken, body: { purpose: photo.purpose } },
+        FileCompleteResponse,
+        fetchImpl,
+      );
+      return completed.ok ? { ok: true, data: { fileId: completed.data.fileId } } : completed;
+    },
   };
 }
 

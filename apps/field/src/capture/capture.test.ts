@@ -1,0 +1,193 @@
+import logger from '@nozbe/watermelondb/utils/common/logger';
+import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { SYNC_TABLES } from '../sync/schema';
+import {
+  attendanceSiteRecord,
+  ENTITY,
+  fakeOffice,
+  officeId,
+  PERSON,
+  type FakeOffice,
+} from '../test/fake-office';
+import { memoryDatabase } from '../test/memory-database';
+import {
+  draftProblem,
+  measure,
+  moneyText,
+  recordCheckIn,
+  keepReceipt,
+  saveClaim,
+  type DraftClaim,
+} from './capture';
+
+// F4 on the phone (docs/03-roadmap-appendix/phase4.md §8.5, PRD FLD-01 and HR-01): a check-in and
+// an expense claim made with no signal are kept on the phone with their photos, wait in the outbox
+// until each photo is uploaded, and reach the office once, however often the phone sends them.
+// The office's side is played in memory under the same contracts (`test/fake-office.ts`).
+
+logger.silence();
+let n = 0;
+
+function phone(office: FakeOffice): SyncEngine {
+  n += 1;
+  return createSyncEngine(memoryDatabase(`capture-${String(n)}`), office.transport(PERSON), {
+    now: office.now,
+  });
+}
+
+const photo = (name: string) => ({
+  uri: `file:///photos/${name}.jpg`,
+  contentType: 'image/jpeg',
+  size: 120_000,
+  sha256: 'f'.repeat(64),
+});
+const HERE = { lat: 26.4508, lng: 74.6399, accuracyM: 12 };
+
+describe('the phone’s own measure of a check-in', () => {
+  const office = { id: 'o', name: 'Ajmer office', lat: 26.4499, lng: 74.6399, radiusM: 200 };
+
+  it('reads the nearest place and its distance, and what the office will mark for review', () => {
+    expect(measure(HERE, [office])).toEqual({ place: office, distanceM: 100, forReview: false });
+    expect(measure({ ...HERE, lat: 26.46 }, [office]).forReview).toBe(true);
+    expect(measure({ ...HERE, accuracyM: 500 }, [office]).forReview).toBe(true);
+    expect(measure(HERE, [])).toEqual({ place: null, distanceM: null, forReview: true });
+  });
+});
+
+describe('a draft claim', () => {
+  const line = {
+    id: 'l1',
+    category: 'fuel' as const,
+    spentOn: '2026-11-27',
+    amount: '640.5',
+    description: 'Diesel',
+    receiptFileId: null,
+    projectId: null,
+  };
+  const draft: DraftClaim = { id: 'c1', entityId: ENTITY, known: false, lines: [line] };
+
+  it('reads an amount as rupees with paise, never zero', () => {
+    expect(moneyText('640.5')).toBe('640.50');
+    expect(moneyText(' 80 ')).toBe('80.00');
+    expect(moneyText('0')).toBeUndefined();
+    expect(moneyText('12.345')).toBeUndefined();
+    expect(moneyText('ten')).toBeUndefined();
+  });
+
+  it('saves without a receipt, and is sent for approval only with one on every line', () => {
+    expect(draftProblem(draft, false)).toBeUndefined();
+    expect(draftProblem(draft, true)).toBe('receiptMissing');
+    expect(draftProblem({ ...draft, lines: [] }, true)).toBe('noLines');
+    expect(draftProblem({ ...draft, lines: [{ ...line, amount: '0' }] }, false)).toBe(
+      'amountInvalid',
+    );
+  });
+});
+
+describe('FLD-01: a check-in and a claim made offline', () => {
+  it('wait with their photos, then reach the office once, however often they are sent', async () => {
+    const office = fakeOffice();
+    office.put('attendance_sites', officeId(), attendanceSiteRecord());
+    const engine = phone(office);
+    await engine.syncOnce();
+    expect(await engine.database.get(SYNC_TABLES.attendanceSites).query().fetchCount()).toBe(1);
+
+    office.setOnline(false);
+    const at = new Date(office.now()).toISOString();
+    const checkInId = await recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      photo: photo('selfie'),
+      position: HERE,
+      at,
+    });
+    const receipt = await keepReceipt(engine, { entityId: ENTITY, photo: photo('bill'), at });
+    const claimId = engine.newRecordId();
+    await saveClaim(
+      engine,
+      {
+        id: claimId,
+        entityId: ENTITY,
+        known: false,
+        lines: [
+          {
+            id: engine.newRecordId(),
+            category: 'fuel',
+            spentOn: '2026-11-27',
+            amount: '410',
+            description: 'Diesel for the visit',
+            receiptFileId: receipt,
+            projectId: null,
+          },
+        ],
+      },
+      { submit: true, localPhotos: new Set([receipt]) },
+    );
+    expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
+    expect(engine.getStatus().waiting).toBe(3);
+    expect(office.uploads.size).toBe(0);
+
+    // Back online, and the first answer is lost on a weak signal: sent again, nothing doubles.
+    office.setOnline(true);
+    office.loseNextAnswer();
+    await engine.syncOnce();
+    const done = await engine.syncOnce();
+    expect(done).toMatchObject({ kind: 'done' });
+    expect(office.uploads.size).toBe(2);
+    expect([...office.checkIns.keys()]).toEqual([checkInId]);
+    const keys = office.effects.map((e) => e.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'hr.attendance.check_in',
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+    ]);
+    // The office got its own file ids, never the phone's.
+    const sentSelfie = office.checkIns.get(checkInId)?.selfieFileId;
+    expect([...office.uploads.values()].map((u) => u.fileId)).toContain(sentSelfie);
+    expect(engine.getStatus()).toMatchObject({ waiting: 0, toCheck: 0 });
+    const claims = await engine.database.get(SYNC_TABLES.expenseClaims).query().fetch();
+    expect(claims.map((c) => c.id)).toEqual([claimId]);
+    expect(String(claims[0]?._getRaw('state'))).toBe('submitted');
+  });
+
+  it('keeps a command waiting, and those behind it on its record, until its photo is uploaded', async () => {
+    const office = fakeOffice();
+    const transport = office.transport(PERSON);
+    n += 1;
+    const engine = createSyncEngine(
+      memoryDatabase(`capture-${String(n)}`),
+      {
+        pull: (since, limit) => transport.pull(since, limit),
+        push: (key, commands) => transport.push(key, commands),
+      },
+      { now: office.now },
+    );
+    const at = new Date(office.now()).toISOString();
+    const receipt = await keepReceipt(engine, { entityId: ENTITY, photo: photo('bill'), at });
+    const claimId = engine.newRecordId();
+    await saveClaim(
+      engine,
+      {
+        id: claimId,
+        entityId: ENTITY,
+        known: false,
+        lines: [
+          {
+            id: engine.newRecordId(),
+            category: 'food',
+            spentOn: '2026-11-27',
+            amount: '90',
+            description: 'Lunch at the site',
+            receiptFileId: receipt,
+            projectId: null,
+          },
+        ],
+      },
+      { submit: true, localPhotos: new Set([receipt]) },
+    );
+    await engine.syncOnce();
+    expect(office.effects).toEqual([]);
+    expect(engine.getStatus().waiting).toBe(2);
+  });
+});

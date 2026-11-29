@@ -7,7 +7,7 @@ import {
   type SyncCommandResult,
 } from '@shakti/contracts';
 import type { ApiResult } from '../auth/api';
-import type { SyncTransport } from '../sync/engine';
+import type { PhotoUpload, SyncTransport } from '../sync/engine';
 
 /**
  * The office's side of the sync protocol for the app's tests, in memory: each request and answer
@@ -77,6 +77,37 @@ export function projectRecord(siteId: string): Record<string, unknown> {
   };
 }
 
+/** The person's company, as the office sends it in the reference data. */
+export function companyRecord(): Record<string, unknown> {
+  return {
+    kind: 'company',
+    entityId: ENTITY,
+    code: 'SMP',
+    brandName: 'Shakti Motor Pumps',
+    segments: ['farmer_pumps'],
+  };
+}
+
+/** F4: an office of the person's company, as the office sends it. */
+export function attendanceSiteRecord(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    entityId: ENTITY,
+    name: 'Ajmer office',
+    kind: 'office',
+    lat: 26.4499,
+    lng: 74.6399,
+    radiusM: 200,
+    archived: false,
+    ...extra,
+  };
+}
+
+/** F4: a claim's total, in rupees with paise, of its lines' amounts. */
+function totalOf(lines: readonly Record<string, unknown>[]): string {
+  const paise = lines.reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0);
+  return `${String(Math.floor(paise / 100))}.${String(paise % 100).padStart(2, '0')}`;
+}
+
 export function siteRecord(accountId: string): Record<string, unknown> {
   return {
     accountId,
@@ -104,6 +135,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** Each command's effects, by key: a second effect of one key would show here. */
   const effects: { key: string; name: string; recordId: string }[] = [];
   const pushes: SyncCommand[][] = [];
+  /** F4: the photos uploaded, by their local id, and the check-ins recorded, by their id. */
+  const uploads = new Map<string, { fileId: string; photo: PhotoUpload }>();
+  const checkIns = new Map<string, Record<string, unknown>>();
+  const fileIds = () => new Set([...uploads.values()].map((u) => u.fileId));
   let online = true;
   let loseNextAnswer = false;
   let clock = Date.parse('2026-11-28T06:00:00.000Z');
@@ -148,7 +183,91 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     );
   }
 
+  /** F4: a check-in and an expense claim's commands, as the office plays them. */
+  function runCapture(command: SyncCommand): SyncCommandResult | undefined {
+    const base = { idempotencyKey: command.idempotencyKey, id: command.id };
+    const input = command.input;
+    const effect = () =>
+      effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
+    const missing = (reason: string): SyncCommandResult => ({
+      ...base,
+      status: 'rejected',
+      error: { code: 'not_found', reason },
+    });
+    switch (command.name) {
+      case 'hr.attendance.check_in': {
+        if (!fileIds().has(String(input.selfieFileId))) return missing('attendance_selfie_missing');
+        if (!checkIns.has(command.id)) {
+          checkIns.set(command.id, input);
+          effect();
+        }
+        return { ...base, status: 'applied', output: { id: command.id } };
+      }
+      case 'finance.expense.claim.create':
+      case 'finance.expense.claim.update': {
+        const lines = (input.lines ?? []) as Record<string, unknown>[];
+        for (const line of lines) {
+          const receipt = line.receiptFileId;
+          if (typeof receipt === 'string' && !fileIds().has(receipt)) {
+            return missing('expense_receipt_missing');
+          }
+        }
+        const stored = records.get(command.id);
+        if (command.name === 'finance.expense.claim.create' && stored !== undefined) {
+          return { ...base, status: 'applied', output: { id: command.id } };
+        }
+        if (command.name === 'finance.expense.claim.update') {
+          if (stored === undefined)
+            return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+          if (stored.record.state !== 'draft') {
+            return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
+          }
+        }
+        put('expense_claims', command.id, {
+          entityId: input.entityId,
+          state: 'draft',
+          total: totalOf(lines),
+          submittedAt: null,
+          createdAt:
+            typeof stored?.record.createdAt === 'string'
+              ? stored.record.createdAt
+              : new Date(clock).toISOString(),
+          lines: lines.map((l) => ({ ...l, overLimit: false })),
+        });
+        effect();
+        return { ...base, status: 'applied', output: { id: command.id } };
+      }
+      case 'finance.expense.claim.submit': {
+        const stored = records.get(command.id);
+        if (stored === undefined)
+          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+        if (stored.record.state !== 'draft') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
+        }
+        const lines = stored.record.lines as Record<string, unknown>[];
+        if (lines.length === 0 || lines.some((l) => l.receiptFileId === null)) {
+          return {
+            ...base,
+            status: 'rejected',
+            error: { code: 'validation_failed', reason: 'expense_receipts_missing' },
+          };
+        }
+        put('expense_claims', command.id, {
+          ...stored.record,
+          state: 'submitted',
+          submittedAt: new Date(clock).toISOString(),
+        });
+        effect();
+        return { ...base, status: 'applied', output: { id: command.id } };
+      }
+      default:
+        return undefined;
+    }
+  }
+
   function run(command: SyncCommand, by: string): SyncCommandResult {
+    const captured = runCapture(command);
+    if (captured !== undefined) return captured;
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
     const stored = records.get(command.id);
     if (stored === undefined)
@@ -245,10 +364,22 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     return ok(answer);
   }
 
+  /** F4: `/files/presign`, the bytes and `/files/:id/complete`, keyed by the photo's local id. */
+  function upload(photo: PhotoUpload): ApiResult<{ fileId: string }> {
+    if (!online) return { ok: false, reason: 'offline' };
+    const earlier = uploads.get(photo.localId);
+    if (earlier !== undefined) return ok({ fileId: earlier.fileId });
+    const fileId = officeId();
+    uploads.set(photo.localId, { fileId, photo });
+    return ok({ fileId });
+  }
+
   return {
     records,
     effects,
     pushes,
+    uploads,
+    checkIns,
     put,
     /** A record leaves the person's work: removed here, and every older cursor expires. */
     remove(id: string) {
@@ -280,6 +411,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       return {
         pull: (since, limit) => Promise.resolve(pull(since, limit)),
         push: (_batchKey, commands) => Promise.resolve(push(by, commands)),
+        upload: (photo) => Promise.resolve(upload(photo)),
       };
     },
   };

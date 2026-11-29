@@ -51,7 +51,9 @@
   "tabs": {
     "today": "Today",
     "settings": "Settings",
-    "conflicts": "To check"
+    "conflicts": "To check",
+    "checkIn": "Check in",
+    "expenses": "Expenses"
   },
   "errors": {
     "invalid_credentials": "That email and password don't match. Check them and try again.",
@@ -137,6 +139,88 @@
       "borewell": "Borewell",
       "rooftop": "Rooftop",
       "factory": "Factory"
+    }
+  },
+  "capture": {
+    "cameraAsk": "Shakti Field needs the camera to take this photo.",
+    "allowCamera": "Allow the camera",
+    "shoot": "Take the photo",
+    "cancel": "Cancel",
+    "photoFailed": "The photo could not be taken. Try again."
+  },
+  "checkIn": {
+    "title": "Check in",
+    "company": "Company",
+    "where": "Where are you?",
+    "atOffice": "At the office",
+    "atVisit": "At the job: {place}",
+    "aJob": "A job",
+    "locating": "Finding where you are…",
+    "noPosition": "We could not find where you are. Turn on location on your phone, then try again.",
+    "tryAgain": "Find me again",
+    "noOffice": "No office has been set up for checking in yet. Your check-in will be marked for review.",
+    "noSitePosition": "This job's site has no map point yet. Your check-in will be marked for review.",
+    "distance": "You are {metres} m from {place}.",
+    "forReview": "You are not close enough to the place, or your phone could not find you exactly. Your check-in will still be saved, and marked for review.",
+    "selfieIntro": "Take a photo of yourself. It is kept for 90 days and only you and HR can see it.",
+    "takeSelfie": "Take your photo",
+    "selfieTaken": "Your photo is ready.",
+    "retake": "Take the photo again",
+    "needs": "Take your photo and let the phone find where you are, then check in or out.",
+    "checkIn": "Check in",
+    "checkOut": "Check out",
+    "doneIn": "Checked in at {time}. It is sent to the office when you have signal.",
+    "doneOut": "Checked out at {time}. It is sent to the office when you have signal."
+  },
+  "expenses": {
+    "title": "My expenses",
+    "newClaim": "New claim",
+    "noCompany": "Your companies will show here after the app has reached the office once.",
+    "emptyTitle": "No claims yet",
+    "emptyBody": "Claims you make on this phone or on the website show here once they reach the office.",
+    "claimRow": "{day}: ₹{total}, {count, plural, one {# spend} other {# spends}}",
+    "sent": "Your claim is sent for approval when you have signal.",
+    "savedDraft": "Saved. You can add more spends and send the claim later.",
+    "claimTitle": "Expense claim",
+    "receiptTitle": "Receipt photo",
+    "noLines": "Add a spend to this claim.",
+    "lineHeading": "Spend {number}",
+    "category": "What was it for?",
+    "spentOn": "Day spent",
+    "spentOnHint": "Year, month and day, like 2026-11-27.",
+    "amount": "Amount in rupees",
+    "amountHint": "Like 640 or 640.50.",
+    "description": "What you bought or paid for",
+    "for": "Which job was it for?",
+    "overhead": "Office spending, not for a job",
+    "noReceipt": "No receipt photo yet.",
+    "receiptAdded": "Receipt photo added.",
+    "addReceipt": "Add the receipt photo",
+    "retake": "Take the photo again",
+    "removeLine": "Remove this spend",
+    "addLine": "Add a spend",
+    "send": "Send for approval",
+    "saveDraft": "Save for later",
+    "close": "Back to my claims",
+    "categories": {
+      "travel": "Travel",
+      "fuel": "Fuel",
+      "food": "Food",
+      "site_purchase": "Bought for a site"
+    },
+    "states": {
+      "draft": "Not sent yet",
+      "submitted": "Waiting for approval",
+      "manager_approved": "Approved by the manager",
+      "approved": "Approved",
+      "rejected": "Turned down",
+      "reimbursed": "Paid back"
+    },
+    "problems": {
+      "noLines": "Add at least one spend before you send the claim.",
+      "receiptMissing": "Add a receipt photo for every spend before you send the claim.",
+      "amountInvalid": "Type each amount in rupees, like 640 or 640.50.",
+      "detailsMissing": "Fill in the day and what each spend was for."
     }
   }
 }

@@ -9,7 +9,7 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import type { ApiResult } from '../auth/api';
-import type { OutboxModel } from './models';
+import type { OutboxModel, PhotoModel } from './models';
 import { SYNC_TABLES } from './schema';
 import { uuidv7 } from './uuid';
 
@@ -50,6 +50,12 @@ const COLLECTION_TABLES = {
   reference: {
     table: SYNC_TABLES.reference,
     columns: (r: Record<string, unknown>) => ({ kind: String(r.kind) }),
+  },
+  // F4 attendance and expense capture.
+  attendance_sites: { table: SYNC_TABLES.attendanceSites, columns: () => ({}) },
+  expense_claims: {
+    table: SYNC_TABLES.expenseClaims,
+    columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
   },
 } as const satisfies Record<
   keyof typeof SYNC_RECORD_SCHEMAS,
@@ -92,10 +98,41 @@ const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
+/** A photo as the upload routes take it (F4): its local id is the upload's own key. */
+export interface PhotoUpload {
+  localId: string;
+  purpose: 'attendance_selfie' | 'expense_receipt';
+  entityId: number;
+  uri: string;
+  name: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+}
+
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
 export interface SyncTransport {
   pull(since: string | undefined, limit: number): Promise<ApiResult<SyncPullResponse>>;
   push(batchKey: string, commands: readonly SyncCommand[]): Promise<ApiResult<SyncPushResponse>>;
+  /**
+   * F4: uploads a photo in the foreground (`/files/presign`, the bytes, `/files/:id/complete`)
+   * and answers the office's file id. Without it, a command naming a photo waits.
+   */
+  upload?(photo: PhotoUpload): Promise<ApiResult<{ fileId: string }>>;
+}
+
+/** A photo just taken, with its place and time (F4). */
+export interface NewPhoto {
+  purpose: PhotoUpload['purpose'];
+  entityId: number;
+  uri: string;
+  name: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  takenAt: string;
+  lat?: number;
+  lng?: number;
 }
 
 export type SyncOutcome =
@@ -127,6 +164,11 @@ interface CommandBase<N extends string> {
   collection: KeptCollection;
   name: N;
   input: Record<string, unknown>;
+  /**
+   * F4: the local ids of the photos the input names in place of a file id (`addPhoto`). The
+   * command waits in the outbox until each is uploaded, and is sent with the office's ids.
+   */
+  photos?: readonly string[];
 }
 
 /**
@@ -160,6 +202,7 @@ export function createSyncEngine(
   const now = options.now ?? (() => Date.now());
   const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
   const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
+  const photoTable = database.get<PhotoModel>(SYNC_TABLES.photos);
   const owner = options.owner ?? '';
   const mine = Q.where('owner', owner);
   let running = false;
@@ -367,6 +410,48 @@ export function createSyncEngine(
     return retryLater;
   }
 
+  /**
+   * F4: a command's input with the office's id of each photo it names, uploading in the
+   * foreground those not uploaded yet; `waiting` while one cannot be uploaded (it is sent with a
+   * later sync), `offline` when the phone has no signal.
+   */
+  async function withPhotos(
+    row: OutboxModel,
+  ): Promise<Record<string, unknown> | 'waiting' | 'offline'> {
+    const named = row.photos;
+    if (named.length === 0) return row.input;
+    let text = JSON.stringify(row.input);
+    for (const localId of named) {
+      const found = await photoTable.query(Q.where('id', localId)).fetch();
+      const photo = found[0];
+      if (photo === undefined) return 'waiting';
+      let fileId = photo.fileId;
+      if (fileId === null) {
+        if (transport.upload === undefined) return 'waiting';
+        const answer = await transport.upload({
+          localId: photo.id,
+          purpose: photo.purpose,
+          entityId: photo.entityId,
+          uri: photo.uri,
+          name: photo.name,
+          contentType: photo.contentType,
+          size: photo.size,
+          sha256: photo.sha256,
+        });
+        if (!answer.ok) return answer.reason === 'offline' ? 'offline' : 'waiting';
+        const uploaded = answer.data.fileId;
+        fileId = uploaded;
+        await database.write(() =>
+          photo.update((p) => {
+            p._setRaw('file_id', uploaded);
+          }),
+        );
+      }
+      text = text.replaceAll(`"${localId}"`, `"${fileId}"`);
+    }
+    return JSON.parse(text) as Record<string, unknown>;
+  }
+
   async function push(): Promise<{ sent: number } | SyncOutcome> {
     let sent = 0;
     const tried = new Set<string>();
@@ -375,23 +460,37 @@ export function createSyncEngine(
       const pending = await outbox
         .query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
         .fetch();
-      const batch = pending
-        .filter((row) => !held.has(row.recordId) && !tried.has(row.id))
-        .slice(0, PUSH_BATCH);
+      const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
+      for (const row of pending) {
+        if (batch.length === PUSH_BATCH) break;
+        if (held.has(row.recordId) || tried.has(row.id)) continue;
+        const input = await withPhotos(row);
+        if (input === 'offline') return { kind: 'offline' };
+        if (input === 'waiting') {
+          // Its photo is not with the office yet: it and every later command of its record wait.
+          held.add(row.recordId);
+          continue;
+        }
+        batch.push({ row, input });
+      }
       if (batch.length === 0) return { sent };
-      for (const row of batch) tried.add(row.id);
+      for (const { row } of batch) tried.add(row.id);
       const answer = await transport.push(
         randomUUID(),
-        batch.map((row) => ({
+        batch.map(({ row, input }) => ({
           id: row.recordId,
           name: row.name,
-          input: row.input,
+          input,
           idempotencyKey: row.idempotencyKey,
           clientTime: row.clientTime,
         })),
       );
       if (!answer.ok) return failed(answer);
-      const retryLater = await settle(batch, answer.data.results, answer.data.serverTime);
+      const retryLater = await settle(
+        batch.map(({ row }) => row),
+        answer.data.results,
+        answer.data.serverTime,
+      );
       sent += answer.data.results.filter(
         (r) => r.status === 'applied' || r.status === 'replayed',
       ).length;
@@ -442,11 +541,43 @@ export function createSyncEngine(
           row._setRaw('client_time', clientTime);
           row._setRaw('status', 'pending');
           row._setRaw('attempts', 0);
+          if (command.photos !== undefined && command.photos.length > 0) {
+            row._setRaw('photos', JSON.stringify(command.photos));
+          }
         });
       });
       await refreshStatus();
       return id;
     },
+
+    /**
+     * F4: keeps a photo just taken on the phone, with its place and time, and answers its local
+     * id, which a command names in place of the file id until it is uploaded.
+     */
+    async addPhoto(photo: NewPhoto): Promise<string> {
+      const id = uuidv7(now());
+      await database.write(async () => {
+        await photoTable.create((row) => {
+          row._raw.id = id;
+          row._setRaw('owner', owner);
+          row._setRaw('purpose', photo.purpose);
+          row._setRaw('entity_id', photo.entityId);
+          row._setRaw('uri', photo.uri);
+          row._setRaw('name', photo.name);
+          row._setRaw('content_type', photo.contentType);
+          row._setRaw('size', photo.size);
+          row._setRaw('sha256', photo.sha256);
+          row._setRaw('taken_at', photo.takenAt);
+          if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
+          if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
+        });
+      });
+      return id;
+    },
+
+    /** F4: the person's commands still waiting to be sent, oldest first, for the screens. */
+    waitingCommands: (): Promise<OutboxModel[]> =>
+      outbox.query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc)).fetch(),
 
     /** Pull, then push; one at a time. */
     async syncOnce(): Promise<SyncOutcome> {
