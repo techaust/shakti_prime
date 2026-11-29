@@ -6009,7 +6009,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### payments
 
-**Catalogue entry** (05-database.md §6.7; append-only): `entity_id`, `account_id`, `amount`, `source` (`tally_receipt`, `upi`), `tally_voucher_id`, `reverses_id`
+**Catalogue entry** (05-database.md §6.7; created in 0285, 0286; append-only): `entity_id`, `account_id` and `sales_order_id` (composite foreign key to the order's `(id, entity_id, account_id)`), `payment_milestone_id` (one row per milestone a voucher paid), `tally_voucher_id`, `reconciliation_link_id` (each link pays a milestone once while it stands), `source` (`tally_receipt`, `tally_credit_note`; question 4 (a): no `upi`, nothing takes a payment in the BOS), `amount` (positive; the row that undoes one carries its negative and names it in `reverses_id`, unique), `paid_on` (the voucher's date); a milestone's `paid_amount` is the sum of its rows; written only through `app.recon_link()` and `app.recon_undo()` (§4.1); read with `finance.read` over the order
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6214,7 +6214,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### reconciliation_links
 
-**Catalogue entry** (05-database.md §6.7): `voucher_id`, `ref_type`, `ref_id`, `matched_by`, `confidence`
+**Catalogue entry** (05-database.md §6.7; created in 0285, 0286; append-only): `entity_id`, `tally_voucher_id`, `voucher_alter_id` (the voucher's version when linked or undone), `sales_order_id` (composite foreign key; the order the link resolves to), `ref_type` (`sales_order`, `proforma`, `project`) and `ref_id` (what the link names), `method` (`buyer_order_no`, `gstin`, `phone` by the platform's unique match, question 5 (a); `manual` by Accounts), `applied` (what the link paid: a receipt's or credit note's amount, nothing for a sale), `reverses_id` and `undo_reason` (`unlinked`, `altered`, `tombstoned`) on the row that undoes a link, once (no `method` there); a voucher's live link is the one no row undoes; no `confidence`: the platform links only a unique match; written only through `app.recon_link()` and `app.recon_undo()`; read with `finance.read` over the order. The review queue `unlinked_vouchers` (0286) is a view, not a table: the sales, receipts and credit notes waiting for Accounts (`unlinked`) or gone from Tally and not yet undone (`tombstoned`), and the purchases and debit notes in those states (`restricted`), under the reader's own rights (`security_invoker`), so the Tally mirror's row security applies: `finance.read:entity`, and `procurement.rate.read:entity` for a purchase; no grant to the reporting role
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -7803,7 +7803,6 @@ Tables 05-database.md §6 documents that no migration has created yet, with the 
 
 | Table | Phase | Documented columns | Refers to (inferred) |
 |---|---|---|---|
-| `unlinked_vouchers` | Phase 5 | review queue rows |  |
 | `job_cost_entries` (restricted) | Phase 5 | `project_id` or `so_id`, `type` (`material`, `labour`, `expense`, `warranty`, `other`), `amount`, `ref_type`, `ref_id` | `project_id` → `projects`, `so_id` → `sales_orders` |
 | `expense_claims` | Phase 4 | `entity_id`, `employee_id`, `state` (the expense-claim machine), `manager_approved_by`, `approved_by`, `total`, `submitted_at` | `entity_id` → `entities`, `employee_id` → `employees` |
 | `expense_lines` | Phase 4 | `claim_id`, `entity_id`, `category` (`travel`, `fuel`, `food`, `site_purchase`), `spent_on`, `amount`, `receipt_file_id`, `project_id null` (null is overhead), `over_limit` | `claim_id` → `expense_claims`, `entity_id` → `entities`, `receipt_file_id` → `files`, `project_id` → `projects` |

@@ -183,10 +183,17 @@ function checkChanges(changes: readonly MilestoneChange[], actor: Actor, now: Da
   }
 }
 
+/** An order a receipt or credit note left owing nothing, for `finance.order.paid`. */
+interface PaidInFull {
+  orderId: string;
+  entityId: number;
+  voucherId: string;
+}
+
 /**
  * After a link or its undoing: the order moved by the sales-order machine as its vouchers now say
- * (invoice, close, uninvoice, reopen), its referral partner's commission released or withdrawn,
- * and `finance.order.paid` when a receipt or credit note left it owing nothing.
+ * (invoice, close, uninvoice, reopen) and its referral partner's commission released or withdrawn.
+ * Answers the order when the voucher paid (`paidBy`) and it now owes nothing.
  */
 async function settleOrder(
   ctx: CommandContext,
@@ -194,7 +201,7 @@ async function settleOrder(
   actor: Actor,
   voucherId: string,
   paidBy: boolean,
-): Promise<void> {
+): Promise<PaidInFull | null> {
   const order = await readOrder(ctx, orderId);
   const owed = owedBy(order);
   for (const move of orderMoves(order.state, { salesLinked: order.salesLinked, owed })) {
@@ -224,15 +231,9 @@ async function settleOrder(
       after: { released: changed === 'released' },
     });
   }
-  if (paidBy && order.milestones.length > 0 && owed === 0n) {
-    ctx.emit({
-      type: 'finance.order.paid',
-      entityId: order.entityId,
-      aggregateType: 'sales_order',
-      aggregateId: orderId,
-      payload: { voucherId },
-    });
-  }
+  return paidBy && order.milestones.length > 0 && owed === 0n
+    ? { orderId, entityId: order.entityId, voucherId }
+    : null;
 }
 
 interface LinkTarget {
@@ -253,7 +254,7 @@ async function applyLink(
   actor: Actor,
   voucher: VoucherFacts,
   target: LinkTarget,
-): Promise<{ linkId: string; applied: Money }> {
+): Promise<{ linkId: string; applied: Money; paid: PaidInFull | null }> {
   const order = await readOrder(ctx, target.orderId);
   if (order.entityId !== voucher.entityId) {
     throw new DomainError('not_found', `order ${target.orderId} is not visible`, {
@@ -308,8 +309,8 @@ async function applyLink(
       after: { state: c.to, paidAmount: c.paidAfter },
     });
   }
-  await settleOrder(ctx, order.orderId, actor, voucher.id, pays);
-  return { linkId, applied };
+  const paid = await settleOrder(ctx, order.orderId, actor, voucher.id, pays);
+  return { linkId, applied, paid };
 }
 
 /**
@@ -390,7 +391,7 @@ async function reconcileReceived(
   ctx: CommandContext,
   actor: Actor,
   voucher: VoucherFacts,
-): Promise<{ linked: boolean; undone: boolean }> {
+): Promise<{ linked: boolean; undone: boolean; paid: PaidInFull | null }> {
   const undone = voucher.link !== null;
   if (undone) {
     await undoLink(ctx, actor, voucher, 'altered');
@@ -416,7 +417,7 @@ async function reconcileReceived(
     );
     const { candidate } = outcome;
     try {
-      await ctx.savepoint(() =>
+      const { paid } = await ctx.savepoint(() =>
         applyLink(ctx, actor, facts, {
           orderId: candidate.orderId,
           refType: candidate.refType,
@@ -424,7 +425,7 @@ async function reconcileReceived(
           method: candidate.method,
         }),
       );
-      return { linked: true, undone };
+      return { linked: true, undone, paid };
     } catch (error) {
       if (!(error instanceof DomainError) || error.code !== 'conflict') throw error;
     }
@@ -443,7 +444,7 @@ async function reconcileReceived(
     before: { state: 'received' },
     after: { state: 'unlinked' },
   });
-  return { linked: false, undone };
+  return { linked: false, undone, paid: null };
 }
 
 /** A voucher gone from Tally: its link undone, then `reverse`d and its tombstone marked. */
@@ -506,6 +507,15 @@ export const reconcileVouchers = defineCommand({
         continue;
       }
       const done = await reconcileReceived(ctx, actor, voucher);
+      if (done.paid !== null) {
+        ctx.emit({
+          type: 'finance.order.paid',
+          entityId: done.paid.entityId,
+          aggregateType: 'sales_order',
+          aggregateId: done.paid.orderId,
+          payload: { voucherId: done.paid.voucherId },
+        });
+      }
       if (done.undone) outcome.undone += 1;
       if (done.linked) outcome.linked += 1;
       else outcome.queued += 1;
@@ -615,7 +625,16 @@ export const linkVoucher = defineCommand({
     };
     // The person fires the voucher's link; what it applies to the milestones and the order are
     // the link's effects, which the machines leave to the platform.
-    const { linkId, applied } = await applyLink(ctx, LINK_EFFECTS, voucher, target);
+    const { linkId, applied, paid } = await applyLink(ctx, LINK_EFFECTS, voucher, target);
+    if (paid !== null) {
+      ctx.emit({
+        type: 'finance.order.paid',
+        entityId: paid.entityId,
+        aggregateType: 'sales_order',
+        aggregateId: paid.orderId,
+        payload: { voucherId: paid.voucherId },
+      });
+    }
     return linkDto(voucher, { linkId, target, applied });
   },
 });

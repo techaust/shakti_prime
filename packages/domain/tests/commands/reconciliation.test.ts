@@ -402,6 +402,8 @@ describe('a dispatched order invoiced, closed and its commission released; all u
       m.begin(async (tx) => {
         await tx`insert into accounts (id, type, name, created_by)
           values (${partner}, 'referral_partner', 'Reconciliation test partner', ${accounts.id})`;
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${partner}, ${E}, ${accounts.id}, ${accounts.id})`;
         await tx`insert into referral_partners (account_id, code, created_by)
           values (${partner}, ${`TC3${RUN.slice(-6)}`}, ${accounts.id})`;
         await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
@@ -511,6 +513,14 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     });
     expect(await failure(workers(), linkVoucher, input())).toMatchObject({ code: 'forbidden' });
     expect(await failure(accounts, reconcileVouchers, { entityId: E })).toMatchObject({
+      code: 'forbidden',
+    });
+    const unlink = { entityId: E, voucherId };
+    expect(await failure(salesLead, unlinkVoucher, unlink)).toMatchObject({ code: 'forbidden' });
+    expect(await failure(accountsOther, unlinkVoucher, unlink, [1])).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(workers(), reconcileVouchers, { entityId: 1 })).toMatchObject({
       code: 'forbidden',
     });
   });

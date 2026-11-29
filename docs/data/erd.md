@@ -2666,9 +2666,6 @@ erDiagram
 
 ```mermaid
 erDiagram
-  unlinked_vouchers {
-    uuid id PK
-  }
   job_cost_entries {
     uuid id PK
     uuid project_id FK
