@@ -1,0 +1,113 @@
+'use server';
+
+// TC3 the review queue (`/finance/reconciliation`, docs/03-roadmap-appendix/phase5.md §7.1). Thin
+// wrappers (docs/06-api.md §4): parse → request context → command or query → DTO.
+
+import {
+  FindReconTargetsInput,
+  LinkVoucherInput,
+  ReconQueueInput,
+  UnlinkVoucherInput,
+  type LinkedVoucherPageDto,
+  type ReconCandidateDto,
+  type ReconQueuePageDto,
+  type VoucherLinkDto,
+} from '@shakti/contracts';
+import {
+  executeCommand,
+  executeQuery,
+  findReconTargets as findReconTargetsQuery,
+  linkVoucher as linkVoucherCommand,
+  listLinkedVouchers as listLinkedVouchersQuery,
+  listReconQueue as listReconQueueQuery,
+  unlinkVoucher as unlinkVoucherCommand,
+} from '@shakti/domain';
+import { toResult, type ActionResult } from './result';
+import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+
+/** The vouchers of one company the platform could not match, with what each could belong to. */
+export async function listReconQueue(rawInput: unknown): Promise<ActionResult<ReconQueuePageDto>> {
+  return toResult('listReconQueue', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReconQueueInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => listReconQueueQuery(ctx, input),
+      { name: 'listReconQueue' },
+    );
+  });
+}
+
+/** The vouchers of one company linked to an order, newest first. */
+export async function listLinkedVouchers(
+  rawInput: unknown,
+): Promise<ActionResult<LinkedVoucherPageDto>> {
+  return toResult('listLinkedVouchers', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReconQueueInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => listLinkedVouchersQuery(ctx, input),
+      { name: 'listLinkedVouchers' },
+    );
+  });
+}
+
+/** The orders and proformas of one company with the number typed. */
+export async function findReconTargets(
+  rawInput: unknown,
+): Promise<ActionResult<ReconCandidateDto[]>> {
+  return toResult('findReconTargets', async () => {
+    const principal = await signedIn();
+    const input = parseInput(FindReconTargetsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => findReconTargetsQuery(ctx, input),
+      { name: 'findReconTargets' },
+    );
+  });
+}
+
+/** Accounts link a waiting voucher to an order, one of its proformas or its project. */
+export async function linkVoucher(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<VoucherLinkDto>> {
+  return toResult('linkVoucher', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LinkVoucherInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      linkVoucherCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Accounts undo a voucher's link; it waits in the review queue again. */
+export async function unlinkVoucher(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<VoucherLinkDto>> {
+  return toResult('unlinkVoucher', async () => {
+    const principal = await signedIn();
+    const input = parseInput(UnlinkVoucherInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      unlinkVoucherCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}

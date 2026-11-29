@@ -46,6 +46,8 @@ import {
   Wallet,
   Warehouse,
   Workflow,
+  // TC3 reconciliation
+  Link2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -493,6 +495,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: BookCheck,
     group: 'work',
     // tally.snapshot.confirm
+    requires: [{ key: 'finance.recon.write', scope: 'entity' }],
+  },
+  // TC3: the Tally records waiting for Accounts (finance.recon.link and .unlink).
+  {
+    id: 'reconciliation',
+    href: '/finance/reconciliation',
+    label: 'reconciliation',
+    icon: Link2,
+    group: 'work',
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
   // J1: the steps new projects follow, published by the Executive (projects.template.publish).

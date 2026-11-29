@@ -91,3 +91,100 @@ export const VoucherLinkDto = z
   })
   .strict();
 export type VoucherLinkDto = z.infer<typeof VoucherLinkDto>;
+
+// The review queue (`/finance/reconciliation`, `finance.recon.write`).
+
+/** One company's waiting or linked vouchers, a page at a time. */
+export const ReconQueueInput = z
+  .object({
+    entityId: EntityIdSchema,
+    cursor: z.string().max(512).optional(),
+    limit: z.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+export type ReconQueueInput = z.input<typeof ReconQueueInput>;
+
+/** An order a waiting voucher could be linked to, with what it still owes. */
+export const ReconCandidateDto = z
+  .object({
+    orderId: IdSchema,
+    soNo: z.string(),
+    refType: ReconciliationRefTypeSchema,
+    refId: IdSchema,
+    /** The number that matched: the order's, or its proforma's. */
+    number: z.string(),
+    method: ReconciliationMethodSchema,
+    orderState: z.string(),
+    owed: MoneySchema,
+    /** The customer, as the caller reads customers; null when they may not. */
+    customerName: z.string().nullable(),
+  })
+  .strict();
+export type ReconCandidateDto = z.infer<typeof ReconCandidateDto>;
+
+/** The voucher types the queue shows. */
+export const RECON_VOUCHER_TYPES = [
+  'sales',
+  'receipt',
+  'credit_note',
+  'purchase',
+  'debit_note',
+] as const;
+
+/** A voucher waiting for Accounts: one nobody matched, or one gone from Tally still being undone. */
+export const ReconQueueItemDto = z
+  .object({
+    voucherId: IdSchema,
+    entityId: EntityIdSchema,
+    tallyCompany: z.string(),
+    type: z.enum(RECON_VOUCHER_TYPES),
+    voucherNo: z.string(),
+    voucherDate: z.string(),
+    partyName: z.string().nullable(),
+    partyGstin: z.string().nullable(),
+    buyerOrderNo: z.string().nullable(),
+    amount: MoneySchema,
+    state: z.enum(['unlinked', 'tombstoned']),
+    /** A purchase or debit note, shown only with `procurement.rate.read`; never linked. */
+    restricted: z.boolean(),
+    candidates: z.array(ReconCandidateDto),
+  })
+  .strict();
+export type ReconQueueItemDto = z.infer<typeof ReconQueueItemDto>;
+
+export const ReconQueuePageDto = z
+  .object({ items: z.array(ReconQueueItemDto), nextCursor: z.string().nullable() })
+  .strict();
+export type ReconQueuePageDto = z.infer<typeof ReconQueuePageDto>;
+
+/** A linked voucher, newest link first, which Accounts may unlink. */
+export const LinkedVoucherDto = z
+  .object({
+    voucherId: IdSchema,
+    entityId: EntityIdSchema,
+    type: z.enum(['sales', 'receipt', 'credit_note']),
+    voucherNo: z.string(),
+    voucherDate: z.string(),
+    partyName: z.string().nullable(),
+    amount: MoneySchema,
+    orderId: IdSchema,
+    /** The order's number, as the caller reads orders; null when they may not. */
+    soNo: z.string().nullable(),
+    refType: ReconciliationRefTypeSchema,
+    method: ReconciliationMethodSchema,
+    applied: MoneySchema,
+    linkedAt: z.string(),
+  })
+  .strict();
+export type LinkedVoucherDto = z.infer<typeof LinkedVoucherDto>;
+
+export const LinkedVoucherPageDto = z
+  .object({ items: z.array(LinkedVoucherDto), nextCursor: z.string().nullable() })
+  .strict();
+export type LinkedVoucherPageDto = z.infer<typeof LinkedVoucherPageDto>;
+
+/** The orders and proformas of a company with this number, to link a voucher by hand. */
+export const FindReconTargetsInput = z
+  .object({ entityId: EntityIdSchema, number: z.string().trim().min(1).max(60) })
+  .strict();
+export type FindReconTargetsInput = z.input<typeof FindReconTargetsInput>;

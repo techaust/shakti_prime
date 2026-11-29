@@ -110,7 +110,12 @@ export async function listDealerCredit(
   )) as unknown as DealerCreditRow[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // TC3: once the company has synced from Tally, its outstanding is Tally's (question 11 (a)).
+  const [synced] = (await ctx.tx.execute(
+    sql`select app.tally_company_synced(${input.entityId}::smallint) as synced`,
+  )) as unknown as { synced: boolean }[];
   return DealerCreditPageDto.parse({
+    fromTally: synced?.synced === true,
     items: page.map((row): DealerCreditRowDto => {
       const standing = creditStanding(
         {

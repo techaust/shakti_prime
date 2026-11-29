@@ -4,6 +4,11 @@ import {
   type Principal,
   type ReconcileVouchersOutcome,
   type TallyConnectorDto,
+  type DealerCreditPageDto,
+  type LinkedVoucherPageDto,
+  type ReconCandidateDto,
+  type ReconQueuePageDto,
+  type TallyLedger,
   type TallyVoucher,
   type VoucherLinkDto,
   SYSTEM_MATRIX,
@@ -11,6 +16,7 @@ import {
 import {
   asMigrator,
   asOutboxPublisher,
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   PIPELINE_SEED,
@@ -18,6 +24,7 @@ import {
   stageId,
   tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand } from '../../src/command/execute';
@@ -26,7 +33,14 @@ import {
   reconcileVouchers,
   unlinkVoucher,
 } from '../../src/commands/finance/reconciliation';
+import { recordDealerOutstanding } from '../../src/commands/sales/dealer-credit';
 import { mapTallyCompany, registerTallyConnector } from '../../src/commands/tally/connectors';
+import {
+  findReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
+import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import { ingestTallyBatch, recordTallySnapshot } from '../../src/commands/tally/ingest';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey } from '../../src/tally/connector-key';
@@ -35,12 +49,14 @@ import { newConnectorKey } from '../../src/tally/connector-key';
 // arrive through TC2's own batch and snapshot commands, and the platform reconciles them as
 // `system:workers`. Every match path and the queue; receipts across milestones; credit notes;
 // a voucher sent twice applied once; a tombstone and an alteration undone in full; Accounts'
-// link and unlink. Orders are written straight into company 4 (RCREF) as confirmed dealer orders;
+// link and unlink; the review queue; dealer outstanding from Tally. Orders are written straight into
+// company 3 (Agro Solar Hub), which TC2's suites sync too, so company 4, whose dealer outstanding
+// the order suites enter by hand, never syncs here; they are confirmed dealer orders, and
 // every amount, number and GSTIN is a synthetic test value, never a client figure.
 
-const E = 4;
+const E = 3;
 const RUN = newId().slice(-8);
-const COMPANY = `TC3 ${RUN} RCREF`;
+const COMPANY = `TC3 ${RUN} Agro Solar Hub`;
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
 const guidBase = newId();
 const guid = (n: number): string => `${guidBase}-${n.toString(16)}`;
@@ -102,11 +118,11 @@ interface OrderMade {
 }
 
 /**
- * A dealer's order of company 4 for ₹10,000 with two milestones: an advance of ₹6,000 due since
+ * A dealer's order of company 3 for ₹10,000 with two milestones: an advance of ₹6,000 due since
  * 1 November and a balance of ₹4,000 waiting for the dispatch. The dealer's GSTIN when given.
  */
 async function order(
-  options: { state?: string; gstin?: string | null; accountId?: string } = {},
+  options: { state?: string; gstin?: string | null; accountId?: string; name?: string } = {},
 ): Promise<OrderMade> {
   const id = newId();
   const accountId = options.accountId ?? newId();
@@ -118,7 +134,8 @@ async function order(
     m.begin(async (tx) => {
       if (options.accountId === undefined) {
         await tx`insert into accounts (id, type, name, gstin, created_by)
-          values (${accountId}, 'dealer', 'Reconciliation test dealer', ${options.gstin ?? null}, ${accounts.id})`;
+          values (${accountId}, 'dealer', ${options.name ?? 'Reconciliation test dealer'},
+                  ${options.gstin ?? null}, ${accounts.id})`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
           values (${newId()}, ${accountId}, ${E}, ${accounts.id}, ${accounts.id})`;
         made.accounts.push(accountId);
@@ -166,16 +183,24 @@ function voucher(
 
 /** The connector sends a batch from where the cursor stands (TC2's own command). */
 async function send(...vouchers: TallyVoucher[]) {
-  const maxAlterId = Math.max(cursorAt + 1, ...vouchers.map((v) => v.alterId));
+  return sendWith(vouchers, []);
+}
+
+async function sendWith(vouchers: TallyVoucher[], ledgers: TallyLedger[]) {
+  const maxAlterId = Math.max(
+    cursorAt + 1,
+    ...vouchers.map((v) => v.alterId),
+    ...ledgers.map((l) => l.alterId),
+  );
   const input = {
     entityId: E,
     batch: {
       company: COMPANY,
-      entityCode: 'RCREF',
+      entityCode: 'ASH',
       fromAlterId: cursorAt,
       maxAlterId,
       vouchers,
-      ledgers: [],
+      ledgers,
     },
   };
   const out = await executeCommand(
@@ -216,7 +241,7 @@ async function snapshotWithout(...gone: number[]): Promise<void> {
     entityId: E,
     snapshot: {
       company: COMPANY,
-      entityCode: 'RCREF',
+      entityCode: 'ASH',
       asOf: new Date(Date.now() + 60_000).toISOString(),
       fromDate: '2026-04-01',
       voucherGuids: sent.map((r) => r.guid).filter((g) => !missing.has(g)),
@@ -575,3 +600,171 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     });
   });
 });
+
+describe('tally.batch.ingest asks for reconciliation only for what can be reconciled', () => {
+  const batchEvents = async (): Promise<number> => {
+    const [cursor] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from tally_cursors where tally_company = ${COMPANY}`,
+    );
+    const [row] = await asOutboxPublisher(
+      (p) => p<{ n: number }[]>`
+        select count(*)::int as n from outbox_events
+         where type = 'tally.batch.ingested' and aggregate_id = ${cursor?.id ?? ''}`,
+    );
+    return row?.n ?? 0;
+  };
+
+  it('a batch with no sale, receipt or credit note emits nothing', async () => {
+    const before = await batchEvents();
+    await send(voucher(50, 'purchase', '10.00'));
+    expect(await batchEvents()).toBe(before);
+    await send(voucher(51, 'receipt', '10.00', { buyerOrderNo: 'NOT AN ORDER' }));
+    expect(await batchEvents()).toBe(before + 1);
+    await reconcile();
+  });
+});
+
+describe('the review queue (finance.recon.write)', () => {
+  /** The pages of a company's waiting vouchers until one is found. */
+  async function waitingVoucher(voucherId: string) {
+    let cursor: string | undefined;
+    for (let page = 0; page < 20; page += 1) {
+      const found: ReconQueuePageDto = await asPrincipal(accounts, (ctx) =>
+        listReconQueue(ctx, { entityId: E, limit: 100, cursor }),
+      );
+      const item = found.items.find((v) => v.voucherId === voucherId);
+      if (item !== undefined || found.nextCursor === null) return item;
+      cursor = found.nextCursor;
+    }
+    return undefined;
+  }
+
+  it('lists a waiting receipt with the orders it could belong to, and finds an order by number', async () => {
+    const name = `Reconciliation queue dealer ${RUN}`;
+    const first = await order({ gstin: gstin(5), name });
+    const second = await order({ accountId: first.accountId });
+    await send(voucher(60, 'receipt', '500.00', { partyGstin: gstin(5) }));
+    await reconcile();
+    const voucherId = (await voucherState(60))?.id ?? '';
+    const item = await waitingVoucher(voucherId);
+    expect(item).toMatchObject({ state: 'unlinked', amount: '500.00', restricted: false });
+    expect(item?.candidates.map((c) => c.orderId).sort()).toEqual([first.id, second.id].sort());
+    expect(item?.candidates.every((c) => c.customerName === name && c.owed === '10000.00')).toBe(
+      true,
+    );
+    const targets: ReconCandidateDto[] = await asPrincipal(accounts, (ctx) =>
+      findReconTargets(ctx, { entityId: E, number: second.soNo.toLowerCase() }),
+    );
+    expect(targets).toEqual([
+      expect.objectContaining({ orderId: second.id, refType: 'sales_order', method: 'buyer_order_no' }),
+    ]);
+    // Linked by hand, it leaves the waiting list for the linked one.
+    await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+      entityId: E,
+      voucherId,
+      refType: 'sales_order',
+      refId: second.id,
+    });
+    expect(await waitingVoucher(voucherId)).toBeUndefined();
+    const linked: LinkedVoucherPageDto = await asPrincipal(accounts, (ctx) =>
+      listLinkedVouchers(ctx, { entityId: E, limit: 25 }),
+    );
+    expect(linked.items.find((v) => v.voucherId === voucherId)).toMatchObject({
+      orderId: second.id,
+      soNo: second.soNo,
+      method: 'manual',
+      applied: '500.00',
+    });
+  });
+
+  it('is refused without finance.recon.write and in another company', async () => {
+    await expect(
+      asPrincipal(salesLead, (ctx) => listReconQueue(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(accountsOther, (ctx) => listLinkedVouchers(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('dealer outstanding from Tally (question 11 (a))', () => {
+  interface Position {
+    outstanding: string;
+    as_of: string | null;
+    oldest_unpaid_invoice_date: string | null;
+    oldest_unpaid_invoice_no: string | null;
+    confirmed_unpaid: string;
+  }
+  const position = async (accountId: string): Promise<Position | undefined> => {
+    const [row] = await asPrincipal(
+      accounts,
+      async ({ tx }) =>
+        (await tx.execute(sql`
+          select outstanding::numeric(14, 2)::text as outstanding, as_of::text as as_of,
+                 oldest_unpaid_invoice_date::text as oldest_unpaid_invoice_date,
+                 oldest_unpaid_invoice_no, confirmed_unpaid::numeric(14, 2)::text as confirmed_unpaid
+            from app.dealer_credit_position(${E}::smallint, ${accountId}::uuid, null)`)) as unknown as Position[],
+    );
+    return row;
+  };
+  const ledger = (n: number, over: Partial<TallyLedger>): TallyLedger => {
+    alterId += 1;
+    return {
+      guid: guid(n),
+      alterId,
+      name: `Ledger ${n.toString()}`,
+      parent: 'Sundry Debtors',
+      gstin: null,
+      openingBalance: '0.00',
+      closingBalance: '0.00',
+      asOf: '2026-11-25',
+      ...over,
+    };
+  };
+
+  it("reads the dealer's Tally balance by GSTIN, else by name, and the oldest linked invoice still owed", async () => {
+    const byGstin = await order({ gstin: gstin(7), name: `Tally dealer ${RUN} one`, state: 'dispatched' });
+    const byName = await order({ name: `Tally dealer ${RUN} two` });
+    await sendWith(
+      [voucher(70, 'sales', '10000.00', { buyerOrderNo: byGstin.soNo })],
+      [
+        ledger(71, { name: 'Some other name', gstin: gstin(7), closingBalance: '-12345.50' }),
+        ledger(72, { name: `TALLY DEALER ${RUN} TWO`, closingBalance: '-800.00' }),
+      ],
+    );
+    await reconcile();
+    expect(await position(byGstin.accountId)).toEqual({
+      outstanding: '12345.50',
+      as_of: '2026-11-25',
+      oldest_unpaid_invoice_date: '2026-11-20',
+      oldest_unpaid_invoice_no: 'TC3/70',
+      // Invoiced: Tally's balance holds it already.
+      confirmed_unpaid: '0.00',
+    });
+    expect(await position(byName.accountId)).toMatchObject({
+      outstanding: '800.00',
+      oldest_unpaid_invoice_date: null,
+      // Confirmed with no sale linked yet: not in Tally's balance.
+      confirmed_unpaid: '10000.00',
+    });
+    const page: DealerCreditPageDto = await asPrincipal(accounts, (ctx) =>
+      listDealerCredit(ctx, { entityId: E, limit: 1 }),
+    );
+    expect(page.fromTally).toBe(true);
+  });
+
+  it('refuses an outstanding entered by hand for a company synced from Tally', async () => {
+    const dealer = await order({ name: `Tally dealer ${RUN} three` });
+    expect(
+      await failure(accounts, recordDealerOutstanding, {
+        entityId: E,
+        accountId: dealer.accountId,
+        outstanding: '100.00',
+        oldestUnpaidInvoiceDate: null,
+        oldestUnpaidInvoiceNo: null,
+        asOf: '2026-11-25',
+      }),
+    ).toEqual({ code: 'conflict', reason: 'outstanding_from_tally' });
+  });
+});
+

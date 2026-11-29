@@ -705,7 +705,8 @@
     "reorder_rule_missing": "This reorder rule could not be found.",
     "cursor_expired": "Your phone's copy of your work is out of date. It will load everything again now.",
     "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
-    "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again."
+    "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again.",
+    "outstanding_from_tally": "This company's outstanding now comes from Tally, so it can't be entered here. Check the dealer's balance in Tally."
   },
   "auth": {
     "signIn": {
@@ -790,6 +791,7 @@
     "adminIntegrations": "Integration health",
     "adminTally": "Tally connector",
     "tallyChecks": "Tally checks",
+    "reconciliation": "Reconciliation",
     "catalogue": "Catalogue",
     "settingsTax": "Tax rates",
     "adminRoles": "Roles",
@@ -6368,7 +6370,8 @@
       "noOutstanding": "No outstanding entered yet.",
       "outstandingLine": "{amount} as of {date}",
       "entered": "Entered {time} by {name}"
-    }
+    },
+    "fromTally": "This company's outstanding comes from Tally and updates with each sync. It can't be entered here."
   },
   "targets": {
     "title": "Targets",
@@ -6812,6 +6815,65 @@
       "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
     },
     "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
+  },
+  "reconciliation": {
+    "title": "Reconciliation",
+    "intro": "Records from Tally that could not be matched to an order on their own wait here. Link each to its order: a receipt then pays the order's payments, a credit note lowers what is owed, and a sale marks a dispatched order invoiced.",
+    "company": "Company",
+    "waitingHeading": "Waiting for you",
+    "waitingIntro": "Each record shows the orders it could belong to. Link it to the right one, or find the order by its number.",
+    "waitingCaption": "Tally records waiting to be linked",
+    "waitingEmpty": "Nothing is waiting. Every record from Tally is matched.",
+    "linkedHeading": "Linked records",
+    "linkedIntro": "Newest first. Unlink a record linked to the wrong order: what it paid is taken back and it waits above again.",
+    "linkedCaption": "Tally records linked to orders",
+    "linkedEmpty": "No record is linked yet.",
+    "columns": {
+      "date": "Date",
+      "record": "Record",
+      "amount": "Amount",
+      "orderNo": "Order number in Tally",
+      "suggested": "Could belong to",
+      "order": "Order",
+      "how": "How it was linked",
+      "actions": "Actions"
+    },
+    "voucherType": {
+      "sales": "Sale",
+      "receipt": "Receipt",
+      "credit_note": "Credit note",
+      "purchase": "Purchase",
+      "debit_note": "Debit note"
+    },
+    "method": {
+      "buyer_order_no": "By the order number",
+      "gstin": "By the customer's GSTIN",
+      "phone": "By the customer's phone",
+      "manual": "By hand"
+    },
+    "noNumber": "No number",
+    "noParty": "No party",
+    "noOrderNo": "None given",
+    "noSuggestion": "No order matches. Find it by its number.",
+    "removedInTally": "Removed in Tally",
+    "purchase": "A purchase is not linked to an order.",
+    "candidate": "{order}, {customer}, still owes {owed}",
+    "customerHidden": "a customer you can't see",
+    "orderHidden": "An order you can't see",
+    "link": "Link",
+    "linkLabel": "Link {record} to order {order}",
+    "linked": "Linked to order {order}.",
+    "unlink": "Unlink",
+    "unlinkLabel": "Unlink {record}",
+    "unlinked": "Unlinked. The record is waiting again.",
+    "findOrder": "Find the order",
+    "findOrderLabel": "Find the order for {record}",
+    "findTitle": "Find the order",
+    "findIntro": "Record {record} for {amount}. Type the order's or the proforma's number.",
+    "findNumber": "Order or proforma number",
+    "findHint": "As printed on the order or proforma, such as its company code, year and number.",
+    "find": "Find",
+    "findNone": "No order or proforma of this company has that number."
   },
   "leadSources": {
     "title": "Lead sources",

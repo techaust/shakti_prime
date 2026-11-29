@@ -242,7 +242,12 @@ export const DealerCreditRowDto = z
 export type DealerCreditRowDto = z.infer<typeof DealerCreditRowDto>;
 
 export const DealerCreditPageDto = z
-  .object({ items: z.array(DealerCreditRowDto), nextCursor: z.string().nullable() })
+  .object({
+    items: z.array(DealerCreditRowDto),
+    nextCursor: z.string().nullable(),
+    /** TC3: the company has synced from Tally, so its outstanding is Tally's, not entered here. */
+    fromTally: z.boolean(),
+  })
   .strict();
 export type DealerCreditPageDto = z.infer<typeof DealerCreditPageDto>;
 

@@ -166,13 +166,16 @@ export function DealerCreditScreen({
             >
               {t('setTerms')}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                ask('outstanding', r);
-              }}
-            >
-              {t('enterOutstanding')}
-            </DropdownMenuItem>
+            {/* TC3: a company synced from Tally takes its outstanding from Tally (question 11). */}
+            {initial.fromTally ? null : (
+              <DropdownMenuItem
+                onSelect={() => {
+                  ask('outstanding', r);
+                }}
+              >
+                {t('enterOutstanding')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() => {
                 ask('history', r);
@@ -207,6 +210,7 @@ export function DealerCreditScreen({
           </Field>
         </div>
       ) : null}
+      {initial.fromTally ? <p className="text-sm text-text-muted">{t('fromTally')}</p> : null}
       <FailureMessage failure={failure} />
       <DataGrid
         caption={t('caption')}
