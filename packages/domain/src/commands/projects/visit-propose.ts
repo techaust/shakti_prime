@@ -1,6 +1,6 @@
 import { DomainError, newId, ProposeVisitInput, ScheduleSlotDto } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { findScheduleConflicts, travelFromPrevious, type VisitFact } from '../../projects/schedule';
 import { transition } from '../../state-machines/define-machine';
@@ -50,6 +50,16 @@ export const proposeVisit = defineCommand({
     if (!offer) {
       throw new DomainError('not_found', 'the offer is not of the chat', {
         reason: 'visit_offer_missing',
+      });
+    }
+    const picked = await ctx.tx
+      .select({ id: o.id })
+      .from(o)
+      .where(and(eq(o.batchId, offer.batchId), isNotNull(o.chosenAt)))
+      .limit(1);
+    if (picked.length > 0) {
+      throw new DomainError('validation_failed', 'a time of this offer was already picked', {
+        reason: 'visit_offer_taken',
       });
     }
     transition(scheduleSlotMachine, { state: null, startsAt: null }, 'choose', {
