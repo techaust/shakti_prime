@@ -5846,7 +5846,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dealer_outstanding
 
-**Catalogue entry** (05-database.md §6.7; created in 0116; append-only): `entity_id`, `account_id`, `outstanding`, `oldest_unpaid_invoice_date` and `oldest_unpaid_invoice_no` (together; the invoice is not dated after `as_of`, and the block names it), `as_of` (not after today), `entered_by`; entered by hand with `sales.credit.write` for a company not synced from Tally (SALE-6); once its connector has synced, the company's dealers' outstanding is Tally's ledger balance and no entry is taken (TC3, question 11 (a), `app.dealer_credit_position()`); the entry with the newest `as_of` counts; read and written as `dealer_terms`
+**Catalogue entry** (05-database.md §6.7; created in 0116; append-only): `entity_id`, `account_id`, `outstanding`, `oldest_unpaid_invoice_date` and `oldest_unpaid_invoice_no` (together; the invoice is not dated after `as_of`, and the block names it), `as_of` (not after today), `entered_by`; entered by hand with `sales.credit.write` for a company not synced from Tally (SALE-6); once its connector has synced, a dealer whose ledger Tally holds takes Tally's balance and no entry is taken for it, and a dealer whose ledger is not found keeps the entry made here (TC3, question 11 (a), `app.dealer_credit_position()`); the entry with the newest `as_of` counts; read and written as `dealer_terms`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
