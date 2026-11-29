@@ -334,6 +334,17 @@ function eventsOf(aggregateId: string) {
   );
 }
 
+// The run's own items leave the catalogue once it is done, so the active catalogue the field app
+// pulls (F2's `reference` collection) does not grow with every run of this file.
+afterAll(async () => {
+  await asMigrator(
+    (m) => m`update items set archived_at = now()
+              where archived_at is null
+                and (sku like ${`DX-${f.tag}-%`} or sku in (${`SC-${s.tag}`}, ${`SP-${s.tag}`},
+                     ${`RP-${f.tag}`}, ${`RI-${f.tag}`}))`,
+  );
+});
+
 beforeAll(async () => {
   exec = await createTestPrincipal('executive');
   manager = await createTestPrincipal('inventory_manager', [E]);
