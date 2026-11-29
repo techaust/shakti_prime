@@ -44,6 +44,16 @@ export const API_ERROR_REASONS = [
   'ingest_key_refused',
   'ingest_key_other_company',
   'lead_source_missing',
+  // The field app's check-in and expense routes (docs/06-api.md §3.2, F4).
+  'own_employee_missing',
+  'config_company_scope',
+  'record_id_taken',
+  'attendance_selfie_missing',
+  'attendance_selfie_used',
+  'attendance_visit_missing',
+  'expense_receipt_missing',
+  'expense_receipt_used',
+  'expense_project_missing',
 ] as const;
 export const ApiErrorReasonSchema = z.enum(API_ERROR_REASONS);
 export type ApiErrorReason = z.infer<typeof ApiErrorReasonSchema>;

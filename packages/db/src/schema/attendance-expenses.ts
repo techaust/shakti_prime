@@ -238,9 +238,6 @@ export const expenseLines = pgTable(
       sql`${t.category} in ('travel', 'fuel', 'food', 'site_purchase')`,
     ),
     check('expense_lines_amount_check', sql`${t.amount} > 0`),
-    check(
-      'expense_lines_description_check',
-      sql`char_length(${t.description}) between 2 and 200`,
-    ),
+    check('expense_lines_description_check', sql`char_length(${t.description}) between 2 and 200`),
   ],
 );
