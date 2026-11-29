@@ -37,7 +37,8 @@ Updated 28-11-2026 13:55 UTC by the lead of day 2 (fresh conversation from 13:45
 - **02:15:** H3's re-take after HR1 (lane 145, seat 4) blocked on its review order; lane 145 taken off; fix round 146 and prep 147 on seat 2. R3's journeys running in the lead VM. #311 green, waiting for `checks-ok`.
 - **02:55:** H3's fixes 3 read and accepted (the review ordered by bin code, SKU and serial number; `reservations_count_blind` matches the other three blind policies); its prep 147 follows on seat 2. R3's journeys passed desktop-light and desktop-dark (update and verify); phone running. J3's prep on HR1's main (0272 to 0274) is at its budget step on seat 3.
 - **04:40:** the lead's container restarted; Docker came back after clearing a stale containerd pid (`rm /var/run/docker/containerd/containerd.pid`, then `ensure_docker` from `tools/integration/lib.sh`), and `shakti-postgres` was started again. Worktrees under `/home/user/shakti-wt` survived.
-- The next lane id is **148**.
+- **06:00:** J3 prepped after J1 (05:34; on HR1's main, migrations 0272 to 0274). FN3 briefed from `main` 680b67c1 (`feat/fn3-collections`), its build lane 148 on seat 3. J4 still needs J3 merged; TC3 and FN4 need TC2 merged. The last usage reading is from 13:45 on 28-11: until a new one, at most 2 agents per account.
+- The next lane id is **149**.
 - A full prep ends with `report: <slug> prepped after j1`, the journeys run and the baselines committed. The lead then takes `main` again if it moved, renumbers, reruns what the change touches, and opens the pull request. When `js-budget.json` or another checks file changes, the owner adds `checks-ok`; a push that changes a checks file again takes the label off, so ask for it again.
 
 ## Integration queue, in order (each built, reviewed, fixed; all migrations renumber after `main`'s last)

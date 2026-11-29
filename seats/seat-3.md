@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 5
-updated: 28-11-2026 22:38 UTC
+updated: 29-11-2026 05:43 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -178,3 +178,10 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: docs(runs): j6-qc-costs, the lead's triage of the blocked prep
 done_when: report: j6-qc-costs fixes 2
 note: a short second fix round: items 1 to 5 of the lead's triage of the blocked prep at the end of the run file. The branch already has main (FN1) merged and the migrations at 0269 and 0270: keep them; do not take main in again. Component tests for the phone layout of the charges (Reverse reachable) and for the cleared errors. pnpm format:check before the report. Commit the report with the subject "report: j6-qc-costs fixes 2".
+lane: 148
+role: build
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: docs(runs): fn3-collections, main's last migration is 0271
+done_when: report: fn3-collections early check
+note: none
