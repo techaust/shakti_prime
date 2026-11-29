@@ -230,8 +230,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the hubs with their bins and, for an Executive, their forms. Measured 233.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 246.2 kB."
     },
     "/inventory/serials/[id]": {
-      "maxKb": 242,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a serial's facts and its movements. Measured 229.9 kB on 23-11-2026, plus 5 %."
+      "maxKb": 243,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a serial's facts and its movements. Measured 229.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 30-11-2026 for the activity names of J9's visit commands and event, which its movements' reasons read with the rest of the activity words: measured 242.0 kB."
     },
     "/inventory/stock": {
       "maxKb": 250,
