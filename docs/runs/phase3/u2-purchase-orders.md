@@ -613,3 +613,7 @@ Re-checked the second fix round, `8eb324f4..8cec69f9`.
 - **For the lead:** the slot database on 54333 is left fresh after the phone verification run. Nothing is unfinished besides the owner's `checks-ok` for the budget.
 
 ## Integration
+
+### 29-11-2026, the lead (cloud VM, worktree `u2-purchase-orders`, Postgres 54333): #311's first CI runs
+- `43f72395`: `/calling`'s budget 209 kB (CI measured 208.0 against 208; the VM's build had it just under).
+- The three journey projects failed only `roles.spec.ts`'s `roles` picture: HR1 added `hr.leave.request` to every role and U2 adds `procurement.po.approve`, so the counts differ from both sides' pictures, and the re-take after HR1 had not run that spec. `roles.spec.ts` per project on fresh databases, update then verify: 21 passed each; `roles` remade in desktop-light, desktop-dark and phone.
