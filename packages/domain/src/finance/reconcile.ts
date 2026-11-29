@@ -56,19 +56,19 @@ export type NoMatchReason =
   | 'unusable';
 
 export type MatchOutcome =
-  { matched: true; candidate: ReconcileCandidate } | { matched: false; reason: NoMatchReason };
+  { matched: true; candidate: ReconcileCandidate } | { matched: false; why: NoMatchReason };
 
 /** Whether a receipt or credit note of this amount fits what the order still owes. */
 export function fitsBalance(
   type: ReconciledVoucherType,
   amount: Money,
   order: { planned: boolean; owed: Money },
-): { fits: true } | { fits: false; reason: 'not_planned' | 'over_balance' } {
+): { fits: true } | { fits: false; why: 'not_planned' | 'over_balance' } {
   if (type === 'sales') return { fits: true };
-  if (!order.planned) return { fits: false, reason: 'not_planned' };
+  if (!order.planned) return { fits: false, why: 'not_planned' };
   return toPaise(amount) <= toPaise(order.owed)
     ? { fits: true }
-    : { fits: false, reason: 'over_balance' };
+    : { fits: false, why: 'over_balance' };
 }
 
 /** The one order a step's candidates name, or how many distinct orders they name. */
@@ -96,18 +96,18 @@ export function chooseMatch(
   voucher: { type: ReconciledVoucherType; amount: Money; usable: boolean },
   candidates: readonly ReconcileCandidate[],
 ): MatchOutcome {
-  if (!voucher.usable) return { matched: false, reason: 'unusable' };
+  if (!voucher.usable) return { matched: false, why: 'unusable' };
   const byNumber = candidates.filter((c) => c.method === 'buyer_order_no');
   const step = byNumber.length > 0 ? byNumber : candidates.filter((c) => c.method === 'gstin');
   const picked = oneOrder(step);
   if (typeof picked === 'number') {
-    return { matched: false, reason: picked === 0 ? 'no_candidate' : 'several_candidates' };
+    return { matched: false, why: picked === 0 ? 'no_candidate' : 'several_candidates' };
   }
   if (!OPEN_ORDER_STATES.includes(picked.state as SalesOrderMachineState)) {
-    return { matched: false, reason: 'order_not_open' };
+    return { matched: false, why: 'order_not_open' };
   }
   const fit = fitsBalance(voucher.type, voucher.amount, picked);
-  return fit.fits ? { matched: true, candidate: picked } : { matched: false, reason: fit.reason };
+  return fit.fits ? { matched: true, candidate: picked } : { matched: false, why: fit.why };
 }
 
 /** A milestone as reconciling reads it (`app.recon_order()`). */

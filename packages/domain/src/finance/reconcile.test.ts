@@ -53,7 +53,7 @@ describe('chooseMatch (question 5 (a))', () => {
     const byGstin = candidate({ orderId: 'order-3', refId: 'order-3', method: 'gstin' });
     expect(chooseMatch(receipt(), [...two, byGstin])).toEqual({
       matched: false,
-      reason: 'several_candidates',
+      why: 'several_candidates',
     });
   });
 
@@ -62,18 +62,18 @@ describe('chooseMatch (question 5 (a))', () => {
     expect(chooseMatch(receipt(), [one])).toEqual({ matched: true, candidate: one });
     expect(
       chooseMatch(receipt(), [one, candidate({ orderId: 'order-2', method: 'gstin' })]),
-    ).toEqual({ matched: false, reason: 'several_candidates' });
-    expect(chooseMatch(receipt(), [])).toEqual({ matched: false, reason: 'no_candidate' });
+    ).toEqual({ matched: false, why: 'several_candidates' });
+    expect(chooseMatch(receipt(), [])).toEqual({ matched: false, why: 'no_candidate' });
   });
 
   it('leaves a closed or cancelled order, and a cancelled or optional voucher, to Accounts', () => {
     expect(chooseMatch(receipt(), [candidate({ state: 'closed' })])).toEqual({
       matched: false,
-      reason: 'order_not_open',
+      why: 'order_not_open',
     });
     expect(chooseMatch(receipt('4000.00', false), [candidate()])).toEqual({
       matched: false,
-      reason: 'unusable',
+      why: 'unusable',
     });
   });
 
@@ -81,11 +81,11 @@ describe('chooseMatch (question 5 (a))', () => {
     expect(chooseMatch(receipt('10000.00'), [candidate()]).matched).toBe(true);
     expect(chooseMatch(receipt('10000.01'), [candidate()])).toEqual({
       matched: false,
-      reason: 'over_balance',
+      why: 'over_balance',
     });
     expect(chooseMatch(receipt(), [candidate({ planned: false })])).toEqual({
       matched: false,
-      reason: 'not_planned',
+      why: 'not_planned',
     });
   });
 
