@@ -237,3 +237,13 @@ Two high findings block the merge: H1 is a defect in the slice, and H2 is the ca
 - **checks-ok:** `apps/web/js-budget.json` changed, so the owner's `checks-ok` is needed.
 
 ## Integration
+
+**The lead's triage (29-11-2026 08:50 UTC): one fix round for H1, M1 and L1 to L3; H2 and L4 belong to the integration prep.** H1 is high, so the reviewer re-checks the fix diff.
+- **H1:** `app.payment_reminders_due()` lists only milestones with `amount - paid_amount > 0`; `app.payment_reminder_queue()` answers `not_due` when nothing is left to pay; the job catches, logs and counts a failing milestone (as `notSent`, with its reason) and goes on to the next; `readAgeing` leaves out ₹0.00 rows. Tests: a zero-amount due milestone is neither listed nor queued, and a raising milestone does not stop the run for the milestones after it.
+- **M1:** hand the rest of an unfinished run on to a fresh call the same day, as `company-batches.ts` does (deduplicated by day and place), with a test; the texts in the job and API §3.7 then say so.
+- **L1:** the `payment-reminders` row in ARCHITECTURE §6's schedule table.
+- **L2:** `app.payment_reminder_facts()` reads the milestone `for share` (or the queue definer refuses an `am=` that is not `amount - paid_amount`), so the link and the record agree.
+- **L3:** the order page's column says "Queued on" (the reminder is recorded when its message is queued); add the message's delivery state beside it if the reminder row reaches the message cheaply, otherwise leave it as a follow-up.
+- **H2 (prep):** the migrations move after `main`'s last (0280 with U2) and `app.platform_only_permissions()` carries every key of U2's 0273 plus `finance.reminders.process`; `PLATFORM_ONLY_PERMISSIONS` and SECURITY §3.1 the same.
+- **L4 (prep):** check the chat pictures at the baselines; if one moves, deactivate the seed's map after its run.
+Do not take `main` in during the fix round; the prep does.
