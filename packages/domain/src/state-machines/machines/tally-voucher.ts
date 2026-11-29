@@ -3,7 +3,14 @@ import { defineMachine, type Guard } from '../define-machine';
 
 export { TALLY_VOUCHER_STATES, type TallyVoucherState };
 export type TallyVoucherEvent =
-  'ingest' | 'match' | 'queue' | 'link' | 'alter' | 'tombstone' | 'reverse';
+  | 'ingest'
+  | 'match'
+  | 'queue'
+  | 'link'
+  | 'unlink'
+  | 'alter'
+  | 'tombstone'
+  | 'reverse';
 
 export interface TallyVoucherRecord {
   state: TallyVoucherState | null;
@@ -66,12 +73,12 @@ export const tallyVoucherMachine = defineMachine<
   name: 'tally_voucher',
   title: 'Tally voucher',
   summary:
-    'The reconciliation state of a `tally_vouchers` row (and of a `tally_purchase_vouchers` row, which follows the same states); a tombstone is also written to the append-only `tally_voucher_tombstones`. TC2 fires `ingest`, `alter` and `tombstone`; matching (`match`, `queue`, `link`, `reverse`) comes with TC3.',
+    'The reconciliation state of a `tally_vouchers` row (and of a `tally_purchase_vouchers` row, which follows the same states); a tombstone is also written to the append-only `tally_voucher_tombstones`. TC2 fires `ingest`, `alter` and `tombstone`; TC3 fires `match`, `queue`, `link`, `unlink` and `reverse`, and undoes the link of a changed voucher before matching it again.',
   sources: [
     'BLUEPRINT §8.8, §19 item 2',
     'PRD FIN-02, FIN-03',
     'DATABASE §6.7',
-    'docs/03-roadmap-appendix/phase5.md §6.3',
+    'docs/03-roadmap-appendix/phase5.md §6.3, §7.1',
   ],
   states: TALLY_VOUCHER_STATES,
   initial: 'received',
@@ -118,11 +125,29 @@ export const tallyVoucherMachine = defineMachine<
       event: 'link',
       to: 'linked',
       permission: 'finance.recon.write',
+      scope: 'entity',
       guard: targetGiven,
       effects: [
         { key: 'link', description: 'write `reconciliation_links` as a manual match' },
         applyEffects,
       ],
+    },
+    {
+      from: ['linked'],
+      event: 'unlink',
+      to: 'unlinked',
+      permission: 'finance.recon.write',
+      scope: 'entity',
+      effects: [
+        {
+          key: 'undo_link',
+          description:
+            'write the reversing `reconciliation_links` row and reverse what the link applied',
+        },
+        { key: 'review_queue', description: 'back in the review queue' },
+      ],
+      note: 'Accounts, from the review queue, when the link was wrong.',
+      proposed: true,
     },
     {
       from: ['received', 'linked', 'unlinked'],

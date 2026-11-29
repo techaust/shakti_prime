@@ -104,6 +104,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // TC3: Tally vouchers reconciled (`finance.recon.match`): it reads the waiting vouchers and the
+    // orders they may belong to, links, applies and undoes through definers, and reads no voucher,
+    // order or customer by a person's rule.
+    { key: 'finance.recon.match', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

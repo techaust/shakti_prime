@@ -193,6 +193,11 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // TC3: reconciling Tally vouchers (docs/03-roadmap-appendix/phase5.md §7.1, question 5 (a)): held
+  // only by the platform's worker principal, which links a voucher to its order on a unique match,
+  // applies receipts and credit notes to the order's payments and undoes what a changed or removed
+  // voucher did, through narrow definers, nothing more.
+  'finance.recon.match',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -293,6 +298,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // TC3 reconciliation.
+  'finance.recon.match',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -482,6 +489,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // TC3 reconciliation.
+  'finance.recon.match': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

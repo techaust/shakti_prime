@@ -118,6 +118,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // TC3 reconciliation.
+  'finance.recon.match': 'Match records from Tally to their orders',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

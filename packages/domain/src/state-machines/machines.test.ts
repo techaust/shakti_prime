@@ -89,6 +89,8 @@ const FIXTURES: Fixture[] = [
     machine: paymentMilestoneMachine,
     record: { ruleMet: true, loanGate: 'none' },
     params: { reason: 'Settled in person' },
+    // TC3: a payment taken back leaves it due only if it had fallen due.
+    events: { unpay: { record: { fellDue: true } } },
   },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
@@ -158,6 +160,9 @@ const FIXTURES: Fixture[] = [
           },
         },
       },
+      // TC3: an order goes back once its sales voucher is no longer linked.
+      uninvoice: { record: { voucherLinked: false } },
+      reopen: { record: { voucherLinked: false } },
     },
   },
   {
@@ -676,6 +681,43 @@ const GUARDS: GuardCase[] = [
     record: { hasActiveDispatch: true },
     code: 'conflict',
     reason: 'order_already_dispatched',
+  },
+  // TC3: an order taken back by its vouchers; a payment taken back from its milestone.
+  {
+    fixture: 'sales_order',
+    from: 'invoiced',
+    event: 'uninvoice',
+    record: { voucherLinked: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_voucher_linked',
+  },
+  {
+    fixture: 'sales_order',
+    from: 'closed',
+    event: 'reopen',
+    record: { voucherLinked: true, balanceDue: '0.00' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_still_settled',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay',
+    record: { fellDue: false },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_not_due',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay_pending',
+    record: { fellDue: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_fell_due',
   },
   // Dispatch
   {

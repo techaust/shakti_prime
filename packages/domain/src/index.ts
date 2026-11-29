@@ -1084,6 +1084,10 @@ export {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from './commands/finance/index';
 export {
   milestoneDueOn,

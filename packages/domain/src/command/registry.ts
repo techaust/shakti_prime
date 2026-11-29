@@ -276,6 +276,10 @@ import {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from '../commands/finance/index';
 // J2 customer loans.
 import { createCustomerLoan } from '../commands/crm/loans-create';
@@ -556,6 +560,10 @@ export const commands = Object.freeze({
   [planMilestonesByHand.name]: planMilestonesByHand,
   [planConfirmedMilestones.name]: planConfirmedMilestones,
   [waiveMilestone.name]: waiveMilestone,
+  // TC3 reconciliation.
+  [reconcileVouchers.name]: reconcileVouchers,
+  [linkVoucher.name]: linkVoucher,
+  [unlinkVoucher.name]: unlinkVoucher,
   [publishPaymentTerms.name]: publishPaymentTerms,
   [attachProformaPdf.name]: attachProformaPdf,
   [settleCancelledOrder.name]: settleCancelledOrder,
