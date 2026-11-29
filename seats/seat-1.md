@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 29-11-2026 06:47 UTC
+updated: 29-11-2026 08:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -283,3 +283,11 @@ run_file: docs/runs/phase5/fn3-collections.md
 wait_for: report: fn3-collections done
 done_when: review: fn3-collections done
 note: Tier A. The brief's checklist: never two reminders a day or on a rerun (the three unique keys, concurrent runs); no reminder for a loan-held milestone; opt-out and template rules kept; the export audited with its filters and row count; nothing records a payment. Also: the public QR route (/api/v1/pay/qr/<token>): what the token carries and binds, its expiry, its key's derivation, and that it reveals nothing beyond the UPI link; the definers' grants and permission checks (platform-only, app_reader); app.platform_only_permissions() carries every key of main's latest.
+
+lane: 152
+role: review
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: report: fn3-collections fixes
+done_when: review: fn3-collections fixes checked
+note: a re-check of the fix round only (the diff from the lead's triage commit to the fixes report) against H1, M1, L1, L2 and L3, H1 first: reproduce the zero-amount milestone again and show it is neither listed nor queued, and that one raising milestone no longer stops the run. Write the result under the triage and commit "review: fn3-collections fixes checked".
