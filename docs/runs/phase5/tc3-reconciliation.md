@@ -5,9 +5,9 @@
 | Branch | `feat/tc3-reconciliation` on GitHub, from `main` `4a0309a3` (TC2 #314 and FN1 #309 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
-| Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to the early check |
-| State | early check |
-| Next step | the lead reads the early check's diff; then the builder for the review queue, the dealer outstanding switch and the journeys |
+| Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
+| State | done |
+| Next step | the reviewer, then the lead's integration (QStash URL groups and `checks-ok` by the owner) |
 
 ## Brief
 Build [phase5 §7.1](../../03-roadmap-appendix/phase5.md#71-tc3-reconciliation) as written, with questions 4 (a), 5 (a) and 11 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -120,3 +120,69 @@ Shared registration points take one line or one block each, kept together under 
 - The commission accrual is released by setting `released_at` (S2's column) when the order owes nothing with at least one milestone paid, and withdrawn when that is undone; `finance.order.paid` is emitted for HR3.
 
 **Next, after the lead's read:** the review queue `/finance/reconciliation` (the list with candidates, Link and Unlink, `EXPLAIN` of the list), the dealer outstanding switch (question 11: `tally_ledgers` replacing the manual entry once a company has synced, the manual command refused there, the credit check reading the synced figure), the journeys with axe, the design's "Built" record, and the full checks.
+
+### 29-11-2026, done (seat, worktree `tc3-reconciliation`, Postgres 54331, app 3031)
+On from the early check, whose assumptions stand. The lead's six points are settled: (1) TC2's two emits are kept, and a test shows that a batch with no sale, receipt or credit note emits nothing; (2) the URL groups are under "For the owner" below; (3) `paid` and `closed` are no longer final, stated in SECURITY's reconciliation paragraph and in the machines' documents; (4) and (6) are named follow-ups in the design's "Built" record; (5) phone matching stays a method value only. Skills loaded: `add-table`, `add-command`.
+
+**Built since the early check:**
+- **The review queue** `/finance/reconciliation` (Finance › Reconciliation in the menu, `finance.recon.write`):
+  - one company's waiting records (sales, receipts, credit notes, a purchase shown only with `procurement.rate.read`), each with the orders it could belong to: number, customer, what each still owes, and a Link button;
+  - a "Find the order" dialog that finds an order or proforma by its number; its Find button sits in the field's `actions`;
+  - the linked records, newest first, each with its order and an Unlink button.
+  - Files: `apps/web/src/app/(bos)/finance/{layout,reconciliation/page}.tsx`, `components/finance/reconciliation-screen.tsx`, `actions/reconciliation.ts`, `screens/reconciliation.ts`, `nav.ts`, `session-gate.ts`, `i18n/client-namespaces.ts` (scope `/finance`), `en.json` (`reconciliation.*`, `nav`, `home.hint`), `copy-lint.config.json` (two button keys).
+- **Queries** (`packages/domain/src/queries/finance/reconciliation.ts`): `listReconQueue`, `listLinkedVouchers`, `findReconTargets`. Each checks `finance.recon.write` in the company; customers' names and order numbers are read as the caller reads them. New contracts sit in `contracts/finance/reconciliation.ts`.
+- **Dealer outstanding (question 11 (a))**, migration `0287_tc3_queue_outstanding` (custom):
+  - `app.tally_company_synced()`: a company has synced once its connector's cursor has moved past 0.
+  - `app.dealer_credit_position()` (S2's, the one place the exposure is worked out) is redefined. For a synced company it reads:
+    - the dealer's Sundry Debtors ledger balance: found by GSTIN, else by name in any case, in the Tally company holding the newest of them; a debit balance (negative, as Tally signs it) is owed, never below nothing;
+    - the oldest linked sale on an order still owing;
+    - only the confirmed orders with no sale linked yet.
+  - A company with no connector keeps the manual figure exactly as before.
+  - The confirmation's credit check reads the synced figure through the same function.
+  - `sales.dealer_outstanding.record` is refused there (`outstanding_from_tally`). `/dealer-credit` says the figure comes from Tally and hides "Enter outstanding" (`DealerCreditPageDto.fromTally`).
+  - Indexes for the two queue lists and for the ledger lookups.
+- **Documents:** the design's "Built (TC3)" record with the two follow-ups; DATABASE §4.1 (`tally_company_synced`, the redefined `dealer_credit_position`) and the `dealer_outstanding` row; SECURITY's reconciliation paragraph (states no longer final, the outstanding switch); `pnpm db:docs` and `machines:docs` regenerated.
+- **Journeys:** `apps/web/e2e/reconciliation.spec.ts`, seeded by `e2e/setup/reconciliation.ts`. Per project, a dealer of company 1 with its GSTIN and confirmed order (FN1's seed helpers, now exported), and its Tally receipt for the advance waiting unlinked; each run puts the receipt and the order's payments back.
+  1. Accounts link the receipt to the suggested order, see the advance Paid on the order's Payments tab, unlink it and see the advance Due again.
+  2. Accounts find the order by its number in the dialog.
+  - Both run axe; screenshots: `reconciliation-waiting-receipt` and `reconciliation-find-order`.
+- **JavaScript budget:** `/finance/reconciliation` gets 244 kB (measured 232.0 kB plus 5 %). Four pages went past their budget by 0.1 to 0.6 kB with the menu's new entry, so each is raised by 1 kB with its reason: `/price-master`, `/catalogue`, `/inventory/hubs`, `/admin/activity`. This is a checks change (`js-budget.json`).
+
+**Tests added since the early check:**
+- `packages/domain/tests/commands/reconciliation.test.ts`, now 20 tests (+5):
+  - a batch with only a purchase emits no `tally.batch.ingested`, and the next one with a receipt emits one;
+  - the queue lists a waiting receipt with its two candidates and the customer's name; an order is found by its number in any case; once linked, the receipt leaves the waiting list for the linked one; the queue is refused without the grant and in another company;
+  - dealer outstanding from Tally: by GSTIN (12,345.50 from a balance of -12,345.50, as of the ledger's date, the oldest linked sale still owed, an invoiced order not counted again), by name in any case (800.00, a confirmed order not yet invoiced counted), `fromTally` on the page, and the manual entry refused with `outstanding_from_tally`.
+  - The suite now reconciles in company 3, which TC2's suites sync too, so company 4, whose dealer outstanding the order suites enter by hand, never syncs.
+- Updated: `catalogue.test.ts` (the two subscribed types), `grants.test.ts` (the reader's `tally_company_synced`), `reader-parity.test.ts` (both queue lists on both pools).
+
+**Checks** (each through `tools/integration/heavy.sh`; the slot's database migrated and seeded fresh at the start of this lane):
+- `pnpm format:check`: all files use Prettier code style.
+- `pnpm lint` (whole repository): clean.
+- `pnpm typecheck`: 12 tasks successful.
+- Unit (`turbo run test --force`), 12 tasks successful: contracts 347; db 172; domain 3,230; web 175 files, 1,314 passed, 1 skipped; tally-connector 68 passed, 1 skipped; ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23.
+- Security suites, one workspace at a time: db 74 files, 2,345 passed; domain 125 files, 1,777 passed; web 47 files, 550 passed (after the reader-parity and reader-definer fixes; a first db run had one `alert-counts.test.ts` case fail on a duplicate `agent_configs` row, a test outside this slice that passed alone and in the rerun)
+- `pnpm copy-lint`: clean.
+- `pnpm build`: 2 tasks successful. `pnpm --filter web js-budget`: every page within its budget (85 pages).
+- Journeys: `reconciliation.spec.ts` 25 passed (setup and both journeys in all three projects). An earlier run of `reconciliation.spec.ts`, `finance.spec.ts` and `orders.spec.ts` passed every finance and orders journey; my own journey's two failures there were in the test's checks and are fixed. Run with `--ignore-snapshots`: no baseline is made outside the Playwright image, so the lead makes the two new Linux baselines.
+- `EXPLAIN (ANALYZE)` under row security as Accounts (company 3):
+  - waiting list: index-only scans on `tally_vouchers_queue_idx` and `tally_purchase_vouchers_queue_idx`, 0.22 ms;
+  - linked list: `tally_vouchers_linked_idx` then the links, 6.7 ms at 16 vouchers, where the planner prefers a bitmap scan over `reconciliation_links`;
+  - the matcher's lookups are in the early check.
+
+**For the owner:**
+1. Before the hosted migrate: make the QStash URL groups `evt-tally.batch.ingested` and `evt-tally.vouchers.tombstoned`, each pointing at `/api/v1/workers/outbox/<type>`, as every subscribed type needs.
+2. The pull request changes `apps/web/js-budget.json` (the new page and four 1 kB raises), so it needs the `checks-ok` label.
+
+**For the lead:**
+- Migrations `0285`, `0286` and `0287` follow `main`'s `0284`; J5 (#315, 0285 to 0287) will likely merge first, so they move after it at the merge.
+- `0286` redefines `app.platform_only_permissions()` (TC2's keys plus `finance.recon.match`) and `app.guard_commission_accrual()`; `0287` redefines `app.dealer_credit_position()`. Check each against `main`'s latest at the merge (FN3 adds a platform-only key too).
+- Two screenshot baselines to make: `reconciliation-waiting-receipt` and `reconciliation-find-order`.
+- On this slot's database the suites and the journeys' seed shared one database: the seed refused manual outstanding where the suites had left companies synced, so the test cursors were cleared before the journeys. The journeys run on their own database in CI, where this cannot happen.
+- **Follow-ups (named in the design):** invoicing an order whose sale was linked before it was dispatched, once its dispatch completes, falls to whichever of D2 and TC3 merges second; a `days_after_invoice` milestone falls due by FN3's daily scan.
+
+**Assumptions** (since the early check):
+- "Synced" means the company's cursor moved past 0 (a batch accepted). A dealer with no ledger found shows no figure, as a dealer with no manual entry did. The oldest unpaid invoice comes from TC3's links only, so a Tally sale not linked to a BOS order is not seen.
+- A dealer's ledgers are taken from the one Tally company holding the newest of them, since each financial year's Tally company carries the last one's balance forward.
+- The queue shows at most five candidates a record; others are found by number.
+- The dealer credit screen hides "Enter outstanding" for a synced company and says why.
