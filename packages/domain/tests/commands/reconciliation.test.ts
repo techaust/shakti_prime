@@ -876,7 +876,7 @@ describe('two at once (the review of 29-11-2026)', () => {
     const call = () =>
       executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, { entityId: E });
     const [first, second] = await Promise.all([call(), call()]);
-    expect((first?.linked ?? 0) + (second?.linked ?? 0)).toBe(1);
+    expect(first.linked + second.linked).toBe(1);
     expect(await paymentsOf(130)).toEqual({ count: 1, sum: '2000.00' });
     expect(await milestones(o)).toEqual({ advance: 'part_paid 2000.00', balance: 'pending 0.00' });
   });
