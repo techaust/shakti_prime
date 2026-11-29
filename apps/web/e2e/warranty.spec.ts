@@ -109,12 +109,13 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await replace
       .getByLabel('From bin')
       .selectOption({ label: `${storageBin}, ${STOCK_JOURNEY.hub.name}` });
-    await replace.getByLabel('Serial number of the replacement').fill(replacementNo);
     await replace.getByLabel('The faulty item').selectOption({ label: 'Back with us now' });
     await replace
       .getByLabel('Quarantine bin')
       .selectOption({ label: `${WARRANTY_JOURNEY.quarantineBin}, ${STOCK_JOURNEY.hub.name}` });
+    // Pictured before the replacement's serial number, which names the run.
     await snap(page, 'warranty-replace-dialog', { element: replace });
+    await replace.getByLabel('Serial number of the replacement').fill(replacementNo);
     await expectNoAxeViolations(page);
     await replace.getByRole('button', { name: 'Give the replacement' }).click();
     await expect(page.getByText('Replacement given.')).toBeVisible();
@@ -128,7 +129,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
       .selectOption({ label: 'Journey pump supplier' });
     // Pictured before the reference, which names the run.
     await snap(page, 'warranty-rma-dialog', { element: rma });
-    await rma.getByLabel('Supplier’s return reference').fill(`RMA-${run}`);
+    await rma.getByLabel("Supplier's return reference").fill(`RMA-${run}`);
     await expectNoAxeViolations(page);
     await rma.getByRole('button', { name: 'Send to the supplier' }).click();
     await expect(page.getByText('Sent to the supplier.')).toBeVisible();
