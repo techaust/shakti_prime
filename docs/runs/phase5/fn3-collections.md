@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payment reminders to customers, ageing and exports |
 | Usage | briefed 29-11-2026 06:00 UTC by the lead (Opus 5.5 at high); built from 29-11-2026 by the builder (Opus 5.5 at high, on the seat's own account) |
-| State | early check reported |
-| Next step | the lead reads the early-check diff, then the builder continues with the ageing view, the UPI id field and the screens |
+| State | done reported |
+| Next step | the lead: review, then the journeys and their Linux baselines at integration |
 
 ## Brief
 Build [phase5 §7.2](../../03-roadmap-appendix/phase5.md#72-fn3-collections) as written, with question 4 (a) (a payment exists only from a Tally receipt; the UPI link and QR only invite payment). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -96,6 +96,88 @@ Skills loaded: `add-table`, `add-command`. Stopped at the early check as the bri
 **For the lead**
 - A partial index `payment_milestones (entity_id, due_on) where state in ('due', 'part_paid')` would keep the daily read off a full scan as orders grow; it is on FN1's table, so it is left for your call.
 - The migrations widen `whatsapp_templates_header_check` and add `entities_upi_id_check`, both `NOT VALID`; whichever slice merges second carries `finance.reminders.process` in `app.platform_only_permissions()`.
+
+### 29-11-2026, seat (cloud VM worktree `fn3-collections`, Postgres 54331, app 3031): done
+I went on from the early check (lane 149) with the lead's notes. The lead accepted assumptions 1 to 7. Assumption 8 is replaced: `app.payment_reminder_facts()` is now executable by `app_user` only, and `grants.test.ts` matches. The slot database had been recreated empty, so I edited the unmerged migrations in place and migrated afresh; no migration hash was patched.
+
+**Built since the early check**
+- **Migrations:**
+  - `0272_fn3_collections.sql` was regenerated with the partial index `payment_milestones_open_due_idx (entity_id, due_on) where state in ('due', 'part_paid')`, declared in `packages/db/src/schema/finance.ts`. Its two checks stay `NOT VALID`.
+  - `0273_fn3_collections_rls.sql` is as it was, except that the facts definer is granted to `app_user` alone.
+- **The ageing view:**
+  - Contracts: `AgeingInput`, `AgeingDto`, `AgeingRowDto` and `AgeingAmountsDto` (`packages/contracts/src/finance/collections.ts`).
+  - The query `readAgeing()` (`packages/domain/src/queries/finance/ageing.ts`). It reads one company's milestones that are due or part paid, under the viewer's own `finance.read`, grouped by customer. The buckets are 0 to 30, 31 to 60, 61 to 90 and over 90 days, from `WORKSHOP_DEFAULTS.finance.ageingBucketDays`. It filters by all, customers or dealers, lists at most 1,000 rows largest first, and its totals cover every row.
+  - The export command `finance.ageing.export` (`commands/finance/ageing-export.ts`): `reports.export` plus `finance.read`, people only. Its audit row records `ageingKind`, `asOf` and `rowCount`, each labelled in the activity log, with a new code group `ageingKind`.
+  - Actions in `apps/web/src/actions/collections.ts`.
+  - The page `/finance/ageing`, with its layout (client scope `/finance`), loading screen and `AgeingScreen` (`apps/web/src/components/finance/ageing-screen.tsx`). The menu entry is `finance-ageing` (`finance.read` at own scope).
+  - Download file asks the audited export again and saves a CSV in the browser (`apps/web/src/screens/collections.ts`). The CSV quoting moved into a shared `apps/web/src/screens/csv.ts`, which the import reconciliation now uses too.
+- **The order page's reminder history:** `OrderRemindersPanel` (a server component) under the Payments tab, showing each reminder's day, payment, step, amount and whether it carried the UPI link and QR code. `listOrderReminders` now answers each payment's label.
+- **Settings › Companies:** the UPI ID field validates against `UpiIdSchema` (a VPA), and its help text now says what a UPI ID looks like and that reminders carry it.
+- **Journeys:**
+  - `apps/web/e2e/collections.spec.ts`, four tests per project:
+    - Accounts sees the customer's advance in the first bucket and downloads the file, whose heading and row are checked.
+    - Accounts filters to dealers only.
+    - Accounts sees the order's single reminder, and the seed recorded one reminder from the job's first run and none from its second.
+    - The Executive is refused an invalid UPI ID, and nothing is saved.
+  - All four run with axe; three take snapshots.
+  - The seed is `apps/web/e2e/setup/collections.ts`. It maps company 1's `payment_due` to a plain template, makes a customer per project with a chat and a consent and a confirmed order whose advance Accounts plans by hand, then runs `runPaymentReminders()` twice on its own clock. `ensureConfirmedOrder` in `setup/finance.ts` is now exported and takes the order's account type from the customer.
+- **Registrations and docs:**
+  - `/finance` added to `BOS_PREFIXES`.
+  - `download` added to the copy-lint button keys.
+  - The JavaScript budgets set as measured.
+  - API §3.7: the QR route is described in prose and kept out of the contract catalogue, as `files/local` is.
+  - DATABASE (the index); phase5 §7.2's **Built (FN3)** record; the PRD traceability row for FIN-04.
+  - `docs/data` and `docs/state-machines` regenerated.
+
+**Tests added since the early check:** 30 tests across six files, plus two existing sweeps updated.
+- `collections.test.ts` (domain), +5, now 21:
+  - `readAgeing` puts each amount in its bucket at the boundaries (0, 30, 31, 61 and 120 days, one milestone part paid, a paid one ignored).
+  - It shows customers or dealers alone when asked.
+  - It reads under the viewer's own `finance.read`: the owner sees only their customers, another caller sees nothing, a store manager is refused, and another company is refused.
+  - The export answers the view's rows and writes its audit row.
+  - The export refuses a caller without `reports.export`, an agent, and another company.
+- `packages/contracts/src/finance/collections.test.ts`: 2 (the UPI id rule).
+- `apps/web/src/screens/collections.test.ts`: 2 (the download's lines, and no formula injection).
+- `apps/web/e2e/collections.spec.ts`: 4 tests × 3 projects, not run on the seat.
+- The agent refusal sweep covers `finance.ageing.export`, and reader parity covers `readAgeing`.
+
+**Checks**
+- `pnpm test:security` (migrate, seed, all three suites) on the recreated slot database, run whole after the last code change: db 2117 passed (72 files), domain 1716 passed (123 files), web 515 passed (44 files).
+- `pnpm typecheck`: 12 of 12 tasks successful.
+- `pnpm lint` (whole repository, through the lock): exit 0.
+- Unit tests: contracts 349 passed, domain 3012 passed, web 1300 passed (1 skipped).
+- `pnpm copy-lint`: "catalogues and templates are clean".
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `pnpm build`: exit 0, `/finance/ageing` built.
+- `pnpm --filter web js-budget`: "Every page is within its budget (77 pages)", after the budget changes below.
+- `pnpm --filter web e2e:seed`: ran clean on the slot database. The collections seed recorded `firstRun: 1, secondRun: 0` for each of the three projects.
+- `playwright test e2e/collections.spec.ts --list`: 12 journey tests listed. Journeys cannot sign in on a seat, so none was run; you run them and make the Linux baselines.
+- `EXPLAIN (ANALYZE, BUFFERS)`:
+  - `app.payment_reminders_due()`'s query for company 3, with the platform's settings (128 milestones, 108 open in company 3). Shown with `enable_seqscan = off`, because at this size the planner prefers a sequential scan.
+    - Plan: a bitmap index scan on `payment_milestones_open_due_idx` (`entity_id = 3 and due_on <= day`), an index scan on `payment_reminders_milestone_day_unique` for the milestone anti-join, and an index-only scan on `payment_reminders_account_day_unique` for the customer-and-day check. 6.0 ms.
+  - The ageing query as `app_user` under row security, with Accounts' settings for company 3: a sequential scan of the small `payment_milestones` table with `app.order_finance_readable()` in the filter, orders by primary key, and the customer read through `account_entities_account_entity_key`. 4.4 ms for 108 milestones.
+  - `listOrderReminders` reads by `payment_reminders_order_idx`. I could not run it under row security from the migrator (it cannot `set role app_user`), so there is no EXPLAIN for it.
+
+**Checks files changed (the owner's `checks-ok` needed):** `apps/web/js-budget.json`.
+- `/finance/ageing` is new at 244 kB (measured 231.5 kB, plus 5 %).
+- `/admin/integrations` goes from 243 to 244 kB (243.2 kB measured) and `/calling` from 208 to 209 kB (208.1 kB measured). Both rises come from the shell's new menu entry, and each reason says so.
+- Not a checks file, but changed: `tools/copy-lint/copy-lint.config.json` (the `download` button key).
+
+**Assumptions and decisions the brief did not settle**
+- **Ageing basis:** outstanding is what is still to pay on milestones that are due or part paid, by days past each one's due day (IST). A pending milestone (not yet due) is not counted.
+- **Dealer or customer:** a row is a dealer when its orders' `account_type` is `dealer`; everything else counts as a customer. A customer the viewer cannot read shows as "Customer you cannot see", with their amounts.
+- **The export:** it answers the rows, and the browser writes the CSV, as the import reconciliation does (the domain has no file store for exports yet). Each download is one audited command, and a double press acts once because the form's idempotency key is reused. Amounts in the file are plain numbers.
+- **Reminder history:** shown to whoever reads the order's Payments tab, as a server component, so the order page's JavaScript did not grow.
+- **The journeys' customers** are company 1 farmers held by the Lead Converter. Company 1's UPI id is left untouched so FN1's proforma pictures do not change; that is why the journey's template is plain. The QR path is covered by `apps/web/tests/payment-reminders.test.ts`.
+- **The order seed** now takes the account type from the account, not a fixed `dealer`. FN1's dealers get the same value as before.
+
+**For the lead**
+- Baselines to make at integration:
+  - the new snapshots `collections-ageing` and `collections-order-reminders`;
+  - `whatsapp-templates` changes, because Settings › WhatsApp templates now lists the Payment due update for each company;
+  - the menu gained an entry, so pictures showing the full sidebar may shift.
+- Whichever slice merges second must carry `finance.reminders.process` in `app.platform_only_permissions()`.
+- Model and effort: Opus 5.5 at high throughout.
 
 ## Review
 
