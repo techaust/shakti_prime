@@ -243,7 +243,7 @@ describe('the dispatch definers check their own grant and company', () => {
   });
 });
 
-describe('the second lane\'s definers', () => {
+describe("the second lane's definers", () => {
   it('keep the watch to the platform, the print loader to the render worker, and the order facts to dispatchers', async () => {
     expect(
       await failure(as(manager, sql`select * from app.eway_watch(${E}::smallint, now(), 10)`)),
@@ -252,10 +252,17 @@ describe('the second lane\'s definers', () => {
       await failure(as(exec, sql`select app.challan_for_print(${newId()}::uuid)`)),
     ).toMatchObject({ code: '42501', message: 'files.process is required' });
     expect(
-      await failure(as(manager, sql`select app.attach_challan_pdf(${E}::smallint, ${newId()}::uuid, ${newId()}::uuid)`)),
+      await failure(
+        as(
+          manager,
+          sql`select app.attach_challan_pdf(${E}::smallint, ${newId()}::uuid, ${newId()}::uuid)`,
+        ),
+      ),
     ).toMatchObject({ code: '42501' });
     expect(
-      await failure(as(lc, sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`)),
+      await failure(
+        as(lc, sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`),
+      ),
     ).toMatchObject({ code: '42501' });
     // A transfer has no order: no facts, even for its dispatcher.
     const facts = (await as(

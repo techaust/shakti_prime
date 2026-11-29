@@ -96,18 +96,42 @@ export function DispatchActionsBar({
           </Button>
         ) : null}
         {allowed.ready ? (
-          <Button variant={allowed.pick ? 'secondary' : 'primary'} onClick={() => { setOpen('ready'); }}>
+          <Button
+            variant={allowed.pick ? 'secondary' : 'primary'}
+            onClick={() => {
+              setOpen('ready');
+            }}
+          >
             {t('markReady')}
           </Button>
         ) : null}
         {allowed.eway ? (
-          <Button variant="secondary" onClick={() => { setOpen('eway'); }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setOpen('eway');
+            }}
+          >
             {t('eway')}
           </Button>
         ) : null}
-        {allowed.depart ? <Button onClick={() => { setOpen('depart'); }}>{t('depart')}</Button> : null}
+        {allowed.depart ? (
+          <Button
+            onClick={() => {
+              setOpen('depart');
+            }}
+          >
+            {t('depart')}
+          </Button>
+        ) : null}
         {allowed.deliver ? (
-          <Button onClick={() => { setOpen('deliver'); }}>{t('deliver')}</Button>
+          <Button
+            onClick={() => {
+              setOpen('deliver');
+            }}
+          >
+            {t('deliver')}
+          </Button>
         ) : null}
         {dispatch.challanFileId === null ? null : (
           <Button
@@ -131,7 +155,12 @@ export function DispatchActionsBar({
           </Button>
         )}
         {allowed.cancel ? (
-          <Button variant="danger" onClick={() => { setOpen('cancel'); }}>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setOpen('cancel');
+            }}
+          >
             {t('cancel')}
           </Button>
         ) : null}
@@ -272,7 +301,9 @@ function ReadyDialog({ dispatch, onClose, onDone }: DialogProps) {
             ...optional(data, 'driverName'),
             ...optional(data, 'driverPhone'),
           },
-          (answer) => { onDone(t('readied', { number: answer.challanNo ?? '' })); },
+          (answer) => {
+            onDone(t('readied', { number: answer.challanNo ?? '' }));
+          },
         );
       }}
     >
@@ -308,7 +339,9 @@ function EwayDialog({ dispatch, onClose, onDone }: DialogProps) {
             linkedRefType: formText(data, 'linkedRefType'),
             linkedRef: formText(data, 'linkedRef'),
           },
-          () => { onDone(t('ewayRecorded')); },
+          () => {
+            onDone(t('ewayRecorded'));
+          },
         );
       }}
     >
@@ -369,7 +402,9 @@ function DepartDialog({ dispatch, onClose, onDone }: DialogProps) {
             ...optional(data, 'driverName'),
             ...optional(data, 'driverPhone'),
           },
-          () => { onDone(t('departed', { number: dispatch.dispatchNo })); },
+          () => {
+            onDone(t('departed', { number: dispatch.dispatchNo }));
+          },
         );
       }}
     >
@@ -443,7 +478,9 @@ function DeliverDialog({
         if (photo === undefined) return;
         deliver.run(
           { entityId: dispatch.entityId, dispatchId: dispatch.id, arrivalPhotoFileId: photo },
-          () => { onDone(t('delivered', { number: dispatch.dispatchNo })); },
+          () => {
+            onDone(t('delivered', { number: dispatch.dispatchNo }));
+          },
         );
       }}
     >
@@ -492,7 +529,9 @@ function CancelDialog({ dispatch, onClose, onDone }: DialogProps) {
             dispatchId: dispatch.id,
             reason: formText(data, 'reason'),
           },
-          () => { onDone(t('cancelled', { number: dispatch.dispatchNo })); },
+          () => {
+            onDone(t('cancelled', { number: dispatch.dispatchNo }));
+          },
         );
       }}
     >

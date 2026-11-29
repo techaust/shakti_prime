@@ -70,13 +70,15 @@ export function PickingScreen({
     if (line === undefined) return;
     if (line.tracked) {
       if (codes.length === 0) return;
-      pick.run({ entityId, dispatchId, lineId: line.id, serialNos: codes }, (answer) => { picked(answer.qtyPicked); },
-      );
+      pick.run({ entityId, dispatchId, lineId: line.id, serialNos: codes }, (answer) => {
+        picked(answer.qtyPicked);
+      });
       return;
     }
     const qty = stockQty(formText(new FormData(e.currentTarget), 'qty'));
-    pick.run({ entityId, dispatchId, lineId: line.id, qty: qty ?? '' }, (answer) => { picked(answer.qtyPicked); },
-    );
+    pick.run({ entityId, dispatchId, lineId: line.id, qty: qty ?? '' }, (answer) => {
+      picked(answer.qtyPicked);
+    });
   }
 
   return (
