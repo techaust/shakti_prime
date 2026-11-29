@@ -1,4 +1,6 @@
 import {
+  // J5 scheduling board
+  UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
@@ -340,6 +342,8 @@ import {
   LABEL_KINDS as LABEL_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
+  // J5 scheduling board
+  UNAVAILABILITY_KINDS,
 } from './contract-values';
 import {
   BARCODE_MAX_LENGTH,
@@ -502,6 +506,8 @@ describe('the contract values copied for the browser', () => {
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
+    // J5 scheduling board
+    expect(UNAVAILABILITY_KINDS).toEqual(UnavailabilityKindSchema.options);
     // FN1 proformas and payment milestones
     expect(MILESTONE_DUE_RULES_WEB).toEqual(MilestoneDueRuleSchema.options);
     expect(MILESTONE_LOAN_GATES_WEB).toEqual(MilestoneLoanGateSchema.options);

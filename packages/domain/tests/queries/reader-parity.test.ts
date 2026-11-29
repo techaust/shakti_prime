@@ -236,6 +236,15 @@ import {
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+// J5 scheduling board
+import {
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  suggestScheduleSlots,
+} from '../../src/queries/projects/schedule-board';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -513,6 +522,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),
   listAccountLoans: (ctx) => listAccountLoans(ctx, { entityId: 1, accountId: newId() }),
   listLenders: (ctx) => listLenders(ctx, { entityId: 1 }),
+  // J5 scheduling board
+  listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
+  listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
 };
@@ -564,6 +576,26 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J1: Account 360's projects and the order page's link.
   accountProjects: (ctx) => accountProjects(ctx, { entityId: 1, accountId: newId() }),
   orderProject: (ctx) => orderProject(ctx, { entityId: 1, orderId: newId() }),
+  // J5: the board of a week far ahead, the steps waiting for a visit, a visit's conflicts and the
+  // slot finder's free times.
+  scheduleBoard: (ctx) => scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 7 }),
+  scheduleCrewBoard: (ctx) =>
+    scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
+  scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  checkScheduleVisit: (ctx) =>
+    checkScheduleVisit(ctx, {
+      entityId: 1,
+      projectId: newId(),
+      engineerId: newId(),
+      startsAt: '2099-01-05T04:00:00.000Z',
+      endsAt: '2099-01-05T05:00:00.000Z',
+    }),
+  suggestScheduleSlots: (ctx) =>
+    suggestScheduleSlots(
+      ctx,
+      { entityId: 1, projectId: newId(), firstDay: '2099-01-05', durationMin: 60 },
+      new Date(NOW),
+    ),
   // The answer names the dealer asked for, so both pools are asked for the same one.
   dealerCreditHistory: (ctx) => dealerCreditHistory(ctx, { entityId: 1, accountId: NO_DEALER }),
   previewSalesOrder: (ctx) =>

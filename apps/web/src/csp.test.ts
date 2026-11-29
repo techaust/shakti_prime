@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, fileUploadOrigins, sentryIngestOrigin } from './csp';
+import {
+  contentSecurityPolicy,
+  fileUploadOrigins,
+  mapTileOrigins,
+  sentryIngestOrigin,
+} from './csp';
 
 describe('Content-Security-Policy (AUDIT L43)', () => {
   it('runs only scripts that carry this request nonce, and never inline ones without it', () => {
@@ -63,5 +68,23 @@ describe('the file bucket in the page policy', () => {
     expect(
       fileUploadOrigins({ FILES_BUCKET: 'ok-bucket', FILES_KMS_KEY_ID: 'k', AWS_REGION: 'x y' }),
     ).toEqual([]);
+  });
+});
+
+describe('the scheduling board map in the page policy (J5)', () => {
+  it('lets the browser fetch tiles only from the https origin the tile address names', () => {
+    expect(mapTileOrigins({})).toEqual([]);
+    expect(mapTileOrigins({ SCHEDULE_MAP_TILE_URL: '' })).toEqual([]);
+    expect(mapTileOrigins({ SCHEDULE_MAP_TILE_URL: 'http://tiles.local/{z}/{x}/{y}.png' })).toEqual(
+      [],
+    );
+    expect(
+      mapTileOrigins({ SCHEDULE_MAP_TILE_URL: 'https://tiles.local/{z}/{x}/{y}.png?key=abc' }),
+    ).toEqual(['https://tiles.local']);
+    const csp = contentSecurityPolicy('n', false, undefined, [], ['https://tiles.local']);
+    expect(csp).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com https://tiles.local",
+    );
+    expect(csp).toContain("worker-src 'self'");
   });
 });
