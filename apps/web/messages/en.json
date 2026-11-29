@@ -4710,6 +4710,7 @@
       "projects_write": "Update projects",
       "projects_gate_approve": "Approve subsidy and project steps",
       "projects_qc_signoff": "Sign off quality checks",
+      "projects_cost_write": "Add and reverse project costs",
       "projects_schedule_write": "Schedule engineer visits",
       "documents_read": "See documents",
       "documents_write": "Add documents",

@@ -22,8 +22,8 @@ import { useCommand } from '../screens/use-command';
  * The project's Costs tab (docs/03-roadmap-appendix/phase4.md §7.3, PRD PRJ-05), shown only to a
  * holder of `finance.cost.read`: the labour, contractor and other direct charges, newest first and
  * at most `COST_LINES_SHOWN` of them, reversals among them, and the total of every charge as the
- * database added it up. A person who also
- * writes the project adds a charge and reverses one; nothing is ever changed.
+ * database added it up. A holder of `projects.cost.write` for the company adds a charge and
+ * reverses one; nothing is ever changed.
  */
 export function CostsPanel({
   entityId,
@@ -36,7 +36,7 @@ export function CostsPanel({
   projectId: string;
   costs: ProjectCostsDto;
   contractors: ContractorsDto['contractors'];
-  /** The viewer writes the project as well as reading its costs. */
+  /** The viewer adds and reverses charges (`projects.cost.write`) as well as reading them. */
   canWrite: boolean;
 }) {
   const t = useTranslations('projects.costs');

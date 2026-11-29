@@ -16,8 +16,9 @@ import { requireEntity } from '../crm/opportunity-shared';
 
 /**
  * A project's labour, contractor and other direct charges (docs/03-roadmap-appendix/phase4.md
- * §7.3, question 10 (a), PRD PRJ-05): written by a person holding `finance.cost.read` who also
- * writes the project, and never changed afterwards; a correction is a reversal line. Restricted:
+ * §7.3, question 10 (a), PRD PRJ-05): written by a person holding `finance.cost.read` and
+ * `projects.cost.write` for the company (the owner's answer to question 1, (a): the Executive and
+ * Accounts), and never changed afterwards; a correction is a reversal line. Restricted:
  * the audit row names the line's id and kind only (its input too: `auditInput`), no event is
  * raised, and the answer is the strict `CostLineDto`, which only a holder of the cost grant
  * receives.
@@ -35,7 +36,7 @@ const COST_CONSTRAINTS = {
 const COST_GRANTS = {
   permission: 'finance.cost.read',
   minScope: 'entity',
-  alsoRequires: [{ permission: 'projects.write', minScope: 'own' }],
+  alsoRequires: [{ permission: 'projects.cost.write', minScope: 'entity' }],
   peopleOnly: true,
 } as const;
 

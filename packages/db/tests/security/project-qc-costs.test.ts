@@ -142,10 +142,12 @@ describe('project_cost_lines: restricted and append-only', () => {
     sql`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount, created_by ${extra})
         values (${newId()}, ${e}, ${project(e)}, 'labour', 2, 500.00, 1000.00, ${OWNER}) returning id`;
 
-  it('is written by a person with finance.cost.read who also writes the project', async () => {
-    expect(await trial(actingAs('executive', 1), [insertLine(1)])).toBe(1);
-    // Accounts reads costs but writes no project; a Project Manager writes it but reads no cost.
-    for (const role of ['accounts', 'project_manager', 'field_engineer'] as const) {
+  it('is written by a person with finance.cost.read and projects.cost.write (question 1 (a))', async () => {
+    for (const role of ['executive', 'accounts'] as const) {
+      expect(await trial(actingAs(role, 1), [insertLine(1)])).toBe(1);
+    }
+    // A Project Manager and a Field Engineer write the project but hold no cost grant.
+    for (const role of ['project_manager', 'field_engineer'] as const) {
       expect(causeOf(await trial(actingAs(role, 1), [insertLine(1)]))).toContain(
         'row-level security',
       );
@@ -154,9 +156,40 @@ describe('project_cost_lines: restricted and append-only', () => {
     expect(causeOf(await trial(actingAs('executive', 1, newId()), [insertLine(1)]))).toMatch(
       /row-level security|only a person/,
     );
-    expect(causeOf(await trial(actingAs('executive', 2), [insertLine(1)]))).toContain(
-      'row-level security',
-    );
+    for (const role of ['executive', 'accounts'] as const) {
+      expect(causeOf(await trial(actingAs(role, 2), [insertLine(1)]))).toContain(
+        'row-level security',
+      );
+    }
+    // projects.cost.write alone is not enough: finance.cost.read decides as well, and so does it
+    // without projects.cost.write.
+    const writeOnly = actingAs('project_manager', 1);
+    expect(
+      causeOf(
+        await trial(
+          {
+            ...writeOnly,
+            permissions: [
+              ...writeOnly.permissions,
+              { key: 'projects.cost.write', scope: 'entity' },
+            ],
+          },
+          [insertLine(1)],
+        ),
+      ),
+    ).toContain('row-level security');
+    const readOnly = actingAs('accounts', 1);
+    expect(
+      causeOf(
+        await trial(
+          {
+            ...readOnly,
+            permissions: readOnly.permissions.filter((g) => g.key !== 'projects.cost.write'),
+          },
+          [insertLine(1)],
+        ),
+      ),
+    ).toContain('row-level security');
   });
 
   it('never changes and is never removed, by anyone', async () => {

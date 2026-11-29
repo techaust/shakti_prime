@@ -40,6 +40,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.write': 'Update projects',
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
+  'projects.cost.write': 'Add and reverse project costs',
   'projects.schedule.write': 'Schedule engineer visits',
   // F1 (phase4 §4).
   'field.device.revoke': "Sign a person's phone out of the field app",

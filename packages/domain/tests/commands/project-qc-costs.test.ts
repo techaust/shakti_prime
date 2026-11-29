@@ -53,6 +53,7 @@ let engineer: Principal;
 let stranger: Principal;
 let executive: Principal;
 let accounts: Principal;
+let otherAccounts: Principal;
 let otherManager: Principal;
 let teamId: string;
 let checklist: ChecklistDto;
@@ -198,6 +199,7 @@ beforeAll(async () => {
   stranger = await person('field_engineer');
   executive = await person('executive');
   accounts = await person('accounts');
+  otherAccounts = await person('accounts', OTHER);
   otherManager = await person('project_manager', OTHER);
   contractor = fixed(0x0002);
   supplier = fixed(0x0003);
@@ -585,14 +587,42 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
     expect(read.lines).toHaveLength(3);
   });
 
-  it('is refused without finance.cost.read, without projects.write, to agents and for another company', async () => {
+  it('Accounts adds a charge and reverses it (question 1 (a): projects.cost.write)', async () => {
+    const projectId = await makeProject();
+    const line = await add(accounts, projectId);
+    expect(line).toMatchObject({ amount: '3000.00', createdBy: accounts.id });
+    const reversal = await run<CostLineDto>(accounts, reverseCostLine, {
+      entityId: E,
+      lineId: line.id,
+      note: null,
+    });
+    expect(reversal).toMatchObject({
+      reversesId: line.id,
+      amount: '-3000.00',
+      createdBy: accounts.id,
+    });
+    const costs = await asPrincipal(accounts, (ctx) =>
+      getProjectCosts(ctx, { entityId: E, projectId }),
+    );
+    expect(costs.total).toBe('0.00');
+  });
+
+  it('is refused without finance.cost.read, without projects.cost.write, to agents and for another company', async () => {
     const projectId = await makeProject();
     const input = { entityId: E, projectId, kind: 'labour', quantity: '1', rate: '100.00' };
-    // The Project Manager writes the project but holds no cost grant; Accounts holds it but writes
-    // no project (docs/07-security.md §3.2).
-    for (const who of [manager, engineer, accounts]) {
+    // The Project Manager and the Field Engineer write the project but hold neither cost grant
+    // (docs/07-security.md §3.2); an Accounts person of another company acts for no company here.
+    for (const who of [manager, engineer, otherAccounts]) {
       expect(await failure(who, addCostLine, input)).toMatchObject({ code: 'forbidden' });
     }
+    // A grant edited onto the Project Manager's role is not enough without finance.cost.read.
+    const managerWithWrite: Principal = {
+      ...manager,
+      permissions: [...manager.permissions, { key: 'projects.cost.write', scope: 'entity' }],
+    };
+    expect(await failure(managerWithWrite, addCostLine, input)).toMatchObject({
+      code: 'forbidden',
+    });
     for (const agent of ['agent:orchestrator', 'agent:chief'] as const) {
       expect(await failure(principalFor(agent, [E]), addCostLine, input)).toMatchObject({
         code: 'forbidden',
@@ -605,6 +635,11 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
     expect(
       await failure(executive, reverseCostLine, { entityId: OTHER, lineId: line.id }),
     ).toMatchObject({ code: 'forbidden' });
+    for (const who of [manager, engineer, otherAccounts]) {
+      expect(await failure(who, reverseCostLine, { entityId: E, lineId: line.id })).toMatchObject({
+        code: 'forbidden',
+      });
+    }
   });
 });
 

@@ -77,7 +77,13 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       canSubmit={writes && view.project.state === 'active'}
     />
   ),
-  costs: ({ view, writes }) => <CostsTab view={view} writes={writes} />,
+  // The charges are added and reversed with projects.cost.write for the company (question 1 (a)).
+  costs: ({ view, principal }) => (
+    <CostsTab
+      view={view}
+      writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
+    />
+  ),
 };
 
 /** A quality check's photo limits, from `UPLOAD_LIMITS`. */

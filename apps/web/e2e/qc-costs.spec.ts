@@ -21,8 +21,9 @@ import {
 // each journey project, in company 1, a commercial solar project whose first step, "Installation
 // check", has a quality checklist with a photo (`e2e/setup/qc-costs.ts`). The Project Manager fills
 // and submits it, and cannot mark the step done until the Executive, someone else, signs it off.
-// The Executive adds a labour charge on the Costs tab and reverses it. The Project Manager and the
-// Field Engineer, who hold no finance.cost.read, see no Costs tab, and its address is not found.
+// Accounts adds a labour charge on the Costs tab and reverses it (projects.cost.write). The
+// Project Manager and the Field Engineer, who hold no finance.cost.read, see no Costs tab, and its
+// address is not found.
 // No name or figure here is client data.
 
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
@@ -119,8 +120,9 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
   });
 });
 
-test.describe('as the Executive, a project’s costs', () => {
-  test.use(signedInAs('executive'));
+// Accounts adds and reverses charges with projects.cost.write (the owner's answer to question 1, (a)).
+test.describe('as Accounts, a project’s costs', () => {
+  test.use(signedInAs('accounts'));
 
   test('a labour charge is added, its amount worked out, then reversed', async ({ page }) => {
     await page.goto(qcProjectHref('costs'));
