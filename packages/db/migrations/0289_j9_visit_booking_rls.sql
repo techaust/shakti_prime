@@ -317,7 +317,7 @@ grant execute on function app.visit_offer_choose(uuid, uuid, integer) to app_use
 create or replace function app.visit_milestone_occasion(p_milestone text, p_slot uuid,
                                                         p_starts timestamptz)
   returns text
-  language sql immutable set search_path = '' as $$
+  language sql stable set search_path = '' as $$
   select case
     when p_slot is null or p_starts is null then ''
     when p_milestone = 'visit_reminder'
