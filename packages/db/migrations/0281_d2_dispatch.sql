@@ -135,14 +135,14 @@ CREATE TABLE "eway_bills" (
 	"ewb_no" text NOT NULL,
 	"valid_from" timestamp with time zone NOT NULL,
 	"valid_until" timestamp with time zone NOT NULL,
-	"vehicle_no" text NOT NULL,
+	"vehicle_no" text,
 	"linked_ref_type" text NOT NULL,
 	"linked_ref" text NOT NULL,
 	"recorded_by" uuid NOT NULL,
 	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "eway_bills_no_check" CHECK ("eway_bills"."ewb_no" ~ '^[0-9]{12}$'),
 	CONSTRAINT "eway_bills_validity_check" CHECK ("eway_bills"."valid_until" > "eway_bills"."valid_from"),
-	CONSTRAINT "eway_bills_vehicle_check" CHECK ("eway_bills"."vehicle_no" ~ '^[A-Z0-9]{4,12}$'),
+	CONSTRAINT "eway_bills_vehicle_check" CHECK ("eway_bills"."vehicle_no" is null or "eway_bills"."vehicle_no" ~ '^[A-Z0-9]{4,12}$'),
 	CONSTRAINT "eway_bills_ref_type_check" CHECK ("eway_bills"."linked_ref_type" in ('invoice', 'challan')),
 	CONSTRAINT "eway_bills_ref_check" CHECK (char_length(btrim("eway_bills"."linked_ref")) between 1 and 60)
 );

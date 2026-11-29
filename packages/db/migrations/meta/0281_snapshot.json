@@ -1,5 +1,5 @@
 {
-  "id": "d33661a0-3a68-4b08-93dd-3116a40d146c",
+  "id": "9318515d-4a6b-4e37-86ca-7e2cff8ab4e9",
   "prevId": "eb68c765-6064-4c39-97f0-80d158e5f773",
   "version": "7",
   "dialect": "postgresql",
@@ -8855,7 +8855,7 @@
           "name": "vehicle_no",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "linked_ref_type": {
           "name": "linked_ref_type",
@@ -8984,7 +8984,7 @@
         },
         "eway_bills_vehicle_check": {
           "name": "eway_bills_vehicle_check",
-          "value": "\"eway_bills\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$'"
+          "value": "\"eway_bills\".\"vehicle_no\" is null or \"eway_bills\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$'"
         },
         "eway_bills_ref_type_check": {
           "name": "eway_bills_ref_type_check",

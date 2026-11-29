@@ -376,7 +376,8 @@ export const ewayBills = pgTable(
     ewbNo: text('ewb_no').notNull(),
     validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
     validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
-    vehicleNo: text('vehicle_no').notNull(),
+    /** The vehicle (the bill's part B); a bill recorded before the vehicle is known names none. */
+    vehicleNo: text('vehicle_no'),
     linkedRefType: text('linked_ref_type').notNull(),
     linkedRef: text('linked_ref').notNull(),
     recordedBy: uuid('recorded_by')
@@ -392,7 +393,10 @@ export const ewayBills = pgTable(
     }).onDelete('cascade'),
     check('eway_bills_no_check', sql`${t.ewbNo} ~ '^[0-9]{12}$'`),
     check('eway_bills_validity_check', sql`${t.validUntil} > ${t.validFrom}`),
-    check('eway_bills_vehicle_check', sql`${t.vehicleNo} ~ '^[A-Z0-9]{4,12}$'`),
+    check(
+      'eway_bills_vehicle_check',
+      sql`${t.vehicleNo} is null or ${t.vehicleNo} ~ '^[A-Z0-9]{4,12}$'`,
+    ),
     check('eway_bills_ref_type_check', sql`${t.linkedRefType} in ('invoice', 'challan')`),
     check('eway_bills_ref_check', sql`char_length(btrim(${t.linkedRef})) between 1 and 60`),
     // The latest bill of a dispatch.
