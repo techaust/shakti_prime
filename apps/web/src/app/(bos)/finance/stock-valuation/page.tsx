@@ -53,7 +53,8 @@ export default async function StockValuationPage({
     <Page title={t('title')} description={t('intro')} width="detail">
       {page.ok && failure === undefined ? (
         <StockValuationScreen
-          key={entityId}
+          // A save reads the page again: the grid starts afresh from the rows as they now stand.
+          key={`${String(entityId)}/${page.data.items.map((c) => c.id).join(',')}`}
           entityId={entityId}
           companies={Object.fromEntries(
             principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
