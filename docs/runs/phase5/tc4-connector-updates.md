@@ -5,9 +5,9 @@
 | Branch | `feat/tc4-connector-updates` on GitHub, from `main` `e09d6aa8` (TC1 #303 and TC2 #314 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account) |
-| State | briefed |
-| Next step | the builder, to its early check |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026 on Opus 5.5 at high |
+| State | early check |
+| Next step | the lead reads the early check, then the builder goes on to Integration health, the Admin screen, the outage script and the journeys |
 
 ## Brief
 Build [phase5 §9.2](../../03-roadmap-appendix/phase5.md#92-tc4-self-update-integration-health-and-the-outage-test) as written, with question 2 as decided. Points the design leaves to you, settled here:
@@ -61,3 +61,52 @@ Phase 3's waves 2 and 3 and Phase 4's waves 1 and 2 run at the same time.
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 29-11-2026, seat (cloud VM), early check
+Builder on Opus 5.5 at high effort. Skills loaded: `add-table`, `add-command`. Everything below is on the branch as pushed; the screens, Integration health, the outage script and the journeys are the next lane.
+
+**Built**
+- **Contracts** (`packages/contracts/src/api/connector.ts`, `commands/tally/releases.ts`): `tallyConnectorReleaseUrl(version)`, the one address a release may have (`https://github.com/techaust/shakti_prime/releases/download/tally-connector-v<version>/shakti-tally-connector.exe`); `ConnectorReleaseResponse` `{ version, url, sha256, signature, publishedAt }`; `ConnectorAnswers.release`; `TALLY_UPDATE_PROBLEMS` and the heartbeat's optional `update: { version, problem }`; `PublishTallyReleaseInput` (the URL must equal the version's address, the SHA-256 lowercased), `TallyReleaseDto`, `TallyUpdateReportDto`.
+- **Tables** (`packages/db/src/schema/tally-releases.ts`, migrations `tc4_connector_releases` and `tc4_connector_releases_rls`): `tally_connector_releases` (append-only; version unique, the address, hash and signature checked by constraint) and `tally_connector_update_reports` (one row a connector). Row security forced, read by an Executive (`admin.integrations.write:all`) in a request with a company, no request role writes either. Definers: `app.tally_release_publish()` (`app.tally_require_admin()`, newer than every release compared number by number, table locked for the check, `tally_release_not_newer`), `app.tally_release_latest()` (a live connector only, `app_reader` too) and `app.tally_update_report_write()` (a live connector, its own row; none removes it).
+- **Command** `tally.release.publish` (`packages/domain/src/commands/tally/releases.ts`): `admin.integrations.write`, `minScope: 'all'`, people only, audited (`releaseVersion`, `downloadUrl`, `sha256`), `sha256` and `signature` unmasked. Queries `readLatestTallyRelease()` and `listTallyReleases()` (`queries/tally/releases.ts`). TC2's `tally.heartbeat.record` gains one statement: it passes the heartbeat's `update` (or none) to `app.tally_update_report_write()`; TC2's definers and tables are unchanged.
+- **Routes** (`apps/web/src/integrations/tally/routes.ts`): `GET /connector/tally/release` answers the latest release to a verified connector through `executeQuery()` as the connector's principal (still `not_found`, `tally_no_release`, before the first); the heartbeat answers `latestVersion` and `updateAvailable` from it.
+- **The connector** (`apps/tally-connector`):
+  - `src/release-signing.ts`: the signature covers `shakti-tally-connector-release\n<version>\n<sha256>` (Ed25519); `src/release-key.ts`: `RELEASE_PUBLIC_KEYS`, empty until the owner makes the key.
+  - `src/download.ts`: only the version's own address, at most three redirects and only to `https://*.githubusercontent.com` (no port, no credentials), 200 MB cap (declared size and counted bytes), 15 minutes for the whole file, hashed as it arrives, a cut body refused, the temporary file removed on any failure.
+  - `src/updater.ts`: once a day; in order, newer than the running version, the address, the signature over the version and hash with a key the build holds (before any byte is downloaded), the download's hash; then a **trial**: the new file runs `run` with `TALLY_CONNECTOR_TRIAL` while this version is stopped and passes only when the BOS answers its heartbeat within 10 minutes (it writes a marker naming its version and ends). Only then the **swap**: the running file renamed to `.previous.exe` (the last good version), the new one into its place, exit code 75 for WinSW's `onfailure` restart. A version swapped in that starts three times without an answered heartbeat puts `.previous` back (`rolled_back`). Each failure is kept in the outbox's state and sent with every heartbeat until a later release installs; a release is tried at most three times, a day apart.
+  - `src/service.ts` (from `main.ts`'s `run`): the scheduler plus the daily look, only while the BOS answered the last heartbeat, and only when running as the packaged executable (`node:sea`'s `isSea()`); a stop during a trial swaps nothing. `src/sync.ts` sends the report and tells the service of each heartbeat; `src/client.ts` gains `release()`; `src/settings.ts` the update settings.
+  - `packaging/sign-release.ts`: signs on the runner from `TALLY_CONNECTOR_SIGNING_KEY`, refuses no key, a non-Ed25519 key or a key whose public half the connector does not hold, verifies before writing `<exe>.sha256` and `<exe>.sig`. `packaging/winsw/shakti-tally-connector-service.xml`: the executable now runs from `%ProgramData%\ShaktiTallyConnector\bin` (the service's account may replace it there; WinSW and its XML stay in Program Files). README: the parts, the install steps and a "Releases" section (the owner's key, the secret, the public key, a release, going back by hand).
+- **Workflow** `.github/workflows/tally-connector-release.yml` (a checks change: the owner's `checks-ok`): on a tag `tally-connector-v*`, on `windows-latest`; first step stops with a plain sentence without the secret; tests, builds the single executable, checks it answers the tag's version, signs, and `gh release create` attaches the file, its hash and its signature with the four values to publish in the notes. Actions pinned by SHA as in `tally-connector.yml`; `contents: write` on the job only; the secret only in the two steps that read it.
+- **Docs**: DATABASE §4.1 definer rows and §6 catalogue lines, API §3.5 (release route, heartbeat `update`), `docs/data` regenerated; `en.json`: the Activity log's command and field labels and `errors.tally_release_not_newer`.
+
+**Tests added**
+- `packages/db/tests/security/tally-releases.test.ts`: 29 (publish rules, address and value checks, refusals of every other principal, no direct writes, reads per role on both pools, the connector's definer reads, the update report).
+- `packages/domain/tests/commands/tally-releases.test.ts`: 6 (happy path with the audit row, not newer, the address and signature refused, denied for the GM, Accounts, an agent, the workers and the connector, the connector's read, the heartbeat's report written and cleared).
+- `apps/web/tests/tally-connector.test.ts`: 1 (a published release served by the route and offered by the heartbeat, the report stored).
+- `apps/tally-connector/test/updater.test.ts`: 19 (a bad signature, a signature over another version, no release key, a wrong hash, an older or equal version, no release, the address, a redirect elsewhere, an interrupted download, the size cap declared or not, a trial that crashes, hangs or names another version, three attempts, a rollback after three starts, a confirmed version); `service.test.ts`: 5; `sign-release.test.ts`: 4.
+- Entries in `enum-sync`, `grants` (`app.tally_release_latest()` for `app_reader`), `agent-refusals` (`INPUTS`), `unmasked-fields`, `refusal-coverage` (REVIEWED: a release has no company) and `reader-parity`.
+
+**Checks** (all through `heavy.sh`)
+- `pnpm typecheck`: 12 of 12 tasks successful.
+- `pnpm test:security`: db 75 files, 2348 passed; domain 126 files, 1789 passed and 1 failed (`reader-parity`, the two new queries not listed), fixed and rerun: 8 of 8 passed; web 47 files, 551 passed.
+- Unit: `@shakti/tally-connector` 14 files, 96 passed, 1 skipped (the DPAPI case, Windows only); `@shakti/contracts` 26 files, 347 passed; `web` (screens, errors catalogue, tally, fences) 37 files, 304 passed; `@shakti/domain` `src/command` 11 files, 176 passed.
+- ESLint `--max-warnings 0` on every folder touched: clean. `pnpm copy-lint`: clean. `pnpm db:docs`: regenerated. Prettier `--check` on every changed file: clean.
+- `pnpm build`: 2 of 2 tasks successful; `pnpm --filter web js-budget`: every page within its budget (85 pages).
+
+**EXPLAIN (ANALYZE)**, local database: the list (`listTallyReleases`) and the latest (`app.tally_release_latest()`) are a sequential scan and a sort of the releases (a handful a year), 0.10 ms and 0.04 ms; the report write's lookup is an index-only scan on `tally_connector_update_reports_pkey`, 0.04 ms.
+
+**Decisions the brief left open**
+1. The signature covers the version with the hash, so a release cannot be offered under another number (a downgrade relabelled); it does not cover the URL, which the version fixes and both sides check. The old contract comment ("over version, sha256 and url") is replaced.
+2. `minimumVersion` is dropped from `ConnectorReleaseResponse`: nothing wrote or read it, and the brief names four values.
+3. The BOS checks shapes, the address and that the version is newer; it does not verify the signature (trust lies in the connector, and it would need the key).
+4. `RELEASE_PUBLIC_KEYS` is empty: the owner makes the key (README "Releases": `openssl genpkey -algorithm ed25519`), adds the secret, and its public half is committed in a pull request; until then the workflow refuses to sign and connectors install nothing.
+5. Trial before swap, rather than swap then watch: the running, known-good version supervises the new one, so a new version that cannot start at all is never put in place. The post-swap guard (three starts) covers a failure only the real start shows.
+6. The executable moves to `%ProgramData%\ShaktiTallyConnector\bin`, a change to TC1's WinSW file and README that the swap needs (the service's account cannot write Program Files).
+7. The update report has a table of its own written by a new definer; TC2's heartbeat command calls it in one added statement.
+8. A failed release is tried at most three times, a day apart; a check happens only while the BOS answers. Download 200 MB and 15 minutes, trial 10 minutes, three starts: named settings in `settings.ts` (engineering values, not client data).
+9. The release's audit keys are `releaseVersion`, `downloadUrl` and `sha256`, since the Activity log labels `version` as a number.
+10. `apps/tally-connector/tsconfig.json` allows `.ts` import extensions, so `packaging/sign-release.ts` runs under plain Node with the connector's own signing code.
+
+**Not yet, or uncertain**
+- Next lane: Integration health (version against the latest release, last sync per company, lag, outbox depth, the update report), Admin › Integrations › Tally's publish form, action and list, the outage script and its record, the journeys, the design's "Built (TC4)" and SECURITY's lines.
+- Only Windows proves the swap: renaming the running executable, WinSW's restart on exit code 75 and the SEA child's trial. The Windows CI job runs the updater's tests with Node children, not the packaged executable under WinSW; the final-phase install on the office PC is the real check.
