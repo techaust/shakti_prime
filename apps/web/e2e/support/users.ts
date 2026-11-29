@@ -624,6 +624,8 @@ export interface SeededUsers {
   reservations: ReservationJourneySeed;
   /** J2: the loan journeys' orders. */
   loans: LoanJourneySeed;
+  /** J9: the visit journeys' chats. */
+  visits: VisitJourneySeed;
   /**
    * The vault recordings' ids, so their pages open by address however far down the vault list
    * later files push them.
@@ -865,3 +867,43 @@ export const SCHEDULE_JOURNEY = {
   awayDay: Record<ProjectName, string>;
   [key: string]: unknown;
 };
+
+/**
+ * J9 visit booking (visits.spec.ts, setup/visits.ts): per project, in company 1, a customer who
+ * writes on WhatsApp and agreed to messages there, with a project waiting for a visit, which the
+ * Project Manager books from the slot finder's free times, and a second project with a visit the
+ * WhatsApp assistant proposed from the time the customer picked, waiting on the board for a
+ * person; and the company's `visit_booked` template, approved and mapped. Every name and number
+ * here is a test value for these journeys alone.
+ */
+export const VISIT_JOURNEY = {
+  entityId: 1,
+  waiting: {
+    'desktop-light': 'JRN/PRJ/2098-99/0061',
+    'desktop-dark': 'JRN/PRJ/2098-99/0062',
+    phone: 'JRN/PRJ/2098-99/0063',
+  },
+  picked: {
+    'desktop-light': 'JRN/PRJ/2098-99/0071',
+    'desktop-dark': 'JRN/PRJ/2098-99/0072',
+    phone: 'JRN/PRJ/2098-99/0073',
+  },
+  /** The journey's day in IST, `YYYY-MM-DD`: the picked visit's, and the first the finder offers. */
+  day: {
+    'desktop-light': '2098-07-07',
+    'desktop-dark': '2098-07-08',
+    phone: '2098-07-09',
+  },
+  customers: {
+    'desktop-light': { name: 'Journey visit customer one', phone: '98765 40071' },
+    'desktop-dark': { name: 'Journey visit customer two', phone: '98765 40072' },
+    phone: { name: 'Journey visit customer three', phone: '98765 40073' },
+  },
+  village: 'Journey visit village',
+  template: { name: 'e2e_visit_booked', label: 'Site visit booked (journeys)' },
+} as const;
+
+/** What the seed made for the visit journeys: each project's chat. */
+export interface VisitJourneySeed {
+  threads: Record<ProjectName, string>;
+}
