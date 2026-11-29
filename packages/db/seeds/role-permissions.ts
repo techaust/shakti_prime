@@ -376,6 +376,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // W2: the platform's removal of WhatsApp files past the retention period; no person's role holds
   // it (SECURITY §3.3).
   'messaging.media.expire': {},
+  // TC2: a Tally connector's own calls; no person's role holds it (SECURITY §3.3).
+  'tally.connector.sync': {},
   // U2: the platform's reorder drafts; no person's role holds it (SECURITY §3.3).
   'procurement.reorder.draft': {},
   'procurement.po.print': {},

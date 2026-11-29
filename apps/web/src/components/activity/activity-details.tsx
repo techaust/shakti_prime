@@ -104,6 +104,8 @@ import {
   // H1 stock ledger
   BIN_KINDS,
   STOCK_REASONS,
+  TALLY_CONNECTOR_ALERTS,
+  TALLY_SNAPSHOT_STATES,
   WAREHOUSE_KINDS,
   // U2 purchase orders
   GOODS_RECEIPT_STATES,
@@ -624,11 +626,13 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects: a value its catalogue does not name reads in plain words.
+      // J1 projects and J5 scheduling: a value its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
-      case 'subsidyScheme': {
+      case 'subsidyScheme':
+      case 'slotState':
+      case 'awayKind': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -638,6 +642,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(BIN_KINDS, value) ? t(`values.binKind.${value}`) : wordsOf(value);
       case 'stockReason':
         return oneOf(STOCK_REASONS, value) ? t(`values.stockReason.${value}`) : wordsOf(value);
+      case 'tallyAlert':
+        return oneOf(TALLY_CONNECTOR_ALERTS, value)
+          ? t(`values.tallyAlert.${value}`)
+          : wordsOf(value);
+      case 'tallySnapshotState':
+        return oneOf(TALLY_SNAPSHOT_STATES, value)
+          ? t(`values.tallySnapshotState.${value}`)
+          : wordsOf(value);
       case 'purchaseOrderState':
         return oneOf(PURCHASE_ORDER_STATES, value)
           ? t(`values.purchaseOrderState.${value}`)

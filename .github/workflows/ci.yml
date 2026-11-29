@@ -317,6 +317,9 @@ jobs:
       WEBHOOK_RECEIVER_PASSWORD: webhook_receiver_ci
       # A WhatsApp quote's Accept button is signed with it (S3); unset, no quote goes by WhatsApp.
       WHATSAPP_BUTTON_SECRET: journeys whatsapp button phrase, accepted nowhere else
+      # .env.example's 32 zero bytes, as on a developer's machine: unset, a feature that seals values
+      # (a Tally connector's key, TC2) answers that it is unavailable.
+      FIELD_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef
       BETTER_AUTH_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:3000

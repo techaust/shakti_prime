@@ -4,7 +4,7 @@ import {
   ConnectorAnswers,
   ErrorEnvelope,
   type ApiEndpointId,
-  type ConnectorBatchResponse,
+  type ConnectorBatchAnswer,
   type ConnectorCursorResponse,
   type ConnectorHeartbeatRequest,
   type ConnectorHeartbeatResponse,
@@ -117,7 +117,7 @@ export class BosClient {
   }
 
   /** Sends a batch from the outbox: its stored body under its stored key. */
-  sendBatch(row: { body: string; idempotencyKey: string }): Promise<ConnectorBatchResponse> {
+  sendBatch(row: { body: string; idempotencyKey: string }): Promise<ConnectorBatchAnswer> {
     return this.call('connector.batches', ConnectorAnswers.batch, row);
   }
 

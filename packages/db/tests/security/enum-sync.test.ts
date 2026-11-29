@@ -86,6 +86,9 @@ import {
   ProjectFlowSchema,
   ProjectSegmentSchema,
   ProjectStateSchema,
+  // J5 scheduling board
+  ScheduleSlotStateSchema,
+  UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
   TaskStateSchema,
@@ -122,6 +125,14 @@ import {
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
+  // TC2 Tally ingest
+  TALLY_COMPANY_PROBLEMS,
+  TALLY_PURCHASE_VOUCHER_TYPES,
+  TALLY_REVIEW_REASONS,
+  TALLY_SALES_VOUCHER_TYPES,
+  TALLY_SNAPSHOT_STATES,
+  TALLY_VOUCHER_STATES,
+  TALLY_VOUCHER_TYPES,
   // U2 purchase orders
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
@@ -356,6 +367,22 @@ const PAIRS: Record<string, readonly string[]> = {
   stock_counts_scope_lists_check: STOCK_COUNT_SCOPES,
   stock_counts_posted_check: ['posted'],
   stock_counts_cancelled_check: ['cancelled'],
+  // TC2: a voucher's type names its table; a tombstoned or reversed voucher, and only one, is
+  // deleted; a snapshot holds GUIDs only while it is held.
+  tally_vouchers_type_check: TALLY_SALES_VOUCHER_TYPES,
+  tally_vouchers_state_check: TALLY_VOUCHER_STATES,
+  tally_vouchers_deleted_check: ['tombstoned', 'reversed'],
+  tally_purchase_vouchers_type_check: TALLY_PURCHASE_VOUCHER_TYPES,
+  tally_purchase_vouchers_state_check: TALLY_VOUCHER_STATES,
+  tally_purchase_vouchers_deleted_check: ['tombstoned', 'reversed'],
+  tally_snapshots_state_check: TALLY_SNAPSHOT_STATES,
+  tally_snapshots_held_check: ['held'],
+  tally_voucher_tombstones_type_check: TALLY_VOUCHER_TYPES,
+  tally_snapshots_receiving_check: ['receiving'],
+  tally_connector_companies_problem_check: TALLY_COMPANY_PROBLEMS,
+  tally_refused_rows_kind_check: ['voucher', 'ledger'],
+  tally_refused_rows_reason_check: TALLY_REVIEW_REASONS,
+  tally_snapshots_compared_check: ['receiving'],
   // U2: an order's state, source and way of sending; an order is approved past its draft (or
   // cancelled before), carries its sending once sent, its reason once cancelled or closed; a
   // receipt's state and its reversal.
@@ -405,6 +432,13 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
+  // cancelled one why; the kinds of time away.
+  schedule_slots_state_check: ScheduleSlotStateSchema.options,
+  schedule_slots_confirmed_check: ['confirmed', 'done'],
+  schedule_slots_done_check: ['done'],
+  schedule_slots_cancel_reason_check: ['cancelled'],
+  unavailability_kind_check: UnavailabilityKindSchema.options,
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {
