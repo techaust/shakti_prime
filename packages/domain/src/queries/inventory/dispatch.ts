@@ -16,7 +16,6 @@ import { isPerson } from '../../command/run-command';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseLabelPayload } from '../../labels/payload';
-import { toPaise } from '../../money/paise';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 
@@ -218,6 +217,7 @@ interface SheetExtra {
   driverName: string | null;
   driverPhone: string | null;
   consignmentValue: string | null;
+  needsEwayBill: boolean | null;
   cancelReason: string | null;
   arrivalPhotoFileId: string | null;
   challanId: string | null;
@@ -235,10 +235,15 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
   requireCompany(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}, d.vehicle_no as "vehicleNo", d.driver_name as "driverName",
-           d.driver_phone as "driverPhone", d.consignment_value::text as "consignmentValue",
+           d.driver_phone as "driverPhone",
+           -- A transfer's value is a cost in dispatch_costs: row security shows it only to a
+           -- holder of finance.cost.read; the e-way bill answer comes without it.
+           coalesce(d.consignment_value, dc.consignment_value)::text as "consignmentValue",
+           app.dispatch_needs_eway(d.id) as "needsEwayBill",
            d.cancel_reason as "cancelReason", d.arrival_photo_file_id as "arrivalPhotoFileId",
            c.id as "challanId", c.pdf_file_id as "challanPdfFileId"
       from dispatches d ${ROW_JOINS}
+      left join dispatch_costs dc on dc.dispatch_id = d.id
      where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as (RowFacts &
     SheetExtra)[];
   if (row === undefined) {
@@ -298,10 +303,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
             [facts.district, facts.pin].filter(Boolean).join(' '),
           ].filter((line): line is string => line !== null && line !== ''),
     consignmentValue: value,
-    needsEwayBill:
-      row.consignmentValue === null
-        ? null
-        : toPaise(row.consignmentValue) > WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise,
+    needsEwayBill: row.needsEwayBill,
     cancelReason: row.cancelReason,
     arrivalPhotoFileId: row.arrivalPhotoFileId,
     challan:

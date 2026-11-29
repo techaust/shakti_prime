@@ -49,6 +49,7 @@ function newRecord(): DispatchRecord {
   return {
     state: null,
     consignmentValue: '0.00',
+    ewayRequired: null,
     ewayBillNo: null,
     ewayValidFrom: null,
     ewayValidUntil: null,

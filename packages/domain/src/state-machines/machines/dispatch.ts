@@ -10,7 +10,14 @@ export type DispatchEvent =
 
 export interface DispatchRecord {
   state: DispatchMachineState | null;
+  /** A sale's value with GST; a transfer's is a cost the record never holds (see ewayRequired). */
   consignmentValue: Money;
+  /**
+   * Whether the consignment is above the e-way bill threshold, as `app.dispatch_needs_eway()`
+   * answers it without the value (a transfer's value is a cost in `dispatch_costs`); null to work
+   * it out from `consignmentValue`.
+   */
+  ewayRequired: boolean | null;
   /** The latest e-way bill's number and validity. */
   ewayBillNo: string | null;
   ewayValidFrom: Date | null;
@@ -50,7 +57,7 @@ export function needsEwayBill(consignmentValue: Money): boolean {
 const ewayGate: G = {
   description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity begun and not yet passed (\`app.dispatch_gate()\` checks it again)`,
   check: (record, { now }) => {
-    if (!needsEwayBill(record.consignmentValue)) return undefined;
+    if (!(record.ewayRequired ?? needsEwayBill(record.consignmentValue))) return undefined;
     if (!present(record.ewayBillNo) || !record.ewayValidUntil) {
       return { code: 'conflict', reason: 'eway_bill_required' };
     }

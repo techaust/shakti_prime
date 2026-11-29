@@ -1,6 +1,7 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withRequestContext } from '../../src/context';
 import {
   asMigrator,
   asPrincipal,
@@ -246,6 +247,79 @@ describe('the dispatch definers check their own grant and company', () => {
     ]) {
       expect((await failure(as(exec, query))).code).toBe('42501');
     }
+  });
+});
+
+describe('a transfer’s value, a cost (review finding 7)', () => {
+  it('is read only with finance.cost.read, on both pools, never on the dispatch itself', async () => {
+    await asMigrator(
+      (m) => m`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+                values (${ids.transfer}, ${E}, 64000.00) on conflict do nothing`,
+    );
+    // A transfer keeps no value on its row.
+    expect(
+      (
+        await failure(
+          asMigrator(
+            (m) => m`update dispatches set consignment_value = 1 where id = ${ids.transfer}`,
+          ),
+        )
+      ).message,
+    ).toMatch(/dispatches_value_check/);
+    const sizing = principalFor('agent:sizing', [E]);
+    const read = (principal: Principal, reader: boolean) =>
+      withRequestContext(
+        principal,
+        {},
+        async ({ tx }) =>
+          (await tx.execute(
+            sql`select consignment_value::text as v from dispatch_costs where dispatch_id = ${ids.transfer}`,
+          )) as unknown as { v: string }[],
+        { reader },
+      );
+    for (const reader of [false, true]) {
+      // The stock reader and dispatcher, the General Manager (a dispatcher) and the sizing agent,
+      // which reads stock: none reads it.
+      for (const principal of [manager, gm, sizing]) {
+        expect(await read(principal, reader)).toEqual([]);
+      }
+      // Accounts holds finance.cost.read for the company.
+      expect(await read(accounts, reader)).toEqual([{ v: '64000.00' }]);
+      expect(await read(managerOther, reader)).toEqual([]);
+    }
+    // No request role writes it, and it is append-only even for its owner.
+    expect(
+      (
+        await failure(
+          as(
+            exec,
+            sql`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+                  values (${ids.transferOther}, 2, 1.00)`,
+          ),
+        )
+      ).code,
+    ).toBe('42501');
+    expect(
+      (
+        await failure(
+          asMigrator(
+            (m) =>
+              m`update dispatch_costs set consignment_value = 1 where dispatch_id = ${ids.transfer}`,
+          ),
+        )
+      ).message,
+    ).toMatch(/append-only/);
+  });
+
+  it('answers whether it needs an e-way bill without the value, and nothing to anyone else', async () => {
+    const needs = (principal: Principal) =>
+      as(
+        principal,
+        sql`select app.dispatch_needs_eway(${ids.transfer}::uuid) as n`,
+      ) as unknown as Promise<{ n: boolean | null }[]>;
+    // The fixture transfer is a draft: no answer yet.
+    expect(await needs(manager)).toEqual([{ n: null }]);
+    expect(await needs(lc)).toEqual([{ n: null }]);
   });
 });
 

@@ -248,6 +248,7 @@ describe('app_user role (docs/05-database.md §3)', () => {
     dispatch_packages: { i: false, u: false },
     delivery_challans: { i: false, u: false },
     eway_bills: { i: false, u: false },
+    dispatch_costs: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
@@ -573,6 +574,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
+      'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
       // An Executive's bank account form and the print loader.

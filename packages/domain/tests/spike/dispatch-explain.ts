@@ -78,7 +78,8 @@ async function seed(createdBy: string): Promise<void> {
                               consignment_value, departed_at, delivered_at, arrival_photo_file_id,
                               cancel_reason, created_at, created_by)
       select app.uuid_v7(), 1 + g % 4, ${BASE_NO} + g, 'transfer', a.id, b.id, st,
-             case when st in ('ready', 'in_transit', 'delivered') then 1000 end,
+             -- A transfer's value is a cost, kept in dispatch_costs, never on the dispatch.
+             null,
              case when st in ('in_transit', 'delivered') then now() - (g || ' minutes')::interval end,
              case when st = 'delivered' then now() - (g || ' minutes')::interval end,
              case when st = 'delivered'

@@ -29,11 +29,12 @@ const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
 /**
  * One consignment from one hub (D2, docs/03-roadmap-appendix/phase3.md §8.1): a delivery of a
  * sales order to its customer, a customer collecting at the hub, or a transfer between two hubs
- * (no order). Its state is the `dispatch` machine. `consignment_value` is the lines' value with
- * GST from the order's snapshot or, for a transfer, the moving average of what was picked, set by
- * `app.dispatch_ready()` and read by the e-way bill gate of `app.dispatch_depart()`; a transfer's
- * figure is a cost, so no DTO shows it to a viewer without `finance.cost.read`. Every row and
- * child row is written only by the dispatch definers (no request role may insert or update).
+ * (no order). Its state is the `dispatch` machine. `consignment_value` is a sale's value: the
+ * lines' value with GST from the order's snapshot, set by `app.dispatch_ready()` and read by the
+ * e-way bill gate of `app.dispatch_depart()`. A transfer's value is a cost (the moving average of
+ * what was picked), so it is never here: it lives in `dispatch_costs`, which only a holder of
+ * `finance.cost.read` reads. Every row and child row is written only by the dispatch definers (no
+ * request role may insert or update).
  */
 export const dispatches = pgTable(
   'dispatches',
@@ -96,14 +97,16 @@ export const dispatches = pgTable(
           and (${t.kind} = 'transfer') = (${t.toWarehouseId} is not null)
           and ${t.toWarehouseId} is distinct from ${t.fromWarehouseId}`,
     ),
-    // What each state carries: a value from `ready` on (a dispatch cancelled when ready keeps
-    // its), a departure once it left, the arrival and its photo once delivered, a reason once
-    // cancelled.
+    // What each state carries: a sale's value from `ready` on (a dispatch cancelled when ready
+    // keeps its), never a transfer's (a cost, in dispatch_costs), a departure once it left, the
+    // arrival and its photo once delivered, a reason once cancelled.
     check(
       'dispatches_value_check',
-      sql`(${t.state} = 'cancelled'
-           or (${t.state} in ('ready', 'in_transit', 'delivered')) = (${t.consignmentValue} is not null))
-          and (${t.consignmentValue} is null or ${t.consignmentValue} >= 0)`,
+      sql`(${t.kind} = 'transfer' and ${t.consignmentValue} is null)
+          or (${t.kind} <> 'transfer'
+              and (${t.state} = 'cancelled'
+                   or (${t.state} in ('ready', 'in_transit', 'delivered')) = (${t.consignmentValue} is not null))
+              and (${t.consignmentValue} is null or ${t.consignmentValue} >= 0))`,
     ),
     check(
       'dispatches_departed_check',
@@ -149,6 +152,32 @@ export const dispatches = pgTable(
  * rest of a partly reserved line stays on the order. `value` is the picked quantity's share of the
  * order line's total with GST, set on `ready` for a delivery; a transfer's lines carry none.
  */
+/**
+ * A transfer's consignment value (D2): what was picked at the company's moving average, a cost.
+ * Restricted: read only with `finance.cost.read` for the company, on both pools; written once, by
+ * `app.dispatch_ready()` alone, and read by the e-way bill gate (`app.dispatch_gate()`) and the
+ * sheet of a holder of the grant. No DTO, event, audit value, notice or agent input carries it.
+ */
+export const dispatchCosts = pgTable(
+  'dispatch_costs',
+  {
+    dispatchId: uuid('dispatch_id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    consignmentValue: money('consignment_value').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'dispatch_costs_dispatch_fk',
+      columns: [t.dispatchId, t.entityId],
+      foreignColumns: [dispatches.id, dispatches.entityId],
+    }),
+    check('dispatch_costs_value_check', sql`${t.consignmentValue} > 0`),
+  ],
+);
+
 export const dispatchLines = pgTable(
   'dispatch_lines',
   {

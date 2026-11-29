@@ -110,6 +110,7 @@ export { reservationNeeds, reservations } from './reservations';
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
 export {
   dispatches,
+  dispatchCosts,
   dispatchLines,
   dispatchPicks,
   dispatchSerials,

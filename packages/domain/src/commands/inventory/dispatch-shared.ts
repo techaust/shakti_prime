@@ -118,8 +118,10 @@ export interface DispatchFacts {
   fromHubId: string;
   toHubId: string | null;
   vehicleNo: string | null;
-  /** Null until `ready`; a transfer's is a cost, read only to apply the gate. */
+  /** A sale's value, null until `ready`; a transfer's is a cost and never read here. */
   consignmentValue: Money | null;
+  /** Above the e-way bill threshold (`app.dispatch_needs_eway()`), null until `ready`. */
+  ewayRequired: boolean | null;
   arrivalPhotoFileId: string | null;
   challanNo: string | null;
   /** The latest e-way bill. */
@@ -140,6 +142,7 @@ interface DispatchRow {
   toHubId: string | null;
   vehicleNo: string | null;
   consignmentValue: string | null;
+  ewayRequired: boolean | null;
   arrivalPhotoFileId: string | null;
   challanNo: string | null;
   ewayBillNo: string | null;
@@ -163,6 +166,7 @@ export async function readDispatch(
            d.sales_order_id as "salesOrderId", d.from_warehouse_id as "fromHubId",
            d.to_warehouse_id as "toHubId", d.vehicle_no as "vehicleNo",
            d.consignment_value::text as "consignmentValue",
+           app.dispatch_needs_eway(d.id) as "ewayRequired",
            d.arrival_photo_file_id as "arrivalPhotoFileId",
            c.challan_no as "challanNo",
            b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
@@ -192,6 +196,7 @@ export async function readDispatch(
     toHubId: row.toHubId,
     vehicleNo: row.vehicleNo,
     consignmentValue: row.consignmentValue,
+    ewayRequired: row.ewayRequired,
     arrivalPhotoFileId: row.arrivalPhotoFileId,
     challanNo: row.challanNo,
     ewayBillNo: row.ewayBillNo,
@@ -229,6 +234,7 @@ export function dispatchRecord(
   return {
     state: d.state,
     consignmentValue: d.consignmentValue ?? '0.00',
+    ewayRequired: d.ewayRequired,
     ewayBillNo: d.ewayBillNo,
     ewayValidFrom: d.ewayValidFrom,
     ewayValidUntil: d.ewayValidUntil,

@@ -160,6 +160,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   dispatch_packages: 'x.id::text',
   delivery_challans: 'x.id::text',
   eway_bills: 'x.id::text',
+  dispatch_costs: 'x.dispatch_id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -283,9 +284,11 @@ export async function removeEntityMatrixFixture(): Promise<void> {
         'dispatch_picks',
         'dispatch_serials',
         'dispatch_packages',
+        'dispatch_costs',
       ]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
       }
+      await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
       await tx`delete from eway_bills where id::text like ${like}`;
       await tx`delete from delivery_challans where id::text like ${like}`;
       await tx`delete from dispatch_packages where id::text like ${like}`;
@@ -298,6 +301,7 @@ export async function removeEntityMatrixFixture(): Promise<void> {
         'dispatch_picks',
         'dispatch_serials',
         'dispatch_packages',
+        'dispatch_costs',
       ]) {
         await tx.unsafe(`alter table ${table} enable trigger ${table}_append_only`);
       }
@@ -590,6 +594,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     dispatch_packages: [],
     delivery_challans: [],
     eway_bills: [],
+    dispatch_costs: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -1050,6 +1055,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.dispatch_packages.push({ key: dispatchPackage, entities: only });
         rows.delivery_challans.push({ key: challan, entities: only });
         rows.eway_bills.push({ key: ewayBill, entities: only });
+        // A consignment value kept apart as a transfer's is (a cost, finance.cost.read only).
+        await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+          values (${dispatch}, ${e}, 1.00)`;
+        rows.dispatch_costs.push({ key: dispatch, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)

@@ -1361,6 +1361,59 @@ describe('the dispatch screens’ reads', () => {
     expect((await read(manager)).consignmentValue).toBeNull();
     expect((await read(manager)).lines.every((l) => l.value === null)).toBe(true);
     expect((await read(accounts)).consignmentValue).toBe('500.00');
+    // The value is a cost: kept in dispatch_costs, never on the dispatch (review finding 7).
+    expect((await dispatchRow(made.dispatchId)).consignmentValue).toBeNull();
+    const [cost] = await asMigrator(
+      (m) => m<{ v: string }[]>`
+        select consignment_value::text as v from dispatch_costs where dispatch_id = ${made.dispatchId}`,
+    );
+    expect(cost?.v).toBe('500.00');
+    // Whoever sends it learns whether it needs an e-way bill, never the value.
+    expect((await read(manager)).needsEwayBill).toBe(false);
+    // Nothing the dispatch emitted or audited carries it.
+    for (const e of await eventsOf(made.dispatchId)) {
+      expect(JSON.stringify(e.payload_json)).not.toMatch(/500(\.00)?\b/);
+    }
+    const audits = await asMigrator(
+      (m) => m<{ row: string }[]>`
+        select concat_ws(' ', input_json::text, before_json::text, after_json::text) as row
+          from audit_logs where aggregate_id = ${made.dispatchId}`,
+    );
+    for (const a of audits) expect(a.row).not.toMatch(/"500(\.00)?"/);
+  });
+
+  it('holds a transfer above the threshold at the gate until its e-way bill is recorded', async () => {
+    const item = await freshItem();
+    // Two at ₹30,000 each: ₹60,000 at cost, above the ₹50,000 threshold.
+    await gain(s.binA, item, '2', undefined, '30000.00');
+    const made = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'transfer',
+      hubId: s.hub,
+      toHubId: s.otherHub,
+      lines: [{ itemId: item, qty: '2.000' }],
+    });
+    const [line] = await linesOf(made.dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, made.dispatchId, line.id, { qty: '2.000' });
+    await ready(manager, made.dispatchId);
+    expect(
+      (
+        await asPrincipal(manager, (ctx) =>
+          readDispatchSheet(ctx, { entityId: E, dispatchId: made.dispatchId }),
+        )
+      ).needsEwayBill,
+    ).toBe(true);
+    const leave = () => run(manager, departDispatch, { entityId: E, dispatchId: made.dispatchId });
+    await expect(leave()).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'eway_bill_required' },
+    });
+    await expect(
+      direct(manager, sql`select app.dispatch_depart(${made.dispatchId}::uuid, null, null, null)`),
+    ).rejects.toMatchObject({ details: { reason: 'eway_bill_required' } });
+    await eway(accounts, made.dispatchId, { vehicleNo: 'RJ14AB1234' });
+    expect((await leave()).state).toBe('in_transit');
   });
 });
 

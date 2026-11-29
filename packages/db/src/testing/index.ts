@@ -476,6 +476,8 @@ export const ENTITY_TABLES = [
   'dispatch_packages',
   'delivery_challans',
   'eway_bills',
+  // D2: a transfer's value, a cost: read only with finance.cost.read for the company
+  'dispatch_costs',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)

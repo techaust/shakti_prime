@@ -286,6 +286,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   dispatch_packages: { read: DISPATCH_READ, leak: otherCompany },
   delivery_challans: { read: DISPATCH_READ, leak: otherCompany },
   eway_bills: { read: DISPATCH_READ, leak: otherCompany },
+  // A transfer's value is a cost: finance.cost.read only, never through the order or the stock.
+  dispatch_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },

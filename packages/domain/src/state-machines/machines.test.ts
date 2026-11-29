@@ -164,6 +164,7 @@ const FIXTURES: Fixture[] = [
     machine: dispatchMachine,
     record: {
       consignmentValue: '75000.00',
+      ewayRequired: null,
       ewayBillNo: '281234567890',
       ewayValidFrom: new Date(NOW.getTime() - DAY),
       ewayValidUntil: new Date(NOW.getTime() + DAY),
