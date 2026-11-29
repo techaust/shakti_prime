@@ -44,6 +44,7 @@ import {
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
+import { readSalesOrder } from '../../src/queries/sales/order-dto';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -388,8 +389,14 @@ describe('inventory.dispatch.create', () => {
       { itemId: panel, qty: '5', total: '5000.00' },
       { itemId: pump, qty: '1', total: '9000.00' },
     ]);
+    // The order page offers Cancel order until a dispatch is made, as the command decides.
+    const canCancel = async () =>
+      (await asPrincipal(exec, (ctx) => readSalesOrder({ ...ctx, now: new Date() }, E, orderId)))
+        .canCancel;
+    expect(await canCancel()).toBe(true);
     const made = await create(manager, orderId);
     expect(made).toMatchObject({ state: 'draft', challanNo: null, orderState: null });
+    expect(await canCancel()).toBe(false);
     expect(made.dispatchNo).toBeGreaterThanOrEqual(1);
     const lines = await linesOf(made.dispatchId);
     expect(lines.map((l) => [l.itemId, l.qty, l.qtyPicked])).toEqual([
