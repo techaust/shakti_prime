@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
-| State | prepped |
-| Next step | the pull request (Integration prep after U2) |
+| State | integrated after F2 and TC2; pull request open |
+| Next step | the owner's `checks-ok`, then the merge; dev and staging through 0287 |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -410,3 +410,25 @@ Do not take `main` in; the prep after this round does, and runs the journeys on 
 
   - No picture changed: J5's own and its menu and home pictures were made in the last prep, and U2 adds no menu entry. U2's new and remade pictures that show the staff menu (the purchase orders list and sheet, the stock card, procurement, roles) show it masked down to the window's bottom edge, so the Visit schedule entry does not move what they show. No commit of pictures this time.
 - **Checks files changed by the slice:** `apps/web/js-budget.json` (`/projects/schedule` and the four raises above), so the pull request waits for the owner's `checks-ok`.
+
+### Integration after F2 and TC2, 29-11-2026, lead (cloud VM, worktree `/home/user/shakti-wt/j5-scheduling`)
+- **`main` taken in** at `4a0309a3` (F2 #312, migrations 0281 and 0282; TC2 #314, 0283 and 0284) by a merge commit, `60031ea2`.
+  - `merge-union.py`, `merge-json.py` and `merge-copylint.py` as before; the union dropped the closing `};` of `SCHEDULE_READ` before TC2's block in `role-entity-matrix.test.ts` again; put back by hand. No doubled line and no conflict marker left.
+  - The migrations move to **0285** (`0285_j5_schedule`), **0286** (`0286_j5_schedule_rls`) and **0287** (`0287_j5_review_fixes`), with journal times after `main`'s last; `pnpm db:generate`: "No schema changes, nothing to migrate"; `db:docs` rewritten; DATABASE's J5 rows cite 0285 to 0287.
+- **Redefinitions checked against `main`'s latest:** J5 redefines none of F2's or TC2's functions or checks (`app.platform_only_permissions()` stands as `main` wrote it), and neither F2 nor TC2 changes a function or table J5 uses.
+- **`integrate.sh` in four parts:**
+  - `install lint format copylint generated typecheck`: PARTIAL, every step rc=0.
+  - `unit`: tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 171, tally-connector 68 (1 skipped), domain 3,227, web 1,337 (1 skipped).
+  - `security dbverify`: db 2,315, domain 1,784, web 550, all passed; "db: every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`: failed on `jsbudget` alone, `/price-master` 250.8 kB of 250 with J5's Visit schedule entry beside TC2's Tally entries; raised to 251 in the file's pattern, `d3eefe1a`; js-budget then passes (85 pages; `/projects/schedule` 231.7 of 241).
+- **Journeys and Linux baselines,** each project on a fresh database, updating then verifying:
+
+  | Project | Update run | Verify run |
+  |---|---|---|
+  | desktop-light | 266 passed, 1 flaky (`tally.spec.ts:15`, passed on retry), 1 failed | 267 passed, 1 failed |
+  | desktop-dark | 252 passed, 15 skipped, 1 failed | 252 passed, 15 skipped, 1 failed |
+  | phone | 252 passed, 15 skipped, 1 failed | 252 passed, 15 skipped, 1 failed |
+
+  - The one failure in every run is `leads.spec.ts:66` (WEB-1): a tele-caller's `/leads` sends 45.2 kB of HTML against its document budget of 45 kB. J5's error sentences (1.9 kB raw in `errors`, which every staff page carries) push it over; the tele-caller's menu gains nothing (the entry needs `projects.schedule.write`). The document budget is raised to 46 kB with that reason.
+  - Eleven pictures change: `home-executive` in all three projects (J5's Visit schedule tile among TC2's), and `admin.spec.ts/design`, `agents.spec.ts/admin-agents`, `integrations.spec.ts/integration-health` and `pipelines.spec.ts/settings-pipelines` on desktop-light and desktop-dark (the menu mask, one entry taller). Each was looked at.
+- **Checks files changed by the slice:** `apps/web/js-budget.json` (`/projects/schedule`, the page raises and the `/leads` document budget), so the pull request waits for the owner's `checks-ok`.
