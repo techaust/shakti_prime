@@ -75,6 +75,7 @@ export async function listOrderReminders(
     });
   }
   const r = schema.paymentReminders;
+  const m = schema.paymentMilestones;
   const rows = await ctx.tx
     .select({
       id: r.id,
@@ -83,8 +84,10 @@ export async function listOrderReminders(
       daysAfterDue: r.daysAfterDue,
       amountDue: r.amountDue,
       withUpi: r.withUpi,
+      label: m.label,
     })
     .from(r)
+    .innerJoin(m, eq(m.id, r.paymentMilestoneId))
     .where(and(eq(r.entityId, input.entityId), eq(r.salesOrderId, input.orderId)))
     .orderBy(desc(r.remindedOn), desc(r.id))
     .limit(100);

@@ -316,6 +316,7 @@ const ACTIONS = {
   'finance.milestone.refresh': 'milestonesFellDue',
   // FN3 collections.
   'finance.reminder.send': 'paymentReminderSend',
+  'finance.ageing.export': 'ageingExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -612,6 +613,8 @@ const CODE_GROUPS = [
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // FN3: whose outstanding an ageing export covered.
+  'ageingKind',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -801,6 +804,9 @@ const FIELD_KINDS = [
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
   ['labelNote', 'text'],
+  // FN3: an ageing view exported.
+  ['ageingKind', 'ageingKind'],
+  ['rowCount', 'number'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],

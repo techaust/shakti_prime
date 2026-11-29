@@ -123,6 +123,7 @@ import type {
   LoanDispatchGate,
   // Q1 labels
   LabelKind,
+  AgeingKind,
 } from '@shakti/contracts';
 
 // The contract values that code running in the browser reads, copied here because every module
@@ -1181,6 +1182,9 @@ export const LOAN_DISPATCH_GATES = [
 // Q1 labels
 /** What a QR label is for. */
 export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies readonly LabelKind[];
+
+/** FN3: whose outstanding the ageing view shows (`AGEING_KINDS`). */
+export const AGEING_KINDS = ['all', 'customer', 'dealer'] as const satisfies readonly AgeingKind[];
 
 /** At most this many labels in one sheet, and in one reprint. */
 export const LABEL_SHEET_MAX = 500;

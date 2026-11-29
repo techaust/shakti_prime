@@ -94,6 +94,8 @@ export const CLIENT_SCOPES = {
     'sizing',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
+  // FN3: the ageing view.
+  '/finance': ['collections'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],

@@ -117,6 +117,8 @@ export const PaymentReminderDto = z
     daysAfterDue: z.number().int().min(0),
     amountDue: MoneySchema,
     withUpi: z.boolean(),
+    /** The payment's name on the order (the milestone's label). */
+    label: z.string(),
   })
   .strict();
 export type PaymentReminderDto = z.infer<typeof PaymentReminderDto>;
@@ -126,3 +128,64 @@ export const OrderRemindersInput = z
   .object({ entityId: EntityIdSchema, orderId: IdSchema })
   .strict();
 export type OrderRemindersInput = z.input<typeof OrderRemindersInput>;
+
+// --- The ageing view (docs/03-roadmap-appendix/phase5.md §7.2) ---------------------------------
+
+/** Whose outstanding the ageing view shows: everyone's, the customers' only or the dealers' only. */
+export const AGEING_KINDS = ['all', 'customer', 'dealer'] as const;
+export const AgeingKindSchema = z.enum(AGEING_KINDS);
+export type AgeingKind = z.infer<typeof AgeingKindSchema>;
+
+/** The most customers the view and its export list, largest outstanding first. */
+export const AGEING_ROWS_MAX = 1000;
+
+/** `/finance/ageing` and its export: one company's outstanding today, for whom. */
+export const AgeingInput = z
+  .object({ entityId: EntityIdSchema, kind: AgeingKindSchema.default('all') })
+  .strict();
+export type AgeingInput = z.input<typeof AgeingInput>;
+
+/**
+ * What is outstanding in each bucket of days past the due date: up to the first bound, up to the
+ * second, up to the third, and beyond it (`AgeingDto.bucketDays`), and in all.
+ */
+export const AgeingAmountsDto = z
+  .object({
+    first: MoneySchema,
+    second: MoneySchema,
+    third: MoneySchema,
+    beyond: MoneySchema,
+    total: MoneySchema,
+  })
+  .strict();
+export type AgeingAmountsDto = z.infer<typeof AgeingAmountsDto>;
+
+/** One customer's outstanding with the company. */
+export const AgeingRowDto = z
+  .object({
+    accountId: IdSchema,
+    /** Null when the viewer does not read the customer, only the order's payments. */
+    name: z.string().nullable(),
+    dealer: z.boolean(),
+    amounts: AgeingAmountsDto,
+  })
+  .strict();
+export type AgeingRowDto = z.infer<typeof AgeingRowDto>;
+
+/**
+ * The ageing view: one company's payments still waiting for money (due or part paid) on the day
+ * `asOf` (IST), per customer, bucketed by days past their due date; `totals` covers every row,
+ * also those past `AGEING_ROWS_MAX` (`truncated`).
+ */
+export const AgeingDto = z
+  .object({
+    entityId: EntityIdSchema,
+    kind: AgeingKindSchema,
+    asOf: CalendarDateSchema,
+    bucketDays: z.tuple([z.number().int(), z.number().int(), z.number().int()]),
+    rows: z.array(AgeingRowDto).max(AGEING_ROWS_MAX),
+    totals: AgeingAmountsDto,
+    truncated: z.boolean(),
+  })
+  .strict();
+export type AgeingDto = z.infer<typeof AgeingDto>;

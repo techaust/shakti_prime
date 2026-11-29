@@ -9,6 +9,8 @@ import {
   // HR1 people and leave
   CalendarDays,
   CalendarRange,
+  // FN3 collections
+  CalendarClock,
   Clock,
   IdCard,
   Cable,
@@ -333,6 +335,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { key: 'inventory.stock.read', scope: 'entity' },
       { key: 'finance.cost.read', scope: 'entity' },
     ],
+  },
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2): a company's payments due by age;
+  // readAgeing reads under finance.read, a caller's own orders at the narrowest.
+  {
+    id: 'finance-ageing',
+    href: '/finance/ageing',
+    label: 'financeAgeing',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'finance.read', scope: 'own' }],
   },
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.
   {

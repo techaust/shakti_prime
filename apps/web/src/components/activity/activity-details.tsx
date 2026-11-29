@@ -115,6 +115,7 @@ import {
   LOAN_DISPATCH_GATES,
   // Q1 labels
   LABEL_KINDS,
+  AGEING_KINDS,
 } from '../../screens/contract-values';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
@@ -655,6 +656,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(LOAN_DISPATCH_GATES, value) ? loans(`dispatchGate.${value}`) : wordsOf(value);
       case 'labelKind':
         return oneOf(LABEL_KINDS, value) ? t(`values.labelKind.${value}`) : wordsOf(value);
+      case 'ageingKind':
+        return oneOf(AGEING_KINDS, value) ? t(`values.ageingKind.${value}`) : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

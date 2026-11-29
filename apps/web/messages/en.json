@@ -762,7 +762,8 @@
     "settingsLenders": "Lenders",
     "projects": "Projects",
     "settingsProjectSteps": "Project steps",
-    "settingsPaymentTerms": "Payment terms"
+    "settingsPaymentTerms": "Payment terms",
+    "financeAgeing": "Payments due by age"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -871,7 +872,8 @@
       "settingsLenders": "Keep each company's list of banks and schemes that customers borrow from.",
       "projects": "Installation projects and where each one stands",
       "settingsProjectSteps": "The steps new projects follow",
-      "settingsPaymentTerms": "Set how each company's orders are paid: the advance, the balance and when each is due."
+      "settingsPaymentTerms": "Set how each company's orders are paid: the advance, the balance and when each is due.",
+      "financeAgeing": "What each customer still owes, by how long ago it fell due"
     },
     "progress": {
       "period": {
@@ -2167,7 +2169,8 @@
       "proformaPdfAttach": "Proforma document attached",
       "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
       "milestonesFellDue": "Payments fell due",
-      "paymentReminderSend": "Payment reminder sent on WhatsApp"
+      "paymentReminderSend": "Payment reminder sent on WhatsApp",
+      "ageingExport": "Payments due by age downloaded"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2637,6 +2640,8 @@
       "labelKind": "Kind of label",
       "labelCount": "Labels on the sheet",
       "labelNote": "Why it was printed again",
+      "ageingKind": "Whose payments",
+      "rowCount": "Rows in the file",
       "appVersion": "Field app version",
       "projectNo": "Project number",
       "projectState": "Project status",
@@ -2876,6 +2881,11 @@
         "serial": "Serial number",
         "bin": "Bin",
         "package": "Package"
+      },
+      "ageingKind": {
+        "all": "Customers and dealers",
+        "customer": "Customers",
+        "dealer": "Dealers"
       },
       "projectState": {
         "active": "In progress",
@@ -8062,6 +8072,62 @@
         "share": "Share",
         "due": "When it is due",
         "loan": "Customer loan"
+      }
+    }
+  },
+  "collections": {
+    "ageing": {
+      "title": "Payments due by age",
+      "intro": "What each customer and dealer still owes the company today, grouped by how long ago each payment fell due.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "kind": "Whose payments",
+      "kinds": {
+        "all": "Customers and dealers",
+        "customer": "Customers",
+        "dealer": "Dealers"
+      },
+      "apply": "Show",
+      "download": "Download file",
+      "downloaded": "The file is in your downloads.",
+      "fileName": "payments-due-{date}.csv",
+      "caption": "Payments due by customer and age",
+      "columns": {
+        "customer": "Customer",
+        "kind": "Kind",
+        "total": "Total due"
+      },
+      "bucket": {
+        "first": "0 to {to} days",
+        "middle": "{from} to {to} days",
+        "beyond": "Over {from} days"
+      },
+      "kindOf": {
+        "dealer": "Dealer",
+        "customer": "Customer"
+      },
+      "hidden": "Customer you cannot see",
+      "totals": "All customers",
+      "asOf": "Amounts still due on {date}, counted from the day each payment fell due.",
+      "truncated": "Only the {count} customers who owe the most are listed. The totals include everyone.",
+      "empty": "Nothing is due for this choice."
+    },
+    "reminders": {
+      "heading": "Payment reminders",
+      "intro": "Reminders sent to the customer on WhatsApp for payments still due.",
+      "caption": "Payment reminders sent on WhatsApp",
+      "empty": "No reminder has been sent for this order.",
+      "columns": {
+        "sentOn": "Sent on",
+        "payment": "Payment",
+        "when": "Reminder",
+        "amount": "Amount due",
+        "upi": "UPI payment"
+      },
+      "when": "{days, plural, =0 {On the due date} one {# day after the due date} other {# days after the due date}}",
+      "upi": {
+        "yes": "Link and QR code",
+        "no": "Not included"
       }
     }
   }
