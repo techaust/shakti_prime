@@ -58,6 +58,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `pricing.kitPricing` | fixed |
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
+| `dispatch.ewayWarningHours` | 6 |
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
