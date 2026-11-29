@@ -510,7 +510,7 @@ FN1 (#309, migrations 0263 to 0268) merged while the first pass ran. `main` was 
   | desktop-dark | 250 passed, 15 skipped, no picture written | 250 passed, 15 skipped, nothing changed |
   | phone | 250 passed, 15 skipped, no picture written | 250 passed, 15 skipped, nothing changed |
 
-  - The skipped desktop-light case is J3's upload journey (`documents.spec.ts:48`). It needs the OCR model on the server, so it skips here as it does in CI's journeys job. The desktop-dark and phone skips are the journeys that run on desktop-light only.
+  - The skipped desktop-light case is J3's upload journey (`documents.spec.ts:48`). It needs the OCR model on the server, so it skips here as it does in CI's journeys job. On desktop-dark and phone the 15 skips are that case and 14 journeys that run on desktop-light only (print, labels, print PDF, agents, channels, lead sources, notifications).
   - U2's own journeys (`purchase-orders.spec.ts`) and J3's pass side by side.
 - **Pictures:** none new or changed, so there is no baselines commit this time.
   - U2 adds no menu entry (its orders and receipts are tabs of Procurement) and no home-page card.
