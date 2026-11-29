@@ -41,6 +41,8 @@ type Rule =
   | { kind: 'context' }
   | { kind: 'grant'; key: PermissionKey; scope: Scope }
   | { kind: 'never' }
+  /** A person as themselves: never an agent, the system principal or a voice session. */
+  | { kind: 'person' }
   | { kind: 'any'; rules: readonly Rule[] }
   | { kind: 'all'; rules: readonly Rule[] };
 
@@ -166,9 +168,10 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
-  // D2: the arrival photo and the challan's PDF, with inventory.stock.read (the matrix owns them).
-  arrival_photo: grant('inventory.stock.read', 'own'),
-  challan_pdf: grant('inventory.stock.read', 'own'),
+  // D2: the arrival photo and the challan's PDF, with inventory.stock.read (the matrix owns them),
+  // by a person only (files_dispatch_people): the challan names the customer and the site.
+  arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -500,6 +503,13 @@ function allows(principal: Principal, rule: Rule | undefined): boolean {
   if (rule === undefined || rule.kind === 'never') return false;
   if (rule.kind === 'any') return rule.rules.some((r) => allows(principal, r));
   if (rule.kind === 'all') return rule.rules.every((r) => allows(principal, r));
+  if (rule.kind === 'person') {
+    return (
+      principal.kind === 'user' &&
+      !principal.roleKey.startsWith('agent:') &&
+      !principal.roleKey.startsWith('system:')
+    );
+  }
   return rule.kind === 'context' || hasGrant(principal.permissions, rule.key, rule.scope);
 }
 

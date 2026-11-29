@@ -1,7 +1,13 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '../../src/testing/index';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+} from '../../src/testing/index';
 
 afterAll(closeDb);
 
@@ -274,7 +280,7 @@ describe("the second lane's definers", () => {
 
   it('keep customers’ names, sites and the dispatch files from an agent that reads stock (review finding 1)', async () => {
     // agent:sizing holds inventory.stock.read and no customer grant (ADR 0020).
-    const sizing = await createTestPrincipal('agent:sizing', [E]);
+    const sizing = principalFor('agent:sizing', [E]);
     expect(
       await failure(
         as(sizing, sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`),

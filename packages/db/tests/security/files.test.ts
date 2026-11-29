@@ -77,6 +77,12 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   challan_pdf: 'inventory.stock.read',
 };
 
+/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
+const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
+  'arrival_photo',
+  'challan_pdf',
+]);
+
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
 
 /** The database's own message, whether the driver error is thrown bare or wrapped by Drizzle. */
@@ -149,6 +155,8 @@ describe('a file is read by its purpose (0062)', () => {
         if (worker) return true;
         const read = READ[purpose];
         if (read === undefined) return false;
+        // D2: the dispatch files are read by a person only (files_dispatch_people).
+        if (PEOPLE_ONLY.has(purpose) && role.startsWith('agent:')) return false;
         return read === 'company' || hasGrant(principal.permissions, read, 'entity');
       })
         .map((p) => `${p}@1`)
