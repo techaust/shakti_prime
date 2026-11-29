@@ -346,3 +346,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: report: tc3-reconciliation done
 done_when: review: tc3-reconciliation done
 note: Tier A. The brief's review checklist, and attack: a payment applied twice (a replayed batch, the event delivered twice, two matchers at once with skip locked); a link or payment past what a milestone owes, or on another company's or another order's milestone; the undo of a tombstoned or altered voucher taking back exactly what it applied (milestones, the order's moves, the commission); a purchase voucher or supplier rate reaching any DTO, view, event or audit value without procurement.rate.read; the definers' caller checks (platform vs person) and search_path; main's platform-only keys all kept in the redefinition; the two emits added to TC2's ingest; paid and closed no longer terminal in FN1's and S2's machines.
+
+lane: 172
+role: review
+branch: feat/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: report: f4-attendance-expenses done
+done_when: review: f4-attendance-expenses done
+note: moved from seat 4 (lane 168), which built F4: a seat never reviews a slice it built. Run it beside lane 170 (two agents at most). Tier B. The brief's review checklist, and attack: the mobile bearer on presign and complete (device revoked, person disabled, another company's purpose, a staff session's file reached with a bearer); strict same-origin on the session path; the selfie's 90 days (the sweep and who reads the file, both pools); a retried push creating a second event or claim; the claim machine's submit by another person; the geofence never refusing.
