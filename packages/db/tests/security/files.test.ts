@@ -47,6 +47,9 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   purchase_order_pdf: { key: 'files.process', scope: 'entity' },
   // FN1: a proforma's PDF.
   proforma_pdf: { key: 'files.process', scope: 'entity' },
+  // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
+  arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
+  challan_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -69,6 +72,9 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   purchase_order_pdf: 'procurement.rate.read',
   // FN1: a proforma's PDF.
   proforma_pdf: 'finance.read',
+  // D2: the arrival photo and the challan's PDF, read with the stock.
+  arrival_photo: 'inventory.stock.read',
+  challan_pdf: 'inventory.stock.read',
 };
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];

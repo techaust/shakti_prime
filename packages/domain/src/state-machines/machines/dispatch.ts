@@ -1,19 +1,33 @@
-import type { Money } from '@shakti/contracts';
+import { DISPATCH_STATES, type DispatchState, type Money } from '@shakti/contracts';
 import { fromPaise, toPaise } from '../../money/paise';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
 
-export const DISPATCH_STATES = ['draft', 'ready', 'in_transit', 'delivered', 'cancelled'] as const;
-export type DispatchMachineState = (typeof DISPATCH_STATES)[number];
-export type DispatchEvent = 'create' | 'eway.record' | 'ready' | 'depart' | 'deliver' | 'cancel';
+export { DISPATCH_STATES };
+export type DispatchMachineState = DispatchState;
+export type DispatchEvent =
+  | 'create'
+  | 'pick'
+  | 'eway.record'
+  | 'ready'
+  | 'depart'
+  | 'deliver'
+  | 'cancel';
 
 export interface DispatchRecord {
   state: DispatchMachineState | null;
   consignmentValue: Money;
+  /** The latest e-way bill's number and validity. */
   ewayBillNo: string | null;
   ewayValidUntil: Date | null;
+  /** The vehicle the dispatch leaves in, when the latest e-way bill names that vehicle. */
   vehicleNo: string | null;
-  /** A loan gate applies to this dispatch (CRM-08), and whether the loan reached its state. */
+  /** FN1's payment gate is open: a payment due before dispatch is not in. */
+  paymentGateOpen: boolean;
+  /**
+   * A loan gate applies to this dispatch (CRM-08), and whether the loan reached its state. J8
+   * builds the loan and DCR checks; until then the commands pass both as not required.
+   */
   loanGateRequired: boolean;
   loanGateMet: boolean;
   /** DCR/ALMM serials must be validated before dispatch (PM Surya Ghar, PRJ-02). */
@@ -42,13 +56,20 @@ const ewayGate: G = {
   description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, an e-way bill number, a validity not yet passed and the vehicle are recorded`,
   check: (record, { now }) => {
     if (!needsEwayBill(record.consignmentValue)) return undefined;
-    if (!present(record.ewayBillNo) || !present(record.vehicleNo) || !record.ewayValidUntil) {
-      return { code: 'conflict', reason: 'eway_bill_missing' };
+    if (!present(record.ewayBillNo) || !record.ewayValidUntil) {
+      return { code: 'conflict', reason: 'eway_bill_required' };
     }
+    if (!present(record.vehicleNo)) return { code: 'conflict', reason: 'vehicle_required' };
     return record.ewayValidUntil.getTime() > now.getTime()
       ? undefined
       : { code: 'conflict', reason: 'eway_bill_expired' };
   },
+};
+
+const paymentGate: G = {
+  description: 'no payment due before dispatch is outstanding (FN1, `app.order_dispatch_payment_gate()`)',
+  check: (record) =>
+    record.paymentGateOpen ? { code: 'conflict', reason: 'payment_milestone_open' } : undefined,
 };
 
 const loanGate: G = {
@@ -105,7 +126,23 @@ export const dispatchMachine = defineMachine<
       event: 'create',
       to: 'draft',
       permission: 'inventory.dispatch.write',
-      note: 'Against a confirmed or partially dispatched sales order.',
+      note: "Against a confirmed or partially dispatched sales order, from its active reservations in one hub; or a transfer between two hubs, with no order.",
+    },
+    {
+      from: ['draft'],
+      event: 'pick',
+      to: 'draft',
+      permission: 'inventory.dispatch.write',
+      scope: 'entity',
+      effects: [
+        {
+          key: 'pick',
+          description:
+            "the order line's reservations become `picked` and their stock moves to the hub's dispatch bin (`pick`); a transfer picks the hub's free stock",
+        },
+      ],
+      note: 'D2: picked by scan, a serial only from a reservation of its order line.',
+      proposed: true,
     },
     {
       from: ['draft'],
@@ -146,7 +183,7 @@ export const dispatchMachine = defineMachine<
       event: 'depart',
       to: 'in_transit',
       permission: 'inventory.dispatch.write',
-      guard: allOf(ewayGate, loanGate, dcrSerials),
+      guard: allOf(ewayGate, paymentGate, loanGate, dcrSerials),
       effects: [
         { key: 'issue_stock', description: 'stock movements out of the hub (append-only ledger)' },
         {
@@ -168,7 +205,7 @@ export const dispatchMachine = defineMachine<
           description: 'fire `dispatch.partial` or `dispatch.complete` on the sales order',
         },
       ],
-      note: 'Field engineers confirm arrival in the app, but SECURITY §3.2 gives them no dispatch permission: the workshop decides who records arrival.',
+      note: 'Question 7 (a): whoever holds `inventory.dispatch.write` records the arrival with its photo until the field app (Phase 4). A transfer arrives in the receiving hub\'s receiving bin and fires nothing on an order.',
     },
     {
       from: ['draft', 'ready'],

@@ -3,7 +3,15 @@ import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine
 
 export type { ReservationState };
 export type ReservationEvent =
-  'reserve' | 'fill' | 'extend' | 'release' | 'order_cancel' | 'move' | 'lapse' | 'pick';
+  | 'reserve'
+  | 'fill'
+  | 'extend'
+  | 'release'
+  | 'order_cancel'
+  | 'move'
+  | 'lapse'
+  | 'pick'
+  | 'unpick';
 
 export interface ReservationRecord {
   state: ReservationState | null;
@@ -62,10 +70,11 @@ export const reservationMachine = defineMachine<
     changedAtColumn: 'state_changed_at',
   },
   initial: 'active',
-  terminal: ['picked', 'released', 'lapsed'],
+  terminal: ['released', 'lapsed'],
   stateNotes: {
     active: 'Held for the order line in its bin until it lapses, is picked, released or moved.',
-    picked: "Taken into the hub's dispatch bin for a dispatch (D2).",
+    picked:
+      "Taken into the hub's dispatch bin for a dispatch (D2); it ends there once the dispatch departs, or is active again if the dispatch is cancelled first.",
     released: 'Freed by a person, by the order’s cancellation, or moved to another hub.',
     lapsed: 'Freed when its hold ran out; the quantity is back on order.',
   },
@@ -167,7 +176,29 @@ export const reservationMachine = defineMachine<
       permission: 'inventory.dispatch.write',
       scope: 'entity',
       proposed: true,
-      note: "D2: picked by scan into the hub's dispatch bin.",
+      note: "D2: picked by scan into the hub's dispatch bin (`app.dispatch_pick()`); a pick of part of a reservation leaves the rest active and makes the part a picked reservation of its own.",
+      effects: [
+        {
+          key: 'unreserve_for_pick',
+          description:
+            "the quantity leaves its bin's `qty_reserved` and moves to the dispatch bin (`pick`); it stays off the backorder",
+        },
+      ],
+    },
+    {
+      from: ['picked'],
+      event: 'unpick',
+      to: 'active',
+      permission: 'inventory.dispatch.write',
+      scope: 'entity',
+      proposed: true,
+      note: "D2: the dispatch is cancelled before it departs (`app.dispatch_cancel()`): the pick goes back to its bin and the reservation holds it again, or is released with the order's cancellation if the order was cancelled.",
+      effects: [
+        {
+          key: 'rereserve',
+          description: "the quantity is back in its bin's `qty_reserved`",
+        },
+      ],
     },
   ],
 });

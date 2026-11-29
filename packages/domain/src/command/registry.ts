@@ -181,6 +181,16 @@ import {
   releaseReservation,
 } from '../commands/inventory/reservations';
 import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+import {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from '../commands/inventory/dispatch';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -383,6 +393,14 @@ export const commands = Object.freeze({
   [moveReservation.name]: moveReservation,
   [fillBackorders.name]: fillBackorders,
   [scanReservations.name]: scanReservations,
+  // D2 dispatch, challans and the e-way bill gate
+  [createDispatch.name]: createDispatch,
+  [pickDispatch.name]: pickDispatch,
+  [readyDispatch.name]: readyDispatch,
+  [recordEwayBill.name]: recordEwayBill,
+  [departDispatch.name]: departDispatch,
+  [deliverDispatch.name]: deliverDispatch,
+  [cancelDispatch.name]: cancelDispatch,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,

@@ -298,6 +298,11 @@ const eventCatalogue = {
       // U2 goods receipts.
       'procurement.grn.post',
       'procurement.grn.reverse',
+      // D2: a pick, a departure, a transfer's arrival and a cancellation's put-back.
+      'inventory.dispatch.pick',
+      'inventory.dispatch.depart',
+      'inventory.dispatch.deliver',
+      'inventory.dispatch.cancel',
     ],
     // H2: the backorder fill as stock arrives; U2: the reorder check after an issue or a loss.
     subscribed: true,
@@ -408,6 +413,48 @@ const eventCatalogue = {
         reservationIds: z.array(IdSchema).min(1).max(200),
       })
       .strict(),
+  },
+  // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
+  'inventory.dispatch.ready': {
+    meaning:
+      'A dispatch was picked and packed and its delivery challan numbered: the challan is printed on the company letterhead.',
+    emittedBy: ['inventory.dispatch.ready'],
+    subscribed: false,
+    payload: z
+      .object({ dispatchId: IdSchema, challanId: IdSchema, salesOrderId: IdSchema.nullable() })
+      .strict(),
+  },
+  'inventory.dispatch.departed': {
+    meaning:
+      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once.",
+    emittedBy: ['inventory.dispatch.depart'],
+    subscribed: false,
+    payload: z
+      .object({
+        dispatchId: IdSchema,
+        kind: z.enum(['delivery', 'collect', 'transfer']),
+        salesOrderId: IdSchema.nullable(),
+      })
+      .strict(),
+  },
+  'inventory.dispatch.delivered': {
+    meaning:
+      "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
+    emittedBy: ['inventory.dispatch.deliver'],
+    subscribed: false,
+    payload: z
+      .object({
+        dispatchId: IdSchema,
+        salesOrderId: IdSchema.nullable(),
+        orderComplete: z.boolean(),
+      })
+      .strict(),
+  },
+  'inventory.dispatch.cancelled': {
+    meaning: 'A dispatch not yet gone was cancelled; its picked stock went back to its bins.',
+    emittedBy: ['inventory.dispatch.cancel'],
+    subscribed: false,
+    payload: z.object({ dispatchId: IdSchema, salesOrderId: IdSchema.nullable() }).strict(),
   },
   'catalogue.kit.created': {
     meaning: 'A kit was added with its components.',
