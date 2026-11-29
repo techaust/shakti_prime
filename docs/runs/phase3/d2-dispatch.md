@@ -5,9 +5,9 @@
 | Branch | `feat/d2-dispatch` on GitHub, from `main` `7986a133` (H2, Q1 and U2 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
-| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) on Opus 5.5 at high |
-| State | fixes |
-| Next step | the lead reads the fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
+| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high |
+| State | fixes 2 |
+| Next step | the lead reads the second fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
 
 ## Brief
 Build [phase3 §8.1](../../03-roadmap-appendix/phase3.md#81-d2-dispatch-challans-and-the-e-way-bill-gate) as written, with question 7 (a) (arrival recorded by holders of `inventory.dispatch.write`, photo required) and question 8 (a) (U2's scan field). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The `dispatch` machine is specified (`docs/state-machines/dispatch.md`) and comes into use (`MACHINES_IN_USE`). Points the design leaves to you, settled here:
@@ -195,6 +195,45 @@ Opus 5.5 at high. Skills loaded: none. Main not taken in, as the lane said. The 
 - Typecheck contracts, domain, db, web: clean. ESLint `packages/domain`, `packages/db`, `packages/contracts`, `apps/web/e2e`: clean. The whole-repository lint was not run again, since this round changed nothing in `apps/web/src` and the folders it touched are clean. `pnpm copy-lint`: "catalogues and templates are clean". `pnpm db:docs` and `machines:docs`: regenerated.
 - `pnpm build` with no `.env`: `✓ Compiled successfully`, exit 0. `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)." `pnpm format:check`: "All matched files use Prettier code style!"
 - Journeys: not run (seat). Baselines to make: `dispatch-picking`, `dispatch-list`, `dispatch-sheet`.
+
+### 29-11-2026, fixes 2 (lane 184 in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54332)
+Opus 5.5 at high. Skills loaded: `add-table`. Main not taken in. I migrated and seeded the empty slot database after writing this round's migrations. No migration that was already applied was edited, and no hash was patched.
+
+**Finding 7, fixed as the lead asked.** A transfer's consignment value is a cost (the picked stock at the moving average), so row security on its own table now keeps it, not only the DTO.
+- New table `dispatch_costs` (restricted, append-only). It holds `dispatch_id` (with `entity_id`, one row each, composite key to the dispatch), `consignment_value` (above zero) and `created_at`.
+  - Its row security is enabled and forced. One select policy, for `app_user` and `app_reader`, reads in the request's companies with `finance.cost.read:entity`.
+  - No request role may insert, update or delete, and `app.raise_append_only()` refuses every role.
+  - It is in `ENTITY_TABLES`, the role × company fixture (a row per company) and matrix rule (`finance.cost.read`, entity), and `NARROWER` (`{ i: false, u: false }`).
+- `dispatches_value_check` now keeps a transfer's `consignment_value` null and a sale's as before. The pair in `enum-sync.test.ts` is updated.
+  - Migration 0295 (generated) moves any transfer value into `dispatch_costs` before it adds the check.
+- Migration 0296 (custom) carries the security and each redefined function's latest body:
+  - `app.dispatch_ready()` (from 0293) writes a transfer's value once into `dispatch_costs` and leaves the dispatch's own value null.
+  - `app.dispatch_gate()` (from 0286) reads a transfer's value from `dispatch_costs`, and fails closed: a transfer with no row counts as above the threshold.
+  - A new definer, `app.dispatch_needs_eway(dispatch)`, answers only yes or no, never the value. It answers a holder of `inventory.stock.read`, `inventory.dispatch.write` or `inventory.eway.write`, and null to anyone else or before `ready`. It is granted to both pools and listed among `app_reader`'s definers in `grants.test.ts`.
+  - The sheet's `needsEwayBill` and the machine's guard use it: a new `ewayRequired` field in the dispatch record, which the guard prefers over the value. So the command refuses a transfer above the threshold before the definer checks again.
+- The sheet reads a transfer's value through a left join to `dispatch_costs`, which row security fills only for a holder of `finance.cost.read`; the existing grant check stays as defence in depth. No DTO, event, audit value, notice or agent input carries a transfer's value. The spike no longer writes one on a transfer.
+
+**Tests.**
+- db `dispatch.test.ts` (11 cases now):
+  - On both pools, the Inventory Manager (stock reader and dispatcher), the General Manager (dispatcher), `agent:sizing` and the other company's manager read no row of `dispatch_costs`; Accounts (`finance.cost.read`) reads it.
+  - A transfer refuses a value on its row (`dispatches_value_check`).
+  - A request role cannot insert (42501), and the owner cannot update (append-only).
+  - The e-way answer is null before `ready` and null for a caller without the grants.
+- domain `dispatch.test.ts` (30 cases now):
+  - A transfer's row has no value. `dispatch_costs` holds `500.00`, and only Accounts sees it on the sheet. A dispatcher sees `needsEwayBill: false`, and no event or audit row of the dispatch carries the value.
+  - A transfer at ₹60,000 at cost has `needsEwayBill: true`, is refused at depart (command and definer, `eway_bill_required`) and leaves once Accounts records the bill.
+  - The existing uncosted transfer is still refused at `ready`.
+
+**Checks** (through the lock):
+- The whole security suite (`turbo run test:security --concurrency=1 --continue`):
+  - db: one failure on the first run, `enum-sync.test.ts`, because the narrowed check had two new values. Paired in `3caf086d4`, the file passes (`4 passed (4)`). The rest of db passed: 73 files, 2329 tests.
+  - domain `125 passed (125)`, `1789 passed (1789)`.
+  - web `47 passed (47)`, `550 passed (550)`.
+- Unit: domain `126 passed (126)`, `3192 passed (3192)`; contracts `26 passed (26)`, `347 passed (347)`; web `176 passed (176)`, `1316 passed | 1 skipped (1317)`.
+- Typecheck db, domain, web: clean. ESLint `packages/db`, `packages/domain`: clean. `pnpm copy-lint`: "catalogues and templates are clean". `pnpm format:check`: "All matched files use Prettier code style!" `pnpm db:docs` and `machines:docs`: regenerated.
+- Documents: DATABASE (the `dispatch_costs` row, the `dispatches` value column, the dispatch definers with 0296, the `app.dispatch_needs_eway()` row), SECURITY (the side tables of costs), and the design's Built record.
+
+**Decision this round.** `app.dispatch_needs_eway()` answers null, rather than raising, for a caller without the grants. An order reader may open the sheet, and a yes or no is no cost. Checks files changed: none.
 
 ## Review
 
