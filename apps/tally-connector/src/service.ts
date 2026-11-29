@@ -1,0 +1,188 @@
+import { BosClient } from './client';
+import type { ConnectorConfig } from './config';
+import { errorKind, type Log } from './log';
+import { Outbox } from './outbox';
+import { Scheduler, SYSTEM_TIMERS, type Timers } from './scheduler';
+import { CONNECTOR_VERSION, type Settings } from './settings';
+import { Syncer } from './sync';
+import { TallyReader } from './tally/reader';
+import { RESTART_EXIT_CODE, Updater, writeTrialMarker, type Launch } from './updater';
+
+/**
+ * The service as WinSW runs it (`run`): the sync on its scheduler and, when the connector runs as
+ * its packaged executable, the daily self-update (TC4, `updater.ts`). A release that downloads and
+ * verifies is tried while the sync is stopped; if the trial passes the files are swapped and the
+ * service ends with `RESTART_EXIT_CODE` for WinSW to start the new version, else the sync carries
+ * on with this one. A trial run (`TALLY_CONNECTOR_TRIAL` set) syncs as usual until the BOS answers
+ * its first heartbeat, writes the marker its parent waits for and ends.
+ */
+
+export interface ServiceOptions {
+  config: ConnectorConfig;
+  outboxPath: string;
+  tallyUrl: string;
+  log: Log;
+  settings: Settings;
+  /** The executable to update in place; undefined when not run as the packaged executable. */
+  executable: string | undefined;
+  /** In a trial run, the file to write once the BOS answered a heartbeat. */
+  trialMarker: string | undefined;
+  /** The release keys, as SPKI PEM. */
+  publicKeys: readonly string[];
+  /** Settles when the service is asked to stop. */
+  stopped: Promise<void>;
+  /** The version this process runs; the build's own unless a test says otherwise. */
+  version?: string;
+  fetch?: typeof fetch;
+  launch?: Launch;
+  timers?: Timers;
+  now?: () => Date;
+}
+
+/** Runs until asked to stop (0), or until a new version is to start (`RESTART_EXIT_CODE`). */
+export async function runService(options: ServiceOptions): Promise<number> {
+  const { config, log, settings } = options;
+  const timers = options.timers ?? SYSTEM_TIMERS;
+  const version = options.version ?? CONNECTOR_VERSION;
+  let outbox = new Outbox(options.outboxPath);
+  const client = new BosClient({
+    baseUrl: config.bosUrl,
+    connectorId: config.connectorId,
+    key: config.key,
+    settings,
+    log,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+  });
+  const updater = new Updater({
+    client,
+    // Read through the current outbox, which a trial closes and opens again.
+    state: {
+      getState: (key) => outbox.getState(key),
+      setState: (key, value) => {
+        outbox.setState(key, value);
+      },
+    },
+    log,
+    settings,
+    currentVersion: version,
+    executable: options.executable ?? '',
+    publicKeys: options.publicKeys,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    ...(options.launch === undefined ? {} : { launch: options.launch }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const reader = new TallyReader({ url: options.tallyUrl, settings, log });
+  const syncerWith = (onHeartbeat: (answered: boolean) => void) =>
+    new Syncer({
+      companies: config.companies,
+      reader,
+      client,
+      outbox,
+      log,
+      settings,
+      connectorVersion: version,
+      updateReport: () => updater.report(),
+      onHeartbeat,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    });
+
+  // A trial run: proves it starts and reaches the BOS, then ends.
+  if (options.trialMarker !== undefined) {
+    const marker = options.trialMarker;
+    let passed = false;
+    let answered: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      answered = resolve;
+    });
+    const scheduler = new Scheduler(
+      syncerWith((ok) => {
+        if (!ok || passed) return;
+        passed = true;
+        writeTrialMarker(marker, version);
+        answered();
+      }),
+      settings,
+      log,
+      timers,
+    );
+    scheduler.start();
+    await Promise.race([reached, options.stopped]);
+    await scheduler.stop();
+    outbox.close();
+    return passed ? 0 : 1;
+  }
+
+  const updating = options.executable !== undefined;
+  if (updating && updater.onStart() === 'rolled_back') {
+    outbox.close();
+    return RESTART_EXIT_CODE;
+  }
+  let lastAnswered = false;
+  const startSync = (): Scheduler => {
+    const scheduler = new Scheduler(
+      syncerWith((ok) => {
+        lastAnswered = ok;
+        if (ok && updating) updater.confirmed();
+      }),
+      settings,
+      log,
+      timers,
+    );
+    scheduler.start();
+    return scheduler;
+  };
+  let scheduler = startSync();
+  let stopping = false;
+  void options.stopped.then(() => {
+    stopping = true;
+  });
+
+  for (;;) {
+    const woke = await wait(timers, settings.updateLookEveryMs, options.stopped);
+    if (woke === 'stopped' || stopping) break;
+    // Only while the BOS answers: a trial during an outage could not pass.
+    if (!updating || !lastAnswered || !updater.due()) continue;
+    let prepared;
+    try {
+      prepared = await updater.prepare();
+    } catch (error) {
+      log.error('update_check_failed', { kind: errorKind(error) });
+      continue;
+    }
+    if (prepared === undefined) continue;
+    await scheduler.stop();
+    outbox.close();
+    const result = await updater.trial(prepared);
+    outbox = new Outbox(options.outboxPath);
+    if (result === 'passed') {
+      try {
+        updater.swap(prepared);
+        outbox.close();
+        return RESTART_EXIT_CODE;
+      } catch (error) {
+        log.error('update_swap_failed', { kind: errorKind(error) });
+        updater.discard(prepared, 'failed_to_start');
+      }
+    } else {
+      updater.discard(prepared, result);
+    }
+    lastAnswered = false;
+    scheduler = startSync();
+  }
+  await scheduler.stop();
+  outbox.close();
+  return 0;
+}
+
+/** Waits `ms`, or less when the service is asked to stop; the timer never outlives the wait. */
+function wait(timers: Timers, ms: number, stopped: Promise<void>): Promise<'woke' | 'stopped'> {
+  return new Promise((resolve) => {
+    const handle = timers.setTimeout(() => {
+      resolve('woke');
+    }, ms);
+    void stopped.then(() => {
+      timers.clearTimeout(handle);
+      resolve('stopped');
+    });
+  });
+}

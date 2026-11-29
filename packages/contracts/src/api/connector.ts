@@ -440,6 +440,8 @@ export const ConnectorAnswers = {
     signature: z.string(),
   }),
 };
+/** TC4: the latest release as the connector reads it, before it checks every value. */
+export type ConnectorReleaseAnswer = z.infer<typeof ConnectorAnswers.release>;
 /** A batch's answer as the connector reads it: `held` rows with any kind and reason. */
 export type ConnectorBatchAnswer = z.infer<typeof ConnectorAnswers.batch>;
 

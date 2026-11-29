@@ -7,6 +7,7 @@ import {
   ConnectorSnapshotRequest,
   type ConnectorHeartbeatRequest,
   type TallyCompanyProblem,
+  type TallyUpdateProblem,
 } from '@shakti/contracts';
 import { BosRefused, BosUnavailable, type BosClient } from './client';
 import type { CompanyMapping } from './config';
@@ -68,6 +69,12 @@ export interface SyncerOptions {
   log: Log;
   settings: SyncSettings;
   now?: () => Date;
+  /** The version the heartbeat names; the build's own unless a test says otherwise. */
+  connectorVersion?: string;
+  /** TC4: the last self-update that failed, sent with each heartbeat. */
+  updateReport?: () => { version: string; problem: TallyUpdateProblem } | undefined;
+  /** TC4: told after each heartbeat whether the BOS answered it. */
+  onHeartbeat?: (answered: boolean) => void;
 }
 
 const SNAPSHOT_STATE = 'snapshot_day:';
@@ -447,8 +454,9 @@ export class Syncer {
   }
 
   heartbeatRequest(): ConnectorHeartbeatRequest {
+    const update = this.options.updateReport?.();
     return {
-      connectorVersion: CONNECTOR_VERSION,
+      connectorVersion: this.options.connectorVersion ?? CONNECTOR_VERSION,
       tallyVersion: this.tallyVersion,
       companies: this.options.companies.map((company) => {
         const state = this.companyState(company.name);
@@ -464,6 +472,7 @@ export class Syncer {
       }),
       queueDepth: this.options.outbox.depth(),
       heldRows: this.options.outbox.heldCount(),
+      ...(update === undefined ? {} : { update }),
     };
   }
 
@@ -478,9 +487,11 @@ export class Syncer {
         reachable: request.companies.filter((c) => c.reachable).length,
         updateAvailable: answer.updateAvailable,
       });
+      this.options.onHeartbeat?.(true);
       return true;
     } catch (error) {
       this.options.log.warn('heartbeat_failed', { kind: errorKind(error) });
+      this.options.onHeartbeat?.(false);
       return false;
     }
   }

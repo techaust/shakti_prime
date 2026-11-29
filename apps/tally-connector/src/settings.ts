@@ -44,6 +44,26 @@ export interface Settings {
    */
   outboxMaxAttempts: number;
   logKeepDays: number;
+  /** TC4: how often the connector asks the BOS for a newer release. */
+  updateCheckEveryMs: number;
+  /** TC4: how often the service looks whether that check is due. */
+  updateLookEveryMs: number;
+  /** TC4: the largest release file downloaded; a larger one is refused as it arrives. */
+  downloadMaxBytes: number;
+  /** TC4: how long a release's whole download may take. */
+  downloadTimeoutMs: number;
+  /**
+   * TC4: how long a new version has, run beside nothing as a trial, to start and get the BOS's
+   * answer to a heartbeat before the connector gives it up and keeps the version it runs.
+   */
+  trialTimeoutMs: number;
+  /** TC4: tries of one release (one a day) before the connector waits for a newer one. */
+  updateMaxAttempts: number;
+  /**
+   * TC4: starts of a newly installed version without a heartbeat the BOS answered, after which the
+   * last good version is put back.
+   */
+  updateMaxStarts: number;
 }
 
 export const SETTINGS: Settings = {
@@ -66,9 +86,20 @@ export const SETTINGS: Settings = {
   outboxKeepDays: 7,
   outboxMaxAttempts: 10,
   logKeepDays: 30,
+  updateCheckEveryMs: 24 * 60 * 60_000,
+  updateLookEveryMs: 60 * 60_000,
+  // The executable is Node with the connector inside, about 90 MB on Windows.
+  downloadMaxBytes: 200 * 1024 * 1024,
+  downloadTimeoutMs: 15 * 60_000,
+  trialTimeoutMs: 10 * 60_000,
+  updateMaxAttempts: 3,
+  updateMaxStarts: 3,
 };
 
-/** The connector's own version, sent with every heartbeat; a release sets it (TC4). */
+/**
+ * The connector's own version, sent with every heartbeat. A release raises it: the release workflow
+ * builds only a tag `tally-connector-v<this version>` (TC4).
+ */
 export const CONNECTOR_VERSION = '0.1.0';
 
 /** India Standard Time is UTC+05:30 all year. */

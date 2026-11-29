@@ -634,6 +634,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.tally_connector_alerts()',
       'app.tally_connector_auth(uuid)',
       'app.tally_cursor(smallint,text)',
+      // TC4: the latest connector release, which the release and heartbeat routes read as a query.
+      'app.tally_release_latest()',
       'app.tally_vouchers_known(smallint,text,text[])',
       // The targets' progress: a caller's own figures, a team lead's team's (0125).
       'app.target_actuals(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
