@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
-| State | done |
+| State | fixes |
 | Next step | the reviewer, then the lead's integration (QStash URL groups and `checks-ok` by the owner) |
 
 ## Brief
@@ -186,6 +186,40 @@ On from the early check, whose assumptions stand. The lead's six points are sett
 - A dealer's ledgers are taken from the one Tally company holding the newest of them, since each financial year's Tally company carries the last one's balance forward.
 - The queue shows at most five candidates a record; others are found by number.
 - The dealer credit screen hides "Enter outstanding" for a synced company and says why.
+
+### 30-11-2026, fix round (seat, worktree `tc3-reconciliation`, Postgres 54331, app 3031)
+From the review at `0355b790`; `main` not taken in. Every finding of medium or worse is fixed with its test; of the lows, 5, 6, 7, 9, 10 and 11 are done and 8 is the owner's call. The migrations `0286` and `0287` were edited in place: they are not on `main`, and this slot's database was new for this lane.
+
+| # | Severity | What was done | Test |
+|---|---|---|---|
+| 1 | High | `app.recon_caller()`, `app.recon_live_link()`, `app.recon_voucher_facts()` and `app.recon_order_balance()`, and the new `app.dealer_tally_ledger()`, are now revoked from `app_user` as well as `public` and `readonly_reporter`; only the TC3 definers call them, as the owner. DATABASE §4.1 lists the three helpers and the ledger helper under the exceptions, "executable by no role", and `recon_caller`'s row says the same. | `packages/db/tests/security/reconciliation.test.ts`: none of the five is executable by `app_user`, `app_reader` or `readonly_reporter`; calling `recon_voucher_facts` or `recon_order_balance` from a request is refused with `42501`. |
+| 2 | Medium | Dealer outstanding falls back to the figure entered by hand for any dealer whose ledger the synced Tally books do not hold (`app.dealer_tally_ledger()` finds none), so the credit check never reads nothing where Tally has no answer. `sales.dealer_outstanding.record` is refused only for a dealer whose ledger is found (`app.dealer_outstanding_from_tally()`). For a dealer read from Tally, the oldest unpaid invoice is now dated from its Tally sales: payments settle the oldest invoices first, so it is the oldest sale the balance still covers, counted newest first (or the oldest sale when the sales do not cover the balance, as with a balance carried from before the books), or a linked sale still owed if that is older. Invoices raised before the BOS therefore trip `credit_overdue`. `/dealer-credit` marks each row: "From Tally, as of …" for a dealer read from Tally, "No ledger found in Tally. Enter it here." where a synced company holds none, and "Enter outstanding" only where the figure is the manual one (`DealerCreditRowDto.fromTally`). | `packages/domain/tests/commands/reconciliation.test.ts`: refused for a dealer whose ledger Tally holds; kept and used for a dealer whose ledger it does not hold (its oldest unpaid invoice included), the row marked `fromTally: false`; three Tally sales before any link with a balance covering the newest two give the middle one as the oldest unpaid. |
+| 3 | Medium | After every link and undo, the order's waiting payments whose moment has come, as its vouchers now stand, fall due (`milestonesFallingDue()`, FN1's `milestoneDueOn()` and `milestoneLoanAnswer()`, the machine's `fall_due`, the new definer `app.recon_milestones_fall_due()`, which checks each rule again against the order). The rules: on confirmation once confirmed; before dispatch once dispatched (from today, the day not being known here); days after the invoice once its oldest linked sale is that many days old; never on installation; a payment its customer's loan still holds back keeps waiting. So a payment taken back after its moment passed is due again, not waiting for good. | Unit: `reconcile.test.ts` (3 cases). Domain: a dispatched order's balance paid early and unlinked is due again. The tombstone test's balance now ends due, its moment having come. |
+| 4 | Medium | When the sale links, a `days_after_invoice` payment whose days have already passed falls due at once, dated from its oldest linked sale; `app.recon_order()` answers that start (`invoicedOn`). One whose day comes later needs a daily scan. The design's follow-ups name it for FN3's brief, with where it reads the start. | Domain: a sale dated 1 November on a 15-day balance brings it due from 16 November. |
+| 5 | Low | The matcher translates a definer's refusal inside the savepoint (`translateDatabaseError`) and, on `conflict` or `validation_failed`, queues that voucher with the reason in its audit row (`matchRefused`, labelled "Why it was not linked"). The company's other vouchers go on. | None: a refusal past the TypeScript checks cannot be provoked without a race; the path shares `queue()` with the tested one. |
+| 6 | Low | `app.recon_waiting()` takes `pg_advisory_xact_lock` on the company, so two matchers of one company run one after the other. | Domain: two `finance.recon.match` calls at once link the receipt once, with one payment. |
+| 7 | Low | The name fallback reads only ledgers carrying no GSTIN. | Domain: a namesake's ledger carrying another GSTIN is not read (the dealer keeps its manual figure). |
+| 8 | Low | Not changed. The commission is still released when a credit note, not a receipt, leaves the order owing nothing. Question 8 (a) names "a Tally receipt fully paying the order", and whether a credit note releases the full accrual or a reduced one is the owner's call. It is named in the design's follow-ups and under "For the owner" below. | — |
+| 9 | Low | Concurrency tests and named constraints. | Domain: two matchers at once, and two of Accounts' links of one voucher at once, each applied once (one payment). DB: an overpayment is refused by name (`payment_milestones_amounts_check` or `_paid_check`), an amount other than the voucher's by `reconciliation_amount_mismatch`. |
+| 10 | Low | PRD §8's FIN-02/FIN-03 row names TC3 with its three suites and the journey. The find query is renamed `searchReconTargets` (with its action and contract), so the reader-parity sweep's naming rule takes it in, and it is in `QUERIES`. | `reader-parity.test.ts`. |
+| 11 | Low | The synced branch of `app.dealer_credit_position()` now writes out the live-link and balance checks, so the planner can plan them in. Measured with 300 synced dealers, 3,000 linked sales and 3,000 orders, all rolled back, for every dealer at once (`cross join lateral`): 690 to 870 ms; the unsynced branch on the same rows took 834 ms. The cost is the per-dealer function call, as on `main`, not the Tally reads. | Measurement only. |
+
+**Checks** (each through `tools/integration/heavy.sh`; the slot's database migrated and seeded fresh at the start of the lane): 
+- `pnpm format:check`: all files use Prettier code style. `pnpm lint` (whole repository): clean. `pnpm typecheck`: 12 tasks successful.
+- Unit (`turbo run test --force` on the four touched workspaces): contracts 347; db 172; domain 127 files, 3,233; web 175 files, 1,314 passed, 1 skipped.
+- Security suites, one workspace at a time: db 74 files, 2,352 passed; domain 125 files, 1,783 passed; web 47 files, 550 passed. A first web run had one `outbox-event-route.test.ts` case (the in-process probe) fail; it passed alone, and the whole suite then passed again.
+- `pnpm build`: 2 tasks successful; `pnpm --filter web js-budget`: every page within its budget (85 pages).
+- Journeys (the dealer credit screen changed), seeded on this slot's database: `reconciliation.spec.ts` and `orders.spec.ts`, 55 passed in all three projects, with `--ignore-snapshots` (the two Linux baselines are still the lead's).
+
+**For the owner:**
+1. Before the hosted migrate, create the QStash URL groups `evt-tally.batch.ingested` and `evt-tally.vouchers.tombstoned` (unchanged from the done report).
+2. `checks-ok`: the branch changes `apps/web/js-budget.json` (unchanged from the done report).
+3. Review finding 8: should a referral partner's commission be released when a credit note, not a receipt, leaves the order owing nothing, and in full or reduced by the credit note?
+
+**For the lead:** `0286` and `0287` were edited in place: the helpers' revokes, the per-company lock, `app.recon_milestones_fall_due()`, `invoicedOn` and the rules on `recon_order()`, `app.dealer_tally_ledger()` and `app.dealer_outstanding_from_tally()`, and the reworked `app.dealer_credit_position()`. A database that applied the earlier text must be made fresh. Two follow-ups remain:
+- a daily scan for days-after-invoice payments whose day comes after the sale links, which FN3's brief must name;
+- invoicing an order whose sale was linked before it was dispatched, which falls to whichever of D2 and TC3 merges second.
+
 
 ## Review
 
