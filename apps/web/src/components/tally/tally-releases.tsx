@@ -15,8 +15,9 @@ const FIELDS = ['version', 'url', 'sha256', 'signature'] as const;
 /**
  * Admin › Integrations › Tally's versions (TC4, docs/03-roadmap-appendix/phase5.md §9.2): the
  * connector versions published, newest first, and the form an Executive publishes a new one with,
- * from the four values on its GitHub release page. Each office computer installs it within a day,
- * and only when its signature checks out against the key the connector was built with.
+ * from the four values on its GitHub release page, its Publish button under the fields. Each
+ * office computer installs it within a day, and only when its signature checks out against the key
+ * the connector was built with.
  */
 export function TallyReleases() {
   const t = useTranslations('tallyReleases');
@@ -118,14 +119,15 @@ export function TallyReleases() {
           label={t('signature')}
           helper={t('signatureHelper')}
           error={failures.fieldError('signature')}
-          actions={
-            <Button type="submit" pending={publish.pending}>
-              {t('publish')}
-            </Button>
-          }
         >
           <Input name="signature" required maxLength={88} autoComplete="off" spellCheck={false} />
         </Field>
+        {/* The whole form's action, in its own row under the fields (design system §6). */}
+        <div>
+          <Button type="submit" pending={publish.pending}>
+            {t('publish')}
+          </Button>
+        </div>
         <FailureMessage failure={failures.formFailure} />
       </form>
     </section>

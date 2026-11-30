@@ -35,7 +35,7 @@ test.describe('connector versions as an Executive', () => {
     });
     await (await hydrated(form.getByLabel('Version', { exact: true }))).fill(version);
     await form.getByLabel('Download address').fill(releaseUrl(version));
-    await form.getByLabel('Check code (SHA-256)').fill(SHA256);
+    await form.getByLabel('Check code').fill(SHA256);
     await form.getByLabel('Signature').fill(SIGNATURE);
     await form.getByRole('button', { name: 'Publish version' }).click();
     await expect(page.getByText(`Version ${version} is published.`)).toBeVisible();
@@ -48,7 +48,7 @@ test.describe('connector versions as an Executive', () => {
     // The same version again: not newer than the one just published.
     await form.getByLabel('Version', { exact: true }).fill(version);
     await form.getByLabel('Download address').fill(releaseUrl(version));
-    await form.getByLabel('Check code (SHA-256)').fill(SHA256);
+    await form.getByLabel('Check code').fill(SHA256);
     await form.getByLabel('Signature').fill(SIGNATURE);
     await form.getByRole('button', { name: 'Publish version' }).click();
     await expect(
@@ -67,7 +67,7 @@ test.describe('connector versions as an Executive', () => {
     await form
       .getByLabel('Download address')
       .fill('https://example.com/shakti-tally-connector.exe');
-    await form.getByLabel('Check code (SHA-256)').fill(SHA256);
+    await form.getByLabel('Check code').fill(SHA256);
     await form.getByLabel('Signature').fill(SIGNATURE);
     await form.getByRole('button', { name: 'Publish version' }).click();
     await expect(form.getByRole('alert')).toBeVisible();
@@ -79,7 +79,16 @@ test.describe('connector versions as an Executive', () => {
     const form = page.locator('form').filter({
       has: page.getByRole('heading', { name: 'Publish a new version' }),
     });
-    await expect(form.getByRole('button', { name: 'Publish version' })).toBeVisible();
+    const publish = form.getByRole('button', { name: 'Publish version' });
+    await expect(publish).toBeVisible();
+    // The form's own action sits in a row under the fields, never beside one box.
+    const box = await form.getByLabel('Signature').boundingBox();
+    const button = await publish.boundingBox();
+    expect(box).not.toBeNull();
+    expect(button).not.toBeNull();
+    if (box !== null && button !== null) {
+      expect(button.y).toBeGreaterThanOrEqual(box.y + box.height);
+    }
     await expectNoAxeViolations(page);
     await snap(page, 'tally-release-form', { element: form });
   });
