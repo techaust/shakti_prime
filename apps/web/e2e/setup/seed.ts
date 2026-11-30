@@ -48,6 +48,7 @@ import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
+import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 // FN3 collections
@@ -946,6 +947,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
 
+// J3: the customers and documents of the document journeys.
+progress('the customer documents');
+await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
+
 // R3 warranty claims
 progress('the warranty journeys');
 await ensureWarrantyJourneys(ids.executive ?? '');
@@ -963,6 +968,7 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');

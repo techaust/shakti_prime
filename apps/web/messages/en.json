@@ -724,7 +724,16 @@
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
     "warranty_quarantine_bin": "Choose a quarantine bin for the faulty item. Faulty and returned goods are kept there.",
     "warranty_vendor_missing": "We couldn't find this supplier in the vendor list. Choose the supplier again.",
-    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into."
+    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into.",
+    "file_not_masked": "This file was not checked for identity numbers, so it cannot be filed. Upload it again.",
+    "document_file_not_ready": "This file is still being checked. Try again in a minute.",
+    "document_file_taken": "This file is already filed. Unfile it first to file it somewhere else.",
+    "document_sensitive_forbidden": "Only people who may see identity and bank papers can file one. Ask your project manager to file it.",
+    "document_kind_not_accepted": "This requirement does not take that kind of document. Choose the kind the requirement asks for.",
+    "document_missing": "We could not find this document. It may have been unfiled, or you may not be allowed to see it.",
+    "document_already_unfiled": "This document is already unfiled.",
+    "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
+    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there."
   },
   "auth": {
     "signIn": {
@@ -845,7 +854,8 @@
     "projectsSchedule": "Visit schedule",
     "adminTally": "Tally connector",
     "tallyChecks": "Tally checks",
-    "inventoryWarranty": "Warranty claims"
+    "inventoryWarranty": "Warranty claims",
+    "settingsDocumentRequirements": "Document requirements"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -959,7 +969,8 @@
       "projectsSchedule": "Book and confirm engineers' visits to project sites",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
-      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step."
+      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
+      "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed."
     },
     "progress": {
       "period": {
@@ -2297,7 +2308,11 @@
       "warrantyReject": "Warranty claim rejected",
       "warrantySettle": "Warranty claim settled",
       "warrantyReplace": "Warranty replacement given",
-      "warrantyRmaRaise": "Faulty item sent to the supplier"
+      "warrantyRmaRaise": "Faulty item sent to the supplier",
+      "documentFile": "Filed a customer document",
+      "documentUnfile": "Unfiled a customer document",
+      "documentView": "Opened an identity or bank paper",
+      "documentRequirementSet": "Changed a document requirement"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2851,7 +2866,16 @@
       "reportedFault": "Fault reported",
       "claimRejectedReason": "Why it was rejected",
       "settlement": "How the supplier settled",
-      "supplierRmaRef": "Supplier's return reference"
+      "supplierRmaRef": "Supplier's return reference",
+      "documentKind": "Kind of document",
+      "requirementKey": "Requirement",
+      "sensitive": "Identity or bank paper",
+      "identityNumbers": "Numbers kept as last four digits",
+      "documentState": "Document",
+      "unfiledReason": "Why it was unfiled",
+      "stepKey": "Step",
+      "mandatory": "Must be filed",
+      "acceptedKinds": "Kinds it takes"
     },
     "values": {
       "percent": "{value}%",
@@ -9100,5 +9124,129 @@
     },
     "replace": "Give a replacement",
     "rma": "Send to the supplier"
+  },
+  "documents": {
+    "kind": {
+      "electricity_bill": "Electricity bill",
+      "identity_proof": "Identity proof",
+      "property_papers": "Property papers",
+      "site_photo": "Site photo",
+      "sanctioned_load_letter": "Sanctioned load letter",
+      "agreement": "Agreement",
+      "commissioning_report": "Commissioning report",
+      "net_meter_certificate": "Net meter certificate",
+      "bank_proof": "Bank proof"
+    },
+    "requirement": {
+      "electricity_bill": "Electricity bill",
+      "identity_proof": "Identity proof",
+      "property_papers": "Property papers",
+      "site_photos": "Site photos",
+      "sanctioned_load_letter": "Sanctioned load letter",
+      "agreement": "Agreement",
+      "commissioning_report": "Commissioning report",
+      "net_meter_certificate": "Net meter certificate",
+      "bank_proof": "Bank proof"
+    },
+    "flow": {
+      "standard": "Standard installation",
+      "surya_ghar": "PM Surya Ghar"
+    },
+    "step": {
+      "survey": "Survey",
+      "dispatch": "Dispatch",
+      "install": "Installation",
+      "commission": "Commissioning",
+      "handover": "Handover",
+      "load_enhancement": "Load increase",
+      "portal_registration": "Portal registration",
+      "feasibility": "Feasibility",
+      "agreement": "Agreement",
+      "material": "Material",
+      "installation": "Installation",
+      "qc": "Quality check",
+      "net_metering": "Net metering",
+      "dbt_tracking": "Subsidy payment"
+    },
+    "state": {
+      "filed": "Filed",
+      "unfiled": "Unfiled"
+    },
+    "section": {
+      "title": "Documents",
+      "uploadDocument": "Upload a document",
+      "flowLabel": "Requirements for",
+      "noRequirements": "No documents are asked for in this flow.",
+      "filed": "Filed",
+      "missing": "Missing",
+      "optional": "Not needed",
+      "upload": "Upload",
+      "uploadFor": "Upload {requirement}",
+      "documents": "Filed documents",
+      "none": "No documents yet.",
+      "sensitive": "Identity or bank paper",
+      "view": "Open",
+      "viewLabel": "Open the {kind}",
+      "unfile": "Unfile",
+      "unfileLabel": "Unfile the {kind}",
+      "filedOn": "Filed on {when}",
+      "filedFor": "Filed for {requirement} on {when}",
+      "lastFour": {
+        "aadhaar": "Aadhaar number ending {digits}",
+        "pan": "PAN ending {digits}",
+        "bank_proof": "Bank account ending {digits}"
+      },
+      "unfiledBecause": "Unfiled: {reason}"
+    },
+    "upload": {
+      "title": "Upload a document",
+      "intro": "The file is checked and any identity or bank account number is hidden before it is kept. Only the last four digits are kept.",
+      "requirement": "Requirement it meets",
+      "noRequirement": "None of these",
+      "kind": "What it is",
+      "chooseKind": "Choose what the document is",
+      "chooseFirst": "Choose what the document is, then choose the file.",
+      "file": "Document",
+      "fileHelper": "A photo or a scan of the paper.",
+      "checking": "Uploaded. Checking the file and hiding its numbers.",
+      "checkingLong": "Uploaded. The check is taking a while. Press File it in a minute.",
+      "ready": "Checked. Filing it now.",
+      "fileIt": "File it",
+      "filedToast": "Document filed."
+    },
+    "unfile": {
+      "title": "Unfile the {kind}",
+      "intro": "The document stays on the customer’s record as unfiled, with your reason. Upload the right one afterwards.",
+      "reason": "Why it is unfiled",
+      "reasonHelper": "Say what was wrong, such as a photo of another family member.",
+      "submitUnfile": "Unfile",
+      "unfiledToast": "Document unfiled."
+    },
+    "settings": {
+      "title": "Document requirements",
+      "intro": "Choose the documents each step of a project needs. A project step cannot be completed while a document that must be filed is missing.",
+      "company": "Company",
+      "flow": "Flow",
+      "addRequirement": "Add a requirement",
+      "noneInStep": "This step asks for no documents.",
+      "mandatory": "Must be filed",
+      "optional": "Optional",
+      "off": "Not in use",
+      "takes": "Takes: {kinds}",
+      "edit": "Edit",
+      "editLabel": "Edit {requirement}",
+      "addTitle": "Add a requirement to {flow}",
+      "editTitle": "Edit {requirement}",
+      "dialogIntro": "Changes apply to every project of this company from now on.",
+      "step": "Step",
+      "requirement": "Requirement",
+      "kinds": "Kinds of document it takes",
+      "position": "Order in the step",
+      "positionHelper": "1 shows first.",
+      "mandatoryCheck": "Must be filed before the step is completed",
+      "activeCheck": "In use",
+      "submitRequirement": "Save requirement",
+      "savedToast": "Requirement saved."
+    }
   }
 }

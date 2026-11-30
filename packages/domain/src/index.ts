@@ -302,6 +302,20 @@ export type {
 } from './queries/procurement/order-queries';
 export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
+// J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+export {
+  fileDocument,
+  setDocumentRequirement,
+  unfileDocument,
+  viewDocument,
+} from './commands/documents/documents';
+export {
+  CUSTOMER_DOCUMENTS_LIMIT,
+  listCustomerDocuments,
+  listDocumentRequirements,
+  missingDocuments,
+  readDocument,
+} from './queries/documents/documents';
 // J2 customer loans.
 export { createCustomerLoan } from './commands/crm/loans-create';
 export { sanctionCustomerLoan } from './commands/crm/loans-sanction';

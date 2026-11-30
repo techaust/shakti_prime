@@ -200,6 +200,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // J3: a requirement changes only its settings, a document only its unfiling (column grants);
+    // an identity document is written once with its document and never changed.
+    document_requirements: { i: true, u: false },
+    documents: { i: true, u: false },
+    identity_documents: { i: true, u: false },
     // R3: a claim changes only its step columns (column grants); its costs are written only by
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
@@ -576,8 +581,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
+      'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // J3: a customer document is read by its uploader until it is filed
+      // (files_customer_document_read).
+      'app.file_is_filed(uuid)',
+      // J3: a file any document named as sensitive stays sensitive (files_customer_document_read,
+      // documents.document.file).
+      'app.file_is_sensitive(uuid)',
       // HR1: whether an employee's manager is the caller, for the employees policy.
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
