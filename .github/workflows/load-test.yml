@@ -11,19 +11,21 @@ name: Load test
 # domain by name, and no redirect is followed. No input names a site, and the workflow holds no
 # production secret. It runs from main only, so the scripts that run are the reviewed ones.
 #
-# Repository secrets, the owner's to add (staging's, with the `_STAGING` suffix of migrate.yml):
-# - LOAD_TEST_ACCOUNTS_STAGING: the file `tools/load/seed/load-data.ts accounts` writes for staging
-#   (the load accounts' sessions, good for 12 hours of idleness, the fixtures and the website keys);
-#   made again before each run;
-# - LOAD_TEST_TURNSTILE_TOKEN_STAGING (optional): a Turnstile answer the staging site accepts, for
-#   the ingestion scenario (§5 of the page above).
+# The ingestion scenario is not offered: it runs on a developer's machine only (the owner's
+# decision of 30-11-2026), since staging checks every enquiry with a real Turnstile secret that no
+# load run can answer. `all` here is the other four together.
+#
+# The repository secret, the owner's to add (staging's, with the `_STAGING` suffix of migrate.yml):
+# LOAD_TEST_ACCOUNTS_STAGING, the file `tools/load/seed/load-data.ts accounts` writes for staging
+# (the load accounts' sessions, good for 12 hours of idleness, and the fixtures), made again before
+# each run.
 on:
   workflow_dispatch:
     inputs:
       scenario:
         description: Which scenario
         type: choice
-        options: [callers, search, sales, import, ingestion, all]
+        options: [callers, search, sales, import, all]
         required: true
       duration:
         description: How long the run lasts, in minutes (1 to 240)
@@ -46,14 +48,21 @@ jobs:
     env:
       LOAD_BASE_URL: https://shakti-prime-staging.vercel.app
     steps:
-      - name: Only from main
+      - name: Only from main, and no ingestion on staging
         env:
           REF: ${{ github.ref }}
+          SCENARIO: ${{ inputs.scenario }}
         run: |
           if [ "$REF" != 'refs/heads/main' ]; then
             echo 'Run this from main, so only the reviewed load scripts reach staging.'
             exit 1
           fi
+          case ",$SCENARIO," in
+            *,ingestion,*)
+              echo 'The ingestion scenario runs on a developer machine only: staging checks every enquiry with a real Turnstile secret, which a load run cannot answer.'
+              exit 1
+              ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -76,7 +85,6 @@ jobs:
           LOAD_ACCOUNTS_FILE: ${{ runner.temp }}/load/accounts.json
           LOAD_SCENARIO: ${{ inputs.scenario }}
           LOAD_DURATION: ${{ inputs.duration }}
-          LOAD_TURNSTILE_TOKEN: ${{ secrets.LOAD_TEST_TURNSTILE_TOKEN_STAGING }}
           LOAD_RESULTS_DIR: tools/load/results
         run: k6 run --quiet tools/load/run.js
       - name: Record in the job summary

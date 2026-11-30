@@ -3,7 +3,8 @@
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts [options]
-// `prepare` makes the load accounts, the website keys and the quote scenario's catalogue and leads;
+// `prepare` makes the load accounts, the website keys (on this machine only, where the ingestion
+// scenario runs) and the quote scenario's catalogue and leads;
 // run again, it changes only what is missing. `volume` adds website enquiries and imported lead
 // lists up to the numbers given. `accounts` signs every load account in afresh and writes the file
 // k6 reads (`tools/load/.out/k6-input-<local|staging>.json`), good for 12 hours of idleness.
@@ -128,8 +129,11 @@ try {
     const deps = { operator: operator.principal, auth, password, log };
     await preparePeople(deps, state, planned);
     save();
-    await prepareKeys(operator.principal, state, log);
-    save();
+    // Website keys only where the ingestion scenario runs: on this machine (LT1's question 1).
+    if (kind === 'local') {
+      await prepareKeys(operator.principal, state, log);
+      save();
+    }
     await prepareCatalogue(deps, state);
     save();
     await prepareConverters(deps, state, count('sized-leads', 20));

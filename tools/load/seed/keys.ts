@@ -86,7 +86,7 @@ export async function writeK6Input(
   kind: 'local' | 'staging',
   log: (line: string) => void,
 ): Promise<string> {
-  if (state.items === null || state.ingestKeys.length === 0) {
+  if (state.items === null || (kind === 'local' && state.ingestKeys.length === 0)) {
     throw new Error('the load data is not prepared here: run prepare first');
   }
   const cookies = new Map<string, string>();

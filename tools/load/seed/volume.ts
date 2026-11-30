@@ -1,8 +1,8 @@
 // The volume of the load test (docs/04-architecture-appendix/load-test.md §3), in two parts, both
 // through the app's own paths and never a raw insert:
 // - website enquiries through `crm.lead.ingest`, the command behind `POST /api/v1/ingest/leads`,
-//   as the platform with the company's load key: each lead is given to a present caller by the
-//   command's own round-robin, so the callers' queues fill as they would in a day's work;
+//   as the platform (with the company's load key on this machine): each lead is given to a present
+//   caller by the command's own round-robin, so the callers' queues fill as in a day's work;
 // - lead lists through the import path, as the load importer: the upload recorded and checked,
 //   then `imports.job.create`, map, preview, commit and the worker's batches, as Imports does.
 import { IMPORT_LIMITS, newId, type Principal } from '../../../packages/contracts/src/index';
@@ -40,41 +40,46 @@ function segmentOf(n: number): 'farmer_pumps' | 'residential_rooftop' {
 }
 
 /**
- * `count` website enquiries, spread over the companies with a load key, one company per lane: the
- * command takes a company's intake one lead at a time (an advisory lock), so the companies run side
- * by side and each company's leads one after another, as the route would take them.
+ * `count` website enquiries, spread over the companies of the load callers, one company per lane:
+ * the command takes a company's intake one lead at a time (an advisory lock), so the companies run
+ * side by side and each company's leads one after another, as the route would take them. Where
+ * this machine made the company's load key (locally, for the ingestion scenario), the enquiry names
+ * it as the route does; on staging there is none, and the enquiry is the website's without one.
  */
 export async function ingestVolume(
   deps: VolumeDeps,
   state: LoadState,
   count: number,
 ): Promise<void> {
-  if (state.ingestKeys.length === 0) throw new Error('no load keys: run prepare first');
+  const companies = [
+    ...new Set(state.accounts.filter((a) => a.role === 'caller').map((a) => a.entityId)),
+  ];
+  if (companies.length === 0) throw new Error('no load callers: run prepare first');
   const started = performance.now();
   let done = 0;
   const outcomes = { created: 0, attached: 0 };
-  const perCompany = state.ingestKeys.map((key, i) => ({
-    key,
-    share:
-      Math.floor(count / state.ingestKeys.length) + (i < count % state.ingestKeys.length ? 1 : 0),
+  const perCompany = companies.map((entityId, i) => ({
+    entityId,
+    keyId: state.ingestKeys.find((k) => k.entityId === entityId)?.keyId,
+    share: Math.floor(count / companies.length) + (i < count % companies.length ? 1 : 0),
   }));
-  await inTurns(perCompany, perCompany.length, async ({ key, share }) => {
-    const platform = systemWorkersPrincipal(key.entityId);
+  await inTurns(perCompany, perCompany.length, async ({ entityId, keyId, share }) => {
+    const platform = systemWorkersPrincipal(entityId);
     for (let i = 0; i < share; i++) {
       const n = state.volume.nextNumber++;
       const person = madeUpPerson(n);
       const out = await executeCommand(
         platform,
-        { entityIds: [key.entityId] },
+        { entityIds: [entityId] },
         ingestLead,
         {
-          entityId: key.entityId,
+          entityId,
           channel: 'website',
           pipelineKey: segmentOf(n),
           contact: { name: person.name, phone: madeUpMobile(n) },
           site: { pin: person.pin },
           message: 'Load test enquiry',
-          ingestKeyId: key.keyId,
+          ...(keyId === undefined ? {} : { ingestKeyId: keyId }),
         },
         { client: LOAD_CLIENT },
       );

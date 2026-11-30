@@ -5,9 +5,10 @@
 // lead and gives it to a caller in the same request (`crm.lead.ingest`), so its answer time is the
 // time from ingestion to assignment, held to NFR-01's 10 seconds; every answer is also checked.
 //
-// The Turnstile answer is `LOAD_TURNSTILE_TOKEN`, by default Cloudflare's published dummy answer,
-// which only Cloudflare's test secret accepts: a local `next start` holds that secret, the staging
-// site does not (docs/04-architecture-appendix/load-test.md §5).
+// It runs on this machine only (the owner's decision of 30-11-2026; `run.js` refuses it on
+// staging): the Turnstile answer is Cloudflare's published dummy answer, which only Cloudflare's
+// test secret accepts, and a local `next start` holds that secret while staging holds a real one
+// (docs/04-architecture-appendix/load-test.md §5).
 /* global __ENV, __VU, __ITER */
 import { check } from 'k6';
 import http from 'k6/http';
@@ -19,6 +20,9 @@ import { ACCOUNTS, metrics, TARGET, uuid } from '../lib/k6.js';
 const BUSINESS_SECONDS = 14 * 3600;
 /** One key takes 60 enquiries a minute (docs/06-api.md §1); a run stays below it. */
 const PER_KEY_PER_SECOND = 1;
+
+/** Cloudflare's published dummy answer, which its test secret accepts. */
+const TEST_ANSWER = 'XXXX.DUMMY.TOKEN.XXXX';
 
 const outcomes = new Counter('load_ingested_leads');
 
@@ -79,7 +83,7 @@ export function ingestionIteration() {
       pin: person.pin,
       segment: n % 10 < 7 ? 'farmer_pumps' : 'residential_rooftop',
       message: 'Load test enquiry',
-      turnstileToken: __ENV.LOAD_TURNSTILE_TOKEN ?? 'XXXX.DUMMY.TOKEN.XXXX',
+      turnstileToken: TEST_ANSWER,
     }),
     {
       headers: {
