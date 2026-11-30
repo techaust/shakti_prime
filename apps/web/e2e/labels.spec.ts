@@ -57,7 +57,8 @@ test.describe('as the Inventory Manager, labels', () => {
     await print.click();
     const dialog = page.getByRole('dialog', { name: `Bin labels for ${STOCK_JOURNEY.hub.name}` });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('4 labels, one for each bin of this hub.');
+    // The stock journeys' four bins and the warranty journeys' quarantine bin (setup/warranty.ts).
+    await expect(dialog).toContainText('5 labels, one for each bin of this hub.');
     await expectNoAxeViolations(page);
     await snap(page, 'labels-hub-dialog', { element: dialog });
 

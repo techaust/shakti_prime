@@ -107,6 +107,9 @@ import {
   TALLY_CONNECTOR_ALERTS,
   TALLY_SNAPSHOT_STATES,
   WAREHOUSE_KINDS,
+  // R3 warranty claims
+  WARRANTY_CLAIM_STATES,
+  WARRANTY_SETTLEMENTS,
   // U2 purchase orders
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
@@ -661,6 +664,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'documentState':
         return value === 'filed' || value === 'unfiled'
           ? documents(`state.${value}`)
+          : wordsOf(value);
+      case 'warrantyClaimState':
+        return oneOf(WARRANTY_CLAIM_STATES, value)
+          ? t(`values.warrantyClaimState.${value}`)
+          : wordsOf(value);
+      case 'warrantySettlement':
+        return oneOf(WARRANTY_SETTLEMENTS, value)
+          ? t(`values.warrantySettlement.${value}`)
           : wordsOf(value);
       case 'tallyAlert':
         return oneOf(TALLY_CONNECTOR_ALERTS, value)

@@ -174,6 +174,15 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// R3 warranty claims
+import {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from '../commands/inventory/warranty';
 // H2 reservations
 import {
   extendReservation,
@@ -413,6 +422,13 @@ export const commands = Object.freeze({
   [transferStock.name]: transferStock,
   [adjustStock.name]: adjustStock,
   [reverseStock.name]: reverseStock,
+  // R3 warranty claims
+  [raiseWarrantyClaim.name]: raiseWarrantyClaim,
+  [identifyWarrantySerial.name]: identifyWarrantySerial,
+  [rejectWarrantyClaim.name]: rejectWarrantyClaim,
+  [replaceWarranty.name]: replaceWarranty,
+  [raiseWarrantyRma.name]: raiseWarrantyRma,
+  [settleWarrantyClaim.name]: settleWarrantyClaim,
   // H2 reservations
   [extendReservation.name]: extendReservation,
   [releaseReservation.name]: releaseReservation,

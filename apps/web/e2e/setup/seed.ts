@@ -62,6 +62,8 @@ import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// R3 warranty claims.
+import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
@@ -939,6 +941,10 @@ await ensureStockJourneys(ids.executive ?? '');
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
+
+// R3 warranty claims
+progress('the warranty journeys');
+await ensureWarrantyJourneys(ids.executive ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');

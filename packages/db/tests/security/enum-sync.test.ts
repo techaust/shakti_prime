@@ -116,6 +116,8 @@ import {
   // H1 stock ledger
   BIN_KINDS,
   SERIAL_STATES,
+  WARRANTY_CLAIM_STATES,
+  WARRANTY_SETTLEMENTS,
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
@@ -377,6 +379,24 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // R3: a claim's state and settlement; each step keeps what its guard asked for (a serial from
+  // identification, the replacement from the replacement, the vendor and RMA from the RMA, the
+  // settlement only when closed, the reason only when rejected, the supplier's serial only with
+  // a replacement).
+  warranty_claims_state_check: WARRANTY_CLAIM_STATES,
+  warranty_claims_settlement_check: WARRANTY_SETTLEMENTS,
+  warranty_claims_steps_check: [
+    'raised',
+    'rejected',
+    'replacement_issued',
+    'rma_raised',
+    'closed',
+    'rma_raised',
+    'closed',
+    'closed',
+    'rejected',
+    'replacement',
+  ],
   // TC2: a voucher's type names its table; a tombstoned or reversed voucher, and only one, is
   // deleted; a snapshot holds GUIDs only while it is held.
   tally_vouchers_type_check: TALLY_SALES_VOUCHER_TYPES,
