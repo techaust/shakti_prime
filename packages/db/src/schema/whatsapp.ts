@@ -363,7 +363,7 @@ export const whatsappTemplates = pgTable(
     check('whatsapp_templates_header_check', sql`${t.header} in ('none', 'document')`),
     check(
       'whatsapp_templates_purpose_check',
-      sql`${t.purpose} is null or ${t.purpose} in ('welcome', 'opt_out_confirmation', 'acceptance_code', 'quote_expired')`,
+      sql`${t.purpose} is null or ${t.purpose} in ('welcome', 'opt_out_confirmation', 'acceptance_code', 'quote_expired', 'documents_requested')`,
     ),
     // One template a company's platform sends for each purpose.
     uniqueIndex('whatsapp_templates_purpose_unique')

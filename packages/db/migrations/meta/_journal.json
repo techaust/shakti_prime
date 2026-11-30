@@ -2066,6 +2066,20 @@
       "when": 1795883569639,
       "tag": "0294_j3_documents_project_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1796061797025,
+      "tag": "0295_j7_document_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1796061858114,
+      "tag": "0296_j7_document_collection_rls",
+      "breakpoints": true
     }
   ]
 }

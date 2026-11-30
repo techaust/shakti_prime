@@ -120,3 +120,5 @@ export { featureFlags } from './feature-flags';
 export { lenders, customerLoans } from './loans';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export { documentRequests, documentIntakes, documentSettings } from './document-collection';

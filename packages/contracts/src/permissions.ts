@@ -193,6 +193,11 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // J7: a customer's document from WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): held only by
+  // the platform's worker principal, which takes in a file sent on a chat with an open request,
+  // keeps its masked copy, and files it or queues it for a person through narrow definers, nothing
+  // more.
+  'documents.classify',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -293,6 +298,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // J7 document collection on WhatsApp.
+  'documents.classify',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -482,6 +489,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // J7 document collection on WhatsApp.
+  'documents.classify': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

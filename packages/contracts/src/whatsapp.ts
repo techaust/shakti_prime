@@ -115,6 +115,8 @@ export const WHATSAPP_TEMPLATE_PURPOSES = [
   'opt_out_confirmation',
   'acceptance_code',
   'quote_expired',
+  // J7: the list of documents a project's step still needs (docs/03-roadmap-appendix/phase4.md §7.5).
+  'documents_requested',
 ] as const;
 export const WhatsAppTemplatePurposeSchema = z.enum(WHATSAPP_TEMPLATE_PURPOSES);
 export type WhatsAppTemplatePurpose = z.infer<typeof WhatsAppTemplatePurposeSchema>;
@@ -129,6 +131,8 @@ export const WHATSAPP_PURPOSE_VALUES: Record<WhatsAppTemplatePurpose, readonly s
   opt_out_confirmation: [],
   acceptance_code: ['code'],
   quote_expired: ['quote_no'],
+  // J7: the documents still needed, in plain words, as one value.
+  documents_requested: ['documents'],
 };
 
 /**
@@ -150,6 +154,8 @@ export const WHATSAPP_PURPOSE_SHAPES: Record<WhatsAppTemplatePurpose, WhatsAppTe
   opt_out_confirmation: { category: null, header: null, buttons: null },
   acceptance_code: { category: 'authentication', header: 'none', buttons: ['url'] },
   quote_expired: { category: null, header: null, buttons: null },
+  // J7: a utility message with its words alone.
+  documents_requested: { category: 'utility', header: 'none', buttons: [] },
 };
 
 /**
