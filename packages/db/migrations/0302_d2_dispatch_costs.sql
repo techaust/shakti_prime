@@ -20,4 +20,7 @@ ALTER TABLE "dispatches" ADD CONSTRAINT "dispatches_value_check" CHECK (("dispat
           or ("dispatches"."kind" <> 'transfer'
               and ("dispatches"."state" = 'cancelled'
                    or ("dispatches"."state" in ('ready', 'in_transit', 'delivered')) = ("dispatches"."consignment_value" is not null))
-              and ("dispatches"."consignment_value" is null or "dispatches"."consignment_value" >= 0)));
+              and ("dispatches"."consignment_value" is null or "dispatches"."consignment_value" >= 0))) NOT VALID;--> statement-breakpoint
+-- Added NOT VALID, then validated: the validation takes only a SHARE UPDATE EXCLUSIVE lock, so
+-- reads and writes of dispatches go on while it scans (audit 2026-10, DATA-5).
+ALTER TABLE "dispatches" VALIDATE CONSTRAINT "dispatches_value_check";
