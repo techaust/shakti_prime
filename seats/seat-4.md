@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 30-11-2026 12:55 UTC
+updated: 30-11-2026 15:00 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -306,3 +306,11 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: report: dp1-privacy-rights done
 done_when: review: dp1-privacy-rights done
 note: Tier A review (seat 2 built it). Weigh above all: the export (every part's columns against what the screens mask; no cost, margin, supplier rate or bank detail; Aadhaar never; the file readable only with privacy.read for its company, only while the case names it and before it expires; the sweep removes the bytes); erasure (what it erases across the companies and what it keeps with the reason; irreversible only after the confirmation; nothing an append-only ledger or the law needs is lost; the audit rows' personal values handled as the retention job does); RLS fails closed on the three tables, Executive-only writes, GM read, agent-forbidden, `privacy.export.build` platform-only with the definers checking it; the redefinitions of app.platform_only_permissions() and app.role_may_hold() keep every line of main's latest; the public notice and the grievance contact (no placeholder, no contact block until set, nothing invented as law); the four periods named as defaults pending legal advice. Run the security suite and the privacy journeys on your slot database. Write the findings into the run file's Review section, then commit "review: dp1-privacy-rights done" and push.
+
+lane: 232
+role: review
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: report: dp1-privacy-rights fixes
+done_when: review: dp1-privacy-rights re-checked
+note: Tier A re-check of the fix round (finding 1 was high): confirm each of 1 to 11 is fixed as the lead's triage in lane 229 settled it, with evidence on your slot database. Above all for 1: build two people of one customer, a lead of that customer and another company's lead, export each, and show each copy holds nothing of the others (messages, calls, tasks, timeline, quotes and orders only where the rule allows); for 2, the audit rows of every privacy command hold no free text; for 3 and 9, the person-only and lead erasures on a person who belongs to two customers; for 4, a customer with only an expired quote is erased; for 7, the public pages make no request-principal transaction and cache. Run the security suite and the privacy journeys. Write the verdict under the Review section and commit "review: dp1-privacy-rights re-checked" and push.
