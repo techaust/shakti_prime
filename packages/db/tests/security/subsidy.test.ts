@@ -170,7 +170,7 @@ async function act(principal: Principal, statements: SQL[]): Promise<number> {
 
 type PgError = Error & { code?: string; constraint_name?: string };
 const pgOf = (e: number | Error): PgError | undefined =>
-  e instanceof Error ? ((e.cause instanceof Error ? e.cause : e) as PgError) : undefined;
+  e instanceof Error ? ((e.cause instanceof Error ? e.cause : e)) : undefined;
 const codeOf = (e: number | Error): string | undefined => pgOf(e)?.code;
 const constraintOf = (e: number | Error): string | undefined => pgOf(e)?.constraint_name;
 const messageOf = (e: number | Error): string => pgOf(e)?.message ?? '';
@@ -284,7 +284,9 @@ describe('reads', () => {
   it('are the project’s: its manager, the engineer on it and the company’s readers, on both pools', async () => {
     await setFlow(1, 'portal_registration', { gates: { portal_registration: 'submitted' } });
     await asMigrator(
-      (m) => m`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state, to_state, actor_id)
+      (
+        m,
+      ) => m`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state, to_state, actor_id)
         select ${nextId()}, 1, g.id, g.project_id, 'submit', 'pending', 'submitted', ${MANAGER}
           from subsidy_gates g where g.application_id = ${application(1)} and g.gate = 'portal_registration'`,
     );
@@ -328,7 +330,9 @@ describe('writes', () => {
 
   it('the history is never changed or removed, even by its owner', async () => {
     await asMigrator(
-      (m) => m`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state, to_state, actor_id)
+      (
+        m,
+      ) => m`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state, to_state, actor_id)
         select ${nextId()}, 1, g.id, g.project_id, 'submit', 'pending', 'submitted', ${MANAGER}
           from subsidy_gates g where g.application_id = ${application(1)} and g.gate = 'portal_registration'`,
     );

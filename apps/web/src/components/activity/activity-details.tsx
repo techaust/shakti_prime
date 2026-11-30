@@ -643,7 +643,6 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'subsidyScheme':
       case 'slotState':
       case 'awayKind':
-      // J4 PM Surya Ghar and subsidy gates
       case 'subsidyStage':
       case 'subsidyGate':
       case 'subsidyGateState': {

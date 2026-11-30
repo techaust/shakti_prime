@@ -54,7 +54,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-101 types, 36 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+106 types, 36 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -256,6 +256,11 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+| [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
+| [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | none |
+| [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
+| [`projects.subsidy.gate_approved`](#projectssubsidygate_approved) | The portal or the DISCOM approved a subsidy gate, recorded by a person other than its submitter; the project moved past the gated stage. | `projects.subsidy.gate.approve` | none |
+| [`projects.subsidy.gate_rejected`](#projectssubsidygate_rejected) | The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted. | `projects.subsidy.gate.reject` | none |
 
 ## Payloads
 
@@ -993,3 +998,42 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### projects.subsidy.opened
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+
+### projects.subsidy.stage_moved
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `fromStage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
+| `stage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
+
+### projects.subsidy.gate_submitted
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
+| `resubmitted` | true or false |
+
+### projects.subsidy.gate_approved
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
+
+### projects.subsidy.gate_rejected
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |

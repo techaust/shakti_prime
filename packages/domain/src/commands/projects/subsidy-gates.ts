@@ -57,7 +57,9 @@ async function lockGate(
     .limit(1)
     .for('update');
   if (!gate) {
-    throw new DomainError('not_found', 'subsidy gate not found', { reason: 'subsidy_gate_missing' });
+    throw new DomainError('not_found', 'subsidy gate not found', {
+      reason: 'subsidy_gate_missing',
+    });
   }
   const app = await readApplication(ctx.tx, entityId, gate.projectId);
   const p = schema.projects;
@@ -67,7 +69,9 @@ async function lockGate(
     .where(eq(p.id, gate.projectId))
     .limit(1);
   if (!app || !project) {
-    throw new DomainError('not_found', 'subsidy gate not found', { reason: 'subsidy_gate_missing' });
+    throw new DomainError('not_found', 'subsidy gate not found', {
+      reason: 'subsidy_gate_missing',
+    });
   }
   return { gate, stage: app.state, accountId: project.accountId };
 }
@@ -96,7 +100,7 @@ async function moveGate(
     event,
     { actor: personActor(ctx), now: ctx.now, params: { reason: input.reason ?? null } },
   );
-  const to = moved.to as SubsidyGateState;
+  const to = moved.to;
   const decision = submitting
     ? {
         submittedAt: ctx.now,
@@ -123,8 +127,16 @@ async function moveGate(
     aggregateType: 'subsidy_gate',
     aggregateId: gate.id,
     entityId: gate.entityId,
-    before: { subsidyGate: gate.gate, subsidyGateState: gate.state, rejectionReason: gate.rejectionReason },
-    after: { subsidyGate: gate.gate, subsidyGateState: to, rejectionReason: decision.rejectionReason },
+    before: {
+      subsidyGate: gate.gate,
+      subsidyGateState: gate.state,
+      rejectionReason: gate.rejectionReason,
+    },
+    after: {
+      subsidyGate: gate.gate,
+      subsidyGateState: to,
+      rejectionReason: decision.rejectionReason,
+    },
   });
   return { gate, to, accountId };
 }
@@ -153,7 +165,7 @@ export const submitSubsidyGate = defineCommand({
       payload: {
         accountId: moved.accountId,
         gateId: moved.gate.id,
-        gate: moved.gate.gate as SubsidyGateKey,
+        gate: moved.gate.gate,
         resubmitted: false,
       },
     });
@@ -181,7 +193,7 @@ export const resubmitSubsidyGate = defineCommand({
       payload: {
         accountId: moved.accountId,
         gateId: moved.gate.id,
-        gate: moved.gate.gate as SubsidyGateKey,
+        gate: moved.gate.gate,
         resubmitted: true,
       },
     });
@@ -247,7 +259,7 @@ export const rejectSubsidyGate = defineCommand({
       payload: {
         accountId: moved.accountId,
         gateId: moved.gate.id,
-        gate: moved.gate.gate as SubsidyGateKey,
+        gate: moved.gate.gate,
       },
     });
     return readSubsidyFlow(ctx.tx, moved.gate.entityId, moved.gate.projectId);

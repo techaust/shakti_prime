@@ -54,7 +54,10 @@ async function modulesAreDcr(
     modules: rows.map((r) => ({ isDcr: r.is_dcr, quantity: Number(r.qty) })),
   });
   if (result.inBounds) return { ok: true };
-  return { ok: false, reason: result.reasons.includes('no_modules') ? 'no_modules' : 'dcr_modules_required' };
+  return {
+    ok: false,
+    reason: result.reasons.includes('no_modules') ? 'no_modules' : 'dcr_modules_required',
+  };
 }
 
 /** The flow as the machine reads it for `event`, with only the facts that event's guard asks. */
@@ -63,7 +66,11 @@ async function stageRecord(
   flow: LockedFlow,
   event: ProjectSuryaGharEvent,
   creditedOn: string | null,
-): Promise<{ record: ProjectSuryaGharRecord; missing: string[]; dcr: Awaited<ReturnType<typeof modulesAreDcr>> }> {
+): Promise<{
+  record: ProjectSuryaGharRecord;
+  missing: string[];
+  dcr: Awaited<ReturnType<typeof modulesAreDcr>>;
+}> {
   const app = flow.application;
   const stage = stageOf(app);
   const missing =
@@ -71,7 +78,8 @@ async function stageRecord(
       ? []
       : await stageMissingDocuments(ctx.tx, flow.project.id, stage);
   const gates = await readGates(ctx.tx, app.id);
-  const dcr = event === 'material.delivered' ? await modulesAreDcr(ctx, flow) : { ok: true as const };
+  const dcr =
+    event === 'material.delivered' ? await modulesAreDcr(ctx, flow) : { ok: true as const };
   return {
     record: {
       state: stage,
@@ -151,8 +159,9 @@ async function moveStage(
   }
   const app = flow.application;
   const from = stageOf(app);
-  const to = moved.to as SubsidyStage;
-  const creditedOn = event === 'subsidy.credited' ? (options.creditedOn ?? null) : app.subsidyCreditedOn;
+  const to = moved.to;
+  const creditedOn =
+    event === 'subsidy.credited' ? (options.creditedOn ?? null) : app.subsidyCreditedOn;
   const cancelReason = to === 'cancelled' ? (options.reason ?? null) : app.cancelReason;
   const a = schema.subsidyApplications;
   const [written] = await ctx.tx
@@ -459,7 +468,9 @@ export const openSubsidy = defineCommand({
       actor: personActor(ctx),
     });
     if (opened === undefined) {
-      throw new DomainError('conflict', 'the subsidy flow is open', { reason: 'subsidy_flow_open' });
+      throw new DomainError('conflict', 'the subsidy flow is open', {
+        reason: 'subsidy_flow_open',
+      });
     }
     ctx.emit({
       type: 'projects.subsidy.opened',
@@ -504,7 +515,10 @@ export const updateSubsidyApplication = defineCommand({
   async handler(ctx, input) {
     const { project, application: app } = await lockFlow(ctx, input.entityId, input.projectId);
     requireRunning(app);
-    if (app.sanctionedLoadLockedAt !== null && !sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)) {
+    if (
+      app.sanctionedLoadLockedAt !== null &&
+      !sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)
+    ) {
       throw new DomainError('conflict', 'the sanctioned load is locked', {
         reason: 'sanctioned_load_locked',
       });
@@ -520,7 +534,8 @@ export const updateSubsidyApplication = defineCommand({
       discom: input.discom,
       // Kept as stored once locked, so an equal value typed as `5` stays `5.00`.
       sanctionedLoadKw:
-        app.sanctionedLoadLockedAt !== null || sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)
+        app.sanctionedLoadLockedAt !== null ||
+        sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)
           ? app.sanctionedLoadKw
           : input.sanctionedLoadKw,
       loadEnhancementRequired: input.loadEnhancementRequired,

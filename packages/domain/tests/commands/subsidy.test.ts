@@ -1,0 +1,693 @@
+import {
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type DraftProjectDto,
+  type Principal,
+  type ProjectDto,
+  type SubsidyFlowDto,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestTeam,
+  createTestUser,
+  PIPELINE_SEED,
+  principalFor,
+  stageId,
+  tierId,
+} from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { failureOf, runCommand } from '../../src/command/run-command';
+import { assignProject } from '../../src/commands/projects/assign-project';
+import { createProject, draftProject } from '../../src/commands/projects/create-project';
+import { cancelProject } from '../../src/commands/projects/move-project';
+import {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from '../../src/commands/projects/subsidy-flow';
+import {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from '../../src/commands/projects/subsidy-gates';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { readProject } from '../../src/queries/projects/project-dto';
+import { readSubsidyFlow } from '../../src/queries/projects/subsidy';
+
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
+// flow opened with its project, every stage and gate through its command, rejection and
+// resubmission, the sanctioned-load lock, the documents each gate and stage needs, four eyes on an
+// approval, the order's DCR panels at delivery, and cancellation. Projects are made in company 2;
+// company 1 is the wrong one. The orders, customers, items and papers are written with the
+// migrator connection, with synthetic values.
+const E = 2;
+const OTHER = 1;
+const P = '01990000-0000-7000-8000-000000e4';
+const fixed = (n: number) => `${P}${n.toString(16).padStart(4, '0')}`;
+const PRICE_LIST = fixed(0x0001);
+let serial = 0x0100;
+const nextId = () => fixed((serial += 1));
+
+let teamId: string;
+let manager: Principal;
+let gm: Principal;
+let engineer: Principal;
+let strangerEngineer: Principal;
+let accounts: Principal;
+let otherManager: Principal;
+const workers = (): Principal => ({
+  ...principalFor('system:workers', [E]),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+});
+
+/** Removes this file's flows, projects, orders, items, papers and customers. */
+async function removeRows(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
+      const projects = tx`select id from projects where sales_order_id in (${orders})`;
+      await tx`delete from subsidy_gate_events where project_id in (${projects})`;
+      await tx`delete from subsidy_gates where project_id in (${projects})`;
+      await tx`delete from subsidy_applications where project_id in (${projects})`;
+      await tx`delete from project_assignments where project_id in (${projects})`;
+      await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`delete from projects where sales_order_id in (${orders})`;
+      await tx`delete from sales_order_lines where sales_order_id in (${orders})`;
+      await tx`delete from sales_orders where price_list_id = ${PRICE_LIST}`;
+      await tx`delete from quotes where price_list_id = ${PRICE_LIST}`;
+      await tx`delete from tax_rates where id::text like ${`${P}%`}`;
+      await tx`delete from items where id::text like ${`${P}%`}`;
+      await tx`delete from opportunities where id::text like ${`${P}%`}`;
+      await tx`delete from customer_sites where id::text like ${`${P}%`}`;
+      await tx`delete from documents where account_id::text like ${`${P}%`}`;
+      await tx`delete from files where account_id::text like ${`${P}%`}`;
+      await tx`delete from account_entities where account_id::text like ${`${P}%`}`;
+      await tx`delete from accounts where id::text like ${`${P}%`}`;
+      await tx`delete from price_lists where id = ${PRICE_LIST}`;
+    }),
+  );
+}
+
+beforeAll(async () => {
+  await removeRows();
+  teamId = await createTestTeam(E, 'subsidy suite team');
+  const person = async (
+    role: 'project_manager' | 'field_engineer' | 'general_manager' | 'accounts',
+    entityId = E,
+  ) => {
+    const user = await createTestUser([{ entityId, roleKey: role }], { name: `subsidy ${role}` });
+    return principalFor(role, [entityId], { id: user.id });
+  };
+  manager = await person('project_manager');
+  gm = await person('general_manager');
+  engineer = await person('field_engineer');
+  strangerEngineer = await person('field_engineer');
+  accounts = await person('accounts');
+  otherManager = await person('project_manager', OTHER);
+  await asMigrator(
+    (m) => m`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+      values (${PRICE_LIST}, ${tierId('dealer')}, ${E}, 9201, '2090-01-01', now())`,
+  );
+});
+
+afterAll(async () => {
+  await removeRows();
+  await closeDb();
+});
+
+interface Order {
+  id: string;
+  account: string;
+}
+
+/**
+ * A confirmed rooftop order of company `entityId` under PM Surya Ghar (or `scheme`), with its
+ * lead, quote and site, written as the migrator.
+ */
+async function makeOrder(
+  options: { scheme?: 'pm_surya_ghar' | 'none'; entityId?: number } = {},
+): Promise<Order> {
+  const entityId = options.entityId ?? E;
+  const account = nextId();
+  const site = nextId();
+  const order = nextId();
+  const lead = nextId();
+  const quote = nextId();
+  const owner = manager.id;
+  const index = PIPELINE_SEED.findIndex((p) => p.segment === 'residential_rooftop');
+  const pipeline = PIPELINE_SEED[index];
+  if (!pipeline) throw new Error('no pipeline');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${account}, 'farm', 'subsidy suite customer', ${owner})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${nextId()}, ${account}, ${entityId}, ${owner}, ${teamId}, ${owner})`;
+      await tx`insert into customer_sites (id, account_id, type, village, created_by)
+        values (${site}, ${account}, 'borewell', 'subsidy suite village', ${owner})`;
+      await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, owner_id, team_id, created_by)
+        values (${lead}, ${entityId}, ${account}, ${site}, ${pipeline.id}, ${stageId(index + 1, 1)}, ${owner}, ${teamId}, ${owner})`;
+      await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
+                 price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
+                 sgst, igst, tax_total, round_off, grand_total, created_by)
+        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${quote.slice(-4)}`}, '2098-99', ${lead}, ${account},
+                ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'pm_surya_ghar'}, '08', 'intra',
+                now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
+                 site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
+                 igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${order}, ${entityId}, ${`SS/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${quote}, ${lead},
+                ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
+                0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
+    }),
+  );
+  return { id: order, account };
+}
+
+/** A solar module on the order: a new item, DCR or not, `qty` of it. */
+async function addModule(order: Order, isDcr: boolean, qty = 6): Promise<string> {
+  const item = nextId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr)
+        values (${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', ${isDcr})`;
+      const rate = nextId();
+      await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
+        values (${rate}, ${item}, 0.00, '2090-01-01', 'subsidy suite')`;
+      await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku, description,
+                 unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst, sgst, igst,
+                 line_total)
+        values (${nextId()}, ${E}, ${order.id}, ${serial}, ${item}, ${`SS-${item.slice(-6)}`},
+                'subsidy suite panel', 'nos', ${qty}, 0, '8541', ${rate}, 0.00, 0, 0, 0, 0, 0)`;
+    }),
+  );
+  return item;
+}
+
+/** Files a paper of the order's customer against a requirement, as the migrator. */
+async function file(order: Order, requirementKey: string, kind = requirementKey): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const fileId = nextId();
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, account_id, created_by)
+        values (${fileId}, ${E}, 'customer_document', 'subsidy', ${`subsidy/${fileId}`},
+                'subsidy suite paper', 'image/png', 1, ${'f'.repeat(64)}, 'ready', ${order.account},
+                ${manager.id})`;
+      await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
+                                      sensitive, filed_by_kind, filed_by)
+        values (${nextId()}, ${E}, ${order.account}, ${requirementKey}, ${kind}, ${fileId},
+                ${kind === 'identity_proof'}, 'person', ${manager.id})`;
+    }),
+  );
+}
+
+/** The survey's mandatory papers of the PM Surya Ghar flow (the workshop's defaults). */
+async function fileSurvey(order: Order): Promise<void> {
+  await file(order, 'electricity_bill');
+  await file(order, 'identity_proof');
+  await file(order, 'site_photos', 'site_photo');
+  await file(order, 'property_papers');
+}
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ) as Promise<T>;
+}
+
+async function failure(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+): Promise<{ code?: string | undefined; reason?: unknown; stage?: string | undefined }> {
+  const error: unknown = await run(principal, command, input).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
+  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+}
+
+/** The platform drafts the order's project; its id. */
+async function drafted(order: Order): Promise<string> {
+  const result = await run<DraftProjectDto>(workers(), draftProject, {
+    entityId: E,
+    orderId: order.id,
+  });
+  if (result.outcome !== 'drafted') throw new Error(`not drafted: ${result.because}`);
+  return result.projectId;
+}
+
+const flowOf = (who: Principal, projectId: string) =>
+  asPrincipal(who, (context) => readSubsidyFlow(context.tx, E, projectId));
+
+const gateOf = (flow: SubsidyFlowDto, gate: string): string => {
+  const found = flow.gates.find((g) => g.gate === gate)?.id;
+  if (found === undefined) throw new Error(`no ${gate} gate`);
+  return found;
+};
+
+async function eventsOf(projectId: string): Promise<string[]> {
+  const rows = await asOutboxPublisher(
+    (p) => p<{ type: string }[]>`
+      select type from outbox_events where aggregate_id = ${projectId} order by sequence`,
+  );
+  return rows.map((r) => r.type);
+}
+
+const APPLICATION = {
+  portalApplicationNo: 'NP-RJ-2098-123456789012',
+  consumerNo: '210987654321',
+  discom: 'Jaipur Vidyut Vitran Nigam',
+  sanctionedLoadKw: null,
+  loadEnhancementRequired: false,
+  registeredOn: null,
+  feasibilityApprovedOn: null,
+  netMeterInstalledOn: null,
+  inspectedOn: null,
+};
+
+describe('a PM Surya Ghar project opens its subsidy flow', () => {
+  it('when the platform drafts it: at the survey, with its three gates waiting', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    const flow = await flowOf(manager, projectId);
+    expect(flow).toMatchObject({ projectId, stage: 'survey', sanctionedLoadKw: null });
+    expect(flow.gates.map((g) => [g.gate, g.state])).toEqual([
+      ['portal_registration', 'pending'],
+      ['feasibility', 'pending'],
+      ['net_metering', 'pending'],
+    ]);
+    expect(flow.stageMissingDocuments).toEqual([
+      'electricity_bill',
+      'identity_proof',
+      'site_photos',
+      'property_papers',
+    ]);
+    expect(await eventsOf(projectId)).toEqual([
+      'projects.project.drafted',
+      'projects.subsidy.opened',
+    ]);
+  });
+
+  it('when a Project Manager makes it by hand', async () => {
+    const order = await makeOrder();
+    const project = await run<ProjectDto>(manager, createProject, {
+      entityId: E,
+      orderId: order.id,
+    });
+    expect((await flowOf(manager, project.id)).stage).toBe('survey');
+  });
+
+  it('by hand for a project drafted before the subsidy flow, once; never for a standard project', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    // A project drafted before J4 had no flow.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from subsidy_gates where project_id = ${projectId}`;
+        await tx`delete from subsidy_applications where project_id = ${projectId}`;
+      }),
+    );
+    await expect(flowOf(manager, projectId)).rejects.toMatchObject({
+      details: { reason: 'subsidy_flow_missing' },
+    });
+    expect(await failure(manager, completeSubsidySurvey, { entityId: E, projectId })).toMatchObject(
+      { code: 'not_found', reason: 'subsidy_flow_missing' },
+    );
+    const opened = await run<SubsidyFlowDto>(manager, openSubsidy, { entityId: E, projectId });
+    expect(opened.stage).toBe('survey');
+    expect(await failure(manager, openSubsidy, { entityId: E, projectId })).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_flow_open',
+    });
+    const standard = await drafted(await makeOrder({ scheme: 'none' }));
+    expect(await failure(manager, openSubsidy, { entityId: E, projectId: standard })).toMatchObject(
+      {
+        code: 'conflict',
+        reason: 'subsidy_flow_standard',
+      },
+    );
+    // A standard project's steps are J1's; the subsidy commands refuse it.
+    expect(
+      await failure(manager, completeSubsidySurvey, { entityId: E, projectId: standard }),
+    ).toMatchObject({ reason: 'subsidy_flow_standard' });
+  });
+});
+
+describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
+  let order: Order;
+  let projectId: string;
+  const ref = () => ({ entityId: E, projectId });
+
+  beforeAll(async () => {
+    order = await makeOrder();
+    projectId = await drafted(order);
+    await run(manager, assignProject, {
+      entityId: E,
+      projectId,
+      ownerId: manager.id,
+      assigneeIds: [engineer.id],
+    });
+  });
+
+  it('leaves the survey only with its papers filed and no load increase needed', async () => {
+    expect(await failure(engineer, completeSubsidySurvey, ref())).toMatchObject({
+      code: 'validation_failed',
+      reason: 'documents_missing',
+    });
+    expect(await failure(engineer, enhanceSubsidyLoad, ref())).toMatchObject({
+      code: 'conflict',
+      reason: 'load_enhancement_not_needed',
+    });
+    await fileSurvey(order);
+    // The engineer on the project records the bill's facts and finishes the survey.
+    await run(engineer, updateSubsidyApplication, { ...ref(), ...APPLICATION });
+    const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref());
+    expect(flow).toMatchObject({
+      stage: 'portal_registration',
+      portalApplicationNo: APPLICATION.portalApplicationNo,
+      consumerNo: APPLICATION.consumerNo,
+    });
+    // An engineer on no project of theirs finds none.
+    expect(await failure(strangerEngineer, signSubsidyAgreement, ref())).toMatchObject({
+      reason: 'project_missing',
+    });
+  });
+
+  it('a gate is rejected with its reason, resubmitted, and approved by someone other than its submitter', async () => {
+    let flow = await flowOf(manager, projectId);
+    const registration = gateOf(flow, 'portal_registration');
+    const gate = { entityId: E, gateId: registration };
+    // Another gate waits for its own stage.
+    expect(
+      await failure(manager, submitSubsidyGate, {
+        entityId: E,
+        gateId: gateOf(flow, 'feasibility'),
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'subsidy_gate_not_at_stage' });
+    await run(manager, submitSubsidyGate, gate);
+    // The engineer holds no projects.gate.approve; the submitter may not approve their own.
+    expect(await failure(engineer, approveSubsidyGate, gate)).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(await failure(manager, approveSubsidyGate, gate)).toMatchObject({
+      code: 'forbidden',
+      reason: 'subsidy_gate_own_submission',
+    });
+    expect(await failure(gm, rejectSubsidyGate, { ...gate, reason: '' })).toMatchObject({
+      code: 'validation_failed',
+    });
+    flow = await run<SubsidyFlowDto>(gm, rejectSubsidyGate, {
+      ...gate,
+      reason: 'The consumer number on the portal does not match the bill',
+    });
+    expect(flow.gates[0]).toMatchObject({
+      state: 'rejected',
+      rejectionReason: 'The consumer number on the portal does not match the bill',
+    });
+    // The project waits at its stage while the gate is open.
+    expect(flow.stage).toBe('portal_registration');
+    expect(await failure(gm, approveSubsidyRegistration, ref())).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_gate_open',
+    });
+    expect(await failure(manager, submitSubsidyGate, gate)).toMatchObject({
+      reason: 'subsidy_gate_transition_not_allowed',
+    });
+    await run(manager, resubmitSubsidyGate, gate);
+    flow = await run<SubsidyFlowDto>(gm, approveSubsidyGate, gate);
+    // The approval moved the project past the registration.
+    expect(flow.stage).toBe('feasibility');
+    const history = flow.gates[0]?.history.map((h) => [h.event, h.reason, h.actorId]);
+    expect(history).toEqual([
+      ['submit', null, manager.id],
+      ['reject', 'The consumer number on the portal does not match the bill', gm.id],
+      ['resubmit', null, manager.id],
+      ['approve', null, gm.id],
+    ]);
+  });
+
+  it('feasibility needs its letter and the sanctioned load, and locks the load for good', async () => {
+    let flow = await flowOf(manager, projectId);
+    const feasibility = { entityId: E, gateId: gateOf(flow, 'feasibility') };
+    expect(await failure(manager, submitSubsidyGate, feasibility)).toMatchObject({
+      code: 'validation_failed',
+      reason: 'documents_missing',
+    });
+    await file(order, 'sanctioned_load_letter');
+    await run(manager, submitSubsidyGate, feasibility);
+    // Approved with no load recorded: nothing is approved.
+    expect(await failure(gm, approveSubsidyGate, feasibility)).toMatchObject({
+      reason: 'sanctioned_load_missing',
+    });
+    expect((await flowOf(manager, projectId)).gates[1]?.state).toBe('submitted');
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      sanctionedLoadKw: '4',
+    });
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      sanctionedLoadKw: '5.5',
+      registeredOn: '2098-04-02',
+    });
+    flow = await run<SubsidyFlowDto>(gm, approveSubsidyGate, feasibility);
+    expect(flow).toMatchObject({ stage: 'agreement', sanctionedLoadKw: '5.50' });
+    expect(flow.sanctionedLoadLockedAt).not.toBeNull();
+    for (const load of ['6', null]) {
+      expect(
+        await failure(gm, updateSubsidyApplication, {
+          ...ref(),
+          ...APPLICATION,
+          sanctionedLoadKw: load,
+        }),
+      ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_locked' });
+    }
+    // The same load written again, with the portal's dates, is taken.
+    flow = await run<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      sanctionedLoadKw: '5.50',
+      feasibilityApprovedOn: '2098-04-20',
+    });
+    expect(flow).toMatchObject({ sanctionedLoadKw: '5.50', feasibilityApprovedOn: '2098-04-20' });
+    // The load increase was decided at the survey.
+    expect(
+      await failure(manager, updateSubsidyApplication, {
+        ...ref(),
+        ...APPLICATION,
+        sanctionedLoadKw: '5.50',
+        loadEnhancementRequired: true,
+      }),
+    ).toMatchObject({ reason: 'subsidy_load_decided' });
+  });
+
+  it('the material is delivered only when every solar panel on the order is DCR', async () => {
+    expect(await failure(engineer, signSubsidyAgreement, ref())).toMatchObject({
+      reason: 'documents_missing',
+    });
+    await file(order, 'agreement');
+    await run(engineer, signSubsidyAgreement, ref());
+    expect(await failure(engineer, deliverSubsidyMaterial, ref())).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_modules_missing',
+    });
+    const panel = await addModule(order, false);
+    expect(await failure(engineer, deliverSubsidyMaterial, ref())).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_modules_not_dcr',
+    });
+    await asMigrator((m) => m`update items set is_dcr = true where id = ${panel}`);
+    const flow = await run<SubsidyFlowDto>(engineer, deliverSubsidyMaterial, ref());
+    expect(flow.stage).toBe('installation');
+  });
+
+  it('installation, QC by its permission, the net meter gate and the subsidy credit complete the project', async () => {
+    expect(await failure(engineer, completeSubsidyInstallation, ref())).toMatchObject({
+      reason: 'documents_missing',
+    });
+    await file(order, 'commissioning_report');
+    await run(engineer, completeSubsidyInstallation, ref());
+    // J6's inspection is not built: projects.qc.signoff signs off.
+    expect(await failure(engineer, signoffSubsidyQc, ref())).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    let flow = await run<SubsidyFlowDto>(manager, signoffSubsidyQc, ref());
+    expect(flow.stage).toBe('net_metering');
+    const netMeter = { entityId: E, gateId: gateOf(flow, 'net_metering') };
+    expect(await failure(engineer, submitSubsidyGate, netMeter)).toMatchObject({
+      reason: 'documents_missing',
+    });
+    await file(order, 'net_meter_certificate');
+    await run(engineer, submitSubsidyGate, netMeter);
+    flow = await run<SubsidyFlowDto>(manager, approveSubsidyGate, netMeter);
+    expect(flow.stage).toBe('dbt_tracking');
+    expect(
+      await failure(engineer, creditSubsidy, { ...ref(), creditedOn: '2098-07-01' }),
+    ).toMatchObject({
+      code: 'forbidden',
+    });
+    flow = await run<SubsidyFlowDto>(manager, creditSubsidy, {
+      ...ref(),
+      creditedOn: '2098-07-01',
+    });
+    expect(flow).toMatchObject({ stage: 'completed', subsidyCreditedOn: '2098-07-01' });
+    const project = await asPrincipal(manager, (context) => readProject(context.tx, E, projectId));
+    expect(project.state).toBe('completed');
+    expect(
+      await failure(manager, updateSubsidyApplication, { ...ref(), ...APPLICATION }),
+    ).toMatchObject({ reason: 'subsidy_flow_closed' });
+    const moves = (await eventsOf(projectId)).filter((t) => t.startsWith('projects.subsidy.'));
+    // An approval's stage move is its inner command's, whose events are stored first.
+    expect(moves).toEqual([
+      'projects.subsidy.opened',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.gate_submitted',
+      'projects.subsidy.gate_rejected',
+      'projects.subsidy.gate_submitted',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.gate_approved',
+      'projects.subsidy.gate_submitted',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.gate_approved',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.gate_submitted',
+      'projects.subsidy.stage_moved',
+      'projects.subsidy.gate_approved',
+      'projects.subsidy.stage_moved',
+    ]);
+  });
+});
+
+describe('the load increase and cancellation', () => {
+  it('a survey that finds the load too low goes through the load increase, then the portal', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    const ref = { entityId: E, projectId };
+    await fileSurvey(order);
+    await run(manager, updateSubsidyApplication, {
+      ...ref,
+      ...APPLICATION,
+      loadEnhancementRequired: true,
+    });
+    expect(await failure(manager, completeSubsidySurvey, ref)).toMatchObject({
+      code: 'conflict',
+      reason: 'load_enhancement_required',
+    });
+    expect((await run<SubsidyFlowDto>(manager, enhanceSubsidyLoad, ref)).stage).toBe(
+      'load_enhancement',
+    );
+    expect((await run<SubsidyFlowDto>(manager, sanctionSubsidyLoad, ref)).stage).toBe(
+      'portal_registration',
+    );
+  });
+
+  it('a manager cancels the flow with the reason, and the project with it; J1’s cancel refuses it', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    const ref = { entityId: E, projectId };
+    expect(await failure(manager, cancelProject, { ...ref, reason: 'withdrew' })).toMatchObject({
+      reason: 'project_subsidy_flow',
+    });
+    expect(await failure(engineer, cancelSubsidy, { ...ref, reason: 'withdrew' })).toMatchObject({
+      code: 'forbidden',
+    });
+    const flow = await run<SubsidyFlowDto>(manager, cancelSubsidy, {
+      ...ref,
+      reason: 'The customer chose another installer',
+    });
+    expect(flow).toMatchObject({
+      stage: 'cancelled',
+      cancelReason: 'The customer chose another installer',
+    });
+    const project = await asPrincipal(manager, (context) => readProject(context.tx, E, projectId));
+    expect(project).toMatchObject({
+      state: 'cancelled',
+      cancelReason: 'The customer chose another installer',
+    });
+    expect(await failure(manager, completeSubsidySurvey, ref)).toMatchObject({
+      reason: 'project_surya_ghar_transition_not_allowed',
+    });
+  });
+});
+
+describe('every subsidy command is refused without its grant, and for another company', () => {
+  it("refuses a role without the command's grant, and a request naming another company", async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    const flow = await flowOf(manager, projectId);
+    const ref = { entityId: E, projectId };
+    const gate = { entityId: E, gateId: gateOf(flow, 'portal_registration') };
+    const cases: [AnyCommand, unknown, Principal, Principal][] = [
+      // [command, input, a role without its grant, a role holding it]
+      [openSubsidy, ref, engineer, manager],
+      [updateSubsidyApplication, { ...ref, ...APPLICATION }, accounts, manager],
+      [enhanceSubsidyLoad, ref, accounts, manager],
+      [completeSubsidySurvey, ref, accounts, manager],
+      [sanctionSubsidyLoad, ref, accounts, manager],
+      [approveSubsidyRegistration, ref, engineer, gm],
+      [approveSubsidyFeasibility, ref, engineer, gm],
+      [signSubsidyAgreement, ref, accounts, manager],
+      [deliverSubsidyMaterial, ref, accounts, manager],
+      [completeSubsidyInstallation, ref, accounts, manager],
+      [signoffSubsidyQc, ref, engineer, manager],
+      [installSubsidyNetMeter, ref, engineer, gm],
+      [creditSubsidy, { ...ref, creditedOn: '2098-07-01' }, engineer, manager],
+      [cancelSubsidy, { ...ref, reason: 'withdrew' }, engineer, manager],
+      [submitSubsidyGate, gate, accounts, manager],
+      [resubmitSubsidyGate, gate, accounts, manager],
+      [approveSubsidyGate, gate, engineer, gm],
+      [rejectSubsidyGate, { ...gate, reason: 'blurred bill' }, engineer, gm],
+    ];
+    for (const [command, input, without, holder] of cases) {
+      expect({
+        command: command.name,
+        refused: await failure(without, command, input),
+      }).toMatchObject({
+        command: command.name,
+        refused: { code: 'forbidden', stage: 'guard' },
+      });
+      // The same input naming another company, from a holder acting in this one.
+      const elsewhere = { ...(input as object), entityId: OTHER };
+      expect({
+        command: command.name,
+        refused: await failure(holder, command, elsewhere),
+      }).toMatchObject({
+        command: command.name,
+        refused: { code: 'forbidden' },
+      });
+    }
+    // A manager of another company finds none of company 2's flow.
+    const other = { ...ref, entityId: OTHER };
+    expect(await failure(otherManager, completeSubsidySurvey, other)).toMatchObject({
+      reason: 'project_missing',
+    });
+    expect((await flowOf(manager, projectId)).stage).toBe('survey');
+  });
+});
