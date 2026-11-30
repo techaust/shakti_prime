@@ -305,43 +305,9 @@ revoke execute on function app.privacy_grievance_contacts() from public, readonl
 grant execute on function app.privacy_grievance_contacts() to app_user, app_reader;
 --> statement-breakpoint
 
--- 8. The `privacy_export` file: its purpose's grant, the latest definition (U2's) with the export
---    written by the workers alone; read only through its request (the policy below), so the
---    general read rule names nothing for it.
-create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
-language sql immutable parallel safe set search_path = '' as $$
-  select case p_access
-    when 'write' then case p_purpose
-      when 'import' then 'imports.write:entity'
-      when 'quote_pdf' then 'files.process:entity'
-      when 'signed_quote' then 'sales.quote.send:own'
-      when 'entity_logo' then 'admin.entities.write:all'
-      when 'letterhead' then 'admin.entities.write:all'
-      when 'print_proof' then 'files.process:entity'
-      when 'knowledge' then 'knowledge.vault.write:all'
-      when 'consent_evidence' then 'crm.account.write:own'
-      when 'vendor_quote' then 'procurement.rate.read:entity'
-      when 'label_sheet' then 'files.process:entity'
-      when 'proforma_pdf' then 'files.process:entity'
-      when 'purchase_order_pdf' then 'files.process:entity'
-      when 'privacy_export' then 'privacy.export.build:entity'
-    end
-    when 'read' then case p_purpose
-      when 'import' then 'imports.write'
-      when 'quote_pdf' then 'crm.lead.read'
-      when 'signed_quote' then 'crm.lead.read'
-      when 'entity_logo' then 'company'
-      when 'letterhead' then 'company'
-      when 'print_proof' then 'admin.entities.write'
-      when 'consent_evidence' then 'crm.account.write'
-      when 'vendor_quote' then 'procurement.rate.read'
-      when 'label_sheet' then 'inventory.stock.move'
-      when 'proforma_pdf' then 'finance.read'
-      when 'purchase_order_pdf' then 'procurement.rate.read'
-    end
-  end
-$$;
---> statement-breakpoint
+-- 8. The `privacy_export` file: no request uploads it (the worker stores it as files.process,
+--    through privacy.export.record), so app.file_purpose_grant() names nothing for it, as for a
+--    call's transcript; it is read only through its request.
 -- A person's export is read with privacy.read for the company while the request it answers names
 -- it and it has not expired; once expired, or replaced by a newer one, no person opens it.
 create policy files_privacy_export_read on files for select to app_user, app_reader using (

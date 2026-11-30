@@ -228,3 +228,76 @@ export const PrivacyContactDto = z
   })
   .strict();
 export type PrivacyContactDto = z.infer<typeof PrivacyContactDto>;
+
+/** What an erasure keeps because a law requires it (`erasure_json.kept[].record`). */
+export const PRIVACY_KEPT_RECORDS = [
+  'customer',
+  'sites',
+  'quotes',
+  'orders',
+  'proformas',
+  'payments',
+  'loans',
+  'projects',
+  'warranty_claims',
+  'serials',
+  'consents',
+  'audit_trail',
+  'staff_record',
+  'leave',
+] as const;
+export const PrivacyKeptRecordSchema = z.enum(PRIVACY_KEPT_RECORDS);
+export type PrivacyKeptRecord = z.infer<typeof PrivacyKeptRecordSchema>;
+
+/** Why a record is kept, as the answer tells the person (`erasure_json.kept[].reason`). */
+export const PRIVACY_KEPT_REASONS = [
+  'tax_records',
+  'payments',
+  'warranty',
+  'stock_ledger',
+  'consent_proof',
+  'audit_trail',
+  'staff_records',
+] as const;
+export const PrivacyKeptReasonSchema = z.enum(PRIVACY_KEPT_REASONS);
+export type PrivacyKeptReason = z.infer<typeof PrivacyKeptReasonSchema>;
+
+/** What an erasure removed, by kind of record (`erasure_json.erased`). */
+export const PRIVACY_ERASED_RECORDS = [
+  'notes',
+  'phones',
+  'messages',
+  'people',
+  'sites',
+  'customers',
+  'leads',
+] as const;
+export const PrivacyErasedRecordSchema = z.enum(PRIVACY_ERASED_RECORDS);
+
+/**
+ * `privacy.request.erase`: the person's records erased, once the Executive confirmed on screen
+ * that it cannot be undone (`confirm`).
+ */
+export const ErasePrivacyRequestInput = z
+  .object({ entityId: EntityIdSchema, requestId: IdSchema, confirm: z.literal(true) })
+  .strict();
+export type ErasePrivacyRequestInput = z.input<typeof ErasePrivacyRequestInput>;
+
+/** What an erasure did: the rows erased by kind, and what was kept with why. */
+export const PrivacyErasureSchema = z
+  .object({
+    erased: z.partialRecord(PrivacyErasedRecordSchema, Count),
+    kept: z.array(
+      z
+        .object({ record: PrivacyKeptRecordSchema, count: Count, reason: PrivacyKeptReasonSchema })
+        .strict(),
+    ),
+  })
+  .strict();
+export type PrivacyErasure = z.infer<typeof PrivacyErasureSchema>;
+
+/** What `privacy.request.erase` answers. */
+export const PrivacyErasedDto = z
+  .object({ id: IdSchema, entityId: EntityIdSchema, erasure: PrivacyErasureSchema })
+  .strict();
+export type PrivacyErasedDto = z.infer<typeof PrivacyErasedDto>;

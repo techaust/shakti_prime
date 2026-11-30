@@ -265,7 +265,9 @@ export function exportCsv(
   const columns = PRIVACY_EXPORT_COLUMNS[section];
   const lines = [columns.map(([column]) => csvCell(copy.header(section, column))).join(',')];
   for (const row of rows) {
-    lines.push(columns.map(([column, kind]) => csvCell(exportValue(row[column], kind, copy))).join(','));
+    lines.push(
+      columns.map(([column, kind]) => csvCell(exportValue(row[column], kind, copy))).join(','),
+    );
   }
   return `${lines.join('\r\n')}\r\n`;
 }

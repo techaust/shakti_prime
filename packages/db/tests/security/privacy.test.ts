@@ -153,13 +153,16 @@ describe('privacy requests, incidents and contacts, read', () => {
     expect(row).toEqual({ requests: 0, incidents: 0, contacts: 0 });
   });
 
-  it.each(STAFF_ROLE_KEYS)('%s reads them only with privacy.read, on both pools', async (roleKey) => {
-    const principal = principalFor(roleKey, [1, 4]);
-    const n = holds(principal, 'privacy.read') ? 1 : 0;
-    const expected = { requests: REQUESTS.length * n, incidents: n, contacts: n };
-    expect(await seen(principal, false)).toEqual(expected);
-    expect(await seen(principal, true)).toEqual(expected);
-  });
+  it.each(STAFF_ROLE_KEYS)(
+    '%s reads them only with privacy.read, on both pools',
+    async (roleKey) => {
+      const principal = principalFor(roleKey, [1, 4]);
+      const n = holds(principal, 'privacy.read') ? 1 : 0;
+      const expected = { requests: REQUESTS.length * n, incidents: n, contacts: n };
+      expect(await seen(principal, false)).toEqual(expected);
+      expect(await seen(principal, true)).toEqual(expected);
+    },
+  );
 
   it('only the Executive and the General Manager hold privacy.read; only the Executive privacy.write', () => {
     const readers = STAFF_ROLE_KEYS.filter((r) => holds(principalFor(r, [1]), 'privacy.read'));
@@ -270,14 +273,17 @@ describe('privacy requests, written', () => {
       });
     // Straight from received to answered is not a step of the machine.
     const skip = await failure(
-      write(grievance, sql`state = 'answered', answer = 'Done', closed_at = now(), handled_by = ${exec.id}`),
+      write(
+        grievance,
+        sql`state = 'answered', answer = 'Done', closed_at = now(), handled_by = ${exec.id}`,
+      ),
     );
     expect(skip.code).toBe('23514');
     expect(skip.message).toMatch(/cannot go from received to answered/);
     // An answered request is final.
-    expect((await failure(write(answered, sql`state = 'refused', refused_reason = 'No'`))).message).toMatch(
-      /is answered/,
-    );
+    expect(
+      (await failure(write(answered, sql`state = 'refused', refused_reason = 'No'`))).message,
+    ).toMatch(/is answered/);
     // A step changes only its own columns: an answer cannot ride along with taking it in hand.
     const extra = await failure(
       write(grievance, sql`state = 'in_progress', handled_by = ${exec.id}, answer = 'Early'`),
@@ -307,15 +313,20 @@ describe('privacy incidents, written', () => {
           sql`update privacy_incidents set ${changes}, updated_by = ${exec.id} where id = ${incident}`,
         );
       });
-    await write(sql`board_notified_at = now(), steps_json = '[{"at":"x","by":"y","note":"Told the Board"}]'::jsonb`);
-    expect((await failure(write(sql`board_notified_at = now() + interval '1 minute'`))).message).toMatch(
-      /stands once recorded/,
+    await write(
+      sql`board_notified_at = now(), steps_json = '[{"at":"x","by":"y","note":"Told the Board"}]'::jsonb`,
     );
+    expect(
+      (await failure(write(sql`board_notified_at = now() + interval '1 minute'`))).message,
+    ).toMatch(/stands once recorded/);
     expect((await failure(write(sql`steps_json = '[]'::jsonb`))).message).toMatch(/only added to/);
     expect(
-      (await failure(write(sql`steps_json = '[{"at":"x","by":"y","note":"Changed"}]'::jsonb`))).message,
+      (await failure(write(sql`steps_json = '[{"at":"x","by":"y","note":"Changed"}]'::jsonb`)))
+        .message,
     ).toMatch(/only added to/);
-    await write(sql`steps_json = steps_json || '[{"at":"x","by":"y","note":"Closed"}]'::jsonb, closed_at = now()`);
+    await write(
+      sql`steps_json = steps_json || '[{"at":"x","by":"y","note":"Closed"}]'::jsonb, closed_at = now()`,
+    );
     expect((await failure(write(sql`people_notified_at = now()`))).message).toMatch(/is closed/);
   });
 });
@@ -400,23 +411,46 @@ describe('the export of an access request', () => {
     expect(await attach(workers, stray)).toBe(false);
     // Once expired, no person opens it.
     await asMigrator(
-      (m) => m`update privacy_requests set export_expires_at = now() - interval '1 minute' where id = ${access}`,
+      (m) =>
+        m`update privacy_requests set export_expires_at = now() - interval '1 minute' where id = ${access}`,
     );
     expect(await opened(exec)).toBe(0);
     await asMigrator((m) => m`delete from files where id = ${stray}`);
   });
 });
 
+describe('the erasure', () => {
+  it('runs only with privacy.write for the request’s company, and only on an erasure request in hand', async () => {
+    const erase = (who: Principal, entityId: number, id: string) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select app.erase_privacy_subject(${entityId}::smallint, ${id}::uuid)`),
+      );
+    const gm = await createTestPrincipal('general_manager', [1]);
+    expect((await failure(erase(gm, 1, grievance))).code).toBe('42501');
+    expect((await failure(erase(worker(), 1, grievance))).code).toBe('42501');
+    const exec = await createTestPrincipal('executive', [1]);
+    expect((await failure(erase(exec, 2, grievance))).code).toBe('42501');
+    const refused = await failure(erase(exec, 1, grievance));
+    expect(refused.code).toBe('23514');
+    expect(refused.message).toMatch(/cannot be erased now/);
+    const [row] = await withoutContext<{ granted: boolean }>(sql`
+      select has_function_privilege('readonly_reporter', 'app.erase_privacy_subject(smallint, uuid)', 'EXECUTE') as granted`);
+    expect(row?.granted).toBe(false);
+  });
+});
+
 describe('the grievance contacts', () => {
   it('are answered to any request context, and to none without one', async () => {
-    const got = await asPrincipal(principalFor('tele_caller_lc', [1]), async ({ tx }) =>
-      (await tx.execute(
-        sql`select entity_id, name, email from app.privacy_grievance_contacts() where entity_id = 4`,
-      )) as unknown as { entity_id: number; name: string; email: string }[],
+    const got = await asPrincipal(
+      principalFor('tele_caller_lc', [1]),
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select entity_id, name, email from app.privacy_grievance_contacts() where entity_id = 4`,
+        )) as unknown as { entity_id: number; name: string; email: string }[],
     );
     expect(got.length).toBe(1);
-    expect((await failure(withoutContext(sql`select * from app.privacy_grievance_contacts()`))).code).toBe(
-      '42501',
-    );
+    expect(
+      (await failure(withoutContext(sql`select * from app.privacy_grievance_contacts()`))).code,
+    ).toBe('42501');
   });
 });

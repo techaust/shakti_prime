@@ -374,6 +374,19 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // DP1 privacy rights
+  'privacy.request.log': 'privacyRequestLog',
+  'privacy.request.start': 'privacyRequestStart',
+  'privacy.request.answer': 'privacyRequestAnswer',
+  'privacy.request.refuse': 'privacyRequestRefuse',
+  'privacy.request.export': 'privacyRequestExport',
+  'privacy.request.erase': 'privacyRequestErase',
+  'privacy.export.record': 'privacyExportRecord',
+  'privacy.incident.record': 'privacyIncidentRecord',
+  'privacy.incident.notify': 'privacyIncidentNotify',
+  'privacy.incident.note': 'privacyIncidentNote',
+  'privacy.incident.close': 'privacyIncidentClose',
+  'privacy.contact.set': 'privacyContactSet',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -502,6 +515,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // DP1 privacy rights
+  'privacy.export.requested': 'privacyExportRequested',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -679,6 +694,10 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // DP1 privacy rights
+  'privacyRequestKind',
+  'privacySubjectKind',
+  'privacyRequestState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1182,6 +1201,31 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // DP1 privacy rights: what was asked and done, never what the person asked in their words, and
+  // an export's counts, never a value.
+  ['requestKind', 'privacyRequestKind'],
+  ['subjectKind', 'privacySubjectKind'],
+  ['receivedOn', 'date'],
+  ['requestState', 'privacyRequestState'],
+  ['answer', 'text'],
+  ['refusedReason', 'text'],
+  ['exportRequestedAt', 'time'],
+  ['exportRows', 'number'],
+  ['exportParts', 'number'],
+  ['exportExpiresAt', 'time'],
+  ['exportAttached', 'yesNo'],
+  ['detectedAt', 'time'],
+  ['nature', 'text'],
+  ['recordsAffected', 'number'],
+  ['boardDueAt', 'time'],
+  ['peopleDueAt', 'time'],
+  ['boardNotifiedAt', 'time'],
+  ['peopleNotifiedAt', 'time'],
+  ['incidentStep', 'text'],
+  ['incidentClosed', 'yesNo'],
+  ['contactName', 'text'],
+  ['erasedRows', 'number'],
+  ['keptRecords', 'number'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

@@ -74,9 +74,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
-  // DP1: a person's export is built by the worker alone and read with its request, until it
-  // expires.
-  privacy_export: { write: needs('privacy.export.build', 'entity'), read: 'privacy_request' },
+  // DP1: a person's export is stored by the worker alone (as `files.process`, recording it with
+  // `privacy.export.record`), never uploaded, and read with its request until it expires.
+  privacy_export: { write: null, read: 'privacy_request' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

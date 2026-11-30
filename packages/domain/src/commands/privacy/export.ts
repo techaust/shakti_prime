@@ -51,7 +51,7 @@ function totalRows(counts: PrivacyExportCounts): number {
  * and the rows of each part, through `app.attach_privacy_export()`. A file already recorded is
  * answered as it stands, so a delivery that runs again changes nothing; a request that no longer
  * wants the file keeps the file unattached, which nobody can open. One audit row records the rows
- * of each part, never a value.
+ * and the parts written (the rows of each part stay on the request), never a value.
  */
 export const recordPrivacyExport = defineCommand({
   name: 'privacy.export.record',
@@ -59,7 +59,7 @@ export const recordPrivacyExport = defineCommand({
   minScope: 'entity',
   input: RecordPrivacyExportInput,
   output: PrivacyExportRecordedDto,
-  auditFields: ['exportRows', 'exportCounts', 'exportExpiresAt', 'exportAttached'],
+  auditFields: ['exportRows', 'exportParts', 'exportExpiresAt', 'exportAttached'],
   unmaskedFields: [
     // The stored archive's SHA-256 in hexadecimal, as the store holds it.
     'sha256',
@@ -119,7 +119,7 @@ export const recordPrivacyExport = defineCommand({
       entityId: input.entityId,
       after: {
         exportRows: total,
-        exportCounts: input.counts,
+        exportParts: Object.keys(input.counts).length,
         exportExpiresAt: expiresAt.toISOString(),
         exportAttached: attached,
       },

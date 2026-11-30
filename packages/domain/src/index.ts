@@ -1170,6 +1170,7 @@ export {
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
   privacyRequestDueOn,

@@ -2059,6 +2059,13 @@
       "when": 1796020536531,
       "tag": "0293_dp1_privacy_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1796022891568,
+      "tag": "0294_dp1_privacy_erasure",
+      "breakpoints": true
     }
   ]
 }

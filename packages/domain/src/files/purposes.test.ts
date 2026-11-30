@@ -27,7 +27,6 @@ describe('file purposes', () => {
         'vendor_quote',
         'label_sheet',
         'purchase_order_pdf',
-        'privacy_export',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
@@ -53,7 +52,6 @@ describe('file purposes', () => {
         'files.process',
         'imports.write',
         'knowledge.vault.write',
-        'privacy.export.build',
         'procurement.rate.read',
         'sales.quote.send',
       ].sort(),

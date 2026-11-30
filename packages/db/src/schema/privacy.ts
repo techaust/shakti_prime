@@ -143,11 +143,7 @@ export const privacyRequests = pgTable(
     ),
     // The register, open first by the day each is due, and every request newest first.
     index('privacy_requests_list_idx').on(t.entityId, t.state, t.dueOn, t.id),
-    index('privacy_requests_entity_received_idx').on(
-      t.entityId,
-      t.receivedOn.desc(),
-      t.id.desc(),
-    ),
+    index('privacy_requests_entity_received_idx').on(t.entityId, t.receivedOn.desc(), t.id.desc()),
     index('privacy_requests_opportunity_idx')
       .on(t.opportunityId)
       .where(sql`${t.opportunityId} is not null`),
@@ -198,10 +194,7 @@ export const privacyIncidents = pgTable(
       'privacy_incidents_nature_check',
       sql`char_length(btrim(${t.nature})) between 3 and 2000`,
     ),
-    check(
-      'privacy_incidents_records_check',
-      sql`${t.recordsAffected} between 0 and 1000000`,
-    ),
+    check('privacy_incidents_records_check', sql`${t.recordsAffected} between 0 and 1000000`),
     check(
       'privacy_incidents_due_check',
       sql`${t.boardDueAt} >= ${t.detectedAt} and ${t.peopleDueAt} >= ${t.detectedAt}`,
@@ -216,11 +209,7 @@ export const privacyIncidents = pgTable(
       sql`jsonb_typeof(${t.stepsJson}) = 'array' and jsonb_array_length(${t.stepsJson}) <= 200`,
     ),
     // The register, newest first.
-    index('privacy_incidents_entity_detected_idx').on(
-      t.entityId,
-      t.detectedAt.desc(),
-      t.id.desc(),
-    ),
+    index('privacy_incidents_entity_detected_idx').on(t.entityId, t.detectedAt.desc(), t.id.desc()),
   ],
 );
 

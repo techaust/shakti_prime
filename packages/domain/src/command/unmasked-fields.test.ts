@@ -129,6 +129,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'files.upload.complete': { 'stored.sha256': HEX },
   'files.file.mark_ready': { 'stored.sha256': HEX },
   'files.document.record': { sha256: HEX },
+  // DP1: a person's export, its stored archive's SHA-256.
+  'privacy.export.record': { sha256: HEX },
   // The provider's id of a call and a copied recording's SHA-256.
   'calls.provider_call.record': { callSid: HEX },
   'calls.inbound_call.record': { callSid: HEX },

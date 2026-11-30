@@ -306,7 +306,23 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // DP1: the export of a person's records for their access request. The file's id makes a repeat
+  // harmless: a file already recorded is not built again.
+  'privacy.export.requested': { ordering: 'every', handle: privacyExport },
 };
+
+/** DP1: a person's export, built and recorded by the worker principal of the request's company. */
+async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  // Loaded on first use, so the export's catalogue stays out of every other worker's start.
+  const { buildPrivacyExportJob } = await import('../privacy/export-event');
+  await buildPrivacyExportJob(event, {
+    principal: ctx.principal,
+    requestId: ctx.requestId,
+    // No store on a hosted runtime without S3: `integration_unavailable`, delivered again.
+    store: requireFileStore(),
+    hosted: hostedRuntime(),
+  });
+}
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
 async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

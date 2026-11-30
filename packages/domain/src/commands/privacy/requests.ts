@@ -1,8 +1,11 @@
 import {
   AnswerPrivacyRequestInput,
   DomainError,
+  ErasePrivacyRequestInput,
   LogPrivacyRequestInput,
   newId,
+  PrivacyErasedDto,
+  PrivacyErasureSchema,
   PrivacyExportRequestedDto,
   PrivacyRequestChangedDto,
   PrivacyRequestRefInput,
@@ -13,7 +16,7 @@ import {
   type PrivacySubjectKind,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -382,5 +385,47 @@ export const exportPrivacyRequest = defineCommand({
       payload: { fileId },
     });
     return { id: row.id, entityId: row.entityId, fileId };
+  },
+});
+
+/**
+ * `privacy.request.erase` (DP1, point 4): an erasure request in hand erases the person's records
+ * through `app.erase_privacy_subject()`, the retention job's anonymisation path extended to the
+ * person's other records, keeping what a law requires (the tax and financial records, the
+ * consents, the audit trail without its personal details, a staff record) and recording on the
+ * request what was erased and what was kept with why. Irreversible: the screen asks for its
+ * confirmation (`confirm`). One audit row records the counts, never a value.
+ */
+export const erasePrivacyRequest = defineCommand({
+  name: 'privacy.request.erase',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: ErasePrivacyRequestInput,
+  output: PrivacyErasedDto,
+  auditFields: ['erasedRows', 'keptRecords'],
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    if (row.kind !== 'erasure') {
+      throw new DomainError('conflict', 'only an erasure request erases', {
+        reason: 'privacy_erasure_not_erasure',
+      });
+    }
+    assertInProgress(row);
+    if (row.erasedAt !== null) {
+      throw new DomainError('conflict', 'already erased', { reason: 'privacy_already_erased' });
+    }
+    const rows = (await ctx.tx.execute(
+      sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
+    )) as unknown as { erasure: unknown }[];
+    const erasure = PrivacyErasureSchema.parse(rows[0]?.erasure);
+    const erasedRows = Object.values(erasure.erased).reduce((sum, n) => sum + n, 0);
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      after: { erasedRows, keptRecords: erasure.kept.length },
+    });
+    return { id: row.id, entityId: row.entityId, erasure };
   },
 });

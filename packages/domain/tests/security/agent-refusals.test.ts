@@ -378,6 +378,40 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // DP1: a person's privacy requests, the incidents and the grievance contact are the
+  // Executive's (privacy.write), never an agent's.
+  'privacy.request.log': {
+    entityId: 1,
+    kind: 'grievance',
+    subject: { kind: 'lead', id: newId() },
+    receivedOn: '2026-11-30',
+    details: 'Refused request',
+  },
+  'privacy.request.start': { entityId: 1, requestId: newId() },
+  'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
+  'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
+  'privacy.request.export': { entityId: 1, requestId: newId() },
+  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.incident.record': {
+    entityId: 1,
+    detectedAt: '2026-11-30T05:00:00.000Z',
+    nature: 'Refused incident',
+    recordsAffected: 1,
+  },
+  'privacy.incident.notify': {
+    entityId: 1,
+    incidentId: newId(),
+    party: 'board',
+    notifiedAt: '2026-11-30T05:00:00.000Z',
+  },
+  'privacy.incident.note': { entityId: 1, incidentId: newId(), note: 'Refused step' },
+  'privacy.incident.close': { entityId: 1, incidentId: newId(), note: 'Refused close' },
+  'privacy.contact.set': {
+    entityId: 1,
+    name: 'Refused officer',
+    email: 'refused@shakti.test',
+    phone: '9800000000',
+  },
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
