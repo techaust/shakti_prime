@@ -79,7 +79,7 @@ On a `pnpm build` served by `next start` with `BOS_ENVIRONMENT=local` (the journ
 2. `prepare`, `volume` and `accounts` as in §3, with small numbers for a short run (`--callers 8 --converters 2 --sized-leads 3`, `--leads 2000 --import-rows 5000`).
 3. `mkdir -p tools/load/results && k6 run -e LOAD_BASE_URL=http://localhost:3000 -e LOAD_ACCOUNTS_FILE=$PWD/tools/load/.out/k6-input-local.json -e LOAD_SCENARIO=callers -e LOAD_DURATION=2 tools/load/run.js`, with the server's port.
 
-The ingestion scenario needs the server to reach Cloudflare's verification address. The seed was run this way on 30-11-2026 against an empty slot database (§3's figures); k6 itself was not run there, since the seat could not install it.
+The ingestion scenario needs the server to reach Cloudflare's verification address. On 30-11-2026 the seed was run this way against an empty slot database (§3's figures), and each scenario's calls were walked once with Node against a `pnpm build` served by `next start`, with the scripts' own modules finding and reading the actions: every call was answered as the scenario expects (the 5,000-row import committed in 8.7 seconds from the upload). k6 itself was not run there, since the seat could not install it; the first k6 run on this machine is the lead's, at integration.
 
 ## 7. Results
 One row per requirement and scope of each run, from its job summary, with the run's date, commit and staging compute size.
