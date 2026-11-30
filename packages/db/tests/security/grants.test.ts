@@ -579,11 +579,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
+      'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
-      // HR1: whether an employee's manager is the caller, for the employees policy.
       // DP1: the companies holding a privacy export to remove, the worker principal's only.
       'app.expired_privacy_export_entities()',
+      // HR1: whether an employee's manager is the caller, for the employees policy.
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
@@ -613,16 +615,17 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // FN1: the proforma print loader of the render worker.
-      // DP1: a person's records for their export, the worker principal's only; the grievance
-      // contacts the client published, for the public privacy notice.
+      // DP1: a person's records for their export, the worker principal's only.
       'app.privacy_export_records(smallint,uuid,uuid)',
-      'app.privacy_grievance_contacts()',
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
       'app.project_customers(uuid[])',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
+      // DP1: the grievance contacts the client published, for the public notice and landing page,
+      // asked with no principal.
+      'app.published_grievance_contacts()',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

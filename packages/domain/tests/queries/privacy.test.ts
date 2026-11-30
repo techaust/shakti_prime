@@ -14,7 +14,7 @@ import {
   getPrivacyRequest,
   listPrivacyIncidents,
   listPrivacyRequests,
-  publicGrievanceContacts,
+  publishedGrievanceContacts,
 } from '../../src/queries/privacy/privacy';
 
 afterAll(closeDb);
@@ -244,9 +244,8 @@ describe('the grievance contact', () => {
     expect(await read(gm, (ctx) => getPrivacyContact(ctx, { entityId: ENTITY }))).toMatchObject({
       name: 'Officer of three',
     });
-    const published = await asPrincipal(principalFor('system:workers', []), (ctx) =>
-      publicGrievanceContacts(ctx),
-    );
+    // No principal at all: the public pages ask it with none.
+    const published = await publishedGrievanceContacts();
     expect(published).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

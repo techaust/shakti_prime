@@ -15,6 +15,7 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { setPrivacyContact } from '../../src/commands/privacy/contact';
 import {
+  duePrivacyExports,
   expirePrivacyExports,
   privacyExportKey,
   privacyExportRecords,
@@ -375,15 +376,25 @@ describe('privacy.export.expire', () => {
                   '{}'::jsonb, ${exec.id})`;
       }),
     );
-    expect(await failure(run(exec, expirePrivacyExports, {}))).toMatchObject({ code: 'forbidden' });
+    const named = { fileIds: [expired, stray, live] };
+    expect(await failure(run(exec, expirePrivacyExports, named))).toMatchObject({
+      code: 'forbidden',
+    });
     expect(
-      await failure(run(principalFor('system:workers', [1, 2]), expirePrivacyExports, {})),
+      await failure(run(principalFor('system:workers', [1, 2]), expirePrivacyExports, named)),
     ).toMatchObject({ code: 'forbidden' });
-    const swept = await run<{ keys: string[] }>(workers, expirePrivacyExports, { limit: 500 });
-    expect(swept.keys).toEqual(
-      expect.arrayContaining([privacyExportKey(1, expired), privacyExportKey(1, stray)]),
+    // Which are due, with their keys: the expired one and the one no case names, not the live one.
+    const due = await asPrincipal(workers, (ctx) => duePrivacyExports(ctx, 1, 500));
+    expect(due).toEqual(
+      expect.arrayContaining([
+        { fileId: expired, key: privacyExportKey(1, expired) },
+        { fileId: stray, key: privacyExportKey(1, stray) },
+      ]),
     );
-    expect(swept.keys).not.toContain(privacyExportKey(1, live));
+    expect(due.map((d) => d.fileId)).not.toContain(live);
+    // Naming the live one too marks only the due ones.
+    const swept = await run<{ expired: number }>(workers, expirePrivacyExports, named);
+    expect(swept.expired).toBe(2);
     const rows = await asMigrator(
       (m) => m<{ id: string; gone: boolean }[]>`
         select id, deleted_at is not null as gone from files where id in (${expired}, ${stray}, ${live})`,

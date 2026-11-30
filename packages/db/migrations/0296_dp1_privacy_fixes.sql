@@ -14,7 +14,7 @@
 --    a key the store refused is tried again at the next run (finding 8).
 
 -- 1. The published grievance contacts.
-drop function app.privacy_grievance_contacts();
+drop function if exists app.privacy_grievance_contacts();
 --> statement-breakpoint
 -- An exception to the permission rule of DATABASE §4.1: the contact is published to everyone by
 -- design, so it needs no principal; it answers only the live companies' brand names and the
@@ -50,7 +50,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.sizings_append_only() from public, readonly_reporter;
 --> statement-breakpoint
-drop trigger sizings_append_only on sizings;
+drop trigger if exists sizings_append_only on sizings;
 --> statement-breakpoint
 create trigger sizings_append_only before update or delete on sizings
   for each row execute function app.sizings_append_only();
@@ -116,8 +116,10 @@ begin
     v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
     v_sites := array(select o.site_id from public.opportunities o
                       where o.id = r.opportunity_id and o.site_id is not null);
+    -- The lead's chats with its person, or with no one named; never another person's.
     v_threads := array(select th.id from public.whatsapp_threads th
-                        where th.entity_id = p_entity and th.opportunity_id = r.opportunity_id);
+                        where th.entity_id = p_entity and th.opportunity_id = r.opportunity_id
+                          and (th.contact_phone_id is null or th.contact_phone_id = any (v_phones)));
     v_customer_wide := false;
   else
     v_contacts := array[r.contact_id];
@@ -140,9 +142,12 @@ begin
   end if;
   v_orders := array(select so.id from public.sales_orders so
                      where so.entity_id = p_entity and so.opportunity_id = any (v_leads));
-  -- The calls: those of the leads, and those to the person's numbers.
+  -- The calls: those of the leads but to another person's number, and those to the person's.
   v_calls := array(select k.id from public.calls k
                     where k.entity_id = p_entity and k.opportunity_id = any (v_leads)
+                      and not exists (select 1 from public.provider_calls pc
+                                       where pc.call_id = k.id and pc.contact_phone_id is not null
+                                         and not (pc.contact_phone_id = any (v_phones)))
                    union
                    select pc.call_id from public.provider_calls pc
                     where pc.entity_id = p_entity and pc.call_id is not null
@@ -199,6 +204,10 @@ begin
                   where t.entity_id = p_entity
                     and (t.opportunity_id = any (v_leads)
                          or (v_customer_wide and t.account_id = any (v_accounts))
+                         or t.payload_json ->> 'contactId'
+                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))
+                    -- An entry naming another person is theirs.
+                    and (t.payload_json ->> 'contactId' is null
                          or t.payload_json ->> 'contactId'
                             = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))),
     'calls', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -651,7 +660,7 @@ $$;
 --> statement-breakpoint
 
 -- 5. The sweep: the copies due, and the marking of those whose bytes the store deleted.
-drop function app.expire_privacy_exports(smallint, integer);
+drop function if exists app.expire_privacy_exports(smallint, integer);
 --> statement-breakpoint
 create or replace function app.due_privacy_exports(p_entity smallint, p_limit integer)
   returns table (file_id uuid, key text)

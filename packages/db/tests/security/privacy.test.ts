@@ -7,7 +7,14 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  PIPELINE_SEED,
   principalFor,
+  stageId,
+  testPhone,
+  tierId,
+  whatsappChannel,
+  whatsappCustomer,
+  whatsappMediaMessage,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -38,6 +45,11 @@ const answered = newId();
 const staffAccess = newId();
 const staffFile = newId();
 const incident = newId();
+/** The person's lead, with a quote and an order, whose totals the copy shows and nothing more. */
+const lead = newId();
+const priceList = newId();
+const quote = newId();
+const order = newId();
 let owner: Principal;
 
 const REQUESTS = [access, grievance, answered, staffAccess];
@@ -127,6 +139,24 @@ beforeAll(async () => {
       await tx`insert into privacy_contacts (entity_id, name, email, phone, created_by)
         values (4, 'Grievance officer', 'grievance@shakti.test', '+919800000004', ${owner.id})
         on conflict (entity_id) do nothing`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
+        values (${lead}, 1, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${owner.id})`;
+      // An archived price list of this run's own, which only the quote and the order name.
+      await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+        values (${priceList}, ${tierId('dealer')}, 1, ${100000 + (parseInt(tag, 16) % 800000)},
+                '2090-01-01', now())`;
+      await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                 price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
+                 sgst, igst, tax_total, round_off, grand_total, created_by)
+        values (${quote}, 1, ${`PV${tag}/Q/2098-99/0001`}, '2098-99', ${lead}, ${account},
+                ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra', now() + interval '15 days',
+                1000, 90, 90, 0, 180, 0, 1180, ${owner.id})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
+                 tier_id, price_list_id, place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst,
+                 tax_total, round_off, grand_total, created_by)
+        values (${order}, 1, ${`PV${tag}/SO/2098-99/0001`}, '2098-99', ${quote}, ${lead}, ${account},
+                ${tierId('dealer')}, ${priceList}, '08', 'intra', 1000, 90, 90, 0, 180, 0, 1180,
+                ${owner.id})`;
     }),
   );
 });
@@ -356,10 +386,89 @@ describe('the export of an access request', () => {
     expect(got?.people).toHaveLength(1);
     expect(got?.phones).toHaveLength(1);
     expect(got?.customers).toHaveLength(1);
+    // The quote and the order are in it, so the check below reads them too.
+    expect(got?.quotes).toEqual([expect.objectContaining({ number: `PV${tag}/Q/2098-99/0001` })]);
+    expect(got?.orders).toEqual([expect.objectContaining({ number: `PV${tag}/SO/2098-99/0001` })]);
+    expect(Object.keys((got?.quotes[0] ?? {}) as object).sort()).toEqual([
+      'createdAt',
+      'number',
+      'state',
+      'total',
+      'validUntil',
+    ]);
+    expect(Object.keys((got?.orders[0] ?? {}) as object).sort()).toEqual([
+      'createdAt',
+      'number',
+      'state',
+      'total',
+    ]);
     const text = JSON.stringify(got);
     for (const word of ['cost', 'margin', 'rate', 'bank', 'ifsc']) {
       expect(text.toLowerCase()).not.toContain(`"${word}`);
     }
+  });
+
+  it('holds, for each of two people of one customer, nothing of the other', async () => {
+    const channel = await whatsappChannel(1);
+    // Person A of a customer with a lead, and person B of the same customer, each with a chat.
+    const a = await whatsappCustomer(1);
+    const e164 = `+91${testPhone()}`;
+    const b = { ...a, contactId: newId(), phoneId: newId(), e164, waId: e164.slice(1) };
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update contacts set name = ${`Person A ${tag}`}, email = ${`a-${tag.toLowerCase()}@shakti.test`}
+                  where id = ${a.contactId}`;
+        await tx`insert into contacts (id, name, email, created_by)
+          values (${b.contactId}, ${`Person B ${tag}`}, ${`b-${tag.toLowerCase()}@shakti.test`}, ${owner.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${a.accountId}, ${b.contactId}, 'family', ${owner.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, is_whatsapp, created_by)
+          values (${b.phoneId}, ${b.contactId}, ${b.e164}, true, true, ${owner.id})`;
+        await tx`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
+          values (${newId()}, 1, ${a.accountId}, 'note', ${owner.id}, ${`Customer note ${tag}`})`;
+      }),
+    );
+    await whatsappMediaMessage(channel, a, { at: new Date(), caption: `A private ${tag}` });
+    await whatsappMediaMessage(channel, b, { at: new Date(), caption: `B private ${tag}` });
+    const copy = async (subject: { contact?: string; lead?: string }) => {
+      const id = newId();
+      const file = newId();
+      await asMigrator(
+        (m) => m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, opportunity_id,
+                   details, received_on, due_on, state, handled_by, export_requested_at,
+                   export_requested_file_id, created_by)
+          values (${id}, 1, 'access', ${subject.lead ? 'lead' : 'contact'}, ${subject.contact ?? null},
+                  ${subject.lead ?? null}, 'Asked for a copy', '2026-11-20', '2026-12-20', 'in_progress',
+                  ${owner.id}, now(), ${file}, ${owner.id})`,
+      );
+      return JSON.stringify(await records(worker(), id, file));
+    };
+    const ofA = await copy({ contact: a.contactId });
+    const ofB = await copy({ contact: b.contactId });
+    const ofLead = await copy({ lead: a.opportunityId });
+    expect(ofA).toContain(`A private ${tag}`);
+    expect(ofB).toContain(`B private ${tag}`);
+    for (const [text, other] of [
+      [ofA, 'B'],
+      [ofB, 'A'],
+    ] as const) {
+      expect(text).not.toContain(`${other} private ${tag}`);
+      expect(text).not.toContain(`Person ${other} ${tag}`);
+      expect(text).not.toContain(`${other.toLowerCase()}-${tag.toLowerCase()}@`);
+      // The customer's own records are of both people, so neither copy holds them.
+      expect(text).not.toContain(`Customer note ${tag}`);
+    }
+    // The lead's copy names neither person, nor either's chat.
+    for (const word of ['A', 'B']) {
+      expect(ofLead).not.toContain(`${word} private ${tag}`);
+      expect(ofLead).not.toContain(`Person ${word} ${tag}`);
+    }
+    await asMigrator(async (m) => {
+      await m`alter table privacy_requests disable trigger privacy_requests_guard`;
+      await m`delete from privacy_requests where contact_id in (${a.contactId}, ${b.contactId})
+                or opportunity_id = ${a.opportunityId}`;
+      await m`alter table privacy_requests enable trigger privacy_requests_guard`;
+    });
   });
 
   it('answers a staff member’s record and leave', async () => {
@@ -439,18 +548,18 @@ describe('the erasure', () => {
   });
 });
 
-describe('the grievance contacts', () => {
-  it('are answered to any request context, and to none without one', async () => {
-    const got = await asPrincipal(
-      principalFor('tele_caller_lc', [1]),
-      async ({ tx }) =>
-        (await tx.execute(
-          sql`select entity_id, name, email from app.privacy_grievance_contacts() where entity_id = 4`,
-        )) as unknown as { entity_id: number; name: string; email: string }[],
+describe('the published grievance contacts', () => {
+  it('are answered with no principal, the published columns only, and the table stays closed', async () => {
+    const got = await withoutContext<Record<string, unknown>>(
+      sql`select * from app.published_grievance_contacts() where entity_id = 4`,
     );
     expect(got.length).toBe(1);
-    expect(
-      (await failure(withoutContext(sql`select * from app.privacy_grievance_contacts()`))).code,
-    ).toBe('42501');
+    expect(Object.keys(got[0] ?? {}).sort()).toEqual(['brand_name', 'email', 'entity_id', 'name', 'phone']);
+    // The table itself answers nothing without a request context.
+    expect(await withoutContext(sql`select * from privacy_contacts`)).toEqual([]);
+    const [granted] = await withoutContext<{ reader: boolean; reporter: boolean }>(sql`
+      select has_function_privilege('app_reader', 'app.published_grievance_contacts()', 'EXECUTE') as reader,
+             has_function_privilege('readonly_reporter', 'app.published_grievance_contacts()', 'EXECUTE') as reporter`);
+    expect(granted).toEqual({ reader: true, reporter: false });
   });
 });
