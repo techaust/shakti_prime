@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 30-11-2026 10:35 UTC
+updated: 30-11-2026 12:35 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -290,3 +290,11 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: report: hp1-help done
 done_when: review: hp1-help done
 note: Tier C review (seat 3 built it). Weigh above all: that nothing in a help file can reach the page as markup (the renderer builds React elements only; try a `<script>`, an `<img onerror>`, a `javascript:` and a `data:` link, an unclosed `**`, a very long line); that the registry reads files only by a registry name (no path from the request reaches the file system); that `help.feedback.submit` is people-only, audited without the words, length-checked, and its notice reaches only the company's Executives (RLS on `help_feedback`, the definer `app.notice_feedback_people()`); that the guide route prints only the caller's own role's guide and renders light; that the help text is final plain English with no technical word (§11) and says nothing the screens do not do; the six 1 kB budget raises and the `next.config.ts` tracing change. Write the findings into the run file's Review section, then commit "review: hp1-help done" and push.
+
+lane: 225
+role: review
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: report: hp1-help fixes
+done_when: review: hp1-help re-checked
+note: Tier C re-check of the fix round (finding 1 was high): confirm each of the seven is fixed as the lead's triage in lane 223 settled it, with evidence on your slot database: for 1, after a feedback is sent, the audit row and the event's payload hold no word of it; for 2, `?` on Converting opens the workspace's own key list and on Leads the help panel; for 4, no request route ships or launches Chromium (next.config.ts, the guide's path through the render worker), and ADR 0009 and DEPLOY §1 stay true; for 5, the guide-links test; for 6, the cap refuses the eleventh in a day. Write the verdict under the Review section and commit "review: hp1-help re-checked" and push.
