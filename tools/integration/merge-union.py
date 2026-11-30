@@ -21,6 +21,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 PARSED = ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts')
@@ -40,42 +41,76 @@ def indent(line):
     return len(s) - len(s.lstrip(' \t'))
 
 
-def depth_steps(lines):
-    """The running bracket depth after each line, outside strings and comments (a rough scanner:
-    a string or template literal is taken to end on its own line)."""
-    steps, depth, in_comment = [], 0, False
-    for raw in lines:
+class Depth:
+    """The bracket depth of code read line by line, outside strings, template literals and
+    comments (a rough scanner: a quoted string ends on its own line, a regular expression is read
+    as code)."""
+
+    def __init__(self):
+        self.depth, self.in_comment, self.stack = 0, False, []  # open templates: None in text, else `${`
+
+    def feed(self, raw):
         s = bare(raw)
         inner = s.lstrip()
-        if not in_comment and inner.startswith('*') and not inner.startswith('*/'):
-            in_comment = True  # a doc comment's inner line, opened before these lines
+        if not self.in_comment and not self.stack and inner.startswith('*') and not inner.startswith('*/'):
+            self.in_comment = True  # a doc comment's inner line, opened before the lines read
         i = 0
         while i < len(s):
-            c = s[i]
-            if in_comment:
+            if self.in_comment:
                 end = s.find('*/', i)
                 if end < 0:
                     break
-                in_comment, i = False, end + 2
-                continue
-            if s.startswith('//', i):
-                break
-            if s.startswith('/*', i):
-                in_comment, i = True, i + 2
-                continue
-            if c in '\'"`':
-                end = i + 1
-                while end < len(s) and s[end] != c:
-                    end += 2 if s[end] == '\\' else 1
-                i = end + 1
-                continue
-            if c in OPENERS:
-                depth += 1
-            elif c in CLOSERS:
-                depth -= 1
-            i += 1
-        steps.append(depth)
-    return steps
+                self.in_comment, i = False, end + 2
+            elif self.stack and self.stack[-1] is None:  # inside a template literal's text
+                if s[i] == '\\':
+                    i += 2
+                elif s[i] == '`':
+                    self.stack.pop()
+                    i += 1
+                elif s.startswith('${', i):
+                    self.stack[-1] = ('expr', self.depth)  # code until the matching `}`
+                    i += 2
+                else:
+                    i += 1
+            else:
+                c = s[i]
+                if s.startswith('//', i):
+                    break
+                if s.startswith('/*', i):
+                    self.in_comment, i = True, i + 2
+                elif c in '\'"':
+                    end = i + 1
+                    while end < len(s) and s[end] != c:
+                        end += 2 if s[end] == '\\' else 1
+                    i = end + 1
+                elif c == '`':
+                    self.stack.append(None)
+                    i += 1
+                elif c == '}' and self.stack and self.stack[-1] == ('expr', self.depth):
+                    self.stack[-1] = None  # the end of a `${...}`: back to the template's text
+                    i += 1
+                else:
+                    if c in OPENERS:
+                        self.depth += 1
+                    elif c in CLOSERS:
+                        self.depth -= 1
+                    i += 1
+        return self.depth
+
+
+def depth_steps(lines, scanner=None):
+    """The running bracket depth after each line."""
+    scanner = scanner or Depth()
+    return [scanner.feed(line) for line in lines]
+
+
+def unfinished(line):
+    """Whether a line of code goes on in the next one: it does not end a statement, an entry, a
+    case label, a block or a comment."""
+    s = bare(line).strip()
+    if s.startswith(('//', '*', '/*')):
+        return False
+    return not s.endswith((';', ',', ':', '{', '}', '*/'))
 
 
 def closing_length(side, after):
@@ -84,19 +119,22 @@ def closing_length(side, after):
     body = [line for line in side if not blank(line)]
     if not body:
         return 0
-    steps = depth_steps(side)
+    scanner = Depth()
+    steps = depth_steps(side, scanner)
     if min(steps) < 0:
         return 0  # the side closes a block opened before the hunk: its lines are whole as they are
     level, depth, k = min(indent(line) for line in body), steps[-1], 0
+    goes_on = depth > 0 or unfinished(body[-1])
     for line in after:
         if blank(line):
             break
-        step = depth_steps([line])[0]
-        deeper = indent(line) > level
-        closes = depth > 0 and bare(line).lstrip()[:1] in CLOSERS and depth + step >= 0
+        deeper = goes_on and indent(line) > level
+        closes = depth > 0 and bare(line).lstrip()[:1] in CLOSERS
         if not (deeper or closes):
             break
-        depth, k = depth + step, k + 1
+        depth, k = scanner.feed(line), k + 1
+        if depth < 0:
+            return None
         if closes and not deeper and depth == 0:
             break
     return None if depth > 0 else k
@@ -121,55 +159,125 @@ def resolve_hunk(before, ours, theirs, after):
             f'the lines after the hunk end our block in {k_ours} line(s) and theirs in '
             f'{k_theirs}: decide by hand which ending belongs to which side'
         )
+    between, rules = after[:k_ours], []
     if k_ours:
-        return ours + after[:k_ours] + theirs, f'union, the shared {k_ours}-line ending repeated after ours'
-    if before and bare(before[-1]).strip() in ('/**', '/*') and starts_in_comment(ours) and starts_in_comment(theirs):
-        return ours + [before[-1]] + theirs, 'union, the comment opener repeated before theirs'
-    if before and after and blank(before[-1]) and blank(after[0]) and not blank(ours[-1]) and not blank(theirs[0]):
-        return ours + [after[0]] + theirs, 'union, a blank line kept between the two sides'
-    return ours + theirs, 'union'
+        rules.append(f'the shared {k_ours}-line ending repeated after ours')
+    if (
+        before
+        and bare(before[-1]).strip() in ('/**', '/*')
+        and all(starts_in_comment(side) and any('*/' in line for line in side) for side in (ours, theirs))
+    ):
+        between = between + (before[-2:] if len(before) > 1 and blank(before[-2]) else before[-1:])
+        rules.append('the comment opener repeated before theirs')
+    elif not k_ours and before and after and blank(before[-1]) and blank(after[0]):
+        if not blank(ours[-1]) and not blank(theirs[0]):
+            between = after[:1]
+            rules.append('a blank line kept between the two sides')
+    return ours + between + theirs, ', '.join(['union'] + rules)
 
 
-def resolve_text(text):
-    """Resolves every conflict hunk of a file's text: (new text, [(line, note)], hunks left)."""
-    lines = text.split('\n')
-    out, notes, left, i = [], [], 0, 0
+def read_hunks(lines):
+    """The file's lines as a list of plain lines and hunks: a hunk is a dict of its first and last
+    line's index and its three sides (`base` is empty unless the markers are diff3's). A hunk whose
+    markers are incomplete or nested is a dict with `broken` and the rest of the file."""
+    items, i = [], 0
     while i < len(lines):
         if not bare(lines[i]).startswith('<<<<<<< '):
-            out.append(lines[i])
+            items.append(lines[i])
             i += 1
             continue
-        start, sides, part, j = i, {'ours': [], 'base': [], 'theirs': []}, 'ours', i + 1
+        hunk, part, j = {'start': i, 'ours': [], 'base': None, 'theirs': []}, 'ours', i + 1
         while j < len(lines):
             marker = bare(lines[j])
             if marker.startswith('>>>>>>> ') and part == 'theirs':
                 break
             if marker.startswith('<<<<<<< '):
-                j = len(lines)  # a nested hunk: leave the rest of the file as it is
+                j = len(lines)
                 break
             if marker.startswith('||||||| ') and part == 'ours':
-                part = 'base'
+                part, hunk['base'] = 'base', []
             elif marker == '=======' and part in ('ours', 'base'):
                 part = 'theirs'
             else:
-                sides[part].append(lines[j])
+                hunk[part].append(lines[j])
             j += 1
         if j >= len(lines):
-            notes.append((len(out) + 1, 'left as a conflict: its markers are incomplete or nested'))
-            out.extend(lines[start:])
-            left += 1
+            items.append({'broken': True, 'start': i, 'rest': lines[i:]})
             break
-        resolved, note = resolve_hunk(out, sides['ours'], sides['theirs'], lines[j + 1 :])
-        if resolved is not None and not all(map(blank, sides['base'])):
-            note += ' (both sides changed the same lines: check that both versions should stay)'
+        hunk['end'] = j
+        items.append(hunk)
+        i = j + 1
+    return items
+
+
+def stage_bases(ours, base, theirs):
+    """{(our lines, their lines): base lines} for each conflict hunk of a three-way merge of the
+    texts, from git's own merge with the base shown (zdiff3, which trims the shared lines as the
+    default style does)."""
+    with tempfile.TemporaryDirectory() as d:
+        names = []
+        for name, text in (('ours', ours), ('base', base), ('theirs', theirs)):
+            names.append(os.path.join(d, name))
+            with open(names[-1], 'w', encoding='utf-8', newline='') as f:
+                f.write(text)
+        run = subprocess.run(
+            ['git', 'merge-file', '-p', '--zdiff3', *names], capture_output=True, encoding='utf-8'
+        )
+    if run.returncode < 0 or run.returncode > 127:
+        return {}
+    return {
+        (tuple(h['ours']), tuple(h['theirs'])): h['base']
+        for h in read_hunks(run.stdout.split('\n'))
+        if isinstance(h, dict) and not h.get('broken') and h['base'] is not None
+    }
+
+
+def index_bases(path):
+    """stage_bases() of a file git holds unmerged in the index, or {} when it holds no base."""
+    folder, name = os.path.split(os.path.abspath(path))
+    texts = []
+    for stage in (1, 2, 3):
+        run = subprocess.run(
+            ['git', 'show', f':{stage}:./{name}'], cwd=folder, capture_output=True, encoding='utf-8'
+        )
+        if run.returncode != 0:
+            return {}
+        texts.append(run.stdout)
+    return stage_bases(texts[1], texts[0], texts[2])
+
+
+def resolve_text(text, bases=None):
+    """Resolves every conflict hunk of a file's text: (new text, [(line, note)], hunks left).
+    `bases` (from index_bases()) names a hunk where both sides changed the same lines: it gets the
+    plain union and a warning, since its shared lines are not a block's ending; a hunk it does not
+    know is taken as two additions."""
+    out, notes, left = [], [], 0
+    lines = text.split('\n')
+    for item in read_hunks(lines):
+        if not isinstance(item, dict):
+            out.append(item)
+            continue
+        if item.get('broken'):
+            notes.append((len(out) + 1, 'left as a conflict: its markers are incomplete or nested'))
+            out.extend(item['rest'])
+            left += 1
+            continue
+        ours, theirs = item['ours'], item['theirs']
+        base = item['base'] if item['base'] is not None else (bases or {}).get((tuple(ours), tuple(theirs)))
+        if base and not all(map(blank, base)):
+            resolved, note = ours + theirs, (
+                f'union, but both sides changed the same {len(base)} line(s) of the base: '
+                'check that both versions belong'
+            )
+        else:
+            resolved, note = resolve_hunk(out, ours, theirs, lines[item['end'] + 1 :])
         if resolved is None:
             notes.append((len(out) + 1, 'left as a conflict: ' + note))
-            out.extend(lines[start : j + 1])
+            out.extend(lines[item['start'] : item['end'] + 1])
             left += 1
         else:
             notes.append((len(out) + 1, note))
             out.extend(resolved)
-        i = j + 1
     return '\n'.join(out), notes, left
 
 
@@ -213,7 +321,7 @@ def main(paths):
     failed, to_parse = False, []
     for p in paths:
         with open(p, encoding='utf-8', newline='') as f:
-            text, notes, left = resolve_text(f.read())
+            text, notes, left = resolve_text(f.read(), index_bases(p))
         with open(p, 'w', encoding='utf-8', newline='') as f:
             f.write(text)
         for line, note in notes:
@@ -221,7 +329,10 @@ def main(paths):
         failed = failed or left > 0
         if left == 0 and p.endswith(PARSED):
             to_parse.append(p)
+    first = {}
     for p, line, message in parse_errors(to_parse):
+        first.setdefault(p, (line, message))  # the errors after the first one mostly follow from it
+    for p, (line, message) in first.items():
         print(f'{p}:{line}: does not parse: {message}')
         failed = True
     return 1 if failed else 0
