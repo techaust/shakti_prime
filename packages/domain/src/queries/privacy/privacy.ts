@@ -210,6 +210,13 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
 
 const LIKE_SPECIALS = /[\\%_]/g;
 
+/** ASCII digits backwards: the prefix of `contact_phones.e164_reversed` they end. */
+function backwards(digits: string): string {
+  let out = '';
+  for (const d of digits) out = d + out;
+  return out;
+}
+
 /**
  * The people a case can be about, found by the viewer's own row security: a lead of the company
  * by its customer's name, a customer's person by name or a phone's last digits, or someone on the
@@ -237,7 +244,7 @@ export async function findPrivacySubjects(
     const byPhone =
       digits.length >= 4
         ? sql`union all select p.contact_id from contact_phones p
-               where p.e164_reversed like ${`${[...digits].reverse().join('')}%`}`
+               where p.e164_reversed like ${`${backwards(digits)}%`}`
         : sql``;
     rows = (await ctx.tx.execute(sql`
       with found as materialized (
