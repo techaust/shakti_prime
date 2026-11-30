@@ -250,7 +250,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
-| [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one; the customer is told who comes and when, once per visit and time. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
+| [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
 
 ## Payloads
 
