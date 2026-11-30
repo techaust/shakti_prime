@@ -302,7 +302,7 @@ describe('the files an erasure removed', () => {
       confirm: true,
     });
     const [row] = await asOutboxPublisher(
-      (m) => m<{ id: string; payload: Record<string, unknown> }[]>`
+      (m) => m<{ id: string; payload: DeliveredEvent['payload'] }[]>`
         select id, payload_json as payload from outbox_events
          where aggregate_id = ${made.id} and type = 'privacy.files.erased'`,
     );

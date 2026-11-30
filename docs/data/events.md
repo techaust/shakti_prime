@@ -1012,4 +1012,4 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `fileIds` | list of ids, at least 1 |
+| `files` | list of object with `id`, `entityId`, at least 1 |

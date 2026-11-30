@@ -8,7 +8,6 @@ import {
   type FileStore,
   type Logger,
 } from '@shakti/domain';
-import { z } from 'zod';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
 import { fileKeys } from '../whatsapp-media-retention';
@@ -28,7 +27,17 @@ export interface ErasedFilesOutcome {
   otherStore: number;
 }
 
-const ErasedFiles = z.array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict());
+/** The event's files, each with the company that holds it. */
+function erasedFiles(
+  payload: Readonly<Record<string, unknown>>,
+): { id: string; entityId: number }[] {
+  const files = payload.files;
+  if (!Array.isArray(files)) throw new Error('privacy.files.erased names no files');
+  return files.map((f: unknown) => {
+    const file = (f ?? {}) as { id?: unknown; entityId?: unknown };
+    return { id: IdSchema.parse(file.id), entityId: EntityIdSchema.parse(file.entityId) };
+  });
+}
 
 /**
  * One company's files an erasure deleted whose bytes are due (`fileIds`, or the oldest of them),
@@ -88,7 +97,7 @@ export async function deleteErasedFiles(
   deps: ErasedFilesDeps,
 ): Promise<ErasedFilesOutcome> {
   const log = deps.logger ?? appLogger;
-  const files = ErasedFiles.parse(event.payload.files);
+  const files = erasedFiles(event.payload);
   const byCompany = new Map<number, string[]>();
   for (const f of files) byCompany.set(f.entityId, [...(byCompany.get(f.entityId) ?? []), f.id]);
   const outcome: ErasedFilesOutcome = { deleted: 0, refused: 0, otherStore: 0 };

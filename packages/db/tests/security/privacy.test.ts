@@ -550,6 +550,38 @@ describe('the erasure', () => {
   });
 });
 
+describe('the files an erasure deleted', () => {
+  it('are listed and cleared only by the worker, for a company in its request', async () => {
+    const pending = (who: Principal, entityId: number) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select * from app.pending_erased_files(${entityId}::smallint, 10, null)`),
+      );
+    const gone = (who: Principal, entityId: number) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(
+          sql`select app.erased_files_gone(${entityId}::smallint, ${`{${newId()}}`}::uuid[])`,
+        ),
+      );
+    const exec = await createTestPrincipal('executive', [1]);
+    for (const call of [pending, gone]) {
+      expect((await failure(call(exec, 1))).code).toBe('42501');
+      expect((await failure(call(worker([2]), 1))).code).toBe('42501');
+    }
+    expect(
+      (
+        await failure(
+          asPrincipal(exec, ({ tx }) => tx.execute(sql`select app.erased_file_entities()`)),
+        )
+      ).code,
+    ).toBe('42501');
+    await pending(worker([1]), 1);
+    const [row] = await withoutContext<{ reporter: boolean; reader: boolean }>(sql`
+      select has_function_privilege('readonly_reporter', 'app.erased_files_gone(smallint, uuid[])', 'EXECUTE') as reporter,
+             has_function_privilege('app_reader', 'app.erased_files_gone(smallint, uuid[])', 'EXECUTE') as reader`);
+    expect(row).toEqual({ reporter: false, reader: false });
+  });
+});
+
 describe('the published grievance contacts', () => {
   it('are answered with no principal, the published columns only, and the table stays closed', async () => {
     const got = await withoutContext(
