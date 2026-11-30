@@ -44,11 +44,11 @@ describe('the checks that wait for the owner', () => {
   });
 });
 
-// The lapse workflow takes `checks-ok` off only when a push changes the pull request's own changes
-// to the checks: its diff from the merge base with main, before the push and after it. Taking main
-// into the branch moves the merge base and the context around the pull request's lines, not the
-// lines themselves, so the label the owner gave stays. These cases run the workflow's jq rule and
-// its shell step with `jq` itself; `gh` is a stand-in, so nothing reaches GitHub.
+// The lapse workflow keeps `checks-ok` only when a push took main into the branch, without a
+// conflict, for every checks file the pull request changes: the file at the pushed commit must be
+// the clean three-way merge of the file before the push, at the earlier merge base and at the later
+// one. These cases run the workflow's step with `jq`, `git merge-file` and the shell's own tools;
+// `gh` is a stand-in answering from the files below, so nothing reaches GitHub.
 
 const LAPSE = readFileSync(`${root}.github/workflows/checks-ok-lapse.yml`, 'utf8');
 
@@ -72,269 +72,436 @@ const STEP = block(LAPSE, 'run:');
 /** Where `jq` is missing (Git Bash on Windows has none), these cases run in CI only. */
 const noJq = spawnSync('jq', ['--version']).status !== 0 && process.env.CI !== 'true';
 
-interface Changed {
-  filename: string;
-  previous_filename?: string;
-  status?: string;
-  patch?: string;
-}
-interface Own {
-  merge_base: string | null;
-  files: Changed[];
-}
-type Scripts = Record<
-  string,
-  { before: { base: string; head: string }; after: { base: string; head: string } }
->;
-
-/** What the rule prints: why the label lapses, or nothing when it stays. */
-function judge(before: Own, after: Own, scripts: Scripts = {}): string {
-  const result = spawnSync('jq', ['-rs', OWN_CHECKS], {
-    input: [before, after, scripts].map((part) => JSON.stringify(part)).join('\n'),
-    encoding: 'utf8',
-  });
-  expect(result.stderr).toBe('');
-  expect(result.status).toBe(0);
-  return result.stdout.trim();
-}
-
+const MAIN = 'main-before';
+const LATER_MAIN = 'main-after';
 const BUDGET = 'apps/web/js-budget.json';
 const CI = '.github/workflows/ci.yml';
+const PACKAGE = 'apps/web/package.json';
+const SCREEN = 'apps/web/src/app/(bos)/leads/page.tsx';
 
-/** A js-budget.json patch: the pull request's own lines inside the context of the main it is on. */
-function budgetPatch(at: number, context: string, own: string[]): Changed {
-  return {
-    filename: BUDGET,
-    status: 'modified',
-    patch: [
-      `@@ -${at},8 +${at},8 @@`,
-      `       "reason": "${context}"`,
-      '     },',
-      '     "/price-master": {',
-      ...own,
-      '       "reason": "Staff screen."',
-      '     },',
-    ].join('\n'),
-  };
+/** A js-budget.json with a budget per route, as the file is laid out. */
+function budget(routes: Record<string, number>): string {
+  const entries = Object.entries(routes).map(
+    ([route, maxKb]) => [route, { maxKb, reason: `The ${route} page.` }] as const,
+  );
+  return `${JSON.stringify({ description: 'Budgets.', routes: Object.fromEntries(entries) }, null, 2)}\n`;
 }
 
-const RAISED = '+      "maxKb": 251,';
-const RAISE = ['-      "maxKb": 250,', RAISED];
-const SCREEN = {
-  filename: 'apps/web/src/app/(bos)/leads/page.tsx',
-  status: 'modified',
-  patch: '@@ -1 +1 @@\n-a\n+b',
-};
-const own = (merge_base: string | null, ...files: Changed[]): Own => ({ merge_base, files });
-const MAIN = 'a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e';
-const LATER_MAIN = 'b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f';
+/** A workflow with a lint job and a test job, and their steps. */
+function workflow(lint: string[], test: string[]): string {
+  const steps = (runs: string[]) => runs.map((run) => `      - run: ${run}`);
+  return [
+    'jobs:',
+    '  lint:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    ...steps(lint),
+    '  test:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    ...steps(test),
+    '',
+  ].join('\n');
+}
 
-describe.skipIf(noJq)('the label the owner gave', () => {
-  it('stays when a re-take only moves the context of the pull request’s own lines', () => {
-    expect(
-      judge(
-        own(MAIN, budgetPatch(134, 'The walk-in form.', RAISE), SCREEN),
-        own(LATER_MAIN, budgetPatch(141, 'The walk-in form, and main’s new line.', RAISE), {
-          ...SCREEN,
-          patch: '@@ -3 +3 @@\n-a\n+c',
-        }),
-      ),
-    ).toBe('');
-  });
+const manifest = (scripts: Record<string, string>, version = '1.0.0') =>
+  `${JSON.stringify({ name: 'web', version, scripts }, null, 2)}\n`;
 
-  it('lapses when a push adds a line to a checks file', () => {
-    expect(
-      judge(
-        own(MAIN, budgetPatch(134, 'x', RAISE)),
-        own(MAIN, budgetPatch(134, 'x', [...RAISE, '+      "extra": true,'])),
-      ),
-    ).toBe(`the push changed the pull request's own changes to ${BUDGET}`);
-  });
-
-  it('lapses when a push removes a line from a checks file’s changes', () => {
-    expect(
-      judge(own(MAIN, budgetPatch(134, 'x', RAISE)), own(MAIN, budgetPatch(134, 'x', [RAISED]))),
-    ).toBe(`the push changed the pull request's own changes to ${BUDGET}`);
-  });
-
-  it('lapses when a push repeats or reorders the same lines', () => {
-    const before = own(MAIN, budgetPatch(134, 'x', ['+a', '+b']));
-    expect(judge(before, own(MAIN, budgetPatch(134, 'x', ['+a', '+b', '+b'])))).not.toBe('');
-    expect(judge(before, own(MAIN, budgetPatch(134, 'x', ['+b', '+a'])))).not.toBe('');
-  });
-
-  it('lapses when a checks file joins or leaves the pull request’s changes', () => {
-    const workflow = { filename: CI, status: 'modified', patch: '@@ -1 +1 @@\n-a\n+b' };
-    const budget = budgetPatch(134, 'x', RAISE);
-    expect(judge(own(MAIN, budget), own(MAIN, budget, workflow))).toBe(
-      `the push changed which checks files the pull request changes: ${CI}`,
-    );
-    expect(judge(own(MAIN, budget, workflow), own(LATER_MAIN, budget))).toBe(
-      `the push changed which checks files the pull request changes: ${CI}`,
-    );
-    const away = { filename: 'docs/ci.yml', previous_filename: CI, status: 'renamed', patch: '' };
-    expect(judge(own(MAIN, budget), own(MAIN, budget, away))).toBe(
-      'the push changed which checks files the pull request changes: docs/ci.yml',
-    );
-  });
-
-  it('lapses when a checks file has no patch, or a comparison is too long or has no merge base', () => {
-    const budget = budgetPatch(134, 'x', RAISE);
-    const noPatch = { filename: BUDGET, status: 'modified' };
-    expect(judge(own(MAIN, budget), own(MAIN, noPatch))).toBe(
-      `GitHub gives no patch to compare for ${BUDGET}`,
-    );
-    const many = Array.from({ length: 300 }, (_, i) => ({
-      filename: `src/f${i}.ts`,
-      status: 'added',
-      patch: '+x',
-    }));
-    expect(judge(own(MAIN, budget), own(MAIN, budget, ...many.slice(1)))).toBe(
-      'the pull request changes more files than GitHub lists',
-    );
-    expect(judge(own(MAIN, budget), own(null, budget))).toBe(
-      "the pull request's own changes could not be found",
-    );
-  });
-
-  it('lapses when the pull request’s own change to a package.json’s scripts changes', () => {
-    const budget = own(MAIN, budgetPatch(134, 'x', RAISE));
-    const same = '{"test":"vitest run"}';
-    const added = '{"test":"vitest run","e2e":"playwright test"}';
-    const path = 'apps/web/package.json';
-    expect(
-      judge(budget, budget, {
-        [path]: { before: { base: same, head: same }, after: { base: same, head: added } },
-      }),
-    ).toBe(`the push changed the pull request's own changes to the scripts of ${path}`);
-    // A key moved within `scripts` counts as a change to them, as the text compares.
-    expect(
-      judge(budget, budget, {
-        [path]: {
-          before: { base: same, head: same },
-          after: { base: same, head: '{"lint":"x","test":"vitest run"}' },
-        },
-      }),
-    ).not.toBe('');
-    // Main changed the scripts and the pull request did not: its own changes are none, before and after.
-    expect(
-      judge(budget, budget, {
-        [path]: { before: { base: same, head: same }, after: { base: added, head: added } },
-      }),
-    ).toBe('');
-  });
+/** GitHub's contents answer for a file, its base64 broken into lines as GitHub sends it. */
+const contents = (text: string) => ({
+  type: 'file',
+  encoding: 'base64',
+  content: (
+    Buffer.from(text)
+      .toString('base64')
+      .match(/.{1,60}/g) ?? []
+  ).join('\n'),
 });
 
-/** Runs the workflow's step with `gh` standing in for GitHub, and real `jq`. */
-function step(fake: { before: unknown; after: unknown; contents?: Record<string, unknown> }): {
-  status: number | null;
-  stdout: string;
-  summary: string;
-} {
+/** A file's text, `'fail'` for a failed reply, or a contents answer of its own. */
+type Reply = string | Record<string, unknown>;
+
+interface Scene {
+  /** The files each comparison lists, or no comparison at all. */
+  before?: string[] | null;
+  after?: string[] | null;
+  /** The merge bases; main did not move unless `later` is given. */
+  later?: boolean;
+  /** The text of each file at each commit (absent where not given), or a reply of its own. */
+  files: Record<string, Partial<Record<'base' | 'theirs' | 'ours' | 'pushed', Reply>>>;
+  noMergeBase?: boolean;
+}
+
+const SHAS = { base: MAIN, theirs: LATER_MAIN, ours: 'before-sha', pushed: 'after-sha' } as const;
+
+/** Runs the workflow's step on a push from `ours` to `pushed`, as GitHub would answer. */
+function push(scene: Scene): { stdout: string; summary: string; status: number | null } {
+  const theirs = scene.later === true ? LATER_MAIN : MAIN;
+  const compare = (files: string[] | null | undefined, mergeBase: string) =>
+    files === null || files === undefined
+      ? ''
+      : JSON.stringify({
+          merge_base_commit: scene.noMergeBase === true ? null : { sha: mergeBase },
+          commits: [],
+          files: files.map((filename) => ({ filename, status: 'modified', patch: '@@ -1 +1 @@' })),
+        });
+  const replies: Record<string, unknown> = {};
+  for (const [path, sides] of Object.entries(scene.files)) {
+    for (const [side, reply] of Object.entries(sides)) {
+      const sha =
+        side === 'theirs' && scene.later !== true ? MAIN : SHAS[side as keyof typeof SHAS];
+      replies[`${path}?ref=${sha}`] =
+        typeof reply === 'string' && reply !== 'fail' ? contents(reply) : reply;
+    }
+  }
+  if (scene.later !== true) {
+    for (const path of Object.keys(scene.files)) {
+      if (scene.files[path]?.theirs !== undefined) throw new Error('main did not move');
+    }
+  }
   const dir = mkdtempSync(join(tmpdir(), 'checks-ok-'));
   try {
     const summary = join(dir, 'summary');
     writeFileSync(summary, '');
-    const contents = Object.fromEntries(
-      Object.entries(fake.contents ?? {}).map(([key, value]) => [
-        key,
-        { content: Buffer.from(JSON.stringify(value)).toString('base64') },
-      ]),
-    );
     const gh = [
       'gh() {',
-      '  local json',
+      '  local key reply',
       '  case "$1 $2" in',
-      '    "api repos/o/r/compare/main...before-sha") json=$FAKE_BEFORE ;;',
-      '    "api repos/o/r/compare/main...after-sha") json=$FAKE_AFTER ;;',
+      '    "api repos/o/r/compare/main...before-sha")',
+      '      [ -n "$FAKE_BEFORE" ] || return 1; jq -r "$4" <<< "$FAKE_BEFORE" ;;',
+      '    "api repos/o/r/compare/main...after-sha")',
+      '      [ -n "$FAKE_AFTER" ] || return 1; jq -r "$4" <<< "$FAKE_AFTER" ;;',
       '    "api repos/o/r/contents/"*)',
-      '      json=$(jq -ce --arg k "${2#repos/o/r/contents/}" \'.[$k]\' <<< "$FAKE_CONTENTS") || return 1 ;;',
-      '    "pr edit") echo "gh $*"; return 0 ;;',
+      '      key=${2#repos/o/r/contents/}',
+      '      reply=$(jq -c --arg k "$key" \'.[$k]\' <<< "$FAKE_FILES")',
+      '      if [ "$reply" = null ]; then',
+      '        echo \'{"message":"Not Found"}\'; echo "gh: Not Found (HTTP 404)" >&2; return 1',
+      '      elif [ "$reply" = \'"fail"\' ]; then',
+      '        echo \'{"message":"Server Error"}\'; echo "gh: Server Error (HTTP 502)" >&2; return 1',
+      '      fi',
+      '      echo "$reply" ;;',
+      '    "pr edit") echo "gh $*" ;;',
       '    *) return 1 ;;',
       '  esac',
-      '  [ "$json" != "" ] || return 1',
-      '  jq -r "$4" <<< "$json"',
       '}',
     ].join('\n');
     // Only PATH from this machine, so no variable of the test run reaches the step.
     const env: Record<string, string | undefined> = {
       PATH: process.env.PATH,
+      HOME: dir,
+      RUNNER_TEMP: dir,
       GITHUB_STEP_SUMMARY: summary,
       GH_REPO: 'o/r',
       NUMBER: '7',
       BASE_REF: 'main',
-      BEFORE: 'before-sha',
-      AFTER: 'after-sha',
+      BEFORE: SHAS.ours,
+      AFTER: SHAS.pushed,
       OWN_CHECKS,
-      FAKE_BEFORE: fake.before === undefined ? '' : JSON.stringify(fake.before),
-      FAKE_AFTER: fake.after === undefined ? '' : JSON.stringify(fake.after),
-      FAKE_CONTENTS: JSON.stringify(contents),
+      FAKE_BEFORE: compare(scene.before, MAIN),
+      FAKE_AFTER: compare(scene.after, theirs),
+      FAKE_FILES: JSON.stringify(replies),
     };
     const result = spawnSync('bash', ['-e', '-c', `${gh}\n${STEP}`], {
       env: env as NodeJS.ProcessEnv,
       encoding: 'utf8',
     });
-    return { status: result.status, stdout: result.stdout, summary: readFileSync(summary, 'utf8') };
+    return { stdout: result.stdout, summary: readFileSync(summary, 'utf8'), status: result.status };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-/** GitHub's three-dot comparison, as much of it as the step reads. */
-const compare = (merge_base: string, ...files: Changed[]) => ({
-  merge_base_commit: { sha: merge_base },
-  commits: [],
-  files,
-});
-const PACKAGE = {
-  filename: 'apps/web/package.json',
-  status: 'modified',
-  patch: '@@ -1 +1 @@\n-a\n+b',
-};
+const REMOVED = 'gh pr edit 7 --remove-label checks-ok';
 
-describe.skipIf(noJq)('the lapse workflow’s step', () => {
-  it('keeps the label after a re-take that only brings main’s own js-budget lines', () => {
-    const contents = {
-      [`apps/web/package.json?ref=${MAIN}`]: { scripts: { test: 'vitest run' } },
-      'apps/web/package.json?ref=before-sha': { scripts: { test: 'vitest run' }, version: '1' },
-      [`apps/web/package.json?ref=${LATER_MAIN}`]: { scripts: { test: 'vitest run', lint: 'x' } },
-      'apps/web/package.json?ref=after-sha': {
-        scripts: { test: 'vitest run', lint: 'x' },
-        version: '1',
-      },
-    };
-    const result = step({
-      before: compare(MAIN, budgetPatch(134, 'x', RAISE), PACKAGE),
-      after: compare(LATER_MAIN, budgetPatch(150, 'main’s raise above', RAISE), PACKAGE),
-      contents,
-    });
-    expect(result.status).toBe(0);
-    expect(result.stdout).not.toContain('gh pr edit');
-    expect(result.summary).toBe(
-      "Pull request 7: the push left the pull request's own changes to the checks as they were; checks-ok stays.\n",
-    );
-  });
+function stays(scene: Scene): void {
+  const result = push(scene);
+  expect(result.status).toBe(0);
+  expect(result.stdout).not.toContain(REMOVED);
+  expect(result.summary).toBe(
+    'Pull request 7: the push only took main into the branch for the checks; checks-ok stays.\n',
+  );
+}
 
-  it('takes the label off after a push that changes the scripts', () => {
-    const result = step({
-      before: compare(MAIN, budgetPatch(134, 'x', RAISE), PACKAGE),
-      after: compare(MAIN, budgetPatch(134, 'x', RAISE), PACKAGE),
-      contents: {
-        [`apps/web/package.json?ref=${MAIN}`]: { scripts: { test: 'vitest run' } },
-        'apps/web/package.json?ref=before-sha': { scripts: { test: 'vitest run' } },
-        'apps/web/package.json?ref=after-sha': {
-          scripts: { test: 'vitest run', e2e: 'playwright test' },
+function lapses(scene: Scene, why: string): void {
+  const result = push(scene);
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain(REMOVED);
+  expect(result.summary).toBe(
+    `Pull request 7: ${why}; checks-ok taken off for the owner to read it again.\n`,
+  );
+}
+
+const ROUTES = { '/admin': 200, '/catalogue': 200, '/leads': 200 };
+const OWN = { ...ROUTES, '/catalogue': 250 };
+
+describe.skipIf(noJq)('the label the owner gave', () => {
+  it('stays after a re-take that brings main’s budgets for other routes', () => {
+    stays({
+      before: [BUDGET, SCREEN],
+      after: [BUDGET, SCREEN],
+      later: true,
+      files: {
+        [BUDGET]: {
+          base: budget(ROUTES),
+          ours: budget(OWN),
+          theirs: budget({ ...ROUTES, '/admin': 201, '/visits': 230 }),
+          pushed: budget({ ...OWN, '/admin': 201, '/visits': 230 }),
         },
       },
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('gh pr edit 7 --remove-label checks-ok');
-    expect(result.summary).toContain('the scripts of apps/web/package.json; checks-ok taken off');
   });
 
-  it('takes the label off when a commit cannot be compared', () => {
-    const result = step({ before: undefined, after: compare(MAIN, budgetPatch(134, 'x', RAISE)) });
-    expect(result.stdout).toContain('gh pr edit 7 --remove-label checks-ok');
-    expect(result.summary).toContain('the commit before the push could not be compared with main');
+  it('lapses after a re-take where main and the pull request changed the same route', () => {
+    lapses(
+      {
+        before: [BUDGET],
+        after: [BUDGET],
+        later: true,
+        files: {
+          [BUDGET]: {
+            base: budget(ROUTES),
+            ours: budget(OWN),
+            theirs: budget({ ...ROUTES, '/catalogue': 240 }),
+            pushed: budget({ ...ROUTES, '/catalogue': 260 }),
+          },
+        },
+      },
+      `taking main into the branch conflicts in ${BUDGET}`,
+    );
+  });
+
+  it('lapses when a push moves the pull request’s lines to another route', () => {
+    // The same removed and added lines, `"maxKb": 200,` and `"maxKb": 250,`, now in /leads.
+    lapses(
+      {
+        before: [BUDGET],
+        after: [BUDGET],
+        files: {
+          [BUDGET]: {
+            base: budget(ROUTES),
+            ours: budget(OWN),
+            pushed: budget({ ...ROUTES, '/leads': 250 }),
+          },
+        },
+      },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+
+  it('lapses when a push moves a step to another job', () => {
+    lapses(
+      {
+        before: [CI],
+        after: [CI],
+        files: {
+          [CI]: {
+            base: workflow(['pnpm lint'], ['pnpm test']),
+            ours: workflow(['pnpm lint', 'pnpm audit'], ['pnpm test']),
+            pushed: workflow(['pnpm lint'], ['pnpm test', 'pnpm audit']),
+          },
+        },
+      },
+      `the push changed ${CI} beyond taking main into the branch`,
+    );
+  });
+
+  it('lapses when a push edits a checks file or reverts the pull request’s own change', () => {
+    lapses(
+      {
+        before: [BUDGET],
+        after: [BUDGET],
+        files: {
+          [BUDGET]: {
+            base: budget(ROUTES),
+            ours: budget(OWN),
+            pushed: budget({ ...OWN, '/admin': 210 }),
+          },
+        },
+      },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+    lapses(
+      {
+        before: [BUDGET, SCREEN],
+        after: [SCREEN],
+        files: { [BUDGET]: { base: budget(ROUTES), ours: budget(OWN), pushed: budget(ROUTES) } },
+      },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+
+  it('stays when the branch took a checks file main added, unchanged', () => {
+    const added = workflow(['pnpm lint'], ['pnpm test']);
+    stays({
+      before: [BUDGET],
+      after: [BUDGET],
+      later: true,
+      files: {
+        [BUDGET]: {
+          base: budget(ROUTES),
+          ours: budget(OWN),
+          theirs: budget(ROUTES),
+          pushed: budget(OWN),
+        },
+        '.github/workflows/new.yml': { theirs: added, pushed: added },
+      },
+    });
+  });
+
+  it('judges a file the pull request adds or deletes as absent, not empty', () => {
+    const own = workflow(['pnpm lint'], ['pnpm test']);
+    // Added by the pull request and kept by a re-take; deleted by it and still deleted.
+    stays({
+      before: [CI, 'lighthouserc.json'],
+      after: [CI, 'lighthouserc.json'],
+      later: true,
+      files: {
+        [CI]: { ours: own, pushed: own },
+        'lighthouserc.json': { base: '{}\n', theirs: '{}\n' },
+      },
+    });
+    // Added by the pull request, then emptied or deleted by a push.
+    lapses(
+      { before: [CI], after: [CI], files: { [CI]: { ours: own, pushed: '' } } },
+      `the push changed ${CI} beyond taking main into the branch`,
+    );
+    lapses(
+      { before: [CI], after: [], files: { [CI]: { ours: own } } },
+      `the push changed ${CI} beyond taking main into the branch`,
+    );
+    // An empty file is not an absent one: added empty, then deleted; deleted, then put back empty.
+    lapses(
+      { before: ['.gitleaksignore'], after: [], files: { '.gitleaksignore': { ours: '' } } },
+      'the push changed .gitleaksignore beyond taking main into the branch',
+    );
+    lapses(
+      {
+        before: ['.gitleaksignore'],
+        after: [],
+        files: { '.gitleaksignore': { base: '', pushed: '' } },
+      },
+      'the push changed .gitleaksignore beyond taking main into the branch',
+    );
+    // Deleted by the pull request while main changed it: a conflict.
+    lapses(
+      {
+        before: ['lighthouserc.json'],
+        after: ['lighthouserc.json'],
+        later: true,
+        files: { 'lighthouserc.json': { base: '{}\n', theirs: '{"ci":{}}\n' } },
+      },
+      'taking main into the branch conflicts in lighthouserc.json',
+    );
+  });
+
+  it('keeps the scripts main changed alone, and lapses on scripts changed by the push or by both', () => {
+    const test = 'vitest run';
+    stays({
+      before: [PACKAGE],
+      after: [PACKAGE],
+      later: true,
+      files: {
+        [PACKAGE]: {
+          base: manifest({ test }),
+          ours: manifest({ test }, '1.1.0'),
+          theirs: manifest({ lint: 'eslint .', test }),
+          pushed: manifest({ lint: 'eslint .', test }, '1.1.0'),
+        },
+      },
+    });
+    lapses(
+      {
+        before: [PACKAGE],
+        after: [PACKAGE],
+        later: true,
+        files: {
+          [PACKAGE]: {
+            base: manifest({ test }),
+            ours: manifest({ test: 'vitest run --bail 1' }),
+            theirs: manifest({ test: 'vitest' }),
+            pushed: manifest({ test: 'vitest run --bail 1' }),
+          },
+        },
+      },
+      `the push changed the scripts test of ${PACKAGE} beyond taking main into the branch`,
+    );
+    lapses(
+      {
+        before: [PACKAGE],
+        after: [PACKAGE],
+        files: {
+          [PACKAGE]: {
+            base: manifest({ test }),
+            ours: manifest({ test }),
+            pushed: manifest({ e2e: 'playwright test', test }),
+          },
+        },
+      },
+      `the push changed the scripts e2e of ${PACKAGE} beyond taking main into the branch`,
+    );
+  });
+
+  it('lapses when a package.json is not one JSON object', () => {
+    const test = 'vitest run';
+    lapses(
+      {
+        before: [PACKAGE],
+        after: [PACKAGE],
+        files: {
+          [PACKAGE]: { base: manifest({ test }), ours: manifest({ test }), pushed: '{} {}' },
+        },
+      },
+      `the scripts of ${PACKAGE} could not be read`,
+    );
+  });
+
+  it('lapses when a file cannot be read whole, or a commit cannot be compared', () => {
+    const own = { base: budget(ROUTES), ours: budget(OWN), pushed: budget(OWN) };
+    lapses(
+      { before: [BUDGET], after: [BUDGET], files: { [BUDGET]: { ...own, base: 'fail' } } },
+      `${BUDGET} could not be read whole at ${MAIN}`,
+    );
+    lapses(
+      {
+        before: [BUDGET],
+        after: [BUDGET],
+        files: { [BUDGET]: { ...own, pushed: { type: 'file', encoding: 'none', content: '' } } },
+      },
+      `${BUDGET} could not be read whole at after-sha`,
+    );
+    lapses(
+      { before: null, after: [BUDGET], files: {} },
+      'the commit before the push could not be compared with main',
+    );
+    lapses(
+      { before: [BUDGET], after: [BUDGET], noMergeBase: true, files: {} },
+      "the pull request's own changes could not be found",
+    );
+    lapses(
+      { before: [BUDGET], after: Array.from({ length: 300 }, (_, i) => `src/f${i}.ts`), files: {} },
+      'the pull request changes more files than GitHub lists',
+    );
+  });
+
+  it('puts each path into the address part by part, %-encoded', () => {
+    const result = spawnSync('jq', ['-rs', `${OWN_CHECKS} judged`], {
+      input: [
+        {
+          merge_base: MAIN,
+          files: [{ filename: '.github/workflows/a b#c.yml' }, { filename: 'README.md' }],
+        },
+        {
+          merge_base: MAIN,
+          files: [{ filename: 'pkg/package.json', previous_filename: 'old/package.json' }],
+        },
+      ]
+        .map((part) => JSON.stringify(part))
+        .join('\n'),
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      'checks\t.github/workflows/a%20b%23c.yml\nscripts\told/package.json\nscripts\tpkg/package.json\n',
+    );
   });
 });
