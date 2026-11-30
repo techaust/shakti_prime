@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 21:00 UTC
+updated: 30-11-2026 21:20 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -531,3 +531,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: review: j7-whatsapp-documents done
 done_when: report: j7-whatsapp-documents fixes
 note: The lead's triage of the review: fix H1, M1, M2 and L1 to L5 and L7 here, each with its test; H2 and L6 are the lead's at the merge (they depend on main's latest). Settled: (H1) opening a waiting paper's masked copy is audited as J3's opening of a document is (who, which intake, its kind and company; never the picture or a number), through a command or the same audited path J3 uses, and SECURITY §5's item says so; (M1) the person's filing definer applies J3's rule exactly: documents.write at `own` only for the customer's owner in account_entities (or the project's assignee as J3's policy allows), else the company scope; a test with a Field Engineer on the project who is not the owner; (M2) every failure that leaves a paper unclassified (the provider's integration_unavailable, an unreadable store, a render error) ends as "not sure" with its reason and the paper waits for a person, so no paper is left out of the queue or redelivered for ever; a test for each; (L1) the filing definer checks the threshold and the trial again, and the machine's guard sees the real confidence; (L2) decide on the unrounded value; (L3) stop drawing pages at pagesRead; (L4) AGENT_DEFAULTS.documents names the Triage tier's model by reference (the same constant Triage uses), and callEstimatePaise is used by the spend reservation or removed; (L5) assert the error code and sentence; (L7) WA-02's PRD row names J7's tests (one line by hand). Do not take main in. Do not change the Review section's statuses. Checks as before and report: j7-whatsapp-documents fixes.
+
+lane: 246
+role: review
+branch: feat/dr1-restore-drill
+run_file: docs/runs/phase7/dr1-restore-drill.md
+wait_for: report: dr1-restore-drill fixes
+done_when: review: dr1-restore-drill re-checked
+note: Tier A re-check of the fix round (findings 1 and 2 were high): confirm each of 1 to 7 is fixed as the lead's triage in lane 245 settled it. Above all: run restore-drill-test.sh (on a migrated slot database) and read its strace or /proc check; try to put a password on a command line through any path (scrub, --source, --set-passwords, make-copy, db:verify); read the point-in-time steps against Supabase's own wording as the reviewer knows it and say plainly what the owner must confirm; confirm a hosted source can only be app_backup; confirm --set-passwords cannot run against a local or production database. Write the verdict under the Review section and commit "review: dr1-restore-drill re-checked" and push.
