@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 12:45 UTC
+updated: 30-11-2026 13:30 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -353,3 +353,11 @@ run_file: none
 wait_for: none
 done_when: report: warranty-journey-order
 note: tests, from main 9f08c388 (no run file; slug warranty-journey-order; the report is the done_when commit's body). R3's apps/web/e2e/warranty.spec.ts (on main since #317) fails by run order: `lists the claims by state` (`warranty-list`, one more row) and `shows the closed claim with no cost` (`warranty-claim-closed-gm`, the replacement `JWS-DL-V-C2` "With the supplier" in place of "With the customer") failed in J9's verify runs (desktop-light and desktop-dark) and passed in update runs. The spec is fullyParallel; the suspected cause is line 101 (`serial.locator('option', { hasText: `${j.validSerial}-` }).first()`), which can pick the seeded closed claim's replacement. Find the cause (run the spec's project on a fresh slot database repeatedly with --repeat-each and in several orders; seats run the journeys through the Linux image as preps do: fresh-db.sh on your own slot, then heavy.sh pnpm --filter web e2e:snap -- --project=<p> e2e/warranty.spec.ts), prove it fails before the fix, fix the cause (exact selection, each test's own rows, or serial mode with the reason), and keep R3's pictures unless the fix changes what they rightly show (then remake them in all three projects on fresh databases and verify). Checks: the spec in all three projects, typecheck, lint of apps/web/e2e. Commit with the subject "report: warranty-journey-order" and push; the lead opens the pull request.
+
+lane: 230
+role: review
+branch: feat/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: report: au1-autonomy done
+done_when: review: au1-autonomy done
+note: Tier A review (seat 1 built it). Weigh above all: Automatic runs only through a command as the agent principal, under RLS and its own permissions, with its spend cap and the kill switches honoured, never as a person or the workers principal; the sign-off re-checks the rule inside the command and only an Executive holds it; demotion by the nightly job (platform-only permission, ADR 0020) and on a person's reversal, audited, every Executive told; agent_run_traces masked before the model and before storage, readable only with audit.read, on the retention list, no app_reader beyond its policy; no cost, margin or rate reaches an agent, a trace or a report it reads; the eval workflow holds the key only as a secret, pinned by SHA, least permissions, a spend cap, and runs no code from a fork; the redefinitions (app.platform_only_permissions(), app.role_may_hold(), app.agent_configs_guard(), app.agent_actions_append_only(), the agent_actions insert policy) keep every line of main's latest; customer WhatsApp text stays untrusted input. Run the security suite and the agents journeys on your slot database. Write the findings into the run file's Review section, then commit "review: au1-autonomy done" and push.
