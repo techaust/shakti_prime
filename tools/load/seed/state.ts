@@ -32,6 +32,8 @@ export interface LoadIngestKey {
 export interface ConverterFixture {
   email: string;
   entityId: number;
+  /** The pump the leads were sized against: the load pump, which the quotes carry. */
+  pumpId?: string;
   /** Sized leads of the converter, each with a tier, ready to be quoted. */
   opportunityIds: string[];
   /** A dealer customer of the converter, for the orders made without a quote. */

@@ -12,6 +12,7 @@ import {
   createPriceList,
   executeCommand,
   executeQuery,
+  getItem,
   istCalendarDate,
   listItems,
   listPriceLists,
@@ -20,6 +21,7 @@ import {
   recordSizing,
   setAccountTier,
   setPrice,
+  setPumpCurve,
   setTaxRate,
 } from '../../../packages/domain/src/index';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up';
@@ -32,6 +34,31 @@ export const LOAD_MARK = '(load test)';
 export const LOAD_CODE = 'LOAD-';
 
 type Tier = 'retail' | 'dealer';
+
+/**
+ * The load pump's curve, a made-up one of a 5 HP submersible, and the site every sized lead has:
+ * a borewell whose duty (about 56 m of head at 12,000 litres an hour) sits on that curve, so the
+ * quote's pump check passes, as it does for a pump a person sizes and chooses on the screen.
+ */
+const PUMP_CURVE = [
+  { flowLph: '3000', headM: '90' },
+  { flowLph: '6000', headM: '80' },
+  { flowLph: '9000', headM: '70' },
+  { flowLph: '12000', headM: '60' },
+  { flowLph: '15000', headM: '48' },
+  { flowLph: '18000', headM: '33' },
+];
+const BOREWELL = {
+  pumpType: 'submersible',
+  drive: 'grid',
+  pipeMaterial: 'hdpe',
+  staticLevelM: 40,
+  drawdownM: 10,
+  deliveryHeightM: 2,
+  pipeLengthM: 60,
+  pipeInnerDiameterMm: 50,
+  flowLph: 12_000,
+} as const;
 
 const ITEMS = [
   {
@@ -153,6 +180,20 @@ export async function prepareCatalogue(deps: FixtureDeps, state: LoadState): Pro
     );
     deps.log(`item ${item.sku} with its load test rate`);
   }
+  // The pump's curve, set when it has none (a pump made by an earlier version of this seed).
+  const pumpId = ids.pumpId ?? '';
+  const pump = await read(deps.operator, 'loadSeed.pump', (ctx) =>
+    getItem(ctx, { itemId: pumpId }),
+  );
+  if (pump.curve.length === 0) {
+    await executeCommand(
+      deps.operator,
+      {},
+      setPumpCurve,
+      { itemId: pumpId, points: PUMP_CURVE },
+      options,
+    );
+  }
   for (const tier of ['retail', 'dealer'] as const) {
     const priceListId = await liveList(deps, tier, today);
     const held = await listedPrices(deps.operator, priceListId);
@@ -191,15 +232,36 @@ export async function prepareConverters(
   const kept = new Map(state.converters.map((c) => [c.email, c]));
   const fixtures: ConverterFixture[] = [];
 
+  const pumpId = state.items?.pumpId;
+  if (pumpId === undefined) throw new Error('the load items are not made: run the catalogue first');
+
   await inTurns(converters, 2, async (account) => {
     const had = kept.get(account.email);
-    if (had !== undefined && had.opportunityIds.length >= sizedLeads) {
+    const ready = had?.pumpId === pumpId ? had.opportunityIds : [];
+    if (had !== undefined && ready.length >= sizedLeads) {
       fixtures.push(had);
       return;
     }
     const session = await deps.auth.signIn(account.email, deps.password);
     const converter = actor(session, account.email);
     const scope = { entityIds: [account.entityId] };
+    // The pump chosen for the site, as the sizing screen records it; a lead sized against an
+    // earlier pump is sized again.
+    const size = (opportunityId: string) =>
+      executeCommand(
+        converter,
+        scope,
+        recordSizing,
+        {
+          entityId: account.entityId,
+          opportunityId,
+          sizing: { kind: 'pump', itemId: pumpId, inputs: BOREWELL },
+        },
+        options,
+      );
+    for (const opportunityId of had?.opportunityIds ?? []) {
+      if (had?.pumpId !== pumpId) await size(opportunityId);
+    }
     const opportunityIds = [...(had?.opportunityIds ?? [])];
     while (opportunityIds.length < sizedLeads) {
       const n = state.volume.nextNumber++;
@@ -218,31 +280,7 @@ export async function prepareConverters(
         },
         options,
       );
-      await executeCommand(
-        converter,
-        scope,
-        recordSizing,
-        {
-          entityId: account.entityId,
-          opportunityId: lead.id,
-          sizing: {
-            kind: 'pump',
-            itemId: null,
-            inputs: {
-              pumpType: 'submersible',
-              drive: 'grid',
-              pipeMaterial: 'hdpe',
-              staticLevelM: 40,
-              drawdownM: 10,
-              deliveryHeightM: 2,
-              pipeLengthM: 60,
-              pipeInnerDiameterMm: 50,
-              flowLph: 12_000,
-            },
-          },
-        },
-        options,
-      );
+      await size(lead.id);
       await executeCommand(
         deps.operator,
         scope,
@@ -290,6 +328,7 @@ export async function prepareConverters(
     fixtures.push({
       email: account.email,
       entityId: account.entityId,
+      pumpId,
       opportunityIds,
       dealerAccountId,
     });
