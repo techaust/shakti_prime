@@ -6742,7 +6742,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_connector_releases
 
-**Catalogue entry** (05-database.md §6.7; created in TC4): `version` (unique, `x.y.z`), `download_url` (exactly the release's asset on the repository's GitHub release of the tag `tally-connector-v<version>`), `sha256` (lowercase hex), `signature` (CI's Ed25519 signature over the version and the SHA-256, base64), `published_by`, `published_at`; no company; append-only; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by `app.tally_release_publish()`; a connector reads the latest through `app.tally_release_latest()`
+**Catalogue entry** (05-database.md §6.7; created in 0292): `version` (unique, `x.y.z`), `download_url` (exactly the release's asset on the repository's GitHub release of the tag `tally-connector-v<version>`), `sha256` (lowercase hex), `signature` (CI's Ed25519 signature over the version and the SHA-256, base64), `published_by`, `published_at`; no company; append-only; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by `app.tally_release_publish()`; a connector reads the latest through `app.tally_release_latest()`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -6783,7 +6783,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_connector_update_reports
 
-**Catalogue entry** (05-database.md §6.7; created in TC4): `connector_id` (one row a connector), `version` and `problem` (`bad_url`, `bad_signature`, `download_failed`, `too_large`, `wrong_hash`, `folder_unsafe`, `failed_to_start`, `no_heartbeat`, `rolled_back`), `reported_at` (when first reported); the connector's last self-update that failed, from its heartbeat, gone once a heartbeat reports none; read as the releases are; written only by `app.tally_update_report_write()`
+**Catalogue entry** (05-database.md §6.7; created in 0292): `connector_id` (one row a connector), `version` and `problem` (`bad_url`, `bad_signature`, `download_failed`, `too_large`, `wrong_hash`, `folder_unsafe`, `failed_to_start`, `no_heartbeat`, `rolled_back`), `reported_at` (when first reported); the connector's last self-update that failed, from its heartbeat, gone once a heartbeat reports none; read as the releases are; written only by `app.tally_update_report_write()`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
