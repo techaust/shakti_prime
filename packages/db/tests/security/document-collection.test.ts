@@ -341,6 +341,7 @@ describe('the queue’s definers', () => {
     expect(await failure(file(accountant))).toContain('are required');
     expect(await failure(reject(accountant))).toContain('is required');
     expect(await failure(file(engineer))).toContain('document not found');
+    expect(await failure(reject(engineer))).toContain('document not found');
     // An engineer on the project who does not own its customer files nothing (review M1).
     await asMigrator(
       (m) => m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
@@ -348,7 +349,6 @@ describe('the queue’s definers', () => {
         on conflict do nothing`,
     );
     expect(await failure(file(engineer))).toContain('documents.write over the customer');
-    expect(await failure(reject(engineer))).toContain('document not found');
     const workers = principalFor('system:workers', [E]);
     expect(await failure(reject(workers))).toContain('is required');
   });

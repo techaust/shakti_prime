@@ -1014,6 +1014,13 @@ describe('documents waiting for a person', () => {
         await refusal(run(who, viewDocumentIntake, { entityId: E, intakeId: plain.intakeId })),
       ).toMatchObject({ code: 'forbidden', stage: 'guard' });
     }
+    // A Project Manager of another company finds nothing to open.
+    const otherManager = await createTestPrincipal('project_manager', [OTHER]);
+    expect(
+      await refusal(
+        run(otherManager, viewDocumentIntake, { entityId: OTHER, intakeId: paper.intakeId }),
+      ),
+    ).toMatchObject({ code: 'not_found', reason: 'document_intake_missing' });
     expect(await openings(paper.intakeId)).toHaveLength(1);
   });
 
