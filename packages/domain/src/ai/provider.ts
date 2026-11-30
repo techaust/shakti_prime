@@ -144,9 +144,10 @@ export interface CompleteCall extends CallBase {
  * data from outside labelled as data (and masked by `labelUntrusted`). The run trace (AU1) keeps
  * exactly this, so it holds nothing the model did not see.
  */
-export function modelPrompt(
-  call: Pick<CompleteCall, 'system' | 'untrusted' | 'question'>,
-): { system: string; prompt: string } {
+export function modelPrompt(call: Pick<CompleteCall, 'system' | 'untrusted' | 'question'>): {
+  system: string;
+  prompt: string;
+} {
   return {
     system: maskForModel(call.system),
     prompt: [

@@ -1,5 +1,8 @@
 import { AgentDemotionWorkerBody } from '@shakti/contracts';
-import { AGENT_DEMOTION_RUN_BUDGET_MS, runAgentDemotion } from '../../../../../../workers/agent-demotion';
+import {
+  AGENT_DEMOTION_RUN_BUDGET_MS,
+  runAgentDemotion,
+} from '../../../../../../workers/agent-demotion';
 import { nightlyWorkerRoute } from '../../../../../../workers/nightly-route';
 import { AGENT_DEMOTION_PATH } from '../../../../../../workers/qstash';
 
