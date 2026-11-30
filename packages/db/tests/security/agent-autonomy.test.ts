@@ -4,6 +4,8 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
 } from '@shakti/contracts';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -227,5 +229,34 @@ describe('the demotion definers', () => {
     expect(await failure(runAs(workers([4]), reversal(4)))).toMatch(/only a person/);
     expect(await failure(runAs(caller, reversal(1)))).toMatch(/outside the request/);
     expect(await runAs(caller, reversal(4))).toEqual([]);
+  });
+});
+
+describe('the AU1 definers in DATABASE §4.1', () => {
+  it('are each a row of the definers table, with who may call it', async () => {
+    const doc = readFileSync(
+      fileURLToPath(new URL('../../../../docs/05-database.md', import.meta.url)),
+      'utf8',
+    );
+    const names = [
+      'agent_demotion_check',
+      'agent_note_reversal',
+      'agent_run_of_caller',
+      'notice_executives',
+      'purge_agent_run_traces',
+      'drop_anonymised_agent_traces',
+    ];
+    const defined = await asMigrator(
+      (m) => m<{ name: string; definer: boolean }[]>`
+        select p.proname as name, p.prosecdef as definer from pg_proc p
+          join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'app' and p.proname = any(${names})`,
+    );
+    expect(defined.map((d) => d.name).sort()).toEqual([...names].sort());
+    for (const d of defined)
+      expect({ name: d.name, definer: d.definer }).toEqual({ name: d.name, definer: true });
+    for (const name of names) {
+      expect({ name, row: doc.includes(`| \`app.${name}(`) }).toEqual({ name, row: true });
+    }
   });
 });

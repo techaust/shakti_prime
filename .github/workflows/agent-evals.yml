@@ -38,12 +38,13 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    # The key reaches only the step that runs the evals: no install or set-up step holds it.
     steps:
       - name: Needs the owner's ANTHROPIC_API_KEY
+        env:
+          KEY_SET: ${{ secrets.ANTHROPIC_API_KEY != '' }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
+          if [ "$KEY_SET" != "true" ]; then
             echo "::error::The repository secret ANTHROPIC_API_KEY is not set, so the agents cannot be checked against the live model. The owner adds it under Settings › Secrets and variables › Actions."
             exit 1
           fi
@@ -55,8 +56,12 @@ jobs:
         # No Actions cache is restored into a job that holds the model's key.
         with:
           node-version-file: .node-version
-      - run: pnpm install --frozen-lockfile
+      # No dependency's install script runs: the evals need only tsx, whose esbuild binary comes
+      # in its platform package, as the other three build scripts' binaries do.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Run each agent's sets
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           mkdir -p agent-evals
           failed=0
