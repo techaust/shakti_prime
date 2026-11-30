@@ -19,6 +19,7 @@ A spike is a short, measured experiment that answers one technical question befo
 | [tally.md](tally.md) | Tally, the BOS side | Ready to run; waits for the Tally visit and an instance (04-10-2026) | Living until it runs | Not run |
 | [webhooks.md](webhooks.md) | Webhook answers under load, the Lead Ads lead within 10 seconds and the queue's batch call of 200 (G2) | Met locally: webhook answers at 100 a second (longest 61 ms), the Lead Ads lead (177 ms), the batch call recorded; a defect of five routes found and fixed (20-11-2026); dev to measure | Record | 20-11-2026 (G2) |
 | [asvs-l2.md](asvs-l2.md) | OWASP ASVS 4.0.3 Level 2 over `main` `4534c16e`: each requirement's verdict and evidence, SECURITY §9 and §11's deferred items, the dependency and secret scans (SR1 part one) | Walked 30-11-2026: no high, five medium, twelve low | Living until part two walks the queue | Part one done |
+| [restore-drill.md](restore-drill.md) | Production's data back from a copy, or from point-in-time recovery, within the 4-hour RTO; the quarterly drill's record (DR1) | Script built; the first local run waits for the PostgreSQL 17 client (30-11-2026) | Record, with a status line | Not run |
 
 **Catalogue plans.** `pnpm --filter @shakti/domain spike:catalogue` (`packages/domain/tests/spike/catalogue-explain.ts`) fills the local database to 5,000 catalogue items and prints the plans of the items grid and the price change log, for slice C1 (`docs/03-roadmap-appendix/phase1.md` §6.1). It prints plans only and has no note of its own.
 

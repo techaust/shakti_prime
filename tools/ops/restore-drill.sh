@@ -491,7 +491,7 @@ main() {
     grep -q '^;[[:space:]]*Format: CUSTOM' <<< "$list" || refuse "the copy is not in pg_dump's custom format."
     local tables
     tables=$(grep -c ' TABLE DATA ' <<< "$list" || true)
-    NOTES+=("The copy: $(sed -n 's/^;[[:space:]]*Dumped by pg_dump version: \(.*\)$/pg_dump \1/p' <<< "$list") from PostgreSQL $(sed -n 's/^;[[:space:]]*Dumped from database version: \(.*\)$/\1/p' <<< "$list"), the data of $tables tables, $(du -h "$COPY" | cut -f1).")
+    NOTES+=("The copy: $(sed -n 's/^;[[:space:]]*Dumped by pg_dump version: \(.*\)$/pg_dump \1/p' <<< "$list") from PostgreSQL $(sed -n 's/^;[[:space:]]*Dumped from database version: \(.*\)$/\1/p' <<< "$list"), tables with data: $tables, size $(du -h "$COPY" | cut -f1).")
 
     # Step 2: the roles and extensions the copy refers to, each made only when missing.
     begin_step '2 Roles and extensions'
