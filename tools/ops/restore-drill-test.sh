@@ -40,6 +40,7 @@ cat > "$STUB/psql" << EOF
 #!/usr/bin/env bash
 if [[ " \$* " == *" --version "* ]]; then echo psql >> "\$STUB_VERSIONS"; echo "psql (PostgreSQL) \${STUB_PSQL_VERSION:-17.6}"; exit 0; fi
 printf 'psql %s\n' "\$*" >> "\$STUB_CALLS"
+if [[ " \$* " == *" --command=\\password "* ]]; then exit 0; fi
 exec "$REAL_PSQL" "\$@"
 EOF
 cat > "$STUB/pg_restore" << 'EOF'
@@ -51,7 +52,12 @@ case " $* " in
     printf ';\n; Archive created at %s UTC\n;     Format: CUSTOM\n' "${STUB_TIME:-2026-11-30 10:00:00}"
     printf ';     Dumped from database version: 17.6\n;     Dumped by pg_dump version: 17.6\n;\n'
     for i in $(seq 1 "${STUB_TABLES:-1}"); do printf '%d; 0 0 TABLE DATA public t%d postgres\n' "$i" "$i"; done ;;
-  *) cat "$STUB_LOG"; exit "${STUB_EXIT:-0}" ;;
+  *)
+    cat "$STUB_LOG"
+    for i in $(seq 1 "${STUB_DATA:-${STUB_TABLES:-1}}"); do
+      [[ $i == 0 ]] || printf 'pg_restore: processing data for table "public.t%d"\n' "$i"
+    done
+    exit "${STUB_EXIT:-0}" ;;
 esac
 EOF
 cat > "$STUB/pg_dump" << 'EOF'
@@ -169,7 +175,12 @@ SECRETS=()
 remember_secrets 'postgresql://u:p%40ss@h/db'
 check 'scrub masks a password as written and decoded' test "$(printf 'p%%40ss and p@ss\n' | scrub)" = '*** and ***'
 
-# The cases that connect: a database of their own on this machine.
+# The cases that connect: a database of their own on this machine, beside the worktree's
+# migrated and seeded one.
+if [[ $(psql "$LOCAL" -XAtc "select to_regclass('drizzle.__drizzle_migrations') is not null" 2> /dev/null) != t ]]; then
+  echo "FAIL the local database ($(mask_url "$LOCAL")) is not migrated: run pnpm db:migrate and pnpm db:seed first"
+  exit 1
+fi
 if ! psql "$LOCAL" --no-psqlrc --quiet --command='drop database if exists drill_test' --command='create database drill_test' > /dev/null 2>&1; then
   echo "FAIL cannot make drill_test on the local database ($(mask_url "$LOCAL"))"
   exit 1
@@ -280,6 +291,102 @@ COPY_SOURCE_URL=$REMOTE bash "$MAKE" "$WORK/remote.dump" > "$WORK/make-remote.ou
 check 'make-copy: an address not on this machine is refused' contains "$WORK/make-remote.out" 'copies a local database only'
 COPY_SOURCE_URL=$LOCAL PG_TOOLS="$WORK/run-elsewhere" STUB_TABLES=500 bash "$MAKE" "$WORK/prefixed.dump" > "$WORK/make-prefix.out" 2>&1
 check 'make-copy through a command in PG_TOOLS' bash -c "grep -q '^Kept' '$WORK/make-prefix.out' && test \"\$(cat '$WORK/prefixed.dump')\" = 'a stand-in copy'"
+
+# --- The fix round's cases (the review of 30-11-2026) ---
+
+# Every process the drill starts: its command line, read by strace (each execve) where it exists,
+# else by reading /proc/<pid>/cmdline of every process while the drill runs.
+traced() { # traced <log> <command...>
+  local log=$1
+  shift
+  if command -v strace > /dev/null && strace -f -qq -e trace=execve -o /dev/null true 2> /dev/null; then
+    strace -f -qq -e trace=execve -s 65535 -o "$log" "$@"
+  else
+    "$@" &
+    local pid=$! f
+    while kill -0 "$pid" 2> /dev/null; do
+      for f in /proc/[0-9]*/cmdline; do tr '\0' ' ' < "$f" 2> /dev/null && echo; done >> "$log"
+    done
+    wait "$pid"
+  fi
+}
+: > "$STUB_LOG"
+rm -f "$STUB_CALLS"
+RESTORE_TARGET_URL=$TEST_DB traced "$WORK/execs-copy" bash "$DRILL" --record "$WORK/traced.md" --copy "$COPY" --sha256 "$SHA" < /dev/null > "$WORK/traced.out" 2>&1
+check 'traced: the copy drill ran its steps' contains "$WORK/traced.md" '| 3 Restore | pass |'
+check 'traced: the copy drill started processes' test -s "$WORK/execs-copy"
+check 'no password on the command line of any process of a copy drill' lacks "$WORK/execs-copy" "$PASSWORD"
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL=$TEST_DB traced "$WORK/execs-pitr" bash "$DRILL" --record "$WORK/traced-pitr.md" --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source < /dev/null > "$WORK/traced-pitr.out" 2>&1
+check 'traced: the point-in-time drill passed' contains "$WORK/traced-pitr.md" '**Result: pass**'
+check 'no password on the command line of any process of a point-in-time drill' lacks "$WORK/execs-pitr" "$PASSWORD"
+COPY_SOURCE_URL=$LOCAL STUB_TABLES=500 traced "$WORK/execs-make" bash "$ROOT/tools/ops/make-copy.sh" "$WORK/traced.dump" > "$WORK/traced-make.out" 2>&1
+check 'traced: make-copy kept its copy' contains "$WORK/traced-make.out" 'Kept'
+check 'no password on the command line of any process of make-copy' lacks "$WORK/execs-make" "$PASSWORD"
+
+# An @ or a / written as it is in a password is refused, before anything connects, and no part of
+# the password reaches the screen; every parser splits at the first @, as libpq does.
+RESTORE_TARGET_URL='postgresql://postgres:made-up@pass@127.0.0.1:1/x' run raw-at --pitr --restore-point now
+check 'an unencoded @ in the password is refused' contains "$WORK/raw-at.out" 'Write @ as %40'
+check 'an unencoded @: no part of the password shown' lacks "$WORK/raw-at.out" 'pass@'
+check 'an unencoded @: nothing connected' untouched
+RESTORE_TARGET_URL='postgresql://postgres:made/up@127.0.0.1:1/x' run raw-slash --pitr --restore-point now
+check 'an unencoded / in the password is refused' contains "$WORK/raw-slash.out" 'Write @ as %40 and / as %2F'
+RESTORE_TARGET_URL=$TEST_DB RESTORE_SOURCE_URL='postgresql://u:p@ss@127.0.0.1:1/x' run raw-source --copy "$COPY" --sha256 "$SHA" --source
+check 'an unencoded @ in the source is refused' contains "$WORK/raw-source.out" 'RESTORE_SOURCE_URL has an @ or a /'
+check 'the host is read after the first @' test "$(url_host 'postgresql://u:p%40ss@h.example:5/db')" = 'h.example'
+check 'the user is read before the first :' test "$(url_user 'postgresql://app_backup.abcdefghijklmnopqrst:p%3As@h/db')" = 'app_backup.abcdefghijklmnopqrst'
+check 'a password-less address keeps its user' test "$(url_without_password 'postgresql://u@h:5/db')" = 'postgresql://u@h:5/db'
+
+# libpq's environment cannot send a tool elsewhere: these would, were they kept.
+RESTORE_TARGET_URL=$LOCAL PGHOSTADDR=203.0.113.9 PGSERVICE=no-such-service PGPORT=1 PGUSER=nobody PGDATABASE=nothing PGPASSFILE=/nonexistent PGSERVICEFILE=/nonexistent \
+  run libpq-env --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+check "libpq's environment is cleared for every tool" contains "$WORK/libpq-env.md" '**Result: pass**'
+
+# An IP literal or a host that is not on this machine needs --scratch.
+for target in 'postgresql://postgres:x@203.0.113.5:5432/postgres' 'postgresql://postgres:x@[2001:db8::1]:5432/postgres' 'postgresql://postgres:x@db.example.invalid:5432/postgres'; do
+  RESTORE_TARGET_URL=$target run needs-scratch --pitr --restore-point now
+  check "needs --scratch: $(mask_url "$target")" contains "$WORK/needs-scratch.out" 'give --scratch'
+done
+
+# A source not on this machine must be the backup login, app_backup, never the project's postgres.
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL='postgresql://postgres.abcdefghijklmnopqrst:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres' \
+  run source-postgres --pitr --restore-point now --source
+check 'a hosted source as postgres is refused' contains "$WORK/source-postgres.out" 'must be the backup login app_backup'
+check 'a hosted source as postgres: nothing connected' untouched
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL='postgresql://reporter:made-up@source.example.invalid:5432/postgres' \
+  run source-other --pitr --restore-point now --source
+check 'a hosted source as another login is refused' contains "$WORK/source-other.out" 'must be the backup login app_backup'
+
+# --set-passwords: a scratch project only, at a terminal; each site role through psql's \password.
+RESTORE_TARGET_URL=$TEST_DB run set-local --copy "$COPY" --sha256 "$SHA" --set-passwords
+check '--set-passwords is refused on this machine' contains "$WORK/set-local.out" "the worktree's own"
+RESTORE_TARGET_URL='postgresql://postgres:made-up@scratch.example.invalid:5432/postgres' run set-tty --copy "$COPY" --sha256 "$SHA" --scratch --set-passwords
+check '--set-passwords is refused without a terminal' contains "$WORK/set-tty.out" 'run the drill at a terminal'
+check '--set-passwords without a terminal: nothing connected' untouched
+rm -f "$STUB_CALLS"
+(
+  tools_from_env
+  TARGET_URL=$TEST_DB
+  set_login_passwords
+) > /dev/null 2>&1
+for role in app_user auth_service outbox_publisher app_reader; do
+  check "--set-passwords asks psql for $role's password" contains "$STUB_CALLS" "--command=\\password $role"
+done
+check '--set-passwords: no password on a command line' lacks "$STUB_CALLS" "$PASSWORD"
+
+# Step 3 fails when pg_restore fails and names no error, and when fewer tables' data are restored
+# than the copy holds.
+: > "$STUB_LOG"
+RESTORE_TARGET_URL=$TEST_DB STUB_EXIT=1 run silent-failure --copy "$COPY" --sha256 "$SHA"
+check 'a failed pg_restore that names no error fails step 3' contains "$WORK/silent-failure.md" 'pg_restore ended with a failure and named no error'
+RESTORE_TARGET_URL=$TEST_DB STUB_TABLES=3 STUB_DATA=1 run short-data --copy "$COPY" --sha256 "$SHA"
+check 'fewer tables restored than the copy holds fails step 3' contains "$WORK/short-data.md" "tables whose data was restored: 1, of the 3 whose data the copy holds"
+RESTORE_TARGET_URL=$TEST_DB STUB_TABLES=3 run all-data --copy "$COPY" --sha256 "$SHA"
+check 'every table restored passes step 3' contains "$WORK/all-data.md" 'tables whose data was restored: 3, of 3'
+
+# --started counts the whole time from when the recovery began, for a copy too.
+RESTORE_TARGET_URL=$TEST_DB run started --copy "$COPY" --sha256 "$SHA" --started "$(date -u -d '-5 hours' +%Y-%m-%dT%H:%M:%SZ)"
+check '--started is honoured for a copy' contains "$WORK/started.md" 'the whole time counts from there'
 
 if ((fail)); then
   echo 'restore-drill-test: failed'

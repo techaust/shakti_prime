@@ -6,25 +6,35 @@
 #   A copy (steps 1 to 7):
 #     RESTORE_TARGET_URL=<address> [RESTORE_SOURCE_URL=<address>] [DATABASE_CA_CERT=<PEM text>] \
 #       tools/ops/restore-drill.sh --copy <file> --sha256 <SHA-256 from the build's log> \
-#         [--scratch] [--source] [--record <file>] [--rpo-minutes <n>]
+#         [--scratch] [--source] [--set-passwords] [--started <UTC time>] [--record <file>] \
+#         [--rpo-minutes <n>]
 #   Point-in-time recovery (steps 4 to 7, on the project Supabase restored to a time):
 #     RESTORE_TARGET_URL=<address> [RESTORE_SOURCE_URL=<address>] [DATABASE_CA_CERT=<PEM text>] \
 #       tools/ops/restore-drill.sh --pitr --restore-point <UTC time> [--started <UTC time>] \
-#         [--scratch] [--source] [--record <file>] [--rpo-minutes <n>]
+#         [--scratch] [--source] [--set-passwords] [--record <file>] [--rpo-minutes <n>]
 #
 # Addresses come from the environment only, never from the command line, and are printed with the
-# password masked; no password reaches the screen, a log or the record. An address is a
-# postgresql:// URL with no settings of its own (no `?`): a hosted one is reached over TLS with the
-# certificate in DATABASE_CA_CERT checked (verify-full), as the backup job reaches production.
+# password masked; no password reaches the screen, a log, the record or any process's command line.
+# An address is a postgresql:// URL with no settings of its own (no `?`) and its password's @ and /
+# written as %40 and %2F: a hosted one is reached over TLS with the certificate in DATABASE_CA_CERT
+# checked (verify-full), as the backup job reaches production. libpq's PGHOST, PGHOSTADDR,
+# PGSERVICE and the like are cleared for every tool, so the address alone says where it goes.
 #
 # The target is a database on this machine, or, with --scratch, a scratch project the owner made.
 # Production's project (PRODUCTION_PROJECT_REF in packages/db/src/backup-login.ts) is refused by
 # name whatever else is given, and so is BOS_ENVIRONMENT=production. A copy goes only into a target
 # that holds none of the BOS's tables; --pitr needs a target that holds them.
 #
-# --source compares the restored row counts with RESTORE_SOURCE_URL's (production's migrator
-# address in a real drill), read in read-only transactions only, for the rows made before the
-# copy's time.
+# --source compares the restored row counts with RESTORE_SOURCE_URL's, read in read-only
+# transactions only, for the rows made before the copy's time. A source not on this machine must be
+# the login app_backup (production's backup login: select only, past the policies), never the
+# project's postgres.
+#
+# --set-passwords (a scratch project only, at a terminal) has the person at the terminal give the
+# login roles a site connects as their passwords, through psql's \password: typed twice, not shown,
+# and sent to the server hashed, so step 6's site can sign in. --started is when the recovery
+# began (the project made, the copy downloaded, or Supabase's restore started); the whole time
+# counts from it.
 #
 # PG_TOOLS says where the PostgreSQL 17 client tools are: a folder that holds them, or a command the
 # tool's name and arguments follow (for example `docker run --rm -i --network host ... <image>`, for
@@ -58,6 +68,9 @@ declare -A ROLE_SQL=(
   [readonly_reporter]='create role readonly_reporter nologin'
 )
 readonly EXTENSIONS=(pg_trgm btree_gist vector)
+# The login roles a site connects as (DATABASE_URL, _AUTH, _OUTBOX and _READER), which
+# --set-passwords gives passwords on a scratch project.
+readonly SITE_ROLES=(app_user auth_service outbox_publisher app_reader)
 
 # Step 5's tables, each with the column that holds when its row was made; the audit log is counted
 # for the month of the copy's time, its partition.
@@ -83,7 +96,7 @@ readonly EXPECTED_RESTORE_ERRORS=(
 )
 
 usage() {
-  sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -95,14 +108,48 @@ refuse() {
 # ---------------------------------------------------------------------------------------------
 # Addresses and secrets
 
+# An address's parts as libpq reads them: the authority runs to the first / after the scheme, the
+# user and password to its first @, the user to the first : of those. Every function below splits
+# there; check_address refuses an address that holds an @ anywhere else.
+url_authority() {
+  local rest=${1#*://}
+  printf '%s' "${rest%%/*}"
+}
+
+# The user and password part, or nothing.
+url_userinfo() {
+  local auth
+  auth=$(url_authority "$1")
+  [[ $auth == *@* ]] || return 0
+  printf '%s' "${auth%%@*}"
+}
+
+# The user of an address as written, or nothing.
+url_user() {
+  local userinfo
+  userinfo=$(url_userinfo "$1")
+  printf '%s' "${userinfo%%:*}"
+}
+
 # The password of a postgresql:// address as written in it (percent-encoded), or nothing.
 url_password() {
-  local rest=${1#*://} auth userinfo
-  auth=${rest%%/*}
-  [[ $auth == *@* ]] || return 0
-  userinfo=${auth%@*}
+  local userinfo
+  userinfo=$(url_userinfo "$1")
   [[ $userinfo == *:* ]] || return 0
   printf '%s' "${userinfo#*:}"
+}
+
+# The address with its password replaced ($2 is "***", or nothing to leave it out).
+url_with_password() {
+  local url=$1 auth userinfo
+  auth=$(url_authority "$url")
+  userinfo=$(url_userinfo "$url")
+  if [[ $userinfo != *:* ]]; then
+    printf '%s\n' "$url"
+    return 0
+  fi
+  local scheme=${url%%://*} rest=${url#*://}
+  printf '%s://%s%s@%s%s\n' "$scheme" "${userinfo%%:*}" "${2:+:$2}" "${auth#*@}" "${rest:${#auth}}"
 }
 
 # Percent-decodes a string (a backslash in it stays a backslash).
@@ -113,24 +160,10 @@ percent_decode() {
 
 # The address without its password, which the PostgreSQL tools then read from PGPASSWORD, so it
 # never appears in their command lines.
-url_without_password() {
-  local url=$1
-  if [[ $url =~ ^([a-zA-Z]+://[^:/@]*):[^@]*@(.*)$ ]]; then
-    printf '%s@%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
-  else
-    printf '%s\n' "$url"
-  fi
-}
+url_without_password() { url_with_password "$1" ''; }
 
 # An address for the screen and the record: the password replaced by ***.
-mask_url() {
-  local url=$1
-  if [[ $url =~ ^([a-zA-Z]+://[^:/@]*):[^@]*@(.*)$ ]]; then
-    printf '%s:***@%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
-  else
-    printf '%s\n' "$url"
-  fi
-}
+mask_url() { url_with_password "$1" '***'; }
 
 SECRETS=()
 remember_secrets() {
@@ -140,12 +173,13 @@ remember_secrets() {
   SECRETS+=("$p" "$(percent_decode "$p")")
 }
 
-# Copies stdin to stdout with every remembered password replaced by ***. The passwords reach awk
-# through its environment, never its arguments.
+# Copies stdin to stdout with every remembered password replaced by ***. The passwords are exported
+# by the shell itself, in a subshell that then becomes awk, so they reach awk through its
+# environment and no process ever has them among its arguments.
 scrub() {
-  local i env=()
-  for i in "${!SECRETS[@]}"; do env+=("SCRUB_$i=${SECRETS[$i]}"); done
-  env "${env[@]}" awk '
+  (
+    for i in "${!SECRETS[@]}"; do export "SCRUB_$i=${SECRETS[$i]}"; done
+    exec awk '
     BEGIN { n = 0; for (k in ENVIRON) if (k ~ /^SCRUB_/ && ENVIRON[k] != "") s[++n] = ENVIRON[k] }
     {
       line = $0
@@ -159,13 +193,14 @@ scrub() {
       }
       print line
     }'
+  )
 }
 
 # The host of a postgresql:// address.
 url_host() {
-  local rest=${1#*://} auth hostport
-  auth=${rest%%/*}
-  hostport=${auth##*@}
+  local auth hostport
+  auth=$(url_authority "$1")
+  hostport=${auth#*@}
   if [[ $hostport == \[* ]]; then
     printf '%s\n' "${hostport%%]*}]"
   else
@@ -191,9 +226,14 @@ check_address() {
   local name=$1 url=$2
   [[ $url =~ ^postgres(ql)?:// ]] || refuse "$name is not a postgresql:// address."
   [[ $url != *\?* ]] || refuse "$name carries settings of its own (after ?): give the address alone, and the certificate in DATABASE_CA_CERT."
-  local rest=${url#*://}
-  rest=${rest%%/*}
-  [[ -n $(url_host "$url") && ${rest##*@} != *,* ]] || refuse "$name must name one host."
+  local auth rest=${url#*://} at=${url//[^@]/}
+  auth=$(url_authority "$url")
+  # libpq takes the user and password to the first @ before the first /: any other @ means a
+  # password with an @ or a / written as it is, which libpq would read as part of the host.
+  if ((${#at} > 1)) || [[ ${rest:${#auth}} == *@* ]]; then
+    refuse "$name has an @ or a / in its password written as it is. Write @ as %40 and / as %2F (and : ? # as %3A %3F %23)."
+  fi
+  [[ -n $(url_host "$url") && ${auth#*@} != *,* ]] || refuse "$name must name one host."
 }
 
 # Refuses a target that is production or, without --scratch, not on this machine.
@@ -274,6 +314,8 @@ pg_run() {
   dsn=$(url_without_password "$url")
   for arg in "$@"; do args+=("${arg//\{dsn\}/$dsn}"); done
   (
+    # Only the address says where a tool goes and as whom.
+    unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGSERVICE PGSERVICEFILE PGPASSFILE PGOPTIONS
     if is_local_host "$(url_host "$url")"; then
       unset PGSSLMODE PGSSLROOTCERT
     else
@@ -321,6 +363,18 @@ count_rows() {
   if [[ $table == audit_logs ]]; then where="where $column >= :'month'::timestamptz"; fi
   query "$url" "select count(*) || '|' || count(*) filter (where $column < :'cutoff'::timestamptz) from public.$table $where;" \
     "cutoff=$CUTOFF" "month=$MONTH"
+}
+
+# Has the person at the terminal give each site role its password on the target, through psql's
+# \password: psql asks on the terminal twice, shows nothing, and sends the server only the hash.
+set_login_passwords() {
+  local role
+  for role in "${SITE_ROLES[@]}"; do
+    echo "   The password of $role on this project, for the site of step 6 (typed twice, not shown):" >&2
+    pg_run "$TARGET_URL" psql '--dbname={dsn}' --no-psqlrc --no-password --quiet \
+      --set=ON_ERROR_STOP=1 "--command=\\password $role" ||
+      fail_step '6 Sign-in' "the password of $role could not be set"
+  done
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -453,7 +507,7 @@ fail_step() {
 # The drill
 
 main() {
-  MODE=copy SCRATCH=no SOURCE=no COPY='' EXPECTED_SHA='' RECORD='' RPO_MINUTES=''
+  MODE=copy SCRATCH=no SOURCE=no SET_PASSWORDS=no COPY='' EXPECTED_SHA='' RECORD='' RPO_MINUTES=''
   local restore_point='' started=''
   while (($# > 0)); do
     case $1 in
@@ -464,6 +518,7 @@ main() {
       --started) started=${2:-}; shift 2 ;;
       --scratch) SCRATCH=yes; shift ;;
       --source) SOURCE=yes; shift ;;
+      --set-passwords) SET_PASSWORDS=yes; shift ;;
       --record) RECORD=${2:-}; shift 2 ;;
       --rpo-minutes) RPO_MINUTES=${2:-}; shift 2 ;;
       -h | --help) usage ;;
@@ -482,6 +537,10 @@ main() {
   [[ -z $RPO_MINUTES || $RPO_MINUTES =~ ^[0-9]+$ ]] || refuse '--rpo-minutes is not a number of minutes.'
   RPO_MINUTES=${RPO_MINUTES:-$([[ $MODE == pitr ]] && echo $RPO_MINUTES_PITR || echo $RPO_MINUTES_COPY)}
   STARTED=$(date -u +%s)
+  if [[ -n $started ]]; then
+    STARTED=$(date -u -d "$started" +%s 2> /dev/null) || refuse "--started $started is not a time."
+    NOTES+=("The recovery began at $(utc "$STARTED") (--started); the whole time counts from there.")
+  fi
   RECORD=${RECORD:-restore-drill-$(date -u +%Y%m%dT%H%M%SZ).md}
   TARGET_URL=${RESTORE_TARGET_URL:-}
   SOURCE_URL=${RESTORE_SOURCE_URL:-}
@@ -511,6 +570,17 @@ main() {
     [[ -n $SOURCE_URL ]] || refuse '--source needs RESTORE_SOURCE_URL.'
     check_address RESTORE_SOURCE_URL "$SOURCE_URL"
     [[ $SOURCE_URL != "$TARGET_URL" ]] || refuse 'RESTORE_SOURCE_URL is the target.'
+    if ! is_local_host "$(url_host "$SOURCE_URL")"; then
+      local source_user
+      source_user=$(percent_decode "$(url_user "$SOURCE_URL")")
+      [[ ${source_user%%.*} == app_backup ]] ||
+        refuse "RESTORE_SOURCE_URL must be the backup login app_backup, which only reads, never the project's postgres. Its address is in the backup's secret, which the owner holds."
+    fi
+  fi
+  if [[ $SET_PASSWORDS == yes ]]; then
+    [[ $TARGET_KIND == scratch ]] ||
+      refuse "--set-passwords is for a scratch project: the login roles of a database on this machine are the worktree's own."
+    [[ -t 0 && -t 2 ]] || refuse '--set-passwords asks for each password at the terminal: run the drill at a terminal.'
   fi
   umask 077
   WORK=$(mktemp -d)
@@ -545,6 +615,10 @@ main() {
     source_reads=$(query "$SOURCE_URL" 'select rolsuper or rolbypassrls from pg_roles where rolname = current_user;' 2>&1 | scrub) ||
       refuse "RESTORE_SOURCE_URL cannot be reached: $source_reads"
     [[ $source_reads == t ]] || refuse "RESTORE_SOURCE_URL's login neither is a superuser nor bypasses row-level security, so its counts would be wrong."
+    if ! is_local_host "$(url_host "$SOURCE_URL")"; then
+      [[ $(query "$SOURCE_URL" 'select current_user;' 2>&1 | scrub) == app_backup ]] ||
+        refuse "RESTORE_SOURCE_URL does not sign in as app_backup: use the backup login, which only reads."
+    fi
     same="select coalesce(host(inet_server_addr()), 'socket') || ':' || current_setting('port') || '/' || current_database() || '@' || pg_postmaster_start_time();"
     [[ $(query "$SOURCE_URL" "$same") != "$(query "$TARGET_URL" "$same")" ]] ||
       refuse 'RESTORE_SOURCE_URL and RESTORE_TARGET_URL are the same database.'
@@ -611,22 +685,27 @@ main() {
     if ((seen != ignored)); then
       fail_step '3 Restore' "pg_restore ignored $ignored errors, and $seen could be read from its log"
     fi
+    if ((code == 1 && seen == 0)); then
+      fail_step '3 Restore' "pg_restore ended with a failure and named no error: $(tail -n 3 "$log" | tr '\n' ' ')"
+    fi
     if ((unexpected > 0)); then
       fail_step '3 Restore' "errors listed: $seen, not on the expected list: $unexpected"
     fi
-    end_step '3 Restore' pass "errors listed: $seen, all on the expected list; tables whose data was restored: $(grep -c '^pg_restore: processing data for table ' "$log" || true)"
+    local data
+    data=$(grep -c '^pg_restore: processing data for table ' "$log" || true)
+    if ((data < tables)); then
+      fail_step '3 Restore' "tables whose data was restored: $data, of the $tables whose data the copy holds"
+    fi
+    end_step '3 Restore' pass "errors listed: $seen, all on the expected list; tables whose data was restored: $data, of $tables"
   else
     COPY_TIME=$(date -u -d "$restore_point" +%s 2> /dev/null) || refuse "--restore-point $restore_point is not a time."
-    if [[ -n $started ]]; then
-      STARTED=$(date -u -d "$started" +%s 2> /dev/null) || refuse "--started $started is not a time."
-      NOTES+=("The restore in Supabase's dashboard started at $(utc "$STARTED"); the times count from there.")
-    fi
   fi
 
   # Step 4: every migration is present exactly as written.
   begin_step '4 db:verify'
   local verified
-  if verified=$(cd "$ROOT" && DATABASE_URL_MIGRATOR="$TARGET_URL" DATABASE_CA_CERT="${DATABASE_CA_CERT:-}" \
+  if verified=$(cd "$ROOT" && unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGPASSFILE &&
+    DATABASE_URL_MIGRATOR="$TARGET_URL" DATABASE_CA_CERT="${DATABASE_CA_CERT:-}" \
     pnpm --silent db:verify 2>&1 | scrub); then
     end_step '4 db:verify' pass "$(tail -n 1 <<< "$verified")"
   else
@@ -690,6 +769,7 @@ main() {
   # Step 6: a person signs in, when there is one at the terminal.
   begin_step '6 Sign-in'
   local answer=''
+  if [[ $SET_PASSWORDS == yes ]]; then set_login_passwords; fi
   if [[ -t 0 && -t 2 ]]; then
     echo '   Sign in as an Executive on a site that uses this database, and open a lead, a quote and the activity log (DATABASE §10 step 6).' >&2
     while [[ $answer != yes && $answer != no ]]; do
