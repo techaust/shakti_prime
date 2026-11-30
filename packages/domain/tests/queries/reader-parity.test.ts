@@ -89,6 +89,7 @@ import {
 // J7 document collection on WhatsApp.
 import {
   listDocumentQueue,
+  readDocumentSettings,
   readProjectDocumentAsks,
   readWaitingCopyId,
 } from '../../src/queries/documents/queue';
@@ -362,6 +363,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readProjectDocumentAsks: (ctx) =>
     readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readWaitingCopyId: (ctx) => readWaitingCopyId(ctx, 1, newId()),
+  readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>

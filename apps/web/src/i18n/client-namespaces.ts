@@ -114,7 +114,8 @@ export const CLIENT_SCOPES = {
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   // J5: the scheduling board's words beside the project screens'.
-  '/projects': ['common', 'projects', 'schedule'],
+  // J7: the Documents tab and the documents waiting for a person.
+  '/projects': ['common', 'documents', 'projects', 'schedule'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',

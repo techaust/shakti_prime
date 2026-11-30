@@ -10,7 +10,7 @@ import { OTHER_KIND } from './prompt';
 const Answer = z
   .object({
     kind: z.enum([...DOCUMENT_KINDS, OTHER_KIND]),
-    confidence: z.number().finite().min(0).max(1),
+    confidence: z.number().min(0).max(1),
   })
   .strict();
 

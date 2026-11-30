@@ -328,6 +328,7 @@ export { setDocumentTrial } from './commands/documents/trial';
 export { fileDocumentIntake, rejectDocumentIntake } from './commands/documents/queue';
 export {
   listDocumentQueue,
+  readDocumentSettings,
   readProjectDocumentAsks,
   readWaitingCopyId,
 } from './queries/documents/queue';

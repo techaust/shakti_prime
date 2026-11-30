@@ -334,6 +334,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
+  // projects.
+  {
+    id: 'projects-documents',
+    href: '/projects/documents',
+    label: 'projectsDocuments',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.write', scope: 'own' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',

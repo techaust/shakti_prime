@@ -255,3 +255,17 @@ export async function readProjectDocumentAsks(
     waiting: waiting?.n ?? 0,
   });
 }
+
+/** A company's document settings (phase4 §2 question 9): in the trial while it has no row. */
+export async function readDocumentSettings(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+): Promise<{ entityId: number; trial: boolean }> {
+  const s = schema.documentSettings;
+  const [row] = await ctx.tx
+    .select({ trial: s.trial })
+    .from(s)
+    .where(eq(s.entityId, entityId))
+    .limit(1);
+  return { entityId, trial: row?.trial ?? true };
+}

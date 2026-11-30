@@ -865,7 +865,8 @@
     "projectsSchedule": "Visit schedule",
     "adminTally": "Tally connector",
     "tallyChecks": "Tally checks",
-    "inventoryWarranty": "Warranty claims"
+    "inventoryWarranty": "Warranty claims",
+    "projectsDocuments": "Documents to check"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -979,7 +980,8 @@
       "projectsSchedule": "Book and confirm engineers' visits to project sites",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
-      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step."
+      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
+      "projectsDocuments": "Check and file the papers customers sent on WhatsApp"
     },
     "progress": {
       "period": {
@@ -8003,6 +8005,72 @@
       "low_confidence": "We are not sure what it is",
       "kind_not_requested": "Not one of the documents we asked for",
       "identity_paper": "It shows an identity or bank number"
+    },
+    "queue": {
+      "title": "Documents to check",
+      "intro": "Papers customers sent on WhatsApp that a person needs to look at before they are filed.",
+      "company": "Company",
+      "empty": "No documents are waiting. Papers customers send on WhatsApp appear here when they need a look.",
+      "listLabel": "Documents waiting for a person",
+      "projectHidden": "A project you cannot open",
+      "received": "Sent on {at}",
+      "suggestion": "We think this is {kind} ({percent}% sure).",
+      "noSuggestion": "We could not tell what this paper is.",
+      "asked": "Asked for at {step}: {documents}.",
+      "sensitive": "Identity or bank paper",
+      "open": "Open",
+      "cannotOpen": "Only people who may see identity and bank papers can open this one.",
+      "fileIt": "File it",
+      "reject": "Reject",
+      "loadMore": "Show more",
+      "fileTitle": "File this document",
+      "fileIntro": "Choose what the paper is and what it was asked for. It is filed for this project's customer.",
+      "kind": "What the paper is",
+      "chooseKind": "Choose one",
+      "requirement": "Filed as",
+      "noRequirement": "None of these",
+      "fileSubmit": "File document",
+      "filedToast": "Document filed",
+      "rejectTitle": "Reject this document",
+      "rejectIntro": "Say why, so the team knows. The copy we kept is removed; the message stays in the chat.",
+      "reason": "Why it is rejected",
+      "rejectSubmit": "Reject document",
+      "rejectedToast": "Document rejected"
+    },
+    "ask": {
+      "heading": "Documents asked for on WhatsApp",
+      "intro": "Ask the customer on WhatsApp for the papers a step still needs. You can ask once a day for each step.",
+      "allFiled": "Everything this step needs is filed.",
+      "missing": "Still needed: {documents}.",
+      "notAsked": "Not asked yet.",
+      "asked": "Asked on {at}.",
+      "outcome": {
+        "queued": "Sent on WhatsApp.",
+        "no_template": "Not sent: no WhatsApp message for asking is set up.",
+        "template_not_approved": "Not sent: the WhatsApp message is not approved yet.",
+        "no_chat": "Not sent: the customer has no WhatsApp chat with us.",
+        "opted_out": "Not sent: the customer asked us to stop WhatsApp messages.",
+        "no_consent": "Not sent: the customer has not agreed to WhatsApp messages.",
+        "sending": "Being sent."
+      },
+      "fulfilled": "Everything asked for came in.",
+      "replaced": "A newer ask replaced this one.",
+      "askButton": "Ask on WhatsApp",
+      "askLabel": "Ask on WhatsApp for {step}",
+      "askedToast": "Asked the customer on WhatsApp",
+      "waiting": "{count, plural, one {# document from this customer waits for a person.} other {# documents from this customer wait for a person.}}",
+      "openQueue": "Check documents"
+    },
+    "trial": {
+      "heading": "Documents sent on WhatsApp",
+      "intro": "While this is on, every paper a customer sends on WhatsApp waits for a person, however sure we are of it. Keep it on for the first two weeks of live use, then switch it off so clear papers are filed on their own.",
+      "company": "Company",
+      "label": "Every document waits for a person",
+      "on": "On: every document waits for a person.",
+      "off": "Off: clear papers from the customer's own number are filed on their own.",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "savedToast": "Saved"
     }
   },
   "holds": {
@@ -8271,7 +8339,8 @@
     },
     "tabs": {
       "label": "Project sections",
-      "milestones": "Steps"
+      "milestones": "Steps",
+      "documents": "Documents"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",

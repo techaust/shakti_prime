@@ -5,7 +5,9 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { loadProjectDocumentAsks } from '../../../../../actions/document-collection';
 import { getProject } from '../../../../../actions/projects';
+import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -40,6 +42,26 @@ interface PanelProps {
   view: ProjectViewDto;
   names: Readonly<Record<string, string>>;
   canStep: boolean;
+  /** J7: may ask the customer on WhatsApp for a step's papers (writes the project, live). */
+  canAsk: boolean;
+}
+
+/** J7: the Documents tab, read on the server with the project's asks. */
+async function ProjectDocumentsTab({
+  entityId,
+  projectId,
+  canAsk,
+}: {
+  entityId: number;
+  projectId: string;
+  canAsk: boolean;
+}) {
+  const asks = await loadProjectDocumentAsks({ entityId, projectId });
+  return asks.ok ? (
+    <ProjectDocuments initial={asks.data} canAsk={canAsk} />
+  ) : (
+    <FailureMessage failure={firstFailure(asks)} />
+  );
 }
 
 /**
@@ -47,6 +69,14 @@ interface PanelProps {
  * each, beside its tab.
  */
 const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
+  // J7: the papers each step still needs, and Ask on WhatsApp.
+  documents: ({ view, canAsk }) => (
+    <ProjectDocumentsTab
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      canAsk={canAsk}
+    />
+  ),
   milestones: ({ view, names, canStep }) => (
     <MilestonesPanel
       entityId={view.project.entityId}
@@ -217,7 +247,14 @@ export default async function ProjectPage({
           </Link>
         ))}
       </nav>
-      {TAB_PANELS[tab]({ view, names, canStep })}
+      {TAB_PANELS[tab]({
+        view,
+        names,
+        canStep,
+        canAsk:
+          (project.state === 'active' || project.state === 'on_hold') &&
+          (manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt)),
+      })}
     </Page>
   );
 }
