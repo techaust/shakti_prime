@@ -217,7 +217,7 @@ const TEXTS = () => [
   misspelt(tag),
   `${misspelt(tag)} Rao`,
   // The start of the tag: names that start with it but are not close in spelling, which the
-  // lookup scores on all their texts (0299).
+  // lookup scores on all their texts (`lead_search_scored`).
   tag.slice(0, 9),
   `Village ${tag}`,
   `Gram ${misspelt(tag)}`,

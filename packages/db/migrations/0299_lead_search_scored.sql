@@ -7,7 +7,7 @@
 -- leads it may return and their order (search-equivalence.test.ts holds it to the plain query over
 -- the policies), with the test of a service principal 0064 gave it; three things change:
 -- * A narrow pass finds the names and villages that start with the text through the btree indexes
---   on their lower case (0298): ilike is lower() and like, as Postgres runs it in UTF-8. The last
+--   on their lower case (`lead_search_indexes`): ilike is lower() and like, as Postgres runs it in UTF-8. The last
 --   pass, which looks for the text anywhere, keeps the trigram indexes.
 -- * The leads in scope are found first, then only their matched texts are scored, each distinct
 --   text once, where the lookup found them.

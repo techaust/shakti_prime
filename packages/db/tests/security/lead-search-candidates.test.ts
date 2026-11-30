@@ -284,14 +284,14 @@ describe('app.lead_search_ids(): served by the indexes', () => {
     }
   });
 
-  it('finds names and villages that start with the text through their lower-case indexes (0298)', async () => {
+  it('finds names and villages that start with the text through their lower-case indexes', async () => {
     const scans = await scansDuring({ text: 'Fixture Account 1', bySpelling: true });
     expect(scans.index('accounts_name_lower_idx')).toBeGreaterThan(0);
     expect(scans.index('contacts_name_lower_idx')).toBeGreaterThan(0);
     expect(scans.index('customer_sites_village_lower_idx')).toBeGreaterThan(0);
   });
 
-  it('keeps no pending list on the trigram indexes, so an import never slows a search (0298)', async () => {
+  it('keeps no pending list on the trigram indexes, so an import never slows a search', async () => {
     const rows = await asMigrator(
       (m) => m<{ name: string; options: string[] | null }[]>`
         select c.relname as name, c.reloptions as options from pg_class c

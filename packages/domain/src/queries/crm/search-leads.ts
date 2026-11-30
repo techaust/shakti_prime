@@ -34,7 +34,7 @@ function reversed(digits: string): string {
  * Under the policies Postgres will not use `ilike` or pg_trgm's operators (not leakproof) as an
  * index condition, so on its own this query would test every lead in the caller's scope (1.3 s
  * for an Executive at 50,000 leads, docs/04-architecture-appendix/lists.md). The leads therefore
- * come from `app.lead_search_ids()` (0052, last changed in 0299), a security-definer lookup that
+ * come from `app.lead_search_ids()` (0052, reworked in `lead_search_scored`), a security-definer lookup that
  * finds the matches through the indexes on the customer, contact and village names and on the
  * phone written backwards (`contact_phones.e164_reversed`, 0051), keeps to the leads and
  * customers the caller may read as the policies do, and returns the ids of the first `limit`
