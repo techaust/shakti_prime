@@ -1,5 +1,5 @@
 -- J9 re-check fixes (docs/runs/phase4/j9-visit-booking.md, the re-check of 30-11-2026). Each
--- function redefined here is its latest definition (0291) with only the lines named changed.
+-- function redefined here is its latest definition (0295) with only the lines named changed.
 -- N1: a visit's message is due only for the start and the engineer or crew its values were made
 --     from (`p_visit_who`, `e:<engineer>` or `c:<crew>`, beside `p_visit_at`); a visit changed
 --     between the worker's read and its send is `not_due`, and the change's own event sends the
@@ -10,7 +10,7 @@
 revoke execute on function app.visit_booked_occasion(uuid, uuid, timestamptz, text) from app_user, app_reader;
 --> statement-breakpoint
 
--- N1. A milestone's subject (0291's), answering who the visit holds now.
+-- N1. A milestone's subject (0295's), answering who the visit holds now.
 drop function if exists app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid);
 --> statement-breakpoint
 create or replace function app.whatsapp_milestone_subject(
@@ -94,7 +94,7 @@ revoke execute on function app.whatsapp_milestone_subject(smallint, text, text, 
 grant execute on function app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- N1. The milestone queued once (0291's), a visit's due only for the start and who its values
+-- N1. The milestone queued once (0295's), a visit's due only for the start and who its values
 --     were made from.
 drop function if exists app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz);
 --> statement-breakpoint

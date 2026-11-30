@@ -1,5 +1,5 @@
 -- J9 review fixes (docs/runs/phase4/j9-visit-booking.md, Review of 30-11-2026). Every function
--- redefined here is its latest definition (0289) with only the lines named changed.
+-- redefined here is its latest definition (0293) with only the lines named changed.
 -- 1. A visit offer is bound to the assistant's reply that carries its times (`action_id`), and a
 --    time is picked only once that very draft was sent to the customer, not failed, its words
 --    still naming the picked time: an unrelated message no longer counts, and in Shadow, where no
@@ -7,11 +7,11 @@
 -- 2. `visit_booked` is decided against what the customer was last told of the visit: its start and
 --    who comes (`app.visit_booked_occasion()`), so a move back to an earlier time, or another
 --    engineer or crew at the same time, is told again.
--- 3. A pick locks every time of its offer, beside the partial unique index of 0290.
+-- 3. A pick locks every time of its offer, beside the partial unique index of 0294.
 -- 7. The busy times the Concierge's slot finder reads give each visit's distance from the
 --    project's own site, never another customer's coordinates.
 
--- 7. app.visit_offer_busy(): 0289's, with `distance_km` in place of `lat` and `lng`.
+-- 7. app.visit_offer_busy(): 0293's, with `distance_km` in place of `lat` and `lng`.
 drop function if exists app.visit_offer_busy(uuid, timestamptz, timestamptz);
 --> statement-breakpoint
 create or replace function app.visit_offer_busy(p_project uuid, p_from timestamptz,
@@ -125,7 +125,7 @@ revoke execute on function app.visit_offer_bind(uuid, uuid) from public, readonl
 grant execute on function app.visit_offer_bind(uuid, uuid) to app_user;
 --> statement-breakpoint
 
--- 1 and 3. The customer's pick (0289's), now: every time of the offer locked first; the offer's
+-- 1 and 3. The customer's pick (0293's), now: every time of the offer locked first; the offer's
 --    own draft sent to the customer, not failed or refused, its words naming the picked time as
 --    the offer numbered it (`p_expected`, the caller's `visitOfferLine()`), in place of any
 --    person's message.
@@ -229,7 +229,7 @@ $$;
 revoke execute on function app.visit_booked_occasion(uuid, uuid, timestamptz, text) from public, readonly_reporter;
 --> statement-breakpoint
 
--- 2. A milestone's subject (0289's), its `already_sent` for `visit_booked` read against the last
+-- 2. A milestone's subject (0293's), its `already_sent` for `visit_booked` read against the last
 --    message told.
 drop function if exists app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid);
 --> statement-breakpoint
@@ -313,7 +313,7 @@ revoke execute on function app.whatsapp_milestone_subject(smallint, text, text, 
 grant execute on function app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 2. The milestone queued once (0289's), `visit_booked` decided against the last message told.
+-- 2. The milestone queued once (0293's), `visit_booked` decided against the last message told.
 drop function if exists app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz);
 --> statement-breakpoint
 create or replace function app.whatsapp_queue_milestone(

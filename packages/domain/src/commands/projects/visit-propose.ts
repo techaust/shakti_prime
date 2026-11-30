@@ -35,7 +35,7 @@ export const proposeVisit = defineCommand({
   constraintReasons: {
     visit_offer_missing: 'visit_offer_missing',
     visit_offer_taken: 'visit_offer_taken',
-    // Two picks of one offer at once: the second finds the first's (0290's partial unique index).
+    // Two picks of one offer at once: the second finds the first's (the batch's partial unique index).
     visit_offers_batch_chosen_unique: 'visit_offer_taken',
     visit_offer_lapsed: 'visit_offer_lapsed',
     visit_offer_unsent: 'visit_offer_unsent',
