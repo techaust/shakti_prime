@@ -1,0 +1,334 @@
+'use server';
+
+import {
+  AnswerPrivacyRequestInput,
+  ErasePrivacyRequestInput,
+  FindPrivacySubjectsInput,
+  GetPrivacyContactInput,
+  GetPrivacyIncidentInput,
+  GetPrivacyRequestInput,
+  ListPrivacyIncidentsInput,
+  ListPrivacyRequestsInput,
+  LogPrivacyRequestInput,
+  NotePrivacyIncidentInput,
+  NotifyPrivacyIncidentInput,
+  PrivacyRequestRefInput,
+  RecordPrivacyIncidentInput,
+  RefusePrivacyRequestInput,
+  SetPrivacyContactInput,
+  type PrivacyContactDto,
+  type PrivacyErasedDto,
+  type PrivacyExportRequestedDto,
+  type PrivacyIncidentChangedDto,
+  type PrivacyIncidentDto,
+  type PrivacyIncidentPageDto,
+  type PrivacyRequestChangedDto,
+  type PrivacyRequestDto,
+  type PrivacyRequestPageDto,
+  type PrivacySubjectMatchesDto,
+} from '@shakti/contracts';
+import {
+  answerPrivacyRequest as answerCommand,
+  closePrivacyIncident as closeIncidentCommand,
+  erasePrivacyRequest as eraseCommand,
+  executeCommand,
+  executeQuery,
+  exportPrivacyRequest as exportCommand,
+  findPrivacySubjects as findSubjectsQuery,
+  getPrivacyContact as getContactQuery,
+  getPrivacyIncident as getIncidentQuery,
+  getPrivacyRequest as getRequestQuery,
+  listPrivacyIncidents as listIncidentsQuery,
+  listPrivacyRequests as listRequestsQuery,
+  logPrivacyRequest as logCommand,
+  notePrivacyIncident as noteIncidentCommand,
+  notifyPrivacyIncident as notifyIncidentCommand,
+  recordPrivacyIncident as recordIncidentCommand,
+  refusePrivacyRequest as refuseCommand,
+  setPrivacyContact as setContactCommand,
+  startPrivacyRequest as startCommand,
+  type AnyCommand,
+} from '@shakti/domain';
+import { toResult, type ActionResult } from './result';
+import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+
+// Thin wrappers (docs/06-api.md §4) for Admin › Privacy (DP1): parse → a request narrowed to the
+// case's company → command or query → DTO. The commands and queries check privacy.write and
+// privacy.read themselves.
+
+async function companyCommand<T>(
+  action: string,
+  schema: Schema<{ entityId: number }>,
+  command: AnyCommand,
+  rawInput: unknown,
+  idempotencyKey: unknown,
+): Promise<ActionResult<T>> {
+  return toResult(action, async () => {
+    const principal = await signedIn();
+    const input = parseInput(schema, rawInput);
+    const meta = await requestMeta();
+    return (await executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      command,
+      input,
+      commandOptions(meta, idempotencyKey),
+    )) as T;
+  });
+}
+
+/** Log a case as it reached the company. */
+export async function logPrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyRequestChangedDto>> {
+  return companyCommand(
+    'logPrivacyRequest',
+    LogPrivacyRequestInput,
+    logCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Take a case in hand. */
+export async function startPrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyRequestChangedDto>> {
+  return companyCommand(
+    'startPrivacyRequest',
+    PrivacyRequestRefInput,
+    startCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Answer a case with what the person was told. */
+export async function answerPrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyRequestChangedDto>> {
+  return companyCommand(
+    'answerPrivacyRequest',
+    AnswerPrivacyRequestInput,
+    answerCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Refuse a case with the reason the person is told. */
+export async function refusePrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyRequestChangedDto>> {
+  return companyCommand(
+    'refusePrivacyRequest',
+    RefusePrivacyRequestInput,
+    refuseCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Ask for the copy of the person's records an access case is answered with. */
+export async function exportPrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyExportRequestedDto>> {
+  return companyCommand(
+    'exportPrivacyRequest',
+    PrivacyRequestRefInput,
+    exportCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Erase the person's records, once confirmed on screen. */
+export async function erasePrivacyRequest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyErasedDto>> {
+  return companyCommand(
+    'erasePrivacyRequest',
+    ErasePrivacyRequestInput,
+    eraseCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Record a privacy incident as it was found. */
+export async function recordPrivacyIncident(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyIncidentChangedDto>> {
+  return companyCommand(
+    'recordPrivacyIncident',
+    RecordPrivacyIncidentInput,
+    recordIncidentCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Record when the Board, or the people affected, were told. */
+export async function notifyPrivacyIncident(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyIncidentChangedDto>> {
+  return companyCommand(
+    'notifyPrivacyIncident',
+    NotifyPrivacyIncidentInput,
+    notifyIncidentCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Add a step of the response to an incident. */
+export async function notePrivacyIncident(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyIncidentChangedDto>> {
+  return companyCommand(
+    'notePrivacyIncident',
+    NotePrivacyIncidentInput,
+    noteIncidentCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Close an incident with its last step. */
+export async function closePrivacyIncident(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyIncidentChangedDto>> {
+  return companyCommand(
+    'closePrivacyIncident',
+    NotePrivacyIncidentInput,
+    closeIncidentCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Set or change the company's grievance contact. */
+export async function setPrivacyContact(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyContactDto>> {
+  return companyCommand(
+    'setPrivacyContact',
+    SetPrivacyContactInput,
+    setContactCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** A company's cases, open or all. */
+export async function listPrivacyRequests(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyRequestPageDto>> {
+  return toResult('listPrivacyRequests', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListPrivacyRequestsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listRequestsQuery(context, input),
+      { name: 'listPrivacyRequests' },
+    );
+  });
+}
+
+/** One case's page. */
+export async function getPrivacyRequest(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyRequestDto>> {
+  return toResult('getPrivacyRequest', async () => {
+    const principal = await signedIn();
+    const input = parseInput(GetPrivacyRequestInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => getRequestQuery(context, input),
+      { name: 'getPrivacyRequest' },
+    );
+  });
+}
+
+/** The people a new case can be about. */
+export async function findPrivacySubjects(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacySubjectMatchesDto>> {
+  return toResult('findPrivacySubjects', async () => {
+    const principal = await signedIn();
+    const input = parseInput(FindPrivacySubjectsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => findSubjectsQuery(context, input),
+      { name: 'findPrivacySubjects' },
+    );
+  });
+}
+
+/** A company's incidents. */
+export async function listPrivacyIncidents(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyIncidentPageDto>> {
+  return toResult('listPrivacyIncidents', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListPrivacyIncidentsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listIncidentsQuery(context, input),
+      { name: 'listPrivacyIncidents' },
+    );
+  });
+}
+
+/** One incident's page. */
+export async function getPrivacyIncident(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyIncidentDto>> {
+  return toResult('getPrivacyIncident', async () => {
+    const principal = await signedIn();
+    const input = parseInput(GetPrivacyIncidentInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => getIncidentQuery(context, input),
+      { name: 'getPrivacyIncident' },
+    );
+  });
+}
+
+/** The company's grievance contact, or null while it is not set. */
+export async function getPrivacyContact(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyContactDto | null>> {
+  return toResult('getPrivacyContact', async () => {
+    const principal = await signedIn();
+    const input = parseInput(GetPrivacyContactInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => getContactQuery(context, input),
+      { name: 'getPrivacyContact' },
+    );
+  });
+}

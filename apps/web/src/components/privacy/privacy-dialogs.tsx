@@ -1,0 +1,692 @@
+'use client';
+
+import type {
+  PrivacyContactDto,
+  PrivacyIncidentParty,
+  PrivacyRequestKind,
+  PrivacySubjectKind,
+  PrivacySubjectMatchDto,
+} from '@shakti/contracts';
+import {
+  Button,
+  DateInput,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  toast,
+  type ReturnFocusTo,
+} from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  answerPrivacyRequest,
+  closePrivacyIncident,
+  erasePrivacyRequest,
+  findPrivacySubjects,
+  logPrivacyRequest,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+  refusePrivacyRequest,
+  setPrivacyContact,
+} from '../../actions/privacy';
+import { PRIVACY_REQUEST_KINDS, PRIVACY_SUBJECT_KINDS } from '../../screens/contract-values';
+import { instantFromLocal } from '../../screens/privacy';
+import { istToday } from '../../screens/audit';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand, useQuery } from '../screens/use-command';
+import { usePrivacyText } from './use-privacy-text';
+
+/** A dialog of Admin › Privacy, opened from a button and closed back to it. */
+function Frame({
+  returnFocusTo,
+  onClose,
+  children,
+}: {
+  returnFocusTo: ReturnFocusTo;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const common = useTranslations('common');
+  return (
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Footer({
+  pending,
+  submit,
+  onClose,
+  danger = false,
+}: {
+  pending: boolean;
+  submit: string;
+  onClose: () => void;
+  danger?: boolean;
+}) {
+  const common = useTranslations('common');
+  return (
+    <DialogFooter>
+      <Button variant="secondary" onClick={onClose}>
+        {common('cancel')}
+      </Button>
+      <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
+        {submit}
+      </Button>
+    </DialogFooter>
+  );
+}
+
+interface DialogProps {
+  returnFocusTo: ReturnFocusTo;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/**
+ * Log a case as it reached the company: what the person asks for, who they are (found among the
+ * company's leads, its customers' people or its staff), the day it arrived and what they asked.
+ */
+export function LogCaseDialog({
+  entityId,
+  returnFocusTo,
+  onClose,
+  onLogged,
+}: Omit<DialogProps, 'onSaved'> & { entityId: number; onLogged: (id: string) => void }) {
+  const t = useTranslations('privacy.dialogs');
+  const text = usePrivacyText();
+  const { run, pending, failure } = useCommand(logPrivacyRequest);
+  const finder = useQuery<{ items: PrivacySubjectMatchDto[] }>();
+  const { fieldError, formFailure } = useFieldFailure(failure, [
+    'kind',
+    'subject',
+    'receivedOn',
+    'details',
+  ]);
+  const [subjectKind, setSubjectKind] = useState<PrivacySubjectKind>('contact');
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<PrivacySubjectMatchDto[] | undefined>();
+  const [chosen, setChosen] = useState('');
+  const [problem, setProblem] = useState<'subject' | 'details' | 'day' | undefined>();
+
+  function find() {
+    if (query.trim().length < 2) return;
+    finder.load(
+      () => findPrivacySubjects({ entityId, kind: subjectKind, q: query.trim() }),
+      (found) => {
+        setMatches(found.items);
+        setChosen(found.items.length === 1 ? (found.items[0]?.id ?? '') : '');
+      },
+    );
+  }
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const details = formText(data, 'details');
+    const receivedOn = formText(data, 'receivedOn');
+    if (chosen === '') {
+      setProblem('subject');
+      return;
+    }
+    if (receivedOn === '') {
+      setProblem('day');
+      return;
+    }
+    if (details.length < 3 || details.length > 2000) {
+      setProblem('details');
+      return;
+    }
+    setProblem(undefined);
+    run(
+      {
+        entityId,
+        kind: formText(data, 'kind') as PrivacyRequestKind,
+        subject: { kind: subjectKind, id: chosen },
+        receivedOn,
+        details,
+      },
+      (made) => {
+        toast.success(t('logged'));
+        onLogged(made.id);
+      },
+    );
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t('logTitle')}</DialogTitle>
+          <DialogDescription>{t('logIntro')}</DialogDescription>
+        </DialogHeader>
+        <Field id="case-kind" label={t('kind')} error={fieldError('kind')}>
+          <Select name="kind" defaultValue="access">
+            {PRIVACY_REQUEST_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {text.kind(k)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="case-subject-kind" label={t('subjectKind')}>
+          <Select
+            value={subjectKind}
+            onChange={(e) => {
+              setSubjectKind(e.currentTarget.value as PrivacySubjectKind);
+              setMatches(undefined);
+              setChosen('');
+            }}
+          >
+            {PRIVACY_SUBJECT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {text.subject(k)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="case-find"
+          label={t('find')}
+          helper={t(`findHelper.${subjectKind}`)}
+          error={problem === 'subject' ? t('subjectMissing') : fieldError('subject')}
+          actions={
+            <Button type="button" variant="secondary" pending={finder.pending} onClick={find}>
+              {t('findButton')}
+            </Button>
+          }
+        >
+          <Input
+            value={query}
+            autoComplete="off"
+            maxLength={80}
+            onChange={(e) => {
+              setQuery(e.currentTarget.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                find();
+              }
+            }}
+          />
+        </Field>
+        <FailureMessage failure={finder.failure} />
+        {matches === undefined ? null : matches.length === 0 ? (
+          <p className="text-text-muted text-sm">{t('noMatches')}</p>
+        ) : (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium">{t('matches')}</legend>
+            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+              {matches.map((m) => (
+                <label key={m.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="subjectId"
+                    className="accent-accent size-4"
+                    checked={chosen === m.id}
+                    onChange={() => {
+                      setChosen(m.id);
+                    }}
+                  />
+                  <span>
+                    {m.name}
+                    {m.customer === null ? null : (
+                      <span className="text-text-muted"> · {m.customer}</span>
+                    )}
+                    {m.phoneLast4 === null ? null : (
+                      <span className="text-text-muted">
+                        {' · '}
+                        {t('phoneEnding', { digits: m.phoneLast4 })}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <Field
+          id="case-received"
+          label={t('receivedOn')}
+          helper={t('receivedOnHelper')}
+          error={problem === 'day' ? t('receivedOnMissing') : fieldError('receivedOn')}
+        >
+          <DateInput name="receivedOn" defaultValue={istToday(new Date())} />
+        </Field>
+        <Field
+          id="case-details"
+          label={t('details')}
+          helper={t('detailsHelper')}
+          error={problem === 'details' ? t('detailsInvalid') : fieldError('details')}
+        >
+          <Textarea name="details" rows={4} maxLength={2000} />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer pending={pending} submit={t('logSubmit')} onClose={onClose} />
+      </form>
+    </Frame>
+  );
+}
+
+/** A text the person is told: the answer to a case, or why it is refused. */
+function TextDialog({
+  mode,
+  entityId,
+  requestId,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: DialogProps & { mode: 'answer' | 'refuse'; entityId: number; requestId: string }) {
+  const t = useTranslations('privacy.dialogs');
+  const answer = useCommand(answerPrivacyRequest);
+  const refuse = useCommand(refusePrivacyRequest);
+  const command = mode === 'answer' ? answer : refuse;
+  const field = mode === 'answer' ? 'answer' : 'refusedReason';
+  const max = mode === 'answer' ? 2000 : 500;
+  const { fieldError, formFailure } = useFieldFailure(command.failure, [field]);
+  const [problem, setProblem] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (command.pending) return;
+    const value = formText(new FormData(e.currentTarget), field);
+    if (value.length < 3 || value.length > max) {
+      setProblem(true);
+      return;
+    }
+    setProblem(false);
+    const done = () => {
+      toast.success(t(mode === 'answer' ? 'answered' : 'refused'));
+      onSaved();
+    };
+    if (mode === 'answer') answer.run({ entityId, requestId, answer: value }, done);
+    else refuse.run({ entityId, requestId, refusedReason: value }, done);
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t(`${mode}Title`)}</DialogTitle>
+          <DialogDescription>{t(`${mode}Intro`)}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id={`case-${mode}`}
+          label={t(`${mode}Label`)}
+          error={problem ? t(`${mode}Invalid`) : fieldError(field)}
+        >
+          <Textarea name={field} rows={5} maxLength={max} />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer pending={command.pending} submit={t(`${mode}Submit`)} onClose={onClose} />
+      </form>
+    </Frame>
+  );
+}
+
+export function AnswerDialog(props: DialogProps & { entityId: number; requestId: string }) {
+  return <TextDialog mode="answer" {...props} />;
+}
+
+export function RefuseDialog(props: DialogProps & { entityId: number; requestId: string }) {
+  return <TextDialog mode="refuse" {...props} />;
+}
+
+/**
+ * The erasure's confirmation: what is erased, what a law keeps, and that it cannot be undone;
+ * the Executive ticks that they understand before the button erases.
+ */
+export function EraseDialog({
+  entityId,
+  requestId,
+  person,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: DialogProps & { entityId: number; requestId: string; person: string }) {
+  const t = useTranslations('privacy.dialogs');
+  const { run, pending, failure } = useCommand(erasePrivacyRequest);
+  const [understood, setUnderstood] = useState(false);
+  const [problem, setProblem] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    if (!understood) {
+      setProblem(true);
+      return;
+    }
+    setProblem(false);
+    run({ entityId, requestId, confirm: true }, () => {
+      toast.success(t('erased'));
+      onSaved();
+    });
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t('eraseTitle')}</DialogTitle>
+          <DialogDescription>{t('eraseIntro', { person })}</DialogDescription>
+        </DialogHeader>
+        <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+          <li>{t('eraseRemoves')}</li>
+          <li>{t('eraseKeeps')}</li>
+          <li>{t('eraseFinal')}</li>
+        </ul>
+        <Field
+          id="erase-understood"
+          label={t('eraseConfirmLabel')}
+          error={problem ? t('eraseConfirmMissing') : undefined}
+        >
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-accent size-4"
+              checked={understood}
+              onChange={(e) => {
+                setUnderstood(e.currentTarget.checked);
+              }}
+            />
+            {t('eraseConfirm')}
+          </label>
+        </Field>
+        <FailureMessage failure={failure} />
+        <Footer pending={pending} submit={t('eraseSubmit')} onClose={onClose} danger />
+      </form>
+    </Frame>
+  );
+}
+
+/** The company's grievance officer, as the client names them. */
+export function ContactDialog({
+  entityId,
+  company,
+  contact,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: DialogProps & { entityId: number; company: string; contact: PrivacyContactDto | null }) {
+  const t = useTranslations('privacy.dialogs');
+  const { run, pending, failure } = useCommand(setPrivacyContact);
+  const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'email', 'phone']);
+  const [problem, setProblem] = useState<'name' | 'email' | 'phone' | undefined>();
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const name = formText(data, 'name');
+    const email = formText(data, 'email');
+    const phone = formText(data, 'phone');
+    if (name.length < 2 || name.length > 120) {
+      setProblem('name');
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setProblem('email');
+      return;
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      setProblem('phone');
+      return;
+    }
+    setProblem(undefined);
+    run({ entityId, name, email, phone }, () => {
+      toast.success(t('contactSaved'));
+      onSaved();
+    });
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t('contactTitle')}</DialogTitle>
+          <DialogDescription>{t('contactIntro', { company })}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id="contact-name"
+          label={t('contactName')}
+          error={problem === 'name' ? t('contactNameInvalid') : fieldError('name')}
+        >
+          <Input name="name" defaultValue={contact?.name} maxLength={120} autoComplete="off" />
+        </Field>
+        <Field
+          id="contact-email"
+          label={t('contactEmail')}
+          error={problem === 'email' ? t('contactEmailInvalid') : fieldError('email')}
+        >
+          <Input
+            name="email"
+            type="email"
+            defaultValue={contact?.email}
+            maxLength={254}
+            autoComplete="off"
+          />
+        </Field>
+        <Field
+          id="contact-phone"
+          label={t('contactPhone')}
+          error={problem === 'phone' ? t('contactPhoneInvalid') : fieldError('phone')}
+        >
+          <Input
+            name="phone"
+            type="tel"
+            defaultValue={contact?.phone}
+            maxLength={20}
+            autoComplete="off"
+          />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer pending={pending} submit={t('contactSubmit')} onClose={onClose} />
+      </form>
+    </Frame>
+  );
+}
+
+/** A breach of personal data, as it was found. */
+export function RecordIncidentDialog({
+  entityId,
+  returnFocusTo,
+  onClose,
+  onRecorded,
+}: Omit<DialogProps, 'onSaved'> & { entityId: number; onRecorded: (id: string) => void }) {
+  const t = useTranslations('privacy.dialogs');
+  const { run, pending, failure } = useCommand(recordPrivacyIncident);
+  const { fieldError, formFailure } = useFieldFailure(failure, [
+    'detectedAt',
+    'nature',
+    'recordsAffected',
+  ]);
+  const [problem, setProblem] = useState<'at' | 'nature' | 'records' | undefined>();
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const detectedAt = instantFromLocal(formText(data, 'detectedAt'));
+    const nature = formText(data, 'nature');
+    const records = Number(formText(data, 'recordsAffected'));
+    if (detectedAt === undefined) {
+      setProblem('at');
+      return;
+    }
+    if (nature.length < 3 || nature.length > 2000) {
+      setProblem('nature');
+      return;
+    }
+    if (!Number.isInteger(records) || records < 0 || records > 1_000_000) {
+      setProblem('records');
+      return;
+    }
+    setProblem(undefined);
+    run({ entityId, detectedAt, nature, recordsAffected: records }, (made) => {
+      toast.success(t('incidentRecorded'));
+      onRecorded(made.id);
+    });
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t('incidentTitle')}</DialogTitle>
+          <DialogDescription>{t('incidentIntro')}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id="incident-detected"
+          label={t('detectedAt')}
+          error={problem === 'at' ? t('detectedAtInvalid') : fieldError('detectedAt')}
+        >
+          <Input name="detectedAt" type="datetime-local" required />
+        </Field>
+        <Field
+          id="incident-nature"
+          label={t('nature')}
+          helper={t('natureHelper')}
+          error={problem === 'nature' ? t('natureInvalid') : fieldError('nature')}
+        >
+          <Textarea name="nature" rows={4} maxLength={2000} />
+        </Field>
+        <Field
+          id="incident-records"
+          label={t('recordsAffected')}
+          error={problem === 'records' ? t('recordsInvalid') : fieldError('recordsAffected')}
+        >
+          <Input name="recordsAffected" inputMode="numeric" defaultValue="0" maxLength={7} />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer pending={pending} submit={t('incidentSubmit')} onClose={onClose} />
+      </form>
+    </Frame>
+  );
+}
+
+/** When the Board, or the people affected, were told. */
+export function NotifyDialog({
+  entityId,
+  incidentId,
+  party,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: DialogProps & { entityId: number; incidentId: string; party: PrivacyIncidentParty }) {
+  const t = useTranslations('privacy.dialogs');
+  const { run, pending, failure } = useCommand(notifyPrivacyIncident);
+  const { fieldError, formFailure } = useFieldFailure(failure, ['notifiedAt']);
+  const [problem, setProblem] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const notifiedAt = instantFromLocal(formText(new FormData(e.currentTarget), 'notifiedAt'));
+    if (notifiedAt === undefined) {
+      setProblem(true);
+      return;
+    }
+    setProblem(false);
+    run({ entityId, incidentId, party, notifiedAt }, () => {
+      toast.success(t('toldSaved'));
+      onSaved();
+    });
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t(`told.${party}`)}</DialogTitle>
+          <DialogDescription>{t('toldIntro')}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id="incident-told"
+          label={t('toldAt')}
+          error={problem ? t('toldAtInvalid') : fieldError('notifiedAt')}
+        >
+          <Input name="notifiedAt" type="datetime-local" required />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer pending={pending} submit={t('toldSubmit')} onClose={onClose} />
+      </form>
+    </Frame>
+  );
+}
+
+/** A step of the response, or the last one that closes the incident. */
+export function StepDialog({
+  mode,
+  entityId,
+  incidentId,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: DialogProps & { mode: 'note' | 'close'; entityId: number; incidentId: string }) {
+  const t = useTranslations('privacy.dialogs');
+  const note = useCommand(notePrivacyIncident);
+  const close = useCommand(closePrivacyIncident);
+  const command = mode === 'note' ? note : close;
+  const { fieldError, formFailure } = useFieldFailure(command.failure, ['note']);
+  const [problem, setProblem] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (command.pending) return;
+    const value = formText(new FormData(e.currentTarget), 'note');
+    if (value.length < 3 || value.length > 1000) {
+      setProblem(true);
+      return;
+    }
+    setProblem(false);
+    const done = () => {
+      toast.success(t(mode === 'note' ? 'stepSaved' : 'closed'));
+      onSaved();
+    };
+    if (mode === 'note') note.run({ entityId, incidentId, note: value }, done);
+    else close.run({ entityId, incidentId, note: value }, done);
+  }
+
+  return (
+    <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>{t(mode === 'note' ? 'stepTitle' : 'closeTitle')}</DialogTitle>
+          <DialogDescription>{t(mode === 'note' ? 'stepIntro' : 'closeIntro')}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id="incident-step"
+          label={t('step')}
+          error={problem ? t('stepInvalid') : fieldError('note')}
+        >
+          <Textarea name="note" rows={4} maxLength={1000} />
+        </Field>
+        <FailureMessage failure={formFailure} />
+        <Footer
+          pending={command.pending}
+          submit={t(mode === 'note' ? 'stepSubmit' : 'closeSubmit')}
+          onClose={onClose}
+        />
+      </form>
+    </Frame>
+  );
+}

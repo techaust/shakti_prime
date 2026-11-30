@@ -70,7 +70,9 @@
     "forgotPassword": "Forgot your password?",
     "footerNote": "The business system of the Shakti group, Jaipur.",
     "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)"
+    "newTab": " (opens in a new tab)",
+    "privacyNotice": "Privacy notice",
+    "grievanceOfficer": "Grievance officer of {company}: {name}, {email}, {phone}"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
@@ -749,7 +751,8 @@
       "password": "Password",
       "submit": "Sign in",
       "working": "Signing in…",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "privacyNotice": "Privacy notice"
     },
     "setPassword": {
       "title": "Choose your password",
@@ -859,7 +862,8 @@
     "settingsPaymentTerms": "Payment terms",
     "projectsSchedule": "Visit schedule",
     "adminTally": "Tally connector",
-    "tallyChecks": "Tally checks"
+    "tallyChecks": "Tally checks",
+    "adminPrivacy": "Privacy"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -9252,5 +9256,323 @@
         "askedAt": "Asked on"
       }
     }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
+    "caption": "Privacy cases",
+    "companiesLabel": "Company",
+    "viewsLabel": "Which cases",
+    "views": {
+      "open": "Open ({shown})",
+      "all": "All ({shown})"
+    },
+    "incidentsLink": "Incidents",
+    "emptyOpen": "No open cases. A case appears here when you log one.",
+    "empty": "No cases yet. Log one when someone asks about their records.",
+    "back": "All cases",
+    "overdue": "Overdue",
+    "receivedOn": "Received {date}",
+    "personHidden": "Not shown to you",
+    "personErased": "Details erased",
+    "columns": {
+      "case": "Case",
+      "person": "About",
+      "due": "Due by",
+      "state": "Status"
+    },
+    "contact": {
+      "title": "Grievance officer",
+      "missing": "{company} has not named its grievance officer yet, so the privacy notice shows no one to contact. Add the person the company has named.",
+      "shown": "{name}, {email}, {phone}. Shown on the privacy notice and the home page.",
+      "addOfficer": "Add grievance officer",
+      "editOfficer": "Change"
+    },
+    "kinds": {
+      "access": "See their records",
+      "correction": "Correct their records",
+      "erasure": "Erase their records",
+      "grievance": "Complaint",
+      "consent_withdrawal": "Withdraw consent"
+    },
+    "subjects": {
+      "lead": "A lead",
+      "contact": "A customer's person",
+      "employee": "Someone on the staff"
+    },
+    "states": {
+      "received": "Received",
+      "in_progress": "In progress",
+      "answered": "Answered",
+      "refused": "Refused"
+    },
+    "kept": {
+      "customer": "The customer's name and GSTIN",
+      "sites": "Sites named on documents",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "proformas": "Proformas",
+      "payments": "Payments",
+      "loans": "Loans",
+      "projects": "Projects",
+      "warranty_claims": "Warranty claims",
+      "serials": "Products with serial numbers",
+      "consents": "Records of consent",
+      "audit_trail": "The record of who did what, without personal details",
+      "staff_record": "The staff record",
+      "leave": "Leave records"
+    },
+    "why": {
+      "tax_records": "tax and accounting records the law requires us to keep",
+      "payments": "payment records the law requires us to keep",
+      "warranty": "needed to honour the warranty",
+      "stock_ledger": "part of the stock records",
+      "consent_proof": "proof of what the person agreed to and when they withdrew",
+      "audit_trail": "the law requires a record of changes",
+      "staff_records": "employment records the law requires us to keep"
+    },
+    "parts": {
+      "people": "People",
+      "phones": "Phone numbers",
+      "customers": "Customer records",
+      "sites": "Sites and addresses",
+      "consents": "Consents",
+      "leads": "Enquiries",
+      "timeline": "Notes and history",
+      "calls": "Calls",
+      "tasks": "Follow-ups",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "messages": "WhatsApp messages",
+      "warranty_claims": "Warranty claims",
+      "projects": "Projects",
+      "employee": "Staff record",
+      "leave": "Leave"
+    },
+    "erased": {
+      "notes": "{count, plural, one {# note} other {# notes}}",
+      "phones": "{count, plural, one {# phone number} other {# phone numbers}}",
+      "messages": "{count, plural, one {# WhatsApp message} other {# WhatsApp messages}}",
+      "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
+      "sites": "{count, plural, one {# site address} other {# site addresses}}",
+      "customers": "{count, plural, one {# customer record} other {# customer records}}",
+      "leads": "{count, plural, one {# enquiry} other {# enquiries}}"
+    },
+    "case": {
+      "title": "{kind}",
+      "receivedBy": "Received {date} by {company}",
+      "started": "Work on this case has started.",
+      "person": "About",
+      "due": "Due by",
+      "details": "What they asked",
+      "handledBy": "Handled by",
+      "notTaken": "No one yet",
+      "answerShown": "What they were told",
+      "refusedReason": "Why it was refused",
+      "dueNote": "The due date is a working period the company has set until its legal adviser confirms it.",
+      "correctionNote": "Make each correction on the person's own record, then mark this case answered with what you changed.",
+      "markAnswered": "Mark answered",
+      "refuseCase": "Refuse",
+      "startWork": "Start work"
+    },
+    "copy": {
+      "title": "Copy of their records",
+      "none": "No copy yet. Prepare one, then download it and send it to the person.",
+      "startFirst": "Start work on this case to prepare a copy.",
+      "expired": "The last copy could be opened until {date} and has been removed. Prepare a new one if you need it.",
+      "preparing": "Being prepared since {at}. This takes a minute or two.",
+      "ready": "Ready to download until {until}. Phone and identity numbers show only their last four digits.",
+      "part": "{part}: {count, plural, one {# record} other {# records}}",
+      "asked": "The copy is being prepared.",
+      "checkAgain": "Check again",
+      "prepareCopy": "Prepare a copy",
+      "prepareNewCopy": "Prepare a new copy",
+      "downloadCopy": "Download the copy"
+    },
+    "erasure": {
+      "title": "Erasing their records",
+      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "startFirst": "Start work on this case to erase their records.",
+      "done": "Erased on {at}.",
+      "erasedTitle": "What was erased",
+      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "keptTitle": "What was kept, and why",
+      "keptLine": "{record}: {why}",
+      "eraseRecords": "Erase their records"
+    },
+    "dialogs": {
+      "logTitle": "Log a privacy case",
+      "logIntro": "Record what the person asked for as it reached the company: by letter, email, phone or in person.",
+      "kind": "They ask to",
+      "subjectKind": "The person is",
+      "find": "Find the person",
+      "findHelper": {
+        "lead": "Type the customer's name.",
+        "contact": "Type their name or the last digits of their phone.",
+        "employee": "Type their name."
+      },
+      "findButton": "Find",
+      "subjectMissing": "Find the person and choose them from the list.",
+      "noMatches": "No one matches. Check the spelling, or try the last digits of their phone.",
+      "matches": "Choose the person",
+      "phoneEnding": "phone ending {digits}",
+      "receivedOn": "Reached us on",
+      "receivedOnHelper": "The day it arrived. The due date follows from it.",
+      "receivedOnMissing": "Enter the day it reached us.",
+      "details": "What they asked",
+      "detailsHelper": "In your own words. Leave out identity numbers.",
+      "detailsInvalid": "Write between 3 and 2,000 characters.",
+      "logSubmit": "Log case",
+      "logged": "Case logged.",
+      "answerTitle": "Mark this case answered",
+      "answerIntro": "Write what the person was told, and what was done.",
+      "answerLabel": "What they were told",
+      "answerInvalid": "Write between 3 and 2,000 characters.",
+      "answerSubmit": "Mark answered",
+      "answered": "Case answered.",
+      "refuseTitle": "Refuse this case",
+      "refuseIntro": "Write the reason as the person is told it.",
+      "refuseLabel": "Why it is refused",
+      "refuseInvalid": "Write between 3 and 500 characters.",
+      "refuseSubmit": "Refuse case",
+      "refused": "Case refused.",
+      "eraseTitle": "Erase this person's records",
+      "eraseIntro": "This erases the records we hold about {person}.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and addresses are erased in every company.",
+      "eraseKeeps": "Records the law requires us to keep stay, such as quotes, orders, payments and the record of consent. The case lists each with the reason.",
+      "eraseFinal": "This can't be undone.",
+      "eraseConfirmLabel": "Confirm",
+      "eraseConfirm": "I understand the records can't be brought back.",
+      "eraseConfirmMissing": "Tick the box to confirm.",
+      "eraseSubmit": "Erase records",
+      "erased": "Their records are erased.",
+      "contactTitle": "Grievance officer",
+      "contactIntro": "The person {company} has named for privacy complaints. They appear on the privacy notice and the home page.",
+      "contactName": "Name",
+      "contactNameInvalid": "Enter their name.",
+      "contactEmail": "Email",
+      "contactEmailInvalid": "Enter an email address such as name@company.com.",
+      "contactPhone": "Phone",
+      "contactPhoneInvalid": "Enter a phone number with at least 10 digits.",
+      "contactSubmit": "Save",
+      "contactSaved": "Grievance officer saved.",
+      "incidentTitle": "Record a privacy incident",
+      "incidentIntro": "Record a leak or loss of personal details as soon as it is found.",
+      "detectedAt": "Found at",
+      "detectedAtInvalid": "Enter the day and time it was found.",
+      "nature": "What happened",
+      "natureHelper": "What was exposed, how, and to whom.",
+      "natureInvalid": "Write between 3 and 2,000 characters.",
+      "recordsAffected": "Records affected",
+      "recordsInvalid": "Enter a whole number, 0 or more.",
+      "incidentSubmit": "Record incident",
+      "incidentRecorded": "Incident recorded.",
+      "told": {
+        "board": "When was the Board told?",
+        "people": "When were the people affected told?"
+      },
+      "toldIntro": "Enter when it happened. This can't be changed afterwards.",
+      "toldAt": "Told at",
+      "toldAtInvalid": "Enter the day and time.",
+      "toldSubmit": "Save",
+      "toldSaved": "Saved.",
+      "stepTitle": "Add a step",
+      "stepIntro": "Record what was done, so the response can be followed later.",
+      "closeTitle": "Close this incident",
+      "closeIntro": "Record the last step. A closed incident can't change.",
+      "step": "What was done",
+      "stepInvalid": "Write between 3 and 1,000 characters.",
+      "stepSubmit": "Add step",
+      "closeSubmit": "Close incident",
+      "stepSaved": "Step added.",
+      "closed": "Incident closed."
+    },
+    "incidents": {
+      "title": "Privacy incidents",
+      "intro": "Leaks or losses of personal details, who has been told, and every step taken.",
+      "caption": "Privacy incidents",
+      "companiesLabel": "Company",
+      "casesLink": "Back to privacy cases",
+      "record": "Record incident",
+      "deadlinesNote": "The times to tell the Data Protection Board and the people affected are working periods the company has set until its legal adviser confirms them.",
+      "empty": "No privacy incidents recorded.",
+      "columns": {
+        "found": "Found",
+        "records": "Records",
+        "board": "Board",
+        "people": "People affected",
+        "state": "Status"
+      },
+      "toldAt": "Told {at}",
+      "toldBy": "Tell by {at}",
+      "late": "Late",
+      "open": "Open",
+      "closed": "Closed",
+      "back": "All incidents",
+      "tellBoard": "Board told",
+      "tellPeople": "People told",
+      "addStep": "Add step",
+      "close": "Close incident",
+      "pageTitle": "Privacy incident",
+      "foundAt": "Found {at} at {company}",
+      "fields": {
+        "nature": "What happened",
+        "records": "Records affected",
+        "board": "Data Protection Board",
+        "people": "People affected"
+      },
+      "stepsTitle": "Steps taken",
+      "noSteps": "No steps recorded yet.",
+      "stepBy": "{at}, {name}"
+    },
+    "logCase": "Log a case"
+  },
+  "privacyNotice": {
+    "metaTitle": "Privacy notice · Shakti Prime",
+    "title": "Privacy notice",
+    "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "sections": {
+      "collect": {
+        "heading": "What we collect",
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+      },
+      "why": {
+        "heading": "Why we use it",
+        "body": "To answer your enquiry, prepare quotes, deliver and install what you buy, handle payments, subsidies, loans and warranty, and keep the records the law requires. We call or message you only for what you agreed to, and we stop when you ask."
+      },
+      "who": {
+        "heading": "Who sees it",
+        "body": "Only our staff who need it for their work, each seeing only what their role allows. Service providers store our records in India, send our messages and connect our calls, and help our staff with AI tools; some of these providers are outside India. Before any text reaches an AI tool, phone numbers, identity numbers and bank details are taken out of it. We do not sell your details."
+      },
+      "keep": {
+        "heading": "How long we keep it",
+        "items": {
+          "tax": "Bills, quotes, orders and payments: 8 years, as tax law requires.",
+          "recordings": "Recordings of calls: 12 months.",
+          "media": "Photos and documents you send on WhatsApp: 3 years.",
+          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you."
+        }
+      },
+      "rights": {
+        "heading": "Your rights",
+        "body": "You can ask us to show you the records we hold about you, to correct them, or to erase them, apart from records the law requires us to keep. You can withdraw your consent at any time, and you can complain to us. We reply to you in writing."
+      },
+      "how": {
+        "heading": "How to use them",
+        "withContact": "Write to or call the grievance officer of the company you deal with, named below. We may ask you to show who you are before we act.",
+        "withoutContact": "Tell any of our staff, who will pass it on to the right person. We may ask you to show who you are before we act."
+      },
+      "board": {
+        "heading": "If you are not satisfied",
+        "body": "If you are not satisfied with our reply, you can complain to the Data Protection Board of India."
+      },
+      "breach": {
+        "heading": "If your details are put at risk",
+        "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
+      }
+    },
+    "contactsHeading": "Grievance officers",
+    "contactLine": "{company}: {name}, {email}, {phone}",
+    "home": "Shakti Prime home"
   }
 }

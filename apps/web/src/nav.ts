@@ -28,6 +28,8 @@ import {
   MessageCircle,
   ListChecks,
   ListTodo,
+  // DP1 privacy rights
+  LockKeyhole,
   MessageCircleQuestion,
   Landmark,
   MessageSquareText,
@@ -542,6 +544,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Landmark,
     group: 'admin',
     requires: [{ key: 'admin.entities.write', scope: 'all' }],
+  },
+  // DP1 privacy rights: a person's privacy cases, the incidents and the grievance contact, read
+  // with privacy.read and written with privacy.write, the Executive's alone.
+  {
+    id: 'admin-privacy',
+    href: '/admin/privacy',
+    label: 'adminPrivacy',
+    icon: LockKeyhole,
+    group: 'admin',
+    requires: [{ key: 'privacy.read', scope: 'entity' }],
   },
   { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];

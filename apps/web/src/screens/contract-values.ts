@@ -134,6 +134,13 @@ import type {
   LoanDispatchGate,
   // Q1 labels
   LabelKind,
+  // DP1 privacy rights
+  PrivacyExportSection,
+  PrivacyKeptReason,
+  PrivacyKeptRecord,
+  PrivacyRequestKind,
+  PrivacyRequestState,
+  PrivacySubjectKind,
 } from '@shakti/contracts';
 
 // The contract values that code running in the browser reads, copied here because every module
@@ -1321,3 +1328,81 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+
+// DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md).
+/** What a person asks for, in the order the case form offers them. */
+export const PRIVACY_REQUEST_KINDS = [
+  'access',
+  'correction',
+  'erasure',
+  'grievance',
+  'consent_withdrawal',
+] as const satisfies readonly PrivacyRequestKind[];
+/** Who a case is about. */
+export const PRIVACY_SUBJECT_KINDS = [
+  'lead',
+  'contact',
+  'employee',
+] as const satisfies readonly PrivacySubjectKind[];
+/** Where a case stands. */
+export const PRIVACY_REQUEST_STATES = [
+  'received',
+  'in_progress',
+  'answered',
+  'refused',
+] as const satisfies readonly PrivacyRequestState[];
+/** What an erasure keeps because a law requires it, and why. */
+export const PRIVACY_KEPT_RECORDS = [
+  'customer',
+  'sites',
+  'quotes',
+  'orders',
+  'proformas',
+  'payments',
+  'loans',
+  'projects',
+  'warranty_claims',
+  'serials',
+  'consents',
+  'audit_trail',
+  'staff_record',
+  'leave',
+] as const satisfies readonly PrivacyKeptRecord[];
+export const PRIVACY_KEPT_REASONS = [
+  'tax_records',
+  'payments',
+  'warranty',
+  'stock_ledger',
+  'consent_proof',
+  'audit_trail',
+  'staff_records',
+] as const satisfies readonly PrivacyKeptReason[];
+/** The parts of an access case's copy. */
+export const PRIVACY_EXPORT_SECTIONS = [
+  'people',
+  'phones',
+  'customers',
+  'sites',
+  'consents',
+  'leads',
+  'timeline',
+  'calls',
+  'tasks',
+  'quotes',
+  'orders',
+  'messages',
+  'warranty_claims',
+  'projects',
+  'employee',
+  'leave',
+] as const satisfies readonly PrivacyExportSection[];
+/** What an erasure removed, by kind. */
+export const PRIVACY_ERASED_RECORDS = [
+  'notes',
+  'phones',
+  'messages',
+  'people',
+  'sites',
+  'customers',
+  'leads',
+] as const;
