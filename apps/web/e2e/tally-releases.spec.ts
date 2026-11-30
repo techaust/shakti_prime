@@ -81,6 +81,13 @@ test.describe('connector versions as an Executive', () => {
     });
     const publish = form.getByRole('button', { name: 'Publish version' });
     await expect(publish).toBeVisible();
+    // The versions list above the form loads after the page: until it shows (or says none is
+    // published) its loading block holds a different height, so the boxes below would still move.
+    await expect(
+      page
+        .getByRole('list', { name: 'Versions published' })
+        .or(page.getByText('No version is published yet.', { exact: false })),
+    ).toBeVisible();
     // The form's own action sits in a row under the fields, never beside one box.
     const box = await form.getByLabel('Signature').boundingBox();
     const button = await publish.boundingBox();
