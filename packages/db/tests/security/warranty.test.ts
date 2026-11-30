@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -22,7 +23,7 @@ afterAll(closeDb);
  * role and company; this file asks the policies, grants and definers themselves.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const account = newId();
 const otherAccount = newId();
 const item = newId();
@@ -186,7 +187,7 @@ describe('warranty claims, written', () => {
     const insert = (who: Principal, entityId: number, createdBy: string) =>
       asPrincipal(who, ({ tx }) =>
         tx.execute(sql`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
-          values (${newId()}, ${entityId}, ${`WX${tag}/${newId().slice(-6)}`}, ${account}, 'Leaking seal', 'raised', ${createdBy})`),
+          values (${newId()}, ${entityId}, ${`WX${tag}/${testTag(6)}`}, ${account}, 'Leaking seal', 'raised', ${createdBy})`),
       );
     for (const roleKey of ['general_manager', 'store_manager', 'accounts'] as const) {
       const who = await createTestPrincipal(roleKey, [1]);

@@ -17,6 +17,7 @@ import {
   PIPELINE_SEED,
   principalFor,
   testPhone,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -48,7 +49,7 @@ const AGENT_ACTION = id(0xffb);
 const INBOX_ITEM = id(0xffc);
 const TRIAGE = AGENT_PRINCIPAL_SEED.find((a) => a.roleKey === 'agent:triage')?.id ?? '';
 /** This run's marker, written into every free-text field of the `marked` lead, and its phone. */
-const MARK = `zqxm${Math.random().toString(36).slice(2, 10)}`;
+const MARK = `zqxm${testTag(8)}`;
 const MARK_DIGITS = testPhone();
 
 /** The database's message for a refused statement (drizzle wraps it as the cause). */

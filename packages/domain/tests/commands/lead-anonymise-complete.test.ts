@@ -11,6 +11,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -50,7 +51,7 @@ afterAll(async () => {
 });
 
 const E = 4;
-const MARK = `zqxc${Math.random().toString(36).slice(2, 10)}`;
+const MARK = `zqxc${testTag(8)}`;
 const DIGITS = testPhone();
 
 let person: Principal;

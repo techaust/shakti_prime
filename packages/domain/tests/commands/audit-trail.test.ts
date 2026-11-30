@@ -4,10 +4,11 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
-  tierId,
   principalFor,
   roleId,
   testPhoneEnding,
+  testTag,
+  tierId,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -123,7 +124,7 @@ describe('the audit row of a command that commits (docs/03-roadmap-appendix/back
 
   it('keeps an invited person’s email to its last four characters', async () => {
     const exec = await createTestPrincipal('executive');
-    const email = `audit-${newId().slice(-12)}@shakti.test`;
+    const email = `audit-${testTag(12)}@shakti.test`;
     const requestId = newId();
     const user = await executeCommand(exec, { requestId }, inviteUser, {
       email,
@@ -364,7 +365,7 @@ describe('the before and after of every admin and pricing command', () => {
   });
 
   it('pricing.price.set records the old price, the new one and the reason, on the company of the list', async () => {
-    const tag = newId().slice(-12);
+    const tag = testTag(12);
     const item = newId();
     const list = newId();
     await asMigrator((m) =>

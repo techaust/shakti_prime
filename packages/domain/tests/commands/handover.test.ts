@@ -15,6 +15,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -43,7 +44,7 @@ afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
 const CO = 3;
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 let numbers = 0;
 function phone(): string {
   numbers += 1;

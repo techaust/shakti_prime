@@ -6,10 +6,11 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
-  tierId,
   principalFor,
   stageId,
   testPhone,
+  testTag,
+  tierId,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,7 @@ import { listAccountDuplicates, listDuplicates } from '../../src/queries/crm/dup
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 
 let teamA: string;
 let teamB: string;

@@ -1,5 +1,5 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, testPhone } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, testPhone, testTag } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
 import { createLead } from '../../src/commands/crm/create-lead';
@@ -19,7 +19,7 @@ function newLead() {
     entityId: 1,
     pipelineKey: 'farmer_pumps',
     contact: {
-      name: `Front test ${newId().slice(-8)}`,
+      name: `Front test ${testTag(8)}`,
       phone: testPhone(),
     },
     account: { type: 'farm' },

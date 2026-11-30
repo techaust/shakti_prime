@@ -9,6 +9,7 @@ import {
   createTestPrincipal,
   principalFor,
   testGstin,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -25,7 +26,7 @@ import {
   listVendors,
 } from '../../src/queries/procurement/vendor-queries';
 
-const tag = newId().slice(-6).toUpperCase();
+const tag = testTag(6).toUpperCase();
 let seq = 0;
 const vendorName = (what: string) => `Procurement test ${tag} ${what} ${String((seq += 1))}`;
 /** A GSTIN of state 08 and its PAN, never one another test or an earlier run holds. */

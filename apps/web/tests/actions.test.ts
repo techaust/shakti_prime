@@ -9,11 +9,13 @@ import {
   createTestTeam,
   createTestUser,
   grantsForRole,
+  inLetters,
   principalFor,
   roleId,
   runSeeds,
   settleOutbox,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -412,7 +414,7 @@ describe('server actions (AUDIT M41)', () => {
   it('offer the Activity log the people who acted in the window', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     // A name that sorts first, so the filter's cap of 500 never leaves this caller out.
-    const name = `Aa activity person ${caller.id.slice(-6)}`;
+    const name = `Aa activity person ${inLetters(caller.id.slice(-6))}`;
     await asMigrator(
       (m) => m`update principals set display_name = ${name} where id = ${caller.id}`,
     );
@@ -627,7 +629,7 @@ describe('command and query actions answer a result, never a thrown error (revie
   it('search the palette for leads and quotes and, for an Executive only, team members', async () => {
     // Long and random: the search also matches by spelling, and short tags that share the
     // "palette" start would resemble the ones earlier runs left behind.
-    const tag = `palette${newId().slice(-12)}${newId().slice(-12)}`;
+    const tag = `palette${testTag(24)}`;
     request.principal = await createTestPrincipal('tele_caller_cc', [3]);
     const created = ok(
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
@@ -724,7 +726,7 @@ describe('command and query actions answer a result, never a thrown error (revie
 
   it('invite a person, and refuse the email of someone already active', async () => {
     request.principal = await createTestPrincipal('executive');
-    const email = `invite-${crypto.randomUUID().slice(0, 8)}@shakti.test`;
+    const email = `invite-${testTag(8)}@shakti.test`;
     const invite = {
       email,
       displayName: 'Invited colleague',

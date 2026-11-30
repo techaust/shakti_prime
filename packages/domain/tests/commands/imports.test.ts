@@ -7,6 +7,7 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -284,7 +285,7 @@ describe('imports: create, map and preview', () => {
       createImportJob,
       await fileInput(1, `Name,Mobile,Village\nA,${phone()},X\n`),
     );
-    const name = `Fair sheet ${newId().slice(-8)}`;
+    const name = `Fair sheet ${testTag(8)}`;
     const mapped = await run(gm, mapImportJob, {
       entityId: 1,
       jobId: first.id,
@@ -490,8 +491,8 @@ describe('imports: create, map and preview', () => {
   });
 
   it('suggests a customer with the same name in the same village, and says why', async () => {
-    // Letters and digits only, so the name and village differ from every earlier run's.
-    const tag = newId().replace(/-/g, '').slice(-10);
+    // A tag of its own, so the name and village differ from every earlier run's.
+    const tag = testTag(10);
     const village = `Bhadra ${tag}`;
     const known = phone();
     const namesake = await run(gm, createLead, {
@@ -714,7 +715,7 @@ describe('imports: commit and rollback', () => {
   });
 
   it('stops at a bad row in the middle of a batch, records that row, and keeps nothing of the batch', async () => {
-    const tag = newId().replace(/-/g, '').slice(-8);
+    const tag = testTag(8);
     const names = [1, 2, 3, 4, 5].map((n) => `Middle ${tag} ${String(n)}`);
     const job = await previewedJob(
       gm,
@@ -760,7 +761,7 @@ describe('imports: commit and rollback', () => {
   });
 
   it('commits rows that share a customer with each other and with an existing one, each as its own lead', async () => {
-    const tag = newId().replace(/-/g, '').slice(-8);
+    const tag = testTag(8);
     const village = `Sardar ${tag}`;
     const known = phone();
     const existing = await run(gm, createLead, {

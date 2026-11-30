@@ -13,9 +13,11 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
+import { inLetters } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 // FN3 collections.
 export {
@@ -221,7 +223,7 @@ export async function createTestUser(
   options: { status?: string; twoFactorEnabled?: boolean; name?: string } = {},
 ): Promise<TestUser> {
   const id = newId();
-  const email = `user-${id.slice(-12)}@shakti.test`;
+  const email = `user-${inLetters(id.slice(-12))}@shakti.test`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into principals (id, kind, display_name) values (${id}, 'user', ${options.name ?? 'test user'})`;

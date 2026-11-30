@@ -16,6 +16,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import {
   executeCommand,
@@ -137,7 +138,7 @@ function post(
   return handler(new Request(url, { method: 'POST', headers, body }));
 }
 
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 function phone(): string {
   return testPhone();
 }

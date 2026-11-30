@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import {
   asPrincipal,
   closeDb,
@@ -7,6 +7,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -21,7 +22,7 @@ afterAll(closeDb);
 // Every name and village carries this run's tag, so earlier runs never answer these searches.
 // The tag is 24 random characters: the search also matches by spelling similarity, and two long
 // random tags never resemble each other, while two short ones sometimes do.
-const newTag = () => `t${newId().slice(-12)}${newId().slice(-12)}`;
+const newTag = () => `t${testTag(24)}`;
 const tag = newTag();
 /** The tag with one character dropped: no longer contained in a name, only close in spelling. */
 const misspelt = (text: string) => `${text.slice(0, 10)}${text.slice(11)}`;

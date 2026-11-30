@@ -14,6 +14,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import {
   createLead,
@@ -51,7 +52,7 @@ afterAll(async () => {
 vi.setConfig({ testTimeout: 60_000 });
 
 const CO = 2;
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 let numbers = 0;
 function phone(): string {
   numbers += 1;

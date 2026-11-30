@@ -13,6 +13,7 @@ import {
   principalFor,
   stageId,
   testPhone,
+  testTag,
   whatsappChannel,
   type WhatsAppChannelFixture,
   whatsappCustomer,
@@ -795,7 +796,7 @@ describe('the messaging worker’s definers', () => {
 
 describe('whatsapp_templates', () => {
   it('are registered by an Executive as pending, their status recorded only by the platform', async () => {
-    const name = `t_${newId().replaceAll('-', '').slice(-12)}`;
+    const name = `t_${testTag(12)}`;
     const id = newId();
     const insert = (who: Principal, status: string) =>
       rows(
