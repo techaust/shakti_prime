@@ -591,6 +591,10 @@ function Details({
   const { fieldError, formFailure } = useFieldFailure(failure, fields);
   const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
   const locked = flow.sanctionedLoadLockedAt !== null;
+  // Frozen while the feasibility approval waits for its decision; a return opens it again.
+  const underReview =
+    !locked && flow.gates.some((g) => g.gate === 'feasibility' && g.state === 'submitted');
+  const frozen = locked || underReview;
   const atSurvey = flow.stage === 'survey';
   const dates = [
     'registeredOn',
@@ -634,13 +638,13 @@ function Details({
     };
     const portalApplicationNo = text('portalApplicationNo');
     const consumerNo = text('consumerNo');
-    const load = locked ? flow.sanctionedLoadKw : text('sanctionedLoadKw');
+    const load = frozen ? flow.sanctionedLoadKw : text('sanctionedLoadKw');
     const bad = new Set<string>();
     if (portalApplicationNo !== null && !REFERENCE.test(portalApplicationNo)) {
       bad.add('portalApplicationNo');
     }
     if (consumerNo !== null && !REFERENCE.test(consumerNo)) bad.add('consumerNo');
-    if (!locked && load !== null && (!LOAD.test(load) || Number(load) <= 0)) {
+    if (!frozen && load !== null && (!LOAD.test(load) || Number(load) <= 0)) {
       bad.add('sanctionedLoadKw');
     }
     for (const key of dates) {
@@ -714,15 +718,21 @@ function Details({
           <Field
             id="subsidy-load"
             label={t('sanctionedLoadKw')}
-            helper={locked ? t('sanctionedLoadLocked') : t('sanctionedLoadHelper')}
+            helper={
+              locked
+                ? t('sanctionedLoadLocked')
+                : underReview
+                  ? t('sanctionedLoadUnderReview')
+                  : t('sanctionedLoadHelper')
+            }
             error={error('sanctionedLoadKw', t('loadWrong'))}
           >
             <Input
               name="sanctionedLoadKw"
               inputMode="decimal"
               defaultValue={flow.sanctionedLoadKw ?? ''}
-              readOnly={locked}
-              aria-readonly={locked ? true : undefined}
+              readOnly={frozen}
+              aria-readonly={frozen ? true : undefined}
             />
           </Field>
           {dates.map((key) => (

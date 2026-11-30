@@ -183,7 +183,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'feasibility',
       permission: 'projects.gate.approve',
       scope: 'entity',
-      guard: gate,
+      guard: allOf(gate, documents),
     },
     {
       from: ['feasibility'],
@@ -192,7 +192,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'agreement',
       permission: 'projects.gate.approve',
       scope: 'entity',
-      guard: allOf(gate, sanctionedLoad),
+      guard: allOf(gate, documents, sanctionedLoad),
       effects: [
         {
           key: 'lock_sanctioned_load',
@@ -242,7 +242,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'dbt_tracking',
       permission: 'projects.gate.approve',
       scope: 'entity',
-      guard: gate,
+      guard: allOf(gate, documents),
     },
     {
       from: ['dbt_tracking'],

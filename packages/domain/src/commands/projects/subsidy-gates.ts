@@ -88,7 +88,12 @@ async function moveGate(
 ): Promise<{ gate: SubsidyGateRow; to: SubsidyGateState; accountId: string }> {
   const { gate, stage, accountId } = await lockGate(ctx, input.entityId, input.gateId);
   const submitting = event === 'submit' || event === 'resubmit';
-  const missing = submitting ? await stageMissingDocuments(ctx.tx, gate.projectId, gate.gate) : [];
+  // A send and an approval ask the stage's mandatory documents (an approval again, for one
+  // unfiled since the gate was sent).
+  const missing =
+    submitting || event === 'approve'
+      ? await stageMissingDocuments(ctx.tx, gate.projectId, gate.gate)
+      : [];
   const moved = transition(
     subsidyGateMachine,
     {

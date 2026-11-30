@@ -1118,15 +1118,21 @@ const eventCatalogue = {
     payload: z.object({ accountId: IdSchema }).strict(),
   },
   'projects.project.completed': {
-    meaning: 'A project was completed with every step of its checklist done.',
-    emittedBy: ['projects.project.complete'],
+    meaning:
+      'A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4).',
+    emittedBy: ['projects.project.complete', 'projects.subsidy.credit'],
     subscribed: false,
     payload: z.object({ accountId: IdSchema }).strict(),
   },
   'projects.project.cancelled': {
     meaning:
-      'A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
-    emittedBy: ['projects.project.cancel', 'projects.project.cancel_for_order'],
+      'A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
+    emittedBy: [
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      // J4: a PM Surya Ghar project is cancelled with its subsidy flow.
+      'projects.subsidy.cancel',
+    ],
     subscribed: false,
     payload: z.object({ accountId: IdSchema }).strict(),
   },

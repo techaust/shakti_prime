@@ -269,6 +269,16 @@ const gateOf = (flow: SubsidyFlowDto, gate: string): string => {
   return found;
 };
 
+/** The audit rows of a project's own changes (aggregate `project`). */
+async function projectAudit(projectId: string): Promise<{ before: unknown; after: unknown }[]> {
+  return asMigrator(
+    (m) =>
+      m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where aggregate_type = 'project' and aggregate_id = ${projectId} order by created_at`,
+  );
+}
+
 async function eventsOf(projectId: string): Promise<string[]> {
   const rows = await asOutboxPublisher(
     (p) => p<{ type: string }[]>`
@@ -466,17 +476,44 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       reason: 'sanctioned_load_missing',
     });
     expect((await flowOf(manager, projectId)).gates[1]?.state).toBe('submitted');
+    // While the approval waits for its decision, the load the gate went with is frozen.
+    expect(
+      await failure(manager, updateSubsidyApplication, {
+        ...ref(),
+        ...APPLICATION,
+        sanctionedLoadKw: '4',
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_under_review' });
+    // A return opens it again; the gate then goes with the load recorded.
+    await run(gm, rejectSubsidyGate, { ...feasibility, reason: 'The sanctioned load is missing' });
     await run(manager, updateSubsidyApplication, {
       ...ref(),
       ...APPLICATION,
       sanctionedLoadKw: '4',
     });
+    // No portal date after today in India.
+    expect(
+      await failure(manager, updateSubsidyApplication, {
+        ...ref(),
+        ...APPLICATION,
+        sanctionedLoadKw: '5.5',
+        registeredOn: '2099-04-02',
+      }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_in_future' });
     await run(manager, updateSubsidyApplication, {
       ...ref(),
       ...APPLICATION,
       sanctionedLoadKw: '5.5',
-      registeredOn: '2098-04-02',
+      registeredOn: '2026-04-02',
     });
+    await run(manager, resubmitSubsidyGate, feasibility);
+    expect(
+      await failure(engineer, updateSubsidyApplication, {
+        ...ref(),
+        ...APPLICATION,
+        sanctionedLoadKw: '50',
+      }),
+    ).toMatchObject({ reason: 'sanctioned_load_under_review' });
     flow = await run<SubsidyFlowDto>(gm, approveSubsidyGate, feasibility);
     expect(flow).toMatchObject({ stage: 'agreement', sanctionedLoadKw: '5.50' });
     expect(flow.sanctionedLoadLockedAt).not.toBeNull();
@@ -494,9 +531,9 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...ref(),
       ...APPLICATION,
       sanctionedLoadKw: '5.50',
-      feasibilityApprovedOn: '2098-04-20',
+      feasibilityApprovedOn: '2026-04-20',
     });
-    expect(flow).toMatchObject({ sanctionedLoadKw: '5.50', feasibilityApprovedOn: '2098-04-20' });
+    expect(flow).toMatchObject({ sanctionedLoadKw: '5.50', feasibilityApprovedOn: '2026-04-20' });
     // The load increase was decided at the survey.
     expect(
       await failure(manager, updateSubsidyApplication, {
@@ -547,20 +584,45 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
     });
     await file(order, 'net_meter_certificate');
     await run(engineer, submitSubsidyGate, netMeter);
+    // The certificate unfiled after the gate was sent stops the approval.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update documents set unfiled_at = now(), unfiled_by = ${manager.id},
+                       unfiled_reason = 'subsidy suite: filed in error'
+                 where account_id = ${order.account} and requirement_key = 'net_meter_certificate'
+                   and unfiled_at is null`;
+      }),
+    );
+    expect(await failure(manager, approveSubsidyGate, netMeter)).toMatchObject({
+      code: 'validation_failed',
+      reason: 'documents_missing',
+    });
+    await file(order, 'net_meter_certificate');
     flow = await run<SubsidyFlowDto>(manager, approveSubsidyGate, netMeter);
     expect(flow.stage).toBe('dbt_tracking');
     expect(
-      await failure(engineer, creditSubsidy, { ...ref(), creditedOn: '2098-07-01' }),
+      await failure(engineer, creditSubsidy, { ...ref(), creditedOn: '2026-11-29' }),
     ).toMatchObject({
       code: 'forbidden',
     });
+    // Not a day after today in India.
+    expect(
+      await failure(manager, creditSubsidy, { ...ref(), creditedOn: '2099-07-01' }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_in_future' });
     flow = await run<SubsidyFlowDto>(manager, creditSubsidy, {
       ...ref(),
-      creditedOn: '2098-07-01',
+      creditedOn: '2026-11-29',
     });
-    expect(flow).toMatchObject({ stage: 'completed', subsidyCreditedOn: '2098-07-01' });
+    expect(flow).toMatchObject({ stage: 'completed', subsidyCreditedOn: '2026-11-29' });
     const project = await asPrincipal(manager, (context) => readProject(context.tx, E, projectId));
     expect(project.state).toBe('completed');
+    // The project's own change is recorded and announced, as J1's moves do.
+    expect(await eventsOf(projectId)).toContain('projects.project.completed');
+    expect(await projectAudit(projectId)).toContainEqual({
+      before: expect.objectContaining({ projectState: 'active' }) as unknown,
+      after: expect.objectContaining({ projectState: 'completed' }) as unknown,
+    });
     expect(
       await failure(manager, updateSubsidyApplication, { ...ref(), ...APPLICATION }),
     ).toMatchObject({ reason: 'subsidy_flow_closed' });
@@ -574,6 +636,8 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       'projects.subsidy.gate_submitted',
       'projects.subsidy.stage_moved',
       'projects.subsidy.gate_approved',
+      'projects.subsidy.gate_submitted',
+      'projects.subsidy.gate_rejected',
       'projects.subsidy.gate_submitted',
       'projects.subsidy.stage_moved',
       'projects.subsidy.gate_approved',
@@ -638,6 +702,15 @@ describe('the load increase and cancellation', () => {
     expect(await failure(manager, completeSubsidySurvey, ref)).toMatchObject({
       reason: 'project_surya_ghar_transition_not_allowed',
     });
+    // The project's own change is recorded and announced, as J1's cancel does.
+    expect(await eventsOf(projectId)).toContain('projects.project.cancelled');
+    expect(await projectAudit(projectId)).toContainEqual({
+      before: expect.objectContaining({ projectState: 'active' }) as unknown,
+      after: expect.objectContaining({
+        projectState: 'cancelled',
+        cancelReason: 'The customer chose another installer',
+      }) as unknown,
+    });
   });
 });
 
@@ -662,7 +735,7 @@ describe('every subsidy command is refused without its grant, and for another co
       [completeSubsidyInstallation, ref, accounts, manager],
       [signoffSubsidyQc, ref, engineer, manager],
       [installSubsidyNetMeter, ref, engineer, gm],
-      [creditSubsidy, { ...ref, creditedOn: '2098-07-01' }, engineer, manager],
+      [creditSubsidy, { ...ref, creditedOn: '2026-11-29' }, engineer, manager],
       [cancelSubsidy, { ...ref, reason: 'withdrew' }, engineer, manager],
       [submitSubsidyGate, gate, accounts, manager],
       [resubmitSubsidyGate, gate, accounts, manager],

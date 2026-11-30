@@ -845,6 +845,23 @@ const GUARDS: GuardCase[] = [
     code: 'validation_failed',
     reason: 'transition_reason_missing',
   },
+  // J4: an approval asks the stage's documents again.
+  {
+    fixture: 'subsidy_gate',
+    from: 'submitted',
+    event: 'approve',
+    record: { missingDocuments: ['net_meter_certificate'] },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
+  {
+    fixture: 'project_surya_ghar',
+    from: 'net_metering',
+    event: 'net_meter.installed',
+    record: { documentsComplete: false },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
   // J4: a gate moves only at its project's stage.
   {
     fixture: 'subsidy_gate',

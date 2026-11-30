@@ -108,7 +108,7 @@ export const subsidyGateMachine = defineMachine<
       to: 'approved',
       permission: 'projects.gate.approve',
       scope: 'entity',
-      guard: allOf(atStage, notSubmitter),
+      guard: allOf(atStage, notSubmitter, documentsComplete),
       effects: [
         {
           key: 'advance_project',

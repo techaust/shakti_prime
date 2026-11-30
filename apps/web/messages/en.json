@@ -621,6 +621,8 @@
     "subsidy_gate_not_at_stage": "This approval belongs to another stage of the project. Finish the current stage first.",
     "subsidy_gate_own_submission": "You sent this for approval, so someone else must record the approval.",
     "sanctioned_load_locked": "The sanctioned load was fixed when feasibility was approved, so it can no longer change.",
+    "sanctioned_load_under_review": "The feasibility approval is waiting for its decision, so the sanctioned load can't change now. Record the return first if it must change.",
+    "subsidy_date_in_future": "This date can't be later than today.",
     "subsidy_load_decided": "Whether the load must be increased is decided during the survey. It can no longer change.",
     "subsidy_modules_missing": "This order has no solar panels, so the material can't be marked as delivered. Check the order.",
     "subsidy_modules_not_dcr": "Some solar panels on this order are not made-in-India (DCR) panels, so the subsidy material can't be marked as delivered. Check the order's panels.",
@@ -8480,7 +8482,8 @@
       "save": "Save details",
       "referenceWrong": "Use letters, digits, - and / only, with no spaces.",
       "loadWrong": "Enter the load in kW, above zero, with up to two decimals.",
-      "dateWrong": "Enter the date as DD-MM-YYYY."
+      "dateWrong": "Enter the date as DD-MM-YYYY.",
+      "sanctionedLoadUnderReview": "Sent with the feasibility approval. It can change only if the approval is returned."
     },
     "dialogs": {
       "returnTitle": "Record a return: {gate}",

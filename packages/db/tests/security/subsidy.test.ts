@@ -53,7 +53,10 @@ async function removeFixture(): Promise<void> {
       await tx`delete from files where id::text like ${like}`;
       await tx`delete from project_assignments where id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
+      await tx`delete from sales_order_lines where sales_order_id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
+      await tx`delete from tax_rates where id::text like ${like}`;
+      await tx`delete from items where id::text like ${like}`;
     }),
   );
 }
@@ -194,7 +197,10 @@ async function gateId(e: number, gate: string): Promise<string> {
 async function setFlow(
   e: number,
   stage: string,
-  facts: { load?: string | null; gates?: Record<string, 'submitted' | 'approved'> } = {},
+  facts: {
+    load?: string | null;
+    gates?: Record<string, 'submitted' | 'approved' | 'rejected'>;
+  } = {},
 ): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -213,8 +219,9 @@ async function setFlow(
       for (const [gate, state] of Object.entries(facts.gates ?? {})) {
         await tx`update subsidy_gates
                     set state = ${state}, submitted_at = now(), submitted_by = ${MANAGER},
-                        decided_at = ${state === 'approved' ? new Date() : null},
-                        decided_by = ${state === 'approved' ? GM : null}
+                        decided_at = ${state === 'submitted' ? null : new Date()},
+                        decided_by = ${state === 'submitted' ? null : GM},
+                        rejection_reason = ${state === 'rejected' ? 'subsidy suite' : null}
                   where application_id = ${application(e)} and gate = ${gate}`;
       }
     }),
@@ -455,16 +462,27 @@ describe('writes', () => {
 
   it('the sanctioned load locks when feasibility is approved and never changes afterwards, on every path', async () => {
     await setFlow(1, 'feasibility', { gates: { feasibility: 'approved' } });
+    await file(1, 'sanctioned_load_letter', 'sanctioned_load_letter');
     expect(constraintOf(await trial(gm(), [moveTo(1, 'agreement')]))).toBe(
       'sanctioned_load_missing',
     );
-    // Recorded and changed freely before feasibility is approved.
+    // Recorded and changed freely before feasibility is sent.
+    await setFlow(1, 'feasibility');
+    await file(1, 'sanctioned_load_letter', 'sanctioned_load_letter');
     expect(
       await act(manager(), [
         sql`update subsidy_applications set sanctioned_load_kw = 4.00 where id = ${application(1)} returning id`,
         sql`update subsidy_applications set sanctioned_load_kw = 5.00 where id = ${application(1)} returning id`,
       ]),
     ).toBe(1);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_gates set state = 'approved', submitted_at = now(), submitted_by = ${MANAGER},
+                        decided_at = now(), decided_by = ${GM}
+                  where application_id = ${application(1)} and gate = 'feasibility'`;
+      }),
+    );
     expect(await act(gm(), [moveTo(1, 'agreement')])).toBe(1);
     const [locked] = await asMigrator(
       (m) =>
@@ -496,6 +514,119 @@ describe('writes', () => {
     expect(
       await trial(manager(), [
         sql`update subsidy_applications set sanctioned_load_kw = 5 where id = ${application(1)} returning id`,
+      ]),
+    ).toBe(1);
+  });
+
+  it('the sanctioned load is frozen while the feasibility approval waits for its decision; a return opens it', async () => {
+    const setLoad = (value: string) =>
+      sql`update subsidy_applications set sanctioned_load_kw = ${value}::numeric
+           where id = ${application(1)} returning id`;
+    await setFlow(1, 'feasibility', { load: '5.00', gates: { feasibility: 'submitted' } });
+    for (const who of [manager(), engineer(), actingAs('executive', 1, GM)]) {
+      expect(constraintOf(await trial(who, [setLoad('50.00')]))).toBe(
+        'sanctioned_load_under_review',
+      );
+    }
+    // The same load written again changes nothing and passes.
+    expect(await trial(manager(), [setLoad('5.00')])).toBe(1);
+    await setFlow(1, 'feasibility', { load: '5.00', gates: { feasibility: 'rejected' } });
+    expect(await trial(manager(), [setLoad('6.00')])).toBe(1);
+  });
+
+  it('a gate is approved and a gated stage left only with the stage’s documents still filed', async () => {
+    await setFlow(1, 'feasibility', { load: '5.00', gates: { feasibility: 'submitted' } });
+    const feasibility = await gateId(1, 'feasibility');
+    // The load letter was unfiled after the gate was sent (setFlow files none).
+    expect(constraintOf(await trial(gm(), [approve(feasibility, GM)]))).toBe(
+      'subsidy_documents_missing',
+    );
+    await setFlow(1, 'feasibility', { load: '5.00', gates: { feasibility: 'approved' } });
+    expect(constraintOf(await trial(gm(), [moveTo(1, 'agreement')]))).toBe(
+      'subsidy_documents_missing',
+    );
+    await file(1, 'sanctioned_load_letter', 'sanctioned_load_letter');
+    expect(await trial(gm(), [moveTo(1, 'agreement')])).toBe(1);
+  });
+
+  it('the guard holds the commands’ permissions: the credit for the company, the details for a writer', async () => {
+    await setFlow(1, 'dbt_tracking');
+    const credit = sql`update subsidy_applications set state = 'completed', subsidy_credited_on = current_date
+                        where id = ${application(1)} returning id`;
+    // The engineer on the project writes it, but records no subsidy: that is the company's.
+    expect(codeOf(await trial(engineer(), [credit]))).toBe('42501');
+    expect(await trial(manager(), [credit])).toBe(1);
+    // A person holding only projects.gate.approve (a customised role) changes no detail.
+    const approverOnly = principalFor('general_manager', [1], {
+      id: GM,
+      permissions: [
+        { key: 'projects.read', scope: 'entity' },
+        { key: 'projects.gate.approve', scope: 'entity' },
+      ],
+    });
+    expect(
+      codeOf(
+        await trial(approverOnly, [
+          sql`update subsidy_applications set discom = 'changed' where id = ${application(1)}`,
+        ]),
+      ),
+    ).toBe('42501');
+  });
+
+  it('material is delivered only when every solar module on the order is DCR, as the command asks', async () => {
+    await setFlow(1, 'material');
+    expect(constraintOf(await trial(manager(), [moveTo(1, 'installation')]))).toBe(
+      'subsidy_modules_missing',
+    );
+    const item = nextId();
+    const rate = nextId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr)
+          values (${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', false)`;
+        await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
+          values (${rate}, ${item}, 0.00, '2090-01-01', 'subsidy suite')`;
+        await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku, description,
+                   unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst, sgst, igst, line_total)
+          values (${nextId()}, 1, ${order(1)}, 1, ${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel',
+                  'nos', 6, 0, '8541', ${rate}, 0.00, 0, 0, 0, 0, 0)`;
+      }),
+    );
+    expect(constraintOf(await trial(manager(), [moveTo(1, 'installation')]))).toBe(
+      'subsidy_modules_not_dcr',
+    );
+    await asMigrator((m) => m`update items set is_dcr = true where id = ${item}`);
+    expect(await trial(manager(), [moveTo(1, 'installation')])).toBe(1);
+  });
+
+  it('no date of the subsidy is after today in India', async () => {
+    await setFlow(1, 'dbt_tracking');
+    for (const column of [
+      'registered_on',
+      'feasibility_approved_on',
+      'net_meter_installed_on',
+      'inspected_on',
+    ]) {
+      expect(
+        constraintOf(
+          await trial(manager(), [
+            sql`update subsidy_applications set ${sql.identifier(column)} = current_date + 2
+                 where id = ${application(1)}`,
+          ]),
+        ),
+      ).toBe('subsidy_date_in_future');
+    }
+    expect(
+      constraintOf(
+        await trial(manager(), [
+          sql`update subsidy_applications set state = 'completed', subsidy_credited_on = current_date + 2
+               where id = ${application(1)}`,
+        ]),
+      ),
+    ).toBe('subsidy_date_in_future');
+    expect(
+      await trial(manager(), [
+        sql`update subsidy_applications set registered_on = current_date - 1 where id = ${application(1)} returning id`,
       ]),
     ).toBe(1);
   });
@@ -586,8 +717,9 @@ describe('writes', () => {
         (rows) => (rows as unknown as unknown[]).length,
         (e: unknown) => codeOf(e as Error),
       );
-    expect(await lines(manager())).toBe(0);
-    expect(await lines(engineer())).toBe(0);
+    // The panel the DCR case put on the order.
+    expect(await lines(manager())).toBe(1);
+    expect(await lines(engineer())).toBe(1);
     expect(await lines(actingAs('field_engineer', 1, STRANGER))).toBe('42501');
     expect(await lines(actingAs('tele_caller_cc', 1, STRANGER))).toBe('42501');
     expect(await lines(manager(2))).toBe('42501');

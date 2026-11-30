@@ -8,7 +8,7 @@ import {
   type SubsidyStage,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readGates, readSubsidyFlow, stageMissingDocuments } from '../../queries/projects/subsidy';
@@ -19,10 +19,12 @@ import {
   type ProjectSuryaGharEvent,
   type ProjectSuryaGharRecord,
 } from '../../state-machines/machines/project-surya-ghar';
+import { requireEntity } from '../crm/opportunity-shared';
 import { lockProject, personActor, writeProject } from './project-shared';
 import {
   lockFlow,
   openSubsidyFlow,
+  requirePastDay,
   requireRunning,
   requireSuryaGhar,
   sameLoad,
@@ -101,7 +103,9 @@ const STAGE_AUDIT_FIELDS = [
   'sanctionedLoadLocked',
   'subsidyCreditedOn',
   'cancelReason',
+  // The project's own row when the flow ends, as J1's moves record it.
   'projectState',
+  'holdReason',
 ] as const;
 
 interface MoveOptions {
@@ -117,6 +121,13 @@ interface StageMoved {
     aggregateType: 'project';
     aggregateId: string;
     payload: { accountId: string; fromStage: SubsidyStage; stage: SubsidyStage };
+  };
+  /** The project's own event when the flow ended it (J1's `projects.project.completed`/`cancelled`). */
+  ended: {
+    entityId: number;
+    aggregateType: 'project';
+    aggregateId: string;
+    payload: { accountId: string };
   };
 }
 
@@ -184,10 +195,24 @@ async function moveStage(
   const ends = to === 'completed' || to === 'cancelled' ? to : undefined;
   if (ends !== undefined) {
     const project = await lockProject(ctx, flow.project.entityId, flow.project.id);
+    const projectCancelReason = ends === 'cancelled' ? cancelReason : null;
     await writeProject(ctx, project, {
       state: ends,
       stateChangedAt: ctx.now,
-      cancelReason: ends === 'cancelled' ? cancelReason : null,
+      holdReason: null,
+      cancelReason: projectCancelReason,
+    });
+    // The project's own change, as J1's moves record it.
+    ctx.audit({
+      aggregateType: 'project',
+      aggregateId: project.id,
+      entityId: project.entityId,
+      before: {
+        projectState: project.state,
+        holdReason: project.holdReason,
+        cancelReason: project.cancelReason,
+      },
+      after: { projectState: ends, holdReason: null, cancelReason: projectCancelReason },
     });
   }
   ctx.audit({
@@ -199,14 +224,12 @@ async function moveStage(
       sanctionedLoadLocked: app.sanctionedLoadLockedAt !== null,
       subsidyCreditedOn: app.subsidyCreditedOn,
       cancelReason: app.cancelReason,
-      ...(ends !== undefined ? { projectState: flow.project.state } : {}),
     },
     after: {
       subsidyStage: to,
       sanctionedLoadLocked: written.lockedAt !== null,
       subsidyCreditedOn: creditedOn,
       cancelReason,
-      ...(ends !== undefined ? { projectState: ends } : {}),
     },
   });
   return {
@@ -216,6 +239,12 @@ async function moveStage(
       aggregateType: 'project',
       aggregateId: flow.project.id,
       payload: { accountId: flow.project.accountId, fromStage: from, stage: to },
+    },
+    ended: {
+      entityId: app.entityId,
+      aggregateType: 'project',
+      aggregateId: flow.project.id,
+      payload: { accountId: flow.project.accountId },
     },
   };
 }
@@ -422,10 +451,14 @@ export const creditSubsidy = defineCommand({
   auditFields: [...STAGE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    // The company first: a request for another one is refused whatever it carries.
+    requireEntity(ctx, input.entityId);
+    requirePastDay(ctx, { creditedOn: input.creditedOn });
     const moved = await moveStage(ctx, input, 'subsidy.credited', {
       creditedOn: input.creditedOn,
     });
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    ctx.emit({ type: 'projects.project.completed', ...moved.ended });
     return moved.flow;
   },
 });
@@ -443,6 +476,7 @@ export const cancelSubsidy = defineCommand({
   async handler(ctx, input) {
     const moved = await moveStage(ctx, input, 'cancel', { reason: input.reason });
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    ctx.emit({ type: 'projects.project.cancelled', ...moved.ended });
     return moved.flow;
   },
 });
@@ -524,6 +558,33 @@ export const updateSubsidyApplication = defineCommand({
         reason: 'sanctioned_load_locked',
       });
     }
+    // Frozen while the feasibility approval waits for its decision, so the approver locks the load
+    // the gate was sent with; a return opens it again.
+    if (!sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)) {
+      const g = schema.subsidyGates;
+      const [review] = await ctx.tx
+        .select({ id: g.id })
+        .from(g)
+        .where(
+          and(
+            eq(g.applicationId, app.id),
+            eq(g.gate, 'feasibility'),
+            inArray(g.state, ['submitted', 'approved']),
+          ),
+        )
+        .limit(1);
+      if (review !== undefined) {
+        throw new DomainError('conflict', 'the sanctioned load is under review', {
+          reason: 'sanctioned_load_under_review',
+        });
+      }
+    }
+    requirePastDay(ctx, {
+      registeredOn: input.registeredOn,
+      feasibilityApprovedOn: input.feasibilityApprovedOn,
+      netMeterInstalledOn: input.netMeterInstalledOn,
+      inspectedOn: input.inspectedOn,
+    });
     if (input.loadEnhancementRequired !== app.loadEnhancementRequired && app.state !== 'survey') {
       throw new DomainError('conflict', 'the load increase is decided at the survey', {
         reason: 'subsidy_load_decided',

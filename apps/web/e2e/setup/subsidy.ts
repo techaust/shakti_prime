@@ -62,7 +62,7 @@ export async function ensureSubsidyJourneys(people: {
                    consumer_no, discom, sanctioned_load_kw, registered_on, created_by)
           values (${application}, ${e}, ${projectId}, 'feasibility', ${`JRN-RJ-${String(41 + i)}`},
                   ${`JRN${String(4100 + i)}`}, 'Journey electricity company', ${SUBSIDY_JOURNEY.load},
-                  '2098-04-02', ${people.projectManager})`;
+                  '2026-04-02', ${people.projectManager})`;
         const registration = id(0x0300 + i);
         await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
                    submitted_at, submitted_by, decided_at, decided_by)

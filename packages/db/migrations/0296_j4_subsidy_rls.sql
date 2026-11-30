@@ -44,15 +44,18 @@ create policy subsidy_applications_update on subsidy_applications for update to 
                    or ((select app.has_perm('projects.write:own')) and app.project_is_mine(project_id))));
 --> statement-breakpoint
 
--- 2. The application's guard: the `project_surya_ghar` machine's edges with their permissions and
---    the facts the database holds (documents filed, the stage's gate approved, the load recorded),
---    the load locked at feasibility, and nothing changed after the flow ended. The command fires the
---    machine first and names the refusal; this holds the line for any other path.
+-- 2. The application's guard: the `project_surya_ghar` machine's edges with the permissions the
+--    commands ask, and the facts the database holds (documents filed, the stage's gate approved,
+--    the load recorded, the order's panels DCR), the load frozen while feasibility is under review
+--    and locked when it is approved, the portal's dates never after today in India, and nothing
+--    changed after the flow ended. The command fires the machine first and names the refusal; this
+--    holds the same line for any other path.
 create or replace function app.subsidy_applications_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 declare
   v_writes boolean;
   v_edge text;
+  v_today date := (pg_catalog.now() at time zone 'Asia/Kolkata')::date;
 begin
   if not app.request_is_person() then
     raise exception 'only a person moves a subsidy application' using errcode = '42501';
@@ -62,6 +65,20 @@ begin
     raise exception 'the subsidy flow has ended'
       using errcode = 'check_violation', constraint = 'subsidy_flow_closed';
   end if;
+  v_writes := app.has_perm('projects.write:entity')
+              or (app.has_perm('projects.write:own') and app.project_is_mine(old.project_id));
+  -- The portal's and the bill's facts are written by whoever writes the project, as
+  -- projects.subsidy.application.update asks; an approver or a QC signer alone changes none.
+  if (new.portal_application_no, new.consumer_no, new.discom, new.sanctioned_load_kw,
+      new.load_enhancement_required, new.registered_on, new.feasibility_approved_on,
+      new.net_meter_installed_on, new.inspected_on)
+     is distinct from
+     (old.portal_application_no, old.consumer_no, old.discom, old.sanctioned_load_kw,
+      old.load_enhancement_required, old.registered_on, old.feasibility_approved_on,
+      old.net_meter_installed_on, old.inspected_on)
+     and not v_writes then
+    raise exception 'projects.write changes the subsidy details' using errcode = '42501';
+  end if;
   -- The lock: set only by the move out of feasibility; the load never changes once it is set.
   if old.sanctioned_load_locked_at is not null
      and new.sanctioned_load_kw is distinct from old.sanctioned_load_kw then
@@ -69,10 +86,30 @@ begin
       using errcode = 'check_violation', constraint = 'sanctioned_load_locked';
   end if;
   new.sanctioned_load_locked_at := old.sanctioned_load_locked_at;
+  -- Frozen while the feasibility approval is waiting for its decision, so the approver locks the
+  -- load the gate was sent with; a return opens it again.
+  if new.sanctioned_load_kw is distinct from old.sanctioned_load_kw
+     and exists (select 1 from public.subsidy_gates g
+                  where g.application_id = old.id and g.gate = 'feasibility'
+                    and g.state in ('submitted', 'approved')) then
+    raise exception 'the sanctioned load is under review'
+      using errcode = 'check_violation', constraint = 'sanctioned_load_under_review';
+  end if;
   if new.load_enhancement_required is distinct from old.load_enhancement_required
      and old.state <> 'survey' then
     raise exception 'the load increase is decided at the survey'
       using errcode = 'check_violation', constraint = 'subsidy_load_decided';
+  end if;
+  if (new.registered_on is distinct from old.registered_on and new.registered_on > v_today)
+     or (new.feasibility_approved_on is distinct from old.feasibility_approved_on
+         and new.feasibility_approved_on > v_today)
+     or (new.net_meter_installed_on is distinct from old.net_meter_installed_on
+         and new.net_meter_installed_on > v_today)
+     or (new.inspected_on is distinct from old.inspected_on and new.inspected_on > v_today)
+     or (new.subsidy_credited_on is distinct from old.subsidy_credited_on
+         and new.subsidy_credited_on > v_today) then
+    raise exception 'a date of the subsidy is after today'
+      using errcode = 'check_violation', constraint = 'subsidy_date_in_future';
   end if;
   if new.state is not distinct from old.state then
     return new;
@@ -84,11 +121,13 @@ begin
     end if;
     return new;
   end if;
-  v_writes := app.has_perm('projects.write:entity')
-              or (app.has_perm('projects.write:own') and app.project_is_mine(old.project_id));
-  if v_edge in ('survey>load_enhancement', 'survey>portal_registration',
-                'load_enhancement>portal_registration', 'agreement>material',
-                'material>installation', 'installation>qc', 'dbt_tracking>completed') then
+  if v_edge = 'dbt_tracking>completed' then
+    if not app.has_perm('projects.write:entity') then
+      raise exception 'projects.write for the company records the subsidy' using errcode = '42501';
+    end if;
+  elsif v_edge in ('survey>load_enhancement', 'survey>portal_registration',
+                   'load_enhancement>portal_registration', 'agreement>material',
+                   'material>installation', 'installation>qc') then
     if not v_writes then
       raise exception 'projects.write moves the flow' using errcode = '42501';
     end if;
@@ -115,12 +154,27 @@ begin
     raise exception 'the survey decides whether the load is increased first'
       using errcode = 'check_violation', constraint = 'subsidy_load_decided';
   end if;
+  -- Every move guarded by the stage's documents, the gated ones included, asks them again.
   if v_edge in ('survey>load_enhancement', 'survey>portal_registration',
-                'load_enhancement>portal_registration', 'agreement>material', 'installation>qc',
-                'qc>net_metering')
+                'load_enhancement>portal_registration', 'portal_registration>feasibility',
+                'feasibility>agreement', 'agreement>material', 'installation>qc',
+                'qc>net_metering', 'net_metering>dbt_tracking')
      and exists (select 1 from app.project_missing_documents(old.project_id, old.state)) then
     raise exception 'the stage''s mandatory documents are not filed'
       using errcode = 'check_violation', constraint = 'subsidy_documents_missing';
+  end if;
+  -- The order's solar modules: at least one, every one DCR (dcrRule(), question 5 (a)), until
+  -- J8 checks each serial.
+  if v_edge = 'material>installation' then
+    if not exists (select 1 from app.subsidy_module_lines(old.project_id) m where m.qty > 0) then
+      raise exception 'the order has no solar modules'
+        using errcode = 'check_violation', constraint = 'subsidy_modules_missing';
+    end if;
+    if exists (select 1 from app.subsidy_module_lines(old.project_id) m
+                where m.qty > 0 and not m.is_dcr) then
+      raise exception 'a solar module of the order is not DCR'
+        using errcode = 'check_violation', constraint = 'subsidy_modules_not_dcr';
+    end if;
   end if;
   if v_edge = 'feasibility>agreement' then
     if new.sanctioned_load_kw is null then
@@ -211,6 +265,13 @@ begin
     if new.state = 'approved' and new.decided_by = old.submitted_by then
       raise exception 'the person who submitted a gate does not approve it'
         using errcode = 'check_violation', constraint = 'subsidy_gate_own_submission';
+    end if;
+    -- An approval asks the stage's mandatory documents again: one unfiled since the gate was
+    -- sent stops it.
+    if new.state = 'approved'
+       and exists (select 1 from app.project_missing_documents(old.project_id, old.gate)) then
+      raise exception 'the gate''s mandatory documents are not filed'
+        using errcode = 'check_violation', constraint = 'subsidy_documents_missing';
     end if;
   else
     raise exception 'a subsidy gate has no move %', v_edge

@@ -9,6 +9,7 @@ import {
 } from '../../state-machines/machines/project-surya-ghar';
 import type { SubsidyApplicationRow } from '../../queries/projects/subsidy';
 import { requireEntity } from '../crm/opportunity-shared';
+import { istDay } from '../../projects/schedule';
 import type { ProjectRow } from './project-shared';
 
 /*
@@ -144,4 +145,27 @@ export const SUBSIDY_CONSTRAINT_REASONS = {
   subsidy_gate_not_at_stage: 'subsidy_gate_not_at_stage',
   subsidy_gate_own_submission: 'subsidy_gate_own_submission',
   subsidy_documents_missing: 'documents_missing',
+  sanctioned_load_under_review: 'sanctioned_load_under_review',
+  subsidy_date_in_future: 'subsidy_date_in_future',
+  subsidy_modules_missing: 'subsidy_modules_missing',
+  subsidy_modules_not_dcr: 'subsidy_modules_not_dcr',
 } as const;
+
+/**
+ * Refuses a day after today in India (`subsidy_date_in_future`), named by the field it was typed
+ * in, as `crm.consent.record` refuses a consent given in the future.
+ */
+export function requirePastDay(
+  ctx: CommandContext,
+  days: Readonly<Record<string, string | null | undefined>>,
+): void {
+  const today = istDay(ctx.now);
+  for (const [field, day] of Object.entries(days)) {
+    if (day !== null && day !== undefined && day > today) {
+      throw new DomainError('validation_failed', 'a subsidy date is after today', {
+        reason: 'subsidy_date_in_future',
+        issues: [{ path: field, message: 'after today' }],
+      });
+    }
+  }
+}
