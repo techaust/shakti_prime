@@ -374,6 +374,8 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // HP1 in-app help and feedback
+  'help.feedback.submit': 'feedbackSubmit',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -502,6 +504,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // HP1 in-app help and feedback
+  'help.feedback.submitted': 'feedbackSubmitted',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -679,6 +683,8 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // HP1: the screen feedback is about, a menu item's id.
+  'helpScreen',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1182,6 +1188,9 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // HP1 feedback: its screen, and how long it was (its words are not audited).
+  ['helpScreen', 'helpScreen'],
+  ['characters', 'number'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

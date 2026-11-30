@@ -327,6 +327,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     accounts: 'own',
     hr_admin: 'own',
   },
+  // HP1: the feedback people send from the help panel reaches the Executives only.
+  'help.feedback.read': { ...EXEC },
   'admin.users.write': { ...EXEC },
   'admin.roles.write': { ...EXEC },
   'admin.entities.write': { ...EXEC },

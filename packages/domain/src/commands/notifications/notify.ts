@@ -306,6 +306,22 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         },
       ];
     }
+    case 'help.feedback.submitted': {
+      // HP1: the company's active Executives (`help.feedback.read`) but the person who sent it;
+      // once a feedback. The notice carries no words: the centre reads them under the reader's
+      // own policies.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_feedback_people(${input.entityId}::smallint, ${input.feedbackId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'feedback_received',
+        subjectType: 'feedback',
+        subjectId: input.feedbackId,
+        payload: {},
+        dedupeKey: `feedback_received:${input.feedbackId}`,
+      }));
+    }
   }
 }
 
@@ -341,7 +357,7 @@ async function quoteLead(
  * `notifications.event.notify`: the notices one event stands for (`crm.opportunity.assigned`,
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
- * on WhatsApp on a lapsed quote, and J1's `projects.project.order_cancelled`), each for the person who acts on it in the event's company and
+ * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled` and HP1's `help.feedback.submitted`), each for the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({

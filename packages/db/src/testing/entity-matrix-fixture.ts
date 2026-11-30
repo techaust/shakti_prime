@@ -168,6 +168,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // HP1 help feedback.
+  help_feedback: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -255,6 +257,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
+      await tx`delete from help_feedback where id::text like ${like}`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
@@ -580,6 +584,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // HP1 help feedback.
+    help_feedback: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -1390,6 +1396,14 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+      }
+
+      // HP1: feedback the owner sent from a screen of each company.
+      for (const e of ALL_ENTITY_IDS) {
+        const feedback = per(e, 0xd0);
+        await tx`insert into help_feedback (id, entity_id, author_id, screen, body)
+          values (${feedback}, ${e}, ${ownerId}, 'leads', 'matrix feedback')`;
+        rows.help_feedback.push({ key: feedback, entities: [e] });
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.

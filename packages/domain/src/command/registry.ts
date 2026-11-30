@@ -306,6 +306,8 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// HP1 in-app help and feedback.
+import { submitFeedback } from '../commands/help/submit-feedback';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -620,6 +622,8 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // HP1 in-app help and feedback.
+  [submitFeedback.name]: submitFeedback,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

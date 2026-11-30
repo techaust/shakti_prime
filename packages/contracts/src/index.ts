@@ -149,3 +149,5 @@ export * from './finance/index';
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export * from './help';

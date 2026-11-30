@@ -488,6 +488,9 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // HP1: the feedback people send from the help panel, read with help.feedback.read for the
+  // company (docs/03-roadmap-appendix/phase7.md §4)
+  'help_feedback',
 ] as const;
 
 /**

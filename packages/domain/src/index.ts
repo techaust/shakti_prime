@@ -1166,3 +1166,5 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export { submitFeedback } from './commands/help/submit-feedback';

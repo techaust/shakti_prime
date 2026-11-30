@@ -111,6 +111,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // HP1 help feedback.
+  'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

@@ -302,6 +302,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // HP1: feedback from the help panel, told to the company's Executives.
+  'help.feedback.submitted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },

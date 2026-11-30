@@ -89,6 +89,9 @@ export const PERMISSION_KEYS = [
   'audit.read',
   'imports.write',
   'profile.write',
+  // HP1: reading the feedback people send from the help panel (docs/03-roadmap-appendix/phase7.md
+  // §4), and being told of it.
+  'help.feedback.read',
   'admin.users.write',
   'admin.roles.write',
   'admin.entities.write',
@@ -248,6 +251,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'integrations.dlq.replay',
   // Pipelines, stages, dispositions and score rules shape every caller's work (design §4).
   'crm.config.write',
+  // HP1: what people wrote about the app is read by people, never by an agent.
+  'help.feedback.read',
   // Where leads come in from, and the keys that let a website send them (design phase2 §4).
   'crm.sources.write',
   // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
@@ -442,6 +447,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'audit.read': ['entity', 'all'],
   'imports.write': ['entity', 'all'],
   'profile.write': ['own'],
+  // HP1 help feedback.
+  'help.feedback.read': ['entity', 'all'],
   'admin.users.write': ['all'],
   'admin.roles.write': ['all'],
   'admin.entities.write': ['all'],

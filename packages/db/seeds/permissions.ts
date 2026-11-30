@@ -80,6 +80,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'audit.read': 'See the audit trail',
   'imports.write': 'Import leads, customers and items from files',
   'profile.write': 'Change their own screen settings, such as light or dark',
+  // HP1 help feedback.
+  'help.feedback.read': 'Read the feedback people send from the help panel',
   'admin.users.write': 'Manage users',
   'admin.roles.write': 'Manage roles',
   'admin.entities.write': 'Manage entities',

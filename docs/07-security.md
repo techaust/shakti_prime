@@ -181,6 +181,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `audit.read` | all | entity | – | – | – | – | – | – | – | entity | – |
 | `imports.write` | all | entity | – | – | – | – | – | – | – | – | – |
 | `profile.write` | own | own | own | own | own | own | own | own | own | own | own |
+| `help.feedback.read` | all | – | – | – | – | – | – | – | – | – | – |
 | `admin.users.write` / `.roles.write` / `.entities.write` / `.integrations.write` / `.flags.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `integrations.dlq.replay` | all | – | – | – | – | – | – | – | – | – | – |
 | `files.process` | – | – | – | – | – | – | – | – | – | – | – |

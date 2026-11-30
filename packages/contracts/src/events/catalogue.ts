@@ -16,6 +16,7 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { HelpScreenSchema } from '../help';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 
 /**
@@ -1200,6 +1201,15 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  'help.feedback.submitted': {
+    meaning:
+      'A person sent feedback about a screen from its help panel; the people of the company who read feedback are told.',
+    emittedBy: ['help.feedback.submit'],
+    // The notify worker tells the Executives (`feedback_received`).
+    subscribed: true,
+    payload: z.object({ screen: HelpScreenSchema, authorId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

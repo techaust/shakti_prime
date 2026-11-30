@@ -262,6 +262,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // HP1: feedback is sent and never changed or removed (help-feedback.test.ts).
+    help_feedback: { i: true, u: false },
   };
 
   /**

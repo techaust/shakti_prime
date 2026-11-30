@@ -53,6 +53,8 @@ const Count = z.number().int().min(0);
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
+ * - `feedback_received`: a person sent feedback about a screen from its help panel, for the people
+ *   of its company who read feedback (`help.feedback.read`, the Executives) (HP1).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -81,6 +83,8 @@ export const NOTICE_TYPES = [
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
   'loan_rejected',
+  // HP1: feedback sent from the help panel.
+  'feedback_received',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -98,6 +102,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'purchase_order',
   // J1.
   'project',
+  // HP1.
+  'feedback',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -141,6 +147,14 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /**
+     * HP1: for feedback, the screen it is about (a menu item's id, or `general`), what the person
+     * wrote and their name, when the reader may read feedback; null otherwise.
+     */
+    feedback: z
+      .object({ screen: z.string(), text: z.string(), from: z.string().nullable() })
+      .strict()
+      .nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -313,6 +327,8 @@ export const NOTICE_EVENT_TYPES = [
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
   'crm.loan.rejected',
+  // HP1: feedback from the help panel, told to the people who read it.
+  'help.feedback.submitted',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -477,6 +493,16 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       loanId: IdSchema,
       rejectedBy: IdSchema,
+    })
+    .strict(),
+  // HP1: feedback sent from the help panel: the people of its company who read feedback are told,
+  // except the person who sent it.
+  z
+    .object({
+      event: z.literal('help.feedback.submitted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      feedbackId: IdSchema,
     })
     .strict(),
 ]);
