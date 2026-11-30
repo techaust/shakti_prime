@@ -25,7 +25,7 @@ export const requestGuide = defineCommand({
   input: RequestGuideInput,
   output: GuideRequestedDto,
   auditFields: ['documentType'],
-  async handler(ctx, input) {
+  handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const guide = guideFor(ctx.principal.roleKey);
     if (guide === undefined) throw new DomainError('not_found', 'no guide for this role');
@@ -45,6 +45,6 @@ export const requestGuide = defineCommand({
       before: null,
       after: { documentType },
     });
-    return { fileId, guide };
+    return Promise.resolve({ fileId, guide });
   },
 });
