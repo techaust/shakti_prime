@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 30-11-2026 04:20 UTC
+updated: 30-11-2026 06:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -289,3 +289,11 @@ run_file: none
 wait_for: none
 done_when: report: outbox-route-flake
 note: tooling and tests, from main af6992d6 (no run file; slug outbox-route-flake; the report is the done_when commit's body). apps/web/tests/outbox-event-route.test.ts:282 "the publisher delivers a subscribed event to its worker through the same path" fails now and then in the whole web security suite and passes alone (25 of 25 on 30-11; seen in the whole suite on TC3's and J9's branches on 29-11 and 30-11; STATUS's follow-up "outbox route timing"). Find the root cause as lane 192 did for the Tally card (#323): run the web suite whole on your slot database until it fails (`pnpm --filter web test:security`, through heavy.sh; never turbo with more than one package at once on one database), read what the publisher and the route saw (claimed, published, skipped, failed, deadLettered in its log lines; another test's rows in outbox_events, a shared subscription, a clock or ordering race), prove it with a test that fails before the fix, then fix the cause, not a timeout or a retry. Do not change a vitest config unless that is the root cause, and say so if it is (it is a checks file). Run the whole web suite at least 5 times after the fix and give the count. Checks: typecheck, lint of the folders edited, the web security suite. Commit with the subject "report: outbox-route-flake" and push; the lead opens the pull request.
+
+lane: 201
+role: prep
+branch: feat/fn3-collections
+run_file: docs/runs/phase5/fn3-collections.md
+wait_for: none
+done_when: report: fn3-collections prepped after r3
+note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 is being prepped after R3 in the lead's VM and merges first; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: fn3-collections prepped after r3".

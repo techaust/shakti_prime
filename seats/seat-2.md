@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 30-11-2026 05:45 UTC
+updated: 30-11-2026 06:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -418,3 +418,11 @@ run_file: none
 wait_for: none
 done_when: report: checks-ok-own-changes trap
 note: #325 is open (the lead added CLAUDE.md's line, 7ec56ff7; pull it first). One low finding from the lead's read: with `set -E` the ERR trap is inherited into command substitutions, so a command failing inside an unguarded `$(…)` (for example `judged=$(… | jq -rs …)`) runs `lapse` inside the subshell: the label comes off, but the subshell then exits 0, its say line becomes the captured value, and the outer step carries on and can print the "checks-ok stays" summary too. Make the trap act only in the main shell (in a subshell, `exit 1`, so the failure reaches the outer shell and its trap there), or another way that keeps one summary line and the label off; add a step case in merge-workflows.test.ts where jq fails inside that substitution (a stand-in that makes it fail) and assert one `gh pr edit` and no stays line. Nothing else changes. Checks as before. Commit with the subject "report: checks-ok-own-changes trap" and push.
+
+lane: 200
+role: prep
+branch: feat/h3-stock-counts
+run_file: docs/runs/phase3/h3-stock-counts.md
+wait_for: none
+done_when: report: h3-stock-counts prepped after r3
+note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 is being prepped after R3 in the lead's VM and merges first; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: h3-stock-counts prepped after r3".

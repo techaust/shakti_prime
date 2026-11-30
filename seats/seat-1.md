@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 30-11-2026 04:20 UTC
+updated: 30-11-2026 06:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -379,3 +379,11 @@ run_file: none
 wait_for: none
 done_when: report: transit-bin-audit-batch
 note: a follow-up, from main af6992d6 (no run file; slug transit-bin-audit-batch; the report is the done_when commit's body; Tier C). packages/domain/tests/commands/inventory.test.ts:122 "give the transit hub one bin per pair, and a later hub its pairs" fails on a database that has run the suites many times: an insert over every transit bin (one per pair of hubs; the follow-up names the audit insert) passes Postgres's limit of 65,534 bind parameters, because each run adds hubs. Find the statement (the command or definer that creates the pairs' bins and its audit rows), and make it safe at any number of hubs in the same transaction: insert in chunks below the limit, or as one set-based INSERT ... SELECT in SQL with no per-row parameters (prefer the set-based form if the code allows it). A test that fails before the fix: enough hubs that the old statement passes the limit (or a unit test of the chunking at its boundary, if seeding that many hubs is slow; say which). Same audit rows, same events, same results as before. Checks: typecheck, lint of the folders edited, the domain suite and the security suite on your slot database. Commit with the subject "report: transit-bin-audit-batch" and push; the lead opens the pull request.
+
+lane: 202
+role: prep
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: none
+done_when: report: j6-qc-costs prepped after r3
+note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 is being prepped after R3 in the lead's VM and merges first; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: j6-qc-costs prepped after r3".
