@@ -2087,6 +2087,20 @@
       "when": 1796041927734,
       "tag": "0297_backup_messaging_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1796078170402,
+      "tag": "0298_lead_search_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1796078176417,
+      "tag": "0299_lead_search_scored",
+      "breakpoints": true
     }
   ]
 }

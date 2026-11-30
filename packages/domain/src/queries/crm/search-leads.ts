@@ -5,11 +5,11 @@ import {
   type LeadSearchHitDto as LeadSearchHit,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
-import { matchTier, resembles, similarityTo, useNameSimilarity } from '../name-match';
+import { useNameSimilarity } from '../name-match';
 import { parseQueryInput } from '../parse-input';
-import { containsPattern, matchesBySimilarity, phoneDigits } from '../search-text';
+import { matchesBySimilarity, phoneDigits } from '../search-text';
 import { scopeFilter } from './list-leads';
 
 type SearchContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -33,14 +33,19 @@ function reversed(digits: string): string {
  *
  * Under the policies Postgres will not use `ilike` or pg_trgm's operators (not leakproof) as an
  * index condition, so on its own this query would test every lead in the caller's scope (1.3 s
- * for an Executive at 50,000 leads, docs/04-architecture-appendix/lists.md). The candidates therefore come first
- * from `app.lead_search_ids()` (0052), a security-definer lookup that uses the trigram indexes on
- * the customer, contact and village names and the index on the phone written backwards
- * (`contact_phones.e164_reversed`, 0051), keeps to the leads and customers the caller may read
- * as the policies do, and returns the ids of the first `limit` matches in this query's order
- * (never more than 200). This query then reads only those leads, under the policies, with all its
- * own conditions and its order, so what the caller sees is exactly what RLS allows and what the
- * search found before.
+ * for an Executive at 50,000 leads, docs/04-architecture-appendix/lists.md). The leads therefore
+ * come from `app.lead_search_ids()` (0052, last changed in 0299), a security-definer lookup that
+ * finds the matches through the indexes on the customer, contact and village names and on the
+ * phone written backwards (`contact_phones.e164_reversed`, 0051), keeps to the leads and
+ * customers the caller may read as the policies do, and returns the ids of the first `limit`
+ * matches in the search's order (never more than 200). This query reads those leads under the
+ * policies, in the lookup's order, so what the caller sees is exactly what RLS allows.
+ *
+ * The match is not tested again here: with the contacts' and phones' policies its subqueries
+ * cost more to plan than the lookup takes to run (about 30 ms of planning on every search at
+ * 50,000 leads, lists.md "Search at volume"). `search-equivalence.test.ts` holds the lookup and
+ * this query together to the plain query over the policies, which tests every condition and orders
+ * the leads itself, for every kind of caller.
  */
 export async function searchLeads(ctx: SearchContext, rawInput: unknown): Promise<LeadSearchHit[]> {
   const { query } = await leadSearchQuery(ctx, rawInput);
@@ -58,7 +63,6 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const input = parseQueryInput(SearchInput, rawInput, 'crm.lead.search');
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const q = input.q;
-  const pattern = containsPattern(q);
   const digits = phoneDigits(q);
   const bySpelling = matchesBySimilarity(q);
   if (bySpelling) await useNameSimilarity(ctx.tx);
@@ -68,8 +72,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const cs = schema.customerSites;
   const pl = schema.pipelines;
 
-  // The candidates in the search's order (`n`), found through the indexes by the definer lookup
-  // (0052), then read here under the policies.
+  // The lookup's leads with their place in the search's order (`n`).
   const phoneReversed = digits === undefined ? null : reversed(digits);
   const candidate = sql`app.lead_search_ids(${q}::text, ${bySpelling}::boolean, ${phoneReversed}::text, ${input.limit}::integer) with ordinality as candidate(id, n)`;
 
