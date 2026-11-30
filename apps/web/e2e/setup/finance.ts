@@ -58,11 +58,11 @@ async function ensureDealer(
 }
 
 /**
- * The dealer's confirmed order, made once: 2 solar modules at ₹12,000 with 12% GST and 10 metres
+ * The customer's confirmed order (a dealer's for FN1, FN3's customers too), made once: 2 solar modules at ₹12,000 with 12% GST and 10 metres
  * of cable at ₹85.50 with 18%, within the state (₹27,889 with rounding), written as a draft and
  * confirmed by the converter through `sales.order.confirm`.
  */
-async function ensureConfirmedOrder(
+export async function ensureConfirmedOrder(
   converterId: string,
   accountId: string,
   soNo: string,
@@ -78,7 +78,8 @@ async function ensureConfirmedOrder(
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                  round_off, grand_total, created_by)
-               values (${id}, ${COMPANY}, ${soNo}, '2026-27', ${accountId}, 'dealer',
+               values (${id}, ${COMPANY}, ${soNo}, '2026-27', ${accountId},
+                       (select a.type from accounts a where a.id = ${accountId}),
                        ${QUOTE_JOURNEY_IDS.tier}, '08', 'intra', 'draft', 24855.00, 1516.95, 1516.95,
                        0, 3033.90, 0.10, 27889.00, ${converterId})`;
       await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,

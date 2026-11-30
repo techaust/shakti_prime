@@ -17,6 +17,14 @@ import { assertLocalDatabase } from './local-database';
 export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// FN3 collections.
+export {
+  dueMilestone,
+  paymentDueTemplate,
+  reminderCustomer,
+  type DueMilestone,
+  type ReminderCustomer,
+} from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
@@ -434,6 +442,13 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // J3: a company's document requirements, read by every principal acting in it; a customer's
+  // documents, read by documents.read per scope and a sensitive one only with
+  // documents.sensitive.read; an identity document's last four digits, read with its document
+  // and only with documents.sensitive.read (docs/03-roadmap-appendix/phase4.md §6.3)
+  'document_requirements',
+  'documents',
+  'identity_documents',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',
@@ -476,6 +491,9 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // FN3: a milestone's payment reminders, read with finance.read over the order
+  // (docs/03-roadmap-appendix/phase5.md §7.2)
+  'payment_reminders',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

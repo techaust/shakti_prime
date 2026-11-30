@@ -351,6 +351,7 @@ function fakeSender(kv: KeyValue = memoryKeyValue()) {
         hosted: false,
         buttonSecret: SECRET,
         store: memoryFileStore('memory'),
+        siteUrl: undefined,
       },
     );
   return { sent, send };
