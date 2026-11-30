@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [help](#help)
 - [Payloads](#payloads)
 
 ## Rules
@@ -54,7 +55,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-101 types, 36 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+102 types, 37 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -256,6 +257,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+
+### help
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`help.feedback.submitted`](#helpfeedbacksubmitted) | A person sent feedback about a screen from its help panel; the people of the company who read feedback are told. | `help.feedback.submit` | `POST /api/v1/workers/outbox/help.feedback.submitted` (QStash URL group `evt-help.feedback.submitted`) |
 
 ## Payloads
 
@@ -993,3 +1000,10 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### help.feedback.submitted
+
+| Field | Type |
+|---|---|
+| `screen` | text matching `^[a-z][a-z0-9-]{0,59}$` |
+| `authorId` | id |

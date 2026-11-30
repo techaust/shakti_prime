@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { loadHelp, sendFeedback, type HelpView } from '../../actions/help';
+import { helpScreenOf } from '../../help/registry';
 import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -42,7 +43,9 @@ export function HelpPanel({
 }) {
   const t = useTranslations('help');
   const pathname = usePathname();
-  const [view, setView] = useState<HelpView | undefined>();
+  const [loaded, setLoaded] = useState<HelpView | undefined>();
+  // The help last read, while it is still this screen's: another screen's never shows.
+  const view = loaded?.screen === helpScreenOf(pathname) ? loaded : undefined;
   const help = useQuery<HelpView>();
   const { load } = help;
 
@@ -51,7 +54,7 @@ export function HelpPanel({
     load(
       () => loadHelp(pathname),
       (data) => {
-        setView(data);
+        setLoaded(data);
       },
     );
   }, [open, pathname, load]);
