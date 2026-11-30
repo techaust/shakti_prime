@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 15:30 UTC
+updated: 30-11-2026 17:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -506,3 +506,12 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: review: dp1-privacy-rights re-checked
 done_when: report: dp1-privacy-rights fixes 2
 note: The re-check's R1 (medium) before the merge: an erasure removes the bytes of every file it marks deleted, in every company, not only the request's company: the worker that handles the erased files' event acts per file under the files path's own rules (as system:workers, with files.process, per file's company), with a test that erases a person holding files in two companies and finds both keys gone from the store stand-in; a failed delete is kept for the next sweep as finding 8's fix does. R2 to R4 stay follow-ups (list them in the report). Do not change the Review section's statuses. Checks as before (the security suite and the privacy journeys) and report: dp1-privacy-rights fixes 2.
+
+
+lane: 237
+role: build
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: none
+done_when: report: j7-whatsapp-documents early check
+note: briefed by the lead 30-11-2026 from main 1f35b227 (J1 and J3 merged). Stop at the early check.
