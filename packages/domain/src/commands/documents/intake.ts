@@ -33,15 +33,19 @@ import type { ScanResult } from '../files/shared';
 /** The platform as the machine sees it. */
 export const DOCUMENT_PLATFORM: Actor = { kind: 'system', job: 'document-collection' };
 
-const Scan = z
-  .object({
-    verdict: z.string().optional(),
-    sanitising: z.string().optional(),
-    lastFour: z
-      .object({ aadhaar: z.array(z.string()), bankAccount: z.array(z.string()) })
-      .optional(),
-  })
-  .loose();
+/** A file's checks as the definer answers them: JSON text, as a raw query returns `jsonb`. */
+const Scan = z.preprocess(
+  (value) => (typeof value === 'string' ? (JSON.parse(value) as unknown) : value),
+  z
+    .object({
+      verdict: z.string().optional(),
+      sanitising: z.string().optional(),
+      lastFour: z
+        .object({ aadhaar: z.array(z.string()), bankAccount: z.array(z.string()) })
+        .optional(),
+    })
+    .loose(),
+);
 
 /** What `app.document_intake_facts()` answers of a document taken in. */
 const IntakeFactsRow = z.object({
