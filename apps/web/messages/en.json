@@ -8030,12 +8030,12 @@
       "requirement": "Filed as",
       "noRequirement": "None of these",
       "fileSubmit": "File document",
-      "filedToast": "Document filed",
+      "filedToast": "Document filed.",
       "rejectTitle": "Reject this document",
       "rejectIntro": "Say why, so the team knows. The copy we kept is removed; the message stays in the chat.",
       "reason": "Why it is rejected",
       "rejectSubmit": "Reject document",
-      "rejectedToast": "Document rejected"
+      "rejectedToast": "Document rejected."
     },
     "ask": {
       "heading": "Documents asked for on WhatsApp",
@@ -8057,7 +8057,7 @@
       "replaced": "A newer ask replaced this one.",
       "askButton": "Ask on WhatsApp",
       "askLabel": "Ask on WhatsApp for {step}",
-      "askedToast": "Asked the customer on WhatsApp",
+      "askedToast": "Asked the customer on WhatsApp.",
       "waiting": "{count, plural, one {# document from this customer waits for a person.} other {# documents from this customer wait for a person.}}",
       "openQueue": "Check documents"
     },
@@ -8070,7 +8070,7 @@
       "off": "Off: clear papers from the customer's own number are filed on their own.",
       "switchOff": "Switch off",
       "switchOn": "Switch on",
-      "savedToast": "Saved"
+      "savedToast": "Saved."
     }
   },
   "holds": {

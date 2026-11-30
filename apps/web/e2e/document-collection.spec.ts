@@ -1,0 +1,110 @@
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+import { DOCUMENT_COLLECTION_JOURNEY } from './support/users';
+
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): the Project
+// Manager checks the papers customers sent back on WhatsApp, opens a masked copy, files one and
+// rejects another, and asks a project's customer on WhatsApp for a step's papers; the Executive
+// switches the company's trial off and on again.
+
+const journey = () => DOCUMENT_COLLECTION_JOURNEY.projects[projectName()];
+
+test.describe('documents waiting for a person, for the Project Manager', () => {
+  test.use(signedInAs('projectManager'));
+
+  test('opens a masked copy, files one paper and rejects another', async ({ page }) => {
+    const { projectNo } = journey();
+    await page.goto('/projects/documents');
+    await expect(page.getByRole('heading', { name: 'Documents to check', level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle(/^Documents to check · /);
+    const items = page
+      .getByRole('list', { name: 'Documents waiting for a person' })
+      .getByRole('listitem')
+      .filter({ hasText: projectNo });
+    await expect(items).toHaveCount(2);
+    const bill = items.filter({ hasText: 'We think this is Electricity bill (62% sure).' });
+    const other = items.filter({ hasText: 'Not one of the documents we asked for' });
+    await expect(bill.getByText('We are not sure what it is')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'documents-to-check');
+
+    // The masked copy opens in a new tab through a short-lived address.
+    const opened = page.waitForEvent('popup');
+    await (await hydrated(bill.getByRole('button', { name: 'Open' }))).click();
+    const tab = await opened;
+    await expect.poll(() => tab.url()).toContain('/api/v1/files/local/');
+    await tab.close();
+
+    await bill.getByRole('button', { name: 'File it' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'File this document' })).toBeVisible();
+    // The suggestion is chosen, and the first paper the ask named.
+    await expect(dialog.getByLabel('What the paper is')).toHaveValue('electricity_bill');
+    await expect(dialog.getByLabel('Filed as')).toHaveValue('electricity_bill');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'File document' }).click();
+    await expect(page.getByText('Document filed.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(items).toHaveCount(1);
+
+    await other.getByRole('button', { name: 'Reject' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Reject this document' })).toBeVisible();
+    await dialog.getByLabel('Why it is rejected').fill('An agreement, not the bill we asked for');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Reject document' }).click();
+    await expect(page.getByText('Document rejected.')).toBeVisible();
+    await expect(items).toHaveCount(0);
+  });
+
+  test('asks the customer on WhatsApp for a step’s papers, once a day', async ({ page }) => {
+    const { projectNo } = journey();
+    await page.goto('/projects');
+    await page.getByRole('link', { name: projectNo }).first().click();
+    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: 'Documents' }).click();
+    const tab = page.getByRole('region', { name: 'Documents asked for on WhatsApp' });
+    await expect(tab).toBeVisible();
+    const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
+    await expect(survey.getByText(/^Still needed: /)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'project-documents', { element: tab });
+
+    const ask = await hydrated(survey.getByRole('button', { name: 'Ask on WhatsApp for Survey' }));
+    await ask.click();
+    await expect(page.getByText('Asked the customer on WhatsApp.')).toBeVisible();
+    await expect(survey.getByText(/^Asked on /)).toBeVisible();
+    // A second ask for the step the same day is refused, with what to do instead.
+    await ask.click();
+    await expect(
+      page.getByText('You already asked the customer for this step's documents today', {
+        exact: false,
+      }),
+    ).toBeVisible();
+  });
+});
+
+test.describe('the trial, for the Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('switches every document waiting for a person off and on again', async ({ page }) => {
+    await page.goto('/settings/document-requirements');
+    await expect(page).toHaveTitle(/^Document requirements · /);
+    const trial = page.getByRole('region', { name: 'Documents sent on WhatsApp' });
+    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await (await hydrated(trial.getByRole('button', { name: 'Switch off' }))).click();
+    await expect(
+      trial.getByText("Off: clear papers from the customer's own number are filed on their own."),
+    ).toBeVisible();
+    // Back on, as the seed leaves it, so every run starts in the trial.
+    await trial.getByRole('button', { name: 'Switch on' }).click();
+    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+  });
+});

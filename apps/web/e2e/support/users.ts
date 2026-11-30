@@ -946,3 +946,32 @@ export const SCHEDULE_JOURNEY = {
   awayDay: Record<ProjectName, string>;
   [key: string]: unknown;
 };
+
+/**
+ * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
+ * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
+ * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * company has an approved template for asking. Every name and number is a test value.
+ */
+export const DOCUMENT_COLLECTION_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': {
+      projectNo: 'JWD/PRJ/2026-27/0001',
+      customer: 'Journey WhatsApp papers, light',
+      phone: '+919876540061',
+    },
+    'desktop-dark': {
+      projectNo: 'JWD/PRJ/2026-27/0002',
+      customer: 'Journey WhatsApp papers, dark',
+      phone: '+919876540062',
+    },
+    phone: {
+      projectNo: 'JWD/PRJ/2026-27/0003',
+      customer: 'Journey WhatsApp papers, phone',
+      phone: '+919876540063',
+    },
+  },
+  template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+} as const;
