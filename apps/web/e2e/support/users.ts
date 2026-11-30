@@ -241,8 +241,13 @@ export function warrantyJourneyOf(project: ProjectName) {
     village,
     sku: `JRN-WTY-${tag}`,
     pump: `Journey pump ${tag}`,
-    /** The in-warranty serials start with this; the seed adds one with a suffix of its own. */
+    /** The seeded closed claim's serials, in warranty: `-C1` failed, `-C2` replaced it. */
     validSerial: `JWS-${tag}-V`,
+    /**
+     * The serial in warranty no claim has named starts with this, then the seed's suffix. It shares
+     * no prefix with the closed claim's, whose replacement the walk must never pick.
+     */
+    freeSerial: `JWS-${tag}-F-`,
     expiredSerial: `JWS-${tag}-OLD`,
     closedClaimNo: `JRN/WC/${tag}/CLOSED`,
   };
