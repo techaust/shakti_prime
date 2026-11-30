@@ -33,7 +33,6 @@ export function callersConfig(minutes) {
       { duration: `${String(Math.round(minutes * 54))}s`, target: users },
     ],
     gracefulRampDown: '30s',
-    tags: { scenario: 'callers' },
   };
 }
 
@@ -48,7 +47,7 @@ export function callersIteration(ids) {
   const me = ACCOUNTS.callers[(__VU - 1) % ACCOUNTS.callers.length];
   const think = Number(__ENV.LOAD_THINK_SECONDS ?? '5');
   if (__ITER % 10 === 0) {
-    const page = openPage(me.cookie, PAGE, { scenario: 'callers' });
+    const page = openPage(me.cookie, PAGE);
     metrics.interaction.add(page.timings.duration, { action: 'page /calling' });
   }
   const queue = callAction(me.cookie, PAGE, ids, 'listCallQueue', [{ limit: 50 }]);

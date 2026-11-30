@@ -20,7 +20,6 @@ export function searchConfig(minutes) {
     exec: 'search',
     vus: users,
     duration: `${String(minutes * 60)}s`,
-    tags: { scenario: 'search' },
   };
 }
 

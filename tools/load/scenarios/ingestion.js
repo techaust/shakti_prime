@@ -61,7 +61,6 @@ export function ingestionConfig(minutes) {
       { target: perMinute(base), duration: s(0.05) },
       { target: perMinute(base), duration: s(0.15) },
     ],
-    tags: { scenario: 'ingestion' },
   };
 }
 

@@ -27,7 +27,6 @@ export function importConfig(minutes) {
     vus: 1,
     iterations: Math.max(1, Number(__ENV.LOAD_IMPORTS ?? '1')),
     maxDuration: `${String(Math.max(minutes, 15) * 60)}s`,
-    tags: { scenario: 'import' },
   };
 }
 

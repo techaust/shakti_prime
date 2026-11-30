@@ -23,7 +23,6 @@ export function salesConfig(minutes) {
     exec: 'sales',
     vus: Math.min(Number(__ENV.LOAD_CONVERTERS ?? String(converters)), converters),
     duration: `${String(minutes * 60)}s`,
-    tags: { scenario: 'sales' },
   };
 }
 
@@ -40,7 +39,7 @@ export function salesIteration(ids) {
   const think = Number(__ENV.LOAD_THINK_SECONDS ?? '5');
   const lead = me.opportunityIds[__ITER % me.opportunityIds.length];
   const page = quotePage(me, lead);
-  if (__ITER % 5 === 0) openPage(me.cookie, page, { scenario: 'sales' });
+  if (__ITER % 5 === 0) openPage(me.cookie, page);
   const quote = {
     entityId: me.entityId,
     opportunityId: lead,
