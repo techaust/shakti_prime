@@ -86,7 +86,7 @@ beforeAll(async () => {
                  board_due_at, people_due_at, steps_json, created_by)
         values (${incidentOld}, ${ENTITY}, '2025-01-01T00:00:00Z', 'An old incident', 2,
                 '2025-01-04T00:00:00Z', '2025-01-04T00:00:00Z',
-                ${JSON.stringify([{ at: '2025-01-01T01:00:00Z', by: exec.id, note: 'Locked the sheet' }])}::jsonb,
+                ${tx.json([{ at: '2025-01-01T01:00:00Z', by: exec.id, note: 'Locked the sheet' }])},
                 ${exec.id}),
                (${incidentNew}, ${ENTITY}, '2025-06-01T00:00:00Z', 'A new incident', 5,
                 '2025-06-04T00:00:00Z', '2025-06-04T00:00:00Z', '[]'::jsonb, ${exec.id})`;
