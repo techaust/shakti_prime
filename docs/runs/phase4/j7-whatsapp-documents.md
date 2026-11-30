@@ -199,3 +199,87 @@ The first full suite run found one definer test's wording; it was fixed and the 
 **Not done or open:**
 - No live classification: the owner's eval with real masked photos waits for the final phase (client-actions 21, PROJ-3), as do the threshold after the trial and switching the trial off at go-live plus two weeks.
 - `messaging.media.checked` fires for every checked WhatsApp file. A file on a chat with no open ask costs one small transaction and changes nothing.
+
+## Review
+
+### 30-11-2026, slice reviewer (Opus 5.5 at high; worktree `j7-whatsapp-documents`, Postgres 54331): reviewed `c3d8dc4a`
+Verdict: **two high findings block the merge** (H1 in the slice, H2 at the merge with `main`). The rules the lane weighs most hold: the model reads only the masked copy, its answer is a closed kind and a number, the platform never files against another customer or from another number, and below 0.85 or in the trial the paper waits.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| H1 | high | `apps/web/src/actions/document-collection.ts:137-160` (`openWaitingDocument`); `docs/07-security.md` §5 (the customer documents item) | Opening a waiting paper's masked copy is a query that signs a store address. Nothing is audited, even for an identity or bank paper. J3's rule for the same files (SECURITY §5) is that "each opening of one is audited" and "the file opens only through a filed document, never through an unfiled one or as a plain file". `documents.document.view` audits a sensitive opening; this path skips that rule. SECURITY §5 was not updated and still describes J3's rule alone. | A Project Manager with `documents.sensitive.read` opens, from Documents to check, every masked Aadhaar card customers sent on WhatsApp. No audit row records any of the openings. A filed copy of the same paper would be audited each time. *Confirmed* (code read end to end; `openWaitingDocument` runs `executeQuery` and `presignGet` only). | Make the opening a people-only command (for example `documents.intake.view`, `projects.write` over the project) that audits with `documentKind` and `sensitive` when the intake is sensitive, as `viewDocument` does, and sign the address only after it. Add a test that a sensitive opening writes one audit row, and state the queue's opening rule in SECURITY §5. | open |
+| H2 | high (at the merge) | `packages/db/migrations/0296_j7_document_collection_rls.sql:26-44` | `app.platform_only_permissions()` is redefined "from TC2's list (0284)". `main` has since redefined it in `0296_fn3_collections_rls.sql` (FN3), adding `finance.reminders.process`. Once this migration is renumbered after `main`'s last, it drops that key. The contracts' `PLATFORM_ONLY_PERMISSIONS` merges as a text conflict, but the SQL function does not. | After the merge, `role_permissions_holder_guard` no longer treats `finance.reminders.process` as platform-only. A person's role can then be given the payment-reminder grant through the editor or the seed. *Confirmed* (`git show origin/main:packages/db/migrations/0296_fn3_collections_rls.sql`). | When moving the migration, list `main`'s latest keys (FN3's `finance.reminders.process` and anything merged later) plus `documents.classify`, and fix the comment to name the definition it starts from. | open |
+| M1 | medium | `packages/db/migrations/0297_j7_document_queue_rls.sql:25-27` (`app.document_intake_file_by_person`) | The definer accepts `documents.write` at any scope. J3's filing rule (`documents_insert`) limits `documents.write:own` to the customer's owner in `account_entities`. Since the definer writes `documents` and `identity_documents` around that policy, it widens J3's rule. | A Field Engineer is assigned to a project (`project_is_mine`) but does not own its customer. They hold `projects.write:own` and `documents.write:own`, so they can file that customer's papers from the queue. J3's `documents.document.file` would refuse them, and they cannot read the document once it is filed. *Confirmed* (code read; seed grants `field_engineer` both at `own`). | In the definer, require `documents.write:entity`, or `documents.write:own` with `account_entities.owner_id = app.user_id()` for the intake's customer, as `documents_insert` does. Add the assigned-engineer case to the refusal test. Alternatively, record the wider rule in DATABASE and SECURITY as a decision. | open |
+| M2 | medium | `packages/domain/src/documents/take-in.ts:95-105`, `:181`; `packages/domain/src/queries/documents/queue.ts:76`, `:252` | A paper reaches the queue only once it is classified (`classified_at` not null). Only a reached cap (`rate_limited`) and "no model" turn into "not sure". The provider's `integration_unavailable` is a vendor outage or an open breaker, and a store that cannot be read is another failure. Either one is thrown for redelivery. | The model vendor is down for longer than QStash's retries. The event goes to the dead-letter list, and the intake stays `masked` and unclassified. It is not on Documents to check or in the tab's count, so the paper the customer sent is seen by no one until an Executive replays the event. *Plausible* (path read; not run). | On the event's last delivery, or on `integration_unavailable` from the provider, classify with `answer: null` (`not_sure`) so the paper waits for a person. Or list intakes that have stayed `masked` and unclassified past a few minutes in the queue. | open |
+| L1 | low | `packages/domain/src/commands/documents/classify.ts:130` | The platform's filing passes `intakeRecordOf(facts, false)`, so the machine's `confidentOrPerson` guard can never stop it. The filing definer checks neither the confidence nor the trial's threshold. The threshold is held only in `decideFiling()`, although the Built record says "the machine's guards and the filing definer check again". | A later change to `decideFiling()` that files below 0.85 passes both the machine and the definer. *Confirmed* (code read). | Pass `needsReview` from the facts, `!(answer.confidence >= classifyThreshold) \|\| trial`, so the guard checks it again. Otherwise, correct the Built record. | open |
+| L2 | low | `packages/domain/src/commands/documents/classify.ts:96-100` | The answer is rounded to three decimals before the threshold is compared. | A recorded confidence of 0.8496 becomes 0.85 and is filed, although it is below the threshold. *Confirmed* (arithmetic). | Decide on the unrounded value and store the rounded one. | open |
+| L3 | low | `apps/web/src/workers/files/pdf-pages.ts:109-112` (used by `take-in.ts` `picturesOf`) | `renderMaskedPages()` draws every page of the masked PDF (up to 12), then the take-in keeps `pagesRead` (2). | A 12-page PDF spends ten extra page renders of the event route's 60 seconds before a 30-second model call, which raises the chance of the redelivery loop in M2. *Confirmed* (code read). | Stop the async iterator after `pagesRead` pages, for example with a `limit` argument. | open |
+| L4 | low | `packages/domain/src/ai/agent-defaults.ts:280-288`; `ai/documents/evaluate.ts` | The brief asks for "the Triage-tier named default in `AGENT_DEFAULTS`". The block names no model, and the call takes the provider's `DEFAULT_CLAUDE_MODEL`. The cap's arithmetic assumes Haiku 4.5's price, and `callEstimatePaise` is read nowhere. | If the provider's default moves to a larger model, the classifier moves with it, and the ₹500 cap's estimate of about 2,500 papers a day becomes wrong without any change in this block. *Confirmed* (code read). | Name the model in `AGENT_DEFAULTS.documents`, pass it in `classifyPictures`, and keep the eval's model assertion against it. | open |
+| L5 | low | `packages/domain/tests/commands/document-collection.test.ts:569-579` | The forced filing of a stranger's file through `app.document_intake_classified()` maps any error to `'refused'`. | A typo in the SQL, or a refusal for another reason (the trial, the kind), passes the test as if the sender rule held. *Confirmed* (code read). | Assert the error's code (`42501`) and the sender sentence. | open |
+| L6 | low (at the merge) | `apps/web/js-budget.json` (`/inventory/serials/[id]`) | J7 raises the page to 244 kB for its menu entry (measured 243.2 kB without FN3's entry). `main` holds 243 kB with FN3's entry (243.0 kB in CI). With both entries the page may exceed 244 kB. | After the merge, CI's `js-budget` fails on `/inventory/serials/[id]`. *Plausible*. | Measure again after taking `main` and set the budget from that number (a checks file, so `checks-ok`). | open |
+| L7 | low | `docs/02-prd.md` §8 (the WA-02 row) | The trace row names only J3's masking tests. J7 builds WA-02's three criteria, but its tests are not listed. | Someone tracing WA-02 does not find the filing, threshold and injection tests. | Add `packages/domain/tests/commands/document-collection.test.ts`, `packages/db/tests/security/document-collection.test.ts`, `packages/domain/src/ai/documents/document-sets.test.ts` and `apps/web/e2e/document-collection.spec.ts` to the row. | open |
+
+**Checked and sound:**
+- **The model sees only the masked copy:**
+  - W1's checks mask a `whatsapp_media` photo or PDF (`MASKED_PURPOSES`). `files.file.mark_ready` replaces the row's `key` and `sha256` with the checked copy's, and the worker deletes the original.
+  - `document_intake_masked()` keeps a copy only from a clean, `ready` file with `sanitising = 'masked'`.
+  - The take-in reads the copy's bytes, checks them against its `sha256`, and shows nothing unless `copy.sanitising === 'masked'`.
+  - The domain test asserts that the model received exactly the copy's bytes, and the eval sets assert the fixed prompt and the Triage model.
+  - Each call carries one intake's copy only.
+- **Closed output:**
+  - `parseDocumentClassification()` takes one strict object, a kind from the list or `other`, and a number from 0 to 1. `other`, extra fields, prose, two objects and out-of-range numbers are all "not sure".
+  - `ClassifyDocumentInput` holds the same shape again, and the reply's text is never stored or acted on.
+  - The prompt names the picture untrusted twice.
+  - The injection set includes a paper carrying instructions, a paper of another kind and an unreadable picture.
+- **Customer and sender:**
+  - The intake's customer is the project's, set by the definer.
+  - The machine's `sameCustomer` guard and both filing definers compare the copy's and the project's customer.
+  - `sender_is_customer` is computed at receipt from the project's customer's numbers, and a stranger's file is refused by `decideFiling()`, the `customerSent` guard and the definer.
+  - Another customer's chat with no ask of its own is not taken in.
+- **Below the threshold, the trial and the daily ask:**
+  - `decideFiling()` files at or above 0.85 only, and only outside the trial. The trial is on for a company with no row, in both the command and the definer.
+  - One ask per step per day is held by the unique `(project_id, step_key, requested_on)` on the IST day, under the project's row lock, with `constraintReasons`. The replace that runs first rolls back with the refused insert.
+  - Delivery happens once, under `for update` and the send-once guard.
+- **Spend:** the classifier has its own spend name and group cap (₹500 a day), flagged for the owner in `AGENT_DEFAULTS`. A reached cap leaves the paper "not sure", and the spend alert lists the cap.
+- **Platform-only grant:**
+  - `documents.classify` is held only by `system:workers` (catalogue, `PLATFORM_ONLY_PERMISSIONS`, `SYSTEM_MATRIX`, `STAFF_MATRIX` empty, SECURITY §3.3).
+  - Every J7 definer checks its grant in its body and sets `search_path = ''`.
+  - Execute is revoked from `public` and `readonly_reporter` (checked in `pg_proc`), and `documents_request_route()` is revoked from the request roles too.
+  - The five platform commands are in the agents' platform sweep, and the four people's commands are in the people-only sweep.
+- **Row security:** the three tables force row security and fail closed on a null context. `app_reader` is on every select policy and on `document_intake_facts()` (listed in `grants.test.ts`). The two company tables are in `ENTITY_TABLES` with matrix rows and rules, the settings are in `CONFIG_TABLES`, and the column grants let a person only close an ask as replaced.
+- **Reject:**
+  - Reject marks the masked copy `deleted_at` in its definer, and `files_document_intake_read` then stops returning it. The worker deletes the bytes on `documents.intake.rejected`, as W2's retention does.
+  - Reject races with File and with the take-in under `for update` and state checks.
+  - A sensitive paper needs `documents.sensitive.read` to be rejected.
+- **J3's read rules:**
+  - The masked copy is a `customer_document` of the project's customer.
+  - Once filed, it is read through `files_customer_document_read` with its document, and the general `files_read` returns nothing for the purpose.
+  - While waiting, only project writers read it, and an identity paper only with `documents.sensitive.read`.
+- **Commands and audit:**
+  - Denied, wrong-company, agent and happy-path tests exist for each command.
+  - `auditFields` are labelled, and the audit carries ids, kinds, codes and the reason given.
+  - The events are in the catalogue with ids only.
+  - The forms run through `useCommand` with idempotency keys.
+- **Races:** two deliveries of one file take one intake (the unique source file). The step changes are atomic `where state = …` or `for update`. A lost mask step deletes its own copy.
+- **Web:**
+  - Reads go through `executeQuery()` with names, and writes through `executeCommand()`.
+  - The queue page uses `screenAccess(navRequires('projects-documents'))`.
+  - Browser code imports only types from `@shakti/contracts`.
+  - J7's handlers load lazily, and nothing connects at import time (`pnpm build` passed here).
+- **Copy:** every new string is in `en.json`, in plain words. The customer's list comes from the catalogue, never from a person.
+- **Documents:** DATABASE §6.6 rows, SECURITY §3.3, and the Built record match the code (H1, L1 and L7 aside).
+
+**Runs (each through `heavy.sh`):**
+- `pnpm test:security` on 54331 (migrated and seeded by the suite): db 2,418 passed (77 files); domain 1,856 passed (130 files); web 557 passed, 2 skipped (48 files).
+- `pnpm build`: passed.
+- `e2e:snap -- --project=<p> --ignore-snapshots e2e/document-collection.spec.ts`, each on a new database from `fresh-db.sh`:
+  - desktop-light: 3 passed (with 19 sign-ins);
+  - desktop-dark: 3 passed;
+  - phone: 3 passed.
+- No screenshot was written or committed.
+
+**Not checked:**
+- Layout from pictures: no Linux baselines exist for `documents-to-check` and `project-documents`. They are the lead's to make, and the layout check falls to that step.
+- `EXPLAIN` was not re-run; the builder's figures are read as reported.
+- Unit suites, `pnpm lint`, `typecheck`, `copy-lint` and `js-budget` were not re-run.
+- The queue opens the masked copy in a new tab rather than showing the image inline as point 5 says. The builder recorded this as an assumption (the store's addresses stay out of the page and its content policy), and it is for the lead to accept.
