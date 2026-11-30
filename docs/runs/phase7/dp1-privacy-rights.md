@@ -134,3 +134,8 @@ Skills loaded: `add-table`, `add-command` (the early check); nothing new in this
 11. An incident's lateness ("Late") is computed by the database against now, never in the browser.
 12. The landing page now renders on each visit, to show the grievance officers; it sends no new script and stays within its budget.
 13. The sweep removes a copy no case names at once (it can never be opened), as well as an expired one.
+
+## Review
+
+### 30-11-2026, cloud VM (reviewer, fd525dd0f against origin/main 9f08c388): in progress
+The review is under way: the security suite and the privacy journeys are running on the slot database (54332). Findings so far follow; the full table replaces this heading when the review is done.
