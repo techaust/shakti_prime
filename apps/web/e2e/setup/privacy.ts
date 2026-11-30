@@ -42,5 +42,24 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
       await ensurePerson(m, j.farm, j.person, `+9198700001${String(i)}0`, executiveId);
       await ensurePerson(m, j.eraseFarm, j.erasePerson, `+9198700001${String(i)}1`, executiveId);
     }
+    // RCREF's officer, always the same, and none for Shakti Motor Pumps.
+    const { officer, contactCompany, noOfficerCompany } = PRIVACY_JOURNEY;
+    await m`insert into privacy_contacts (entity_id, name, email, phone, created_by)
+            values (${contactCompany.entityId}, ${officer.name}, ${officer.email}, ${officer.phone}, ${executiveId})
+            on conflict (entity_id) do update
+              set name = excluded.name, email = excluded.email, phone = excluded.phone`;
+    await m`delete from privacy_contacts where entity_id = ${noOfficerCompany.entityId}`;
+    // A case of company 1 for the General Manager to read, once.
+    const reader = privacyJourneyOf('desktop-light');
+    const [found] = await m<{ id: string }[]>`
+      select r.id from privacy_requests r join contacts c on c.id = r.contact_id
+       where r.entity_id = ${ENTITY} and c.name = ${reader.person} and r.kind = 'grievance' limit 1`;
+    if (!found) {
+      await m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                received_on, due_on, state, created_by)
+              select ${newId()}, ${ENTITY}, 'grievance', 'contact', c.id, 'Too many calls in a week',
+                     current_date, current_date + 30, 'received', ${executiveId}
+                from contacts c where c.name = ${reader.person} limit 1`;
+    }
   });
 }

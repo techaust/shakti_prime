@@ -518,6 +518,7 @@ const EVENT_NAMES = {
   'crm.loan.gates_released': 'loanGatesReleased',
   // DP1 privacy rights
   'privacy.export.requested': 'privacyExportRequested',
+  'privacy.files.erased': 'privacyFilesErased',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -1202,28 +1203,25 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
-  // DP1 privacy rights: what was asked and done, never what the person asked in their words, and
-  // an export's counts, never a value.
+  // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
+  // told or a reason in their words, and an export's counts, never a value.
   ['requestKind', 'privacyRequestKind'],
   ['subjectKind', 'privacySubjectKind'],
   ['receivedOn', 'date'],
   ['requestState', 'privacyRequestState'],
-  ['answer', 'text'],
-  ['refusedReason', 'text'],
   ['exportRequestedAt', 'time'],
   ['exportRows', 'number'],
   ['exportParts', 'number'],
   ['exportExpiresAt', 'time'],
   ['exportAttached', 'yesNo'],
   ['detectedAt', 'time'],
-  ['nature', 'text'],
   ['recordsAffected', 'number'],
   ['boardDueAt', 'time'],
   ['peopleDueAt', 'time'],
   ['boardNotifiedAt', 'time'],
   ['peopleNotifiedAt', 'time'],
-  ['incidentStep', 'text'],
   ['incidentClosed', 'yesNo'],
+  ['stepsRecorded', 'number'],
   ['contactName', 'text'],
   ['erasedRows', 'number'],
   ['keptRecords', 'number'],

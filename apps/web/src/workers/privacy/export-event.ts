@@ -19,12 +19,16 @@ import { logger as appLogger } from '../../log';
 import { formatDate } from '../../print/format';
 
 /** The archive's words, from the message catalogue (`privacyExport`); English, as every file. */
-export function privacyExportCopy(madeOn: Date): PrivacyExportCopy & { archiveName: string } {
+export function privacyExportCopy(
+  madeOn: Date,
+): PrivacyExportCopy & { archiveName: string; mediaFile: (n: number, at: Date, ext: string) => string } {
   const t = createTranslator({ locale: 'en', messages: en, namespace: 'privacyExport' });
   const date = formatDate(madeOn);
   const files = (section: Parameters<PrivacyExportCopy['fileName']>[0]) => t(`files.${section}`);
   return {
     archiveName: t('archiveName', { date }),
+    mediaFile: (n, at, ext) =>
+      t('mediaFile', { n, date: formatDate(at).replaceAll('-', ''), ext }),
     fileName: files,
     header: (section, column) => t(`headers.${section}.${column}` as Parameters<typeof t>[0]),
     yes: t('yes'),
@@ -100,7 +104,20 @@ export async function buildPrivacyExportJob(
   }
   const now = (deps.now ?? (() => new Date()))();
   const copy = privacyExportCopy(now);
-  const archive = buildPrivacyExport(records, copy);
+  // The files the person sent on WhatsApp go into the archive's folder; their keys never do.
+  const attachments: { name: string; data: Uint8Array }[] = [];
+  const media: Record<string, unknown>[] = [];
+  for (const row of records.media ?? []) {
+    const key = typeof row.key === 'string' ? row.key : '';
+    const bytes = key === '' ? undefined : await deps.store.get(key);
+    if (bytes === undefined) continue;
+    const at = new Date(typeof row.at === 'string' ? row.at : now.toISOString());
+    const ext = /\.([a-z0-9]{2,4})$/.exec(key)?.[1] ?? 'bin';
+    const name = copy.mediaFile(media.length + 1, at, ext);
+    attachments.push({ name, data: bytes });
+    media.push({ at: row.at, file: name });
+  }
+  const archive = buildPrivacyExport({ ...records, media }, copy, attachments);
   const key = privacyExportKey(entityId, fileId);
   await deps.store.put(key, archive.bytes, PRIVACY_EXPORT_CONTENT_TYPE);
   // The store keeps the first bytes put under a key; a delivery that ran again records those.

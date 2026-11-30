@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { headers } from 'next/headers';
 import Link from 'next/link';
 import { Logo } from '../../../components/brand/logo';
-import { formatPhone } from '../../../screens/format';
+import { GrievanceContactList } from '../../../components/privacy/grievance-contact-list';
 import { grievanceContacts } from '../../../privacy/grievance-contacts';
-import { incomingRequestId } from '../../../request-id';
 
-// Read on every visit: the grievance contacts change when the client names them.
+// Rendered on each visit for the grievance contacts, which the server keeps for five minutes
+// (`grievanceContacts`), so a visit is not a database transaction.
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const SECTIONS = ['collect', 'why', 'who', 'keep', 'rights', 'how', 'board', 'breach'] as const;
-const KEEP = ['tax', 'recordings', 'media', 'enquiries'] as const;
+const KEEP = ['tax', 'kyc', 'recordings', 'media', 'enquiries', 'audit'] as const;
 
 /**
  * The privacy notice (DP1, point 6; BLUEPRINT §7.5): what the Shakti group collects, why, who sees
@@ -27,7 +26,7 @@ const KEEP = ['tax', 'recordings', 'media', 'enquiries'] as const;
  */
 export default async function PrivacyNoticePage() {
   const [t, app] = await Promise.all([getTranslations('privacyNotice'), getTranslations('app')]);
-  const contacts = await grievanceContacts(incomingRequestId(await headers()));
+  const contacts = await grievanceContacts();
   return (
     <div className="bg-bg text-text flex min-h-dvh flex-col">
       <header className="border-border border-b">
@@ -71,24 +70,24 @@ export default async function PrivacyNoticePage() {
             ) : (
               <p className="max-w-prose text-pretty">{t(`sections.${section}.body`)}</p>
             )}
-            {section === 'how' && contacts.length > 0 ? (
-              <section aria-labelledby="notice-contacts" className="flex flex-col gap-1">
-                <h3 id="notice-contacts" className="text-h3">
-                  {t('contactsHeading')}
-                </h3>
-                <ul className="flex flex-col gap-1">
-                  {contacts.map((c) => (
-                    <li key={c.entityId}>
-                      {t('contactLine', {
-                        company: c.company,
-                        name: c.name,
-                        email: c.email,
-                        phone: formatPhone(c.phone),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {section === 'how' ? (
+              <GrievanceContactList
+                contacts={contacts}
+                heading={
+                  <h3 id="notice-contacts" className="text-h3">
+                    {t('contactsHeading')}
+                  </h3>
+                }
+                className="flex flex-col gap-1"
+                line={(c) =>
+                  t('contactLine', {
+                    company: c.company,
+                    name: c.name,
+                    email: c.email,
+                    phone: c.shownPhone,
+                  })
+                }
+              />
             ) : null}
           </section>
         ))}

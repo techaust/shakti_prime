@@ -2430,7 +2430,8 @@
       "purchaseOrderClosed": "Purchase order closed",
       "goodsReceiptPosted": "Goods received",
       "goodsReceiptReversed": "Goods receipt reversed",
-      "privacyExportRequested": "A copy of a person's records was asked for"
+      "privacyExportRequested": "A copy of a person's records was asked for",
+      "privacyFilesErased": "An erased person's files were removed"
     },
     "sheet": {
       "title": "{action}",
@@ -2884,25 +2885,22 @@
       "subjectKind": "About",
       "receivedOn": "Received on",
       "requestState": "Status",
-      "answer": "What the person was told",
-      "refusedReason": "Why it was refused",
       "exportRequestedAt": "Copy asked for at",
       "exportRows": "Records in the copy",
       "exportParts": "Files in the copy",
       "exportExpiresAt": "Copy can be opened until",
       "exportAttached": "Copy added to the case",
       "detectedAt": "Found at",
-      "nature": "What happened",
       "recordsAffected": "Records affected",
       "boardDueAt": "Tell the Board by",
       "peopleDueAt": "Tell the people affected by",
       "boardNotifiedAt": "Board told at",
       "peopleNotifiedAt": "People affected told at",
-      "incidentStep": "Step taken",
       "incidentClosed": "Closed",
       "contactName": "Grievance officer",
       "erasedRows": "Records erased",
-      "keptRecords": "Kinds of record kept"
+      "keptRecords": "Kinds of record kept",
+      "stepsRecorded": "Steps recorded"
     },
     "values": {
       "percent": "{value}%",
@@ -9141,7 +9139,13 @@
       "warranty_claims": "Warranty claims.csv",
       "projects": "Projects.csv",
       "employee": "Staff record.csv",
-      "leave": "Leave.csv"
+      "leave": "Leave.csv",
+      "qualifications": "Enquiry details.csv",
+      "sizings": "Pump and solar sizing.csv",
+      "payments": "Payments.csv",
+      "loans": "Loans.csv",
+      "media": "WhatsApp files.csv",
+      "serials": "Products with serial numbers.csv"
     },
     "headers": {
       "people": {
@@ -9256,8 +9260,48 @@
         "note": "Note",
         "decisionNote": "Decision note",
         "askedAt": "Asked on"
+      },
+      "qualifications": {
+        "pumpDepthFt": "Pump depth (feet)",
+        "requiredHp": "Pump power (HP)",
+        "monthlyBill": "Monthly electricity bill in rupees",
+        "roofAreaSqFt": "Roof area (square feet)",
+        "sanctionedLoadKw": "Sanctioned load (kW)",
+        "consumerNo": "Electricity consumer number"
+      },
+      "sizings": {
+        "kind": "Sizing",
+        "inputs": "What was entered",
+        "withinLimits": "Within limits",
+        "at": "When"
+      },
+      "payments": {
+        "order": "Order number",
+        "label": "Payment",
+        "amount": "Amount in rupees",
+        "paid": "Paid in rupees",
+        "state": "Status",
+        "dueOn": "Due on"
+      },
+      "loans": {
+        "lender": "Lender",
+        "amount": "Amount asked in rupees",
+        "sanctioned": "Amount sanctioned in rupees",
+        "state": "Status",
+        "createdAt": "Applied on"
+      },
+      "media": {
+        "at": "Sent on",
+        "file": "File in this archive"
+      },
+      "serials": {
+        "product": "Product",
+        "serialNo": "Serial number",
+        "deliveredAt": "Delivered on",
+        "warrantyUntil": "Warranty until"
       }
-    }
+    },
+    "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
   },
   "privacy": {
     "title": "Privacy",
@@ -9309,16 +9353,16 @@
       "refused": "Refused"
     },
     "kept": {
-      "customer": "The customer's name and GSTIN",
-      "sites": "Sites named on documents",
-      "quotes": "Quotes",
-      "orders": "Orders",
-      "proformas": "Proformas",
-      "payments": "Payments",
-      "loans": "Loans",
+      "customer": "The customer's name, GSTIN and billing state, which the kept orders, projects, warranty claims, loans or products name",
+      "sites": "The sites named on the kept orders, projects or warranty claims",
+      "quotes": "The quotes that became the kept orders",
+      "orders": "Orders that were dispatched, invoiced or paid",
+      "proformas": "Proformas issued for those orders",
+      "payments": "Payments received",
+      "loans": "Loans for the customer's orders",
       "projects": "Projects",
       "warranty_claims": "Warranty claims",
-      "serials": "Products with serial numbers",
+      "serials": "Products with serial numbers delivered to the customer",
       "consents": "Records of consent",
       "audit_trail": "The record of who did what, without personal details",
       "staff_record": "The staff record",
@@ -9349,7 +9393,13 @@
       "warranty_claims": "Warranty claims",
       "projects": "Projects",
       "employee": "Staff record",
-      "leave": "Leave"
+      "leave": "Leave",
+      "qualifications": "Enquiry details",
+      "sizings": "Pump and solar sizing",
+      "payments": "Payments",
+      "loans": "Loans",
+      "media": "WhatsApp files",
+      "serials": "Products with serial numbers"
     },
     "erased": {
       "notes": "{count, plural, one {# note} other {# notes}}",
@@ -9358,7 +9408,10 @@
       "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
       "customers": "{count, plural, one {# customer record} other {# customer records}}",
-      "leads": "{count, plural, one {# enquiry} other {# enquiries}}"
+      "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "files": "{count, plural, one {# file: a quote not kept, a WhatsApp file or a call recording} other {# files: quotes not kept, WhatsApp files and call recordings}}",
+      "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
+      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}"
     },
     "case": {
       "title": "{kind}",
@@ -9440,8 +9493,8 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
-      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and addresses are erased in every company.",
-      "eraseKeeps": "Records the law requires us to keep stay, such as quotes, orders, payments and the record of consent. The case lists each with the reason.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
+      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
@@ -9549,10 +9602,12 @@
       "keep": {
         "heading": "How long we keep it",
         "items": {
-          "tax": "Bills, quotes, orders and payments: 8 years, as tax law requires.",
-          "recordings": "Recordings of calls: 12 months.",
-          "media": "Photos and documents you send on WhatsApp: 3 years.",
-          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you."
+          "tax": "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years.",
+          "kyc": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it.",
+          "recordings": "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed.",
+          "media": "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays.",
+          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you.",
+          "audit": "The record of who changed what, and when: 8 years."
         }
       },
       "rights": {

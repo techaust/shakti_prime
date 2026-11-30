@@ -55,13 +55,19 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'sites',
   'consents',
   'leads',
+  'qualifications',
+  'sizings',
   'timeline',
   'calls',
   'tasks',
   'quotes',
   'orders',
+  'payments',
+  'loans',
   'messages',
+  'media',
   'warranty_claims',
+  'serials',
   'projects',
   'employee',
   'leave',
@@ -267,10 +273,13 @@ export const PRIVACY_ERASED_RECORDS = [
   'notes',
   'phones',
   'messages',
+  'files',
   'people',
   'sites',
   'customers',
   'leads',
+  'qualifications',
+  'sizings',
 ] as const;
 export const PrivacyErasedRecordSchema = z.enum(PRIVACY_ERASED_RECORDS);
 
@@ -477,14 +486,15 @@ export const PublicGrievanceContactDto = z
   .strict();
 export type PublicGrievanceContactDto = z.infer<typeof PublicGrievanceContactDto>;
 
-/** `privacy.export.expire`: the hourly sweep's batch of one company's exports to remove. */
+/**
+ * `privacy.export.expire`: the hourly sweep marks deleted the exports of one company whose bytes
+ * the store has deleted (the others stay due, for the next run).
+ */
 export const ExpirePrivacyExportsInput = z
-  .object({ limit: z.number().int().min(1).max(500).default(100) })
+  .object({ fileIds: z.array(IdSchema).min(1).max(500) })
   .strict();
 export type ExpirePrivacyExportsInput = z.input<typeof ExpirePrivacyExportsInput>;
 
-/** What the sweep marked deleted: the keys whose bytes the worker now deletes from the store. */
-export const PrivacyExportsExpiredDto = z
-  .object({ expired: Count, keys: z.array(z.string().min(1).max(300)) })
-  .strict();
+/** How many the sweep marked deleted. */
+export const PrivacyExportsExpiredDto = z.object({ expired: Count }).strict();
 export type PrivacyExportsExpiredDto = z.infer<typeof PrivacyExportsExpiredDto>;

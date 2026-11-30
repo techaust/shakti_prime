@@ -49,6 +49,7 @@ import {
   startPrivacyRequest as startCommand,
   type AnyCommand,
 } from '@shakti/domain';
+import { forgetGrievanceContacts } from '../privacy/grievance-contacts';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
 
@@ -217,18 +218,20 @@ export async function closePrivacyIncident(
   );
 }
 
-/** Set or change the company's grievance contact. */
+/** Set or change the company's grievance contact; the public pages read it again at once. */
 export async function setPrivacyContact(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<PrivacyContactDto>> {
-  return companyCommand(
+  const result = await companyCommand<PrivacyContactDto>(
     'setPrivacyContact',
     SetPrivacyContactInput,
     setContactCommand,
     rawInput,
     idempotencyKey,
   );
+  if (result.ok) forgetGrievanceContacts();
+  return result;
 }
 
 /** A company's cases, open or all. */

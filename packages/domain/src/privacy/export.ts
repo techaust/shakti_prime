@@ -92,6 +92,20 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['qualifiedAt', 'time'],
     ['anonymisedAt', 'time'],
   ],
+  qualifications: [
+    ['pumpDepthFt', 'number'],
+    ['requiredHp', 'number'],
+    ['monthlyBill', 'money'],
+    ['roofAreaSqFt', 'number'],
+    ['sanctionedLoadKw', 'number'],
+    ['consumerNo', 'identity'],
+  ],
+  sizings: [
+    ['kind', 'code'],
+    ['inputs', 'text'],
+    ['withinLimits', 'yesNo'],
+    ['at', 'time'],
+  ],
   timeline: [
     ['type', 'code'],
     ['note', 'text'],
@@ -122,17 +136,43 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['total', 'money'],
     ['createdAt', 'time'],
   ],
+  payments: [
+    ['order', 'name'],
+    ['label', 'name'],
+    ['amount', 'money'],
+    ['paid', 'money'],
+    ['state', 'code'],
+    ['dueOn', 'date'],
+  ],
+  loans: [
+    ['lender', 'name'],
+    ['amount', 'money'],
+    ['sanctioned', 'money'],
+    ['state', 'code'],
+    ['createdAt', 'time'],
+  ],
   messages: [
     ['direction', 'code'],
     ['kind', 'code'],
     ['text', 'text'],
     ['at', 'time'],
   ],
+  // The files the person sent on WhatsApp, each in the archive's folder under the name written.
+  media: [
+    ['at', 'time'],
+    ['file', 'name'],
+  ],
   warranty_claims: [
     ['number', 'name'],
     ['state', 'code'],
     ['fault', 'text'],
     ['createdAt', 'time'],
+  ],
+  serials: [
+    ['product', 'name'],
+    ['serialNo', 'name'],
+    ['deliveredAt', 'time'],
+    ['warrantyUntil', 'date'],
   ],
   projects: [
     ['number', 'name'],
@@ -283,11 +323,13 @@ export interface PrivacyExportArchive {
 
 /**
  * The export archive: one CSV file per part that has rows, in the order of
- * `PRIVACY_EXPORT_SECTIONS`, and the note first. The counts are what the audit row records.
+ * `PRIVACY_EXPORT_SECTIONS`, the note first, then the files the person sent (`attachments`, each
+ * under the name its `media` row gives). The counts are what the audit row records.
  */
 export function buildPrivacyExport(
   records: PrivacyExportRecords,
   copy: PrivacyExportCopy,
+  attachments: readonly { name: string; data: Uint8Array }[] = [],
 ): PrivacyExportArchive {
   const counts: PrivacyExportCounts = {};
   const files: { name: string; data: Uint8Array }[] = [];
@@ -303,5 +345,5 @@ export function buildPrivacyExport(
     });
   }
   const note = { name: copy.noteName, data: Buffer.from(copy.note(counts), 'utf8') };
-  return { bytes: zipArchive([note, ...files]), counts, rows };
+  return { bytes: zipArchive([note, ...files, ...attachments]), counts, rows };
 }

@@ -1210,6 +1210,14 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ fileId: IdSchema }).strict(),
   },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store (`apps/web/src/workers/privacy`).
+    subscribed: true,
+    payload: z.object({ fileIds: z.array(IdSchema).min(1).max(200) }).strict(),
+  },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 
 export type EventType = keyof typeof eventCatalogue;

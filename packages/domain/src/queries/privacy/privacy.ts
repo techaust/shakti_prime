@@ -14,7 +14,7 @@ import {
   PrivacySubjectMatchesDto,
   PublicGrievanceContactDto,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
+import { readPublishedGrievanceContacts, type RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
@@ -390,13 +390,9 @@ export async function getPrivacyContact(
 
 /**
  * The grievance contacts the client published, of every live company, for the public privacy
- * notice and the landing page (`app.privacy_grievance_contacts()`); empty until one is set.
+ * notice and the landing page, which no one is signed in to: read with no principal through
+ * `app.published_grievance_contacts()` (`readPublishedGrievanceContacts`); empty until one is set.
  */
-export async function publicGrievanceContacts(
-  ctx: Pick<RequestContext, 'tx'>,
-): Promise<PublicGrievanceContactDto[]> {
-  const rows = (await ctx.tx.execute(sql`
-    select entity_id as "entityId", brand_name as company, name, email, phone
-      from app.privacy_grievance_contacts()`)) as unknown as unknown[];
-  return z.array(PublicGrievanceContactDto).parse(rows);
+export async function publishedGrievanceContacts(): Promise<PublicGrievanceContactDto[]> {
+  return z.array(PublicGrievanceContactDto).parse(await readPublishedGrievanceContacts());
 }

@@ -22,17 +22,24 @@ import { assertEntityInScope } from '../imports/shared';
 
 const INCIDENT_AUDIT_FIELDS = [
   'detectedAt',
-  'nature',
   'recordsAffected',
   'boardDueAt',
   'peopleDueAt',
   'boardNotifiedAt',
   'peopleNotifiedAt',
-  'incidentStep',
   'incidentClosed',
+  'stepsRecorded',
 ] as const;
 
 const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * What the audit trail records of a step's input (review finding 2): the incident and how long the
+ * note is, never its words, which stay on the incident alone.
+ */
+function stepAudit(input: { entityId: number; incidentId: string; note: string }) {
+  return { entityId: input.entityId, incidentId: input.incidentId, noteLength: input.note.length };
+}
 
 /** One step of the response, as `steps_json` keeps it. */
 interface IncidentStep {
@@ -126,6 +133,7 @@ export const recordPrivacyIncident = defineCommand({
   input: RecordPrivacyIncidentInput,
   output: PrivacyIncidentChangedDto,
   auditFields: INCIDENT_AUDIT_FIELDS,
+  auditInput: (input) => ({ entityId: input.entityId, detectedAt: input.detectedAt, recordsAffected: input.recordsAffected, natureLength: input.nature.length }),
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const detectedAt = new Date(input.detectedAt);
@@ -150,7 +158,6 @@ export const recordPrivacyIncident = defineCommand({
       entityId: input.entityId,
       after: {
         detectedAt: detectedAt.toISOString(),
-        nature: input.nature,
         recordsAffected: input.recordsAffected,
         boardDueAt: boardDueAt.toISOString(),
         peopleDueAt: peopleDueAt.toISOString(),
@@ -169,6 +176,7 @@ export const notifyPrivacyIncident = defineCommand({
   input: NotifyPrivacyIncidentInput,
   output: PrivacyIncidentChangedDto,
   auditFields: INCIDENT_AUDIT_FIELDS,
+  auditInput: (input) => input,
   async handler(ctx, input) {
     const row = await lockIncident(ctx, input.entityId, input.incidentId);
     const notifiedAt = new Date(input.notifiedAt);
@@ -205,6 +213,7 @@ export const notePrivacyIncident = defineCommand({
   input: NotePrivacyIncidentInput,
   output: PrivacyIncidentChangedDto,
   auditFields: INCIDENT_AUDIT_FIELDS,
+  auditInput: stepAudit,
   async handler(ctx, input) {
     const row = await lockIncident(ctx, input.entityId, input.incidentId);
     await writeIncident(ctx, row, { stepsJson: withStep(ctx, row, input.note) });
@@ -212,7 +221,7 @@ export const notePrivacyIncident = defineCommand({
       aggregateType: 'privacy_incident',
       aggregateId: row.id,
       entityId: row.entityId,
-      after: { incidentStep: input.note },
+      after: { stepsRecorded: row.steps.length + 1 },
     });
     return { id: row.id, entityId: row.entityId, closed: false };
   },
@@ -227,6 +236,7 @@ export const closePrivacyIncident = defineCommand({
   input: NotePrivacyIncidentInput,
   output: PrivacyIncidentChangedDto,
   auditFields: INCIDENT_AUDIT_FIELDS,
+  auditInput: stepAudit,
   async handler(ctx, input) {
     const row = await lockIncident(ctx, input.entityId, input.incidentId);
     await writeIncident(ctx, row, {
@@ -238,7 +248,7 @@ export const closePrivacyIncident = defineCommand({
       aggregateId: row.id,
       entityId: row.entityId,
       before: { incidentClosed: false },
-      after: { incidentStep: input.note, incidentClosed: true },
+      after: { stepsRecorded: row.steps.length + 1, incidentClosed: true },
     });
     return { id: row.id, entityId: row.entityId, closed: true };
   },

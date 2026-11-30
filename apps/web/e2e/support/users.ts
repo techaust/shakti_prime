@@ -911,13 +911,22 @@ export const SCHEDULE_JOURNEY = {
 /**
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
- * logs, and a second whose records the Executive erases, made again once a run has erased them.
- * The grievance officer is set on RCREF, a company no other journey reads it from. Every name and
+ * logs, and a second whose records the Executive erases, made again once a run has erased them;
+ * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * the seed before any journey and saved again unchanged by the journey, so the landing page's
+ * picture, which lists every company's officer, holds the same line whichever journey runs first;
+ * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
  * number is a test value.
  */
 export const PRIVACY_JOURNEY = {
   entityId: 1,
   contactCompany: { entityId: 4, name: 'RCREF' },
+  officer: {
+    name: 'Journey grievance officer',
+    email: 'grievance@rcref.example',
+    phone: '+919876543210',
+  },
+  noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
     'desktop-dark': { tag: 'DD' },

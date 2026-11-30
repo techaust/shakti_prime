@@ -19,6 +19,7 @@ export const setPrivacyContact = defineCommand({
   input: SetPrivacyContactInput,
   output: PrivacyContactDto,
   auditFields: ['contactName', 'email', 'phone'],
+  auditInput: (input) => ({ entityId: input.entityId }),
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const c = schema.privacyContacts;

@@ -147,11 +147,25 @@ export async function expiredPrivacyExportCompanies(
 }
 
 /**
+ * At most `limit` of the company's exports no person may open any more (one whose case let it
+ * expire, or that no case names), oldest first, with their keys (`app.due_privacy_exports()`).
+ */
+export async function duePrivacyExports(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  limit: number,
+): Promise<{ fileId: string; key: string }[]> {
+  return (await ctx.tx.execute(
+    sql`select file_id as "fileId", key
+          from app.due_privacy_exports(${entityId}::smallint, ${limit}::int)`,
+  )) as unknown as { fileId: string; key: string }[];
+}
+
+/**
  * `privacy.export.expire` (DP1): the hourly files sweep, as the worker principal of one company,
- * marks that company's exports no person may open any more deleted (one whose request let it
- * expire, or that no request names) through `app.expire_privacy_exports()` and answers their keys,
- * whose bytes the worker then deletes from the store. One audit row per export; a run that removed
- * nothing writes none.
+ * marks deleted the company's exports whose bytes the store has deleted, those still due only
+ * (`app.expire_privacy_exports()`); a key the store refused is not named and stays due for the
+ * next run. One audit row per export; a run that removed nothing writes none.
  */
 export const expirePrivacyExports = defineCommand({
   name: 'privacy.export.expire',
@@ -167,9 +181,9 @@ export const expirePrivacyExports = defineCommand({
       throw new DomainError('forbidden', 'the sweep acts for one company at a time', {});
     }
     const rows = (await ctx.tx.execute(
-      sql`select file_id as "fileId", key, request_id as "requestId"
-            from app.expire_privacy_exports(${entityId}::smallint, ${input.limit}::int)`,
-    )) as unknown as { fileId: string; key: string; requestId: string | null }[];
+      sql`select file_id as "fileId"
+            from app.expire_privacy_exports(${entityId}::smallint, ${`{${input.fileIds.join(',')}}`}::uuid[])`,
+    )) as unknown as { fileId: string }[];
     for (const r of rows) {
       ctx.audit({
         aggregateType: 'file',
@@ -179,6 +193,6 @@ export const expirePrivacyExports = defineCommand({
         after: { deletedAt: ctx.now.toISOString() },
       });
     }
-    return { expired: rows.length, keys: rows.map((r) => r.key) };
+    return { expired: rows.length };
   },
 });

@@ -1178,6 +1178,7 @@ export {
   startPrivacyRequest,
 } from './commands/privacy/requests';
 export {
+  duePrivacyExports,
   expiredPrivacyExportCompanies,
   expirePrivacyExports,
   PRIVACY_EXPORT_CONTENT_TYPE,
@@ -1208,5 +1209,5 @@ export {
   getPrivacyRequest,
   listPrivacyIncidents,
   listPrivacyRequests,
-  publicGrievanceContacts,
+  publishedGrievanceContacts,
 } from './queries/privacy/privacy';

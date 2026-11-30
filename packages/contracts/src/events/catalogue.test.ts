@@ -89,6 +89,7 @@ describe('the event catalogue', () => {
         'print.document.requested',
         // DP1: the export of a person's records, built by the worker.
         'privacy.export.requested',
+        'privacy.files.erased',
         // U2: a reorder draft, told to the company's order writers.
         'procurement.po.drafted',
         // U2: the purchase order mailer.

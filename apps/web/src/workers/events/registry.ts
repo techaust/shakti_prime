@@ -309,7 +309,19 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // DP1: the export of a person's records for their access request. The file's id makes a repeat
   // harmless: a file already recorded is not built again.
   'privacy.export.requested': { ordering: 'every', handle: privacyExport },
+  // DP1: the bytes of the files an erasure marked deleted; a repeat deletes nothing more.
+  'privacy.files.erased': { ordering: 'every', handle: privacyErasedFiles },
 };
+
+/** DP1: an erasure's files lose their bytes. */
+async function privacyErasedFiles(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { deleteErasedFiles } = await import('../privacy/erased-files-event');
+  await deleteErasedFiles(event, {
+    principal: ctx.principal,
+    requestId: ctx.requestId,
+    store: requireFileStore(),
+  });
+}
 
 /** DP1: a person's export, built and recorded by the worker principal of the request's company. */
 async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

@@ -17,6 +17,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -45,10 +46,33 @@ const REQUEST_AUDIT_FIELDS = [
   'receivedOn',
   'dueOn',
   'requestState',
-  'answer',
-  'refusedReason',
   'exportRequestedAt',
 ] as const;
+
+/**
+ * What the audit trail records of a request command's input (review finding 2): the kind, the
+ * person's reference, the dates and states, and how long a text is, never what the person asked,
+ * what they were told or the reason given, which stay on the case alone.
+ */
+function refAudit(input: { entityId: number; requestId: string }) {
+  return { entityId: input.entityId, requestId: input.requestId };
+}
+
+function logAudit(input: {
+  entityId: number;
+  kind: string;
+  subject: { kind: string; id: string };
+  receivedOn: string;
+  details: string;
+}) {
+  return {
+    entityId: input.entityId,
+    kind: input.kind,
+    subject: input.subject,
+    receivedOn: input.receivedOn,
+    detailsLength: input.details.length,
+  };
+}
 
 /** `due_on`: the day received plus the named default pending legal advice. */
 export function privacyRequestDueOn(receivedOn: string): string {
@@ -208,6 +232,7 @@ export const logPrivacyRequest = defineCommand({
   input: LogPrivacyRequestInput,
   output: PrivacyRequestChangedDto,
   auditFields: REQUEST_AUDIT_FIELDS,
+  auditInput: logAudit,
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     if (input.receivedOn > istCalendarDate(ctx.now)) {
@@ -260,6 +285,7 @@ export const startPrivacyRequest = defineCommand({
   input: PrivacyRequestRefInput,
   output: PrivacyRequestChangedDto,
   auditFields: REQUEST_AUDIT_FIELDS,
+  auditInput: refAudit,
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     const to = fire(ctx, recordOf(row), 'start');
@@ -287,6 +313,7 @@ export const answerPrivacyRequest = defineCommand({
   input: AnswerPrivacyRequestInput,
   output: PrivacyRequestChangedDto,
   auditFields: REQUEST_AUDIT_FIELDS,
+  auditInput: (input) => ({ ...refAudit(input), answerLength: input.answer.length }),
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     const to = fire(ctx, recordOf(row), 'answer', { answer: input.answer });
@@ -302,7 +329,7 @@ export const answerPrivacyRequest = defineCommand({
       aggregateId: row.id,
       entityId: row.entityId,
       before: { requestState: row.state },
-      after: { requestState: to, answer: input.answer },
+      after: { requestState: to },
     });
     return { id: row.id, entityId: row.entityId, state: to };
   },
@@ -317,6 +344,7 @@ export const refusePrivacyRequest = defineCommand({
   input: RefusePrivacyRequestInput,
   output: PrivacyRequestChangedDto,
   auditFields: REQUEST_AUDIT_FIELDS,
+  auditInput: (input) => ({ ...refAudit(input), reasonLength: input.refusedReason.length }),
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     const to = fire(ctx, recordOf(row), 'refuse', { reason: input.refusedReason });
@@ -332,7 +360,7 @@ export const refusePrivacyRequest = defineCommand({
       aggregateId: row.id,
       entityId: row.entityId,
       before: { requestState: row.state },
-      after: { requestState: to, refusedReason: input.refusedReason },
+      after: { requestState: to },
     });
     return { id: row.id, entityId: row.entityId, state: to };
   },
@@ -361,6 +389,7 @@ export const exportPrivacyRequest = defineCommand({
   input: PrivacyRequestRefInput,
   output: PrivacyExportRequestedDto,
   auditFields: REQUEST_AUDIT_FIELDS,
+  auditInput: refAudit,
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     if (row.kind !== 'access') {
@@ -388,6 +417,17 @@ export const exportPrivacyRequest = defineCommand({
   },
 });
 
+/** What `app.erase_privacy_subject()` answers: the erasure, and the files it marked deleted. */
+const ErasureAnswer = z
+  .object({
+    erased: z.record(z.string(), z.number().int().min(0)),
+    kept: z.array(z.unknown()),
+    fileIds: z.array(z.uuid()),
+  })
+  .strict();
+
+const ERASED_FILES_PER_EVENT = 200;
+
 /**
  * `privacy.request.erase` (DP1, point 4): an erasure request in hand erases the person's records
  * through `app.erase_privacy_subject()`, the retention job's anonymisation path extended to the
@@ -404,6 +444,7 @@ export const erasePrivacyRequest = defineCommand({
   input: ErasePrivacyRequestInput,
   output: PrivacyErasedDto,
   auditFields: ['erasedRows', 'keptRecords'],
+  auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     if (row.kind !== 'erasure') {
@@ -418,8 +459,20 @@ export const erasePrivacyRequest = defineCommand({
     const rows = (await ctx.tx.execute(
       sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
     )) as unknown as { erasure: unknown }[];
-    const erasure = PrivacyErasureSchema.parse(rows[0]?.erasure);
+    const answered = ErasureAnswer.parse(rows[0]?.erasure);
+    const erasure = PrivacyErasureSchema.parse({ erased: answered.erased, kept: answered.kept });
     const erasedRows = Object.values(erasure.erased).reduce((sum, n) => sum + n, 0);
+    // The files the erasure marked deleted lose their bytes in the worker
+    // (`privacy.files.erased`), a delivery of at most 200 files each.
+    for (let at = 0; at < answered.fileIds.length; at += ERASED_FILES_PER_EVENT) {
+      ctx.emit({
+        type: 'privacy.files.erased',
+        entityId: row.entityId,
+        aggregateType: 'privacy_request',
+        aggregateId: row.id,
+        payload: { fileIds: answered.fileIds.slice(at, at + ERASED_FILES_PER_EVENT) },
+      });
+    }
     ctx.audit({
       aggregateType: 'privacy_request',
       aggregateId: row.id,

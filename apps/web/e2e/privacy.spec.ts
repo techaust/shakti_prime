@@ -18,7 +18,8 @@ import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
 // their records, takes it in hand, prepares the copy (the worker builds it in the app's own
 // process, as no queue is set up locally), downloads it and marks the case answered; logs an
 // erasure, confirms it and reads what the law kept; records an incident, when the Board was told,
-// a step and the close; and sets RCREF's grievance officer, which the public notice then shows.
+// a step and the close; and saves RCREF's grievance officer, which the public notice shows, and
+// reads the missing-officer notice of a company with none.
 // The General Manager reads the register and a case and cannot change them. Anyone can read the
 // privacy notice, linked from the landing and sign-in pages.
 
@@ -151,24 +152,39 @@ test.describe('as the Executive, privacy cases', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('names RCREF’s grievance officer, whom the privacy notice then shows', async ({ page }) => {
-    const { entityId, name: company } = PRIVACY_JOURNEY.contactCompany;
-    const officer = `Journey grievance officer ${projectName()}`;
-    await page.goto(`/admin/privacy?company=${String(entityId)}`);
-    const button = page.getByRole('button', { name: /^(Add grievance officer|Change)$/ });
-    await (await hydrated(button)).click();
+  test('saves RCREF’s grievance officer, whom the privacy notice shows, and tells of a company with none', async ({
+    page,
+  }) => {
+    const { contactCompany, officer, noOfficerCompany } = PRIVACY_JOURNEY;
+    // A company with no officer named: the register says so, and offers to add one.
+    await page.goto(`/admin/privacy?company=${String(noOfficerCompany.entityId)}`);
+    await expect(
+      page.getByRole('status').filter({
+        hasText: `${noOfficerCompany.name} has not named its grievance officer yet`,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add grievance officer' })).toBeVisible();
+
+    // RCREF's officer, saved again unchanged (the seed set it), so the landing page stays the same.
+    await page.goto(`/admin/privacy?company=${String(contactCompany.entityId)}`);
+    await (await hydrated(page.getByRole('button', { name: 'Change' }))).click();
     const dialog = page.getByRole('dialog', { name: 'Grievance officer' });
-    await dialog.getByLabel('Name').fill(officer);
-    await dialog.getByLabel('Email').fill('grievance@rcref.example');
+    await expect(dialog.getByLabel('Name')).toHaveValue(officer.name);
+    await dialog.getByLabel('Name').fill(officer.name);
+    await dialog.getByLabel('Email').fill(officer.email);
     await dialog.getByLabel('Phone').fill('98765 43210');
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText(new RegExp(`^${officer}, grievance@rcref.example`))).toBeVisible();
+    await expect(
+      page.getByText(new RegExp(`^${officer.name}, ${officer.email}, \\+91 98765 43210`)),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
-    await expect(page.getByText(new RegExp(`^${company}: `)).first()).toBeVisible();
+    await expect(
+      page.getByText(`${contactCompany.name}: ${officer.name}, ${officer.email}, +91 98765 43210`),
+    ).toBeVisible();
   });
 });
 
@@ -187,14 +203,13 @@ test.describe('as the General Manager, privacy cases', () => {
     await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /grievance officer|^Change$/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    const first = grid.getByRole('link').first();
-    if ((await first.count()) > 0) {
-      await first.click();
-      await expect(page.getByRole('link', { name: 'All cases' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
-      await expectNoAxeViolations(page);
-    }
+    // The seed's case of company 1 is always there to open.
+    await grid.getByRole('link').first().click();
+    await expect(page.getByRole('link', { name: 'All cases' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refuse' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -214,7 +229,8 @@ test.describe('the privacy notice', () => {
       await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
     }
     await expectNoAxeViolations(page);
-    await snap(page, 'privacy-notice', { mask: [page.locator('#notice-how').locator('..')] });
+    // The seed's officer of RCREF is always the one shown, so nothing is masked.
+    await snap(page, 'privacy-notice');
 
     await page.goto('/sign-in');
     await page.getByRole('link', { name: 'Privacy notice' }).click();

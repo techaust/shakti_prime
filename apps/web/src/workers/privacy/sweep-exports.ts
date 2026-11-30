@@ -1,4 +1,5 @@
 import {
+  duePrivacyExports,
   executeCommand,
   executeQuery,
   expiredPrivacyExportCompanies,
@@ -9,6 +10,9 @@ import {
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
 
+/** How many of one company's exports a run takes. */
+const PER_COMPANY = 100;
+
 export interface PrivacyExportSweepDeps {
   /** The environment's store, whose bytes the sweep deletes; none where no store exists. */
   store: FileStore | undefined;
@@ -18,14 +22,14 @@ export interface PrivacyExportSweepDeps {
 
 /**
  * DP1: the removal of exports no person may open any more, run by the hourly files sweep as the
- * worker principal, as the sweep of abandoned uploads is: it asks which companies hold one, then,
- * in a request for each company alone, marks a batch of them deleted (`privacy.export.expire`)
- * and deletes their bytes from the store. A deletion that fails is logged; the record already
- * says the export is gone, and nobody can open it.
+ * worker principal: it asks which companies hold one, then, in a request for each company alone,
+ * deletes the bytes of a batch of them from the store and marks deleted only those the store
+ * deleted (`privacy.export.expire`). A key the store refused stays due, so the next run tries it
+ * again; without a store nothing is marked.
  */
 export async function sweepPrivacyExports(
   deps: PrivacyExportSweepDeps,
-): Promise<{ companies: number; expired: number }> {
+): Promise<{ companies: number; expired: number; refused: number }> {
   const log = deps.logger ?? appLogger;
   const companies = await executeQuery(
     systemWorkersPrincipal(null),
@@ -34,26 +38,38 @@ export async function sweepPrivacyExports(
     { name: 'privacy.export.sweep.companies' },
   );
   let expired = 0;
+  let refused = 0;
+  const store = deps.store;
+  if (store === undefined) return { companies: companies.length, expired, refused };
   for (const entityId of companies) {
-    const swept = await executeCommand(
+    const scope = { entityIds: [entityId], requestId: deps.requestId };
+    const due = await executeQuery(
       systemWorkersPrincipal(entityId),
-      { entityIds: [entityId], requestId: deps.requestId },
-      expirePrivacyExports,
-      { limit: 100 },
+      scope,
+      (ctx) => duePrivacyExports(ctx, entityId, PER_COMPANY),
+      { name: 'privacy.export.sweep.due' },
     );
-    expired += swept.expired;
-    for (const key of swept.keys) {
+    const gone: string[] = [];
+    for (const file of due) {
       try {
-        await deps.store?.delete(key);
+        await store.delete(file.key);
+        gone.push(file.fileId);
       } catch (error) {
+        refused += 1;
         log.log('warn', 'privacy.export_delete_failed', { requestId: deps.requestId, error });
       }
     }
+    if (gone.length === 0) continue;
+    const swept = await executeCommand(systemWorkersPrincipal(entityId), scope, expirePrivacyExports, {
+      fileIds: gone,
+    });
+    expired += swept.expired;
   }
   log.log('info', 'privacy.export_sweep_run', {
     requestId: deps.requestId,
     companies: companies.length,
     expired,
+    refused,
   });
-  return { companies: companies.length, expired };
+  return { companies: companies.length, expired, refused };
 }
