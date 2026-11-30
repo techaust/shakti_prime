@@ -73,7 +73,7 @@ export const requestDocuments = defineCommand({
   peopleOnly: true,
   input: RequestDocumentsInput,
   output: DocumentRequestDto,
-  auditFields: ['stepKey', 'requirementKeys', 'requestState'],
+  auditFields: ['stepKey', 'requirementKeys'],
   constraintReasons: { document_requests_daily_unique: 'document_request_today' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -157,7 +157,7 @@ export const requestDocuments = defineCommand({
       aggregateType: 'document_request',
       aggregateId: id,
       entityId: project.entityId,
-      after: { stepKey: input.stepKey, requirementKeys: missing, requestState: 'open' },
+      after: { stepKey: input.stepKey, requirementKeys: missing },
     });
     return toDocumentRequestDto(row);
   },

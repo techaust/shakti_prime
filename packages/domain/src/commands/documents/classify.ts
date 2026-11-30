@@ -85,14 +85,7 @@ export const classifyDocument = defineCommand({
   minScope: 'entity',
   input: ClassifyDocumentInput,
   output: DocumentIntakeMoved,
-  auditFields: [
-    'intakeState',
-    'documentKind',
-    'confidence',
-    'requirementKey',
-    'reviewReason',
-    'documentId',
-  ],
+  auditFields: ['intakeState', 'documentKind', 'confidencePct', 'requirementKey', 'reviewReason'],
   auditWhen: 'changed',
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -127,7 +120,7 @@ export const classifyDocument = defineCommand({
         after: {
           intakeState: 'masked',
           documentKind: answer?.kind ?? null,
-          confidence: answer?.confidence ?? null,
+          confidencePct: answer === null ? null : Math.round(answer.confidence * 100),
           reviewReason: decision.reason,
         },
       });
@@ -152,9 +145,8 @@ export const classifyDocument = defineCommand({
       after: {
         intakeState: to,
         documentKind: decision.kind,
-        confidence: decision.confidence,
+        confidencePct: Math.round(decision.confidence * 100),
         requirementKey: decision.requirementKey,
-        documentId,
       },
     });
     return { intakeId: facts.id, state: to, reviewReason: null };

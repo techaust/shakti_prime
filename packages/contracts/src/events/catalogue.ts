@@ -1214,7 +1214,7 @@ const eventCatalogue = {
     meaning:
       "A person asked a project's customer on WhatsApp for the documents a step still needs; the platform queues the company's template with the list, once.",
     emittedBy: ['documents.request.create'],
-    subscribed: true,
+    subscribed: false,
     payload: z
       .object({
         projectId: IdSchema,
@@ -1230,7 +1230,7 @@ const eventCatalogue = {
     meaning:
       "A customer's WhatsApp photo or PDF passed its checks; it is taken in as a document when the customer was asked for documents.",
     emittedBy: ['files.file.mark_ready'],
-    subscribed: true,
+    subscribed: false,
     payload: z.object({}).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;

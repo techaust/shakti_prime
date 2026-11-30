@@ -39,6 +39,9 @@ async function lockInCompany(
   return row;
 }
 
+/** The purposes whose checks keep the last four digits of each number the masking step hid. */
+const KEEPS_LAST_FOUR: ReadonlySet<string> = new Set(['customer_document', 'whatsapp_media']);
+
 const record = (row: FileRow) => ({
   state: row.status as FileUploadState,
   storedMatches: null,
@@ -125,12 +128,23 @@ export const markFileReady = defineCommand({
         sanitising: input.sanitising,
         regionsMasked: input.regionsMasked,
         ...(input.stored.key === row.key ? {} : { originalKey: row.key }),
-        // Only a customer document keeps what its filing needs of the numbers it hid.
-        ...(row.purpose === 'customer_document' && input.lastFour !== undefined
+        // Only a customer document, and a customer's WhatsApp file, which J7 may file as one,
+        // keep what a filing needs of the numbers the masking step hid.
+        ...(KEEPS_LAST_FOUR.has(row.purpose) && input.lastFour !== undefined
           ? { lastFour: input.lastFour }
           : {}),
       },
     });
+    // J7: a customer's WhatsApp file, checked, may answer a request for documents.
+    if (row.purpose === 'whatsapp_media') {
+      ctx.emit({
+        type: 'messaging.media.checked',
+        entityId: row.entityId,
+        aggregateType: 'file',
+        aggregateId: row.id,
+        payload: {},
+      });
+    }
     // A vault upload's vault files are sent to be read now that the upload is usable.
     for (const vault of await vaultFilesWaitingOn(ctx, row)) {
       ctx.emit({
@@ -162,10 +176,15 @@ export const markFileReady = defineCommand({
 });
 
 /**
- * The purposes whose PDFs are masked one page per delivery: vault files, and customer documents
- * (J3). A WhatsApp file's PDF is W1's and J7's.
+ * The purposes whose PDFs are masked one page per delivery: vault files, customer documents (J3)
+ * and a customer's WhatsApp files (J7), which may become customer documents.
  */
-const PAGED_PURPOSES: ReadonlySet<string> = new Set(['knowledge', 'customer_document']);
+const PAGED_PURPOSES: ReadonlySet<string> = new Set([
+  'knowledge',
+  'customer_document',
+  'whatsapp_media',
+]);
+
 
 /**
  * `files.file.continue_check`: a vault PDF is masked one page per delivery (a page takes about half

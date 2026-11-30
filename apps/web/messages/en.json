@@ -732,7 +732,19 @@
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
     "warranty_quarantine_bin": "Choose a quarantine bin for the faulty item. Faulty and returned goods are kept there.",
     "warranty_vendor_missing": "We couldn't find this supplier in the vendor list. Choose the supplier again.",
-    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into."
+    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into.",
+    "document_sender_not_customer": "This file came from a number that is not the customer's. Check it before you file it.",
+    "document_request_project_closed": "This project is finished or cancelled, so you cannot ask for its documents.",
+    "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
+    "document_request_nothing_missing": "Every document this step needs is already filed.",
+    "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
+    "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
+    "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
+    "document_request_no_consent": "This customer has not agreed to WhatsApp messages. Record their agreement on their page first.",
+    "document_request_missing": "We could not find what was asked of this customer. Refresh the page and try again.",
+    "document_intake_missing": "We could not find this document. Someone may have filed or rejected it already."
   },
   "auth": {
     "signIn": {
@@ -2307,7 +2319,14 @@
       "warrantyReject": "Warranty claim rejected",
       "warrantySettle": "Warranty claim settled",
       "warrantyReplace": "Warranty replacement given",
-      "warrantyRmaRaise": "Faulty item sent to the supplier"
+      "warrantyRmaRaise": "Faulty item sent to the supplier",
+      "documentRequestCreate": "Asked the customer for documents",
+      "documentRequestDeliver": "Sent the ask for documents on WhatsApp",
+      "documentIntakeReceive": "Took in a document sent on WhatsApp",
+      "documentIntakeScan": "Recorded the safety check of a document",
+      "documentIntakeMask": "Kept the covered copy of a document",
+      "documentIntakeClassify": "Sorted a document sent on WhatsApp",
+      "documentTrialSet": "Changed whether every document waits for a person"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2410,7 +2429,9 @@
       "warrantyRejected": "Warranty claim rejected",
       "warrantyClosed": "Warranty claim closed",
       "warrantyReplaced": "Warranty replacement given",
-      "warrantyRmaRaised": "Faulty item sent to the supplier"
+      "warrantyRmaRaised": "Faulty item sent to the supplier",
+      "documentRequestCreated": "Customer asked for documents",
+      "whatsappMediaChecked": "WhatsApp file checked"
     },
     "sheet": {
       "title": "{action}",
@@ -2868,7 +2889,14 @@
       "reportedFault": "Fault reported",
       "claimRejectedReason": "Why it was rejected",
       "settlement": "How the supplier settled",
-      "supplierRmaRef": "Supplier's return reference"
+      "supplierRmaRef": "Supplier's return reference",
+      "requirementKeys": "Documents asked for",
+      "intakeState": "Document",
+      "senderIsCustomer": "Sent from the customer's number",
+      "scanClean": "Passed the safety check",
+      "confidencePct": "How sure",
+      "reviewReason": "Why it waits for a person",
+      "documentTrial": "Every document waits for a person"
     },
     "values": {
       "percent": "{value}%",
@@ -2957,7 +2985,8 @@
         "welcome": "Welcome",
         "opt_out_confirmation": "Stop confirmation",
         "acceptance_code": "Code to accept a quote",
-        "quote_expired": "Quote no longer valid"
+        "quote_expired": "Quote no longer valid",
+        "documents_requested": "Asking for documents"
       },
       "leadChannel": {
         "meta_ads": "Facebook or Instagram ad",
@@ -7943,6 +7972,21 @@
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
       "savedToast": "Requirement saved."
+    },
+    "intakeState": {
+      "pending": "Received",
+      "scanning": "Being checked",
+      "masked": "Waiting for a person",
+      "ready": "Filed",
+      "rejected": "Rejected"
+    },
+    "reviewReason": {
+      "trial": "Every document waits for a person in the first weeks",
+      "sender_not_customer": "Sent from a number that is not the customer's",
+      "not_sure": "We could not tell what it is",
+      "low_confidence": "We are not sure what it is",
+      "kind_not_requested": "Not one of the documents we asked for",
+      "identity_paper": "It shows an identity or bank number"
     }
   },
   "holds": {

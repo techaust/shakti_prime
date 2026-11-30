@@ -131,6 +131,11 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEPS,
 } from '../../screens/document-values';
+// J7 document collection on WhatsApp
+import {
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REVIEW_REASONS,
+} from '../../screens/document-collection-values';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
 import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
@@ -664,6 +669,15 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'documentState':
         return value === 'filed' || value === 'unfiled'
           ? documents(`state.${value}`)
+          : wordsOf(value);
+      // J7 document collection on WhatsApp
+      case 'documentIntakeState':
+        return oneOf(DOCUMENT_INTAKE_STATES, value)
+          ? documents(`intakeState.${value}`)
+          : wordsOf(value);
+      case 'documentReviewReason':
+        return oneOf(DOCUMENT_REVIEW_REASONS, value)
+          ? documents(`reviewReason.${value}`)
           : wordsOf(value);
       case 'warrantyClaimState':
         return oneOf(WARRANTY_CLAIM_STATES, value)

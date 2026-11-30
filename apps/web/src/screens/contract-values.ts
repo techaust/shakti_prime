@@ -339,6 +339,8 @@ export const WHATSAPP_TEMPLATE_PURPOSES = [
   'opt_out_confirmation',
   'acceptance_code',
   'quote_expired',
+  // J7 document collection on WhatsApp
+  'documents_requested',
 ] as const satisfies readonly WhatsAppTemplatePurpose[];
 
 /** The customer milestones a company's WhatsApp number tells (`WHATSAPP_MILESTONES`). */
