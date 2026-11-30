@@ -181,6 +181,22 @@ The eight findings of the review of 30-11-2026, in one round, each with its test
   3. To recover I deleted 245 zero-quantity stock balances other suites had written into the fixture's bins during and after that run (none of the seed's, none with stock), then stopped: the fixture's call disposition now holds calls of other suites, which are not mine to delete.
   - **Asked of the lead:** recreate `shakti-pg-j9` fresh; then `pnpm db:migrate && pnpm db:seed && pnpm test:security` (I can run it in the next round). On a fresh database the done stage's whole run was green (db 2319, domain 1810, web 556), and this round's changed suites pass on their own (above).
 
+### 30-11-2026, the lead's cloud VM (an agent of the lead session): fixes 2
+The re-check's two new low points, each with its test, and its tidying point; N3 (a delivery that dies between the reply and its bind leaves the offer unbound, so never pickable) fails safe and stays a follow-up. One new migration, `0292_j9_recheck_fixes.sql` (custom), carrying `app.whatsapp_milestone_subject()` and `app.whatsapp_queue_milestone()` from their 0291 bodies with only the named lines changed.
+
+| # | Point | Fix | Test |
+|---|---|---|---|
+| N1 | A visit's name read in one transaction and queued in another, the due check comparing the start only | The subject read answers who the visit holds (`visit_who`: `e:<engineer>` or `c:<crew>`); the worker and the reminder pass it back beside `visitAt` (`SendWhatsAppMilestoneInput.visitWho`, required for a visit milestone and refused for any other); `app.whatsapp_queue_milestone()` answers `not_due` for `visit_booked` and `visit_reminder` when it differs from what the visit holds now, so the change's own event sends the right name | `visits.test.ts`: "sends nothing for a name read before the visit went to another engineer; the change's own send names the new one" (the stale send is `not_due` with no record; the next queues the second engineer's name) |
+| N2 | An offer whose reply was never sent showed "Waiting for the customer" | `listThreadVisitOffers()` answers `replySent` per time (the bound reply sent and not failed or refused, read as the viewer); the chat's offers line says "Not sent to the customer" (`messaging.visitOffers.outcome.unsent`) otherwise | `visits.test.ts`: "marks the reply sent once a person sent it, and not sent in Shadow or when discarded"; web `visit-offers.test.ts`: the `unsent` outcome |
+| tidy | `app.visit_booked_occasion()` executable by `app_user` | Execute revoked from `app_user` and `app_reader` in 0292; only the milestones' definers call it, as their owner | `grants.test.ts` and the visit suite pass |
+
+**Checks** (fresh slot database from the lead, then through `heavy.sh`, one workspace at a time):
+- Focused: domain `visits.test.ts` (23), `whatsapp-quotes.test.ts`, `reader-parity.test.ts`, `agent-refusals.test.ts`, `concierge-runs.test.ts`: 5 files, 154 passed; db `grants.test.ts`, `whatsapp-quotes.test.ts`: 308 passed.
+- `pnpm test:security` (the script, `--concurrency=1`): db 74 files, 2319 passed; domain 1 failed of 1817: `inventory.test.ts` "give the transit hub one bin per pair, and a later hub its pairs", its audit insert over the transit bins past Postgres's parameter limit (29,770 transit bins on this slot after the lead's run and mine; one per pair of hubs, which each full run adds; J9 touches no hub or bin; it passes on a database with fewer hubs, as in the done stage); web, which turbo then skipped, run on its own: 48 files, 556 passed.
+- Unit: contracts 347; domain 128 files, 3251; web 178 files, 1342 passed, 1 skipped. `pnpm typecheck` 12 tasks successful; eslint on `packages/contracts`, `packages/domain`, `packages/db`, `apps/web/src/{screens,workers,components/schedule}` clean; `pnpm format:check` and `pnpm copy-lint` clean; `pnpm db:docs` regenerated and committed (`machines:docs` unchanged).
+
+**Follow-ups:** N3 as above; the inventory suite's transit-bin audit insert grows with every full run on one database (not this slice's; worth a note to its owner).
+
 ## Review
 
 ### 30-11-2026, slice-reviewer (an agent of the lead session, the lead's cloud VM), at `1f2c2b0c7` against `origin/main` `e09d6aa8`
