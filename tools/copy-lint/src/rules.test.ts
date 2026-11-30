@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkCatalogues, checkParity, checkString, flatten, messageVariants } from './rules';
+import {
+  checkCatalogues,
+  checkMarkdown,
+  checkParity,
+  checkString,
+  flatten,
+  messageVariants,
+} from './rules';
 
 describe('flatten', () => {
   it('produces dotted keys', () => {
@@ -103,5 +110,31 @@ describe('checkCatalogues', () => {
       ['hinglish', new Map([['a', 'Kripya dobara sign in karein.']])],
     ]);
     expect(checkCatalogues(cats)).toEqual([]);
+  });
+});
+
+describe('checkMarkdown (HP1 help files)', () => {
+  it('passes plain help', () => {
+    expect(
+      checkMarkdown('# Leads\n\nThe leads you can see.\n\n## What you can do\n- Open a **lead**.\n'),
+    ).toEqual([]);
+  });
+
+  it('names the line of each block with a banned word, a placeholder or an exclamation mark', () => {
+    expect(
+      checkMarkdown(
+        '# Leads\n\nThis part is\ncoming soon.\n\n- Press Save!\n- Check the server.\n',
+      ),
+    ).toEqual([
+      { key: 'line 3', locale: 'markdown', reason: 'banned word "coming soon"' },
+      { key: 'line 6', locale: 'markdown', reason: 'exclamation mark' },
+      { key: 'line 7', locale: 'markdown', reason: 'banned word "server"' },
+    ]);
+  });
+
+  it('refuses an empty file', () => {
+    expect(checkMarkdown('  \n')).toEqual([
+      { key: 'line 1', locale: 'markdown', reason: 'empty string' },
+    ]);
   });
 });

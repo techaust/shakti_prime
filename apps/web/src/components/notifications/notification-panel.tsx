@@ -16,6 +16,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { listNotices, markAllNoticesRead, markNoticesRead } from '../../actions/notifications';
+import { helpNavItem } from '../../help/registry';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -190,9 +191,17 @@ function NoticeRow({
   onRead: () => void;
 }) {
   const t = useTranslations('notifications');
+  const nav = useTranslations('nav');
   const mark = useCommand(markNoticesRead);
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
+  // HP1: who sent the feedback, about which screen.
+  const feedbackItem = notice.feedback === null ? undefined : helpNavItem(notice.feedback.screen);
+  const feedbackScreen = feedbackItem === undefined ? t('otherScreens') : nav(feedbackItem.label);
+  const feedbackLine =
+    notice.feedback?.from == null
+      ? t('feedbackAbout', { screen: feedbackScreen })
+      : t('feedbackFrom', { name: notice.feedback.from, screen: feedbackScreen });
   const detail =
     notice.orderNo !== null
       ? t('orderLine', { orderNo: notice.orderNo })
@@ -224,6 +233,13 @@ function NoticeRow({
         {t(`types.${notice.type}`)}
       </Link>
       {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
+      {notice.feedback === null ? null : (
+        // HP1: what the person wrote, and who wrote it about which screen.
+        <>
+          <p className="text-text text-sm whitespace-pre-line">{notice.feedback.text}</p>
+          <p className="text-text-muted text-xs">{feedbackLine}</p>
+        </>
+      )}
       <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
         <DateTime value={notice.createdAt} />
         {unread ? <span>{t('unread')}</span> : null}

@@ -1319,3 +1319,6 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// HP1 in-app help and feedback.
+/** The longest feedback a person may send from the help panel, in characters. */
+export const HELP_FEEDBACK_MAX_LENGTH = 1000;

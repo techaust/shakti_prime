@@ -1,0 +1,13 @@
+# Stock
+
+What each hub and bin holds for the company you choose.
+
+## What you can do
+- Open an item to see its stock in each bin and every movement.
+- **Adjust** stock that was counted differently, giving a reason.
+- **Move** stock from one bin to another.
+- Print QR labels for serials, bins and packages.
+
+## Good to know
+- Every change is a movement that stays on record. A wrong movement is reversed, never deleted.
+- Stock held for orders is shown apart from free stock.

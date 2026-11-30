@@ -58,7 +58,7 @@ function runs(content: readonly HelpInline[], onNavigate: (() => void) | undefin
           key={i}
           href={run.href as Route}
           className="text-accent-text underline underline-offset-4"
-          onClick={onNavigate}
+          {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
         >
           {run.text}
         </Link>

@@ -1,4 +1,6 @@
 import {
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
@@ -298,6 +300,8 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
@@ -569,6 +573,8 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(SCOPE_VALUES).toEqual(SCOPES);
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
+    // HP1 in-app help and feedback.
+    expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
   });
 
   it('hold the settings limits the contracts hold', () => {

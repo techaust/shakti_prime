@@ -48,6 +48,15 @@ const config: NextConfig = {
       '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
     ],
+    // HP1: a role's one-page guide is printed when it is first downloaded, as the render worker
+    // prints, from the guide's Markdown.
+    '/home/guide': [
+      '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
+      './src/print/fonts/**',
+      './help/guides/*.md',
+    ],
+    // HP1: the help panel reads the help of the screen it opens on, from any staff screen.
+    '/**': ['./help/*.md'],
   },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.

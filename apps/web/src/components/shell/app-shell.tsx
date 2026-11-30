@@ -11,6 +11,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { NAV_ITEMS } from '../../nav';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
+import { HelpButton } from '../help/help-button';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
@@ -102,7 +103,7 @@ function InboxLink({ count }: { count: number | null }) {
 
 /**
  * The BOS app shell (docs/08-design-system.md §5): a 240 px sidebar that collapses to 56 px icons and remembers
- * the choice on this device, a 48 px top bar with the company switcher, the ⌘K palette, the
+ * the choice on this device, a 48 px top bar with the company switcher, the ⌘K palette, Help, the
  * notification bell, the Agent Inbox and the profile menu, and the page below. Under `md` the sidebar opens as a sheet from the top bar.
  * Everything shown is decided on the server: the screens come from the principal's grants.
  */
@@ -270,6 +271,8 @@ export function AppShell({
             </Button>
           </div>
 
+          {/* HP1: the help of this screen, its feedback form and the role's guide. */}
+          <HelpButton />
           <NotificationBell initial={noticeCount} pushKey={pushKey} />
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />

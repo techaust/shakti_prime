@@ -125,6 +125,7 @@ import {
   // Q1 labels
   LABEL_KINDS,
 } from '../../screens/contract-values';
+import { helpNavItem } from '../../help/registry';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
 import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
@@ -450,6 +451,7 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
   const playbook = useTranslations('playbook');
   const targets = useTranslations('targets');
   const integrations = useTranslations('integrations');
+  const nav = useTranslations('nav');
   return (group, value) => {
     switch (group) {
       case 'state': {
@@ -613,6 +615,11 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(TASK_KINDS, value) ? customers(`tasks.kind.${value}`) : wordsOf(value);
       case 'screen':
         return oneOf(SAVED_VIEW_SCREENS, value) ? t(`values.screen.${value}`) : wordsOf(value);
+      // HP1: the screen feedback was about, by its name in the menu.
+      case 'helpScreen': {
+        const item = helpNavItem(value);
+        return item === undefined ? t('values.helpScreen.general') : nav(item.label);
+      }
       case 'nextAction':
         return oneOf(DISPOSITION_NEXT_ACTIONS, value)
           ? settings(`nextAction.${value}`)

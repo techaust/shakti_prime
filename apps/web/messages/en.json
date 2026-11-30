@@ -2222,6 +2222,7 @@
       "loanGatesWaive": "Order stopped waiting for a loan",
       "lenderCreate": "Lender added",
       "lenderUpdate": "Lender changed",
+      "feedbackSubmit": "Feedback sent",
       "mobileSignIn": "Signed in on the field app",
       "mobileSignOut": "Signed out of the field app",
       "mobileRefreshReused": "Field app signed out for safety",
@@ -2370,6 +2371,7 @@
       "loanDisbursed": "Loan paid out",
       "loanRejected": "Loan turned down",
       "loanGatesReleased": "Loan let the order go ahead",
+      "feedbackSubmitted": "Feedback sent",
       "projectDrafted": "Project started",
       "milestoneCompleted": "Project step done",
       "projectHeld": "Project put on hold",
@@ -2830,6 +2832,8 @@
       "crewName": "Crew name",
       "memberIds": "Crew members",
       "awayKind": "Kind of time away",
+      "helpScreen": "Screen",
+      "characters": "Length in characters",
       "crewArchived": "Crew archived",
       "lastAlterId": "Last Tally change read",
       "vouchersNew": "New Tally records",
@@ -3124,6 +3128,9 @@
         "training": "Training",
         "other": "Other"
       },
+      "helpScreen": {
+        "general": "A screen outside the menu"
+      },
       "tallyAlert": {
         "silent": "Tally connector stopped checking in",
         "rows_held": "Tally connector holding records it could not send"
@@ -3345,6 +3352,11 @@
       "cancelled": "Cancelled",
       "printed": "Printed on {date}",
       "fileName": "Purchase order {number}.pdf"
+    },
+    "guide": {
+      "brand": "Shakti Prime, one-page guide",
+      "footer": "For more, open Help on any screen of Shakti Prime.",
+      "fileName": "{title}.pdf"
     }
   },
   "imports": {
@@ -4668,6 +4680,7 @@
       "audit": "Activity log",
       "imports": "Bringing in files",
       "profile": "Their own settings",
+      "help": "Help and feedback",
       "admin": "Running the system",
       "integrations": "Other systems",
       "files": "Uploaded files",
@@ -4743,6 +4756,7 @@
       "audit_read": "See the activity log",
       "imports_write": "Bring in leads, customers and items from files",
       "profile_write": "Change their own screen settings, such as light or dark",
+      "help_feedback_read": "Read the feedback people send from the help panel",
       "admin_users_write": "Manage team members",
       "admin_roles_write": "Manage roles",
       "admin_entities_write": "Manage company details",
@@ -6003,6 +6017,9 @@
     "quoteLine": "Quote {quoteNo}",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
+    "feedbackFrom": "From {name}, about {screen}",
+    "feedbackAbout": "About {screen}",
+    "otherScreens": "a screen outside the menu",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
@@ -6022,7 +6039,8 @@
       "reservation_expiring": "Stock held for an order is released soon",
       "payments_not_planned": "An order's payments could not be planned",
       "reorder_drafted": "Stock is low: a purchase order was drafted",
-      "po_mail_not_sent": "A purchase order you sent by email did not go"
+      "po_mail_not_sent": "A purchase order you sent by email did not go",
+      "feedback_received": "Feedback sent about a screen"
     },
     "settings": {
       "title": "Notification settings",
@@ -6225,6 +6243,10 @@
     "po_mail_not_sent": {
       "title": "A purchase order did not go by email",
       "body": "The email to the vendor could not be sent. The order stays sent. Tap to open it, download its PDF and send it to the vendor yourself."
+    },
+    "feedback_received": {
+      "title": "New feedback",
+      "body": "A team member sent feedback about a screen. Open your notifications to read it."
     }
   },
   "orders": {
@@ -9030,5 +9052,22 @@
       "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
     },
     "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
+  },
+  "help": {
+    "open": "Help",
+    "panelIntro": "Help for the screen you are on. Press ? on any screen to open it.",
+    "loading": "Getting the help for this screen",
+    "close": "Close help",
+    "guideHeading": "Your one-page guide",
+    "guideIntro": "The main work of your role on one page you can print.",
+    "downloadGuide": "Download guide",
+    "feedbackHeading": "Tell us what to improve",
+    "feedbackIntro": "Is something on this screen hard to use, wrong or missing? Your message goes to the Executives with your name and the screen.",
+    "feedbackLabel": "Your feedback",
+    "feedbackHint": "Up to {max} characters. Leave out customers' phone numbers and other private details.",
+    "sendFeedback": "Send feedback",
+    "feedbackSent": "Thank you. Your feedback was sent to the Executives.",
+    "feedbackEmpty": "Write your feedback before sending it.",
+    "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again."
   }
 }

@@ -88,13 +88,18 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
   const problems: string[] = [];
   const blocks: HelpBlock[] = [];
   let paragraph: string[] = [];
+  let paragraphStart = 0;
   let list: { ordered: boolean; items: HelpInline[][] } | undefined;
   let lineNo = 0;
   const problem = (why: string) => problems.push(`line ${String(lineNo)}: ${why}`);
 
   const endParagraph = () => {
     if (paragraph.length > 0) {
+      // A paragraph's marks are named by the line it starts on.
+      const at = lineNo;
+      lineNo = paragraphStart;
       blocks.push({ kind: 'paragraph', content: inline(paragraph.join(' '), isRoute, problem) });
+      lineNo = at;
     }
     paragraph = [];
   };
@@ -128,11 +133,12 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
       list.items.push(inline(bullet?.[1] ?? numbered?.[1] ?? '', isRoute, problem));
     } else {
       endList();
-      if (/^[#>|`<*+]/.test(line)) problem(`a line outside the help subset: "${line}"`);
+      // A `+ ` or `* ` list; every other mark is named where it stands.
+      if (/^[+*] /.test(line)) problem(`a line outside the help subset: "${line}"`);
+      if (paragraph.length === 0) paragraphStart = lineNo;
       paragraph.push(line);
     }
   }
-  lineNo += 1;
   endParagraph();
   endList();
 
@@ -142,7 +148,7 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
   if (blocks.filter((b) => b.kind === 'heading' && b.level === 1).length > 1) {
     problems.push('the file has more than one # title');
   }
-  if (blocks.length < 2) problems.push('the file has no help under its title');
+  if (titled && blocks.length < 2) problems.push('the file has no help under its title');
   return {
     document: {
       title: titled ? plainText(first.content) : '',

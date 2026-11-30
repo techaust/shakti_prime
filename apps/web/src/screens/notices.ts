@@ -3,6 +3,7 @@
 // types only from the contracts.
 import type { NoticeType } from '@shakti/contracts';
 import type { Route } from 'next';
+import { helpScreenHref } from '../help/registry';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
@@ -17,6 +18,8 @@ export interface NoticeLinkFacts {
   quoteId: string | null;
   /** The record the notice is about; an order's page for a held order. */
   subjectId: string;
+  /** HP1: the screen feedback is about, when the reader may read the feedback. */
+  feedback?: { screen: string } | null;
 }
 
 /**
@@ -49,6 +52,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return projectHref(notice.entityId, notice.subjectId);
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // HP1: the screen the feedback is about; Home when it cannot be read (a push).
+    case 'feedback_received':
+      return notice.feedback?.screen === undefined ? '/home' : helpScreenHref(notice.feedback.screen);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':
