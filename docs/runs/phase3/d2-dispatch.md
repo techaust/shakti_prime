@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high |
-| State | fixes 2 |
+| State | prep blocked (unit) |
 | Next step | the lead reads the second fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
 
 ## Brief
@@ -234,6 +234,104 @@ Opus 5.5 at high. Skills loaded: `add-table`. Main not taken in. I migrated and 
 - Documents: DATABASE (the `dispatch_costs` row, the `dispatches` value column, the dispatch definers with 0296, the `app.dispatch_needs_eway()` row), SECURITY (the side tables of costs), and the design's Built record.
 
 **Decision this round.** `app.dispatch_needs_eway()` answers null, rather than raising, for a caller without the grants. An order reader may open the sheet, and a yes or no is no cost. Checks files changed: none.
+
+### 30-11-2026, integration prep after R3: blocked (seat lane in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54333)
+Opus 5.5 at high. **Blocked at the unit step by three `@shakti/db` failures that the branch already had before the merge** (below). Parts 3 and 4, the journeys and the Linux baselines were not run.
+
+**The merge.** `main` at `747b63db4` (#328; J3 #329 had not merged at the last fetch) taken into `d7edcfd9a` by the merge commit `a47c0c018`, pushed.
+- Conflicts resolved:
+  - `merge-union.py` on `e2e/support/users.ts` (with the comment opener repeated), `screens/contract-values.ts` and the machine registry;
+  - `merge-json.py` on `en.json` (no key changed by both) and `merge-copylint.py`;
+  - by hand:
+    - `client-namespaces.ts`: `/inventory` carries D2's `dispatch`, `files` and `scan` and R3's `warranty`;
+    - `tests/stock/ledger.test.ts`: only `surplus_in` and `surplus_out` are still unopened, since D2 opens `pick` and `issue` and R3 opens the warranty and return reasons;
+    - `05-database.md`: D2's built rows, and R3's `warranty_claims` and `warranty_claim_costs` in place of the planned rows;
+    - `07-security.md`: the side tables list both `dispatch_costs` and `warranty_claim_costs`.
+- The generated documents and the migration metadata were taken from `main`, then regenerated.
+- `js-budget.json`: main's entries were kept in all four hunks (`/admin/activity`, `/catalogue` 250, `/price-master` 252, `/inventory/hubs`). D2's three new pages stay (`/inventory/dispatch` 202, `/inventory/dispatch/[id]` 228, `/inventory/dispatch/[id]/pick` 222). No budget is raised: the `jsbudget` step did not run.
+- `.env` gained `.env.example`'s four F1 lines (`MOBILE_JWT_*`, `FIELD_*_APP_VERSION`, empty). Every database URL is still on 54333.
+- Install: `pnpm install --offline --frozen-lockfile` passed, and the lockfile is main's, unchanged.
+
+**Migrations** moved after main's 0291, with journal times after main's last:
+
+| Was | Now |
+|---|---|
+| 0285 | 0292 |
+| 0286 | 0293 |
+| 0287 | 0294 |
+| 0288 | 0295 |
+| 0289 | 0296 |
+| 0290 | 0297 |
+| 0291 | 0298 |
+| 0292 | 0299 |
+| 0293 | 0300 |
+| 0294 | 0301 |
+| 0295 | 0302 |
+| 0296 | 0303 |
+
+`pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were regenerated. The D2 lines of `05-database.md` now cite the new numbers (19 lines). This entry and the older entries above keep the old numbers.
+
+**Redefinitions checked against main's latest**:
+- `app.platform_only_permissions()`: D2's (0297) is TC2's (0284, main's latest) plus `inventory.eway.watch`.
+- `app.file_purpose_grant()`: D2's (0293) is U2's (0280) plus `arrival_photo` and `challan_pdf`, both write and read.
+- `app.whatsapp_milestone_subject()`: D2's (0297) is main's 0201 plus the `dispatch` branch and `detail_ref`.
+- `app.whatsapp_queue_milestone()`: D2's (0297) is main's 0227 plus the `dispatch` branch and `dispatched`.
+- Check constraints. D2 drops none of main's values:
+
+  | Check | Main's latest | D2 adds |
+  |---|---|---|
+  | `files_purpose_check` | 0279, 22 values | 2 |
+  | `notifications_type_check` | 0277, 19 values | 2 |
+  | `notification_preferences_type_check` | 0277, 19 values | 2 |
+  | `notifications_subject_type_check` | 0274, 9 values | `dispatch` |
+  | `whatsapp_milestone_sends_subject_kind_check` | 0200, 2 values | `dispatch` |
+- What D2 does not redefine:
+  - `app.next_document_no()` and `document_sequences_doc_type_check` (R3's 0289 and 0288; `challan` is in R3's list);
+  - the `activities` type check;
+  - `app.stock_move()`.
+- D2's trigger `stock_movements_dispatch_check` acts only on `pick`, `issue` and a pick's or issue's reversal. R3's movements (`warranty_replacement`, `return_customer`, `return_supplier`) never meet it.
+- `app.stock_reason_grants`: D2's and R3's rows are different reasons.
+- The matrix fixture: R3's `0x83` (claims) and J5's `0xa0`–`0xa3` (crews, slots, time away) share no table with D2's `0xc0`–`0xc9`.
+- The shared lists (testing lists, permission catalogue, command and machine registries, event catalogue, `en.json`, copy lint): no key is used twice.
+- The journey users: no `key` is used twice.
+- Seen, not from the merge: `DISPATCH_IDS.account` is the same uuid as `SNAPSHOT_HELD_BACK_ID`. They are in different tables, so the two do not collide. This was already so on the branch.
+
+**Parts** (`integrate.sh` through the lock, fresh Postgres 54340):
+1. `install lint format copylint generated typecheck`: **INTEGRATION PARTIAL**, every step rc=0. A typecheck right after the merge was clean too: 12 of 12 tasks.
+2. `unit`: **INTEGRATION FAILED** (unit rc=1). Three `@shakti/db` failures, quoted:
+   - `src/migration-rules.test.ts > add a check they drop and add again NOT VALID`: `+ "0302_d2_dispatch_costs: dispatches_value_check"`. Fix round 2's `dispatch_costs` migration drops `dispatches_value_check` and adds it again whole, not `NOT VALID`.
+   - `src/docs/data-docs.test.ts > place every built table in a module, never under Other`: `+ "dispatch_packages", "dispatch_picks", "dispatch_serials"`. These three built tables have no `05-database.md` §6 row of their own; they are named only inside the `dispatch_lines` row.
+   - `src/docs/data-docs.test.ts > draw the planned tables per section`: `expected '## Planned tables…' to contain '  dispatch_lines }o--|| dispatches : "dispatch_id"'`, and the next line names `dispatch_lines`→`sales_order_lines`. The test still names D2's tables as planned.
+   - **Not from the merge.**
+     - I put `packages/db/migrations`, `packages/db/src`, `docs/05-database.md` and `docs/data` back to `d7edcfd9a` and ran the two files there.
+     - The same three failed, with `0295_d2_dispatch_costs: dispatches_value_check`. Two more failed only because J5's and R3's SQL files stayed in that mixed tree.
+     - Then I restored the tree to `a47c0c018`.
+     - `migration-rules.test.ts`, `data-docs.ts` and the two D2 assertions in `data-docs.test.ts` are the branch's own. The fix rounds did not run the db unit tests.
+   - The rest of the unit suites, run with `--continue` so that every package ran:
+
+     | Package | Files | Tests |
+     |---|---|---|
+     | tokens | 3 | 146 |
+     | copy-lint | 1 | 17 |
+     | ui | 11 | 107 |
+     | voice | 5 | 49 |
+     | voice-agent | 5 | 23 |
+     | contracts | 26 | 347 |
+     | tally-connector | 11 | 68, 1 skipped |
+     | field (jest) | 13 | 52 |
+     | domain | 129 | 3284 |
+     | web | 180 | 1357, 1 skipped |
+     | db | 10 of 12 | 169 of 172 |
+3. `security dbverify`: not run.
+4. `audit build jsbudget gitleaks`: not run.
+
+The journeys and the Linux baselines (desktop-light, desktop-dark, phone): not run, and `fresh-db.sh` was not run.
+
+**What would unblock it** (a builder's change, or the lead's word that the prep may fix these):
+- In `0302_d2_dispatch_costs.sql`, add `dispatches_value_check` back as `NOT VALID`. It is a moved file, so edit it now, after the renumbering.
+- Give `dispatch_picks`, `dispatch_serials` and `dispatch_packages` each a `05-database.md` §6 row. Then run `pnpm db:docs`.
+- Point the two planned-table assertions at tables that are still planned, for example `subsidy_gates }o--|| subsidy_applications : "application_id"` and `surplus_pool }o--|| items : "item_id"`.
+- Then run the four parts again, and after them the journeys and the baselines.
 
 ## Review
 
