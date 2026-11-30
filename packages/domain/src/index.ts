@@ -320,7 +320,6 @@ export {
 export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
 export {
   maskDocumentIntake,
-  readIntakeFacts,
   receiveDocumentIntake,
   scanDocumentIntake,
 } from './commands/documents/intake';
