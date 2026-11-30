@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -22,7 +23,7 @@ afterAll(closeDb);
  * only with finance.cost.read.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let exec: Principal;
 const account = newId();
 const item = newId();

@@ -14,6 +14,7 @@ import {
   runSeeds,
   settleOutbox,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -627,7 +628,7 @@ describe('command and query actions answer a result, never a thrown error (revie
   it('search the palette for leads and quotes and, for an Executive only, team members', async () => {
     // Long and random: the search also matches by spelling, and short tags that share the
     // "palette" start would resemble the ones earlier runs left behind.
-    const tag = `palette${newId().slice(-12)}${newId().slice(-12)}`;
+    const tag = `palette${testTag(24)}`;
     request.principal = await createTestPrincipal('tele_caller_cc', [3]);
     const created = ok(
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
@@ -724,7 +725,7 @@ describe('command and query actions answer a result, never a thrown error (revie
 
   it('invite a person, and refuse the email of someone already active', async () => {
     request.principal = await createTestPrincipal('executive');
-    const email = `invite-${crypto.randomUUID().slice(0, 8)}@shakti.test`;
+    const email = `invite-${testTag(8)}@shakti.test`;
     const invite = {
       email,
       displayName: 'Invited colleague',

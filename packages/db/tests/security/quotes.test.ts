@@ -7,6 +7,7 @@ import {
   asPrincipal,
   closeDb,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 import { crmFixture, type CrmFixture } from '../fixtures/crm';
@@ -379,7 +380,7 @@ describe('the ⌘K candidates (0111)', () => {
   };
 
   it('keep to the leads the caller reads before the limit, so an own older quote is not crowded out', async () => {
-    const tag = `QRLSM${newId().slice(-6)}`;
+    const tag = `QRLSM${testTag(6)}`;
     const own = await quoteOf('a', a);
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -404,7 +405,7 @@ describe('the ⌘K candidates (0111)', () => {
   });
 
   it('take a backslash, a percent sign and an underscore as themselves', async () => {
-    const tag = `QRLSE${newId().slice(-6)}`;
+    const tag = `QRLSE${testTag(6)}`;
     const made = await Promise.all([quoteOf('a', a), quoteOf('a', a), quoteOf('a', a)]);
     const [slash, plain, under] = made;
     await asMigrator(async (m) => {

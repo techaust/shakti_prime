@@ -7,6 +7,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 import { STAFF_MATRIX } from '../../seeds/role-permissions';
@@ -19,7 +20,7 @@ import { STAFF_MATRIX } from '../../seeds/role-permissions';
  * table's rows by role and company.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let drafter: Principal;
 let approver: Principal;
 let executive: Principal;

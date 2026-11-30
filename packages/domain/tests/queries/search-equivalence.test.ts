@@ -1,4 +1,4 @@
-import { newId, SearchInput, type Principal } from '@shakti/contracts';
+import { SearchInput, type Principal } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import {
   ALL_ENTITY_IDS,
@@ -8,6 +8,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -126,11 +127,7 @@ async function previousLeadSearchQuery(ctx: SearchContext, rawInput: unknown) {
 }
 
 // Letters only: twelve digits in a row would be masked as an identity number.
-const newTag = () =>
-  `e${newId().slice(-12)}${newId().slice(-11)}`.replace(
-    /[0-9]/g,
-    (d) => 'ghijklmnop'[Number(d)] ?? 'g',
-  );
+const newTag = () => `e${testTag(23)}`;
 const tag = newTag();
 /** The tag with one character dropped: close in spelling, no longer contained. */
 const misspelt = (text: string) => `${text.slice(0, 10)}${text.slice(11)}`;

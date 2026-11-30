@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +34,7 @@ afterAll(closeDb);
  * procurement.grn.write. No answer, audit row or event carries the credit.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let manager: Principal;
 let exec: Principal;
 const account = newId();

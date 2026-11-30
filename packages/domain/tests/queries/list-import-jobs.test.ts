@@ -7,6 +7,7 @@ import {
   createTestPrincipal,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -149,7 +150,7 @@ describe('listImportJobs', () => {
 describe('listImportRows', () => {
   it('names the customers a dedupe suggestion points at', async () => {
     const known = phone();
-    const customerName = `Known farm ${newId().slice(-6)}`;
+    const customerName = `Known farm ${testTag(6)}`;
     const existing = await run(gm, createLead, {
       entityId: 1,
       pipelineKey: 'farmer_pumps',
@@ -180,7 +181,7 @@ describe('listImportRows', () => {
 describe('listImportTemplates', () => {
   it('lists the readable templates and leaves out one whose stored mapping no longer fits', async () => {
     const executive = await createTestPrincipal('executive');
-    const tag = newId().slice(-8);
+    const tag = testTag(8);
     const mapping = {
       columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
       defaults: { pipelineKey: 'farmer_pumps', accountType: 'farm', siteType: 'borewell' },

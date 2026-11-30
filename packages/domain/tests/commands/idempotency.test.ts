@@ -1,5 +1,5 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { randomInt } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -14,7 +14,7 @@ function newLead() {
     entityId: 1,
     pipelineKey: 'farmer_pumps',
     contact: {
-      name: `Retry test ${newId().slice(-8)}`,
+      name: `Retry test ${testTag(8)}`,
       phone: `9${String(randomInt(100_000_000, 999_999_999))}`,
     },
     account: { type: 'farm' },

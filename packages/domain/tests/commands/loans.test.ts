@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -139,7 +140,7 @@ beforeAll(async () => {
   );
   lender = (await run(exec, createLender, {
     entityId: E,
-    name: `Loan suite bank ${newId().slice(-6)}`,
+    name: `Loan suite bank ${testTag(6)}`,
   })) as LenderDto;
 });
 
@@ -217,7 +218,7 @@ describe('crm.loan.create', () => {
     const orderId = await newOrder();
     const closed = (await run(exec, createLender, {
       entityId: E,
-      name: `Loan suite closed ${newId().slice(-6)}`,
+      name: `Loan suite closed ${testTag(6)}`,
     })) as LenderDto;
     await run(exec, updateLender, { entityId: E, lenderId: closed.id, isActive: false });
     await expect(create(gm, orderId, { lenderId: closed.id })).rejects.toMatchObject(
@@ -500,7 +501,7 @@ describe('crm.lender.create and crm.lender.update', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     const made = (await run(exec, createLender, {
       entityId: E,
-      name: `Loan suite bank ${newId().slice(-6)}`,
+      name: `Loan suite bank ${testTag(6)}`,
     })) as LenderDto;
     expect(made).toMatchObject({ entityId: E, isActive: true });
     await expect(
