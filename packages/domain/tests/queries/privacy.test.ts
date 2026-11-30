@@ -218,9 +218,11 @@ describe('the incidents', () => {
     const old = await read(gm, (ctx) =>
       getPrivacyIncident(ctx, { entityId: ENTITY, incidentId: incidentOld }),
     );
-    expect(old.steps).toEqual([
-      { at: '2025-01-01T01:00:00.000Z', by: expect.any(String), note: 'Locked the sheet' },
+    expect(old.steps.map((s) => [s.at, s.note])).toEqual([
+      ['2025-01-01T01:00:00.000Z', 'Locked the sheet'],
     ]);
+    expect(old.steps[0]?.by).toBe('test executive');
+    expect(old.boardLate).toBe(true);
     expect(
       await code(
         read(principalFor('accounts', [ENTITY]), (ctx) =>
