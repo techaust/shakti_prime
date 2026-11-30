@@ -78,7 +78,11 @@ test.describe('the month-end stock check as Accounts', () => {
     const history = panel.getByRole('list', { name: 'History' });
     await expect(history.getByText('Why it was corrected: Tally figure retyped')).toBeVisible();
     await expect(history.getByText('Version 1', { exact: true })).toBeVisible();
-    await expect(panel.getByText('₹12,50,000.00', { exact: true })).toBeVisible();
+    // The current figures and version 2's line of the history both show the corrected figure.
+    await expect(
+      panel.getByRole('definition').getByText('₹12,50,000.00', { exact: true }),
+    ).toBeVisible();
+    await expect(history.getByText('₹12,50,000.00', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'stock-valuation-month', { element: panel });
   });
