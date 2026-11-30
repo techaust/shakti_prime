@@ -86,6 +86,12 @@ const VENDOR_READ: Rule = {
 };
 const RATE_READ = grant('procurement.rate.read', 'entity');
 
+/** J5: a crew or a visit, read with projects.read at any scope or by the company's schedulers. */
+const SCHEDULE_READ: Rule = {
+  kind: 'any',
+  rules: [grant('projects.read', 'own'), grant('projects.schedule.write', 'entity')],
+};
+
 /** TC2: the Tally mirror's readers (finance.read for the company), and the readers of a connector's
  * companies and cursors. */
 const TALLY_READ = grant('finance.read', 'entity');
@@ -272,6 +278,16 @@ const RULES: Record<MatrixTable, TableRule> = {
   serials: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   stock_movements: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   stock_movement_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
+  // R3: a company's claims with inventory.stock.read or inventory.warranty.write for the company;
+  // their costs only with finance.cost.read.
+  warranty_claims: {
+    read: {
+      kind: 'any',
+      rules: [grant('inventory.stock.read', 'entity'), grant('inventory.warranty.write', 'entity')],
+    },
+    leak: otherCompany,
+  },
+  warranty_claim_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   stock_balances: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // H2: a company's order needs and reservations with inventory.stock.read for the company.
   reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
@@ -286,6 +302,13 @@ const RULES: Record<MatrixTable, TableRule> = {
   // company, as the customer's relationship there is read.
   lenders: { read: CONTEXT, leak: otherCompany },
   customer_loans: { read: ACCOUNT_READ, throughLead: LEAD_READ, leak: otherCompany },
+  // J5: crews with projects.read at any scope, or by a scheduler; the matrix acts as the project's
+  // owner, so `own` reads its visit too (app.project_is_mine()); the second person's time away by
+  // the company's schedulers.
+  crews: { read: SCHEDULE_READ, leak: otherCompany },
+  crew_members: { read: SCHEDULE_READ, leak: otherCompany },
+  schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
+  unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
   // group, read by every principal acting in some company.

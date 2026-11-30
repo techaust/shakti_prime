@@ -194,7 +194,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 ### B4. Quotes, sales orders and dealer credit (SALE)
 
 **SALE-1 · Document number format** — Accounts, Owner
-- *Context:* quotes, sales orders, proformas, challans and purchase orders are numbered per company and per financial year (for example 2026-27), with no gaps.
+- *Context:* quotes, sales orders, proformas, challans, purchase orders and warranty claims (code WC) are numbered per company and per financial year (for example 2026-27), with no gaps.
 - *Options:* for example `ASH/Q/2026-27/0001`, `SMP-SO-26-27-0001`, or the formats used today.
 - *Today:* numbering by company, document type and financial year works, without gaps; until you decide, quotes use the first example, `ASH/Q/2026-27/0001` (the company's code, the document's code, the year and a four-digit number), which changes in one place.
 - *Bring:* a sample of each document as issued today.
@@ -256,6 +256,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 
 **PROJ-4 · Field days: travel time and days without signal** — Project manager
 - *Context:* the scheduling board warns when two visits are too close together to travel between, and the field app must keep working where there is no mobile data.
+- *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it.
 - *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
 
 ### B7. Finance and Tally (FIN) — the Tally visit is needed before the Tally test and Phase 5

@@ -18,7 +18,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
 | Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
 | Customer loan | **yes** | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
-| Warranty claim | no | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
+| Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
 | Expense claim | **yes** | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
@@ -28,6 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
@@ -51,6 +52,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `numbering.docCodes.proforma` | PI |
 | `numbering.docCodes.challan` | DC |
 | `numbering.docCodes.purchase_order` | PO |
+| `numbering.docCodes.warranty_claim` | WC |
 | `numbering.docCodes.goods_receipt` | GRN |
 | `numbering.docCodes.project` | PRJ |
 | `numbering.separator` | / |
@@ -70,6 +72,11 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
+| `projects.schedule.roadFactor` | 1.4 |
+| `projects.schedule.averageSpeedKmh` | 30 |
+| `projects.schedule.bufferMin` | 15 |
+| `projects.schedule.workingDay.startMin` | 570 |
+| `projects.schedule.workingDay.endMin` | 1080 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |

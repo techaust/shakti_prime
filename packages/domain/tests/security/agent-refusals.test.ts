@@ -385,6 +385,9 @@ const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCo
   .filter((command) => command.peopleOnly === true)
   .sort((a, b) => a.name.localeCompare(b.name));
 
+/** J5: a crew's lead, who must be among its members. */
+const J5_PERSON = newId();
+
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
@@ -422,6 +425,32 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     note: 'Refused gain',
   },
   'inventory.stock.reverse': { entityId: 1, movementId: newId() },
+  // R3 warranty claims
+  'inventory.warranty.raise': {
+    entityId: 1,
+    accountId: newId(),
+    reportedFault: 'Refused claim',
+  },
+  'inventory.warranty.identify_serial': { entityId: 1, claimId: newId(), serialId: newId() },
+  'inventory.warranty.reject': { entityId: 1, claimId: newId(), rejectedReason: 'Refused' },
+  'inventory.warranty.settle': {
+    entityId: 1,
+    claimId: newId(),
+    settlement: 'credit',
+    creditAmount: '100.00',
+  },
+  'inventory.warranty.replace': {
+    entityId: 1,
+    claimId: newId(),
+    fromBinId: newId(),
+    replacementSerialNo: 'REFUSED-1',
+  },
+  'inventory.warranty.rma_raise': {
+    entityId: 1,
+    claimId: newId(),
+    vendorId: newId(),
+    supplierRmaRef: 'REFUSED',
+  },
   // H2: a reservation is extended, released or moved by a person.
   'inventory.reservation.extend': {
     entityId: 1,
@@ -726,6 +755,32 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
+  // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
+  // done, the crews and people's time away are people's.
+  'projects.slot.confirm': { entityId: 1, slotId: newId() },
+  'projects.slot.move': {
+    entityId: 1,
+    slotId: newId(),
+    engineerId: newId(),
+    startsAt: '2097-03-10T04:30:00.000Z',
+    endsAt: '2097-03-10T05:30:00.000Z',
+  },
+  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  'projects.crew.save': {
+    entityId: 1,
+    name: 'North crew',
+    leadId: J5_PERSON,
+    memberIds: [J5_PERSON],
+  },
+  'projects.unavailability.record': {
+    entityId: 1,
+    personId: newId(),
+    startsAt: '2097-03-10T00:00:00.000Z',
+    endsAt: '2097-03-11T00:00:00.000Z',
+    kind: 'leave',
+  },
+  'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
 };
 
 describe('commands for people only', () => {

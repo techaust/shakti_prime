@@ -33,7 +33,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
 
 1. `git rev-parse HEAD > ../<slug>-premerge.sha`, then `git fetch && git merge --no-commit origin/main`.
 2. Resolve conflicts:
-   - lists (testing lists, fixtures, registries): `python3 tools/integration/merge-union.py <file>`, then read every code hunk by hand;
+   - lists (testing lists, fixtures, registries), before `git add` on them: `python3 tools/integration/merge-union.py <file>...` (ours, then theirs; it repeats a block ending both sides share, such as a `};`, a case's last line, a doc comment's `/**` or the blank line between two blocks, leaves a hunk whose sides end differently as a conflict, warns where both sides changed the same lines, prints each hunk's file and line, and exits with 1 when a hunk is left or a TypeScript file does not parse), then read every printed hunk;
    - `apps/web/messages/en.json`, before `git add` on it: `python3 tools/integration/merge-json.py apps/web/messages/en.json` (prints any key both sides changed; `main`'s value is kept);
    - `tools/copy-lint/copy-lint.config.json`: `python3 tools/integration/merge-copylint.py` (one conflict hunk);
    - documents and code: by hand.
