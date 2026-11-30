@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 15:05 UTC
+updated: 30-11-2026 16:05 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -369,3 +369,11 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: report: au1-autonomy fixes
 done_when: review: au1-autonomy re-checked
 note: Tier A re-check of the fix round (finding 1 was high): confirm 1 to 5 and 7 to 10 are fixed as the lead's triage in lane 231 settled them (6 stays, the owner's). Above all for 1: the new checks paths are equal in automerge.yml and checks-ok-lapse.yml (the test holds them equal), a pull request that changes only a prompt or an eval set is skipped without checks-ok (the workflow's MERGE_RULE run in the test), and nothing else a slice normally changes became a checks path by accident; for 2, the key reaches only the eval step and the install runs without build scripts or says why. Run the security suite and the agents journeys. Write the verdict under the Review section and commit "review: au1-autonomy re-checked" and push.
+
+lane: 235
+role: build
+branch: fix/test-tags-no-aadhaar
+run_file: none
+wait_for: none
+done_when: report: test-tags-no-aadhaar
+note: tests, from main 1f35b227 (no run file; slug test-tags-no-aadhaar; the report is the done_when commit's body). main's CI failed once on packages/domain/tests/queries/search.test.ts:106 "finds a lead by the customer name": its random tag `t904767865242be0a10b4dc5d` held twelve digits in a row, which the runner's maskInputIdentity masks as an Aadhaar number (docs/07-security.md §5), so the name came back as `tXXXXXXXX5242…`. The same cause made #323's Tally card flake (fixed with apps/web/e2e/support/run-letters.ts). Fix the cause everywhere, not one file: find every test helper and test (packages/*/tests, packages/*/src/**/*.test.ts, apps/web/tests, apps/web/e2e) that builds names, villages, notes or other text a command takes from random hex, UUIDs, timestamps or run numbers, and make them unable to hold an Aadhaar-shaped run (twelve digits in any grouping, first 2 to 9; read the masker's rule): one shared helper per package where several files need it (for example a tag of letters only, or hex with digits mapped to letters as runLetters does), used by each. Prove it with a test of the helper (no output across many draws holds twelve digits; the masker leaves it unchanged) and by grepping that no test still builds such text from raw hex or UUIDs. Keep each test's meaning (unique per run, long enough to never resemble another). Checks: typecheck, lint of the folders edited, the db, domain and web security suites and the unit tests of each package touched, on your slot database. No config change. Commit with the subject "report: test-tags-no-aadhaar" and push; the lead opens the pull request.
