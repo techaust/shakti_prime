@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 30-11-2026 04:40 UTC
+updated: 30-11-2026 05:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -410,3 +410,11 @@ run_file: none
 wait_for: report: checks-ok-own-changes
 done_when: report: checks-ok-own-changes fixes
 note: the lead's review of lane 195 (one finding, high for the owner's gate). Comparing only the +/- lines of each checks file, without where they sit, keeps the label after a push that moves the PR's own lines elsewhere in the file: js-budget.json's `"maxKb": 250,` names no route, so the same line moved from /catalogue's block to another route's, or a workflow step's lines moved to another job, leave the ordered line list equal and the label stays. Replace the line comparison with an exact rule: the label stays only when, for every checks file the pull request changes before or after the push (its own diff from the merge base, as now) and every package.json whose `scripts` it changes, the content at AFTER equals the clean three-way merge of BEFORE's content (ours), the BEFORE merge base's content (base) and the AFTER merge base's content (theirs, main's side), i.e. the push only took main into the branch for that file. Use `git merge-file -p` on files fetched through the contents API into the runner's temp folder (git is on ubuntu-latest; still check out and run nothing from the pull request); treat an absent file as absent, not empty (absent on all sides that matter, or a file the merge would add or delete, compared as such); any conflict in the merge, a file over the contents API's size limit, a fetch that fails, a missing merge base or a list at 300 files lapses. For scripts, the same rule per key on the parsed `scripts` objects (a key equal on two sides takes the third; changed differently on both sides lapses). Keep everything else of lane 195 (pull_request_target, env only, permissions, summary lines, checks_path equal to automerge.yml's). Tests in merge-workflows.test.ts, replacing the line-rule cases: a re-take bringing main's js-budget entry for another route stays; a re-take where main and the pull request changed the same route (a conflict the lead resolved) lapses; lines moved to another route's block lapse; a step moved to another job lapses; a push editing a checks file lapses; a push reverting the pull request's own change lapses; a checks file main added and the branch took unchanged stays; scripts changed by main alone stay, by both differently lapse. Update the workflow's comments and AGENTS.md §8's line to say "only took main into the branch, without a conflict, for every checks file" in one targeted line. Checks as before. Commit with the subject "report: checks-ok-own-changes fixes" and push.
+
+lane: 199
+role: fix
+branch: fix/checks-ok-own-changes
+run_file: none
+wait_for: none
+done_when: report: checks-ok-own-changes trap
+note: #325 is open (the lead added CLAUDE.md's line, 7ec56ff7; pull it first). One low finding from the lead's read: with `set -E` the ERR trap is inherited into command substitutions, so a command failing inside an unguarded `$(…)` (for example `judged=$(… | jq -rs …)`) runs `lapse` inside the subshell: the label comes off, but the subshell then exits 0, its say line becomes the captured value, and the outer step carries on and can print the "checks-ok stays" summary too. Make the trap act only in the main shell (in a subshell, `exit 1`, so the failure reaches the outer shell and its trap there), or another way that keeps one summary line and the label off; add a step case in merge-workflows.test.ts where jq fails inside that substitution (a stand-in that makes it fail) and assert one `gh pr edit` and no stays line. Nothing else changes. Checks as before. Commit with the subject "report: checks-ok-own-changes trap" and push.
