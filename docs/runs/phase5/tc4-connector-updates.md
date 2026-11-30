@@ -5,9 +5,9 @@
 | Branch | `feat/tc4-connector-updates` on GitHub, from `main` `e09d6aa8` (TC1 #303 and TC2 #314 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, on Opus 5.5 at high throughout |
-| State | done |
-| Next step | the lead: review, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in) |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, on Opus 5.5 at high throughout |
+| State | fixes |
+| Next step | the lead: read the fixes, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in); the owner's GitHub set-up under the fix round's "For the owner" |
 
 ## Brief
 Build [phase5 §9.2](../../03-roadmap-appendix/phase5.md#92-tc4-self-update-integration-health-and-the-outage-test) as written, with question 2 as decided. Points the design leaves to you, settled here:
@@ -152,6 +152,61 @@ Builder on Opus 5.5 at high effort, continuing from `c72b6c1be` with the lead's 
 - The journeys and their Linux baselines (the lead's, at integration).
 - Only Windows proves the swap: renaming the running executable, WinSW's restart on exit code 75, the packaged trial and the ACL reading through `Get-Acl`. The Windows CI job runs the updater and guard tests with Node children and fake readers; the office PC is the real check, with the rehearsal there (final phase).
 - The local database holds the rehearsals' made-up connectors and vouchers; the first, which stopped on compressed answers before the fix, is still turned on there.
+
+
+### 30-11-2026, seat (cloud VM), fixes
+Builder on Opus 5.5 at high effort, from `d2a2f96fe` with the lead's triage: all ten findings in one round. `main` was not taken in. No skill loaded this round (no table or command changed).
+
+**The findings**
+1. **High, the signing key.** `.github/workflows/tally-connector-release.yml`: the sign job runs in the environment `tally-connector-release` (the secret is to be an environment secret); `build` and `sign` each refuse a tag whose commit is not on `main` (`fetch-depth: 0`, `git merge-base --is-ancestor "$GITHUB_SHA" origin/main`, a plain sentence otherwise); the sign job also refuses to sign while the environment has no required reviewer (`gh api repos/<repo>/environments/tally-connector-release`, `actions: read`). README "Releases" and SECURITY §9: only the owner creates the tag and approves the run; the environment, its tag rule, the environment secret and a tag ruleset are the owner's set-up (below).
+2. **Medium, the key beside the install.** Three jobs, `permissions: {}` at the top: `build` (Windows, `contents: read`, checkout without credentials: install, typecheck, tests, the executable, the version check, the artifact `tally-connector-release`); `sign` (Ubuntu, the environment, `contents: read` and `actions: read`: checkout without credentials, `setup-node`, the artifact by `gh run download`, `node packaging/sign-release.ts`, outputs the version, hash and signature; no install, no cache, no upload); `release` (Ubuntu, `contents: write` and `actions: read`, no checkout and no key: downloads the artifact, refuses it unless its `sha256sum` is the hash signed, writes `.sha256` and `.sig`, `gh release create --repo --verify-tag`). Every `uses:` pinned by SHA (the same SHAs as `tally-connector.yml`).
+3. **Medium, a swapped version that never reaches the BOS.** `service.ts`: when `updater.awaitingConfirmation()` at start, a deadline of `trialTimeoutMs` (10 minutes) runs beside the loop; an answered heartbeat confirms the version and cancels it; reached first, the scheduler stops and `updater.rollBack('no_heartbeat')` puts `.previous` back (`rolled_back`, reported and counted) and the service ends with 75 for WinSW. `onStart()`'s three-start guard uses the same `rollBack()`. Timers never outlive the service (the deadline is cancelled on every exit, `wait()` clears its own).
+4. **Low, tries spent on the computer's fault.** `fail()` counts every problem but `folder_unsafe` (`NOT_THE_RELEASES`); the copy says when the computer tries again (`folder_unsafe`: "Lock it as the setup guide says, and the computer tries again the next day."; `download_failed`: "...tries again the next day, three tries in all.").
+5. **Low, the swap's record.** `swap()` writes `update_swapped` before the renames and clears it if they fail (the running file put back). A power cut after the renames finds the new version watched; one before them leaves a record naming a version not running, which the old version clears at its start.
+6. **Low, the trial's file.** `trial()` checks the folder again (`folder_unsafe`) and hashes `.next` from disk against the signed SHA-256 (`wrong_hash`) before it launches anything; the check before the swap stays. `PreparedRelease` carries the `sha256`.
+7. **Low, redirect hosts.** `RELEASE_ASSET_HOSTS`: exactly `objects.githubusercontent.com` and `release-assets.githubusercontent.com` (both, since GitHub has served release assets from each).
+8. **Low, errors in `prepare()`.** Everything after the folder check (the download, the hash, the rename to `.next`) is in one `try`: a `DownloadFailed` by its reason, anything else logged (`update_prepare_failed`) and recorded as `download_failed` through `fail()` (reported and counted); the temporary file is removed either way. A guard that throws counts as unsafe. `download.ts` cancels the body when the temporary file cannot be opened.
+9. **Low, words.** "Check code" for the form's label, the Activity log's field and the release notes; `intro` and `newIntro` say "the version’s release page" without naming GitHub.
+10. **Low, Publish.** The button is in its own row under the fields (`<div>` after the last `Field`), no longer the Signature field's `actions`; the journey checks it sits below the Signature box.
+
+**Files:** `.github/workflows/tally-connector-release.yml`; `apps/tally-connector/src/updater.ts`, `service.ts`, `download.ts`; `packaging/sign-release.ts` (comment and the sentence without the secret); `README.md`; tests `test/updater.test.ts`, `service.test.ts`, `sign-release.test.ts`, `release-host.ts`, new `release-workflow.test.ts`; `apps/web/messages/en.json`, `src/components/tally/tally-releases.tsx`, `e2e/tally-releases.spec.ts`; `docs/07-security.md` §9; phase 5 §9.2 "Built (TC4)".
+
+**Tests added: 21** (the connector's suite 16 files, 138 passed, 1 skipped, from 117 and 1)
+- `updater.test.ts` +8 (29): a folder another account may write is not counted and the release installs once it is locked; no trial when the folder became writable after the download; no trial of a `.next` changed on disk (`wrong_hash`, nothing launched, removed); redirects to `release-assets.githubusercontent.com` followed, to `raw.`, `gist.` and a look-alike host refused; a download that fails on this computer (the folder gone, as a full disk) reported and counted to three; a download that cannot be renamed to `.next` reported and removed; the swap recorded while the old file is still in place, and cleared when the second rename fails; `rollBack('no_heartbeat')`.
+- `service.test.ts` +2 (7): a version swapped in that runs while the BOS answers nothing is rolled back at the deadline (exit 75, the old file back) and the last good version then reports `rolled_back`; one the BOS answers stays past the deadline.
+- `sign-release.test.ts` +2 (6): the script loads only `node:` modules and the two key files (followed import by import); copied with those two files to an empty temporary folder, it signs with nothing installed and the signature verifies.
+- `release-workflow.test.ts` 9 (new): the trigger, `permissions: {}` and the three jobs; the key read twice, in `sign` only, in the environment; no install, cache or upload in `sign`, write access only in `release`, after `sign`; two checkouts both without credentials and every action pinned by SHA; the release checks the file signed; and, run with bash in a scratch repository (skipped on Windows, where `bash` may be WSL's), the tag check of `build` and `sign` passes a commit on `main` and refuses one off it with the sentence, the key check's sentence, and the reviewer check (with a stand-in `gh`) refusing none and an unreadable environment.
+- `e2e/tally-releases.spec.ts`: the button below the Signature box (in the existing layout journey).
+
+**Checks** (all through `heavy.sh`)
+- `pnpm typecheck`: 12 of 12 successful. `pnpm lint` (the whole repository, final): passed. ESLint `--max-warnings 0` on `apps/tally-connector`, `apps/web/src/components/tally` and the journey: clean.
+- Unit: `@shakti/tally-connector` 16 files, 138 passed, 1 skipped (DPAPI, Windows only); `web` 177 files, 1337 passed, 1 skipped.
+- `pnpm copy-lint`: catalogues and templates are clean. `pnpm format:check`: all matched files use Prettier code style.
+- `pnpm build`: 2 of 2 successful (web built, tokens from cache); `pnpm --filter web js-budget`: every page within its budget (85 pages).
+- Not run: `pnpm test:security` (this round changed no schema, policy, definer, command or query; the slot database still holds the rehearsals' connectors); `db:docs` and `machines:docs` (nothing they read changed); the journeys (a seat cannot sign in).
+- No new list or search, so no new `EXPLAIN (ANALYZE)`.
+
+**Decisions**
+14. `sign-release.ts` keeps its two relative imports (`src/release-key.ts`, `src/release-signing.ts`), each importing only `node:crypto`, rather than copying the key list and the signed message into a standalone file: a copy of the keys would defeat the script's check that the connector holds the key, and a copy of the message could drift from what the connector verifies. The test holds the whole import graph to `node:` modules and runs the three files from an empty folder.
+15. The artifact passes between jobs by `actions/upload-artifact` (pinned as in `tally-connector.yml`) and `gh run download` with `actions: read`, not `actions/download-artifact`: no SHA of that action is pinned anywhere in the repository, and this keeps one less third-party action in the job that holds the key.
+16. The sign and release jobs run on `ubuntu-latest`: signing needs only Node; the version check stays on Windows in `build`, where the executable runs. The sign job's version is the tag's (`sign-release.ts` checks its form), and `build` has already checked the executable answers it.
+17. The sign job reads the environment's protection rules and refuses when there is no required reviewer, so an environment GitHub makes on first use (with no protection) signs nothing; it cannot tell an environment secret from a repository secret (no token reads secrets), so the README says to delete a repository secret of that name.
+18. `download_failed`, local errors included, counts against the release (the lead's "report and count" for finding 8); only `folder_unsafe` does not.
+19. The post-swap deadline reuses `trialTimeoutMs` (the lead's "within the trial's time") rather than a new setting.
+
+**For the owner** (on GitHub, by hand; the lead and the seats never change environments, secrets or rulesets)
+- Make the key as before: `openssl genpkey -algorithm ed25519 -out tally-release.pem`; its public half with `openssl pkey -in tally-release.pem -pubout`.
+- Settings › Environments › New environment `tally-connector-release`: yourself as required reviewer ("Prevent self-review" off if you push the tag yourself); Deployment branches and tags › Selected branches and tags › one rule of type tag, `tally-connector-v*`; Environment secrets › `TALLY_CONNECTOR_SIGNING_KEY`, the whole of `tally-release.pem`. Not a repository secret; if one of that name exists, delete it. Then delete the file or keep it offline.
+- Settings › Rules › Rulesets › New tag ruleset: target `tally-connector-v*` (include pattern `refs/tags/tally-connector-v*`), enforcement Active, restrict creations, updates and deletions, with only yourself (or the Repository admin role) allowed to bypass.
+- Approve each sign run only in GitHub's page for the run. Per accounts.md, the lead's token has no write access to Deployments or Environments, so a session cannot approve it; if a session's token acts as your account, the tag ruleset alone does not keep it from pushing a tag, and that approval is the gate.
+- The public half into `RELEASE_PUBLIC_KEYS` (`apps/tally-connector/src/release-key.ts`) by a pull request; `checks-ok` on this slice's pull request (it adds the workflow).
+
+**Only a real tag on GitHub proves:** the environment's approval and tag rule holding the sign job; the reviewer check's answer from `GET /environments/...` with `actions: read`; `gh run download` of an artifact uploaded earlier in the same run; `fetch-depth: 0` leaving `origin/main` for the ancestor check on both runners; job outputs carrying the signature; `gh release create --repo --verify-tag` without a checkout. The workflow was checked by reading and by the tests above, never run.
+
+**Not done, or uncertain**
+- A power cut between the swap's two renames leaves no `shakti-tally-connector.exe` (Windows cannot overwrite a running executable, so the swap is two renames); WinSW then cannot start, and the README's going back by hand (rename `.previous`) is the recovery. Recording first (finding 5) covers a cut after both renames.
+- Windows-only behaviour is unchanged from the done report: the swap, WinSW's restart on 75, the packaged trial and `Get-Acl` are proven only on the office PC.
+- The journeys and the `tally-release-form` baseline (the lead's, at integration); the picture will now show the button under the fields.
 
 
 ## Review
