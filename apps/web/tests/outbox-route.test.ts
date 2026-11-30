@@ -129,8 +129,9 @@ describe('POST /api/v1/workers/outbox/publish', () => {
 
   /**
    * A run signed with `key` reaches a fresh event nobody listens to. A run stops once a claim of
-   * a hundred fails whole, so what earlier files left waiting is settled first: most of it is
-   * for workers, which a run here fails, since the queue refuses this file's token.
+   * a hundred fails whole, so whatever is waiting is settled first (the file's setup does so for
+   * earlier files; the test below leaves its own): events for workers fail here, since the queue
+   * refuses this file's token.
    */
   async function runsPublisher(key: string): Promise<void> {
     await settleOutbox();

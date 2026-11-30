@@ -112,6 +112,17 @@ async function envelope(response: Response) {
   return ErrorEnvelope.parse(await response.json()).error;
 }
 
+describe('the file’s start (tests/file-setup.ts)', () => {
+  it('finds no event an earlier file left waiting', async () => {
+    const [waiting] = await asOutboxPublisher(
+      (p) => p<{ count: number }[]>`
+        select count(*)::int as count from outbox_events
+         where published_at is null and dead_lettered_at is null`,
+    );
+    expect(waiting?.count).toBe(0);
+  });
+});
+
 describe('POST /api/v1/workers/outbox/:type (docs/03-roadmap-appendix/phase1.md §5.2)', () => {
   it('delivers a signed event to its worker, which records its arrival', async () => {
     const event = probe();
@@ -282,8 +293,9 @@ describe('POST /api/v1/workers/outbox/:type (docs/03-roadmap-appendix/phase1.md 
 
 describe('in-process delivery without a queue (local development and CI)', () => {
   /**
-   * One publisher run claims the oldest hundred due events, so what earlier files left waiting is
-   * settled first: with more than a claim of it ahead, the run would never reach the probe.
+   * One publisher run claims the oldest hundred due events, so whatever is waiting is settled
+   * first (the file's setup does so for earlier files; the next test leaves its own): with more
+   * than a claim of it ahead, the run would never reach the probe.
    */
   async function deliverProbe(): Promise<void> {
     for (const name of QSTASH_ENV) Reflect.deleteProperty(process.env, name);
