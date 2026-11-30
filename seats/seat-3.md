@@ -273,3 +273,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: report: tc4-connector-updates done
 done_when: review: tc4-connector-updates done
 note: Tier A (seat 4 built it). The brief's review checklist, and attack: an install without a verified signature or with an older or equal version (a relabelled release, a signature over another version, a key the build does not hold); the download (only the version's address, redirects only to GitHub's asset host, no credentials or port, the size and time caps, a cut body, the temporary file removed on every failure, the temporary file inside the locked folder); the folder guard (the ACL decisions in folder-guard.ts against BUILTIN\Users, Everyone, Authenticated Users, CREATOR OWNER and inherited rules; the README's icacls lines exactly; a folder that becomes writable between the check and the swap); the trial and rollback (a crash, a hang, a version naming another, three starts); the release command (people only, minScope all, the https GitHub release address only, audit values, no agent or platform principal) and the route (only the connector by its HMAC); the workflow (the secret only in the signing step, every action pinned by SHA, no run without the secret, permissions least); Integration health's figures from the heartbeat; the outage rehearsal's numbers in docs/04-architecture-appendix/tally.md §6. Write findings and a verdict under the Review section, commit with the subject "review: tc4-connector-updates done".
+
+lane: 191
+role: review
+branch: feat/tc4-connector-updates
+run_file: docs/runs/phase5/tc4-connector-updates.md
+wait_for: report: tc4-connector-updates fixes
+done_when: review: tc4-connector-updates re-checked
+note: Tier A re-check of the fix round (finding 1 was high): the signing job's ancestor check against main and its environment; no workspace code or dependency running in the job that holds the key; per-job permissions and pinned actions; the rollback of a swapped version that never reaches the BOS; findings 4 to 10. Write the verdict under the Review section and commit with the subject "review: tc4-connector-updates re-checked".
