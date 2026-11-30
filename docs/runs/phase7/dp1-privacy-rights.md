@@ -5,8 +5,8 @@
 | Branch | `feat/dp1-privacy-rights` on GitHub, from `main` `4534c16e` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal data leaves the system as an export, and erasure |
-| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 06:47 UTC; early check reported 09:55 UTC; done reported 12:50 UTC, on Opus 5.5 at high; fix round from 13:20 UTC, reported 14:58 UTC, on Opus 5.5 at high |
-| State | fixes done (Review findings 1 to 11; 12 is the lead's at integration) |
+| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 06:47 UTC; early check reported 09:55 UTC; done reported 12:50 UTC, on Opus 5.5 at high; fix round from 13:20 UTC, reported 14:58 UTC, on Opus 5.5 at high; second fix round from 15:10 UTC, reported 16:15 UTC, on Opus 5.5 at high |
+| State | fixes 2 done (re-check R1; R2 to R4 follow-ups, R2's journey wait taken) |
 | Next step | the lead, to check the fixes and integrate (Linux baselines, `checks-ok` for `js-budget.json`) |
 
 ## Brief
@@ -169,6 +169,36 @@ Skills loaded: none new (the fix round follows the lead's triage of the Review; 
 - The 5-minute cache is per server process: a changed contact shows at once where it was saved, and within 5 minutes elsewhere.
 - The published contacts are read outside `executeQuery()` (no principal exists on a public page), through the one function in `packages/db`, as the triage settled.
 - Finding 12 is left to the lead, as triaged.
+
+### 30-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/dp1-privacy-rights`, slot 2: Postgres on 54332, app on 3032): fixes 2
+Skills loaded: none new. The slot's database was a new container: migrated and seeded first; the four keys `.env.example` gained (`FIELD_LATEST_APP_VERSION`, `FIELD_MIN_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`) added empty to `.env`.
+
+**R1 (medium), fixed: an erasure's files lose their bytes in whichever company holds them.**
+- Migration `0297_dp1_erased_files` (generated): `files.bytes_pending` (boolean, default false; `files_bytes_pending_check`: only on a deleted file) and the partial index `files_bytes_pending_idx (entity_id, created_at) where bytes_pending`.
+- Migration `0298_dp1_erased_files_rls` (custom; 0296 is not edited again): `app.erase_privacy_subject()` restated from 0296 with two changes: each file it deletes is also marked `bytes_pending`, and it answers `files: [{id, entityId}]` (each with the company that holds it) in place of `fileIds`, still never stored on the request. New definers, each checking its permission and company: `app.erased_file_entities()` (`files.process:all`), `app.pending_erased_files(entity_id, limit, file_ids)` (`files.process:entity`, the company in the request; bucket, key, original key, content type), `app.erased_files_gone(entity_id, file_ids)` (clears the mark of the named files of the company). The read ones are granted to `app_user` and `app_reader`, the write to `app_user`; none to `readonly_reporter`.
+- `privacy.files.erased` now carries `files: [{id, entityId}]` (at most 200). The worker (`apps/web/src/workers/privacy/erased-files-event.ts`) groups them by company and, in each file's own company's request as `system:workers` (`files.process`), lists the files due, deletes every key of each (the bytes, the upload's own key, a PDF's masked pages: `fileKeys`, now exported from the WhatsApp media retention worker), then records those the store deleted through the new command `privacy.files.purge` (`files.process`, one company, audited per file). A key the store refused leaves its file due and is logged; the delivery no longer fails for it. A file kept in another store is left to that store.
+- The hourly files sweep (`/api/v1/workers/files/sweep`) also runs `sweepErasedFiles()`: the companies with a file still due, a batch of each in its own request, the same way.
+- Tests: web `privacy-export.test.ts` +2 and 1 rewritten (now 9): a person of company 1 who sent a WhatsApp file to company 1 and another to company 2 is erased by company 1's Executive, the event names both files with their companies, and the worker removes both keys from the store stand-in and clears both marks, a repeat removing nothing; with a store that refuses company 2's key, that file stays due and the hourly sweep then removes it; the purge command is refused to the Executive, changes nothing of company 2's for company 1's worker and records company 2's for its own. db `privacy.test.ts` +1 (the three definers refused to the Executive, to another company's worker and, for the companies, to a principal without `files.process`; `erased_files_gone` not granted to `app_reader` or `readonly_reporter`); `grants.test.ts` reader list (`app.erased_file_entities()`, `app.pending_erased_files(...)`); domain `commands/privacy.test.ts`: the two erasure cases read the new payload, and a deleted quote PDF is `bytes_pending`.
+- Docs: DATABASE §4.1 (the three definers, the erasure's line) and §6 (`files.bytes_pending` and its index), SECURITY §5; `docs/data` regenerated; activity labels for `privacy.files.purge` and `bytesPending` in `en.json`.
+
+**R2 (low), taken because it failed the journeys here:** "saves RCREF's grievance officer…" failed twice in a row on the phone (axe measured the saved notice at 2.81:1 mid-fade). The journey now waits for "Grievance officer saved." to show and then for the notice to close before the accessibility check, as the imports and converting journeys do.
+
+**Follow-ups, not taken in this round (the lead's triage):**
+- R3 (low): the copy's audit row records `counts.phones` as `"****"`, since the audit redaction treats the key `phones` as personal; the case's `export_counts` keeps it. Fix: an `auditInput` that records the counts under a key that is not personal.
+- R4 (low): `packages/db/tests/security/privacy.test.ts` turns off `privacy_requests_guard` (an update trigger) around its deletes, in the `afterAll` clean-up and the two-people case; the guard fires on update only, so the deletes need no change to the trigger.
+
+**EXPLAIN (ANALYZE)** on the slot database: the company's files due (`pending_erased_files`' select) and the companies holding one (`erased_file_entities`' select) each read `files_bytes_pending_idx` (a bitmap index scan, `entity_id = 1` for the first).
+
+**Checks (all through `heavy.sh`):**
+- Security suite (`pnpm test:security`) on the new 54332 database: db 76 files, 2389 passed; domain 130 files, 1848 passed; web 48 files, 559 passed; "Tasks: 4 successful, 4 total", exit 0.
+- Unit: contracts 26 files, 347 passed; db 12 files, 174 passed; domain 131 files, 3304 passed; web 180 files, 1344 passed, 1 skipped; `pnpm copy-lint`: "catalogues and templates are clean". Typecheck of contracts, db, domain and web: clean. Whole-repository `pnpm lint`: exit 0. `pnpm format:check`: "All matched files use Prettier code style!".
+- `pnpm build`: exit 0; `pnpm --filter web js-budget`: "Every page is within its budget (92 pages)."
+- Journeys, after the security suite: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test privacy.spec.ts public.spec.ts --ignore-snapshots`: first run 62 passed, 1 flaky, 1 failed (R2 on the phone); after the wait, 64 passed, none flaky. No pictures committed.
+
+**Decisions the note did not settle:**
+- The pending removal is kept on the file itself (`files.bytes_pending`), not in a table of its own: one column and a partial index, read and cleared only by the definers, so no new table, policy or fixture.
+- The worker records a file removed through a command (`privacy.files.purge`, `files.process`), the files path's permission, rather than `privacy.export.build`.
+- A file whose bucket is not the running store's is left due, as the calls and media sweeps leave another store's files.
 
 ## Review
 
