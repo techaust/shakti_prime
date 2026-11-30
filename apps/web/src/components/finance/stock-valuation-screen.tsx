@@ -369,9 +369,13 @@ function MonthPanel({
                   })}
                 </p>
                 <p className="text-sm">
-                  {t('month.versionFigures', {
-                    tally: formatRupees(v.tallyValue),
-                    difference: formatRupees(v.difference),
+                  {t.rich('month.versionFigures', {
+                    tally: () => (
+                      <span className="whitespace-nowrap">{formatRupees(v.tallyValue)}</span>
+                    ),
+                    difference: () => (
+                      <span className="whitespace-nowrap">{formatRupees(v.difference)}</span>
+                    ),
                   })}
                 </p>
                 {v.reviseReason === null ? null : (

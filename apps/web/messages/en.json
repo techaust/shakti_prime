@@ -9026,7 +9026,7 @@
       "version": "Version {version}",
       "recordedBy": "Recorded <when></when> by {name}",
       "someone": "a former member of staff",
-      "versionFigures": "Tally closing stock {tally}, difference {difference}",
+      "versionFigures": "Tally closing stock <tally></tally>, difference <difference></difference>",
       "reason": "Why it was corrected: {reason}",
       "note": "Note: {note}"
     },
