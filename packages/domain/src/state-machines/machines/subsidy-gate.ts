@@ -70,6 +70,7 @@ export const subsidyGateMachine = defineMachine<
   initial: 'pending',
   terminal: ['approved'],
   proposedStates: ['pending', 'submitted', 'approved', 'rejected'],
+  stored: { table: 'subsidy_gates', stateColumn: 'state', changedAtColumn: 'state_changed_at' },
   stateNotes: {
     rejected:
       'Returned by the portal or DISCOM with `rejection_reason`; documents are collected again.',
@@ -87,6 +88,7 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['pending'],
       event: 'submit',
+      emits: 'projects.subsidy.gate_submitted',
       to: 'submitted',
       permission: 'projects.write',
       guard: allOf(atStage, documentsComplete),
@@ -102,6 +104,7 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['submitted'],
       event: 'approve',
+      emits: 'projects.subsidy.gate_approved',
       to: 'approved',
       permission: 'projects.gate.approve',
       scope: 'entity',
@@ -119,6 +122,7 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['submitted'],
       event: 'reject',
+      emits: 'projects.subsidy.gate_rejected',
       to: 'rejected',
       permission: 'projects.gate.approve',
       scope: 'entity',
@@ -135,6 +139,7 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['rejected'],
       event: 'resubmit',
+      emits: 'projects.subsidy.gate_submitted',
       to: 'submitted',
       permission: 'projects.write',
       guard: allOf(atStage, documentsComplete),

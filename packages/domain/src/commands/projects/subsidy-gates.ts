@@ -42,13 +42,6 @@ import { SUBSIDY_CONSTRAINT_REASONS } from './subsidy-shared';
 
 const GATE_AUDIT_FIELDS = ['subsidyGate', 'subsidyGateState', 'rejectionReason'] as const;
 
-/** The stage event each gate's approval fires, as its own command. */
-const ADVANCE = {
-  portal_registration: approveSubsidyRegistration,
-  feasibility: approveSubsidyFeasibility,
-  net_metering: installSubsidyNetMeter,
-} as const satisfies Record<SubsidyGateKey, unknown>;
-
 /** The gate locked as the caller may move it, with its application's stage and its project. */
 async function lockGate(
   ctx: CommandContext,
@@ -136,25 +129,6 @@ async function moveGate(
   return { gate, to, accountId };
 }
 
-function emitSubmitted(
-  ctx: CommandContext,
-  moved: { gate: SubsidyGateRow; accountId: string },
-  resubmitted: boolean,
-): void {
-  ctx.emit({
-    type: 'projects.subsidy.gate_submitted',
-    entityId: moved.gate.entityId,
-    aggregateType: 'project',
-    aggregateId: moved.gate.projectId,
-    payload: {
-      accountId: moved.accountId,
-      gateId: moved.gate.id,
-      gate: moved.gate.gate as SubsidyGateKey,
-      resubmitted,
-    },
-  });
-}
-
 /**
  * `projects.subsidy.gate.submit`: the gate goes to the portal or the DISCOM, at its stage, with
  * every mandatory document of the stage filed (`documents_missing` names what is missing). The
@@ -171,7 +145,18 @@ export const submitSubsidyGate = defineCommand({
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const moved = await moveGate(ctx, input, 'submit');
-    emitSubmitted(ctx, moved, false);
+    ctx.emit({
+      type: 'projects.subsidy.gate_submitted',
+      entityId: moved.gate.entityId,
+      aggregateType: 'project',
+      aggregateId: moved.gate.projectId,
+      payload: {
+        accountId: moved.accountId,
+        gateId: moved.gate.id,
+        gate: moved.gate.gate as SubsidyGateKey,
+        resubmitted: false,
+      },
+    });
     return readSubsidyFlow(ctx.tx, moved.gate.entityId, moved.gate.projectId);
   },
 });
@@ -188,7 +173,18 @@ export const resubmitSubsidyGate = defineCommand({
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const moved = await moveGate(ctx, input, 'resubmit');
-    emitSubmitted(ctx, moved, true);
+    ctx.emit({
+      type: 'projects.subsidy.gate_submitted',
+      entityId: moved.gate.entityId,
+      aggregateType: 'project',
+      aggregateId: moved.gate.projectId,
+      payload: {
+        accountId: moved.accountId,
+        gateId: moved.gate.id,
+        gate: moved.gate.gate as SubsidyGateKey,
+        resubmitted: true,
+      },
+    });
     return readSubsidyFlow(ctx.tx, moved.gate.entityId, moved.gate.projectId);
   },
 });
@@ -219,10 +215,11 @@ export const approveSubsidyGate = defineCommand({
       aggregateId: moved.gate.projectId,
       payload: { accountId: moved.accountId, gateId: moved.gate.id, gate },
     });
-    return ctx.run(ADVANCE[gate], {
-      entityId: moved.gate.entityId,
-      projectId: moved.gate.projectId,
-    });
+    // The project moves past the gated stage by that stage's own command (`advance_project`).
+    const project = { entityId: moved.gate.entityId, projectId: moved.gate.projectId };
+    if (gate === 'portal_registration') return ctx.run(approveSubsidyRegistration, project);
+    if (gate === 'feasibility') return ctx.run(approveSubsidyFeasibility, project);
+    return ctx.run(installSubsidyNetMeter, project);
   },
 });
 

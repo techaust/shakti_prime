@@ -138,15 +138,6 @@ async function makeProject(ctx: CommandContext, p: NewProject): Promise<string |
         milestones: made.milestones,
       },
     });
-    // J4 PM Surya Ghar: the subsidy flow (its application and gates) opens with the project.
-    if (flow === 'surya_ghar') {
-      await openSubsidyFlow(ctx, {
-        entityId: p.entityId,
-        projectId: id,
-        accountId: p.facts.accountId,
-        actor: p.actor,
-      });
-    }
     return id;
   } catch (error) {
     if (error instanceof AlreadyDrafted) return undefined;
@@ -206,6 +197,23 @@ export const draftProject = defineCommand({
       aggregateId: projectId,
       payload: { salesOrderId: input.orderId, accountId: facts.accountId },
     });
+    // J4 PM Surya Ghar: the subsidy flow (its application and gates) opens with the project.
+    if (
+      flowOf(decision.scheme) === 'surya_ghar' &&
+      (await openSubsidyFlow(ctx, {
+        entityId: input.entityId,
+        projectId,
+        actor: { kind: 'system', job: 'project-drafting' },
+      })) !== undefined
+    ) {
+      ctx.emit({
+        type: 'projects.subsidy.opened',
+        entityId: input.entityId,
+        aggregateType: 'project',
+        aggregateId: projectId,
+        payload: { accountId: facts.accountId },
+      });
+    }
     return { outcome: 'drafted' as const, projectId };
   },
 });
@@ -265,6 +273,23 @@ export const createProject = defineCommand({
       aggregateId: projectId,
       payload: { salesOrderId: input.orderId, accountId: facts.accountId },
     });
+    // J4 PM Surya Ghar: the subsidy flow (its application and gates) opens with the project.
+    if (
+      flowOf(schemeOf(facts)) === 'surya_ghar' &&
+      (await openSubsidyFlow(ctx, {
+        entityId: input.entityId,
+        projectId,
+        actor: personActor(ctx),
+      })) !== undefined
+    ) {
+      ctx.emit({
+        type: 'projects.subsidy.opened',
+        entityId: input.entityId,
+        aggregateType: 'project',
+        aggregateId: projectId,
+        payload: { accountId: facts.accountId },
+      });
+    }
     return readProject(ctx.tx, input.entityId, projectId);
   },
 });

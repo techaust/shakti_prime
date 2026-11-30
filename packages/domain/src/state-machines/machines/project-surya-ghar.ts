@@ -129,6 +129,11 @@ export const projectSuryaGharMachine = defineMachine<
   initial: 'survey',
   terminal: ['completed', 'cancelled'],
   proposedStates: ['completed', 'cancelled'],
+  stored: {
+    table: 'subsidy_applications',
+    stateColumn: 'state',
+    changedAtColumn: 'state_changed_at',
+  },
   stateNotes: {
     load_enhancement: 'Only when the survey finds the sanctioned load too low.',
     feasibility: 'Approval locks the sanctioned load.',
@@ -139,6 +144,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: 'new',
       event: 'create',
+      emits: 'projects.subsidy.opened',
       to: 'survey',
       permission: 'projects.write',
       scope: 'entity',
@@ -149,6 +155,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['survey'],
       event: 'load.enhance',
+      emits: 'projects.subsidy.stage_moved',
       to: 'load_enhancement',
       permission: 'projects.write',
       guard: allOf(loadNeeded, documents),
@@ -156,6 +163,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['survey'],
       event: 'survey.complete',
+      emits: 'projects.subsidy.stage_moved',
       to: 'portal_registration',
       permission: 'projects.write',
       guard: allOf(loadNotNeeded, documents),
@@ -163,6 +171,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['load_enhancement'],
       event: 'load.sanctioned',
+      emits: 'projects.subsidy.stage_moved',
       to: 'portal_registration',
       permission: 'projects.write',
       guard: documents,
@@ -170,6 +179,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['portal_registration'],
       event: 'registration.approved',
+      emits: 'projects.subsidy.stage_moved',
       to: 'feasibility',
       permission: 'projects.gate.approve',
       scope: 'entity',
@@ -178,6 +188,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['feasibility'],
       event: 'feasibility.approved',
+      emits: 'projects.subsidy.stage_moved',
       to: 'agreement',
       permission: 'projects.gate.approve',
       scope: 'entity',
@@ -192,6 +203,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['agreement'],
       event: 'agreement.signed',
+      emits: 'projects.subsidy.stage_moved',
       to: 'material',
       permission: 'projects.write',
       guard: documents,
@@ -199,6 +211,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['material'],
       event: 'material.delivered',
+      emits: 'projects.subsidy.stage_moved',
       to: 'installation',
       permission: 'projects.write',
       guard: dcrSerials,
@@ -207,6 +220,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['installation'],
       event: 'installation.complete',
+      emits: 'projects.subsidy.stage_moved',
       to: 'qc',
       permission: 'projects.write',
       guard: documents,
@@ -214,6 +228,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['qc'],
       event: 'qc.signoff',
+      emits: 'projects.subsidy.stage_moved',
       to: 'net_metering',
       permission: 'projects.qc.signoff',
       scope: 'entity',
@@ -223,6 +238,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['net_metering'],
       event: 'net_meter.installed',
+      emits: 'projects.subsidy.stage_moved',
       to: 'dbt_tracking',
       permission: 'projects.gate.approve',
       scope: 'entity',
@@ -231,6 +247,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: ['dbt_tracking'],
       event: 'subsidy.credited',
+      emits: 'projects.subsidy.stage_moved',
       to: 'completed',
       permission: 'projects.write',
       scope: 'entity',
@@ -247,6 +264,7 @@ export const projectSuryaGharMachine = defineMachine<
     {
       from: OPEN_STATES,
       event: 'cancel',
+      emits: 'projects.subsidy.stage_moved',
       to: 'cancelled',
       permission: 'projects.write',
       scope: 'entity',

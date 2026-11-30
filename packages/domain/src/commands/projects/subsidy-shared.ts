@@ -34,12 +34,13 @@ const NEW_FLOW: ProjectSuryaGharRecord = {
  * Opens a PM Surya Ghar project's flow (the machine's `create` and its effect `open_gates`): the
  * application at the survey and its three gates, through `app.open_subsidy_flow()`, which the
  * platform's drafting (`projects.draft`) and a Project Manager (`projects.write` for the company)
- * may call. Records the opening and emits `projects.subsidy.opened`. Undefined when the flow was
- * open already. J1's `makeProject()` calls it for every PM Surya Ghar project it makes.
+ * may call. Records the opening; the calling command emits `projects.subsidy.opened`. Undefined
+ * when the flow was open already. J1's drafting and making of a project call it for every PM
+ * Surya Ghar project.
  */
 export async function openSubsidyFlow(
   ctx: CommandContext,
-  p: { entityId: number; projectId: string; accountId: string; actor: Actor },
+  p: { entityId: number; projectId: string; actor: Actor },
 ): Promise<string | undefined> {
   transition(projectSuryaGharMachine, NEW_FLOW, 'create', {
     actor: p.actor,
@@ -57,13 +58,6 @@ export async function openSubsidyFlow(
     entityId: p.entityId,
     before: null,
     after: { subsidyStage: 'survey', subsidyGates: [...SUBSIDY_GATE_KEYS] },
-  });
-  ctx.emit({
-    type: 'projects.subsidy.opened',
-    entityId: p.entityId,
-    aggregateType: 'project',
-    aggregateId: p.projectId,
-    payload: { accountId: p.accountId },
   });
   return id;
 }

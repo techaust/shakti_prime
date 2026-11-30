@@ -1180,3 +1180,27 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+export {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from './commands/projects/subsidy-flow';
+export {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from './commands/projects/subsidy-gates';
+export { readSubsidyFlow } from './queries/projects/subsidy';

@@ -1228,6 +1228,8 @@ const eventCatalogue = {
       'projects.subsidy.net_meter.install',
       'projects.subsidy.credit',
       'projects.subsidy.cancel',
+      // The approval of a gate moves the project past its stage by the stage's own command.
+      'projects.subsidy.gate.approve',
     ],
     subscribed: false,
     payload: z

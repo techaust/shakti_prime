@@ -101,17 +101,29 @@ interface MoveOptions {
   creditedOn?: string;
 }
 
+/** A stage move: the flow as it now reads, and the event the command emits for it. */
+interface StageMoved {
+  flow: SubsidyFlowDto;
+  event: {
+    entityId: number;
+    aggregateType: 'project';
+    aggregateId: string;
+    payload: { accountId: string; fromStage: SubsidyStage; stage: SubsidyStage };
+  };
+}
+
 /**
  * Fires `event` on the project's flow and writes the new stage: the lock of the sanctioned load
  * at feasibility (set by the guard), the credit's date, a cancellation's reason; a flow that ends
- * ends its project too (`completed` or `cancelled`). Answers the flow.
+ * ends its project too (`completed` or `cancelled`). Records the change; the command emits
+ * `projects.subsidy.stage_moved` with what it answers.
  */
 async function moveStage(
   ctx: CommandContext,
   input: { entityId: number; projectId: string },
   event: ProjectSuryaGharEvent,
   options: MoveOptions = {},
-): Promise<SubsidyFlowDto> {
+): Promise<StageMoved> {
   const flow = await lockFlow(ctx, input.entityId, input.projectId);
   const { record, missing, dcr } = await stageRecord(ctx, flow, event, options.creditedOn ?? null);
   let moved;
@@ -125,7 +137,11 @@ async function moveStage(
     if (error instanceof DomainError && error.details?.reason === 'documents_missing') {
       throw new DomainError(error.code, error.message, { ...error.details, missing });
     }
-    if (error instanceof DomainError && error.details?.reason === 'dcr_serials_unvalidated' && !dcr.ok) {
+    if (
+      error instanceof DomainError &&
+      error.details?.reason === 'dcr_serials_unvalidated' &&
+      !dcr.ok
+    ) {
       // Until J8 checks each serial, the order's panels are what is refused (question 5 (a)).
       throw new DomainError('conflict', error.message, {
         reason: dcr.reason === 'no_modules' ? 'subsidy_modules_missing' : 'subsidy_modules_not_dcr',
@@ -134,8 +150,10 @@ async function moveStage(
     throw error;
   }
   const app = flow.application;
+  const from = stageOf(app);
   const to = moved.to as SubsidyStage;
-  const ends = to === 'completed' || to === 'cancelled';
+  const creditedOn = event === 'subsidy.credited' ? (options.creditedOn ?? null) : app.subsidyCreditedOn;
+  const cancelReason = to === 'cancelled' ? (options.reason ?? null) : app.cancelReason;
   const a = schema.subsidyApplications;
   const [written] = await ctx.tx
     .update(a)
@@ -143,8 +161,8 @@ async function moveStage(
       state: to,
       stateChangedAt: ctx.now,
       updatedBy: ctx.principal.id,
-      ...(to === 'cancelled' ? { cancelReason: options.reason ?? null } : {}),
-      ...(event === 'subsidy.credited' ? { subsidyCreditedOn: options.creditedOn ?? null } : {}),
+      cancelReason,
+      subsidyCreditedOn: creditedOn,
     })
     .where(eq(a.id, app.id))
     .returning({ lockedAt: a.sanctionedLoadLockedAt });
@@ -153,13 +171,13 @@ async function moveStage(
       reason: 'subsidy_flow_missing',
     });
   }
-  const projectState = ends ? to : undefined;
-  if (projectState !== undefined) {
+  const ends = to === 'completed' || to === 'cancelled' ? to : undefined;
+  if (ends !== undefined) {
     const project = await lockProject(ctx, flow.project.entityId, flow.project.id);
     await writeProject(ctx, project, {
-      state: projectState,
+      state: ends,
       stateChangedAt: ctx.now,
-      cancelReason: projectState === 'cancelled' ? (options.reason ?? null) : null,
+      cancelReason: ends === 'cancelled' ? cancelReason : null,
     });
   }
   ctx.audit({
@@ -167,144 +185,218 @@ async function moveStage(
     aggregateId: app.id,
     entityId: app.entityId,
     before: {
-      subsidyStage: app.state,
+      subsidyStage: from,
       sanctionedLoadLocked: app.sanctionedLoadLockedAt !== null,
       subsidyCreditedOn: app.subsidyCreditedOn,
       cancelReason: app.cancelReason,
-      ...(projectState !== undefined ? { projectState: flow.project.state } : {}),
+      ...(ends !== undefined ? { projectState: flow.project.state } : {}),
     },
     after: {
       subsidyStage: to,
       sanctionedLoadLocked: written.lockedAt !== null,
-      subsidyCreditedOn: event === 'subsidy.credited' ? (options.creditedOn ?? null) : app.subsidyCreditedOn,
-      cancelReason: to === 'cancelled' ? (options.reason ?? null) : app.cancelReason,
-      ...(projectState !== undefined ? { projectState } : {}),
+      subsidyCreditedOn: creditedOn,
+      cancelReason,
+      ...(ends !== undefined ? { projectState: ends } : {}),
     },
   });
-  ctx.emit({
-    type: 'projects.subsidy.stage_moved',
-    entityId: app.entityId,
-    aggregateType: 'project',
-    aggregateId: flow.project.id,
-    payload: { accountId: flow.project.accountId, fromStage: stageOf(app), stage: to },
-  });
-  return readSubsidyFlow(ctx.tx, app.entityId, flow.project.id);
+  return {
+    flow: await readSubsidyFlow(ctx.tx, app.entityId, flow.project.id),
+    event: {
+      entityId: app.entityId,
+      aggregateType: 'project',
+      aggregateId: flow.project.id,
+      payload: { accountId: flow.project.accountId, fromStage: from, stage: to },
+    },
+  };
 }
 
-/**
- * One command per stage event of the machine. `scope` is the narrowest the guard accepts; the
+/*
+ * One command per stage event of the machine. `minScope` is the narrowest the guard accepts; the
  * row security decides the rows (an engineer moves the stages of a project they are on).
  */
-function stageCommand(
-  name: string,
-  event: ProjectSuryaGharEvent,
-  permission: 'projects.write' | 'projects.gate.approve' | 'projects.qc.signoff',
-  minScope: 'own' | 'entity',
-) {
-  return defineCommand({
-    name,
-    permission,
-    minScope,
-    peopleOnly: true,
-    input: SubsidyProjectInput,
-    output: SubsidyFlowDto,
-    auditFields: [...STAGE_AUDIT_FIELDS],
-    constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-    handler: (ctx, input) => moveStage(ctx, input, event),
-  });
-}
 
 /** `load.enhance`: the survey found the load too low; the DISCOM increases it first. */
-export const enhanceSubsidyLoad = stageCommand(
-  'projects.subsidy.load.enhance',
-  'load.enhance',
-  'projects.write',
-  'own',
-);
+export const enhanceSubsidyLoad = defineCommand({
+  name: 'projects.subsidy.load.enhance',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'load.enhance');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /** `survey.complete`: the survey is done with its papers filed and no load increase needed. */
-export const completeSubsidySurvey = stageCommand(
-  'projects.subsidy.survey.complete',
-  'survey.complete',
-  'projects.write',
-  'own',
-);
+export const completeSubsidySurvey = defineCommand({
+  name: 'projects.subsidy.survey.complete',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'survey.complete');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /** `load.sanctioned`: the DISCOM sanctioned the increased load. */
-export const sanctionSubsidyLoad = stageCommand(
-  'projects.subsidy.load.sanction',
-  'load.sanctioned',
-  'projects.write',
-  'own',
-);
+export const sanctionSubsidyLoad = defineCommand({
+  name: 'projects.subsidy.load.sanction',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'load.sanctioned');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /**
  * `registration.approved`: the portal registration's gate is approved. Run by the gate's approval
  * (`projects.subsidy.gate.approve`, the effect `advance_project`) in the same change.
  */
-export const approveSubsidyRegistration = stageCommand(
-  'projects.subsidy.registration.approve',
-  'registration.approved',
-  'projects.gate.approve',
-  'entity',
-);
+export const approveSubsidyRegistration = defineCommand({
+  name: 'projects.subsidy.registration.approve',
+  permission: 'projects.gate.approve',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'registration.approved');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /**
  * `feasibility.approved`: the feasibility gate is approved and the sanctioned load recorded; the
- * load is locked from here on (`lock_sanctioned_load`, set by the application's guard).
+ * load is locked from here on (`lock_sanctioned_load`, set by the application's guard). Run by
+ * the gate's approval.
  */
-export const approveSubsidyFeasibility = stageCommand(
-  'projects.subsidy.feasibility.approve',
-  'feasibility.approved',
-  'projects.gate.approve',
-  'entity',
-);
+export const approveSubsidyFeasibility = defineCommand({
+  name: 'projects.subsidy.feasibility.approve',
+  permission: 'projects.gate.approve',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'feasibility.approved');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /** `agreement.signed`: the customer's agreement is filed. */
-export const signSubsidyAgreement = stageCommand(
-  'projects.subsidy.agreement.sign',
-  'agreement.signed',
-  'projects.write',
-  'own',
-);
+export const signSubsidyAgreement = defineCommand({
+  name: 'projects.subsidy.agreement.sign',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'agreement.signed');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /**
  * `material.delivered`: the material reached the site. Until J8 validates each serial, every
  * solar module on the order must be a DCR item (`dcrRule`, question 5 (a)).
  */
-export const deliverSubsidyMaterial = stageCommand(
-  'projects.subsidy.material.deliver',
-  'material.delivered',
-  'projects.write',
-  'own',
-);
+export const deliverSubsidyMaterial = defineCommand({
+  name: 'projects.subsidy.material.deliver',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'material.delivered');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /** `installation.complete`: installed, with the commissioning report filed. */
-export const completeSubsidyInstallation = stageCommand(
-  'projects.subsidy.installation.complete',
-  'installation.complete',
-  'projects.write',
-  'own',
-);
+export const completeSubsidyInstallation = defineCommand({
+  name: 'projects.subsidy.installation.complete',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'installation.complete');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /**
  * `qc.signoff`: the QC is signed off with `projects.qc.signoff`. J6's signed-off inspection is read
  * here once J6 is built; until then the permission alone signs off (a follow-up for J6).
  */
-export const signoffSubsidyQc = stageCommand(
-  'projects.subsidy.qc.signoff',
-  'qc.signoff',
-  'projects.qc.signoff',
-  'entity',
-);
+export const signoffSubsidyQc = defineCommand({
+  name: 'projects.subsidy.qc.signoff',
+  permission: 'projects.qc.signoff',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'qc.signoff');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /** `net_meter.installed`: the net meter gate is approved. Run by the gate's approval. */
-export const installSubsidyNetMeter = stageCommand(
-  'projects.subsidy.net_meter.install',
-  'net_meter.installed',
-  'projects.gate.approve',
-  'entity',
-);
+export const installSubsidyNetMeter = defineCommand({
+  name: 'projects.subsidy.net_meter.install',
+  permission: 'projects.gate.approve',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: SubsidyProjectInput,
+  output: SubsidyFlowDto,
+  auditFields: [...STAGE_AUDIT_FIELDS],
+  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'net_meter.installed');
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
+});
 
 /**
  * `subsidy.credited`: the DBT subsidy reached the customer on the day given; the flow and its
@@ -319,8 +411,13 @@ export const creditSubsidy = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...STAGE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-  handler: (ctx, input) =>
-    moveStage(ctx, input, 'subsidy.credited', { creditedOn: input.creditedOn }),
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'subsidy.credited', {
+      creditedOn: input.creditedOn,
+    });
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
 });
 
 /** `cancel`: the flow and its project end, with the reason (a Project Manager's call). */
@@ -333,7 +430,11 @@ export const cancelSubsidy = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...STAGE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-  handler: (ctx, input) => moveStage(ctx, input, 'cancel', { reason: input.reason }),
+  async handler(ctx, input) {
+    const moved = await moveStage(ctx, input, 'cancel', { reason: input.reason });
+    ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    return moved.flow;
+  },
 });
 
 /**
@@ -355,12 +456,18 @@ export const openSubsidy = defineCommand({
     const opened = await openSubsidyFlow(ctx, {
       entityId: project.entityId,
       projectId: project.id,
-      accountId: project.accountId,
       actor: personActor(ctx),
     });
     if (opened === undefined) {
       throw new DomainError('conflict', 'the subsidy flow is open', { reason: 'subsidy_flow_open' });
     }
+    ctx.emit({
+      type: 'projects.subsidy.opened',
+      entityId: project.entityId,
+      aggregateType: 'project',
+      aggregateId: project.id,
+      payload: { accountId: project.accountId },
+    });
     return readSubsidyFlow(ctx.tx, project.entityId, project.id);
   },
 });

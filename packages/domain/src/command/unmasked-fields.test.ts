@@ -159,6 +159,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.loan.create': { reference: AADHAAR },
   'crm.loan.sanction': { reference: AADHAAR },
   'crm.loan.disburse': { reference: AADHAAR },
+  // J4: the portal's application number and the electricity consumer number are long numbers.
+  'projects.subsidy.application.update': { portalApplicationNo: AADHAAR, consumerNo: AADHAAR },
 };
 
 /** What a person might type into a text field: never valid in a field left whole. */
