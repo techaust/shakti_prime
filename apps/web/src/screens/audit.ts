@@ -449,6 +449,9 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',

@@ -331,7 +331,9 @@ async function execute(
   } catch (error) {
     if (!(error instanceof DomainError) || !REFUSALS.has(error.code)) throw error;
     const reason = error.details?.reason;
-    return { refusalReason: typeof reason === 'string' && REASON.test(reason) ? reason : error.code };
+    return {
+      refusalReason: typeof reason === 'string' && REASON.test(reason) ? reason : error.code,
+    };
   }
 }
 

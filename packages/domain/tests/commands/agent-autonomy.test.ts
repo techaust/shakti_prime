@@ -336,7 +336,11 @@ describe('agents.promotion.signoff', () => {
       unedited: 200,
       uneditedShare: 0.9524,
     });
-    expect(await settingOf()).toEqual({ autonomy: 'automatic', demotion_cause: null, demoted: false });
+    expect(await settingOf()).toEqual({
+      autonomy: 'automatic',
+      demotion_cause: null,
+      demoted: false,
+    });
     const [row] = await asMigrator(
       (m) => m<{ actor: string; after: Record<string, unknown> }[]>`
         select actor_principal_id as actor, after_json as after from audit_logs
@@ -535,7 +539,7 @@ describe('demotion on a reversal', () => {
     expect(await settingOf()).toMatchObject({ autonomy: 'automatic', demoted: false });
   });
 
-  it('the note is for people only, with the undo’s own permission, in the request’s company', async () => {
+  it('the note is for people only, with the undo’s own permission, and refused for a company outside the request', async () => {
     const note = { entityId: ENTITY, actionType: FACTS, resultId: newId() };
     await expect(run(copilot(), noteReversal, note)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(run(accounts, noteReversal, note)).rejects.toMatchObject({ code: 'forbidden' });
@@ -613,7 +617,7 @@ describe('agents.autonomy.demote_check', () => {
     expect(count?.n).toBe(0);
   });
 
-  it('is the platform’s alone, in the request’s company', async () => {
+  it('is the platform’s alone, and refused for a company outside the request', async () => {
     await expect(run(executive, checkDemotions, { entityId: ENTITY })).rejects.toMatchObject({
       code: 'forbidden',
     });

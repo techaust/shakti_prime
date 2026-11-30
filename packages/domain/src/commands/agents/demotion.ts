@@ -28,14 +28,12 @@ function demotionSince(now: Date): Date {
   return new Date(now.getTime() - AGENT_DEFAULTS.demotion.windowDays * DAY_MS);
 }
 
-/** Audits one demotion and emits its event. */
-function recordDemotion(
+/** Audits one demotion; each command emits its `agents.autonomy.demoted` itself. */
+function auditDemotion(
   ctx: CommandContext,
   demotion: {
     configId: string;
     entityId: number;
-    agent: string;
-    actionType: string;
     cause: AgentDemotionCause;
     figures?: { decided: number; unedited: number };
   },
@@ -56,13 +54,6 @@ function recordDemotion(
             uneditedPct: percentOf(shareOf(demotion.figures.unedited, demotion.figures.decided)),
           }),
     },
-  });
-  ctx.emit({
-    type: 'agents.autonomy.demoted',
-    entityId: demotion.entityId,
-    aggregateType: 'agent_config',
-    aggregateId: demotion.configId,
-    payload: { agent: demotion.agent, actionType: demotion.actionType, cause: demotion.cause },
   });
 }
 
@@ -99,13 +90,18 @@ export const checkDemotions = defineCommand({
       unedited: number;
     }[];
     for (const row of demoted) {
-      recordDemotion(ctx, {
+      auditDemotion(ctx, {
         configId: row.config_id,
         entityId: input.entityId,
-        agent: row.agent,
-        actionType: row.action_type,
         cause: 'unedited_share_low',
         figures: { decided: row.decided, unedited: row.unedited },
+      });
+      ctx.emit({
+        type: 'agents.autonomy.demoted',
+        entityId: input.entityId,
+        aggregateType: 'agent_config',
+        aggregateId: row.config_id,
+        payload: { agent: row.agent, actionType: row.action_type, cause: 'unedited_share_low' },
       });
     }
     const [count] = (await ctx.tx.execute(
@@ -163,12 +159,13 @@ export const noteReversal = defineCommand({
       after: { reversedAt: ctx.now.toISOString() },
     });
     if (row.config_id === null) return { demoted: false };
-    recordDemotion(ctx, {
-      configId: row.config_id,
+    auditDemotion(ctx, { configId: row.config_id, entityId: input.entityId, cause: 'reversed' });
+    ctx.emit({
+      type: 'agents.autonomy.demoted',
       entityId: input.entityId,
-      agent: row.agent,
-      actionType: input.actionType,
-      cause: 'reversed',
+      aggregateType: 'agent_config',
+      aggregateId: row.config_id,
+      payload: { agent: row.agent, actionType: input.actionType, cause: 'reversed' },
     });
     return { demoted: true };
   },

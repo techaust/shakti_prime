@@ -1,7 +1,12 @@
 import type { AgentAutonomy, AgentRoleKey, AgentSettingSource } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { AGENT_ACTION_TYPES, automaticAvailable, isShadowOnly, startingAutonomy } from './action-types';
+import {
+  AGENT_ACTION_TYPES,
+  automaticAvailable,
+  isShadowOnly,
+  startingAutonomy,
+} from './action-types';
 import type { SpendCap } from './provider';
 
 // How the settings of `agent_configs` apply to one agent, action type and company (docs/03-roadmap-appendix/

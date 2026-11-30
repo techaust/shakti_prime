@@ -4036,7 +4036,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### agent_actions
 
-**Catalogue entry** (05-database.md §6.9; created in 0107; append-only but its decision): `entity_id`, `run_id` (composite key with `entity_id`), `agent`, `action_type`, `input_json`, `autonomy`, `state` (`proposed`, `shadowed`, `executed`, `approved`, `rejected`, `dismissed`, the `agent_action` machine), `edited`, `decided_input_json`, `decided_by`, `decided_at`; `agent_actions_opportunity_idx` on `input_json ->> 'opportunityId'`, by which the retention job finds a lead's proposals (0141)
+**Catalogue entry** (05-database.md §6.9; created in 0107; append-only but its decision): `entity_id`, `run_id` (composite key with `entity_id`), `agent`, `action_type`, `input_json`, `autonomy`, `state` (`proposed`, `shadowed`, `executed`, `approved`, `rejected`, `dismissed`, the `agent_action` machine), `edited`, `decided_input_json`, `decided_by`, `decided_at`, `result_id`, `refusal_reason`, `reversed_at`, `reversed_by` (AU1, §4.4); `agent_actions_opportunity_idx` on `input_json ->> 'opportunityId'`, by which the retention job finds a lead's proposals (0141)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4111,7 +4111,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### agent_configs
 
-**Catalogue entry** (05-database.md §6.9; created in 0107): `agent` (an agent's role key, null for every agent), `action_type` (the command an action runs, null for every one), `entity_id` (null for the group), `autonomy` (`shadow`, `suggest`, `needs_approval`, `automatic`), `daily_spend_cap_paise`, `enabled` (the kill switch); one row per agent, action type and company (§4.4)
+**Catalogue entry** (05-database.md §6.9; created in 0107, AU1): `agent` (an agent's role key, null for every agent), `action_type` (the command an action runs, null for every one), `entity_id` (null for the group), `autonomy` (`shadow`, `suggest`, `needs_approval`, `automatic`), `daily_spend_cap_paise`, `enabled` (the kill switch), `demoted_at` and `demotion_cause` (AU1: the last time the action type left Automatic by itself, and why); one row per agent, action type and company (§4.4)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

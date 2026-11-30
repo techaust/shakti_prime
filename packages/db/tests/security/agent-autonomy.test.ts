@@ -54,7 +54,8 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [4]);
   // A run stopped half way leaves its rows; each run starts without them.
   await asMigrator(
-    (m) => m`delete from agent_configs where agent = 'agent:chief' and action_type like 'au1.rls.%'`,
+    (m) =>
+      m`delete from agent_configs where agent = 'agent:chief' and action_type like 'au1.rls.%'`,
   );
 });
 
@@ -83,7 +84,10 @@ describe('Automatic in agent_configs', () => {
     await runAs(executive, insertConfig(id, { autonomy: 'needs_approval' }));
     expect(
       await failure(
-        runAs(withoutSignoff, sql`update agent_configs set autonomy = 'automatic' where id = ${id}`),
+        runAs(
+          withoutSignoff,
+          sql`update agent_configs set autonomy = 'automatic' where id = ${id}`,
+        ),
       ),
     ).toMatch(/needs the sign-off/);
     await runAs(executive, sql`update agent_configs set autonomy = 'automatic' where id = ${id}`);
@@ -106,7 +110,10 @@ describe('Automatic in agent_configs', () => {
     ).toMatch(/only by the demotion check/);
     const id = newId();
     made.push(id);
-    await runAs(executive, insertConfig(id, { actionType: 'au1.rls.demotion', autonomy: 'suggest' }));
+    await runAs(
+      executive,
+      insertConfig(id, { actionType: 'au1.rls.demotion', autonomy: 'suggest' }),
+    );
     expect(
       await failure(
         runAs(
@@ -157,7 +164,8 @@ describe('an executed action’s undo', () => {
     expect(
       await failure(
         asMigrator(
-          (m) => m`update agent_actions set reversed_at = now() + interval '1 day' where id = ${actionId}`,
+          (m) =>
+            m`update agent_actions set reversed_at = now() + interval '1 day' where id = ${actionId}`,
         ),
       ),
     ).toMatch(/changes only its decision/);
@@ -173,12 +181,16 @@ describe('an executed action’s undo', () => {
   it('keeps a result only on an executed action, and a refusal only on one filed for approval', async () => {
     const runId = newId();
     await asMigrator(
-      (m) => m`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+      (
+        m,
+      ) => m`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
               values (${runId}, 4, 'agent:copilot', ${COPILOT}, 'rls_check', 'crm.task.create', 'proposed', 'rls')`,
     );
     const action = (autonomy: string, made: { resultId: string | null; refusal: string | null }) =>
       asMigrator(
-        (m) => m`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, result_id, refusal_reason, created_by)
+        (
+          m,
+        ) => m`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, result_id, refusal_reason, created_by)
                  values (${newId()}, 4, ${runId}, 'agent:copilot', 'crm.task.create', '{}'::jsonb,
                          ${autonomy}, 'proposed', ${made.resultId}, ${made.refusal}, ${COPILOT})`,
       );

@@ -15,7 +15,10 @@ const DAY_MS = 86_400_000;
 
 /** The promotion window that ends at `now`. */
 export function promotionWindow(now: Date): { since: Date; until: Date } {
-  return { since: new Date(now.getTime() - AGENT_DEFAULTS.promotion.windowDays * DAY_MS), until: now };
+  return {
+    since: new Date(now.getTime() - AGENT_DEFAULTS.promotion.windowDays * DAY_MS),
+    until: now,
+  };
 }
 
 /** One agent's decisions on one action type in the window. */

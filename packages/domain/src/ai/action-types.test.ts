@@ -238,7 +238,6 @@ describe('Automatic (AU1)', () => {
 });
 
 describe('the promotion rule', () => {
-
   it('needs 200 decisions in its window, 95% approved unedited', () => {
     const { minDecided } = AGENT_DEFAULTS.promotion;
     expect(AGENT_DEFAULTS.promotion).toMatchObject({
