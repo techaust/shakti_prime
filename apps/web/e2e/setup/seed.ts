@@ -76,6 +76,8 @@ import { ensureFieldPhones } from './field';
 import { ensureLabelJourneys } from './labels';
 import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
+// AU1 the sign-off journey.
+import { ensureAutonomyJourney } from './autonomy';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -1180,6 +1182,8 @@ await ensureConciergeJourneys(ids.teleCaller ?? '');
 
 progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
+// AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
+await ensureAutonomyJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');

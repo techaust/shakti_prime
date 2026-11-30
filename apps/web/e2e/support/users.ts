@@ -427,6 +427,23 @@ export const KILL_SWITCH = {
 } as const;
 
 /**
+ * AU1: where the sign-off journey works, in one project only, since a setting reaches every
+ * project's run. The seed gives the Caller Co-pilot's facts of a lead (`crm.lead.qualification.set`)
+ * in the company a record that meets the promotion rule, under Needs approval, and its follow-ups
+ * (`crm.task.create`) a demotion two days old; the journey signs the facts off and then takes them
+ * back by hand, so a later run finds them as the seed left them.
+ */
+export const AUTONOMY = {
+  company: { entityId: 4, name: 'RCREF' },
+  agent: 'Caller Co-pilot',
+  action: 'Record details the customer gave',
+  demoted: 'Add a follow-up task',
+  project: 'desktop-light',
+  unedited: 200,
+  rejected: 5,
+} as const;
+
+/**
  * The referral partner the seed makes once in company 1 and gives a code: the walk-in journey
  * credits a customer to it, and Settings › Pipelines lists it. No journey changes its code.
  */
