@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # restore-drill-test.sh: checks tools/ops/restore-drill.sh: production and other addresses refused,
 # the SHA-256 checked before anything runs or connects, pg_restore's errors read and an unexpected
-# one failing the drill, the counts and the point-in-time mode, and no password in a command line,
-# on the screen or in the record. pg_restore is a stand-in that prints what a test gives it; psql
-# is the real one. The cases that connect use the database on this machine that the worktree's
-# .env names (RESTORE_TEST_URL overrides it), in a database of their own, drill_test, made here
-# and dropped at the end. Run from the repository: bash tools/ops/restore-drill-test.sh
+# one failing the drill, the counts and the point-in-time mode, and no password on the command line
+# of any process the scripts start (read by strace, or from /proc), on the screen or in the record.
+# pg_restore and pg_dump are stand-ins that print what a test gives them; psql answers its version
+# and hands the rest to the real one. The cases that connect use the database on this machine that
+# the worktree's .env names (RESTORE_TEST_URL overrides it), migrated and seeded first, and a
+# database of their own, drill_test, made here and dropped at the end. Run from the repository:
+# bash tools/ops/restore-drill-test.sh
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 DRILL="$ROOT/tools/ops/restore-drill.sh"
