@@ -319,7 +319,7 @@ describe('an access request’s export', () => {
     expect(await run(workers, recordPrivacyExport, stored)).toMatchObject({ attached: true });
     const [auditRow] = await asMigrator(
       (m) => m<{ after: { exportRows: number; exportParts: number } }[]>`
-        select after from audit_logs
+        select after_json as after from audit_logs
          where aggregate_id = ${made.id} and command = 'privacy.export.record'
          order by created_at limit 1`,
     );
