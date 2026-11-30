@@ -10,7 +10,7 @@
 | Next step | the builder, to its early check |
 
 ## Brief
-Build [phase7 §4 LT1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail)'s harness with question 1 as decided (k6, a workflow started by hand against staging). The staging run itself is the owner's: it needs his yes and staging's compute raised for its hours. Points settled here:
+Build [phase7 §4 LT1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail)'s harness with question 1 as decided (k6, a workflow started by hand against staging). The staging run itself is the owner's: it needs the owner's yes and staging's compute raised for its hours. Points settled here:
 
 1. **Scenarios** in `tools/load/` as k6 scripts:
    - ingestion: 10,000 leads a day with bursts, through the website lead route with its signature;
