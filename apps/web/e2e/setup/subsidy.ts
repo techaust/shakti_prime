@@ -67,7 +67,7 @@ export async function ensureSubsidyJourneys(people: {
         await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
                    submitted_at, submitted_by, decided_at, decided_by)
           values (${registration}, ${e}, ${application}, ${projectId}, 'portal_registration', 1, 'approved',
-                  '2098-04-02T05:00:00Z', ${people.projectManager}, '2098-04-05T05:00:00Z', ${people.gm}),
+                  '2026-04-02T05:00:00Z', ${people.projectManager}, '2026-04-05T05:00:00Z', ${people.gm}),
                  (${id(0x0310 + i)}, ${e}, ${application}, ${projectId}, 'feasibility', 2, 'pending',
                   null, null, null, null),
                  (${id(0x0320 + i)}, ${e}, ${application}, ${projectId}, 'net_metering', 3, 'pending',
@@ -75,9 +75,9 @@ export async function ensureSubsidyJourneys(people: {
         await tx`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state,
                    to_state, actor_id, at)
           values (${id(0x0400 + i)}, ${e}, ${registration}, ${projectId}, 'submit', 'pending', 'submitted',
-                  ${people.projectManager}, '2098-04-02T05:00:00Z'),
+                  ${people.projectManager}, '2026-04-02T05:00:00Z'),
                  (${id(0x0410 + i)}, ${e}, ${registration}, ${projectId}, 'approve', 'submitted', 'approved',
-                  ${people.gm}, '2098-04-05T05:00:00Z')`;
+                  ${people.gm}, '2026-04-05T05:00:00Z')`;
         // J3: the feasibility stage's load letter, filed for the customer; never opened.
         const file = id(0x0500 + i);
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,

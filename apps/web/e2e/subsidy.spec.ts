@@ -68,7 +68,9 @@ test.describe('as the Project Manager, the feasibility approval', () => {
     // The load the gate went with is frozen until the approval is decided or returned.
     await expect(page.getByLabel('Sanctioned load (kW)')).toHaveAttribute('readonly', '');
     await expect(
-      page.getByText('Sent with the feasibility approval. It can change only if the approval is returned.'),
+      page.getByText(
+        'Sent with the feasibility approval. It can change only if the approval is returned.',
+      ),
     ).toBeVisible();
   });
 });
