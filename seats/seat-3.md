@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 21:40 UTC
+updated: 30-11-2026 21:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -417,3 +417,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: report: j7-whatsapp-documents fixes
 done_when: review: j7-whatsapp-documents re-checked
 note: Tier A re-check of the fix round (H1 was high): confirm H1, M1, M2 and L1 to L5 and L7 are fixed as the lead's triage in lane 243 settled them (H2 and L6 are the lead's at the merge). Above all: open a waiting identity paper as a Project Manager and find its audit row (who, intake, kind, company; no picture, no number); a Field Engineer on the project who is not the customer's owner cannot file; every unclassified failure path ends as "not sure" and waits (no redelivery loop); the threshold decided on the unrounded value and held again in the definer. Run the security suite and the document-collection journey. Write the verdict under the Review section and commit "review: j7-whatsapp-documents re-checked" and push.
+
+lane: 249
+role: fix
+branch: feat/dr1-restore-drill
+run_file: docs/runs/phase7/dr1-restore-drill.md
+wait_for: review: dr1-restore-drill re-checked
+done_when: report: dr1-restore-drill fixes 2
+note: The re-check's R1 to R4, each with its test where code changes: (R1) the address checks (check_address for the target and the source) run before step 1 and before any record is written, so a malformed address is refused with nothing written and nothing printed; (R2) --set-passwords refuses a target that is any known hosted project of the BOS (dev's, staging's and production's refs, read from where the repository names them) and needs --scratch; (R3) the owner's step 7 keeps only the local `next start` path (BOS_ENVIRONMENT=local is refused on Vercel), and says why; (R4) the owner's steps say to run psql's \password under `winpty` in Git Bash on Windows (or from PowerShell), and that the steps are to be tried once with the lead on a call before the real drill. Do not change the Review section's statuses. Checks as before (restore-drill-test.sh on a migrated slot database, format:check, check-doc-links.py) and report: dr1-restore-drill fixes 2.
