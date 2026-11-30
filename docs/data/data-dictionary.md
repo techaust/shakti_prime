@@ -10,11 +10,10 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Catalogue, pricing and tax:** [`composite_supply_rules`](#composite_supply_rules), [`item_costs`](#item_costs), [`items`](#items), [`kit_components`](#kit_components), [`kits`](#kits), [`price_change_log`](#price_change_log), [`price_list_items`](#price_list_items), [`price_lists`](#price_lists), [`price_tiers`](#price_tiers), [`pump_curves`](#pump_curves), [`tax_rates`](#tax_rates)
 - **Platform:** [`audit_logs`](#audit_logs), [`feature_flags`](#feature_flags), [`files`](#files), [`idempotency_keys`](#idempotency_keys), [`import_jobs`](#import_jobs), [`import_mapping_templates`](#import_mapping_templates), [`import_rows`](#import_rows), [`notification_preferences`](#notification_preferences), [`notifications`](#notifications), [`outbox_events`](#outbox_events), [`push_subscriptions`](#push_subscriptions), [`retention_runs`](#retention_runs), [`saved_views`](#saved_views), [`webhook_inbox`](#webhook_inbox)
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
-- **Inventory and logistics:** [`bins`](#bins), [`delivery_challans`](#delivery_challans), [`dispatch_costs`](#dispatch_costs), [`dispatch_lines`](#dispatch_lines), [`dispatches`](#dispatches), [`eway_bills`](#eway_bills), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses), [`warranty_claim_costs`](#warranty_claim_costs), [`warranty_claims`](#warranty_claims)
+- **Inventory and logistics:** [`bins`](#bins), [`delivery_challans`](#delivery_challans), [`dispatch_costs`](#dispatch_costs), [`dispatch_lines`](#dispatch_lines), [`dispatch_packages`](#dispatch_packages), [`dispatch_picks`](#dispatch_picks), [`dispatch_serials`](#dispatch_serials), [`dispatches`](#dispatches), [`eway_bills`](#eway_bills), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses), [`warranty_claim_costs`](#warranty_claim_costs), [`warranty_claims`](#warranty_claims)
 - **Projects and field:** [`crew_members`](#crew_members), [`crews`](#crews), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`dispatch_packages`](#dispatch_packages), [`dispatch_picks`](#dispatch_picks), [`dispatch_serials`](#dispatch_serials)
 - **HR:** [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
 - [Planned tables](#planned-tables)
 
@@ -4918,7 +4917,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_lines
 
-**Catalogue entry** (05-database.md §6.5; created in 0292): `dispatch_id` (with `entity_id`), `position`, `sales_order_line_id` (none for a transfer), `item_id` (a kit line's component), `qty` (reserved at the hub when made), `qty_picked`, `value` (a delivery's, from `ready`); with `dispatch_picks` (each pick's movement, reservation, bin, serial and the reversal that put it back), `dispatch_serials`, `dispatch_packages` (number, weight, lines; append-only), read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0292): `dispatch_id` (with `entity_id`), `position`, `sales_order_line_id` (none for a transfer), `item_id` (a kit line's component), `qty` (reserved at the hub when made), `qty_picked`, `value` (a delivery's, from `ready`); read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4971,6 +4970,155 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Row-level security:** enabled and forced; 1 policy.
 
 - `dispatch_lines_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_lines.dispatch_id)`
+
+### dispatch_packages
+
+**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` (with `entity_id`), `package_no` (1 to 999, once per dispatch), `weight_kg` (none, or above zero), `lines` (the dispatch lines and quantities packed in it, at least one); written only by `app.dispatch_ready()`; read with the dispatch
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `dispatch_id` | uuid | no |  |  |
+| `package_no` | integer | no |  |  |
+| `weight_kg` | numeric(9, 2) | yes |  |  |
+| `lines` | jsonb | no |  |  |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `dispatch_packages_no_unique`: (`dispatch_id`, `package_no`)
+
+**Foreign keys**
+
+- `dispatch_packages_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `dispatch_packages_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
+- `dispatch_packages_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+
+**Check constraints**
+
+- `dispatch_packages_lines_check`: `jsonb_typeof("dispatch_packages"."lines") = 'array' and jsonb_array_length("dispatch_packages"."lines") >= 1`
+- `dispatch_packages_no_check`: `"dispatch_packages"."package_no" between 1 and 999`
+- `dispatch_packages_weight_check`: `"dispatch_packages"."weight_kg" is null or "dispatch_packages"."weight_kg" > 0`
+
+**Triggers**
+
+- `dispatch_packages_append_only`: before update or delete, runs `app.dispatch_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `dispatch_packages_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_packages.dispatch_id)`
+
+### dispatch_picks
+
+**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `reservation_id` (the reservation the pick took to `picked`), `item_id`, `from_bin_id` (the storage bin it came from), `serial_id` (a tracked item's, with a `qty` of 1), `qty`, `movement_id` (its `pick` movement, one each), `put_back_movement_id` (the reversal a cancel posted, the one change a row takes); written only by `app.dispatch_pick()` and `app.dispatch_cancel()`; read with the dispatch
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `dispatch_id` | uuid | no |  |  |
+| `dispatch_line_id` | uuid | no |  |  |
+| `reservation_id` | uuid | yes |  | → `reservations.id` |
+| `item_id` | uuid | no |  | → `items.id` |
+| `from_bin_id` | uuid | no |  | → `bins.id` |
+| `serial_id` | uuid | yes |  | → `serials.id` |
+| `qty` | numeric(12, 3) | no |  |  |
+| `movement_id` | uuid | no |  | → `stock_movements.id` |
+| `put_back_movement_id` | uuid | yes |  | → `stock_movements.id` |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `dispatch_picks_movement_unique`: (`movement_id`)
+
+**Foreign keys**
+
+- `dispatch_picks_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `dispatch_picks_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
+- `dispatch_picks_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `dispatch_picks_from_bin_id_bins_id_fk`: (`from_bin_id`) → `bins` (`id`)
+- `dispatch_picks_item_id_items_id_fk`: (`item_id`) → `items` (`id`)
+- `dispatch_picks_line_fk`: (`dispatch_line_id`, `dispatch_id`) → `dispatch_lines` (`id`, `dispatch_id`), on delete cascade
+- `dispatch_picks_movement_id_stock_movements_id_fk`: (`movement_id`) → `stock_movements` (`id`)
+- `dispatch_picks_put_back_movement_id_stock_movements_id_fk`: (`put_back_movement_id`) → `stock_movements` (`id`)
+- `dispatch_picks_reservation_id_reservations_id_fk`: (`reservation_id`) → `reservations` (`id`)
+- `dispatch_picks_serial_id_serials_id_fk`: (`serial_id`) → `serials` (`id`)
+
+**Check constraints**
+
+- `dispatch_picks_qty_check`: `"dispatch_picks"."qty" > 0 and ("dispatch_picks"."serial_id" is null or "dispatch_picks"."qty" = 1)`
+
+**Indexes**
+
+- `dispatch_picks_dispatch_idx` (btree): `dispatch_id`
+- `dispatch_picks_from_bin_idx` (btree): `from_bin_id`
+- `dispatch_picks_item_idx` (btree): `item_id`
+- `dispatch_picks_line_idx` (btree): `dispatch_line_id`
+- `dispatch_picks_put_back_idx` (btree): `put_back_movement_id`
+- `dispatch_picks_reservation_idx` (btree): `reservation_id`
+- `dispatch_picks_serial_idx` (btree): `serial_id`
+
+**Triggers**
+
+- `dispatch_picks_append_only`: before update or delete, runs `app.dispatch_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `dispatch_picks_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_picks.dispatch_id)`
+
+### dispatch_serials
+
+**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `serial_id` (once per dispatch); the serials a dispatch carries, written only by `app.dispatch_pick()`; read with the dispatch
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `dispatch_id` | uuid | no |  |  |
+| `dispatch_line_id` | uuid | no |  |  |
+| `serial_id` | uuid | no |  | → `serials.id` |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `dispatch_serials_serial_unique`: (`dispatch_id`, `serial_id`)
+
+**Foreign keys**
+
+- `dispatch_serials_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `dispatch_serials_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
+- `dispatch_serials_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `dispatch_serials_line_fk`: (`dispatch_line_id`, `dispatch_id`) → `dispatch_lines` (`id`, `dispatch_id`), on delete cascade
+- `dispatch_serials_serial_id_serials_id_fk`: (`serial_id`) → `serials` (`id`)
+
+**Indexes**
+
+- `dispatch_serials_line_idx` (btree): `dispatch_line_id`
+- `dispatch_serials_serial_idx` (btree): `serial_id`
+
+**Triggers**
+
+- `dispatch_serials_append_only`: before update or delete, runs `app.dispatch_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `dispatch_serials_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_serials.dispatch_id)`
 
 ### dispatches
 
@@ -7915,157 +8063,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### dispatch_packages
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `dispatch_id` | uuid | no |  |  |
-| `package_no` | integer | no |  |  |
-| `weight_kg` | numeric(9, 2) | yes |  |  |
-| `lines` | jsonb | no |  |  |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `dispatch_packages_no_unique`: (`dispatch_id`, `package_no`)
-
-**Foreign keys**
-
-- `dispatch_packages_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `dispatch_packages_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
-- `dispatch_packages_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-
-**Check constraints**
-
-- `dispatch_packages_lines_check`: `jsonb_typeof("dispatch_packages"."lines") = 'array' and jsonb_array_length("dispatch_packages"."lines") >= 1`
-- `dispatch_packages_no_check`: `"dispatch_packages"."package_no" between 1 and 999`
-- `dispatch_packages_weight_check`: `"dispatch_packages"."weight_kg" is null or "dispatch_packages"."weight_kg" > 0`
-
-**Triggers**
-
-- `dispatch_packages_append_only`: before update or delete, runs `app.dispatch_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `dispatch_packages_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_packages.dispatch_id)`
-
-### dispatch_picks
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `dispatch_id` | uuid | no |  |  |
-| `dispatch_line_id` | uuid | no |  |  |
-| `reservation_id` | uuid | yes |  | → `reservations.id` |
-| `item_id` | uuid | no |  | → `items.id` |
-| `from_bin_id` | uuid | no |  | → `bins.id` |
-| `serial_id` | uuid | yes |  | → `serials.id` |
-| `qty` | numeric(12, 3) | no |  |  |
-| `movement_id` | uuid | no |  | → `stock_movements.id` |
-| `put_back_movement_id` | uuid | yes |  | → `stock_movements.id` |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `dispatch_picks_movement_unique`: (`movement_id`)
-
-**Foreign keys**
-
-- `dispatch_picks_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `dispatch_picks_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
-- `dispatch_picks_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `dispatch_picks_from_bin_id_bins_id_fk`: (`from_bin_id`) → `bins` (`id`)
-- `dispatch_picks_item_id_items_id_fk`: (`item_id`) → `items` (`id`)
-- `dispatch_picks_line_fk`: (`dispatch_line_id`, `dispatch_id`) → `dispatch_lines` (`id`, `dispatch_id`), on delete cascade
-- `dispatch_picks_movement_id_stock_movements_id_fk`: (`movement_id`) → `stock_movements` (`id`)
-- `dispatch_picks_put_back_movement_id_stock_movements_id_fk`: (`put_back_movement_id`) → `stock_movements` (`id`)
-- `dispatch_picks_reservation_id_reservations_id_fk`: (`reservation_id`) → `reservations` (`id`)
-- `dispatch_picks_serial_id_serials_id_fk`: (`serial_id`) → `serials` (`id`)
-
-**Check constraints**
-
-- `dispatch_picks_qty_check`: `"dispatch_picks"."qty" > 0 and ("dispatch_picks"."serial_id" is null or "dispatch_picks"."qty" = 1)`
-
-**Indexes**
-
-- `dispatch_picks_dispatch_idx` (btree): `dispatch_id`
-- `dispatch_picks_from_bin_idx` (btree): `from_bin_id`
-- `dispatch_picks_item_idx` (btree): `item_id`
-- `dispatch_picks_line_idx` (btree): `dispatch_line_id`
-- `dispatch_picks_put_back_idx` (btree): `put_back_movement_id`
-- `dispatch_picks_reservation_idx` (btree): `reservation_id`
-- `dispatch_picks_serial_idx` (btree): `serial_id`
-
-**Triggers**
-
-- `dispatch_picks_append_only`: before update or delete, runs `app.dispatch_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `dispatch_picks_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_picks.dispatch_id)`
-
-### dispatch_serials
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `dispatch_id` | uuid | no |  |  |
-| `dispatch_line_id` | uuid | no |  |  |
-| `serial_id` | uuid | no |  | → `serials.id` |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `dispatch_serials_serial_unique`: (`dispatch_id`, `serial_id`)
-
-**Foreign keys**
-
-- `dispatch_serials_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `dispatch_serials_dispatch_fk`: (`dispatch_id`, `entity_id`) → `dispatches` (`id`, `entity_id`), on delete cascade
-- `dispatch_serials_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `dispatch_serials_line_fk`: (`dispatch_line_id`, `dispatch_id`) → `dispatch_lines` (`id`, `dispatch_id`), on delete cascade
-- `dispatch_serials_serial_id_serials_id_fk`: (`serial_id`) → `serials` (`id`)
-
-**Indexes**
-
-- `dispatch_serials_line_idx` (btree): `dispatch_line_id`
-- `dispatch_serials_serial_idx` (btree): `serial_id`
-
-**Triggers**
-
-- `dispatch_serials_append_only`: before update or delete, runs `app.dispatch_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `dispatch_serials_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from dispatches d where d.id = dispatch_serials.dispatch_id)`
 
 ## HR
 

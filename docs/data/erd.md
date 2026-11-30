@@ -1464,6 +1464,37 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  dispatch_packages {
+    uuid id PK
+    smallint entity_id FK
+    uuid dispatch_id FK
+    integer package_no
+    numeric weight_kg "(9,2), null"
+    jsonb lines
+    timestamptz created_at
+  }
+  dispatch_picks {
+    uuid id PK
+    smallint entity_id FK
+    uuid dispatch_id FK
+    uuid dispatch_line_id FK
+    uuid reservation_id FK "null"
+    uuid item_id FK
+    uuid from_bin_id FK
+    uuid serial_id FK "null"
+    numeric qty "(12,3)"
+    uuid movement_id FK, UK
+    uuid put_back_movement_id FK "null"
+    timestamptz created_at
+  }
+  dispatch_serials {
+    uuid id PK
+    smallint entity_id FK
+    uuid dispatch_id FK
+    uuid dispatch_line_id FK
+    uuid serial_id FK
+    timestamptz created_at
+  }
   dispatches {
     uuid id PK
     smallint entity_id FK
@@ -1788,6 +1819,21 @@ erDiagram
   dispatch_lines }o--|| entities : "entity_id"
   dispatch_lines }o--|| items : "item_id"
   dispatch_lines }o--o| sales_order_lines : "sales_order_line_id"
+  dispatch_packages }o--|| dispatches : "dispatch_id, entity_id"
+  dispatch_packages }o--|| entities : "entity_id"
+  dispatch_picks }o--|| dispatches : "dispatch_id, entity_id"
+  dispatch_picks }o--|| entities : "entity_id"
+  dispatch_picks }o--|| bins : "from_bin_id"
+  dispatch_picks }o--|| items : "item_id"
+  dispatch_picks }o--|| dispatch_lines : "dispatch_line_id, dispatch_id"
+  dispatch_picks ||--|| stock_movements : "movement_id"
+  dispatch_picks }o--o| stock_movements : "put_back_movement_id"
+  dispatch_picks }o--o| reservations : "reservation_id"
+  dispatch_picks }o--o| serials : "serial_id"
+  dispatch_serials }o--|| dispatches : "dispatch_id, entity_id"
+  dispatch_serials }o--|| entities : "entity_id"
+  dispatch_serials }o--|| dispatch_lines : "dispatch_line_id, dispatch_id"
+  dispatch_serials }o--|| serials : "serial_id"
   dispatches }o--o| files : "arrival_photo_file_id, entity_id"
   dispatches }o--|| entities : "entity_id"
   dispatches }o--|| warehouses : "from_warehouse_id"
@@ -2496,58 +2542,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  dispatch_packages {
-    uuid id PK
-    smallint entity_id FK
-    uuid dispatch_id FK
-    integer package_no
-    numeric weight_kg "(9,2), null"
-    jsonb lines
-    timestamptz created_at
-  }
-  dispatch_picks {
-    uuid id PK
-    smallint entity_id FK
-    uuid dispatch_id FK
-    uuid dispatch_line_id FK
-    uuid reservation_id FK "null"
-    uuid item_id FK
-    uuid from_bin_id FK
-    uuid serial_id FK "null"
-    numeric qty "(12,3)"
-    uuid movement_id FK, UK
-    uuid put_back_movement_id FK "null"
-    timestamptz created_at
-  }
-  dispatch_serials {
-    uuid id PK
-    smallint entity_id FK
-    uuid dispatch_id FK
-    uuid dispatch_line_id FK
-    uuid serial_id FK
-    timestamptz created_at
-  }
-  dispatch_packages }o--|| dispatches : "dispatch_id, entity_id"
-  dispatch_packages }o--|| entities : "entity_id"
-  dispatch_picks }o--|| dispatches : "dispatch_id, entity_id"
-  dispatch_picks }o--|| entities : "entity_id"
-  dispatch_picks }o--|| bins : "from_bin_id"
-  dispatch_picks }o--|| items : "item_id"
-  dispatch_picks }o--|| dispatch_lines : "dispatch_line_id, dispatch_id"
-  dispatch_picks ||--|| stock_movements : "movement_id"
-  dispatch_picks }o--o| stock_movements : "put_back_movement_id"
-  dispatch_picks }o--o| reservations : "reservation_id"
-  dispatch_picks }o--o| serials : "serial_id"
-  dispatch_serials }o--|| dispatches : "dispatch_id, entity_id"
-  dispatch_serials }o--|| entities : "entity_id"
-  dispatch_serials }o--|| dispatch_lines : "dispatch_line_id, dispatch_id"
-  dispatch_serials }o--|| serials : "serial_id"
 ```
 
 ## HR
