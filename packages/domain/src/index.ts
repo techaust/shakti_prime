@@ -1178,6 +1178,8 @@ export {
   startPrivacyRequest,
 } from './commands/privacy/requests';
 export {
+  expiredPrivacyExportCompanies,
+  expirePrivacyExports,
   PRIVACY_EXPORT_CONTENT_TYPE,
   privacyExportKey,
   privacyExportRecords,
@@ -1199,3 +1201,12 @@ export {
 } from './privacy/export';
 export { zipArchive, type ZipEntry } from './files/zip';
 export { privacyRequestMachine } from './state-machines/machines/privacy-request';
+export {
+  findPrivacySubjects,
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+  publicGrievanceContacts,
+} from './queries/privacy/privacy';

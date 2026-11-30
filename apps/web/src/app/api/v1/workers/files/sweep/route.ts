@@ -5,6 +5,8 @@ import { incomingRequestId } from '../../../../../../request-id';
 import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
+// DP1 the removal of expired privacy exports.
+import { sweepPrivacyExports } from '../../../../../../workers/privacy/sweep-exports';
 import { recordJobOutcome } from '../../../../../../workers/job-streak';
 import {
   FILES_SWEEP_PATH,
@@ -66,8 +68,10 @@ export async function POST(request: Request): Promise<Response> {
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
     const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
+    // DP1: privacy exports past their expiry, or no longer named by their case.
+    const privacyExports = await sweepPrivacyExports({ store, requestId });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
-    return Response.json({ ...swept, imports, calls }, { headers });
+    return Response.json({ ...swept, imports, calls, privacyExports }, { headers });
   } catch (error) {
     logger.log('error', 'files.sweep_failed', { requestId, error });
     await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });

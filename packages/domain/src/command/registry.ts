@@ -183,7 +183,7 @@ import {
   refusePrivacyRequest,
   startPrivacyRequest,
 } from '../commands/privacy/requests';
-import { recordPrivacyExport } from '../commands/privacy/export';
+import { expirePrivacyExports, recordPrivacyExport } from '../commands/privacy/export';
 import {
   closePrivacyIncident,
   notePrivacyIncident,
@@ -645,6 +645,7 @@ export const commands = Object.freeze({
   [exportPrivacyRequest.name]: exportPrivacyRequest,
   [erasePrivacyRequest.name]: erasePrivacyRequest,
   [recordPrivacyExport.name]: recordPrivacyExport,
+  [expirePrivacyExports.name]: expirePrivacyExports,
   [recordPrivacyIncident.name]: recordPrivacyIncident,
   [notifyPrivacyIncident.name]: notifyPrivacyIncident,
   [notePrivacyIncident.name]: notePrivacyIncident,

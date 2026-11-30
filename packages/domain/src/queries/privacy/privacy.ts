@@ -1,0 +1,387 @@
+import {
+  DomainError,
+  FindPrivacySubjectsInput,
+  GetPrivacyContactInput,
+  GetPrivacyIncidentInput,
+  GetPrivacyRequestInput,
+  ListPrivacyIncidentsInput,
+  ListPrivacyRequestsInput,
+  PrivacyContactDto,
+  PrivacyIncidentDto,
+  PrivacyIncidentPageDto,
+  PrivacyRequestDto,
+  PrivacyRequestPageDto,
+  PrivacySubjectMatchesDto,
+  PublicGrievanceContactDto,
+} from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
+import { sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
+import { checkPermission } from '../../command/run-command';
+import { assertEntityInScope } from '../../commands/imports/shared';
+import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+
+/**
+ * Admin › Privacy's reads (DP1, docs/runs/phase7/dp1-privacy-rights.md): a company's privacy
+ * cases and incidents and its grievance contact, each with `privacy.read` for the company (the
+ * Executive, and the General Manager for theirs); the people a case can be about, as the viewer's
+ * own row security finds them; and the grievance contacts the client published, for the public
+ * notice.
+ */
+
+type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+function readGuard(ctx: Ctx, entityId: number): void {
+  assertEntityInScope(ctx.entityIds, entityId);
+  checkPermission(ctx.principal, 'privacy.read', 'entity');
+}
+
+/** Today in India, which a case's due day is compared with. */
+const IST_TODAY = sql`(pg_catalog.now() at time zone 'Asia/Kolkata')::date`;
+
+/** A case's columns with its person as the viewer's row security shows them, over the alias `r`. */
+const ROW_SELECT = sql`
+  r.id, r.entity_id as "entityId", r.kind, r.subject_kind as "subjectKind",
+  coalesce(r.opportunity_id, r.contact_id, r.employee_id) as "subjectId",
+  case r.subject_kind
+    when 'lead' then (select a.name from opportunities o join accounts a on a.id = o.account_id
+                       where o.id = r.opportunity_id)
+    when 'contact' then (select c.name from contacts c where c.id = r.contact_id)
+    else (select e.name from employees e where e.id = r.employee_id)
+  end as "subjectName",
+  case r.subject_kind
+    when 'lead' then (select o.account_id from opportunities o where o.id = r.opportunity_id)
+    when 'contact' then (select ac.account_id from account_contacts ac
+                           join account_entities ae
+                             on ae.account_id = ac.account_id and ae.entity_id = r.entity_id
+                          where ac.contact_id = r.contact_id
+                          order by ac.account_id limit 1)
+  end as "accountId",
+  r.received_on::text as "receivedOn", r.due_on::text as "dueOn", r.state,
+  (r.state in ('received', 'in_progress') and r.due_on < ${IST_TODAY}) as overdue`;
+
+interface RowRecord {
+  id: string;
+  entityId: number;
+  kind: string;
+  subjectKind: string;
+  subjectId: string;
+  subjectName: string | null;
+  accountId: string | null;
+  receivedOn: string;
+  dueOn: string;
+  state: string;
+  overdue: boolean;
+}
+
+function row(r: RowRecord) {
+  return {
+    id: r.id,
+    entityId: r.entityId,
+    kind: r.kind,
+    subject: { kind: r.subjectKind, id: r.subjectId, name: r.subjectName, accountId: r.accountId },
+    receivedOn: r.receivedOn,
+    dueOn: r.dueOn,
+    state: r.state,
+    overdue: r.overdue,
+  };
+}
+
+const OpenCursor = z.tuple([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.uuid()]);
+const AllCursor = z.tuple([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.uuid()]);
+
+/**
+ * `/admin/privacy`: one company's cases, the open ones first due first (keyset on the due day and
+ * id, `privacy_requests_list_idx`), or every case, the latest received first
+ * (`privacy_requests_entity_received_idx`), with how many are open and in all.
+ */
+export async function listPrivacyRequests(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<PrivacyRequestPageDto> {
+  const input = parseQueryInput(ListPrivacyRequestsInput, rawInput, 'privacy.request.list');
+  readGuard(ctx, input.entityId);
+  const open = input.view === 'open';
+  const where: SQL[] = [sql`r.entity_id = ${input.entityId}`];
+  if (open) where.push(sql`r.state in ('received', 'in_progress')`);
+  if (input.cursor !== undefined) {
+    const [day, id] = decodeCursor(open ? OpenCursor : AllCursor, input.cursor);
+    where.push(
+      open
+        ? sql`(r.due_on, r.id) > (${day}::date, ${id}::uuid)`
+        : sql`(r.received_on, r.id) < (${day}::date, ${id}::uuid)`,
+    );
+  }
+  const order = open ? sql`r.due_on, r.id` : sql`r.received_on desc, r.id desc`;
+  // The page is found on the cases alone, and only its rows look up their person.
+  const rows = (await ctx.tx.execute(sql`
+    with page as materialized (
+      select r.* from privacy_requests r
+       where ${sql.join(where, sql` and `)}
+       order by ${order}
+       limit ${input.limit + 1}
+    )
+    select ${ROW_SELECT} from page r order by ${order}`)) as unknown as RowRecord[];
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  const [counts] = (await ctx.tx.execute(sql`
+    select count(*) filter (where state in ('received', 'in_progress'))::int as open,
+           count(*)::int as "all"
+      from privacy_requests where entity_id = ${input.entityId}`)) as unknown as {
+    open: number;
+    all: number;
+  }[];
+  return PrivacyRequestPageDto.parse({
+    items: page.map(row),
+    nextCursor:
+      rows.length > input.limit && last !== undefined
+        ? encodeCursor([open ? last.dueOn : last.receivedOn, last.id])
+        : null,
+    counts: counts ?? { open: 0, all: 0 },
+  });
+}
+
+interface RequestRecord extends RowRecord {
+  details: string;
+  stateChangedAt: string | Date;
+  createdAt: string | Date;
+  handledBy: string | null;
+  answer: string | null;
+  refusedReason: string | null;
+  closedAt: string | Date | null;
+  exportRequestedAt: string | Date | null;
+  exportFileId: string | null;
+  exportExpiresAt: string | Date | null;
+  exportExpired: boolean;
+  exportCounts: Record<string, number> | null;
+  erasedAt: string | Date | null;
+  erasureJson: unknown;
+}
+
+const iso = (value: string | Date | null): string | null =>
+  value === null ? null : new Date(value).toISOString();
+
+/** One case's page, with its export and its erasure. */
+export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<PrivacyRequestDto> {
+  const input = parseQueryInput(GetPrivacyRequestInput, rawInput, 'privacy.request.get');
+  readGuard(ctx, input.entityId);
+  const [r] = (await ctx.tx.execute(sql`
+    select ${ROW_SELECT}, r.details, r.state_changed_at as "stateChangedAt",
+           r.created_at as "createdAt",
+           (select p.display_name from principals p where p.id = r.handled_by) as "handledBy",
+           r.answer, r.refused_reason as "refusedReason", r.closed_at as "closedAt",
+           r.export_requested_at as "exportRequestedAt", r.export_file_id as "exportFileId",
+           r.export_expires_at as "exportExpiresAt",
+           coalesce(r.export_expires_at <= pg_catalog.now(), false) as "exportExpired",
+           r.export_counts as "exportCounts", r.erased_at as "erasedAt",
+           r.erasure_json as "erasureJson"
+      from privacy_requests r
+     where r.id = ${input.requestId} and r.entity_id = ${input.entityId}`)) as unknown as
+    | RequestRecord[]
+    | [];
+  if (!r) {
+    throw new DomainError('not_found', 'privacy request not found', {
+      reason: 'privacy_request_missing',
+    });
+  }
+  const requestedAt = iso(r.exportRequestedAt);
+  return PrivacyRequestDto.parse({
+    ...row(r),
+    details: r.details,
+    stateChangedAt: iso(r.stateChangedAt),
+    createdAt: iso(r.createdAt),
+    handledBy: r.handledBy,
+    answer: r.answer,
+    refusedReason: r.refusedReason,
+    closedAt: iso(r.closedAt),
+    export:
+      requestedAt === null
+        ? null
+        : {
+            requestedAt,
+            fileId: r.exportExpired ? null : r.exportFileId,
+            expiresAt: iso(r.exportExpiresAt),
+            expired: r.exportExpired,
+            counts: r.exportCounts,
+          },
+    erasedAt: iso(r.erasedAt),
+    erasure: r.erasureJson ?? null,
+  });
+}
+
+const LIKE_SPECIALS = /[\\%_]/g;
+
+/**
+ * The people a case can be about, found by the viewer's own row security: a lead of the company
+ * by its customer's name, a customer's person by name or a phone's last digits, or someone on the
+ * company's staff by name. At most ten, by name.
+ */
+export async function findPrivacySubjects(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<PrivacySubjectMatchesDto> {
+  const input = parseQueryInput(FindPrivacySubjectsInput, rawInput, 'privacy.subject.find');
+  readGuard(ctx, input.entityId);
+  const digits = input.q.replace(/\D/g, '');
+  const like = `%${input.q.toLowerCase().replace(LIKE_SPECIALS, (c) => `\\${c}`)}%`;
+  let rows: unknown[];
+  if (input.kind === 'lead') {
+    rows = (await ctx.tx.execute(sql`
+      select 'lead' as kind, o.id, a.name, null::text as customer, null::text as "phoneLast4"
+        from opportunities o join accounts a on a.id = o.account_id
+       where o.entity_id = ${input.entityId} and lower(a.name) like ${like}
+       order by a.name, o.created_at desc limit 10`)) as unknown[];
+  } else if (input.kind === 'contact') {
+    const byPhone =
+      digits.length >= 4
+        ? sql`or exists (select 1 from contact_phones p
+                          where p.contact_id = c.id and p.e164 like ${`%${digits}`})`
+        : sql``;
+    rows = (await ctx.tx.execute(sql`
+      select 'contact' as kind, c.id, c.name,
+             (select a.name from accounts a join account_contacts x on x.account_id = a.id
+               where x.contact_id = c.id order by a.created_at limit 1) as customer,
+             (select right(p.e164, 4) from contact_phones p where p.contact_id = c.id
+               order by p.is_primary desc, p.created_at limit 1) as "phoneLast4"
+        from contacts c
+       where exists (select 1 from account_contacts ac
+                       join account_entities ae
+                         on ae.account_id = ac.account_id and ae.entity_id = ${input.entityId}
+                      where ac.contact_id = c.id)
+         and c.name <> ''
+         and (lower(c.name) like ${like} ${byPhone})
+       order by c.name limit 10`)) as unknown[];
+  } else {
+    rows = (await ctx.tx.execute(sql`
+      select 'employee' as kind, e.id, e.name, e.office as customer,
+             right(e.phone, 4) as "phoneLast4"
+        from employees e
+       where e.entity_id = ${input.entityId} and lower(e.name) like ${like}
+       order by e.name limit 10`)) as unknown[];
+  }
+  return PrivacySubjectMatchesDto.parse({ items: rows });
+}
+
+const IncidentCursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+
+interface IncidentRecord {
+  id: string;
+  entityId: number;
+  detectedAt: string | Date;
+  detectedAtCursor: string;
+  nature: string;
+  recordsAffected: number;
+  boardDueAt: string | Date;
+  peopleDueAt: string | Date;
+  boardNotifiedAt: string | Date | null;
+  peopleNotifiedAt: string | Date | null;
+  steps: { at: string; by: string | null; note: string }[];
+  closedAt: string | Date | null;
+}
+
+const INCIDENT_SELECT = sql`
+  i.id, i.entity_id as "entityId", i.detected_at as "detectedAt",
+  pg_catalog.to_char(i.detected_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "detectedAtCursor",
+  i.nature, i.records_affected as "recordsAffected", i.board_due_at as "boardDueAt",
+  i.people_due_at as "peopleDueAt", i.board_notified_at as "boardNotifiedAt",
+  i.people_notified_at as "peopleNotifiedAt", i.closed_at as "closedAt",
+  coalesce((select json_agg(json_build_object(
+                     'at', s.step ->> 'at',
+                     'by', (select p.display_name from principals p
+                             where p.id::text = s.step ->> 'by'),
+                     'note', s.step ->> 'note') order by s.n)
+              from jsonb_array_elements(i.steps_json) with ordinality as s(step, n)), '[]') as steps`;
+
+function incident(r: IncidentRecord): PrivacyIncidentDto {
+  return PrivacyIncidentDto.parse({
+    id: r.id,
+    entityId: r.entityId,
+    detectedAt: iso(r.detectedAt),
+    nature: r.nature,
+    recordsAffected: r.recordsAffected,
+    boardDueAt: iso(r.boardDueAt),
+    peopleDueAt: iso(r.peopleDueAt),
+    boardNotifiedAt: iso(r.boardNotifiedAt),
+    peopleNotifiedAt: iso(r.peopleNotifiedAt),
+    steps: r.steps.map((s) => ({ at: new Date(s.at).toISOString(), by: s.by, note: s.note })),
+    closedAt: iso(r.closedAt),
+  });
+}
+
+/** `/admin/privacy/incidents`: one company's incidents, the latest found first. */
+export async function listPrivacyIncidents(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<PrivacyIncidentPageDto> {
+  const input = parseQueryInput(ListPrivacyIncidentsInput, rawInput, 'privacy.incident.list');
+  readGuard(ctx, input.entityId);
+  const where: SQL[] = [sql`i.entity_id = ${input.entityId}`];
+  if (input.cursor !== undefined) {
+    const [at, id] = decodeCursor(IncidentCursor, input.cursor);
+    where.push(sql`(i.detected_at, i.id) < (${at}::timestamptz, ${id}::uuid)`);
+  }
+  const rows = (await ctx.tx.execute(sql`
+    with page as materialized (
+      select i.* from privacy_incidents i
+       where ${sql.join(where, sql` and `)}
+       order by i.detected_at desc, i.id desc
+       limit ${input.limit + 1}
+    )
+    select ${INCIDENT_SELECT} from page i
+     order by i.detected_at desc, i.id desc`)) as unknown as IncidentRecord[];
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return PrivacyIncidentPageDto.parse({
+    items: page.map(incident),
+    nextCursor:
+      rows.length > input.limit && last !== undefined
+        ? encodeCursor([last.detectedAtCursor, last.id])
+        : null,
+  });
+}
+
+/** One incident's page. */
+export async function getPrivacyIncident(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<PrivacyIncidentDto> {
+  const input = parseQueryInput(GetPrivacyIncidentInput, rawInput, 'privacy.incident.get');
+  readGuard(ctx, input.entityId);
+  const [r] = (await ctx.tx.execute(sql`
+    select ${INCIDENT_SELECT} from privacy_incidents i
+     where i.id = ${input.incidentId} and i.entity_id = ${input.entityId}`)) as unknown as
+    | IncidentRecord[]
+    | [];
+  if (!r) {
+    throw new DomainError('not_found', 'privacy incident not found', {
+      reason: 'privacy_incident_missing',
+    });
+  }
+  return incident(r);
+}
+
+/** The company's grievance contact, or null while the client has not given it. */
+export async function getPrivacyContact(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<PrivacyContactDto | null> {
+  const input = parseQueryInput(GetPrivacyContactInput, rawInput, 'privacy.contact.get');
+  readGuard(ctx, input.entityId);
+  const [r] = (await ctx.tx.execute(sql`
+    select entity_id as "entityId", name, email, phone from privacy_contacts
+     where entity_id = ${input.entityId}`)) as unknown as PrivacyContactDto[] | [];
+  return r === undefined ? null : PrivacyContactDto.parse(r);
+}
+
+/**
+ * The grievance contacts the client published, of every live company, for the public privacy
+ * notice and the landing page (`app.privacy_grievance_contacts()`); empty until one is set.
+ */
+export async function publicGrievanceContacts(
+  ctx: Pick<RequestContext, 'tx'>,
+): Promise<PublicGrievanceContactDto[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select entity_id as "entityId", brand_name as company, name, email, phone
+      from app.privacy_grievance_contacts()`)) as unknown as unknown[];
+  return z.array(PublicGrievanceContactDto).parse(rows);
+}

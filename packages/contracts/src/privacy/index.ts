@@ -301,3 +301,187 @@ export const PrivacyErasedDto = z
   .object({ id: IdSchema, entityId: EntityIdSchema, erasure: PrivacyErasureSchema })
   .strict();
 export type PrivacyErasedDto = z.infer<typeof PrivacyErasedDto>;
+
+// The screens' reads (Admin › Privacy).
+
+/** The register's two views: the cases still open, by the day due, or every case, newest first. */
+export const PRIVACY_REQUEST_VIEWS = ['open', 'all'] as const;
+export const PrivacyRequestViewSchema = z.enum(PRIVACY_REQUEST_VIEWS);
+export type PrivacyRequestView = z.infer<typeof PrivacyRequestViewSchema>;
+
+const Cursor = z.string().max(512);
+const Limit = z.number().int().min(1).max(100).default(50);
+const Day = CalendarDateSchema;
+
+/** `/admin/privacy`: one company's cases. */
+export const ListPrivacyRequestsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    view: PrivacyRequestViewSchema.default('open'),
+    cursor: Cursor.optional(),
+    limit: Limit,
+  })
+  .strict();
+export type ListPrivacyRequestsInput = z.input<typeof ListPrivacyRequestsInput>;
+
+/**
+ * Who a case is about, as the viewer's row security shows them: the person's or customer's name
+ * (null when hidden from the viewer, empty once erased) and the customer to open for a lead or a
+ * customer's person.
+ */
+export const PrivacySubjectDto = z
+  .object({
+    kind: PrivacySubjectKindSchema,
+    id: IdSchema,
+    name: z.string().nullable(),
+    accountId: IdSchema.nullable(),
+  })
+  .strict();
+export type PrivacySubjectDto = z.infer<typeof PrivacySubjectDto>;
+
+/** A case in the register. `overdue`: still open after the day it was due, in India. */
+export const PrivacyRequestRowDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    kind: PrivacyRequestKindSchema,
+    subject: PrivacySubjectDto,
+    receivedOn: Day,
+    dueOn: Day,
+    state: PrivacyRequestStateSchema,
+    overdue: z.boolean(),
+  })
+  .strict();
+export type PrivacyRequestRowDto = z.infer<typeof PrivacyRequestRowDto>;
+
+export const PrivacyRequestPageDto = z
+  .object({
+    items: z.array(PrivacyRequestRowDto),
+    nextCursor: z.string().nullable(),
+    counts: z.object({ open: Count, all: Count }).strict(),
+  })
+  .strict();
+export type PrivacyRequestPageDto = z.infer<typeof PrivacyRequestPageDto>;
+
+export const GetPrivacyRequestInput = PrivacyRequestRefInput;
+export type GetPrivacyRequestInput = z.input<typeof GetPrivacyRequestInput>;
+
+/** An access case's export as the case's page shows it. */
+export const PrivacyExportStateDto = z
+  .object({
+    requestedAt: Instant,
+    /** The file to open, once built and while it can be opened. */
+    fileId: IdSchema.nullable(),
+    expiresAt: Instant.nullable(),
+    expired: z.boolean(),
+    counts: PrivacyExportCountsSchema.nullable(),
+  })
+  .strict();
+export type PrivacyExportStateDto = z.infer<typeof PrivacyExportStateDto>;
+
+/** One case's page. */
+export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
+  details: z.string(),
+  stateChangedAt: Instant,
+  createdAt: Instant,
+  handledBy: z.string().nullable(),
+  answer: z.string().nullable(),
+  refusedReason: z.string().nullable(),
+  closedAt: Instant.nullable(),
+  export: PrivacyExportStateDto.nullable(),
+  erasedAt: Instant.nullable(),
+  erasure: PrivacyErasureSchema.nullable(),
+}).strict();
+export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
+
+/** The people a case can be about, found by name or the last digits of a phone. */
+export const FindPrivacySubjectsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    kind: PrivacySubjectKindSchema,
+    q: z.string().trim().min(2).max(80),
+  })
+  .strict();
+export type FindPrivacySubjectsInput = z.input<typeof FindPrivacySubjectsInput>;
+
+/** A person found: their name and what tells them apart (the customer, a phone's last digits). */
+export const PrivacySubjectMatchDto = z
+  .object({
+    kind: PrivacySubjectKindSchema,
+    id: IdSchema,
+    name: z.string(),
+    customer: z.string().nullable(),
+    phoneLast4: z.string().length(4).nullable(),
+  })
+  .strict();
+export type PrivacySubjectMatchDto = z.infer<typeof PrivacySubjectMatchDto>;
+
+export const PrivacySubjectMatchesDto = z
+  .object({ items: z.array(PrivacySubjectMatchDto) })
+  .strict();
+export type PrivacySubjectMatchesDto = z.infer<typeof PrivacySubjectMatchesDto>;
+
+/** `/admin/privacy/incidents`: one company's incidents, newest first. */
+export const ListPrivacyIncidentsInput = z
+  .object({ entityId: EntityIdSchema, cursor: Cursor.optional(), limit: Limit })
+  .strict();
+export type ListPrivacyIncidentsInput = z.input<typeof ListPrivacyIncidentsInput>;
+
+export const PrivacyIncidentStepDto = z
+  .object({ at: Instant, by: z.string().nullable(), note: z.string() })
+  .strict();
+
+export const PrivacyIncidentDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    detectedAt: Instant,
+    nature: z.string(),
+    recordsAffected: Count,
+    boardDueAt: Instant,
+    peopleDueAt: Instant,
+    boardNotifiedAt: Instant.nullable(),
+    peopleNotifiedAt: Instant.nullable(),
+    steps: z.array(PrivacyIncidentStepDto),
+    closedAt: Instant.nullable(),
+  })
+  .strict();
+export type PrivacyIncidentDto = z.infer<typeof PrivacyIncidentDto>;
+
+export const PrivacyIncidentPageDto = z
+  .object({ items: z.array(PrivacyIncidentDto), nextCursor: z.string().nullable() })
+  .strict();
+export type PrivacyIncidentPageDto = z.infer<typeof PrivacyIncidentPageDto>;
+
+export const GetPrivacyIncidentInput = z
+  .object({ entityId: EntityIdSchema, incidentId: IdSchema })
+  .strict();
+export type GetPrivacyIncidentInput = z.input<typeof GetPrivacyIncidentInput>;
+
+/** `/admin/privacy`: the company's grievance contact, or null while the client has not given it. */
+export const GetPrivacyContactInput = z.object({ entityId: EntityIdSchema }).strict();
+export type GetPrivacyContactInput = z.input<typeof GetPrivacyContactInput>;
+
+/** A company's grievance contact as the public notice shows it, with the company's name. */
+export const PublicGrievanceContactDto = z
+  .object({
+    entityId: EntityIdSchema,
+    company: z.string(),
+    name: z.string(),
+    email: z.string(),
+    phone: z.string(),
+  })
+  .strict();
+export type PublicGrievanceContactDto = z.infer<typeof PublicGrievanceContactDto>;
+
+/** `privacy.export.expire`: the hourly sweep's batch of one company's exports to remove. */
+export const ExpirePrivacyExportsInput = z
+  .object({ limit: z.number().int().min(1).max(500).default(100) })
+  .strict();
+export type ExpirePrivacyExportsInput = z.input<typeof ExpirePrivacyExportsInput>;
+
+/** What the sweep marked deleted: the keys whose bytes the worker now deletes from the store. */
+export const PrivacyExportsExpiredDto = z
+  .object({ expired: Count, keys: z.array(z.string().min(1).max(300)) })
+  .strict();
+export type PrivacyExportsExpiredDto = z.infer<typeof PrivacyExportsExpiredDto>;

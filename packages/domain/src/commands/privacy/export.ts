@@ -1,6 +1,8 @@
 import {
   DomainError,
+  ExpirePrivacyExportsInput,
   PrivacyExportRecordedDto,
+  PrivacyExportsExpiredDto,
   RecordPrivacyExportInput,
   type PrivacyExportCounts,
 } from '@shakti/contracts';
@@ -131,5 +133,52 @@ export const recordPrivacyExport = defineCommand({
       expiresAt: expiresAt.toISOString(),
       attached,
     };
+  },
+});
+
+/** The companies holding an export no person may open any more (`privacy.export.build:all`). */
+export async function expiredPrivacyExportCompanies(
+  ctx: Pick<RequestContext, 'tx'>,
+): Promise<number[]> {
+  const rows = (await ctx.tx.execute(
+    sql`select app.expired_privacy_export_entities() as entity_id`,
+  )) as unknown as { entity_id: number }[];
+  return rows.map((r) => r.entity_id);
+}
+
+/**
+ * `privacy.export.expire` (DP1): the hourly files sweep, as the worker principal of one company,
+ * marks that company's exports no person may open any more deleted (one whose request let it
+ * expire, or that no request names) through `app.expire_privacy_exports()` and answers their keys,
+ * whose bytes the worker then deletes from the store. One audit row per export; a run that removed
+ * nothing writes none.
+ */
+export const expirePrivacyExports = defineCommand({
+  name: 'privacy.export.expire',
+  permission: 'privacy.export.build',
+  minScope: 'entity',
+  input: ExpirePrivacyExportsInput,
+  output: PrivacyExportsExpiredDto,
+  auditFields: ['deletedAt'],
+  auditWhen: 'changed',
+  async handler(ctx, input) {
+    const entityId = ctx.entityIds.length === 1 ? ctx.entityIds[0] : undefined;
+    if (entityId === undefined) {
+      throw new DomainError('forbidden', 'the sweep acts for one company at a time', {});
+    }
+    const rows = (await ctx.tx.execute(
+      sql`select file_id as "fileId", key, request_id as "requestId"
+            from app.expire_privacy_exports(${entityId}::smallint, ${input.limit}::int)`,
+    )) as unknown as { fileId: string; key: string; requestId: string | null }[];
+    for (const r of rows) {
+      ctx.audit({
+        aggregateType: 'file',
+        aggregateId: r.fileId,
+        entityId,
+        before: { deletedAt: null },
+        after: { deletedAt: ctx.now.toISOString() },
+      });
+    }
+    return { expired: rows.length, keys: rows.map((r) => r.key) };
   },
 });
