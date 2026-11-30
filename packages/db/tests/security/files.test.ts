@@ -165,6 +165,8 @@ describe('a file is read by its purpose (0062)', () => {
         // FN1: a Lead Converter reads her own proforma PDFs (finance.read at own scope).
         'proforma_pdf@1',
         'quote_pdf@1',
+        // HP1: a role's one-page guide, read by everyone of the company.
+        'role_guide@1',
         'signed_quote@1',
       ].sort(),
     );

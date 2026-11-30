@@ -222,10 +222,11 @@ describe('a connector principal reads no table', () => {
 
   it('reads no customer, lead, order, cost, rate, file or audit row of its companies', async () => {
     // A company's logo and letterhead are read by every principal acting in it (0062), as the
-    // role × company matrix shows for every role; no other file is.
+    // role × company matrix shows for every role, and so is a role's one-page guide, which holds
+    // only the guide's own words (HP1); no other file is.
     const query = (table: string): SQL =>
       table === 'files'
-        ? sql`select count(*)::int as n from files where purpose not in ('entity_logo', 'letterhead')`
+        ? sql`select count(*)::int as n from files where purpose not in ('entity_logo', 'letterhead', 'role_guide')`
         : sql`select count(*)::int as n from ${sql.identifier(table)}`;
     const self = connectorPrincipal(connector, [1, 2]);
     for (const table of [
