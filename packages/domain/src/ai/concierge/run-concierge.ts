@@ -10,6 +10,7 @@ import {
 } from '@shakti/contracts';
 import { createHash } from 'node:crypto';
 import { executeCommand, executeQuery } from '../../command/execute';
+import { bindVisitOffer } from '../../commands/projects/visit-bind';
 import { offerVisit } from '../../commands/projects/visit-offer';
 import { proposeVisit } from '../../commands/projects/visit-propose';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -234,6 +235,7 @@ async function useVisitTool(
   input: ConciergeRunInput,
   facts: ConciergeFilterFacts,
   deps: ConciergeDeps,
+  offered: (batchId: string) => void,
 ): Promise<ConciergeVerdicts> {
   const ask = verdicts.visit;
   if (ask === null) return verdicts;
@@ -259,11 +261,13 @@ async function useVisitTool(
       { entityId: input.entityId, threadId: input.threadId, projectId: ask.projectId },
       options,
     );
-    if (made.offers.length === 0) return toPeople();
+    if (made.offers.length === 0 || made.batchId === null) return toPeople();
     const words = deps.visitOfferWords?.(made.offers);
     if (words === undefined) return verdicts;
     const body = ConciergeReplyBodySchema.safeParse(words);
     if (!body.success) return toPeople();
+    // The offer is bound to this reply once the run records it (`projects.visit.bind`).
+    offered(made.batchId);
     return {
       ...verdicts,
       reply: {
@@ -379,6 +383,8 @@ export async function runConcierge(
   let answer: Promise<string> | undefined;
   let verdicts: ConciergeVerdicts | undefined;
   let visitStep: Promise<ConciergeVerdicts> | undefined;
+  // J9: the offer this run made, bound to its reply's draft once the reply is recorded.
+  let offeredBatch: string | undefined;
   const verdictsOf = async (model: RunModel): Promise<ConciergeVerdicts> => {
     answer ??= keptAnswer(input.eventId, promptHash, deps).then(
       (kept) =>
@@ -401,7 +407,9 @@ export async function runConcierge(
     const text = await answer;
     const filtered = verdicts ?? filterConciergeAnswer(text, filterFacts);
     // J9: the visit tool runs once, before any proposal is recorded, since an offer makes the reply.
-    visitStep ??= useVisitTool(filtered, input, filterFacts, deps);
+    visitStep ??= useVisitTool(filtered, input, filterFacts, deps, (batchId) => {
+      offeredBatch = batchId;
+    });
     verdicts = await visitStep;
     return verdicts;
   };
@@ -425,6 +433,25 @@ export async function runConcierge(
         ceilings: conciergeCeilings(input.entityId),
       },
       deps,
+    );
+  }
+
+  // J9: the offer goes with the reply that carries its times, as the reply's autonomy decides: in
+  // Shadow it is recorded and never sent, so no time of it can be picked; otherwise a time is
+  // picked only once a person sent that very draft (`app.visit_offer_choose()`).
+  const replyAction = runs.reply?.actionId ?? null;
+  if (offeredBatch !== undefined && replyAction !== null) {
+    await executeCommand(
+      agentPrincipal('agent:concierge', input.entityId),
+      { entityIds: [input.entityId], agentThreadId: input.threadId },
+      bindVisitOffer,
+      {
+        entityId: input.entityId,
+        threadId: input.threadId,
+        batchId: offeredBatch,
+        actionId: replyAction,
+      },
+      { idempotencyKey: agentStepKey(input.eventId, 'agent:concierge', 'projects.visit.bind') },
     );
   }
 

@@ -194,8 +194,13 @@ export const moveSlot = defineCommand({
       travelMin,
       overrideReason,
     });
-    // J9: a confirmed visit moved to another time is told to the customer again.
-    if (written.state === 'confirmed' && written.startsAt.getTime() !== row.startsAt.getTime()) {
+    // J9: a confirmed visit moved to another time, engineer or crew is told to the customer again.
+    if (
+      written.state === 'confirmed' &&
+      (written.startsAt.getTime() !== row.startsAt.getTime() ||
+        written.engineerId !== row.engineerId ||
+        written.crewId !== row.crewId)
+    ) {
       ctx.emit({
         type: 'projects.visit.booked',
         entityId: written.entityId,

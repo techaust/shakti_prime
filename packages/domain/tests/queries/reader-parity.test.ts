@@ -1,6 +1,7 @@
 import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
+  asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -259,6 +260,9 @@ const RINGING = {
 /** Ask's seeded records (an item with its cost side, a vault file, two rules), for its reads. */
 let askData: AskData;
 
+/** J9: a chat of company 1 holding two offered times, for the read of its visit offers. */
+const VISIT_CHAT = newId();
+
 /** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
 const labelled = { serialId: '', binId: '' };
 
@@ -285,9 +289,25 @@ beforeAll(async () => {
   if (serial === undefined) throw new Error('the serial was not made');
   labelled.serialId = serial.id;
   labelled.binId = f.binA;
+  // J9: two times offered on a chat of company 1, so both pools have rows to answer, and to hide
+  // from the callers who read neither the chat nor the company's projects. Ids only: the triggers
+  // are off for the fixture, as no chat or project of its own is needed.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const position of [1, 2]) {
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id,
+                   position, engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${newId()}, 1, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${position},
+                  ${exec.id}, '2099-01-06T04:00:00Z', '2099-01-06T06:00:00Z', '2099-01-07T00:00:00Z',
+                  ${exec.id})`;
+      }
+    }),
+  );
 });
 
 afterAll(async () => {
+  await asMigrator((m) => m`delete from visit_offers where thread_id = ${VISIT_CHAT}`);
   await removeAskData();
   await closeDb();
 });
@@ -309,9 +329,6 @@ const CIPHER = envelopeCipher(localKeyProvider(randomBytes(32).toString('base64'
 
 /** The moment the quote reads are asked at, so both pools judge validity alike. */
 const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
-
-/** J9: a chat id no row holds, for the read of its visit offers. */
-const VISIT_CHAT = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
@@ -529,7 +546,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J5 scheduling board
   listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
   listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
-  // J9: the visit times offered on a chat (none on one no message opened).
+  // J9: the visit times offered on a chat, read by its readers and the company's project readers.
   listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),

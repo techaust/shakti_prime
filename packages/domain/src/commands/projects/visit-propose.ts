@@ -3,6 +3,7 @@ import { schema } from '@shakti/db';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { findScheduleConflicts, travelFromPrevious, type VisitFact } from '../../projects/schedule';
+import { visitOfferLine } from '../../projects/visits';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { lockPeople, overrideFor, SLOT_AUDIT_FIELDS, slotActor } from './schedule-shared';
@@ -20,7 +21,8 @@ const DAY_MS = 24 * 3_600_000;
  * `schedule_slot` machine (`choose`), the engineer's schedule held, `findScheduleConflicts()` run
  * again as things stand now (an agent never saves over a conflict), the travel from the visit
  * before, then `app.visit_offer_choose()`, which checks the offer is the bound chat's, unpicked,
- * open, sent to the customer by a person and its project still waiting, and saves the visit and
+ * open, its own reply sent to the customer and still naming the picked time (`visitOfferLine()`), not
+ * failed, and its project still waiting, every time of the offer locked, and saves the visit and
  * the pick together. The Concierge's alone.
  */
 export const proposeVisit = defineCommand({
@@ -33,6 +35,8 @@ export const proposeVisit = defineCommand({
   constraintReasons: {
     visit_offer_missing: 'visit_offer_missing',
     visit_offer_taken: 'visit_offer_taken',
+    // Two picks of one offer at once: the second finds the first's (0290's partial unique index).
+    visit_offers_batch_chosen_unique: 'visit_offer_taken',
     visit_offer_lapsed: 'visit_offer_lapsed',
     visit_offer_unsent: 'visit_offer_unsent',
     visit_offer_project_closed: 'visit_project_missing',
@@ -80,7 +84,7 @@ export const proposeVisit = defineCommand({
     await lockPeople(ctx.tx, [offer.engineerId]);
     const busy = await visitBusy(
       ctx.tx,
-      offer.projectId,
+      project,
       new Date(offer.startsAt.getTime() - DAY_MS),
       new Date(offer.endsAt.getTime() + DAY_MS),
     );
@@ -101,8 +105,11 @@ export const proposeVisit = defineCommand({
     // An agent never saves over a conflict: the customer is offered new times instead.
     overrideFor(ctx, conflicts, null);
     const travelMin = travelFromPrevious(slot, busy.facts.visits);
+    // The line the reply sent to the customer must still hold for this pick to stand.
+    const expected = visitOfferLine(offer.position, offer.startsAt);
     await ctx.tx.execute(
-      sql`select app.visit_offer_choose(${offer.id}::uuid, ${id}::uuid, ${travelMin}::integer)`,
+      sql`select app.visit_offer_choose(${offer.id}::uuid, ${id}::uuid, ${travelMin}::integer,
+                                        ${expected})`,
     );
     const dto = ScheduleSlotDto.parse({
       id,

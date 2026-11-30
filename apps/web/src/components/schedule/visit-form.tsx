@@ -320,7 +320,7 @@ export function VisitForm({
                   value="propose"
                   pending={(propose.pending || check.pending) && intent === 'propose'}
                 >
-                  {clashing ? t('saveAnyway') : t('proposeSubmit')}
+                  {clashing ? t('proposeAnyway') : t('proposeSubmit')}
                 </Button>
                 <Button
                   type="submit"

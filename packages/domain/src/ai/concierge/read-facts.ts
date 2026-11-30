@@ -1,6 +1,6 @@
 import { COPILOT_FACTS, type CopilotFact } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { visitProjects } from '../../commands/projects/visit-shared';
 import { approvedPlaybook } from '../../queries/knowledge/playbook';
 import { AGENT_DEFAULTS } from '../agent-defaults';
@@ -262,13 +262,31 @@ export async function readConciergeFacts(
   const visitProjectRows = await visitProjects(tx);
   const o = schema.visitOffers;
   const [latest] = await tx
-    .select({ batchId: o.batchId })
+    .select({ batchId: o.batchId, actionId: o.actionId })
     .from(o)
     .where(and(eq(o.threadId, job.threadId), eq(o.entityId, job.entityId)))
     .orderBy(desc(o.createdAt), desc(o.id))
     .limit(1);
+  // An offer is open to a pick only once the reply carrying it was sent to the customer and did
+  // not fail (in Shadow it never is): the customer can only pick what they were shown.
+  const shown =
+    latest?.actionId == null
+      ? []
+      : await tx
+          .select({ id: m.id })
+          .from(m)
+          .where(
+            and(
+              eq(m.threadId, job.threadId),
+              eq(m.entityId, job.entityId),
+              eq(m.direction, 'outbound'),
+              eq(m.draftedByAgentActionId, latest.actionId),
+              notInArray(m.status, ['failed', 'refused']),
+            ),
+          )
+          .limit(1);
   const offered =
-    latest === undefined
+    latest === undefined || shown.length === 0
       ? []
       : await tx
           .select({ id: o.id, position: o.position, expiresAt: o.expiresAt, chosenAt: o.chosenAt })

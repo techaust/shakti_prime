@@ -61,6 +61,15 @@ export function visitTimeWords(at: Date): string {
 }
 
 /**
+ * One time of an offer as the reply that carries it numbers it (`whatsappAnswers.visitOfferTime`,
+ * `1. Thursday 03-12-2026, 10:30 am`): a pick stands only while the reply sent to the customer still
+ * holds this line (`app.visit_offer_choose()`).
+ */
+export function visitOfferLine(position: number, startsAt: Date): string {
+  return `${String(position)}. ${visitTimeWords(startsAt)}`;
+}
+
+/**
  * The values of a visit's milestone (`visit_booked`, `visit_reminder`), in the order
  * `WHATSAPP_MILESTONE_VALUES` names them: who comes (the engineer's name, or the crew's) and when.
  */

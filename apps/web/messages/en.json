@@ -2236,6 +2236,7 @@
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
       "unavailabilityRemove": "Time away removed",
+      "visitBind": "Visit times tied to the assistant's reply",
       "visitBook": "Visit booked",
       "visitOffer": "Visit times offered to the customer by the assistant",
       "visitPropose": "Visit time picked by the customer, proposed by the assistant",
@@ -8169,6 +8170,7 @@
       "saveAnyway": "Book anyway",
       "proposeSubmit": "Propose visit",
       "bookSubmit": "Book visit",
+      "proposeAnyway": "Propose anyway",
       "bookAnyway": "Book and confirm anyway",
       "moveSubmit": "Move visit"
     },

@@ -360,6 +360,7 @@ const ACTIONS = {
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // J9 visit booking
+  'projects.visit.bind': 'visitBind',
   'projects.visit.book': 'visitBook',
   'projects.visit.offer': 'visitOffer',
   'projects.visit.propose': 'visitPropose',

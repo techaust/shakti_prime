@@ -57,7 +57,7 @@ export const CONCIERGE_SYSTEM = [
   'unsure which number they mean, ask. Otherwise "visit" is null.',
   'Say "confidence":"low" when you are unsure what the customer wants.',
   'Answer with one JSON object and nothing else, in this shape:',
-  '{"reply":{"text":"…","form":"greeting"|"qualification_question"|"booking_confirmation"|"handoff"|null,',
+  '{"reply":{"text":"…","form":"greeting"|"qualification_question"|"booking_confirmation"|"handoff"|"visit_pick"|null,',
   '"directives":["D1"]}|null,"qualification":{"pumpDepthFt":null,"requiredHp":null,',
   '"monthlyBillRupees":null,"roofAreaSqFt":null,"sanctionedLoadKw":null}|null,',
   '"callback":{"at":"…"}|null,"handoff":{"reason":"…"}|null,',

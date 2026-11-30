@@ -1098,7 +1098,7 @@ const eventCatalogue = {
   // and confirmed time). The aggregate is the visit; ids and the time only.
   'projects.visit.booked': {
     meaning:
-      "A person confirmed a visit to a project's step, or moved a confirmed one; the customer is told who comes and when, once per visit and time.",
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
     emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),

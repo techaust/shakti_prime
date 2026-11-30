@@ -1152,9 +1152,15 @@ export {
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bindVisitOffer } from './commands/projects/visit-bind';
 export { bookVisit } from './commands/projects/visit-book';
 export { offerVisit } from './commands/projects/visit-offer';
 export { proposeVisit } from './commands/projects/visit-propose';
 export { remindVisits } from './commands/projects/visit-remind';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
-export { pickVisitOffers, visitMilestoneValues, visitTimeWords } from './projects/visits';
+export {
+  pickVisitOffers,
+  visitMilestoneValues,
+  visitOfferLine,
+  visitTimeWords,
+} from './projects/visits';

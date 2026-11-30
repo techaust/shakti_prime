@@ -71,6 +71,22 @@ export const ProposeVisitInput = z
   .strict();
 export type ProposeVisitInput = z.input<typeof ProposeVisitInput>;
 
+/**
+ * `projects.visit.bind`: the Concierge's run binds the offer it made to the reply that carries its
+ * times (the reply's agent action), once the run recorded that reply; a time is picked only once
+ * that very reply was sent to the customer.
+ */
+export const BindVisitOfferInput = z
+  .object({ entityId: EntityIdSchema, threadId: IdSchema, batchId: IdSchema, actionId: IdSchema })
+  .strict();
+export type BindVisitOfferInput = z.input<typeof BindVisitOfferInput>;
+
+/** How many times of the offer were bound (none when already bound). */
+export const VisitOfferBoundDto = z
+  .object({ batchId: IdSchema, actionId: IdSchema, bound: z.number().int().min(0) })
+  .strict();
+export type VisitOfferBoundDto = z.infer<typeof VisitOfferBoundDto>;
+
 /** Where one reminder batch reached: the last visit it read, by start. */
 export const VisitReminderCursor = z
   .object({ startsAt: z.iso.datetime(), slotId: IdSchema })

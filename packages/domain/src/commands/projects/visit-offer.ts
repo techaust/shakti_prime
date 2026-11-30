@@ -64,7 +64,7 @@ export const offerVisit = defineCommand({
     const to = new Date(from.getTime() + d.days * DAY_MS);
     const busy = await visitBusy(
       ctx.tx,
-      project.projectId,
+      project,
       new Date(from.getTime() - DAY_MS),
       new Date(to.getTime() + DAY_MS),
     );

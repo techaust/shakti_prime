@@ -82,20 +82,35 @@ export async function requireVisitProject(tx: RequestTx, projectId: string): Pro
   return found;
 }
 
+/** Kilometres per degree of latitude, as `distanceKm()` reckons a great circle. */
+const KM_PER_DEGREE = (6371 * Math.PI) / 180;
+
+/**
+ * A point as far from `site` as a visit is, due north of it: the conflict check and the slot finder
+ * reckon travel only between the visit planned at `site` and each other visit, so the distance is
+ * all they need, and the Concierge never holds another customer's coordinates (the review's
+ * finding 7).
+ */
+export function pointAtDistance(site: GeoPoint | null, km: number | null): GeoPoint | null {
+  if (site === null || km === null) return null;
+  return { lat: site.lat + km / KM_PER_DEGREE, lng: site.lng };
+}
+
 /**
  * The company's Field Engineers and their visits and time away in every company between two times
- * (`app.visit_offer_busy()`), as the slot finder and the conflict check read them.
+ * (`app.visit_offer_busy()`), as the slot finder and the conflict check read them for a visit at
+ * the project's site: each other visit by its distance from that site, never its place.
  */
 export async function visitBusy(
   tx: RequestTx,
-  projectId: string,
+  project: Pick<VisitProject, 'projectId' | 'point'>,
   from: Date,
   to: Date,
 ): Promise<{ engineers: string[]; facts: ScheduleFacts }> {
   const rows = (await tx.execute(
     sql`select person_id::text as person_id, kind, item_id::text as item_id, starts_at, ends_at,
-               lat::text as lat, lng::text as lng
-          from app.visit_offer_busy(${projectId}::uuid, ${from.toISOString()}::timestamptz,
+               distance_km
+          from app.visit_offer_busy(${project.projectId}::uuid, ${from.toISOString()}::timestamptz,
                                     ${to.toISOString()}::timestamptz)`,
   )) as unknown as {
     person_id: string;
@@ -103,8 +118,7 @@ export async function visitBusy(
     item_id: string | null;
     starts_at: Date | string | null;
     ends_at: Date | string | null;
-    lat: string | null;
-    lng: string | null;
+    distance_km: number | string | null;
   }[];
   const engineers: string[] = [];
   const visits = new Map<string, VisitFact & { personIds: string[] }>();
@@ -130,7 +144,10 @@ export async function visitBusy(
         personIds: [r.person_id],
         startsAt,
         endsAt,
-        point: pointOf(r.lat, r.lng),
+        point: pointAtDistance(
+          project.point,
+          r.distance_km === null ? null : Number(r.distance_km),
+        ),
       });
     }
   }

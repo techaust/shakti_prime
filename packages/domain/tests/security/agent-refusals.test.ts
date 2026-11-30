@@ -1381,6 +1381,8 @@ describe('the Concierge’s visit tool', () => {
   const TOOL_INPUTS: Record<string, unknown> = {
     'projects.visit.offer': { entityId: 1, threadId: newId(), projectId: newId() },
     'projects.visit.propose': { entityId: 1, threadId: newId(), offerId: newId() },
+    // The review's finding 1: the offer bound to the reply that carries it.
+    'projects.visit.bind': { entityId: 1, threadId: newId(), batchId: newId(), actionId: newId() },
   };
 
   it('has a valid input for each, and each is registered', () => {
