@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 20:50 UTC
+updated: 30-11-2026 20:55 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -531,3 +531,11 @@ run_file: docs/runs/phase7/dr1-restore-drill.md
 wait_for: report: dr1-restore-drill local run
 done_when: review: dr1-restore-drill done
 note: Tier A review (seat 3 built it; the lead made the local runs). Weigh above all: production can never be the target (read every refusal in restore-drill.sh: the ref anywhere in the address, BOS_ENVIRONMENT, --scratch, encodings), the SHA-256 is checked before any tool runs or connects, an unexpected pg_restore error fails the drill and the expected list is narrow (type, name, owner and text), the counts compare as the page says, no password reaches a command line, a record, a log or the screen (addresses masked; hidden prompts in the owner's steps), make-copy.sh refuses any address but a local one and copies exactly as backups.yaml does, --pitr cannot run against production either, and the owner's run steps are safe and complete. You cannot run Docker here: run bash tools/ops/restore-drill-test.sh and read the scripts; the lead's local record is in the appendix page. Write the findings into the run file's Review section, then commit "review: dr1-restore-drill done" and push.
+
+lane: 243
+role: fix
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: review: j7-whatsapp-documents done
+done_when: report: j7-whatsapp-documents fixes
+note: The lead's triage of the review: fix H1, M1, M2 and L1 to L5 and L7 here, each with its test; H2 and L6 are the lead's at the merge (they depend on main's latest). Settled: (H1) opening a waiting paper's masked copy is audited as J3's opening of a document is (who, which intake, its kind and company; never the picture or a number), through a command or the same audited path J3 uses, and SECURITY §5's item says so; (M1) the person's filing definer applies J3's rule exactly: documents.write at `own` only for the customer's owner in account_entities (or the project's assignee as J3's policy allows), else the company scope; a test with a Field Engineer on the project who is not the owner; (M2) every failure that leaves a paper unclassified (the provider's integration_unavailable, an unreadable store, a render error) ends as "not sure" with its reason and the paper waits for a person, so no paper is left out of the queue or redelivered for ever; a test for each; (L1) the filing definer checks the threshold and the trial again, and the machine's guard sees the real confidence; (L2) decide on the unrounded value; (L3) stop drawing pages at pagesRead; (L4) AGENT_DEFAULTS.documents names the Triage tier's model by reference (the same constant Triage uses), and callEstimatePaise is used by the spend reservation or removed; (L5) assert the error code and sentence; (L7) WA-02's PRD row names J7's tests (one line by hand). Do not take main in. Do not change the Review section's statuses. Checks as before and report: j7-whatsapp-documents fixes.

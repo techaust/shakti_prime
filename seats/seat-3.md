@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 20:25 UTC
+updated: 30-11-2026 20:55 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -393,3 +393,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: report: j7-whatsapp-documents done
 done_when: review: j7-whatsapp-documents done
 note: Tier A review (seat 2 built it). Weigh above all: the model sees only the masked copy (never the original WhatsApp file, never another customer's); its output is a closed enum and a number, validated, and nothing it writes is acted on as text; the prompt labels the picture untrusted and the injection set covers a document carrying instructions; never filed against another customer or from a number not the customer's; below 0.85 or in the trial it waits; one ask per step per day; the classifier's spend capped and its cap flagged for the owner; documents.classify platform-only on system:workers through a definer that checks it (ADR 0020), and app.platform_only_permissions() keeps every key of main's latest; RLS fails closed on the three new tables; Reject removes the copy through the files path; the masked copy is a customer_document under J3's read rules. Run the security suite and the document-collection journey on your slot database. Write the findings into the run file's Review section, then commit "review: j7-whatsapp-documents done" and push.
+
+lane: 244
+role: review
+branch: feat/j4-subsidy
+run_file: docs/runs/phase4/j4-subsidy.md
+wait_for: report: j4-subsidy done
+done_when: review: j4-subsidy done
+note: Tier A review (seat 1 built it). Weigh above all: every move of the two machines only through its command and its guard, each with its permission, as a person, never an agent or the platform; four eyes on a gate's approval; a rejection's reason kept in the append-only history; the sanctioned load locked at feasibility and refused to every role after, the lock column unwritable; a gate submitted only with the step's mandatory documents filed (J3's app.project_missing_documents()); RLS through the project fails closed, `own` through app.project_is_mine(); J1's hook opens the flow once and only for a PM Surya Ghar project; the subsidy queue under the viewer's permissions with EXPLAIN; no portal scraping, nothing invented as a scheme value; the wordsOf move breaks no other screen. Run the security suite and the subsidy journey on your slot database. Write the findings into the run file's Review section, then commit "review: j4-subsidy done" and push.
