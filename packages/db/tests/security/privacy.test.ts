@@ -389,14 +389,14 @@ describe('the export of an access request', () => {
     // The quote and the order are in it, so the check below reads them too.
     expect(got?.quotes).toEqual([expect.objectContaining({ number: `PV${tag}/Q/2098-99/0001` })]);
     expect(got?.orders).toEqual([expect.objectContaining({ number: `PV${tag}/SO/2098-99/0001` })]);
-    expect(Object.keys((got?.quotes[0] ?? {}) as object).sort()).toEqual([
+    expect(Object.keys(got?.quotes?.[0] ?? {}).sort()).toEqual([
       'createdAt',
       'number',
       'state',
       'total',
       'validUntil',
     ]);
-    expect(Object.keys((got?.orders[0] ?? {}) as object).sort()).toEqual([
+    expect(Object.keys(got?.orders?.[0] ?? {}).sort()).toEqual([
       'createdAt',
       'number',
       'state',
@@ -434,7 +434,9 @@ describe('the export of an access request', () => {
       const id = newId();
       const file = newId();
       await asMigrator(
-        (m) => m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, opportunity_id,
+        (
+          m,
+        ) => m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, opportunity_id,
                    details, received_on, due_on, state, handled_by, export_requested_at,
                    export_requested_file_id, created_by)
           values (${id}, 1, 'access', ${subject.lead ? 'lead' : 'contact'}, ${subject.contact ?? null},
@@ -550,11 +552,17 @@ describe('the erasure', () => {
 
 describe('the published grievance contacts', () => {
   it('are answered with no principal, the published columns only, and the table stays closed', async () => {
-    const got = await withoutContext<Record<string, unknown>>(
+    const got = await withoutContext(
       sql`select * from app.published_grievance_contacts() where entity_id = 4`,
     );
     expect(got.length).toBe(1);
-    expect(Object.keys(got[0] ?? {}).sort()).toEqual(['brand_name', 'email', 'entity_id', 'name', 'phone']);
+    expect(Object.keys(got[0] ?? {}).sort()).toEqual([
+      'brand_name',
+      'email',
+      'entity_id',
+      'name',
+      'phone',
+    ]);
     // The table itself answers nothing without a request context.
     expect(await withoutContext(sql`select * from privacy_contacts`)).toEqual([]);
     const [granted] = await withoutContext<{ reader: boolean; reporter: boolean }>(sql`

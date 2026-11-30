@@ -21,14 +21,16 @@ import { formatDate } from '../../print/format';
 /** The archive's words, from the message catalogue (`privacyExport`); English, as every file. */
 export function privacyExportCopy(
   madeOn: Date,
-): PrivacyExportCopy & { archiveName: string; mediaFile: (n: number, at: Date, ext: string) => string } {
+): PrivacyExportCopy & {
+  archiveName: string;
+  mediaFile: (n: number, at: Date, ext: string) => string;
+} {
   const t = createTranslator({ locale: 'en', messages: en, namespace: 'privacyExport' });
   const date = formatDate(madeOn);
   const files = (section: Parameters<PrivacyExportCopy['fileName']>[0]) => t(`files.${section}`);
   return {
     archiveName: t('archiveName', { date }),
-    mediaFile: (n, at, ext) =>
-      t('mediaFile', { n, date: formatDate(at).replaceAll('-', ''), ext }),
+    mediaFile: (n, at, ext) => t('mediaFile', { n, date: formatDate(at).replaceAll('-', ''), ext }),
     fileName: files,
     header: (section, column) => t(`headers.${section}.${column}` as Parameters<typeof t>[0]),
     yes: t('yes'),

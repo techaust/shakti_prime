@@ -133,7 +133,12 @@ export const recordPrivacyIncident = defineCommand({
   input: RecordPrivacyIncidentInput,
   output: PrivacyIncidentChangedDto,
   auditFields: INCIDENT_AUDIT_FIELDS,
-  auditInput: (input) => ({ entityId: input.entityId, detectedAt: input.detectedAt, recordsAffected: input.recordsAffected, natureLength: input.nature.length }),
+  auditInput: (input) => ({
+    entityId: input.entityId,
+    detectedAt: input.detectedAt,
+    recordsAffected: input.recordsAffected,
+    natureLength: input.nature.length,
+  }),
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const detectedAt = new Date(input.detectedAt);

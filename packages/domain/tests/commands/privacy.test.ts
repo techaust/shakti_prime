@@ -8,6 +8,10 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  tierId,
+  whatsappChannel,
+  whatsappCustomer,
+  whatsappMediaMessage,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -54,6 +58,8 @@ const account = newId();
 const contact = newId();
 const lead = newId();
 const employee = newId();
+/** An archived price list of this run's own, which only this file's quotes name. */
+const priceList = newId();
 let exec: Principal;
 let gm: Principal;
 let workers: Principal;
@@ -101,6 +107,9 @@ beforeAll(async () => {
         values (${lead}, 1, ${account}, ${pipeline}, ${stageId(1, 1)}, ${exec.id})`;
       await tx`insert into employees (id, entity_id, name, joined_on, created_by)
         values (${employee}, 1, ${`Privacy staff ${tag}`}, '2025-04-01', ${exec.id})`;
+      await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+        values (${priceList}, ${tierId('dealer')}, 1, ${200000 + (parseInt(tag, 16) % 800000)},
+                '2090-01-01', now())`;
     }),
   );
 });
@@ -257,6 +266,70 @@ describe('a request’s steps', () => {
       refusedReason: 'We could not confirm who asked.',
     });
     expect(done.state).toBe('refused');
+  });
+});
+
+describe('the audit trail of the privacy commands', () => {
+  it('records kinds, states and lengths, never the details, the answer, a reason or a note', async () => {
+    const secret = `Secret ${tag}`;
+    const made = await run(exec, logPrivacyRequest, {
+      ...log('grievance', { kind: 'contact', id: contact }),
+      details: `${secret} details`,
+    });
+    await run(exec, startPrivacyRequest, { entityId: 1, requestId: made.id });
+    await run(exec, answerPrivacyRequest, {
+      entityId: 1,
+      requestId: made.id,
+      answer: `${secret} answer`,
+    });
+    const refused = await run(
+      exec,
+      logPrivacyRequest,
+      log('access', { kind: 'contact', id: contact }),
+    );
+    await run(exec, refusePrivacyRequest, {
+      entityId: 1,
+      requestId: refused.id,
+      refusedReason: `${secret} reason`,
+    });
+    const incident = await run<{ id: string }>(exec, recordPrivacyIncident, {
+      entityId: 1,
+      detectedAt: new Date(Date.now() - 60_000).toISOString(),
+      nature: `${secret} nature`,
+      recordsAffected: 1,
+    });
+    await run(exec, notePrivacyIncident, {
+      entityId: 1,
+      incidentId: incident.id,
+      note: `${secret} note`,
+    });
+    await run(exec, closePrivacyIncident, {
+      entityId: 1,
+      incidentId: incident.id,
+      note: `${secret} close`,
+    });
+    const rows = await asMigrator(
+      (m) => m<{ command: string; input: unknown; before: unknown; after: unknown }[]>`
+        select command, input_json as input, before_json as before, after_json as after
+          from audit_logs where aggregate_id in (${made.id}, ${refused.id}, ${incident.id})
+         order by created_at`,
+    );
+    expect(rows.map((r) => r.command)).toEqual(
+      expect.arrayContaining([
+        'privacy.request.log',
+        'privacy.request.start',
+        'privacy.request.answer',
+        'privacy.request.refuse',
+        'privacy.incident.record',
+        'privacy.incident.note',
+        'privacy.incident.close',
+      ]),
+    );
+    expect(JSON.stringify(rows)).not.toContain(secret);
+    const answer = rows.find((r) => r.command === 'privacy.request.answer');
+    expect(answer?.input).toMatchObject({ answerLength: `${secret} answer`.length });
+    const reason = rows.find((r) => r.command === 'privacy.request.refuse');
+    expect(reason?.input).toMatchObject({ reasonLength: `${secret} reason`.length });
   });
 });
 
@@ -583,6 +656,234 @@ describe('privacy.request.erase', () => {
          where a.id = ${ids.account} and c.id = ${ids.person}`,
     );
     expect(row).toEqual({ name: `Erase farm ${tag}`, gstin: '08ABCDE1234F1Z5', person: '' });
+  });
+
+  it('erases one person of a customer with others, and blanks the audit and import rows holding them', async () => {
+    const ids = await customer();
+    const other = newId();
+    const [person] = await asMigrator(
+      (m) => m<{ name: string; e164: string }[]>`
+        select c.name, p.e164 from contacts c join contact_phones p on p.contact_id = c.id
+         where c.id = ${ids.person}`,
+    );
+    const fileId = newId();
+    const job = newId();
+    const holding = newId();
+    const clean = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by) values (${other}, ${`Other person ${tag}`}, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${ids.account}, ${other}, 'family', ${exec.id})`;
+        // An audit row of the customer holding the person's name, and one holding nothing of theirs.
+        await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                   aggregate_type, aggregate_id, outcome, input_json, created_at)
+          values (${holding}, 1, ${exec.id}, 'user', 'crm.contact.add', 'account', ${ids.account}, 'ok',
+                  ${tx.json({ accountId: ids.account, name: person?.name ?? '' })}, now()),
+                 (${clean}, 1, ${exec.id}, 'user', 'crm.account.update', 'account', ${ids.account}, 'ok',
+                  ${tx.json({ accountId: ids.account, village: 'Kotputli' })}, now())`;
+        // An import row that made the customer, with the person's number.
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+          values (${fileId}, 1, 'import', 'local', ${`1/import/${fileId}.csv`}, 'leads.csv', 'text/csv', 10,
+                  ${'d'.repeat(64)}, 'ready', ${exec.id})`;
+        await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, created_by)
+          values (${job}, 1, 'accounts', ${fileId}, 'csv', '[]'::jsonb, ${exec.id})`;
+        await tx`insert into import_rows (job_id, entity_id, row_no, raw_json, state, created_type, created_id, created_by)
+          values (${job}, 1, 1, ${tx.json({ phone: person?.e164.slice(3) ?? '' })}, 'committed', 'account',
+                  ${ids.account}, ${exec.id})`;
+      }),
+    );
+    const requestId = await inHand({ kind: 'contact', id: ids.person });
+    const done = await run<{ erasure: { erased: Record<string, number> } }>(
+      exec,
+      erasePrivacyRequest,
+      { entityId: 1, requestId, confirm: true },
+    );
+    expect(done.erasure.erased).toMatchObject({ people: 1, phones: 1, customers: 0, leads: 0 });
+    const [row] = await asMigrator(
+      (m) => m<{ name: string; person: string; other: string; linked: string[] }[]>`
+        select a.name, (select name from contacts where id = ${ids.person}) as person,
+               (select name from contacts where id = ${other}) as other,
+               array(select contact_id::text from account_contacts where account_id = a.id) as linked
+          from accounts a where a.id = ${ids.account}`,
+    );
+    // The customer and its other person stay; the erased person leaves it.
+    expect(row).toEqual({
+      name: `Erase farm ${tag}`,
+      person: '',
+      other: `Other person ${tag}`,
+      linked: [other],
+    });
+    const audits = await asMigrator(
+      (m) => m<{ id: string; input: Record<string, unknown> }[]>`
+        select id, input_json as input from audit_logs where id in (${holding}, ${clean})`,
+    );
+    const byId = Object.fromEntries(audits.map((a) => [a.id, a.input]));
+    expect(JSON.stringify(byId[holding])).not.toContain(person?.name ?? '-');
+    expect(byId[clean]).toMatchObject({ village: 'Kotputli' });
+    const [imported] = await asMigrator(
+      (m) => m<{ raw: unknown }[]>`select raw_json as raw from import_rows where job_id = ${job}`,
+    );
+    expect(imported?.raw).toEqual({});
+  });
+
+  it('erases a customer whose only quote never became an order whole, with the quote’s copies', async () => {
+    const ids = await customer();
+    const pdf = newId();
+    const quote = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+          values (${pdf}, 1, 'quote_pdf', 'local', ${`1/quote_pdf/${pdf}.pdf`}, 'Quote.pdf',
+                  'application/pdf', 10, ${'f'.repeat(64)}, 'ready', ${exec.id})`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state, subtotal,
+                   cgst, sgst, igst, tax_total, round_off, grand_total, pdf_file_id, created_by)
+          values (${quote}, 1, ${`PV${tag}/Q/${quote.slice(-6)}`}, '2098-99', ${ids.lead}, ${ids.account},
+                  ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra', now() + interval '15 days',
+                  'sent', 1000, 90, 90, 0, 180, 0, 1180, ${pdf}, ${exec.id})`;
+      }),
+    );
+    const requestId = await inHand({ kind: 'lead', id: ids.lead });
+    const done = await run<{
+      erasure: { erased: Record<string, number>; kept: { record: string }[] };
+    }>(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    expect(done.erasure.erased).toMatchObject({ customers: 1, files: 1 });
+    expect(done.erasure.kept.map((k) => k.record)).toEqual(['consents', 'audit_trail']);
+    const [row] = await asMigrator(
+      (m) => m<{ name: string; gone: boolean }[]>`
+        select a.name, f.deleted_at is not null as gone
+          from accounts a, files f where a.id = ${ids.account} and f.id = ${pdf}`,
+    );
+    expect(row).toEqual({ name: '', gone: true });
+    // The worker is told which files' bytes to delete; the request's record names none.
+    const events = await asOutboxPublisher(
+      (m) => m<{ payload: { fileIds: string[] } }[]>`
+        select payload_json as payload from outbox_events
+         where aggregate_id = ${requestId} and type = 'privacy.files.erased'`,
+    );
+    expect(events.map((e) => e.payload.fileIds)).toEqual([[pdf]]);
+    const [stored] = await asMigrator(
+      (m) => m<{ erasure: string }[]>`
+        select erasure_json::text as erasure from privacy_requests where id = ${requestId}`,
+    );
+    expect(stored?.erasure).not.toContain(pdf);
+  });
+
+  it('erases the person’s answers, sizings and WhatsApp files, which their copy holds first', async () => {
+    const channel = await whatsappChannel(1);
+    const chat = await whatsappCustomer(1);
+    const media = await whatsappMediaMessage(channel, chat, { at: new Date(), caption: 'My roof' });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into lead_qualifications (opportunity_id, entity_id, monthly_bill_rupees,
+                   discom_consumer_no, updated_by)
+          values (${chat.opportunityId}, 1, 2500, ${`CN-${tag}`}, ${exec.id})`;
+        await tx`insert into sizings (id, entity_id, opportunity_id, kind, inputs_json, result_json,
+                   in_bounds, engine_version, created_by)
+          values (${newId()}, 1, ${chat.opportunityId}, 'rooftop', ${tx.json({ monthlyBill: 2500 })},
+                  '{}'::jsonb, true, 'v1', ${exec.id})`;
+      }),
+    );
+    // The copy holds them.
+    const access = await run(
+      exec,
+      logPrivacyRequest,
+      log('access', { kind: 'contact', id: chat.contactId }),
+    );
+    await run(exec, startPrivacyRequest, { entityId: 1, requestId: access.id });
+    const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
+      entityId: 1,
+      requestId: access.id,
+    });
+    const records = await asPrincipal(workers, ({ tx }) =>
+      privacyExportRecords({ tx }, 1, access.id, asked.fileId),
+    );
+    expect(records?.qualifications).toEqual([
+      expect.objectContaining({ consumerNo: `CN-${tag}`, monthlyBill: 2500 }),
+    ]);
+    expect(records?.sizings).toHaveLength(1);
+    expect(records?.media).toEqual([expect.objectContaining({ key: media.key })]);
+    expect(JSON.stringify(records?.messages)).toContain('My roof');
+
+    // The erasure clears them, and names the WhatsApp file for the worker.
+    const requestId = await inHand({ kind: 'contact', id: chat.contactId });
+    const done = await run<{ erasure: { erased: Record<string, number> } }>(
+      exec,
+      erasePrivacyRequest,
+      { entityId: 1, requestId, confirm: true },
+    );
+    expect(done.erasure.erased).toMatchObject({
+      qualifications: 1,
+      sizings: 1,
+      files: 1,
+      messages: 1,
+    });
+    const [row] = await asMigrator(
+      (m) => m<
+        {
+          consumer: string | null;
+          bill: string | null;
+          inputs: unknown;
+          gone: boolean;
+          body: string | null;
+        }[]
+      >`
+        select q.discom_consumer_no as consumer, q.monthly_bill_rupees as bill,
+               (select inputs_json from sizings where opportunity_id = q.opportunity_id) as inputs,
+               (select deleted_at is not null from files where id = ${media.fileId}) as gone,
+               (select body_masked from whatsapp_messages where id = ${media.messageId}) as body
+          from lead_qualifications q where q.opportunity_id = ${chat.opportunityId}`,
+    );
+    expect(row).toEqual({ consumer: null, bill: null, inputs: {}, gone: true, body: null });
+    const events = await asOutboxPublisher(
+      (m) => m<{ payload: { fileIds: string[] } }[]>`
+        select payload_json as payload from outbox_events
+         where aggregate_id = ${requestId} and type = 'privacy.files.erased'`,
+    );
+    expect(events.flatMap((e) => e.payload.fileIds)).toEqual([media.fileId]);
+  });
+
+  it('erases with a lead its customer’s leads in every company, and only the people it alone holds', async () => {
+    const ids = await customer();
+    const elsewhere = newId();
+    const second = newId();
+    const shared = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The customer is shared with company 2, which has a lead of its own.
+        await tx`insert into account_entities (id, account_id, entity_id, created_by)
+          values (${newId()}, ${ids.account}, 2, ${exec.id})`;
+        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
+          values (${elsewhere}, 2, ${ids.account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`;
+        // A second person, who is also the person of another customer.
+        await tx`insert into accounts (id, type, name, created_by)
+          values (${second}, 'farm', ${`Second farm ${tag}`}, ${exec.id})`;
+        await tx`insert into contacts (id, name, created_by) values (${shared}, ${`Shared person ${tag}`}, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${ids.account}, ${shared}, 'family', ${exec.id}), (${second}, ${shared}, 'owner', ${exec.id})`;
+      }),
+    );
+    const requestId = await inHand({ kind: 'lead', id: ids.lead });
+    const done = await run<{ erasure: { erased: Record<string, number> } }>(
+      exec,
+      erasePrivacyRequest,
+      { entityId: 1, requestId, confirm: true },
+    );
+    expect(done.erasure.erased).toMatchObject({ people: 1, customers: 1, leads: 2 });
+    const [row] = await asMigrator(
+      (m) => m<{ lead: boolean; person: string; shared: string; links: string[] }[]>`
+        select (select anonymised_at is not null from opportunities where id = ${elsewhere}) as lead,
+               (select name from contacts where id = ${ids.person}) as person,
+               (select name from contacts where id = ${shared}) as shared,
+               array(select account_id::text from account_contacts where contact_id = ${shared}) as links`,
+    );
+    expect(row).toEqual({
+      lead: true,
+      person: '',
+      shared: `Shared person ${tag}`,
+      links: [second],
+    });
   });
 
   it('erases only an erasure request in hand', async () => {

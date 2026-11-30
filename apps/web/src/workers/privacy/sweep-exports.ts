@@ -60,9 +60,14 @@ export async function sweepPrivacyExports(
       }
     }
     if (gone.length === 0) continue;
-    const swept = await executeCommand(systemWorkersPrincipal(entityId), scope, expirePrivacyExports, {
-      fileIds: gone,
-    });
+    const swept = await executeCommand(
+      systemWorkersPrincipal(entityId),
+      scope,
+      expirePrivacyExports,
+      {
+        fileIds: gone,
+      },
+    );
     expired += swept.expired;
   }
   log.log('info', 'privacy.export_sweep_run', {
