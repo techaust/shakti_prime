@@ -186,7 +186,11 @@ check_target() {
   local url=$1 ref
   ref=$(production_ref)
   [[ ${BOS_ENVIRONMENT:-} != production ]] || refuse 'BOS_ENVIRONMENT is production: a drill never restores there.'
-  [[ ${url,,} != *"$ref"* ]] || refuse 'RESTORE_TARGET_URL names the production project: a drill never restores there.'
+  # As written and as the tools read it (they decode %xx in the user and the host).
+  local decoded
+  decoded=$(percent_decode "$url")
+  [[ ${url,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
+    refuse 'RESTORE_TARGET_URL names the production project: a drill never restores there.'
   check_address RESTORE_TARGET_URL "$url"
   if ! is_local_host "$(url_host "$url")" && [[ $SCRATCH != yes ]]; then
     refuse 'RESTORE_TARGET_URL is not on this machine: give --scratch when it is a scratch project made for the drill.'

@@ -74,6 +74,9 @@ check 'production: no tool ran' untouched
 RESTORE_TARGET_URL="postgresql://postgres:secret@db.${ref^^}.supabase.co:5432/postgres" \
   run production-upper --copy "$COPY" --sha256 "$SHA" --scratch
 check 'production is refused in capitals too' code production-upper 2
+RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${ref:0:1}")${ref:1}:secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
+  run production-encoded --copy "$COPY" --sha256 "$SHA" --scratch
+check 'production is refused percent-encoded too' contains "$WORK/production-encoded.out" 'names the production project'
 BOS_ENVIRONMENT=production RESTORE_TARGET_URL="$TEST_DB" run environment --copy "$COPY" --sha256 "$SHA"
 check 'BOS_ENVIRONMENT=production is refused' code environment 2
 
