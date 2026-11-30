@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payment reminders to customers, ageing and exports |
 | Usage | briefed 29-11-2026 06:00 UTC by the lead (Opus 5.5 at high); built from 29-11-2026 by the builder (Opus 5.5 at high, on the seat's own account) |
-| State | prepped for integration (main at `e09d6aa8`, J5 #315) |
-| Next step | the lead integrates: the owner's `checks-ok` for `js-budget.json`, then the pull request |
+| State | prepped after J3 (main at `a21ee0b9`, J3 #329) |
+| Next step | the lead's pull request (the owner's `checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase5 §7.2](../../03-roadmap-appendix/phase5.md#72-fn3-collections) as written, with question 4 (a) (a payment exists only from a Tally receipt; the UPI link and QR only invite payment). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -569,3 +569,62 @@ The lead reads the diff; no further re-check.
   - `main` moved during the prep to `747b63db` (#325, #327 and #328: the merge workflow's test, the outbox route tests with `settleOutbox()` in the testing list, a vitest security config, SR1's security review documents and `CLAUDE.md`). It brings no migration, no message and no screen. A dry merge (`git merge-tree`) of it into the branch has no conflict. It is not taken in; the light re-take after J3 will bring it.
   - J5's Visit schedule and FN3's Payments due by age still share the `CalendarClock` icon. The lead decides whether FN3 takes another.
 - **For the lead:** `apps/web/js-budget.json` changed (the slice's `/finance/ageing` and now the `/leads` document at 47 kB), so the owner's `checks-ok` is needed.
+
+### 30-11-2026, Integration prep after J3 (cloud VM worktree `fn3-collections`, Postgres 54349, app 3049)
+- **Main taken in:** `origin/main` at `a21ee0b9` (#329, J3 customer documents; with #330, the outbox route tests offline, and #332, the warranty journey's order), by the merge commit `a41acc4a` over the slice's `07a58db6`.
+  - Twelve files conflicted. Four were screenshots, and `main`'s were taken, since every project was remade below. The migration journal and the snapshots 0292 and 0293 were taken from `main`, and the renumbering script then restored them. `docs/data/*` were taken from `main` and regenerated.
+  - `js-budget.json`: the one conflict was the `/leads` entry, which both sides had raised to 47 kB. `main`'s reason (J3's) was kept. The slice's `/finance/ageing` entry stays, and is the file's only difference from `main`.
+  - `en.json` went through `merge-json.py`, with no key changed on both sides. A key-level check found the result equal to `main` plus the slice's 51 keys (7,874 keys), and a duplicate-key parse found none.
+  - `copy-lint.config.json` went through `merge-copylint.py`: 325 button keys, `main`'s 324 and the slice's `download`, none twice.
+  - No list file conflicted, so `merge-union.py` had nothing to take. Each of the 29 non-picture files both sides changed was compared with the slice's own diff by changed lines: only the files resolved above differ, so no line was doubled or lost. `nav.ts`'s merged difference from `main` is the slice's eleven lines (Payments due by age before R3's Warranty claims) and the icon comment.
+  - `pnpm install --offline --frozen-lockfile`: "Lockfile is up to date"; `pnpm-lock.yaml` equals `main`'s.
+  - The worktree's `.env` (slot 54349) lacked F1's four mobile keys again. They were copied from `.env.example`, empty as there. Every database URL is on 54349.
+- **Migrations:** `0292_fn3_collections` and `0293_fn3_collections_rls` are now `0295_fn3_collections` and `0296_fn3_collections_rls`.
+  - Their journal times stay after J3's `0294` (`1795883569639`): 0295 is at `1795934933880` and 0296 at `1795934946213`.
+  - Snapshots 0292 to 0294 are `main`'s, byte for byte.
+  - `pnpm db:generate`: "No schema changes, nothing to migrate".
+  - DATABASE's status cell for `payment_reminders` went from "Built (0292)" to "Built (0295)" (the moved number), then `pnpm db:docs` and `machines:docs` ran (27 files). No other document cites the slice's numbers.
+- **Redefinitions (§10, Merging with main):**
+  - `app.platform_only_permissions()`: J3 does not redefine it, so `main`'s latest is still TC2's `0284_tc2_tally_ingest_rls.sql`. The moved `0296` differs from it only by `finance.reminders.process` and its comment (26 keys). `PLATFORM_ONLY_PERMISSIONS` and SECURITY §3.1 list the same 26. J3 added no platform-only key.
+  - `app.file_purpose_grant()`: J3 redefines it in `0293`; the slice does not touch it. `files_purpose_check`: `main`'s latest is still U2's `0279`, which J3 does not redefine (J3 adds `files_account_check`), and the slice does not touch it.
+  - The notification and activity type checks: neither J3's three migrations nor the slice's two name them.
+  - `app.whatsapp_send_extras()` (`main`'s latest still `0227`) and `whatsapp_templates_header_check` (still `0204`): the slice's redefinitions in 0296 and 0295 stand as at the last prep.
+  - `app.order_loan_gate()` is called, not redefined; `main`'s latest is still FN1's `0264`.
+  - Nothing J3 defines (its tables, policies on `files`, triggers and functions `app.file_is_sensitive()`, `app.file_is_filed()`, `app.documents_missing()`, `app.project_missing_documents()`, `app.documents_guard_update()`) is named by the slice's migrations, and none of J3's names a function, check, index or trigger of the slice's. J3's new foreign keys are on its own `documents`, `identity_documents` and `files.account_id`.
+- **Shared lists, checked for a key used twice:** none was found in the testing lists, the registry, `nav.ts`, `client-namespaces.ts`, `audit.ts`, the events catalogue or the schema index.
+  - The matrix fixture: J3's rows are `per(e, 0xa5)` and `per(e, 0xa6)` (its files), each used once; the slice's reminder row stays `per(e, 0xc0)` in `payment_reminders`. The only other `0xc0` is TC2's row in `tally_cursors`, a different table, already so when the slice was built; the security suite's matrix passed.
+- **Typecheck right after the merge:** `pnpm typecheck` through the lock: `Tasks: 12 successful, 12 total`.
+- **integrate.sh in parts:** each part ran on a fresh Postgres on 54340, with `urls_not_on_54340=0`, and the e2e step was not run.
+  - `install lint format copylint generated typecheck`: every step `rc=0`, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: `rc=0`, 12 of 12 tasks, 0 cached, `=== INTEGRATION PARTIAL (unit)`. Counts:
+    - tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 349 and db 174 passed;
+    - tally-connector 68 passed and 1 skipped (69);
+    - domain 3,259 passed;
+    - web 1,362 passed and 1 skipped (1,363).
+  - `security dbverify`: `rc=0`, `=== INTEGRATION PARTIAL (security dbverify)`.
+    - Counts: db 2,409 (77 files) and domain 1,851 (130 files), all passed; web 569 passed and 2 skipped (571, 49 files). The two skipped are J3's real-OCR case in `customer-documents.test.ts` (`describe.skipIf(!realOcr)`), skipped as on `main`.
+    - `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`: every step `rc=0`, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, already reviewed and ignored.
+    - Build: 2 of 2 tasks, 0 cached.
+    - Budget: "Every page is within its budget (89 pages)". `/price-master` measured 251.5 kB (budget 252), `/catalogue` 249.8 (250), `/inventory/serials/[id]` 243.0 (243) and `/finance/ageing` 232.0 (244). No page budget was raised.
+    - Gitleaks: 31 commits scanned, no leaks found.
+- **Journeys and Linux baselines:** run one project at a time in the Linux image (`e2e:snap`), on the build from the last integrate part. Before each run, `fresh-db.sh shakti-pg-fn3-collections 54349` gave the slot an empty database.
+
+  | Project | Update run (`--update-snapshots=changed`) | Changed / new pictures | Verify run, on a fresh database again |
+  |---|---|---|---|
+  | desktop-light | 280 passed, 1 skipped | 5 changed, 0 new | 280 passed, 1 skipped, nothing changed |
+  | desktop-dark | 265 passed, 16 skipped | 5 changed, 0 new | 265 passed, 16 skipped, nothing changed |
+  | phone | 265 passed, 16 skipped | 1 changed, 0 new | 265 passed, 16 skipped, nothing changed |
+
+  - The one skip in desktop-light is J3's real-OCR upload (`documents.spec.ts:48`), skipped as on `main`. No run had a failure or a flaky test.
+  - Each changed picture was measured against its old one and opened as a side-by-side. The same five pictures changed in both desktop themes.
+    - **The menu's mask, desktop, 4 pictures per theme:** `design`, `admin-agents`, `integration-health` and `settings-pipelines`. These are `main`'s pictures, with J3's Document requirements entry but not FN3's Payments due by age. In each, the difference lies inside the menu column (x 8 to 231, y 1836 to 1870), where the mask grows by one 34 px entry: 7,582 pixels. Light `admin-agents` also has 57 pixels of rendering noise in the page heading, with a channel difference of at most 1.
+    - **The Executive's home cards, every project:** `home-executive`, `main`'s picture with J3's Document requirements card. FN3's Payments due by age card goes in its menu order, after Stock valuation and before R3's Warranty claims, and the cards after it move along. On desktop the page keeps its height (the last row was short, so the extra card fits in it); the menu's mask beside it is one entry longer. On the phone the page grows by 110 px (6,320 to 6,430); below the new card the rest matches the old one moved down, but for 28 pixels of anti-aliasing (channel difference at most 9).
+    - The slice's own pictures (`collections-ageing`, `collections-order-reminders`, `whatsapp-templates`, `order-page`, `finance-order-payments-*`), the Accounts and General Manager home pages (already with FN3's card and with no J3 card) and J3's own pictures (`customer-documents`, `document-requirements`) all passed unchanged.
+  - The pictures went in per project as `e5786aa3` (desktop-light), `40c7a34e` (desktop-dark) and `528476d5` (phone), each with the subject "test(e2e): fn3-collections's Linux baselines after J3 (<project>)", committed after its update run and before its verify run.
+- **Fixes:** DATABASE's status cell (the moved number), in the merge commit. Nothing else needed a fix.
+- **Unfinished or uncertain:**
+  - `main` moved during the prep to `1f35b227` (#333, LT1 load test: `tools/load`, the `load-test.yml` workflow, and documents: PRD, the load-test appendix, TESTING and LT1's run file). It brings no migration, no message, no package change and no screen. A dry merge (`git merge-tree`) of it into the branch has no conflict. It is not taken in.
+  - J5's Visit schedule and FN3's Payments due by age still share the `CalendarClock` icon. The lead decides whether FN3 takes another.
+- **For the lead:** of the checks' files, the branch changes only `apps/web/js-budget.json` (the slice's `/finance/ageing` entry), so the owner's `checks-ok` is needed.
