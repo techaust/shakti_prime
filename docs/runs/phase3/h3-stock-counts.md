@@ -1010,3 +1010,57 @@ I opened every changed picture and measured it against its old copy, inside and 
 2. **Budgets:** seven pages are within 0.6 kB of their budget (above). The next slice's menu entry is likely to put several over.
 3. **TC2's journey:** `tally.spec.ts:15` can miss the card's refresh after Link (above). That is for TC2's owner.
 4. **What the lead listed to carry:** H3's migrations do not redefine `app.platform_only_permissions()`, `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks or `app.next_document_no()`. So `main`'s latest definitions (TC2's 0284 and the rest) stand untouched, and there was nothing to carry.
+
+### 30-11-2026, integration prep after R3 (cloud VM, slot 1, PC worktree rules, Opus 5.5 at high)
+**`main` taken in:** `4534c16e` (#317 R3, after #326, #324 and the rest), by the merge commit `7c664688`, from the branch's `09a77582`, with [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) and `main`'s rewritten helpers:
+- **`merge-union.py`, run before `git add`,** on the 15 list files: the e2e seed, `audit.ts`, `contract-values.ts` and its test, the event catalogue, the contracts index, the schema index, the matrix fixture, the testing lists, `enum-sync`, `grants`, the command and machine registries, reader parity and agent refusals.
+  - It reported every hunk as a plain union, every file parsed, exit 0, with no warning and no hunk left as a conflict. I read each hunk by hand.
+- **`merge-json.py`** on `en.json`: no key changed on both sides.
+- **`merge-copylint.py`:** the exact union of both sides, 322 keys.
+- **`js-budget.json`:** both sides had raised `/inventory/serials/[id]` to 243, and I kept `main`'s entry and reason. `main`'s `/price-master` 252 and `/catalogue` 250 came in unchanged.
+- **`05-database.md` by hand:** five rows both sides changed (`app.stock_reason_grants`, `stock_balances`, `reservation_needs`, `reservations`, `serials`).
+  - Diffed three ways, each side had only added text, in different places, so each row carries both sides' additions: H3's blind-count notes and R3's reasons and installed base.
+  - H3's `stock_counts` and `stock_count_lines` rows are kept.
+- **Taken from `main`, then regenerated or remade:** the 23 conflicting pictures, `docs/data/*`, and the migration journal and snapshots.
+- **Lost or doubled lines:** across the 24 files both sides changed, I found no line of either side lost and no adjacent line doubled. The one row whose old text is gone is the combined `serials` row above.
+- **Duplicate keys:** none new in `en.json`, `js-budget.json` or the audit labels (433 field kinds; the action `catalogue.pump_curve.set` is listed twice in `audit.ts`, exactly as on `main`).
+- **`pnpm install --offline --frozen-lockfile`:** nothing changed.
+- **`renumber-migrations.mjs origin/main 09a77582`:** `main`'s last is 0291, so H3's migrations move:
+  - **0288 → 0292** (`h3_stock_counts`);
+  - **0289 → 0293** (`h3_stock_counts_rls`);
+  - **0290 → 0294** (`h3_count_availability`).
+  - The SQL is byte for byte the same. The journal times come after 0291 (`1795883566639`): 0292 `…567639`, 0293 `…568639`, 0294 `1795903639487`.
+- **`pnpm db:generate`:** "No schema changes, nothing to migrate". `db:docs` and `machines:docs` regenerated.
+- **`05-database.md`'s H3 numbers corrected:**
+  - the tables 0292;
+  - the six definer rows and the four `*_count_blind` notes 0293;
+  - `app.line_availability()` and `app.free_availability()` "0261, 0294".
+  - R3's own 0288 to 0291 citations stand.
+- **`pnpm typecheck` straight after the merge:** 12 successful.
+- **`.env`:** it again lacked F1's four keys, which I added empty; the database URLs stay on 54331.
+
+**What the merge broke, fixed in the merge commit: the matrix fixture's offset `0x83`.**
+- R3's warranty claim takes `per(e, 0x83)`, the offset H3's matrix stock count used. `merge-union.py` reported no conflict, because the two sides added different lines.
+- H3's count and its line move to `0x84` and `0x85`, which `main` does not use.
+- The fixture's repeated offsets are now exactly `main`'s set.
+
+**Redefinitions checked against `main`'s latest:**
+
+| What | Result |
+|---|---|
+| What 0292 to 0294 redefine | Only `app.free_availability()` and `app.line_availability()` (0294), and H3's own restrictive `*_count_blind` policies (0293). |
+| `app.free_availability()`, `app.line_availability()` | Still defined only in H2's 0261 before 0294. R3's 0288 to 0291 name neither, nor `app.preview_availability()`. |
+| `app.next_document_no()` and `document_sequences_doc_type_check` (R3's 0288 and 0289 add the warranty claim's number) | H3 has no document number and names neither, so R3's definition stands as `main`'s latest. |
+| `app.platform_only_permissions()`, `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks, `app.stock_move()` and the reason registry | No statement in 0292 to 0294 names any of them, so `main`'s latest stands untouched. R3's 0291 adds `warranty_replacement`, `return_customer` and `return_supplier` to the registry and leaves H1's `count` rows, which posting a count uses, as they are. |
+| Policies and grants on `stock_balances`, `stock_movements`, `serials` and `reservations` | R3 adds none. It adds only `serials_account_idx`, three foreign keys from `warranty_claims` to `serials`, and the two installed-base definers. H3's restrictive policies stand beside H1's and H2's. |
+| H3's foreign keys and checks (0292) | All on H3's own tables. Their targets are unchanged by R3. |
+| Matrix fixture offsets | Clashed on `0x83` and fixed (above). |
+
+**`integrate.sh` in four parts** (each through `heavy.sh`, run in the background one after another; its own Postgres on 54340):
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0; no Prettier finding |
+| unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 172, domain 3,315, web 1,354 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 52 (jest) |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,370 (76 files), domain 1,825 (129 files), web 550 (47 files), all passed; `db:verify`: "every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; the build was forced and passed; 91 pages within budget, with no raise needed; gitleaks: 59 commits, no leaks |
