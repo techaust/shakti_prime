@@ -69,3 +69,6 @@ Which way should HP1 go?
 
 **Assumptions.** None taken; the brief names this case as a stop.
 
+
+### 30-11-2026, the lead: answer to the blocked question
+Option 1, with one change: the renderer turns the fixed subset into React elements, never an HTML string (no `dangerouslySetInnerHTML`), so nothing in a help file can reach the page as markup. The subset is headings `#` to `###`, paragraphs, `-` and `1.` lists, `**bold**`, and links whose target is an app route from `nav.ts` (any other target fails a test). Text outside the subset fails a unit test over every help file, and the renderer's own tests cover escaping by construction (a `<script>` line renders as text). No package, no lockfile change. The design's "Markdown in the repository" holds. Go on from here to `report: hp1-help done`.
