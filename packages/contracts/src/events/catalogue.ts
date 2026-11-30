@@ -669,6 +669,8 @@ const eventCatalogue = {
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J7: a project's request for documents.
+      'documents.request.deliver',
     ],
     subscribed: true,
     payload: MessageRequested,

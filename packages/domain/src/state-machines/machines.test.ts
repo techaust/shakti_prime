@@ -234,8 +234,9 @@ const FIXTURES: Fixture[] = [
     machine: documentFilingMachine,
     record: {
       scanClean: true,
-      senderAccountId: 'acct-1',
+      senderIsCustomer: true,
       targetAccountId: 'acct-1',
+      projectAccountId: 'acct-1',
       needsReview: false,
     },
     params: { reason: 'unreadable' },
@@ -989,6 +990,15 @@ const GUARDS: GuardCase[] = [
     code: 'conflict',
     reason: 'file_needs_review',
   },
+  {
+    fixture: 'document_filing',
+    from: 'masked',
+    event: 'file',
+    record: { senderIsCustomer: false },
+    actor: platform,
+    code: 'forbidden',
+    reason: 'document_sender_not_customer',
+  },
   // Expense claim
   {
     fixture: 'expense_claim',
@@ -1256,9 +1266,9 @@ describe('guards that let some actors through', () => {
     );
   });
 
-  it('document filing: a person may file a classification the platform could not', () => {
+  it('document filing: a person may file what the platform could not, never for another customer', () => {
     const base = setup(fixtureOf('document_filing'), 'masked', 'file');
-    const record = { ...base.record, needsReview: true };
+    const record = { ...base.record, needsReview: true, senderIsCustomer: false };
     expect(
       transition(documentFilingMachine, record as never, 'file', {
         actor: everything(),
@@ -1266,14 +1276,14 @@ describe('guards that let some actors through', () => {
         params: {},
       }).to,
     ).toBe('ready');
-    const staffUpload = { ...base.record, senderAccountId: null, targetAccountId: 'acct-9' };
-    expect(
-      transition(documentFilingMachine, staffUpload as never, 'file', {
-        actor: platform,
+    const otherCustomer = { ...record, targetAccountId: 'acct-9' };
+    expect(() =>
+      transition(documentFilingMachine, otherCustomer as never, 'file', {
+        actor: everything(),
         now: NOW,
         params: {},
-      }).to,
-    ).toBe('ready');
+      }),
+    ).toThrow(expect.objectContaining({ code: 'forbidden' }));
   });
 
   it('expense claim: nobody approves their own claim, and the Accounts step is a second person', () => {

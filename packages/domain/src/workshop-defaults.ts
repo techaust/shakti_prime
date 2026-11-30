@@ -140,6 +140,14 @@ export interface WorkshopDefaults {
      * requirements.
      */
     readonly requirements: typeof WORKSHOP_DOCUMENT_REQUIREMENTS;
+    // J7 document collection on WhatsApp
+    /**
+     * The classifier's confidence at or above which the platform files a document a customer sent
+     * on WhatsApp (PROJ-3, phase4 §2 question 9 (a)); below it the document waits for a person.
+     * Set again after the workshop's trial, during which every document waits for a person (the
+     * company's `document_settings.trial`, on until an Executive switches it off).
+     */
+    readonly classifyThreshold: number;
   };
   // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §10).
   readonly field: {
@@ -729,7 +737,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
   },
   // J3 customer documents and requirements: the workshop's lists until the client answers PROJ-1.
-  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS },
+  // J7: the classifier's threshold, 0.85 until the trial sets it (PROJ-3).
+  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS, classifyThreshold: 0.85 },
   /**
    * BLUEPRINT §7.9: unqualified leads with no transaction are anonymised 24 months after their
    * last activity. Retention periods are confirmed with the CA (docs/13-client-packs/workshop-pack.md).

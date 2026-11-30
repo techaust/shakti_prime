@@ -362,6 +362,8 @@ describe('workshop defaults', () => {
             position: 1,
           },
         ],
+        // J7: the classifier's threshold (PROJ-3).
+        classifyThreshold: 0.85,
       },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
       field: {

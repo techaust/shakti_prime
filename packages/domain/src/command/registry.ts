@@ -243,6 +243,15 @@ import {
   unfileDocument,
   viewDocument,
 } from '../commands/documents/documents';
+// J7 document collection on WhatsApp.
+import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
+import {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from '../commands/documents/intake';
+import { classifyDocument } from '../commands/documents/classify';
+import { setDocumentTrial } from '../commands/documents/trial';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 import {
   confirmTallySnapshot,
@@ -554,6 +563,14 @@ export const commands = Object.freeze({
   [unfileDocument.name]: unfileDocument,
   [viewDocument.name]: viewDocument,
   [setDocumentRequirement.name]: setDocumentRequirement,
+  // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+  [requestDocuments.name]: requestDocuments,
+  [deliverDocumentRequest.name]: deliverDocumentRequest,
+  [receiveDocumentIntake.name]: receiveDocumentIntake,
+  [scanDocumentIntake.name]: scanDocumentIntake,
+  [maskDocumentIntake.name]: maskDocumentIntake,
+  [classifyDocument.name]: classifyDocument,
+  [setDocumentTrial.name]: setDocumentTrial,
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
   [ingestTallyBatch.name]: ingestTallyBatch,
   [recordTallySnapshot.name]: recordTallySnapshot,

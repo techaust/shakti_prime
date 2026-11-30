@@ -176,6 +176,16 @@ export const ClassifyDocumentInput = z
   .strict();
 export type ClassifyDocumentInput = z.infer<typeof ClassifyDocumentInput>;
 
+/** Where a document taken in stands after one of the platform's steps. Strict. */
+export const DocumentIntakeMoved = z
+  .object({
+    intakeId: IdSchema,
+    state: DocumentIntakeStateSchema,
+    reviewReason: DocumentReviewReasonSchema.nullable(),
+  })
+  .strict();
+export type DocumentIntakeMoved = z.infer<typeof DocumentIntakeMoved>;
+
 /** A document taken in from WhatsApp, as the queue and the platform's commands answer it. Strict. */
 export const DocumentIntakeDto = z
   .object({

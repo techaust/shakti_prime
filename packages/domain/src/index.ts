@@ -316,6 +316,17 @@ export {
   missingDocuments,
   readDocument,
 } from './queries/documents/documents';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
+export {
+  maskDocumentIntake,
+  readIntakeFacts,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from './commands/documents/intake';
+export { classifyDocument } from './commands/documents/classify';
+export { setDocumentTrial } from './commands/documents/trial';
+export { decideFiling } from './documents/filing-decision';
 // J2 customer loans.
 export { createCustomerLoan } from './commands/crm/loans-create';
 export { sanctionCustomerLoan } from './commands/crm/loans-sanction';

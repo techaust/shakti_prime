@@ -103,6 +103,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'customer_loan',
   // J5 scheduling board
   'schedule_slot',
+  // J7 document collection on WhatsApp
+  'document_filing',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */
