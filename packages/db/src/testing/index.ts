@@ -73,8 +73,18 @@ export async function prepareDatabase(): Promise<void> {
   }
   await runMigrations();
   await runSeeds();
-  // The suites write events but never run the publisher. Left pending, they would age past the
-  // readiness limit and turn a later run's readiness check down, so they are marked delivered.
+  // Left pending, the events of an earlier run would age past the readiness limit and turn a
+  // later run's readiness check down.
+  await settleOutbox();
+}
+
+/**
+ * Marks every waiting event delivered; a dead letter stays as it is. The suites' commands write
+ * events but run no publisher, so each file leaves its events waiting, and a publisher run claims
+ * the oldest due events first, a hundred at a time. A test that waits for a run to reach its own
+ * event calls this before writing it, so what earlier files left never stands ahead of it.
+ */
+export async function settleOutbox(): Promise<void> {
   await asMigrator(
     (m) => m`update outbox_events set published_at = now()
               where published_at is null and dead_lettered_at is null`,
