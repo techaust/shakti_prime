@@ -8,6 +8,7 @@ import {
   createTestPrincipal,
   PERMISSION_SHARED_TABLES,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -21,7 +22,7 @@ afterAll(closeDb);
  * company matrix covers each company table's rows by role.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const hubId = newId();
 const binId = newId();
 let owner: Principal;

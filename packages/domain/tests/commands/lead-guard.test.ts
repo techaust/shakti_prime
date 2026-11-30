@@ -12,6 +12,7 @@ import {
   grantsForRole,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -317,7 +318,7 @@ describe('crm.opportunity.assign takes the customer with the lead (0055)', () =>
     ]);
     const from = principalFor('tele_caller_cc', [1], { id: fromUser.id, teamId });
     const to = principalFor('tele_caller_lc', [1], { id: toUser.id, teamId: otherTeamId });
-    const tag = `Handover ${newId().slice(-8)}`;
+    const tag = `Handover ${testTag(8)}`;
     const lead = await run(from, createLead, newCustomer(1, digits(), tag));
     const accountId = lead.account.id;
     expect(await reads(to, accountId)).toEqual({ account: 0, site: 0, contact: 0, phone: 0 });

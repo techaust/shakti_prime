@@ -6,6 +6,7 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -32,7 +33,7 @@ afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
 const ENTITY = 2;
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let exec: Principal;
 const pump = newId();
 const motor = newId();

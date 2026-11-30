@@ -9,6 +9,7 @@ import {
   countRows,
   PIPELINE_SEED,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -16,7 +17,7 @@ import {
 // answers (CONFIG_TABLES), and the write rules of pipelines, stages, call outcomes, score rules
 // and referral partners, checked under RLS without the commands.
 
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const rows = { rules: [] as string[], commissions: [] as string[], outcomes: [] as string[] };
 
 beforeAll(async () => {

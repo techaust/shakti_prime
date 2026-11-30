@@ -79,6 +79,13 @@ import {
   listVendors,
   readQuoteComparison,
 } from '../../src/queries/procurement/vendor-queries';
+// J3 customer documents and requirements.
+import {
+  listCustomerDocuments,
+  listDocumentRequirements,
+  missingDocuments,
+  readDocument,
+} from '../../src/queries/documents/documents';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -211,6 +218,9 @@ import {
   listStockValuationChecks,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
+// FN3 collections.
+import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
+import { readAgeing } from '../../src/queries/finance/ageing';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -345,6 +355,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
+  // J3: a customer's documents, one document and the company's requirements.
+  listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
+  readDocument: (ctx) => readDocument(ctx.tx, newId()),
+  listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
@@ -462,6 +476,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
+  listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
+  readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
+  readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
@@ -558,6 +576,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // J3: the completeness check a step's guard asks (app.documents_missing()).
+  missingDocuments: (ctx) =>
+    missingDocuments(ctx.tx, {
+      entityId: 1,
+      accountId: newId(),
+      projectId: null,
+      flow: 'standard',
+      stepKey: 'survey',
+    }),
   // TC2: a connector's keys, asked only as that connector.
   findTallyConnector: (ctx) => findTallyConnector(ctx, newId()),
   // Q1 labels: a scanned bin label and the render worker's read of a bin sheet, on a real bin.

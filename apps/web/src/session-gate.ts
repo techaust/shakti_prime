@@ -38,8 +38,6 @@ export const BOS_PREFIXES = [
   '/procurement',
   // TC2 Tally checks.
   '/tally-checks',
-  // FN4 the month-end stock check (and the other Finance screens of Phase 5).
-  '/finance',
   '/admin',
   '/settings',
   '/design',
@@ -51,6 +49,8 @@ export const BOS_PREFIXES = [
   '/inventory',
   // HR1 people and leave
   '/hr',
+  // FN3 collections and FN4 the month-end stock check
+  '/finance',
   // J1 projects
   '/projects',
 ] as const;

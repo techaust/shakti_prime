@@ -12,11 +12,12 @@ import {
   PLATFORM_TABLES,
   principalFor,
   stageId,
+  testTag,
+  type WhatsAppChannelFixture,
+  type WhatsAppCustomerFixture,
   whatsappChannel,
   whatsappCustomer,
   withoutContext,
-  type WhatsAppChannelFixture,
-  type WhatsAppCustomerFixture,
 } from '../../src/testing/index';
 
 // W1 WhatsApp threads and messaging (docs/03-roadmap-appendix/phase2.md §6.1, migrations 0168 and
@@ -794,7 +795,7 @@ describe('the messaging worker’s definers', () => {
 
 describe('whatsapp_templates', () => {
   it('are registered by an Executive as pending, their status recorded only by the platform', async () => {
-    const name = `t_${newId().replaceAll('-', '').slice(-12)}`;
+    const name = `t_${testTag(12)}`;
     const id = newId();
     const insert = (who: Principal, status: string) =>
       rows(

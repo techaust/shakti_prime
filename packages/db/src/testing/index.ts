@@ -13,10 +13,20 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
+import { inLetters } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// FN3 collections.
+export {
+  dueMilestone,
+  paymentDueTemplate,
+  reminderCustomer,
+  type DueMilestone,
+  type ReminderCustomer,
+} from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
@@ -73,8 +83,18 @@ export async function prepareDatabase(): Promise<void> {
   }
   await runMigrations();
   await runSeeds();
-  // The suites write events but never run the publisher. Left pending, they would age past the
-  // readiness limit and turn a later run's readiness check down, so they are marked delivered.
+  // Left pending, the events of an earlier run would age past the readiness limit and turn a
+  // later run's readiness check down.
+  await settleOutbox();
+}
+
+/**
+ * Marks every waiting event delivered; a dead letter stays as it is. The suites' commands write
+ * events but run no publisher, so each file leaves its events waiting, and a publisher run claims
+ * the oldest due events first, a hundred at a time. A test that waits for a run to reach its own
+ * event calls this before writing it, so what earlier files left never stands ahead of it.
+ */
+export async function settleOutbox(): Promise<void> {
   await asMigrator(
     (m) => m`update outbox_events set published_at = now()
               where published_at is null and dead_lettered_at is null`,
@@ -201,7 +221,7 @@ export async function createTestUser(
   options: { status?: string; twoFactorEnabled?: boolean; name?: string } = {},
 ): Promise<TestUser> {
   const id = newId();
-  const email = `user-${id.slice(-12)}@shakti.test`;
+  const email = `user-${inLetters(id.slice(-12))}@shakti.test`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into principals (id, kind, display_name) values (${id}, 'user', ${options.name ?? 'test user'})`;
@@ -424,6 +444,13 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // J3: a company's document requirements, read by every principal acting in it; a customer's
+  // documents, read by documents.read per scope and a sensitive one only with
+  // documents.sensitive.read; an identity document's last four digits, read with its document
+  // and only with documents.sensitive.read (docs/03-roadmap-appendix/phase4.md §6.3)
+  'document_requirements',
+  'documents',
+  'identity_documents',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',
@@ -466,6 +493,9 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // FN3: a milestone's payment reminders, read with finance.read over the order
+  // (docs/03-roadmap-appendix/phase5.md §7.2)
+  'payment_reminders',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

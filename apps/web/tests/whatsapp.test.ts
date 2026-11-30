@@ -5,9 +5,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  testTag,
+  type WhatsAppChannelFixture,
   whatsappChannel,
   whatsappCustomer,
-  type WhatsAppChannelFixture,
 } from '@shakti/db/testing';
 import {
   claimWhatsAppMessage,
@@ -650,7 +651,7 @@ describe('the meta_whatsapp handler', () => {
 
   it('records a template’s status in each company that registered it, and a number’s quality', async () => {
     const exec = await createTestPrincipal('executive', [1, 2]);
-    const name = `w1_web_${newId().slice(-12).replaceAll('-', '')}`;
+    const name = `w1_web_${testTag(12)}`;
     await asMigrator(
       (
         m,
@@ -763,6 +764,7 @@ describe('the messaging worker', () => {
     hosted: false,
     buttonSecret: undefined,
     store: undefined,
+    siteUrl: undefined,
   });
 
   it('sends a queued message once and records Meta’s id; a repeat sends nothing', async () => {

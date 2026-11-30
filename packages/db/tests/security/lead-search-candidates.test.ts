@@ -1,5 +1,5 @@
 import { SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -7,9 +7,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  principalFor,
   PIPELINE_SEED,
+  principalFor,
   stageId,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 import type { RequestTx } from '../../src/index';
@@ -174,7 +175,7 @@ describe('app.lead_search_ids(): only leads the caller may read', () => {
 });
 
 describe('app.lead_search_ids(): the cap', () => {
-  const tag = `cap${newId().slice(-12)}`;
+  const tag = `cap${testTag(12)}`;
   let owner: Principal;
 
   beforeAll(async () => {

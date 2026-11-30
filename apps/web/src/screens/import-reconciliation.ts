@@ -3,6 +3,7 @@
 // screen and its tests share it.
 
 import type { ImportReconciliationDto, ImportRowErrorCode } from '@shakti/contracts';
+import { csvText } from './csv';
 
 /** What became of a row, in the order the screen lists them; each is a key under `imports.reconcile.lines`. */
 export const RECONCILIATION_LINES = [
@@ -25,12 +26,6 @@ export function reconciliationLines(
   ];
 }
 
-/** One CSV field: quoted when it holds a comma, a quote or a line break, and never read as a formula. */
-function field(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
 /**
  * The download: a heading row, every line, then each reason rows were not added for.
  * The words come from the message catalogue through `label`, so the file reads as the screen does.
@@ -51,5 +46,5 @@ export function reconciliationCsv(
     ]),
     ...r.refusedByReason.map((x): [string, string] => [label.reason(x.reason), String(x.rows)]),
   ];
-  return `${rows.map((row) => row.map(field).join(',')).join('\r\n')}\r\n`;
+  return csvText(rows);
 }
