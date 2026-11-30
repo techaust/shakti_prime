@@ -1,6 +1,6 @@
 // The website keys of the load test, one per company (`crm.ingest_key.create`, as Settings › Lead
 // sources makes them), and the file k6 reads: a fresh session of every load account and the keys.
-import type { Principal } from '@shakti/contracts';
+import type { Principal } from '../../../packages/contracts/src/index';
 import {
   createIngestKey,
   executeCommand,
@@ -8,7 +8,7 @@ import {
   listEntities,
   listIngestSources,
   newIngestKey,
-} from '@shakti/domain';
+} from '../../../packages/domain/src/index';
 import { join } from 'node:path';
 import type { LoadAuth } from './auth';
 import { LOAD_MARK } from './fixtures';

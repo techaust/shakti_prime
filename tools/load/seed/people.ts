@@ -3,7 +3,7 @@
 // General Manager who imports. Invited as the first Executive through `admin.user.invite`, given
 // the password the run names through the set-password link, and made ready to take leads through
 // the caller profile and presence commands, as a team lead and the caller would.
-import type { Principal, StaffRoleKey, UserDto } from '@shakti/contracts';
+import type { Principal, StaffRoleKey, UserDto } from '../../../packages/contracts/src/index';
 import {
   executeCommand,
   executeQuery,
@@ -12,7 +12,7 @@ import {
   resetTwoFactor,
   setCallerProfile,
   setPresence,
-} from '@shakti/domain';
+} from '../../../packages/domain/src/index';
 import { actor, type LoadAuth } from './auth';
 import type { LoadAccount, LoadRole, LoadState } from './state';
 

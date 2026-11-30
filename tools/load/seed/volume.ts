@@ -5,7 +5,7 @@
 //   command's own round-robin, so the callers' queues fill as they would in a day's work;
 // - lead lists through the import path, as the load importer: the upload recorded and checked,
 //   then `imports.job.create`, map, preview, commit and the worker's batches, as Imports does.
-import { IMPORT_LIMITS, newId, type Principal } from '@shakti/contracts';
+import { IMPORT_LIMITS, newId, type Principal } from '../../../packages/contracts/src/index';
 import {
   commitImportJob,
   createImportJob,
@@ -16,7 +16,7 @@ import {
   mapImportJob,
   parseImportFile,
   previewImportJob,
-} from '@shakti/domain';
+} from '../../../packages/domain/src/index';
 import { createHash } from 'node:crypto';
 import { requireFileStore } from '../../../apps/web/src/files/uploads';
 import { completeUploadFor, presignUpload } from '../../../apps/web/src/files/uploads';

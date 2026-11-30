@@ -3,9 +3,10 @@
 // lists, and for each converter a set of sized leads with the Retail tier and one dealer customer
 // with the Dealer tier. Every write is a domain command. Every amount and rate here is a value of
 // the load test, marked as such, never a client figure (PRICE-2, PRICE-4).
-import type { Principal } from '@shakti/contracts';
+import type { Principal } from '../../../packages/contracts/src/index';
 import {
   approvePriceList,
+  assignOpportunity,
   createItem,
   createLead,
   createPriceList,
@@ -20,7 +21,7 @@ import {
   setAccountTier,
   setPrice,
   setTaxRate,
-} from '@shakti/domain';
+} from '../../../packages/domain/src/index';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up.js';
 import { actor, type LoadAuth } from './auth';
 import { inTurns, LOAD_CLIENT } from './people';
@@ -93,6 +94,20 @@ async function liveList(deps: FixtureDeps, tier: Tier, today: string): Promise<s
   return draft.id;
 }
 
+/** What a list holds now, by item id. */
+async function listedPrices(operator: Principal, priceListId: string) {
+  const held = new Map<string, string | null>();
+  let cursor: string | undefined;
+  do {
+    const page = await read(operator, 'loadSeed.prices', (ctx) =>
+      listPrices(ctx, { priceListId, limit: 200, cursor }),
+    );
+    for (const row of page.items) held.set(row.itemId, row.price);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return held;
+}
+
 /** The load items, their GST rates and their prices on the shared Retail and Dealer lists. */
 export async function prepareCatalogue(deps: FixtureDeps, state: LoadState): Promise<void> {
   const today = istCalendarDate(new Date());
@@ -137,12 +152,10 @@ export async function prepareCatalogue(deps: FixtureDeps, state: LoadState): Pro
   }
   for (const tier of ['retail', 'dealer'] as const) {
     const priceListId = await liveList(deps, tier, today);
-    const held = await read(deps.operator, 'loadSeed.prices', (ctx) =>
-      listPrices(ctx, { priceListId, limit: 200, q: LOAD_CODE }),
-    );
+    const held = await listedPrices(deps.operator, priceListId);
     for (const item of ITEMS) {
       const itemId = ids[item.key] ?? '';
-      if (held.items.some((p) => p.itemId === itemId && p.price === item.prices[tier])) continue;
+      if (held.get(itemId) === item.prices[tier]) continue;
       await executeCommand(
         deps.operator,
         {},
@@ -208,13 +221,13 @@ export async function prepareConverters(
         recordSizing,
         {
           entityId: account.entityId,
-          opportunityId: lead.opportunityId,
+          opportunityId: lead.id,
           sizing: {
             kind: 'pump',
             itemId: null,
             inputs: {
               pumpType: 'submersible',
-              drive: 'grid_ac',
+              drive: 'grid',
               pipeMaterial: 'hdpe',
               staticLevelM: 40,
               drawdownM: 10,
@@ -231,17 +244,19 @@ export async function prepareConverters(
         deps.operator,
         scope,
         setAccountTier,
-        { entityId: account.entityId, accountId: lead.accountId, tierId: tierId('retail') },
+        { entityId: account.entityId, accountId: lead.account.id, tierId: tierId('retail') },
         options,
       );
-      opportunityIds.push(lead.opportunityId);
+      opportunityIds.push(lead.id);
     }
     let dealerAccountId = had?.dealerAccountId;
     if (dealerAccountId === undefined) {
+      // A new dealer is the Executive's to make (it needs `sales.credit.write`); the lead is then
+      // given to the converter, whose dealer it becomes, as a team lead hands one over.
       const n = state.volume.nextNumber++;
       const person = madeUpPerson(n);
       const dealer = await executeCommand(
-        converter,
+        deps.operator,
         scope,
         createLead,
         {
@@ -249,7 +264,6 @@ export async function prepareConverters(
           pipelineKey: 'dealer_wholesale',
           contact: { name: person.name, phone: madeUpMobile(n) },
           account: { type: 'dealer', name: `${person.name} Traders ${LOAD_MARK}` },
-          site: { type: 'shop', village: person.village, pin: person.pin },
           sourceCode: 'walk_in',
         },
         options,
@@ -257,11 +271,18 @@ export async function prepareConverters(
       await executeCommand(
         deps.operator,
         scope,
-        setAccountTier,
-        { entityId: account.entityId, accountId: dealer.accountId, tierId: tierId('dealer') },
+        assignOpportunity,
+        { entityId: account.entityId, opportunityId: dealer.id, ownerId: account.userId },
         options,
       );
-      dealerAccountId = dealer.accountId;
+      await executeCommand(
+        deps.operator,
+        scope,
+        setAccountTier,
+        { entityId: account.entityId, accountId: dealer.account.id, tierId: tierId('dealer') },
+        options,
+      );
+      dealerAccountId = dealer.account.id;
     }
     fixtures.push({
       email: account.email,

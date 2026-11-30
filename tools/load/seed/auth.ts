@@ -3,8 +3,8 @@
 // check, lock and audit rows as the website, with the bot check left out because no browser runs
 // here (a call without request headers is the server's own, `create-auth.ts`). The cookie that
 // comes back is the session a browser would hold; k6 sends it.
-import type { Principal } from '@shakti/contracts';
-import { memoryMailer } from '@shakti/domain';
+import type { Principal } from '../../../packages/contracts/src/index';
+import { memoryMailer } from '../../../packages/domain/src/index';
 import { totpCode } from '../../../apps/web/e2e/support/totp';
 import { createAuth, type Auth } from '../../../apps/web/src/auth/create-auth';
 import type { AuthDeps } from '../../../apps/web/src/auth/deps';
