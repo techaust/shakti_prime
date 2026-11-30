@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): subsidy gates on a regulated scheme, the sanctioned load locked |
 | Usage | briefed 28-11-2026, started 30-11-2026 (Opus 5.5 at high, the seat's own account) |
-| State | done |
+| State | fixes |
 | Next step | the lead: review, integration, the Linux baselines of `subsidy.spec.ts` |
 
 ## Brief
@@ -191,6 +191,52 @@ The lead accepted the early check as built, with its decisions. Opus 5.5 at high
 - J8 checks each serial and the ALMM reference at `material.delivered`.
 - J10's DISCOM pack (`build_pack`), J7's request for papers on a return (`request_documents`), and J11's handover kit and CMC entry at the credit.
 
+
+### 30-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/j4-subsidy`, Postgres 54331, app 3031): fixes
+The review's five findings, each fixed with its test, as the lead's triage asked. `main` is not taken in. Opus 5.5 at high effort.
+
+1. **The sanctioned load is frozen while the feasibility approval waits** (medium).
+   - `app.subsidy_applications_guard()` refuses a change of the load while the feasibility gate is sent or approved (`sanctioned_load_under_review`). `projects.subsidy.application.update` refuses it too, with its sentence in `errors`. A return opens it again.
+   - The Subsidy tab shows the load read only while the gate waits, and says why (`subsidy.details.sanctionedLoadUnderReview`).
+   - Tests:
+     - db: the manager, the engineer and the Executive are refused; the same value passes; after a return a new value passes.
+     - domain: the feasibility case now records the load only after a return, sends again, and refuses the engineer's 50 kW while the gate waits.
+     - The journey: the Project Manager sees the load read only with its sentence after sending.
+2. **The guard holds the commands' lines** (low).
+   - `dbt_tracking>completed` needs `projects.write:entity`.
+   - A change of the portal's and the bill's facts needs `projects.write` (for the company, or `own` on the project): an approver or QC signer alone changes none.
+   - `material>installation` needs at least one solar module on the order, every one DCR (`app.subsidy_module_lines()`, as `dcrRule()`; `subsidy_modules_missing`, `subsidy_modules_not_dcr`).
+   - Tests (db): the engineer's credit refused and the manager's taken; a person holding only `projects.gate.approve` refused a detail; material refused with no module, then with a module that is not DCR, and taken once it is DCR.
+3. **Documents are checked again at the approval and on every gated stage move** (low).
+   - The guard refuses `submitted>approved`, and the moves out of portal registration, feasibility and net metering, with a mandatory document of the stage missing (`subsidy_documents_missing`).
+   - The machines ask it too: the gate's `approve` adds `documentsComplete`, and `registration.approved`, `feasibility.approved` and `net_meter.installed` add `documents`. The approval command reads the stage's missing documents.
+   - Tests:
+     - db: an approval with the letter unfiled, and the move out of feasibility without it;
+     - domain: the net meter certificate unfiled after the gate was sent stops the approval, and filing it again lets it through;
+     - `machines.test.ts`: 2 cases.
+4. **The project's end is recorded and announced as J1's** (low).
+   - The credit and the cancellation audit the project's own change (aggregate `project`: `projectState`, `holdReason`, `cancelReason`, as J1's moves do) beside the application's.
+   - They emit `projects.project.completed` and `projects.project.cancelled`: J1's catalogue entries name `projects.subsidy.credit` and `.cancel`, and their meanings say so.
+   - Tests (domain): the event and the project's audit row, for the credit and for the cancellation.
+5. **No day after today in India** (low).
+   - The four portal dates and the credit's day are refused after today in IST by the commands (`subsidy_date_in_future`, named by its field, as `consent_given_in_future` does), and by the guard.
+   - The company is checked before the day, so a request for another company is refused as such.
+   - Tests: domain, a portal date and a credit day in 2099 refused; db, each date column and the credit's day refused at today + 2, and yesterday taken.
+   - The suites' and the journey's dates are now past days.
+
+`0296` is edited in place; it is not on `main`.
+
+**Checks**, on this seat's Postgres (54331), fresh, migrated and seeded first, every heavy one through the lock:
+- `pnpm format:check`: clean. `pnpm copy-lint`: clean. `pnpm typecheck`: 12 of 12. `pnpm lint` (the whole repository): clean.
+- `pnpm test:security`, one workspace at a time:
+  - db: 77 files, 2428 passed (`subsidy.test.ts` 19 cases, 5 new);
+  - domain: 130 files, 1842 passed;
+  - web: 48 files, 557 passed, 2 skipped.
+  - Before the db suite, I removed the journeys' seed row in `agent_configs` (the Co-pilot of company 3) that `alert-counts.test.ts` collides with.
+- Unit tests: web 181 files, 1359 passed, 1 skipped; domain 130 files, 3265 passed; contracts 26 files, 347 passed; db 13 files, 173 passed.
+- `pnpm build`: successful. `pnpm --filter web js-budget`: 89 pages within budget; the project page is at 220.2 of 233 kB.
+- The journey, `subsidy.spec.ts --project=desktop-light` after `e2e:seed`: 23 passed (the sign-ins and the 4 steps), with axe clean. Its local pictures were deleted.
+- `db:docs` and `machines:docs`: regenerated (`docs/data/events.md`, the two machines).
 
 ## Review
 
