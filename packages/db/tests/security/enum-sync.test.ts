@@ -168,6 +168,8 @@ const PAIRS: Record<string, readonly string[]> = {
   inbox_items_kind_check: INBOX_ITEM_KINDS,
   inbox_items_state_check: INBOX_ITEM_STATES,
   inbox_items_subject_type_check: INBOX_SUBJECT_TYPES,
+  // AU1: what a run's trace is about.
+  agent_run_traces_subject_type_check: INBOX_SUBJECT_TYPES,
   inbox_items_segment_check: SegmentSchema.options,
   inbox_items_consent_channel_check: ConsentChannelSchema.options,
   // Only routed work carries the channel of a consent that came with the enquiry.
