@@ -27,25 +27,48 @@ check() { # check <description> <command...>: passes when the command succeeds
 contains() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
 
-# The stand-in pg_restore: its version, a listing with the copy's time, and a restore that prints
-# the log in STUB_LOG. Every call is written down, with its arguments.
+# The stand-ins, in a folder PG_TOOLS names: psql answers its version (STUB_PSQL_VERSION) and
+# hands everything else to the real psql; pg_restore answers its version (STUB_VERSION), a listing
+# with the copy's time and STUB_TABLES tables' data, and a restore that prints the log in STUB_LOG;
+# pg_dump answers its version (STUB_DUMP_VERSION) and writes a stand-in copy to its standard output.
+# Every call but a version's is written down with its arguments, and with the SHA-256 of what it
+# read on its standard input for pg_restore.
 STUB="$WORK/bin"
 mkdir -p "$STUB"
-ln -s "$(command -v psql)" "$STUB/psql"
+REAL_PSQL=$(command -v psql)
+cat > "$STUB/psql" << EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" --version "* ]]; then echo psql >> "\$STUB_VERSIONS"; echo "psql (PostgreSQL) \${STUB_PSQL_VERSION:-17.6}"; exit 0; fi
+printf 'psql %s\n' "\$*" >> "\$STUB_CALLS"
+exec "$REAL_PSQL" "\$@"
+EOF
 cat > "$STUB/pg_restore" << 'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$STUB_CALLS"
+if [[ " $* " == *" --version "* ]]; then echo pg_restore >> "$STUB_VERSIONS"; echo "pg_restore (PostgreSQL) ${STUB_VERSION:-17.6}"; exit 0; fi
+printf 'pg_restore %s (input %s)\n' "$*" "$(sha256sum | cut -d' ' -f1)" >> "$STUB_CALLS"
 case " $* " in
-  *" --version "*) echo "pg_restore (PostgreSQL) ${STUB_VERSION:-17.6}" ;;
   *" --list "*)
     printf ';\n; Archive created at %s UTC\n;     Format: CUSTOM\n' "${STUB_TIME:-2026-11-30 10:00:00}"
     printf ';     Dumped from database version: 17.6\n;     Dumped by pg_dump version: 17.6\n;\n'
-    printf '7; 0 0 TABLE DATA public entities postgres\n' ;;
+    for i in $(seq 1 "${STUB_TABLES:-1}"); do printf '%d; 0 0 TABLE DATA public t%d postgres\n' "$i" "$i"; done ;;
   *) cat "$STUB_LOG"; exit "${STUB_EXIT:-0}" ;;
 esac
 EOF
-chmod +x "$STUB/pg_restore"
-export PG_BIN=$STUB STUB_CALLS="$WORK/calls" STUB_LOG="$WORK/restore.log"
+cat > "$STUB/pg_dump" << 'EOF'
+#!/usr/bin/env bash
+if [[ " $* " == *" --version "* ]]; then echo pg_dump >> "$STUB_VERSIONS"; echo "pg_dump (PostgreSQL) ${STUB_DUMP_VERSION:-17.6}"; exit 0; fi
+printf 'pg_dump %s (password %s)\n' "$*" "${PGPASSWORD:+given}" >> "$STUB_CALLS"
+printf 'a stand-in copy'
+EOF
+# A command prefix as PG_TOOLS may name one (`docker run … <image>`): it notes that it ran and
+# runs the named tool from the stand-ins' folder.
+cat > "$WORK/run-elsewhere" << EOF
+#!/usr/bin/env bash
+printf 'prefix %s\n' "\$1" >> "\$STUB_CALLS"
+exec "$STUB/\$1" "\${@:2}"
+EOF
+chmod +x "$STUB/psql" "$STUB/pg_restore" "$STUB/pg_dump" "$WORK/run-elsewhere"
+export PG_TOOLS=$STUB STUB_CALLS="$WORK/calls" STUB_VERSIONS="$WORK/versions" STUB_LOG="$WORK/restore.log"
 : > "$STUB_LOG"
 
 COPY="$WORK/copy.dump"
@@ -57,7 +80,7 @@ REMOTE='postgresql://postgres.abcdefghijklmnopqrst:a-remote-secret@aws-0-ap-sout
 run() {
   local name=$1
   shift
-  rm -f "$STUB_CALLS" "$WORK/$name.md"
+  rm -f "$STUB_CALLS" "$STUB_VERSIONS" "$WORK/$name.md"
   bash "$DRILL" --record "$WORK/$name.md" "$@" < /dev/null > "$WORK/$name.out" 2>&1
   echo $? > "$WORK/$name.code"
 }
@@ -70,7 +93,7 @@ RESTORE_TARGET_URL="postgresql://postgres.$ref:secret@aws-0-ap-south-1.pooler.su
   run production --copy "$COPY" --sha256 "$SHA" --scratch
 check 'production is refused by its ref' code production 2
 check 'production: refused by name' contains "$WORK/production.out" 'names the production project'
-check 'production: no tool ran' untouched
+check 'production: nothing connected' untouched
 RESTORE_TARGET_URL="postgresql://postgres:secret@db.${ref^^}.supabase.co:5432/postgres" \
   run production-upper --copy "$COPY" --sha256 "$SHA" --scratch
 check 'production is refused in capitals too' code production-upper 2
@@ -96,14 +119,21 @@ check 'none of these printed a password' lacks "$WORK/remote.out" 'a-remote-secr
 RESTORE_TARGET_URL='postgresql://postgres:secret@127.0.0.1:1/nothing' \
   run wrong-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})"
 check 'a wrong SHA-256 fails the drill' code wrong-hash 1
-check 'a wrong SHA-256: no tool ran' untouched
+check 'a wrong SHA-256: no tool ran' test ! -e "$STUB_CALLS" -a ! -e "$STUB_VERSIONS"
 check 'a wrong SHA-256: the record says fail' contains "$WORK/wrong-hash.md" '**Result: fail**'
 check 'a wrong SHA-256: the record names step 1' contains "$WORK/wrong-hash.md" '| 1 The copy | fail |'
-check 'the SHA-256 may be given in capitals' bash -c "RESTORE_TARGET_URL='$TEST_DB' STUB_VERSION=16.1 bash '$DRILL' --record '$WORK/upper.md' --copy '$COPY' --sha256 '${SHA^^}' 2>&1 | grep -q 'pg_dump 17'"
+check 'the SHA-256 may be given in capitals' bash -c "RESTORE_TARGET_URL='$TEST_DB' STUB_VERSION=16.1 bash '$DRILL' --record '$WORK/upper.md' --copy '$COPY' --sha256 '${SHA^^}' 2>&1 | grep -q 'needs the PostgreSQL 17 client tools'"
 
-# A pg_restore older than 17 cannot read the copy.
+# Where the tools are (PG_TOOLS) and their version, checked before anything connects.
 RESTORE_TARGET_URL=$TEST_DB STUB_VERSION=16.4 run old-tools --copy "$COPY" --sha256 "$SHA"
-check 'pg_restore 16 is refused' contains "$WORK/old-tools.out" 'cannot read a copy made by pg_dump 17'
+check 'pg_restore 16 is refused' contains "$WORK/old-tools.out" 'The drill needs the PostgreSQL 17 client tools, and pg_restore in the folder PG_TOOLS names is 16.4.'
+check 'pg_restore 16: nothing connected' untouched
+RESTORE_TARGET_URL=$TEST_DB STUB_PSQL_VERSION=16.15 run old-psql --pitr --restore-point now
+check 'psql 16 is refused' contains "$WORK/old-psql.out" 'and psql in the folder PG_TOOLS names is 16.15'
+RESTORE_TARGET_URL=$TEST_DB PG_TOOLS="$WORK/no-such-command" run no-tools --copy "$COPY" --sha256 "$SHA"
+check 'a PG_TOOLS that runs nothing is refused' contains "$WORK/no-tools.out" 'psql cannot be run through the command in PG_TOOLS'
+RESTORE_TARGET_URL=$REMOTE DATABASE_CA_CERT=certificate PG_TOOLS="$WORK/run-elsewhere" run prefix-remote --copy "$COPY" --sha256 "$SHA" --scratch
+check 'a command in PG_TOOLS is refused for a hosted target' contains "$WORK/prefix-remote.out" 'for a database on this machine only'
 
 # Reading pg_restore's errors.
 . "$DRILL"
@@ -191,6 +221,44 @@ RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL="${LOCAL/127.0.0.1/localhost}" run 
 check 'the source may not be the target under another name' contains "$WORK/same-host.out" 'are the same database'
 RESTORE_TARGET_URL=$LOCAL run old-point --pitr --restore-point "$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
 check 'a restore point older than the RPO fails' contains "$WORK/old-point.md" '| 7 Recovery targets | fail |'
+
+# The copy reaches pg_restore on its standard input, for the listing and the restore.
+: > "$STUB_LOG"
+RESTORE_TARGET_URL=$TEST_DB run stdin --copy "$COPY" --sha256 "$SHA"
+check 'the copy is listed from standard input' grep -qE "^pg_restore --list \(input $SHA\)$" "$STUB_CALLS"
+check 'the copy is restored from standard input' grep -qE "^pg_restore .*--verbose \(input $SHA\)$" "$STUB_CALLS"
+check 'the copy is never named to pg_restore by its path' lacks "$STUB_CALLS" "$COPY"
+
+# PG_TOOLS as a command: every tool runs through it, for a database on this machine.
+RESTORE_TARGET_URL=$TEST_DB PG_TOOLS="$WORK/run-elsewhere" run prefix --copy "$COPY" --sha256 "$SHA"
+check 'a command in PG_TOOLS runs pg_restore' contains "$STUB_CALLS" 'prefix pg_restore'
+check 'a command in PG_TOOLS runs psql' contains "$STUB_CALLS" 'prefix psql'
+check 'a command in PG_TOOLS: the restore passes step 3' contains "$WORK/prefix.md" '| 3 Restore | pass |'
+check 'a command in PG_TOOLS: the tools are named in the record' contains "$WORK/prefix.md" '| Tools | psql (PostgreSQL) 17.6; pg_restore (PostgreSQL) 17.6 |'
+
+# No PG_TOOLS: the tools on PATH.
+RESTORE_TARGET_URL=$LOCAL PG_TOOLS='' PATH="$STUB:$PATH" run on-path --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+check 'without PG_TOOLS the tools on PATH are used' contains "$WORK/on-path.md" '**Result: pass**'
+RESTORE_TARGET_URL=$LOCAL PG_TOOLS='' STUB_PSQL_VERSION=16.2 PATH="$STUB:$PATH" run on-path-16 --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+check 'without PG_TOOLS a psql below 17 on PATH is refused' contains "$WORK/on-path-16.out" 'and psql on PATH is 16.2.'
+
+# make-copy.sh: the backup job's flags and schemas, the tools' version, the table check.
+MAKE="$ROOT/tools/ops/make-copy.sh"
+rm -f "$STUB_CALLS"
+COPY_SOURCE_URL=$LOCAL STUB_TABLES=500 bash "$MAKE" "$WORK/made.dump" > "$WORK/make.out" 2>&1
+check 'make-copy keeps the copy' contains "$WORK/make.out" "Kept $WORK/made.dump (SHA-256 $(sha256sum "$WORK/made.dump" | cut -d' ' -f1)), the data of 500 tables"
+check 'make-copy: the copy is what pg_dump wrote' test "$(cat "$WORK/made.dump")" = 'a stand-in copy'
+check "make-copy: the backup job's flags" grep -qE '^pg_dump .*--role=app_backup --format=custom --compress=9 --no-password --schema=public --schema=app --schema=audit_archive --schema=audit_partitions --schema=crm_partitions --schema=drizzle \(password given\)$' "$STUB_CALLS"
+check 'make-copy: no password on a command line' lacks "$STUB_CALLS" "$PASSWORD"
+check 'make-copy: no password on the screen' lacks "$WORK/make.out" "$PASSWORD"
+COPY_SOURCE_URL=$LOCAL STUB_TABLES=3 bash "$MAKE" "$WORK/short.dump" > "$WORK/short.out" 2>&1
+check 'make-copy: a copy missing tables is not kept' bash -c "grep -q 'holds the data of 3 tables' '$WORK/short.out' && test ! -e '$WORK/short.dump'"
+COPY_SOURCE_URL=$LOCAL STUB_DUMP_VERSION=16.15 bash "$MAKE" "$WORK/old.dump" > "$WORK/old-dump.out" 2>&1
+check 'make-copy: pg_dump 16 is refused' contains "$WORK/old-dump.out" 'and pg_dump in the folder PG_TOOLS names is 16.15'
+COPY_SOURCE_URL=$REMOTE bash "$MAKE" "$WORK/remote.dump" > "$WORK/make-remote.out" 2>&1
+check 'make-copy: an address not on this machine is refused' contains "$WORK/make-remote.out" 'copies a local database only'
+COPY_SOURCE_URL=$LOCAL PG_TOOLS="$WORK/run-elsewhere" STUB_TABLES=500 bash "$MAKE" "$WORK/prefixed.dump" > "$WORK/make-prefix.out" 2>&1
+check 'make-copy through a command in PG_TOOLS' bash -c "grep -q '^Kept' '$WORK/make-prefix.out' && test \"\$(cat '$WORK/prefixed.dump')\" = 'a stand-in copy'"
 
 if ((fail)); then
   echo 'restore-drill-test: failed'

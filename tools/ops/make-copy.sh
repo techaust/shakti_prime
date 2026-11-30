@@ -8,7 +8,11 @@
 # The address is COPY_SOURCE_URL, or else DATABASE_URL_MIGRATOR, from the environment or the
 # repository's .env: a superuser on this machine, which takes app_backup's role for the copy
 # (`--role`), since app_backup has no password here. Any address not on this machine is refused.
-# PG_BIN names the folder of the PostgreSQL 17 client tools when they are not on PATH.
+# PG_TOOLS says where the PostgreSQL 17 client tools are, as for restore-drill.sh (a folder, or a
+# command the tool's name follows); the tools on PATH when it is empty. pg_dump writes the copy to
+# its standard output, so it lands here wherever the tools run; such a copy carries no offsets of
+# its tables' data, which matters only to a restore that skips around in it, and the drill reads a
+# copy from start to end.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -36,16 +40,12 @@ schemas=$(grep -A 2 '"Name": "SCHEMAS"' "$ROOT/infra/aws/backups.yaml" |
   sed -n 's/^ *"Value": "\([a-z_ ]*\)"$/\1/p')
 [[ -n $schemas ]] || refuse 'the schemas cannot be read from infra/aws/backups.yaml.'
 
-bin=${PG_BIN:+$PG_BIN/}
-PSQL=${bin}psql
-dump=${bin}pg_dump
-version=$("$dump" --version)
-[[ $version =~ \)\ ([0-9]+) && ${BASH_REMATCH[1]} -ge 17 ]] ||
-  refuse "$version is older than the backup job's pg_dump 17: use the PostgreSQL 17 client (PG_BIN)."
+tools_from_env
+for tool in psql pg_dump pg_restore; do require_tool "$tool" > /dev/null; done
 
 export TZ=UTC0 PGCONNECT_TIMEOUT=30 PGAPPNAME=shakti-make-copy
 # How many tables of the BOS's schemas app_backup may read: the backup job's own query.
-expected=$(pg_run "$url" "$PSQL" '--dbname={dsn}' --no-psqlrc --no-password --tuples-only \
+expected=$(pg_run "$url" psql '--dbname={dsn}' --no-psqlrc --no-password --tuples-only \
   --no-align --quiet --set=ON_ERROR_STOP=1 --set=schemas="$schemas" <<'SQL' 2>&1 | scrub
 set role app_backup;
 select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -63,9 +63,15 @@ fi
 args=()
 for schema in $schemas; do args+=("--schema=$schema"); done
 umask 077
-pg_run "$url" "$dump" '--dbname={dsn}' --role=app_backup --format=custom --compress=9 --no-password \
-  "${args[@]}" --file="$out" 2>&1 | scrub
-tables=$(TZ=UTC0 "${bin}pg_restore" --list "$out" | grep -c ' TABLE DATA ' || true)
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
+if ! pg_run "$url" pg_dump '--dbname={dsn}' --role=app_backup --format=custom --compress=9 \
+  --no-password "${args[@]}" > "$out" 2> "$errors"; then
+  scrub < "$errors" >&2
+  rm -f "$out"
+  refuse 'pg_dump could not copy the database. Nothing was kept.'
+fi
+tables=$(pg_tool pg_restore --list < "$out" | grep -c ' TABLE DATA ' || true)
 if [ "$tables" -lt "$expected" ]; then
   rm -f "$out"
   refuse "the copy holds the data of ${tables} tables; app_backup may read ${expected}. Nothing was kept."

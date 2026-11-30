@@ -24,7 +24,13 @@
 #
 # --source compares the restored row counts with RESTORE_SOURCE_URL's (production's migrator
 # address in a real drill), read in read-only transactions only, for the rows made before the
-# copy's time. PG_BIN names the folder of the PostgreSQL 17 client tools when they are not on PATH.
+# copy's time.
+#
+# PG_TOOLS says where the PostgreSQL 17 client tools are: a folder that holds them, or a command the
+# tool's name and arguments follow (for example `docker run --rm -i --network host ... <image>`, for
+# a database on this machine only); the tools on PATH when it is empty. Their version is checked at
+# the start, and anything below 17 is refused. The copy reaches pg_restore on its standard input,
+# so it is read the same way wherever the tools run.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -197,20 +203,77 @@ check_target() {
   fi
 }
 
+# ---------------------------------------------------------------------------------------------
+# The PostgreSQL tools
+
+# PG_TOOLS read once: a folder (TOOL_DIR), a command prefix (TOOL_PREFIX), or neither (PATH).
+TOOL_DIR=''
+TOOL_PREFIX=()
+tools_from_env() {
+  local where=${PG_TOOLS:-}
+  TOOL_DIR='' TOOL_PREFIX=()
+  if [[ -z $where ]]; then return 0; fi
+  if [[ -d $where ]]; then
+    TOOL_DIR=$where
+  else
+    read -ra TOOL_PREFIX <<< "$where"
+  fi
+}
+
+# Where the tools are, for a sentence.
+tools_place() {
+  if ((${#TOOL_PREFIX[@]} > 0)); then
+    echo 'through the command in PG_TOOLS'
+  elif [[ -n $TOOL_DIR ]]; then
+    echo 'in the folder PG_TOOLS names'
+  else
+    echo 'on PATH'
+  fi
+}
+
+# Runs one tool ($1) with its arguments, from where PG_TOOLS says.
+pg_tool() {
+  local name=$1
+  shift
+  if ((${#TOOL_PREFIX[@]} > 0)); then
+    "${TOOL_PREFIX[@]}" "$name" "$@"
+  elif [[ -n $TOOL_DIR ]]; then
+    "$TOOL_DIR/$name" "$@"
+  else
+    "$name" "$@"
+  fi
+}
+
+# Refuses a tool that cannot run or is older than PostgreSQL 17; prints its version line.
+require_tool() {
+  local name=$1 version major=''
+  version=$(pg_tool "$name" --version 2> /dev/null | head -n 1) || version=''
+  [[ -n $version ]] ||
+    refuse "$name cannot be run $(tools_place). Install the PostgreSQL 17 client tools, or name where they are in PG_TOOLS."
+  if [[ $version =~ \(PostgreSQL\)\ ([0-9]+) ]]; then major=${BASH_REMATCH[1]}; fi
+  [[ -n $major ]] && ((major >= 17)) ||
+    refuse "The drill needs the PostgreSQL 17 client tools, and $name $(tools_place) is ${version##* }. Name the version 17 tools in PG_TOOLS."
+  printf '%s\n' "$version"
+}
+
 # Runs a PostgreSQL tool ($2...) against an address ($1): the tool is given the address without its
 # password (`{dsn}` in its arguments), the password through PGPASSWORD, and verified TLS when the
 # address is not on this machine.
 pg_run() {
-  local url=$1 dsn arg args=() tls=()
+  local url=$1 dsn arg args=()
   shift
   dsn=$(url_without_password "$url")
   for arg in "$@"; do args+=("${arg//\{dsn\}/$dsn}"); done
-  if is_local_host "$(url_host "$url")"; then
-    tls=(-u PGSSLMODE -u PGSSLROOTCERT)
-  else
-    tls=(PGSSLMODE=verify-full "PGSSLROOTCERT=$CA_FILE")
-  fi
-  env "${tls[@]}" PGPASSWORD="$(percent_decode "$(url_password "$url")")" "${args[@]}"
+  (
+    if is_local_host "$(url_host "$url")"; then
+      unset PGSSLMODE PGSSLROOTCERT
+    else
+      export PGSSLMODE=verify-full PGSSLROOTCERT=$CA_FILE
+    fi
+    PGPASSWORD=$(percent_decode "$(url_password "$url")")
+    export PGPASSWORD
+    pg_tool "${args[@]}"
+  )
 }
 
 # One query, in a read-only transaction, printing its rows unaligned. Extra arguments are psql
@@ -219,7 +282,7 @@ query() {
   local url=$1 sql=$2 vars=() v
   shift 2
   for v in "$@"; do vars+=("--set=$v"); done
-  pg_run "$url" "$PSQL" '--dbname={dsn}' --no-psqlrc --no-password --quiet --tuples-only \
+  pg_run "$url" psql '--dbname={dsn}' --no-psqlrc --no-password --quiet --tuples-only \
     --no-align --set=ON_ERROR_STOP=1 "${vars[@]}" <<SQL
 begin transaction read only;
 $sql
@@ -229,7 +292,7 @@ SQL
 
 # One statement that writes (step 2 only).
 execute() {
-  pg_run "$1" "$PSQL" '--dbname={dsn}' --no-psqlrc --no-password --quiet --tuples-only \
+  pg_run "$1" psql '--dbname={dsn}' --no-psqlrc --no-password --quiet --tuples-only \
     --no-align --set=ON_ERROR_STOP=1 --command="$2"
 }
 
@@ -413,7 +476,7 @@ main() {
   RECORD=${RECORD:-restore-drill-$(date -u +%Y%m%dT%H%M%SZ).md}
   TARGET_URL=${RESTORE_TARGET_URL:-}
   SOURCE_URL=${RESTORE_SOURCE_URL:-}
-  TARGET_KIND=local COPY_TIME='' TOOLS='not read'
+  TARGET_KIND=local COPY_TIME='' TOOLS='not read yet'
   remember_secrets "$TARGET_URL"
   remember_secrets "$SOURCE_URL"
 
@@ -428,7 +491,10 @@ main() {
     end_step '1 The copy' pass 'SHA-256 matches the build'
   fi
 
-  # The target, the source and the tools, before anything connects.
+  # The tools, then the target and the source, before anything connects.
+  tools_from_env
+  TOOLS=$(require_tool psql)
+  if [[ $MODE == copy ]]; then TOOLS="$TOOLS; $(require_tool pg_restore)"; fi
   [[ -n $TARGET_URL ]] || refuse 'RESTORE_TARGET_URL is not set.'
   check_target "$TARGET_URL"
   is_local_host "$(url_host "$TARGET_URL")" || TARGET_KIND=scratch
@@ -437,18 +503,6 @@ main() {
     check_address RESTORE_SOURCE_URL "$SOURCE_URL"
     [[ $SOURCE_URL != "$TARGET_URL" ]] || refuse 'RESTORE_SOURCE_URL is the target.'
   fi
-  local bin=${PG_BIN:+$PG_BIN/}
-  PSQL=${bin}psql PG_RESTORE=${bin}pg_restore
-  command -v "$PSQL" > /dev/null || refuse 'psql is not on PATH: install the PostgreSQL 17 client, or set PG_BIN.'
-  if [[ $MODE == copy ]]; then
-    command -v "$PG_RESTORE" > /dev/null || refuse 'pg_restore is not on PATH: install the PostgreSQL 17 client, or set PG_BIN.'
-    TOOLS=$("$PG_RESTORE" --version)
-    [[ $TOOLS =~ \)\ ([0-9]+) && ${BASH_REMATCH[1]} -ge 17 ]] ||
-      refuse "$TOOLS cannot read a copy made by pg_dump 17: use the PostgreSQL 17 client (PG_BIN)."
-  else
-    TOOLS=$("$PSQL" --version)
-  fi
-
   umask 077
   WORK=$(mktemp -d)
   trap 'rm -rf "$WORK"' EXIT
@@ -457,6 +511,8 @@ main() {
   [[ $TARGET_KIND == local ]] || hosted=yes
   if [[ $SOURCE == yes ]] && ! is_local_host "$(url_host "$SOURCE_URL")"; then hosted=yes; fi
   if [[ $hosted == yes ]]; then
+    ((${#TOOL_PREFIX[@]} == 0)) ||
+      refuse 'PG_TOOLS names a command that runs the tools elsewhere, which is for a database on this machine only. For a hosted one, name a folder in PG_TOOLS or put the tools on PATH.'
     [[ -n ${DATABASE_CA_CERT:-} ]] || refuse 'DATABASE_CA_CERT is not set: a hosted address is reached only over verified TLS.'
     printf '%s\n' "$DATABASE_CA_CERT" > "$CA_FILE"
     if command -v cygpath > /dev/null; then CA_FILE=$(cygpath -w "$CA_FILE"); fi
@@ -488,7 +544,7 @@ main() {
   if [[ $MODE == copy ]]; then
     # The copy's own time, as pg_dump wrote it: read in UTC, the time zone the backup job runs in.
     local list
-    list=$(TZ=UTC0 "$PG_RESTORE" --list "$COPY" 2>&1) || refuse "pg_restore cannot list the copy: $list"
+    list=$(TZ=UTC0 pg_tool pg_restore --list < "$COPY" 2>&1) || refuse "pg_restore cannot list the copy: $list"
     local created
     created=$(sed -n 's/^;[[:space:]]*Archive created at \([0-9-]* [0-9:]*\).*$/\1/p' <<< "$list")
     COPY_TIME=$(date -u -d "$created" +%s 2> /dev/null) || refuse 'the copy names no time it was made.'
@@ -522,8 +578,8 @@ main() {
     # Step 3: the restore, its errors compared with the expected list.
     begin_step '3 Restore'
     local log="$WORK/restore.log" code=0
-    pg_run "$TARGET_URL" "$PG_RESTORE" '--dbname={dsn}' --no-owner --role=postgres \
-      --no-password --verbose "$COPY" 2>&1 | scrub > "$log" || code=$?
+    pg_run "$TARGET_URL" pg_restore '--dbname={dsn}' --no-owner --role=postgres \
+      --no-password --verbose < "$COPY" 2>&1 | scrub > "$log" || code=$?
     local errors ignored unexpected=0 seen=0 line entry message
     errors=$(restore_errors < "$log")
     ignored=$(ignored_errors < "$log")
