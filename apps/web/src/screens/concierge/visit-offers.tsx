@@ -120,7 +120,7 @@ export function VisitOffersLine({ entityId, threadId }: { entityId: number; thre
                   href={
                     `/projects/schedule?company=${String(entityId)}&tab=board&range=day&day=${istDay(new Date(picked.startsAt))}` as Route
                   }
-                  className="text-accent-text hover:underline"
+                  className="text-accent-text underline underline-offset-2"
                 >
                   {t('openSchedule')}
                 </Link>
