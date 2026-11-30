@@ -86,12 +86,7 @@ async function picturesOf(
 
 /** Why a paper was left "not sure" without an answer, as a code for the log. */
 export type NotSureCause =
-  | 'no_model'
-  | 'nothing_to_show'
-  | 'spend_cap'
-  | 'model_unavailable'
-  | 'copy_unreadable'
-  | 'failed';
+  'no_model' | 'nothing_to_show' | 'spend_cap' | 'model_unavailable' | 'copy_unreadable' | 'failed';
 
 /** A failure as the log names it: the domain code, or `failed`. */
 function causeOf(error: unknown, stage: 'copy' | 'model'): NotSureCause {
@@ -210,7 +205,11 @@ export async function takeInWhatsAppDocument(
     if (copy === undefined) throw new DomainError('not_found', `intake ${intakeId} has no copy`);
     const { answer, cause } = await answerFor(current, copy, deps);
     if (cause !== null) {
-      log.log('warn', 'documents.classify_not_sure', { requestId: deps.requestId, intakeId, cause });
+      log.log('warn', 'documents.classify_not_sure', {
+        requestId: deps.requestId,
+        intakeId,
+        cause,
+      });
     }
     await run(classifyDocument, { entityId, intakeId, answer });
     current = await facts(intakeId);

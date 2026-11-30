@@ -283,7 +283,7 @@ describe('the J7 definers', () => {
       sql`select * from app.document_intake_facts(${newId()}::uuid)`,
       sql`select app.document_intake_scanned(${newId()}::uuid, true)`,
       sql`select app.document_intake_masked(${newId()}::uuid, ${newId()}::uuid, 'b', 'k', 'image/jpeg', 1, ${SHA})`,
-      sql`select app.document_intake_classified(${newId()}::uuid, null, null, 'trial', null, null)`,
+      sql`select app.document_intake_classified(${newId()}::uuid, null, null, 'trial', null, null, 0.85)`,
       sql`select * from app.documents_request_deliver(${newId()}::uuid, '["words"]'::jsonb)`,
     ];
     // A Project Manager and an Executive hold neither documents.classify nor messaging.process.
@@ -341,6 +341,13 @@ describe('the queue’s definers', () => {
     expect(await failure(file(accountant))).toContain('are required');
     expect(await failure(reject(accountant))).toContain('is required');
     expect(await failure(file(engineer))).toContain('document not found');
+    // An engineer on the project who does not own its customer files nothing (review M1).
+    await asMigrator(
+      (m) => m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${project}, ${engineer.id}, ${manager.id})
+        on conflict do nothing`,
+    );
+    expect(await failure(file(engineer))).toContain('documents.write over the customer');
     expect(await failure(reject(engineer))).toContain('document not found');
     const workers = principalFor('system:workers', [E]);
     expect(await failure(reject(workers))).toContain('is required');

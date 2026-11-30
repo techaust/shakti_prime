@@ -37,7 +37,11 @@ import {
 import { deliverDocumentRequest, requestDocuments } from '../../src/commands/documents/request';
 import { setDocumentTrial } from '../../src/commands/documents/trial';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { fileDocumentIntake, rejectDocumentIntake } from '../../src/commands/documents/queue';
+import {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from '../../src/commands/documents/queue';
 import { takeInWhatsAppDocument } from '../../src/documents/take-in';
 import { createAiProvider } from '../../src/ai/provider';
 import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/transport';
@@ -91,7 +95,9 @@ async function refusal(
 }
 
 /** The database's own refusal of a statement: its SQLSTATE and message. */
-async function databaseRefusal(promise: Promise<unknown>): Promise<{ code: string; message: string }> {
+async function databaseRefusal(
+  promise: Promise<unknown>,
+): Promise<{ code: string; message: string }> {
   try {
     await promise;
   } catch (e) {
@@ -560,6 +566,40 @@ describe('a customer’s WhatsApp document', () => {
     expect(await documentsOf(customer.accountId)).toHaveLength(1);
   });
 
+  it('decides on the answer as given and stores it rounded (review L2)', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const intakeId = await takeIn(await mediaOn(customer.threadId ?? ''));
+    expect(await classify(intakeId, { kind: 'site_photo', confidence: 0.8496 })).toMatchObject({
+      reviewReason: 'low_confidence',
+    });
+    expect(await intake(intakeId)).toMatchObject({ confidence: '0.850', document_id: null });
+  });
+
+  it('is refused by the filing definer below the threshold, whatever the command asks (review L1)', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const intakeId = await takeIn(await mediaOn(customer.threadId ?? ''));
+    const force = (confidence: number, threshold: number | null) =>
+      databaseRefusal(
+        asPrincipal(workers(), (ctx) =>
+          ctx.tx.execute(
+            sql`select app.document_intake_classified(${intakeId}::uuid, 'electricity_bill',
+                                                      ${confidence}::numeric, null,
+                                                      'electricity_bill', ${newId()}::uuid,
+                                                      ${threshold}::numeric)`,
+          ),
+        ),
+      );
+    const below = {
+      code: '42501',
+      message: 'the platform files only a confidence at or above the threshold',
+    };
+    expect(await force(0.5, 0.85)).toEqual(below);
+    expect(await force(0.99, null)).toEqual(below);
+    expect(await documentsOf(customer.accountId)).toEqual([]);
+  });
+
   it('waits for a person when the model was not sure, or named a kind not asked for', async () => {
     const customer = await customerProject();
     await askSurvey(customer);
@@ -934,6 +974,78 @@ describe('documents waiting for a person', () => {
       },
     ]);
     expect(await documentsOf(customer.accountId)).toEqual([]);
+  });
+
+  it('open a masked copy, auditing each opening of an identity paper (review H1)', async () => {
+    const paper = await waiting({ kind: 'identity_proof', confidence: 0.5 }, AADHAAR);
+    const plain = await waiting({ kind: 'electricity_bill', confidence: 0.5 });
+    const openings = async (intakeId: string) =>
+      asMigrator(
+        (m) => m<{ actor: string; entity_id: number; after: Record<string, unknown> }[]>`
+          select actor_principal_id as actor, entity_id, after_json as after from audit_logs
+           where command = 'documents.intake.view' and aggregate_id = ${intakeId}`,
+      );
+    const view = await run<{ intakeId: string; fileId: string; sensitive: boolean }>(
+      manager,
+      viewDocumentIntake,
+      { entityId: E, intakeId: paper.intakeId },
+    );
+    expect(view).toEqual({
+      intakeId: paper.intakeId,
+      fileId: (await intake(paper.intakeId)).masked_file_id,
+      sensitive: true,
+    });
+    expect(await openings(paper.intakeId)).toEqual([
+      {
+        actor: manager.id,
+        entity_id: E,
+        after: { documentKind: 'identity_proof', sensitive: true },
+      },
+    ]);
+    // An ordinary paper opens without a row, as J3's ordinary documents do.
+    await run(manager, viewDocumentIntake, { entityId: E, intakeId: plain.intakeId });
+    expect(await openings(plain.intakeId)).toEqual([]);
+    const gm = await createTestPrincipal('general_manager', [E]);
+    expect(
+      await refusal(run(gm, viewDocumentIntake, { entityId: E, intakeId: paper.intakeId })),
+    ).toMatchObject({ code: 'forbidden', reason: 'document_sensitive_forbidden' });
+    for (const who of [inventory, principalFor('agent:orchestrator', [E])]) {
+      expect(
+        await refusal(run(who, viewDocumentIntake, { entityId: E, intakeId: plain.intakeId })),
+      ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    }
+    expect(await openings(paper.intakeId)).toHaveLength(1);
+  });
+
+  it('are filed by an engineer on the project only as the customer’s owner (review M1)', async () => {
+    const { customer, intakeId } = await waiting(null);
+    await asMigrator(
+      (m) => m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${customer.projectId}, ${engineer.id}, ${manager.id})`,
+    );
+    expect(
+      await refusal(
+        run(engineer, fileDocumentIntake, {
+          entityId: E,
+          intakeId,
+          kind: 'electricity_bill',
+          requirementKey: 'electricity_bill',
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(await intake(intakeId)).toMatchObject({ state: 'masked', document_id: null });
+    // Once the engineer owns the customer in the company, J3's rule lets them file it.
+    await asMigrator(
+      (m) => m`update account_entities set owner_id = ${engineer.id}
+                where account_id = ${customer.accountId} and entity_id = ${E}`,
+    );
+    await run(engineer, fileDocumentIntake, {
+      entityId: E,
+      intakeId,
+      kind: 'electricity_bill',
+      requirementKey: 'electricity_bill',
+    });
+    expect(await intake(intakeId)).toMatchObject({ state: 'ready' });
   });
 
   it('are filed and rejected only by people who write the project, of its company', async () => {

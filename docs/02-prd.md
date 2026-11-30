@@ -394,7 +394,7 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | PRJ-01, PRJ-02, PRJ-03 | 4 | — | Project and subsidy-gate machines: `packages/domain/src/state-machines/machines.test.ts` |
 | PRJ-04 to PRJ-07 | 4 | — | — |
 | WA-01, WA-03, WA-04 | 2 | W1 | `apps/web/src/integrations/whatsapp/whatsapp.test.ts`, `packages/contracts/src/api/webhooks.test.ts`; the WhatsApp suites `packages/db/tests/security/whatsapp.test.ts`, `packages/domain/tests/commands/messaging.test.ts`, `apps/web/tests/whatsapp.test.ts`, `packages/domain/src/messaging/send-checks.test.ts` and `apps/web/e2e/messages.spec.ts` |
-| WA-02 | 4 | — | Masking: `apps/web/src/workers/ocr/plan-masks.test.ts`, `apps/web/src/workers/ocr/qr-cover.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts` |
+| WA-02 | 4 | — | Masking: `apps/web/src/workers/ocr/plan-masks.test.ts`, `apps/web/src/workers/ocr/qr-cover.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts`; asking, filing, the threshold and the queue (J7): `packages/domain/tests/commands/document-collection.test.ts`, `packages/db/tests/security/document-collection.test.ts`, `packages/domain/src/ai/documents/document-sets.test.ts`, `apps/web/e2e/document-collection.spec.ts` |
 | FLD-01 to FLD-03 | 4 | — | Contracts: `packages/contracts/src/api/sync.test.ts`, `packages/contracts/src/api/field.test.ts`, `packages/contracts/src/api/mobile-auth.test.ts` |
 | FIN-01 | 5 | — | Numbering: `packages/domain/tests/numbering/next-document-no.test.ts` |
 | FIN-02, FIN-03 | 5 | — | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts` |
