@@ -98,8 +98,8 @@ beforeAll(async () => {
       await tx`insert into contacts (id, name, email, created_by) values
         (${contact}, ${`Privacy person ${tag}`}, ${`privacy-${tag.toLowerCase()}@shakti.test`}, ${owner.id}),
         (${otherContact}, ${`Privacy other ${tag}`}, null, ${owner.id})`;
-      await tx`insert into account_contacts (account_id, contact_id, created_by) values
-        (${account}, ${contact}, ${owner.id})`;
+      await tx`insert into account_contacts (account_id, contact_id, role, created_by) values
+        (${account}, ${contact}, 'owner', ${owner.id})`;
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by) values
         (${newId()}, ${contact}, ${`+9198${String(Date.now()).slice(-8)}`}, true, ${owner.id})`;
       await tx`insert into employees (id, entity_id, name, phone, joined_on, created_by) values

@@ -93,8 +93,8 @@ beforeAll(async () => {
         values (${newId()}, ${account}, 1, ${exec.id})`;
       await tx`insert into contacts (id, name, created_by)
         values (${contact}, ${`Privacy person ${tag}`}, ${exec.id})`;
-      await tx`insert into account_contacts (account_id, contact_id, created_by)
-        values (${account}, ${contact}, ${exec.id})`;
+      await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+        values (${account}, ${contact}, 'owner', ${exec.id})`;
       await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
         values (${lead}, 1, ${account}, ${pipeline}, ${stageId(1, 1)}, ${exec.id})`;
       await tx`insert into employees (id, entity_id, name, joined_on, created_by)
@@ -424,8 +424,8 @@ describe('privacy.request.erase', () => {
           values (${newId()}, ${ids.account}, 1, ${exec.id})`;
         await tx`insert into contacts (id, name, email, created_by)
           values (${ids.person}, ${`Erase person ${tag}`}, 'erase@shakti.test', ${exec.id})`;
-        await tx`insert into account_contacts (account_id, contact_id, created_by)
-          values (${ids.account}, ${ids.person}, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${ids.account}, ${ids.person}, 'owner', ${exec.id})`;
         await tx`insert into contact_phones (id, contact_id, e164, created_by)
           values (${newId()}, ${ids.person}, ${`+9197${String(Date.now()).slice(-8)}`}, ${exec.id})`;
         await tx`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)

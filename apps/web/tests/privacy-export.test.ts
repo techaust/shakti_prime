@@ -67,8 +67,8 @@ beforeAll(async () => {
         values (${newId()}, ${account}, 1, ${exec.id})`;
       await tx`insert into contacts (id, name, email, created_by)
         values (${contact}, ${`Export person ${tag}`}, ${`export-${tag.toLowerCase()}@shakti.test`}, ${exec.id})`;
-      await tx`insert into account_contacts (account_id, contact_id, created_by)
-        values (${account}, ${contact}, ${exec.id})`;
+      await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+        values (${account}, ${contact}, 'owner', ${exec.id})`;
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
         values (${newId()}, ${contact}, ${PHONE}, true, ${exec.id})`;
       // A note written before the masking at input, holding an Aadhaar number and a phone.
