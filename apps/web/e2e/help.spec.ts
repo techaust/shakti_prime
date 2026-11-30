@@ -64,7 +64,7 @@ test.describe('the help panel', () => {
     await panel.getByRole('link', { name: 'Download guide' }).click();
     const download = await saved;
     expect(download.suggestedFilename()).toBe('Guide for tele-callers.pdf');
-    const pdf = readFileSync((await download.path()) ?? '');
+    const pdf = readFileSync(await download.path());
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 });
