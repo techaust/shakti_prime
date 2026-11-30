@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
 | Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
-| State | cost write |
-| Next step | the lead reads the cost-write diff, then opens the pull request |
+| State | prepped |
+| Next step | the lead reads the prep after R3; a light re-take after J3 follows |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -571,3 +571,60 @@ What the pictures show (I opened or measured each one):
 - **J5's phone `schedule-visit-clash`:** the dialog reads the same. Only the magenta masks over it moved, and the picture is one pixel shorter (957 → 956). The picture is taken of the dialog alone, but the masks of the board behind it show through. Behind it, the queue of projects waiting for a visit now holds J6's QC journey project as well, which shifts those masked rows. It was the same on the fresh database of the verify run. This is a fragility in J5's picture for the lead to know of, not a J6 change.
 
 `qc-costs.spec.ts` and J5's `schedule.spec.ts` pass on all three projects.
+
+### Integration prep after R3 (30-11-2026, cloud VM, seat worktree `j6-qc-costs`, slot 2: Postgres 54332, app 3032; `integrate.sh` on 54340)
+`main` at 4534c16e (#317 R3, with #318, #323, #324 and #326 before it) taken in by the merge commit 2d01d60e, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says, over the cost-write round (4e230198). `main` has since taken #328, which this prep does not hold.
+- **The merge:** no code conflicted, so `merge-union.py` had nothing to resolve. `merge-json.py` ran on `en.json` and found no key changed on both sides; `merge-copylint.py` took the copy-lint config.
+- **From `main`:** the three `home-executive` pictures, `docs/data/` (then generated again) and `js-budget.json`, with J6's two lines put back on it: the project page at 242 kB and `/settings/checklists` at 219 kB. `main`'s raises (`/price-master` 252, `/catalogue` 250, `/inventory/serials/[id]` 243) are kept.
+- **Then:** `pnpm install --offline --frozen-lockfile`, which installed #318's bumped packages from the store; `renumber-migrations.mjs origin/main 4e230198`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs`.
+- A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** J6's three now come after R3's 0291, with journal times after it: 0288 → 0292 `j6_qc_costs`, 0289 → 0293 `j6_qc_costs_rls`, 0290 → 0294 `j6_cost_write`. Their SQL is unchanged. 0294 still drops and recreates the insert policy 0293 makes, and nothing between them touches `project_cost_lines`. In DATABASE, the J6 rows now cite the new numbers (8 lines; R3's rows keep 0288 to 0291); the code cites none.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | U2's 0280; R3 does not redefine it | No clash. A diff of J6's 0293 against 0280 shows only the two added `qc_photo` lines. |
+| `files_purpose_check` | U2's 0279 (has `qc_photo`) | J6 does not redefine it, and R3 adds no file purpose. |
+| `app.next_document_no()`, `document_sequences_doc_type_check` | R3's 0289 and 0288 (the warranty claim series) | J6 redefines neither. |
+| `app.platform_only_permissions()` | TC2's 0284 | Neither R3 nor J6 redefines it. |
+| The notification and activity type checks | U2 | Neither R3 nor J6 redefines them. |
+| R3's import checks (`import_jobs_kind_check`, `import_mapping_templates_kind_check`, `import_rows_created_type_check`) | R3's 0288 | J6 touches no import table. |
+| R3's functions (`warranty_claims_guard`, `warranty_claim_record_credit`, `warranty_claim_record_cost`, `installed_base_add`, `installed_base_remove`) | 0289 to 0291 | No clash: none shares a name with J6's five. |
+| `vendors` | J6's `kind` column and check | R3 adds only a key from `warranty_claims` to `vendors`, and no column or check. |
+| `project_milestones`, `project_cost_lines` | J1's, J6's | R3 touches neither. |
+
+**After the merge:**
+- I compared every line each side added since the last merge with the merged files, for the 20 code and list files both sides changed. None is lost or doubled. The repeated `projects: {` in `e2e/support/users.ts` belongs to two different objects (`WARRANTY_JOURNEY`, `QC_JOURNEY`), and the repeated `'rejected'` in `contract-values.ts` sits in two different state lists.
+- The matrix fixture's offsets do not clash: R3 adds `per(e, 0x83)` (a warranty claim), which J6 does not use.
+
+**Fixed after a part ran, because the merge broke it:** the first `audit build jsbudget gitleaks` run failed only `jsbudget`, on four pages a little over `main`'s budgets: `/inventory/hubs` 247.2 of 247, `/admin/integrations` 245.2 of 245, `/inventory/serials/[id]` 243.0 of 243, `/admin/activity` 241.1 of 241. Each fits on `main`; with J6's Checklists entry beside R3's Warranty claims entry, the shared shell goes over. Following the 1 kB per share rule, I raised them to 248, 246, 244 and 242 kB, each with "Raised by 1 kB on 30-11-2026 for the shell's Checklists entry (J6) beside R3's: measured …" (b71fd9a5). `js-budget.json` is a checks file; the owner's `checks-ok` was already due.
+
+**A test that failed twice and then passed (not the merge's):** the first two `security dbverify` runs failed one web test. `outbox-replay.test.ts` "sends a replayed event under a new deduplication id each time, so the queue delivers it again" failed at line 103, `expect(sentUnder(id)).toEqual([id])`, receiving `[]`: the publisher sent no batch with the event the test had just written. db and domain passed in both (2450 and 1826).
+- The file passed alone twice on the slot database, and after the db and domain suites had left 745 events pending.
+- The whole web suite passed on the slot (47 files, 550 tests), and so did a full `pnpm test:security` on the slot.
+- The 42 web files that ran before it in the failed order left 2 due events. So no backlog explains it, and the web files run one at a time (`fileParallelism: false`).
+- In the two failed runs, vitest's cached order put it 43rd, after five files that ran later in the cost-write round: `lead-anonymise`, `outbox-event-route`, `quote-expiry`, `ready` and `tally-alerts`.
+- J6 changes no web test, no worker and no outbox code.
+- The third `integrate.sh` run, with the file 41st, passed. The test depends on what ran before it in a way I could not pin down; I leave it to the lead.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), on 2d01d60e for the first three parts and b71fd9a5 for the last:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier found nothing.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 172, domain 3300, web 1353 (1 skipped), field 52, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION FAILED` twice (the web test above), then `=== INTEGRATION PARTIAL (security dbverify)`. db 76 files, 2450 passed; domain 129 files, 1826 passed; web 47 files, 550 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: first `=== INTEGRATION FAILED` (`jsbudget` only, above), then, after the fix, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found nothing new (3 moderate, already ignored). The build passed, every page is within its budget (88 pages), and gitleaks scanned 44 commits and found no leaks. The project page measures 233.7 of 242 and `/settings/checklists` 210.8 of 219.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54332`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 277 passed; 6 pictures written | 277 passed, nothing written; committed 65f63d59 |
+| desktop-dark | 262 passed, 15 skipped; 6 pictures written | 262 passed, 15 skipped, nothing written; committed e04b8e1f |
+| phone | 262 passed, 15 skipped; 1 picture written | 262 passed, 15 skipped, nothing written; committed 5eadaeb4 |
+
+What the pictures show (I opened or measured each one):
+- **The menu (desktop, 5 a project):** `design`, `admin-agents`, `integration-health`, `settings-pipelines` and `qc-waiting` change only because the Executive's menu mask grew by J6's Checklists entry (8,1802 to 231,1836 on the full pages), on top of `main`'s pictures with R3's Warranty claims entry. Dark `settings-pipelines` also carries anti-aliasing differences (102 pixels, at most 2 levels apart).
+- **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along. The desktop page is 20 pixels taller (2618 → 2638), as the card fills the gap R3's card had left in the last row; the phone page is 110 taller (6210 → 6320).
+
+`qc-costs.spec.ts`, with its cost case run as Accounts, passes on all three projects, as do R3's journeys.
