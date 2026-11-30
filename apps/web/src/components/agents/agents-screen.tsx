@@ -282,7 +282,7 @@ export function AgentsScreen({
               return (
                 <li
                   key={type.actionType}
-                  className="border-border flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4"
+                  className="border-border flex flex-col gap-4 rounded-lg border p-4"
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="font-medium">{label}</p>

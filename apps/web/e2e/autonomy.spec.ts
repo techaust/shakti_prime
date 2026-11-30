@@ -33,6 +33,14 @@ test.describe('as an Executive', () => {
     test.skip(projectName() !== AUTONOMY.project, 'one project works the sign-off');
     await page.goto('/admin/agents');
     await showCompany(page, AUTONOMY.company.name);
+    // Every card lays out one way: its autonomy box under its name and figures.
+    const section = page.getByRole('region', { name: `What ${AUTONOMY.agent} may do` });
+    for (const card of await section.getByRole('listitem').all()) {
+      const name = await card.locator('p').first().boundingBox();
+      const box = await card.getByRole('combobox').boundingBox();
+      if (name === null || box === null) throw new Error('a card shows its name and its box');
+      expect(box.y).toBeGreaterThanOrEqual(name.y + name.height);
+    }
     const facts = actionCard(page, AUTONOMY.action);
     await expect(
       facts.getByText(/^In the last 90 days, [\d,]+ of [\d,]+ decisions approved without changes/),
@@ -82,12 +90,40 @@ test.describe('as an Executive', () => {
   });
 });
 
-test.describe('as a General Manager', () => {
-  test.use(signedInAs('gm'));
+test.describe('at the General Manager’s company', () => {
+  const ruleMet = 'Its record meets the rule, so an Executive may let it do this on its own here.';
+  const signOff = `Sign off ${AUTONOMY.agent}: ${AUTONOMY.action}`;
 
-  test('sees the figures but no Sign off', async ({ page }) => {
-    await page.goto('/admin/agents');
-    await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sign off / })).toHaveCount(0);
+  test.describe('as a General Manager', () => {
+    test.use(signedInAs('gm'));
+
+    test('sees the figures but no Sign off', async ({ page }) => {
+      await page.goto('/admin/agents');
+      await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
+      const facts = actionCard(page, AUTONOMY.action);
+      await expect(
+        facts.getByText(
+          /^In the last 90 days, [\d,]+ of [\d,]+ decisions approved without changes\./,
+        ),
+      ).toBeVisible();
+      await expect(facts.getByText(ruleMet)).toBeVisible();
+      await expect(facts.getByRole('button', { name: signOff })).toHaveCount(0);
+    });
+  });
+
+  test.describe('as an Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test('sees the same figures with Sign off', async ({ page }) => {
+      await page.goto(`/admin/agents?company=${String(AUTONOMY.gmCompany.entityId)}`);
+      await expect(
+        page.getByText(`These settings apply to ${AUTONOMY.gmCompany.name} only.`, {
+          exact: false,
+        }),
+      ).toBeVisible();
+      const facts = actionCard(page, AUTONOMY.action);
+      await expect(facts.getByText(ruleMet)).toBeVisible();
+      await expect(facts.getByRole('button', { name: signOff })).toBeVisible();
+    });
   });
 });

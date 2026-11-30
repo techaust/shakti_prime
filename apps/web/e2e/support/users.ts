@@ -441,6 +441,11 @@ export const AUTONOMY = {
   project: 'desktop-light',
   unedited: 200,
   rejected: 5,
+  /**
+   * The General Manager's company, where the same record is seeded with no setting changed, so a
+   * GM there sees the figures and no Sign off, and an Executive there sees one.
+   */
+  gmCompany: { entityId: 1, name: 'Shakti Supreme' },
 } as const;
 
 /**

@@ -24,23 +24,26 @@ export async function ensureAutonomyJourney(executiveId: string): Promise<void> 
       await tx`insert into agent_configs (id, agent, action_type, entity_id, autonomy, demoted_at, demotion_cause, created_by)
                values (${newId()}, ${AGENT}, ${TASK}, ${E}, 'needs_approval',
                        now() - interval '2 days', 'reversed', ${executiveId})`;
-      const [held] = await tx<{ n: number }[]>`
-        select count(*)::int as n from agent_actions
-         where entity_id = ${E} and agent = ${AGENT} and action_type = ${FACTS}
-           and autonomy = 'needs_approval' and state in ('approved', 'rejected')
-           and decided_at >= now() - interval '80 days'`;
-      if ((held?.n ?? 0) >= AUTONOMY.unedited + AUTONOMY.rejected) return;
-      const runId = newId();
-      await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
-               values (${runId}, ${E}, ${AGENT}, ${copilot}, 'call_summary', ${FACTS}, 'proposed', 'e2e-autonomy')`;
-      for (const [count, state] of [
-        [AUTONOMY.unedited, 'approved'],
-        [AUTONOMY.rejected, 'rejected'],
-      ] as const) {
-        await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, decided_by, decided_at, created_by)
-                 select gen_random_uuid(), ${E}, ${runId}, ${AGENT}, ${FACTS}, '{}'::jsonb,
-                        'needs_approval', ${state}, ${executiveId}, now() - interval '1 day', ${copilot}
-                   from generate_series(1, ${count})`;
+      // The record, in the journey's company and in the General Manager's.
+      for (const company of [E, AUTONOMY.gmCompany.entityId]) {
+        const [held] = await tx<{ n: number }[]>`
+          select count(*)::int as n from agent_actions
+           where entity_id = ${company} and agent = ${AGENT} and action_type = ${FACTS}
+             and autonomy = 'needs_approval' and state in ('approved', 'rejected')
+             and decided_at >= now() - interval '80 days'`;
+        if ((held?.n ?? 0) >= AUTONOMY.unedited + AUTONOMY.rejected) continue;
+        const runId = newId();
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+                 values (${runId}, ${company}, ${AGENT}, ${copilot}, 'call_summary', ${FACTS}, 'proposed', 'e2e-autonomy')`;
+        for (const [count, state] of [
+          [AUTONOMY.unedited, 'approved'],
+          [AUTONOMY.rejected, 'rejected'],
+        ] as const) {
+          await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, decided_by, decided_at, created_by)
+                   select gen_random_uuid(), ${company}, ${runId}, ${AGENT}, ${FACTS}, '{}'::jsonb,
+                          'needs_approval', ${state}, ${executiveId}, now() - interval '1 day', ${copilot}
+                     from generate_series(1, ${count})`;
+        }
       }
     }),
   );
