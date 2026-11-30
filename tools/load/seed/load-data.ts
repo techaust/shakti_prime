@@ -1,0 +1,163 @@
+// The load test's data (docs/04-architecture-appendix/load-test.md §3), on a database on this
+// machine or the staging project only, never production. From the repository root:
+//   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare [options]
+//   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume [options]
+//   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts [options]
+// `prepare` makes the load accounts, the website keys and the quote scenario's catalogue and leads;
+// run again, it changes only what is missing. `volume` adds website enquiries and imported lead
+// lists up to the numbers given. `accounts` signs every load account in afresh and writes the file
+// k6 reads (`tools/load/.out/k6-input-<local|staging>.json`), good for 12 hours of idleness.
+// Options: --email-domain <domain> (example.com), --staging-ref <project ref> (staging only),
+// --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
+// --leads <n> (100000) and --import-rows <n> (150000).
+// LOAD_TEST_PASSWORD is the load accounts' password, which this command sets and signs in with;
+// it is never written down. Every write is a domain command, as the first Executive, a load
+// account or the platform, as the app itself would make it.
+//
+// The environment comes from the repository's .env, as for every script: the database package
+// loads it when imported and opens no connection before the first query, so the target is decided
+// below before anything connects.
+import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
+import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
+import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
+import { checkTarget, TargetRefused } from '../lib/target.js';
+import { actor, loadAuth } from './auth';
+import { prepareCatalogue, prepareConverters } from './fixtures';
+import { prepareKeys, writeK6Input } from './keys';
+import { plannedAccounts, preparePeople } from './people';
+import { readState, writeState } from './state';
+import { importVolume, ingestVolume } from './volume';
+
+function arg(name: string): string | undefined {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+}
+
+function count(name: string, fallback: number): number {
+  const raw = arg(name);
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    console.error(`--${name} takes a whole number, not ${raw}`);
+    process.exit(1);
+  }
+  return n;
+}
+
+function log(line: string): void {
+  console.log(line);
+}
+
+const action = process.argv[2];
+if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
+  console.error(
+    'usage: load-data.ts prepare|volume|accounts [--email-domain <domain>] [--staging-ref <ref>] [--callers <n>] [--converters <n>] [--sized-leads <n>] [--leads <n>] [--import-rows <n>]',
+  );
+  process.exit(1);
+}
+
+// Where the data may go: the demo data loader's rule for the database (a database on this machine,
+// or the staging project named with --staging-ref, never production), and the k6 scripts' rule for
+// the site the sessions are for (BETTER_AUTH_URL: a local server or the staging site).
+let kind: 'local' | 'staging';
+let origin: string;
+try {
+  const database = demoTarget(process.env, arg('staging-ref'));
+  const site = checkTarget(process.env.BETTER_AUTH_URL);
+  if (site.kind !== database.kind) {
+    throw new TargetRefused('BETTER_AUTH_URL and the database are not the same environment.');
+  }
+  kind = site.kind;
+  origin = site.origin;
+} catch (error) {
+  if (error instanceof DemoTargetRefused || error instanceof TargetRefused) {
+    console.error(`refused: ${error.message}`);
+    process.exit(1);
+  }
+  throw error;
+}
+console.log(kind === 'local' ? `target: ${origin}, on this machine` : `target: ${origin}`);
+
+const password = process.env.LOAD_TEST_PASSWORD ?? '';
+if (password.length < 16) {
+  console.error('Set LOAD_TEST_PASSWORD to the load accounts’ password (16 characters or more).');
+  process.exit(1);
+}
+
+const emailDomain = (arg('email-domain') ?? 'example.com').trim().toLowerCase();
+if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(emailDomain)) {
+  console.error(`not an email domain: ${emailDomain}`);
+  process.exit(1);
+}
+
+if (kind === 'local') {
+  // On this machine the breached-password range service is not asked, as the end-to-end seed does
+  // not ask it: the run never depends on the network. Staging asks it as the site does.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.includes('pwnedpasswords')) return Promise.resolve(new Response('', { status: 200 }));
+    return realFetch(input, init);
+  };
+}
+
+const operator = await firstExecutive();
+if (operator.kind !== 'ready') {
+  console.error(
+    operator.kind === 'none'
+      ? 'There is no active Executive on this database. Invite one first (invite-executive).'
+      : `The Executive ${operator.name} has not set up the authenticator app yet; the load data waits for that.`,
+  );
+  process.exit(1);
+}
+console.log(`acting as: ${operator.name}`);
+
+const state = readState(kind, origin, emailDomain);
+const save = () => {
+  writeState(kind, state);
+};
+const auth = loadAuth(defaultAuthDeps());
+
+try {
+  if (action === 'prepare') {
+    const planned = plannedAccounts(
+      { callers: count('callers', 100), converters: count('converters', 8) },
+      operator.principal.entityIds,
+      emailDomain,
+    );
+    const deps = { operator: operator.principal, auth, password, log };
+    await preparePeople(deps, state, planned);
+    save();
+    await prepareKeys(operator.principal, state, log);
+    save();
+    await prepareCatalogue(deps, state);
+    save();
+    await prepareConverters(deps, state, count('sized-leads', 20));
+    save();
+    log('prepared: run volume next, then accounts before each k6 run');
+  } else if (action === 'volume') {
+    const volumeDeps = { kind, log, save };
+    await ingestVolume(volumeDeps, state, count('leads', 100_000));
+    const rows = count('import-rows', 150_000);
+    if (rows > 0) {
+      const importer = state.accounts.find((a) => a.role === 'importer');
+      if (importer === undefined) throw new Error('no load importer: run prepare first');
+      const session = await auth.signIn(importer.email, password, importer.totpSecret);
+      await importVolume(
+        volumeDeps,
+        state,
+        actor(session, importer.email),
+        importer.entityId,
+        rows,
+      );
+    }
+    log(
+      `the load data now holds ${String(state.volume.ingested)} website enquiries and ${String(state.volume.imported)} imported leads`,
+    );
+  } else {
+    await writeK6Input(auth, password, state, kind, log);
+  }
+} finally {
+  save();
+}
+process.exit(0);
