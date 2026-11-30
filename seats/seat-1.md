@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 4
-updated: 30-11-2026 06:55 UTC
+updated: 30-11-2026 08:30 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -395,3 +395,11 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: none
 done_when: report: au1-autonomy early check
 note: briefed by the lead 30-11-2026 from main 4534c16e (R3 merged). Phase 6 starts now (DECISIONS 27-11-2026: Phases 6 and 7 in the push's second part).
+
+lane: 213
+role: review
+branch: feat/lt1-load-test
+run_file: docs/runs/phase7/lt1-load-test.md
+wait_for: report: lt1-load-test done
+done_when: review: lt1-load-test done
+note: Tier B review (seat 2 built it). Weigh above all: that no run, no input and no secret can point a scenario at production or at anything but staging or a loopback `next start` (read lib/target.js, run.js, the workflow and its inputs: an API dispatch, a crafted scenario name, a redirect, a DNS name that resolves to loopback); that the seed writes only through domain commands and the import path and refuses a hosted target other than staging; that no password, session file or authenticator secret is committed or printed; that the workflow is pinned by commit SHA, runs from main only, holds the least permissions and reads only the one named secret; that NFR-01's thresholds are encoded as written. You cannot run k6 or Docker here: read the scenarios and run the node tests and the seed on your slot database. Write the findings into the run file's Review section, then commit "review: lt1-load-test done" and push.
