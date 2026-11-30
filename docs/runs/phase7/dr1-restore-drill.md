@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the way back after losing production's data |
 | Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check) |
-| State | early check |
-| Next step | the lead: the early check's diff, and the first local run at integration |
+| State | early check; local run blocked (the backup job's copy leaves out `messaging_partitions`) |
+| Next step | the lead: the copy's schemas (`SCHEMAS` in `infra/aws/backups.yaml` and `app_backup`'s grants, outside this slice's files), then the local run again; then the review lane and integration |
 
 ## Brief
 Build [phase7 §4 DR1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 2 as decided: point-in-time recovery is bought for production before go-live, and the drill covers both paths. The procedure it automates is [DATABASE §10](../../05-database.md#10-backups-and-recovery)'s restore drill, steps 1 to 7, and [INCIDENTS §6](../../runbooks/incidents.md#6-restore-from-a-backup). The copy's format is fixed by `infra/aws/backups.yaml`: `pg_dump --format=custom --compress=9` of the BOS's schemas as `app_backup`, its SHA-256 in the build log and the object's metadata. Points settled here:
@@ -122,3 +122,41 @@ Done as the lead's answer says; commits `482c1266b`, `e1310fd8d` and this report
 - `check-doc-links.py`: `bad 5`, the same five as before the slice.
 
 **Still open (the lead's and the owner's):** step 6's site on a scratch project, and the dashboard path for point-in-time recovery into a new project.
+
+### 30-11-2026 lead's local run (cloud VM, worktree `/home/user/shakti-wt/dr1-restore-drill`, Postgres 54346): blocked
+The page's *The local run*, steps 1 to 6, with `PG_TOOLS="docker run --rm -i --network host -e PGPASSWORD -e PGAPPNAME -e PGCONNECT_TIMEOUT -e TZ <the image of compose.yaml>"`; `$PG_TOOLS pg_restore --version` printed `pg_restore (PostgreSQL) 17.6`, and `pg_dump` and `psql` 17.6, so the image's entry point passes the command through. **It did not pass: step 3 found a real gap outside this slice's files, so I stopped as the brief says.**
+
+**The gap.** The backup job copies the schemas `public app audit_archive audit_partitions crm_partitions drizzle` (`SCHEMAS` in `infra/aws/backups.yaml`), and `app_backup`'s grants cover the same six. The migrations also make `messaging_partitions` (the WhatsApp slice), which holds every partition of `whatsapp_messages` (DATABASE §7). A copy therefore holds the parent `whatsapp_messages` empty and none of its rows, while `whatsapp_message_keys` (in `public`) keeps its 18 rows, so `pg_restore` cannot add `whatsapp_message_keys_message_fk`. On production every copy so far lacks every WhatsApp message. The job's table check does not see it, because it counts only the tables of the schemas it copies. `app_backup` has neither usage on `messaging_partitions` nor select on its tables (checked on the slot database), so the fix is in two places outside this slice: a migration granting `app_backup` usage, select and the default privileges on `messaging_partitions`, and `messaging_partitions` added to `SCHEMAS` in `infra/aws/backups.yaml`. `make-copy.sh` reads the schemas from that template and its test names the six flags, so both follow by one line. A guard against the next schema being missed is the lead's call. One option is a unit test that every schema the migrations create is in `SCHEMAS`. Another is the job's table check counting the tables of every schema that is not Supabase's.
+
+**Each step, with its time:**
+1. `fresh-db.sh shakti-pg-dr1-restore-drill 54346`: 15 s. `pnpm db:migrate && pnpm db:seed && pnpm --filter web e2e:seed` (through the lock): 35 s. The demo loader (`demo-data.ts load`) took the local target and made 81 changes and 11 demo accounts in 6 s. The demo log held set-password links and was deleted at once.
+2. `make-copy.sh`: 2 s. `Kept …/local.dump (SHA-256 becbcfee297a8496f6a88a6e9ba2a6630df4e8a1227b5d3f202b02d1d3bb6926), the data of 158 tables, 2.3M` (2,359,845 bytes; archive time 2026-11-30 12:24:48 UTC, 3,757 TOC entries).
+3. `drill_restore` was made with SQL on 54346, and the drill was run with `--source` (`< /dev/null`, no person at the terminal): 10 s, fail at step 3. Steps 1 and 2 passed: the extensions `pg_trgm`, `btree_gist` and `vector` were made, and the seven roles were already there. `pg_restore` listed 5 errors.
+4. The errors, read one by one:
+   - Four are expected and are now in `EXPECTED_RESTORE_ERRORS`, each with its `--list` line under the page's *Expected pg_restore errors*: `SCHEMA public pg_database_owner` (`schema "public" already exists`), and `DEFAULT ACL … FOR SEQUENCES / FUNCTIONS / TABLES supabase_admin` (`permission denied to change default privileges`). The last three are Supabase's own default privileges in `public`; only `supabase_admin` may set them, and the BOS makes nothing as it.
+   - The fifth, `FK CONSTRAINT whatsapp_message_keys whatsapp_message_keys_message_fk postgres`, is the gap above. It is not a fault of the script, so it stays off the list.
+   - A second run on a dropped and recreated `drill_restore` took 8 s: step 3 failed with `errors listed: 5, not on the expected list: 1`, as it should.
+5. **Diagnosis only, not a record:** a copy made by hand through `PG_TOOLS` with the same flags, as the migrator, with `--schema=messaging_partitions` added. Its SHA-256 is `8baba14a…ee53fe3`, with the data of 163 tables. It restored into a recreated `drill_restore` and passed in 16 s:
+   - step 3: 4 errors, all expected, 163 tables' data restored;
+   - step 4: `db: every migration is applied as it is on disk`;
+   - step 5: entities 4, accounts 98, opportunities 71, stock movements 17, `payments` in neither database, audit rows of 2026-11 541, all the same as the source;
+   - step 6: not checked, as no person was at the terminal;
+   - step 7: whole drill 15 s against the 4-hour RTO; the copy was 1 min 24 s old against the 6-hour RPO.
+
+   Step 5's comparison counts only rows made more than 5 minutes before the copy. On a database seeded minutes earlier that is almost none (opportunities 1, stock movements 2, the rest 0), so the local run proves the totals more than the comparison does. A run on an older database, or the owner's on production's copy, tests the comparison properly.
+6. Not done, because nothing passed on the backup job's copy: the record under the page's *Runs*, and DATABASE §10 step 3's list and INCIDENTS §6 from it. The page's status lines now say the first attempt stopped on this gap. Step 6 (the sign-in) is not checked, with no person at the terminal.
+
+**Changed** (this commit):
+- `tools/ops/restore-drill.sh`: `EXPECTED_RESTORE_ERRORS` now holds the four entries, each with a comment saying why it is expected.
+- `tools/ops/restore-drill-test.sh`: the unexpected case now has one expected and three unexpected errors. Among the unexpected is the same `DEFAULT ACL … FOR TABLES` error owned by `postgres`, not `supabase_admin`, which stays unexpected. A new case with only the four expected errors passes step 3.
+- The page: its status lines, and *Expected pg_restore errors* with the list lines and the gap.
+
+**Checks:**
+- `bash tools/ops/restore-drill-test.sh` (through the lock): `restore-drill-test: every check passed`, 77 checks (72 before).
+- `pnpm format:check` (through the lock): `All matched files use Prettier code style!`.
+- `check-doc-links.py`: `bad 5`, the same five as before.
+- No password in any record or log of the runs (searched for the local password: 0 matches in each).
+
+The scratch copies, the records and `drill_restore` were removed afterwards.
+
+**Calls I took:** the four expected errors are written in now, though no run has passed, because each was read and the diagnostic run shows they are the only ones once the gap is closed. The diagnostic copy was made by hand and not with `make-copy.sh`, because the helper reads the schemas from `infra/aws/backups.yaml`, which this slice may not touch.

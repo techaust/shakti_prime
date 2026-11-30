@@ -71,7 +71,16 @@ declare -A COUNT_COLUMN=(
 # entry's type, name and owner as `pg_restore` names it, a tab, the error without the words
 # "could not execute query:"). Any other error fails the drill. The first run on each kind of
 # target writes its own here (docs/04-architecture-appendix/restore-drill.md).
-readonly EXPECTED_RESTORE_ERRORS=()
+readonly EXPECTED_RESTORE_ERRORS=(
+  # A local Postgres of the Supabase image (the first local run, 30-11-2026). Every database has
+  # the schema public already.
+  $'SCHEMA public pg_database_owner\tERROR: schema "public" already exists'
+  # Supabase's own default privileges in public, which only supabase_admin may set; the BOS makes
+  # nothing as supabase_admin, so a restore without them lacks nothing of the BOS's.
+  $'DEFAULT ACL DEFAULT PRIVILEGES FOR SEQUENCES supabase_admin\tERROR: permission denied to change default privileges'
+  $'DEFAULT ACL DEFAULT PRIVILEGES FOR FUNCTIONS supabase_admin\tERROR: permission denied to change default privileges'
+  $'DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES supabase_admin\tERROR: permission denied to change default privileges'
+)
 
 usage() {
   sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2

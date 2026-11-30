@@ -184,12 +184,33 @@ cp "$WORK/sample.log" "$STUB_LOG"
 RESTORE_TARGET_URL=$TEST_DB STUB_EXIT=1 run unexpected --copy "$COPY" --sha256 "$SHA"
 check 'an unexpected restore error fails the drill' code unexpected 1
 check 'unexpected: steps 1 and 2 passed' contains "$WORK/unexpected.md" '| 2 Roles and extensions | pass |'
-check 'unexpected: step 3 fails' contains "$WORK/unexpected.md" 'not on the expected list: 4'
-check 'unexpected: the record lists the error' contains "$WORK/unexpected.md" 'schema "public" already exists | **no** |'
+check 'unexpected: step 3 fails' contains "$WORK/unexpected.md" 'not on the expected list: 3'
+check 'unexpected: the record marks an expected error' contains "$WORK/unexpected.md" 'schema "public" already exists | yes |'
+check 'unexpected: the record lists the error' contains "$WORK/unexpected.md" 'after the entries | **no** |'
+check 'an error expected only for another owner is unexpected' contains "$WORK/unexpected.md" '| DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES postgres | ERROR: permission denied to change default privileges | **no** |'
 check 'unexpected: the extensions were made' bash -c "psql '$TEST_DB' -XAtc \"select count(*) from pg_extension where extname in ('pg_trgm', 'btree_gist', 'vector')\" | grep -qx 3"
 check 'no password on any command line' lacks "$STUB_CALLS" "$PASSWORD"
 check 'no password in the record' lacks "$WORK/unexpected.md" "$PASSWORD"
 check 'no password on the screen' lacks "$WORK/unexpected.out" "$PASSWORD"
+
+# Only the expected errors (the first local run's): step 3 passes.
+cat > "$STUB_LOG" << 'EOF'
+pg_restore: while PROCESSING TOC:
+pg_restore: from TOC entry 18; 2615 2200 SCHEMA public pg_database_owner
+pg_restore: error: could not execute query: ERROR:  schema "public" already exists
+Command was: CREATE SCHEMA public;
+pg_restore: from TOC entry 3724; 826 16454 DEFAULT ACL DEFAULT PRIVILEGES FOR SEQUENCES supabase_admin
+pg_restore: error: could not execute query: ERROR:  permission denied to change default privileges
+pg_restore: from TOC entry 3726; 826 16456 DEFAULT ACL DEFAULT PRIVILEGES FOR FUNCTIONS supabase_admin
+pg_restore: error: could not execute query: ERROR:  permission denied to change default privileges
+pg_restore: from TOC entry 3725; 826 16455 DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES supabase_admin
+pg_restore: error: could not execute query: ERROR:  permission denied to change default privileges
+pg_restore: warning: errors ignored on restore: 4
+EOF
+RESTORE_TARGET_URL=$TEST_DB STUB_EXIT=1 run expected --copy "$COPY" --sha256 "$SHA"
+check 'only expected errors: step 3 passes' contains "$WORK/expected.md" '| 3 Restore | pass | '
+check 'only expected errors: each is counted' contains "$WORK/expected.md" 'errors listed: 4, all on the expected list'
+check 'only expected errors: each is marked expected' test "$(grep -c ' | yes |$' "$WORK/expected.md")" = 4
 
 # A count of ignored errors that the log does not account for fails the drill.
 printf 'pg_restore: warning: errors ignored on restore: 2\n' > "$STUB_LOG"

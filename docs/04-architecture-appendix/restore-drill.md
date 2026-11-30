@@ -2,8 +2,8 @@
 
 > **Summary.** Targets: the way back from losing production's data within the 4-hour RTO, from a copy at most 6 hours old (RPO), and, once point-in-time recovery is bought, from a time minutes before the loss (NFR-03, [DATABASE §10](../05-database.md#10-backups-and-recovery), Phase 7 question 2).
 > - **The script (DR1, 30-11-2026):** `tools/ops/restore-drill.sh` runs DATABASE §10's drill, steps 1 to 7, and writes its record; `--pitr` runs steps 4 to 7 on a project Supabase restored to a time.
-> - **First run on a local Postgres:** the lead's, at DR1's integration, with the PostgreSQL 17 tools of the local Docker image ([The local run](#the-local-run)); not run yet.
-> - **Still to run:** the first run on a local Postgres, which writes down the expected `pg_restore` errors; the owner's first run on a scratch Supabase project ([The owner's run](#the-owners-run-on-a-scratch-project)); point-in-time recovery once it is bought; then one drill a quarter ([exit-gate actions](../13-client-packs/exit-gate-actions.md#2-actions), action 19).
+> - **First run on a local Postgres:** the lead's, at DR1's integration, with the PostgreSQL 17 tools of the local Docker image ([The local run](#the-local-run)); not passed yet. The first attempt (30-11-2026) stopped at step 3 on a real gap: the backup job's copy leaves out the schema `messaging_partitions`, which holds every WhatsApp message, so the restore cannot add the foreign key from `whatsapp_message_keys` to `whatsapp_messages` ([Expected errors](#expected-pg_restore-errors)).
+> - **Still to run:** the first passing run on a local Postgres, once the copy holds `messaging_partitions`; the owner's first run on a scratch Supabase project ([The owner's run](#the-owners-run-on-a-scratch-project)); point-in-time recovery once it is bought; then one drill a quarter ([exit-gate actions](../13-client-packs/exit-gate-actions.md#2-actions), action 19).
 
 ## What the script does
 `tools/ops/restore-drill.sh` uses the PostgreSQL 17 client tools, `pnpm` and the repository's own checks, and no package of its own. `PG_TOOLS` says where the tools are: a folder that holds them, or a command that the tool's name and arguments follow (such as `docker run … <image>`, for a database on this machine only); with it empty, the tools on `PATH`. The script checks their version at the start and refuses anything below 17 in one sentence naming the tool, where it was found and its version. The copy reaches `pg_restore` on its standard input, so it is read the same way wherever the tools run. It reads every address from the environment, never from its command line, and gives the tools each address without its password (the password goes through `PGPASSWORD`); what it prints and records shows each address with `***` for the password.
@@ -53,7 +53,16 @@ It cannot run until the owner buys point-in-time recovery for production (Phase 
 4. The record is added below; the new project is deleted.
 
 ## Expected `pg_restore` errors
-None written yet: the first local run writes them, each with its `pg_restore --list` line, and the first scratch run adds Supabase's.
+Each is in `EXPECTED_RESTORE_ERRORS` in the script; the first scratch run adds Supabase's. From the first local run (30-11-2026, a new database on the Supabase image):
+
+| `pg_restore --list` line | Error | Why it is expected |
+|---|---|---|
+| `18; 2615 2200 SCHEMA - public pg_database_owner` | `schema "public" already exists` | Every database has the schema `public` |
+| `3724; 826 16454 DEFAULT ACL public DEFAULT PRIVILEGES FOR SEQUENCES supabase_admin` | `permission denied to change default privileges` | Supabase's own default privileges in `public`, which only `supabase_admin` may set; the BOS makes nothing as `supabase_admin` |
+| `3726; 826 16456 DEFAULT ACL public DEFAULT PRIVILEGES FOR FUNCTIONS supabase_admin` | the same | The same |
+| `3725; 826 16455 DEFAULT ACL public DEFAULT PRIVILEGES FOR TABLES supabase_admin` | the same | The same |
+
+The entry numbers change from copy to copy; the script compares an entry's type, name and owner with the error. The same attempt listed one error that is not expected and is not on the list: `7395; 2606 22142 FK CONSTRAINT public whatsapp_message_keys whatsapp_message_keys_message_fk postgres`, `insert or update on table "whatsapp_message_keys" violates foreign key constraint`, because the copy holds `whatsapp_message_keys` but none of `whatsapp_messages`' rows, whose partitions are in `messaging_partitions`, a schema the backup job (`SCHEMAS` in `infra/aws/backups.yaml`) and `app_backup`'s grants leave out. A copy made with that schema added restored with only the four errors above, and steps 4 to 7 passed.
 
 ## Runs
 
