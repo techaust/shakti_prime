@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 13:25 UTC
+updated: 30-11-2026 15:30 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -498,3 +498,11 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: review: dp1-privacy-rights done
 done_when: report: dp1-privacy-rights fixes
 note: The lead's triage of the review: fix 1 to 11 (12 is the lead's at integration), each with its test, settled thus: (1, high) a copy holds only what is about the subject: for a person, only their own chats and messages, calls on their numbers, tasks and timeline entries naming them, and the customer-level records (quotes, orders, projects, claims) only when they are the customer's only person or are named on the record; for a lead, the lead's own records and the person it names, not every person of the customer; a security test with two people of one customer, each copy holding nothing of the other; (2) every privacy command declares its audit input: kinds, subject ids, states and lengths, never the details, the answer or a reason's words; (3) the person-only erasure blanks the audit rows and import rows that hold that person's name, phone or email, as the retention job does for a customer; (4) a customer is kept for the law only for records that are tax or accounting records (an order that was invoiced or dispatched, a payment, a proforma, a project, a warranty claim, a loan, a serial); a quote that never became an order is not, and is erased with the rest; the copy's sentences say exactly which record keeps what; (5) lead_qualifications (the consumer number and the bill), sizings' inputs and the person's inbound WhatsApp media are in the copy and erased (the media file removed from the store through the files path), each with its test; (6) public.spec.ts's landing picture masks the grievance contact block (or privacy.spec sets the contact on a company the landing picture does not show; pick the one that keeps the picture meaningful), and the order no longer matters; (7) the public pages read the grievance contacts with no principal: a narrow definer that answers only the published contact columns, callable by the reader pool without a request principal, and the pages cache the answer for 5 minutes so the landing page is not a database transaction per visit; (8) the sweep keeps the keys the store refused and retries them on the next run, with a test that drives sweepPrivacyExports() with a failing store; (9) a lead's erasure erases only people whose every customer is erased, and unlinks the others; (10) the tests the review lists; (11) the notice says the periods without naming a law BLUEPRINT does not name ("8 years" only), lists the transcripts, the KYC documents' period and the audit trail's 8 years, and the whole text stays on the owner's list for the client's legal review. Then the checks as before (the security suite and the privacy journeys on your slot) and report: dp1-privacy-rights fixes.
+
+lane: 234
+role: fix
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: review: dp1-privacy-rights re-checked
+done_when: report: dp1-privacy-rights fixes 2
+note: The re-check's R1 (medium) before the merge: an erasure removes the bytes of every file it marks deleted, in every company, not only the request's company: the worker that handles the erased files' event acts per file under the files path's own rules (as system:workers, with files.process, per file's company), with a test that erases a person holding files in two companies and finds both keys gone from the store stand-in; a failed delete is kept for the next sweep as finding 8's fix does. R2 to R4 stay follow-ups (list them in the report). Do not change the Review section's statuses. Checks as before (the security suite and the privacy journeys) and report: dp1-privacy-rights fixes 2.
