@@ -5,7 +5,12 @@
 -- Without the pending list (fastupdate) every insert merges its trigrams into the index at once,
 -- and a search no longer reads every row an import has added since the list was last merged: at
 -- 60,000 leads a 10,000-row import doubled the search's 95th percentile while it committed. Turning
--- it off leaves the list's rows where they are, so they are merged here.
+-- it off leaves the list's rows where they are, so they are merged here: first under the light
+-- lock of the merge, then again, briefly, after the change, whose ACCESS EXCLUSIVE lock on each
+-- index (not its table) holds every query that plans on the table until the migration commits.
+SELECT gin_clean_pending_list('accounts_name_trgm_idx'::regclass);--> statement-breakpoint
+SELECT gin_clean_pending_list('contacts_name_trgm_idx'::regclass);--> statement-breakpoint
+SELECT gin_clean_pending_list('customer_sites_village_trgm_idx'::regclass);--> statement-breakpoint
 ALTER INDEX "accounts_name_trgm_idx" SET (fastupdate = false);--> statement-breakpoint
 ALTER INDEX "contacts_name_trgm_idx" SET (fastupdate = false);--> statement-breakpoint
 ALTER INDEX "customer_sites_village_trgm_idx" SET (fastupdate = false);--> statement-breakpoint
