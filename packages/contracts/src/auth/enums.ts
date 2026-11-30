@@ -51,6 +51,8 @@ export const SESSION_REVOKE_REASONS = [
   'totp_enrolled',
   'totp_reset',
   'absolute_expiry',
+  // SR1-L1: the person ended it from Settings › Profile, "Where you are signed in".
+  'signed_out_by_user',
 ] as const;
 export const SessionRevokeReasonSchema = z.enum(SESSION_REVOKE_REASONS);
 export type SessionRevokeReason = z.infer<typeof SessionRevokeReasonSchema>;

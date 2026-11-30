@@ -230,6 +230,8 @@ import {
   startVoiceSession,
 } from '../commands/voice/sessions';
 import { setContrast } from '../commands/profile/set-contrast';
+// SR1 hardening: a person's own sign-ins
+import { endOwnSession, signOutOwnPhone } from '../commands/profile/sign-ins';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
 // U1 vendors and supplier quotes.
@@ -451,6 +453,9 @@ export const commands = Object.freeze({
   [runDeliveryProbe.name]: runDeliveryProbe,
   [setTheme.name]: setTheme,
   [setContrast.name]: setContrast,
+  // SR1 hardening: a person's own sign-ins
+  [endOwnSession.name]: endOwnSession,
+  [signOutOwnPhone.name]: signOutOwnPhone,
   [saveView.name]: saveView,
   [deleteView.name]: deleteView,
   [issueRealtimeToken.name]: issueRealtimeToken,

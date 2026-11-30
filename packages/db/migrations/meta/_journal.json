@@ -2045,6 +2045,34 @@
       "when": 1795883566639,
       "tag": "0291_r3_warranty_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1796024055729,
+      "tag": "0292_sr1_user_grants_own",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1796024061537,
+      "tag": "0293_sr1_realtime_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1796024067665,
+      "tag": "0294_sr1_own_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1796024465747,
+      "tag": "0295_sr1_session_reason",
+      "breakpoints": true
     }
   ]
 }

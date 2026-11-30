@@ -162,6 +162,7 @@ export const SESSION_REVOKE_REASONS = [
   'totp_enrolled',
   'totp_reset',
   'absolute_expiry',
+  'signed_out_by_user',
 ] as const satisfies readonly SessionRevokeReason[];
 
 export const OPPORTUNITY_STATES = [

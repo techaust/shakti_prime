@@ -346,6 +346,9 @@ export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';
 export { setTheme } from './commands/profile/set-theme';
 export { setContrast } from './commands/profile/set-contrast';
+// SR1 hardening: a person's own sign-ins
+export { endOwnSession, signOutOwnPhone } from './commands/profile/sign-ins';
+export { listOwnSignIns } from './queries/profile/sign-ins';
 export { deleteView, saveView } from './commands/profile/saved-views';
 export { listSavedViews, toSavedViewDto } from './queries/profile/saved-views';
 export { issueRealtimeToken } from './commands/realtime/issue-token';
