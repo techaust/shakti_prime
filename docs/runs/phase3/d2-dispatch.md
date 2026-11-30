@@ -269,3 +269,43 @@ Opus 5.5 at high. Reviewed `feat/d2-dispatch` at `15d52d39c` against `origin/mai
 **Runs** (slot Postgres 54331, migrated and seeded from empty, through the lock). Domain `tests/commands/dispatch.test.ts`: 25 passed (25). Db security `dispatch`, `stock-reasons`, `stock-reason-moves`, `files`, `grants`: 5 files, 428 passed (428). Web unit `challan-template`, `answers`, `documents`, `contract-values`, `qstash-schedules`: 25 passed (25). Two probes as `app_user` and as `agent:sizing`, each in a transaction rolled back (findings 1 and 2); two archived test items were un-archived for the second probe and archived again.
 
 **Not checked.** The journeys (`dispatch.spec.ts`, all four steps: no sign-in in this session), so no screenshot exists to judge layout; the whole security suite, `pnpm build`, `js-budget`, `pnpm lint` and `format:check` (the builder's report gives them); the `EXPLAIN` figures were read from the report, not run again.
+
+### 30-11-2026, re-check of fixes and fixes 2 (lane 185 in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54331)
+Opus 5.5 at high. Re-checked `859c8a46d..f0c59cb85` (seven commits, no merge of `main` among them, so every change is the rounds' own). Verdict: **the high finding is fixed and nothing blocks the merge.** Findings 1, 2, 3, 4, 6 (as written; its baselines still to make), 7, 8, 11, 12 and 13 are fixed. Findings 5 and 10 are recorded as gaps in the design's Built record, as the review allowed. Finding 9 stays open as a follow-up. The rounds add three low notes, below.
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 High | fixed | `app.dispatch_order_facts()` refuses anyone who is not a person (`0291:13-16`). `readsDispatches()` also asks `isPerson()`. The restrictive policy `files_dispatch_people` (0294) keeps `challan_pdf` and `arrival_photo` files to people and the render worker. I probed it on the slot database in transactions rolled back, on both pools (`app_user` and `app_reader`), with the same results on each: `agent:sizing` gets 42501 from the facts and reads 0 of the 8 dispatch files of company 2; a person without the stock grants gets 42501 and reads 0 files (and 0 dispatches); the Inventory Manager gets 34 rows of facts and the 8 files. |
+| 2 Medium | fixed | The trigger no longer reads a setting. It needs a row of `app.dispatch_posting_scope` for the transaction and the dispatch, written and removed by `app.dispatch_post()` alone. It also needs a `pick` to go into, and an `issue` to come out of, the hub's `dispatch` bin. `has_table_privilege` is false for select, insert and delete for `app_user`, `app_reader`, `readonly_reporter`, `auth_service`, `outbox_publisher`, `webhook_receiver`, `anon`, `authenticated` and `service_role`. An insert as `app_user` is refused ("permission denied"). The domain case replays my earlier probe (a ₹100 dispatch departs, then the old setting and an `issue` out of a storage bin) and it is refused with `stock_dispatch_only`; it passed in my run. |
+| 3 Medium | fixed | `app.dispatch_record_eway()` takes an advisory lock on the number and refuses one already on another dispatch of the company. I raced two `app_user` sessions on two ready dispatches with one new number: session A recorded it and held its transaction 4 s; session B waited on the lock and was refused `eway_bill_taken` the moment A committed. Only A's dispatch holds the number. The domain race case passes too. |
+| 4 Medium | fixed | `app.dispatch_ready()` (0296, the latest) refuses a transfer while any picked item has no moving average above zero (`dispatch_transfer_uncosted`). `app.dispatch_gate()` fails closed: a transfer with no cost row counts as above the threshold. The GST question is in STOCK-3. |
+| 6 Medium | fixed as written, not run | `dispatch.spec.ts` now opens `/inventory/dispatch?company=…&view=ready` with axe and the snapshot `dispatch-list`, and snapshots the delivered sheet (`dispatch-sheet`). Each project uses its own e-way bill number, since finding 3 refuses a shared one. |
+| 7 Low | fixed | A transfer's value is now in `dispatch_costs`. That table forces row security, is read only with `finance.cost.read:entity` on both pools, is written by no request role and is append-only. `dispatches_value_check` keeps a transfer's own value null. Probe on both pools: Accounts with the grant reads company 2's 3 rows; the Inventory Manager, `agent:sizing` and the person without grants read 0. No transfer row on `dispatches` carries a value. `app.dispatch_needs_eway()` answers each a yes or no only (null to the person without grants). |
+| 8 Low | fixed | `readSalesOrder()` reads the same `exists` as `sales.order.cancel`, so `canCancel` turns false once a dispatch exists; there is a test. |
+| 11 Low | fixed | The DATABASE rows are corrected. Two small slips remain (low note b). |
+| 12 Low | fixed | `valid_from` after now is refused in the gate (`eway_bill_not_yet_valid`) and in the machine's guard. There is a test, and a row in the machine guard tests. |
+| 13 Low | fixed | `Promise.allSettled` cases cover two departs (one passes) and a depart against a cancel (one passes, ledger equal). |
+| 5, 10 | recorded | Each gap is in the Built record, and the misleading comment is corrected. |
+| 9 | open, follow-up | Pick and cancel still write no reservation audit rows and fire no reservation events. It is reachable today only by a path `sales.order.cancel` refuses. |
+
+**New low notes from the rounds** (follow-ups, none blocks the merge):
+- a. **A database migrated at `15d52d39c` cannot move forward.** `0286` and `0291` were edited after that commit, so such a database fails `assertAllApplied`. Its `0294` also drops a policy that the old `0291` never made. This concerns only the seats' slot databases (no hosted database ran them): recreate them, as the lead's renumbering does anyway.
+- b. **Two DATABASE slips.**
+  - The `arrival_photo` and `challan_pdf` line names `files_dispatch_people` as 0291; its form in force is 0294.
+  - The `eway_bills` row says a number is on one dispatch "(`eway_bills_entity_ewb_idx`, 0292)". That index is not unique: the definer under its lock is what refuses a repeat.
+- c. **A raw error for a tiny transfer.** If a transfer's value rounds to ₹0.00 (a quantity of 0.001 at a cost under ₹5), `dispatch_costs_value_check` raises a constraint error that no refusal maps, and the person sees the general error. Refuse it as `dispatch_transfer_uncosted`, or let the check accept zero.
+
+**Looked for breakage.**
+- `app.dispatch_gate()` and `app.dispatch_ready()` in 0296 keep their latest bodies (the validity start and the uncosted rule) with only the cost-table change.
+- `dispatch_needs_eway()` answers null before `ready` and after a cancel, and the machine then falls back to the sale's value.
+- The challan and the sheet read a sale's value as before.
+- The files policy is restrictive for select only, so uploads and the render worker are untouched.
+- No shared function of `main` is redefined by these rounds. The rounds change no checks files.
+
+**Runs** (slot Postgres 54331, empty, migrated and seeded at `f0c59cb85`, through the lock):
+- Db security `dispatch`, `files`, `grants`, `enum-sync`, `role-entity-matrix`, `fail-closed`: 731 passed, 1 failed. The failure is `fail-closed`'s `pin_codes` case, which expects rows that only other suites load; on a database where only these files ran, the table is empty. This slice does not touch `pin_codes`. The builder's whole suite passed it.
+- Domain `commands/dispatch`, `security/agent-refusals`, `queries/reader-parity`: 101 passed (101).
+- Machine guard tests: 1536 passed. `pnpm copy-lint`: clean.
+- The probes above. All of them ran in rolled-back transactions except the e-way bill race, which committed one test bill on the slot database.
+
+**Not run.** The journeys (`dispatch.spec.ts`, all four steps, with the new `dispatch-list` and `dispatch-sheet` snapshots beside `dispatch-picking`: no sign-in here). The whole security suite, `pnpm build`, `js-budget`, lint and `format:check` (the builder's report gives them).
