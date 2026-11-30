@@ -15,6 +15,7 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -168,7 +169,7 @@ async function makeOrder(options: OrderOptions): Promise<string> {
         await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                    price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                    sgst, igst, tax_total, round_off, grand_total, created_by)
-          values (${quote}, ${entityId}, ${`PS/Q/2098-99/${quote.slice(-4)}`}, '2098-99', ${lead}, ${account},
+          values (${quote}, ${entityId}, ${`PS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
                   ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'none'}, '08', 'intra',
                   now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       }
@@ -176,7 +177,7 @@ async function makeOrder(options: OrderOptions): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, cancel_reason, created_by)
-        values (${order}, ${entityId}, ${`PS/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`PS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', ${state},
                 0, 0, 0, 0, 0, 0, 0, ${confirmed ? new Date() : null}, ${confirmed ? owner : null},
                 ${state === 'cancelled' ? 'projects suite' : null}, ${owner})`;

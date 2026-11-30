@@ -22,8 +22,9 @@ import {
   createTestUser,
   principalFor,
   testPhone,
-  whatsappChannel,
+  testTag,
   type WhatsAppChannelFixture,
+  whatsappChannel,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -80,7 +81,7 @@ const ids = {
   rateModule: fixed(0x0004),
   priced: fixed(0x0005),
 };
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 /** What a quote's template carries: its PDF as the header and the Accept and Talk to us buttons. */
 const QUOTE_TEMPLATE_SHAPE = {
   header: 'document',
