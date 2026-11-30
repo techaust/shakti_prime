@@ -5,7 +5,7 @@
 | Branch | `feat/tc4-connector-updates` on GitHub, from `main` `e09d6aa8` (TC1 #303 and TC2 #314 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, on Opus 5.5 at high throughout |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, fixes 2 30-11-2026, on Opus 5.5 at high throughout |
 | State | fixes |
 | Next step | the lead: read the fixes, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in); the owner's GitHub set-up under the fix round's "For the owner" |
 
@@ -207,6 +207,14 @@ Builder on Opus 5.5 at high effort, from `d2a2f96fe` with the lead's triage: all
 - A power cut between the swap's two renames leaves no `shakti-tally-connector.exe` (Windows cannot overwrite a running executable, so the swap is two renames); WinSW then cannot start, and the README's going back by hand (rename `.previous`) is the recovery. Recording first (finding 5) covers a cut after both renames.
 - Windows-only behaviour is unchanged from the done report: the swap, WinSW's restart on 75, the packaged trial and `Get-Acl` are proven only on the office PC.
 - The journeys and the `tally-release-form` baseline (the lead's, at integration); the picture will now show the button under the fields.
+
+
+### 30-11-2026, seat (cloud VM), fixes 2
+Builder on Opus 5.5 at high effort, from `60edaadb0`, for the re-check's point 11. `main` was not taken in.
+
+- **Point 11** (`apps/tally-connector/src/service.ts`): the loop's wait is now one `Alarm`. It listens to `options.stopped` once, for the service's life, and the post-swap deadline is a plain timer, not a promise, so no wait adds a listener to either. The heartbeat callback's `alarm.clearDeadline()` clears the timer and any passed deadline (the same effect as `confirmBy = undefined` beside `cancel()`, with the deadline itself no longer a promise to listen to). A deadline that passes while the loop is busy (a download, a trial) is kept for the next wait, as before. `alarm.stopped` replaces the separate stop flag read after a trial.
+- **Tests** (`test/service.test.ts`, +2, now 9): a confirmed swapped version waiting many times (every 30 ms over 600 ms) leaves exactly one listener on the stop request, counted by wrapping its `then`; `Alarm` alone keeps a deadline passed while busy, never wakes on a cleared one, answers `stopped` at once after the stop, and holds one listener throughout.
+- **Checks** (through `heavy.sh`): `@shakti/tally-connector` 16 files, 140 passed, 1 skipped (DPAPI, Windows only); its typecheck clean; ESLint `--max-warnings 0` on `apps/tally-connector` clean; `pnpm format:check`: all matched files use Prettier code style. Nothing else changed, so nothing else was run.
 
 
 ## Review

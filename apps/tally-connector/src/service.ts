@@ -124,11 +124,11 @@ export async function runService(options: ServiceOptions): Promise<number> {
     outbox.close();
     return RESTART_EXIT_CODE;
   }
+  // The stop request and the deadline below wake the loop's wait; set once the service is asked to
+  // stop, read after a trial, which may outlast the request.
+  const alarm = new Alarm(timers, options.stopped);
   // A version just swapped in has the trial's time to reach the BOS, or the last good one goes back.
-  let confirmBy =
-    updating && updater.awaitingConfirmation()
-      ? deadline(timers, settings.trialTimeoutMs)
-      : undefined;
+  if (updating && updater.awaitingConfirmation()) alarm.setDeadline(settings.trialTimeoutMs);
   // Whether the BOS answered the last heartbeat, set from the heartbeat's callback.
   const bos = { answered: false };
   const startSync = (): Scheduler => {
@@ -137,7 +137,7 @@ export async function runService(options: ServiceOptions): Promise<number> {
         bos.answered = ok;
         if (ok && updating) {
           updater.confirmed();
-          confirmBy?.cancel();
+          alarm.clearDeadline();
         }
       }),
       settings,
@@ -148,22 +148,11 @@ export async function runService(options: ServiceOptions): Promise<number> {
     return scheduler;
   };
   let scheduler = startSync();
-  // Set once the service is asked to stop, read after a trial, which may outlast the request.
-  const stop = { requested: false };
-  void options.stopped.then(() => {
-    stop.requested = true;
-  });
 
   for (;;) {
-    const woke = await wait(
-      timers,
-      settings.updateLookEveryMs,
-      options.stopped,
-      confirmBy?.reached,
-    );
+    const woke = await alarm.wait(settings.updateLookEveryMs);
     if (woke === 'stopped') break;
     if (woke === 'deadline') {
-      confirmBy = undefined;
       if (!updater.awaitingConfirmation()) continue;
       await scheduler.stop();
       if (updater.rollBack('no_heartbeat') === 'rolled_back') {
@@ -187,7 +176,7 @@ export async function runService(options: ServiceOptions): Promise<number> {
     outbox.close();
     const result = await updater.trial(prepared);
     outbox = new Outbox(options.outboxPath);
-    if (stop.requested) {
+    if (alarm.stopped) {
       // Stopped while the trial ran: nothing is swapped; the next day's check starts afresh.
       updater.discard(prepared, undefined);
       outbox.close();
@@ -210,49 +199,74 @@ export async function runService(options: ServiceOptions): Promise<number> {
     bos.answered = false;
     scheduler = startSync();
   }
-  confirmBy?.cancel();
+  alarm.clearDeadline();
   await scheduler.stop();
   outbox.close();
   return 0;
 }
 
-/** A time limit that settles `reached` at `ms` unless cancelled first; cancelled, it never settles. */
-function deadline(timers: Timers, ms: number): { reached: Promise<void>; cancel: () => void } {
-  let handle: unknown;
-  const reached = new Promise<void>((resolve) => {
-    handle = timers.setTimeout(resolve, ms);
-  });
-  return {
-    reached,
-    cancel: () => {
-      timers.clearTimeout(handle);
-    },
-  };
-}
-
 /**
- * Waits `ms`, or less when the service is asked to stop or `limit` is reached; the timer never
- * outlives the wait.
+ * The update loop's wait: `ms`, or less when the service is asked to stop or the deadline passes.
+ * It listens to the stop request once, for the service's life, and the deadline is a timer, so no
+ * wait adds a listener however many hours the service runs; an event that comes while the loop is
+ * busy (a download, a trial) is kept for its next wait. No timer outlives a wait or a cleared
+ * deadline.
  */
-function wait(
-  timers: Timers,
-  ms: number,
-  stopped: Promise<void>,
-  limit: Promise<void> | undefined,
-): Promise<'woke' | 'stopped' | 'deadline'> {
-  return new Promise((resolve) => {
-    const handle = timers.setTimeout(() => {
-      resolve('woke');
-    }, ms);
-    const end = (why: 'stopped' | 'deadline') => {
-      timers.clearTimeout(handle);
-      resolve(why);
-    };
+export class Alarm {
+  private stopRequested = false;
+  private deadlinePassed = false;
+  private deadlineHandle: unknown;
+  private wake: ((why: 'stopped' | 'deadline') => void) | undefined;
+
+  constructor(
+    private readonly timers: Timers,
+    stopped: Promise<void>,
+  ) {
     void stopped.then(() => {
-      end('stopped');
+      this.stopRequested = true;
+      this.wake?.('stopped');
     });
-    void limit?.then(() => {
-      end('deadline');
+  }
+
+  /** True once the service is asked to stop. */
+  get stopped(): boolean {
+    return this.stopRequested;
+  }
+
+  /** Wakes the wait with `deadline` in `ms`, unless cleared first. */
+  setDeadline(ms: number): void {
+    this.clearDeadline();
+    this.deadlineHandle = this.timers.setTimeout(() => {
+      this.deadlineHandle = undefined;
+      this.deadlinePassed = true;
+      this.wake?.('deadline');
+    }, ms);
+  }
+
+  /** Clears the deadline, and a passed one the loop has not yet seen. */
+  clearDeadline(): void {
+    if (this.deadlineHandle !== undefined) this.timers.clearTimeout(this.deadlineHandle);
+    this.deadlineHandle = undefined;
+    this.deadlinePassed = false;
+  }
+
+  wait(ms: number): Promise<'woke' | 'stopped' | 'deadline'> {
+    if (this.stopRequested) return Promise.resolve('stopped');
+    if (this.deadlinePassed) {
+      this.deadlinePassed = false;
+      return Promise.resolve('deadline');
+    }
+    return new Promise((resolve) => {
+      const handle = this.timers.setTimeout(() => {
+        this.wake = undefined;
+        resolve('woke');
+      }, ms);
+      this.wake = (why) => {
+        this.timers.clearTimeout(handle);
+        this.wake = undefined;
+        if (why === 'deadline') this.deadlinePassed = false;
+        resolve(why);
+      };
     });
-  });
+  }
 }

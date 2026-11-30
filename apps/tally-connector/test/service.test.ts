@@ -3,7 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryLog } from '../src/log';
-import { runService, type ServiceOptions } from '../src/service';
+import { Alarm, runService, type ServiceOptions } from '../src/service';
+import { SYSTEM_TIMERS } from '../src/scheduler';
 import type { Settings } from '../src/settings';
 import { RESTART_EXIT_CODE, type Launch } from '../src/updater';
 import { FixtureTally } from './fixture-tally';
@@ -207,5 +208,53 @@ describe('the service’s self-update', () => {
     expect(await runService(options({ stopped, launch: trialPasses }))).toBe(0);
     expect(host.requests).toEqual([]);
     expect(bos.calls).not.toContain('GET /api/v1/connector/tally/release');
+  });
+});
+
+/** A stop request that counts the listeners attached to it. */
+function countedStop(): { stopped: Promise<void>; stop: () => void; listeners: () => number } {
+  let stop: () => void = () => undefined;
+  const stopped = new Promise<void>((resolve) => {
+    stop = resolve;
+  });
+  let listeners = 0;
+  const then = stopped.then.bind(stopped);
+  stopped.then = ((onFulfilled, onRejected) => {
+    listeners += 1;
+    return then(onFulfilled, onRejected);
+  }) as typeof stopped.then;
+  return { stopped, stop, listeners: () => listeners };
+}
+
+describe('the update loop’s wait', () => {
+  it('many waits leave one listener on the stop request, for a running and a confirmed version', async () => {
+    bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
+    expect(await runService(options({ executable, launch: trialPasses }))).toBe(RESTART_EXIT_CODE);
+    // The new version, confirmed by the BOS, then waits many times (every 30 ms here, hourly in use).
+    const counted = countedStop();
+    const running = runService(options({ executable, version: '0.2.0', stopped: counted.stopped }));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(counted.listeners()).toBe(1);
+    counted.stop();
+    expect(await running).toBe(0);
+    expect(readFileSync(executable)).toEqual(NEW_BYTES);
+  });
+
+  it('keeps a deadline that passes while the loop is busy, and a cleared one never wakes it', async () => {
+    const counted = countedStop();
+    const alarm = new Alarm(SYSTEM_TIMERS, counted.stopped);
+    alarm.setDeadline(10);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(await alarm.wait(5_000)).toBe('deadline');
+    expect(await alarm.wait(20)).toBe('woke');
+    alarm.setDeadline(10);
+    alarm.clearDeadline();
+    for (let i = 0; i < 20; i += 1) expect(await alarm.wait(1)).toBe('woke');
+    expect(await alarm.wait(30)).toBe('woke');
+    const waiting = alarm.wait(60_000);
+    counted.stop();
+    expect(await waiting).toBe('stopped');
+    expect(await alarm.wait(60_000)).toBe('stopped');
+    expect(counted.listeners()).toBe(1);
   });
 });
