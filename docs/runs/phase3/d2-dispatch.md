@@ -407,3 +407,10 @@ Opus 5.5 at high. Re-checked `859c8a46d..f0c59cb85` (seven commits, no merge of 
 - The probes above. All of them ran in rolled-back transactions except the e-way bill race, which committed one test bill on the slot database.
 
 **Not run.** The journeys (`dispatch.spec.ts`, all four steps, with the new `dispatch-list` and `dispatch-sheet` snapshots beside `dispatch-picking`: no sign-in here). The whole security suite, `pnpm build`, `js-budget`, lint and `format:check` (the builder's report gives them).
+
+#### 30-11-2026, the lead: answer to the blocked prep
+The three failures are the slice's own, from its fix rounds, not the merge's; fix them here, each in its own commit, then go on with the prep from the unit part:
+1. `0302_d2_dispatch_costs`: re-add `dispatches_value_check` the way the repository's lesson asks (`NOT VALID`, then `VALIDATE CONSTRAINT` in the same migration), so a check on an existing table does not take a long lock; keep its expression exactly.
+2. DATABASE §6: one row each for `dispatch_picks`, `dispatch_serials` and `dispatch_packages`, in the section's pattern, citing their new migration numbers; then `pnpm db:docs`.
+3. `data-docs.test.ts`: `dispatch_lines` and `dispatches` are built now; move them out of the planned tables and point any ERD planned-tables line that named them at a table still planned, as J3's merge did for `identity_documents` (it now names `payments`).
+Then every remaining integrate part, the journeys and the baselines as the lane says, and `report: d2-dispatch prepped after r3`.
