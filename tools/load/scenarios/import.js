@@ -21,14 +21,22 @@ export const importActions = [...UPLOAD_ACTIONS, ...JOB_ACTIONS];
 /** The longest a run waits on the checks, or on the commit, before it gives up. */
 const WAIT_MS = 10 * 60_000;
 
+/**
+ * What one import may take besides its two waits: the list made and sent, the start, the match and
+ * the preview of 50,000 rows. The scenario's time is both waits and this for each import, so k6
+ * never stops an import before its own catch has recorded how it ended (re-check finding C).
+ */
+const STEPS_MS = 10 * 60_000;
+
 export function importConfig(minutes) {
   if (ACCOUNTS.importers.length === 0) throw new Error('the accounts file holds no load importer');
+  const imports = Math.max(1, Math.floor(Number(__ENV.LOAD_IMPORTS ?? '1')) || 1);
   return {
     executor: 'per-vu-iterations',
     exec: 'importRun',
     vus: 1,
-    iterations: Math.max(1, Number(__ENV.LOAD_IMPORTS ?? '1')),
-    maxDuration: `${String(Math.max(minutes, 15) * 60)}s`,
+    iterations: imports,
+    maxDuration: `${String(Math.max(minutes * 60_000, imports * (2 * WAIT_MS + STEPS_MS)) / 1000)}s`,
   };
 }
 

@@ -2,10 +2,11 @@
 // `crm.lead.created`, and each one would start a Triage run against the company's daily spend cap.
 // The seed switches Triage off in the load companies with the agents' own kill switch
 // (`agents.killswitch.set`, as Admin › Agents does) before it writes, records which companies it
-// switched off in its state, and switches them on again afterwards: at once on a developer
-// machine, where no queue delivers the events later, and on staging only once staging's queue has
-// delivered every `crm.lead.created` of the volume, so no load lead reaches Triage after the
-// switch is back on. A company whose Triage was already off is left as it was.
+// switched off in its state, and switches them on again afterwards, whatever ends the writes
+// (`guard.ts`): at once on a developer machine, where no queue delivers the events later, and on
+// staging once no `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, or at the
+// time limit, past which it is switched on anyway and the person is told. A company whose Triage
+// was already off is left as it was.
 import type { Principal } from '../../../packages/contracts/src/index';
 import {
   executeCommand,
@@ -14,6 +15,7 @@ import {
   readOutboxHealth,
   setKillSwitch,
 } from '../../../packages/domain/src/index';
+import { waitForDelivery } from './guard';
 import { SEED_OPTIONS } from './options';
 import type { LoadState } from './state';
 
@@ -73,9 +75,17 @@ async function leadEventsWaiting(operator: Principal): Promise<number> {
 }
 
 /**
- * Switches Triage on again where the seed switched it off. On staging it first waits, up to
- * `drainMinutes`, for the queue to deliver the volume's lead events; if they are still waiting,
- * Triage stays off and the state keeps the record, for the next `volume` to finish.
+ * How long the outbox must show no waiting lead event before Triage is on again: the publisher
+ * marks an event published when it hands it to QStash, not when the event route has run it, and
+ * QStash delivers and retries for some minutes after (re-check finding A).
+ */
+export const SETTLE_MINUTES = 15;
+
+/**
+ * Switches Triage on again where the seed switched it off. On staging it first waits until no
+ * `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, for at most `drainMinutes`;
+ * past that, Triage is switched on anyway and the person is told that load leads still in the
+ * queue may reach it.
  */
 export async function resumeTriage(
   deps: TriageDeps,
@@ -84,20 +94,21 @@ export async function resumeTriage(
 ): Promise<void> {
   if (state.volume.triagePaused.length === 0) return;
   if (deps.kind === 'staging') {
-    const until = Date.now() + drainMinutes * 60_000;
-    for (;;) {
-      const waiting = await leadEventsWaiting(deps.operator);
-      if (waiting === 0) break;
-      if (Date.now() > until) {
-        deps.log(
-          `${String(waiting)} new-lead events still wait for staging's queue: Triage stays off in ` +
-            `companies ${state.volume.triagePaused.join(', ')}. Run volume again with --leads 0 ` +
-            '--import-rows 0 once they are delivered, and it switches Triage on again.',
-        );
-        return;
-      }
-      deps.log(`${String(waiting)} new-lead events wait for staging's queue before Triage is on`);
-      await new Promise((done) => setTimeout(done, 30_000));
+    const answer = await waitForDelivery({
+      waiting: () => leadEventsWaiting(deps.operator),
+      settleMs: SETTLE_MINUTES * 60_000,
+      limitMs: Math.max(drainMinutes, SETTLE_MINUTES) * 60_000,
+      pollMs: 30_000,
+      log: (waiting) => {
+        deps.log(`${String(waiting)} new-lead events wait for staging's queue before Triage is on`);
+      },
+    });
+    if (answer === 'timed_out') {
+      deps.log(
+        `After ${String(drainMinutes)} minutes new-lead events still wait for staging's queue: ` +
+          'Triage is switched on anyway, and the load leads still in the queue may reach it and ' +
+          'use its daily spending limit.',
+      );
     }
   }
   for (const entityId of [...state.volume.triagePaused]) {

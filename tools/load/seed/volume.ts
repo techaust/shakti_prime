@@ -24,6 +24,7 @@ import { completeUploadFor, presignUpload } from '../../../apps/web/src/files/up
 import { handleFileUploaded } from '../../../apps/web/src/workers/files/handle-file-uploaded';
 import { systemWorkersPrincipal } from '../../../apps/web/src/workers/events/system-principal';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up';
+import type { StopSignal } from './guard';
 import { commitInBatches, SEED_OPTIONS } from './options';
 import { inTurns } from './people';
 import type { LoadState } from './state';
@@ -33,7 +34,12 @@ export interface VolumeDeps {
   log: (line: string) => void;
   /** Keeps the state after each step, so a stopped run carries on where it stopped. */
   save: () => void;
+  /** A stop asked for with Ctrl-C or SIGTERM, checked before each write. */
+  stop: StopSignal;
 }
+
+/** Enquiries between two saves of the state: the next number is never more than this behind. */
+const SAVE_EVERY = 100;
 
 /** The business lines of the website enquiries, in the share the spikes use. */
 function segmentOf(n: number): 'farmer_pumps' | 'residential_rooftop' {
@@ -67,6 +73,7 @@ export async function ingestVolume(
   await inTurns(perCompany, perCompany.length, async ({ entityId, keyId, share }) => {
     const platform = systemWorkersPrincipal(entityId);
     for (let i = 0; i < share; i++) {
+      deps.stop.check();
       const n = state.volume.nextNumber++;
       const person = madeUpPerson(n);
       const out = await executeCommand(
@@ -87,8 +94,8 @@ export async function ingestVolume(
       outcomes[out.outcome] += 1;
       done += 1;
       state.volume.ingested += 1;
+      if (done % SAVE_EVERY === 0) deps.save();
       if (done % 1000 === 0) {
-        deps.save();
         const secs = (performance.now() - started) / 1000;
         deps.log(`${String(done)} of ${String(count)} enquiries (${rate(done, secs)} a second)`);
       }
@@ -260,6 +267,7 @@ export async function importVolume(
 ): Promise<void> {
   let left = rows;
   while (left > 0) {
+    deps.stop.check();
     const size = Math.min(left, IMPORT_LIMITS.maxRows);
     await importOne(deps, state, importer, entityId, size);
     left -= size;

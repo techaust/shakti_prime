@@ -28,6 +28,7 @@ import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
 import { plannedAccounts, preparePeople } from './people';
 import { readState, writeState } from './state';
+import { StopRequested, stopSignal, withTriagePaused } from './guard';
 import { pauseTriage, resumeTriage } from './triage';
 import { importVolume, ingestVolume } from './volume';
 
@@ -136,6 +137,8 @@ const save = () => {
   writeState(kind, state);
 };
 const auth = loadAuth(defaultAuthDeps());
+/** 130 when a volume was stopped on request, as a shell reports Ctrl-C. */
+let exitCode = 0;
 
 try {
   if (action === 'prepare') {
@@ -158,29 +161,67 @@ try {
     save();
     log('prepared: run volume next, then accounts before each k6 run');
   } else if (action === 'volume') {
-    const volumeDeps = { kind, log, save };
     const leads = count('leads', 100_000);
     const rows = count('import-rows', 150_000);
+    const drainMinutes = count('drain-minutes', 120);
     const triage = { operator: operator.principal, kind, log, save };
-    // Triage is off in the load companies while the volume is written, and on again after.
-    if (leads + rows > 0) {
-      const companies = [...new Set(state.accounts.map((a) => a.entityId))];
-      await pauseTriage(triage, state, companies);
-    }
-    await ingestVolume(volumeDeps, state, leads);
-    if (rows > 0) {
-      const importer = state.accounts.find((a) => a.role === 'importer');
-      if (importer === undefined) throw new Error('no load importer: run prepare first');
-      const session = await auth.signIn(importer.email, password, importer.totpSecret);
-      await importVolume(
-        volumeDeps,
-        state,
-        actor(session, importer.email),
-        importer.entityId,
-        rows,
+    // Ctrl-C or SIGTERM stops the writes after the one in hand; Triage is then switched on again
+    // as after any other end. A second Ctrl-C stops at once, with the state saved and what to run.
+    const stop = stopSignal();
+    const onSignal = (signal: NodeJS.Signals) => {
+      if (!stop.requested) {
+        stop.requested = true;
+        log(
+          `${signal}: stopping after the write in hand; Triage is switched on again before the end`,
+        );
+        return;
+      }
+      save();
+      console.error(
+        `Stopped at once. Triage may still be off in companies ${state.volume.triagePaused.join(', ') || 'none'}: ` +
+          'run volume --leads 0 --import-rows 0 to switch it on again.',
       );
+      process.exit(130);
+    };
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
+    const volumeDeps = { kind, log, save, stop };
+    try {
+      await withTriagePaused({
+        // Triage is off in the load companies while the volume is written, and on again after.
+        pause: async () => {
+          if (leads + rows === 0) return;
+          const companies = [...new Set(state.accounts.map((a) => a.entityId))];
+          await pauseTriage(triage, state, companies);
+        },
+        write: async () => {
+          await ingestVolume(volumeDeps, state, leads);
+          if (rows > 0) {
+            const importer = state.accounts.find((a) => a.role === 'importer');
+            if (importer === undefined) throw new Error('no load importer: run prepare first');
+            const session = await auth.signIn(importer.email, password, importer.totpSecret);
+            await importVolume(
+              volumeDeps,
+              state,
+              actor(session, importer.email),
+              importer.entityId,
+              rows,
+            );
+          }
+        },
+        resume: () => resumeTriage(triage, state, drainMinutes),
+        resumeFailed: () => {
+          console.error(
+            `Triage could not be switched on again in companies ${state.volume.triagePaused.join(', ')}: ` +
+              'run volume --leads 0 --import-rows 0 to do it.',
+          );
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof StopRequested)) throw error;
+      log('stopped on request: run volume again to carry on from here');
+      exitCode = 130;
     }
-    await resumeTriage(triage, state, count('drain-minutes', 120));
     log(
       `the load data now holds ${String(state.volume.ingested)} website enquiries and ${String(state.volume.imported)} imported leads`,
     );
@@ -190,4 +231,4 @@ try {
 } finally {
   save();
 }
-process.exit(0);
+process.exit(exitCode);
