@@ -90,28 +90,26 @@ export const classifyDocument = defineCommand({
     if (facts.classified_at !== null || facts.state !== 'masked') {
       return { intakeId: facts.id, state: facts.state, reviewReason: facts.review_reason };
     }
-    // Held to the three decimals the record keeps, so the decision is the one stored.
-    const answer =
-      input.answer === null
-        ? null
-        : {
-            kind: input.answer.kind,
-            confidence: Math.round(input.answer.confidence * 1000) / 1000,
-          };
+    // Decided on the answer as given (review L2); stored to the three decimals the record keeps.
+    const answer = input.answer;
+    const stored = (confidence: number) => Math.round(confidence * 1000) / 1000;
+    const threshold = WORKSHOP_DEFAULTS.documents.classifyThreshold;
+    const trial = await inTrial(ctx, facts.entity_id);
     const decision = decideFiling({
-      trial: await inTrial(ctx, facts.entity_id),
+      trial,
       senderIsCustomer: facts.sender_is_customer,
       identityPaper: facts.sensitive || identityPaper(facts),
       answer,
-      threshold: WORKSHOP_DEFAULTS.documents.classifyThreshold,
+      threshold,
       requested: await requestedRequirements(ctx, facts),
     });
 
     if (!decision.file) {
       await ctx.tx.execute(sql`
         select app.document_intake_classified(${facts.id}::uuid, ${answer?.kind ?? null},
-                                              ${answer?.confidence ?? null}::numeric,
-                                              ${decision.because}, null, null)`);
+                                              ${answer === null ? null : stored(answer.confidence)}::numeric,
+                                              ${decision.because}, null, null,
+                                              ${threshold}::numeric)`);
       ctx.audit({
         aggregateType: 'document_intake',
         aggregateId: facts.id,
@@ -127,7 +125,9 @@ export const classifyDocument = defineCommand({
       return { intakeId: facts.id, state: 'masked' as const, reviewReason: decision.because };
     }
 
-    const { to } = transition(documentFilingMachine, intakeRecordOf(facts, false), 'file', {
+    // The machine's guard sees the real answer and the trial again (review L1).
+    const needsReview = trial || !(decision.confidence >= threshold);
+    const { to } = transition(documentFilingMachine, intakeRecordOf(facts, needsReview), 'file', {
       actor: DOCUMENT_PLATFORM,
       now: ctx.now,
       params: {},
@@ -135,8 +135,9 @@ export const classifyDocument = defineCommand({
     const documentId = newId();
     await ctx.tx.execute(sql`
       select app.document_intake_classified(${facts.id}::uuid, ${decision.kind},
-                                            ${decision.confidence}::numeric, null,
-                                            ${decision.requirementKey}, ${documentId}::uuid)`);
+                                            ${stored(decision.confidence)}::numeric, null,
+                                            ${decision.requirementKey}, ${documentId}::uuid,
+                                            ${threshold}::numeric)`);
     ctx.audit({
       aggregateType: 'document_intake',
       aggregateId: facts.id,

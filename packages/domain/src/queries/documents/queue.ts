@@ -123,6 +123,7 @@ export interface WaitingIntake {
   scan_clean: boolean | null;
   sender_is_customer: boolean;
   sensitive: boolean;
+  suggested_kind: string | null;
   masked_file_id: string | null;
   masked_account_id: string | null;
   project_account_id: string;
@@ -148,6 +149,7 @@ export async function readWaitingIntake(
       scan_clean: i.scanClean,
       sender_is_customer: i.senderIsCustomer,
       sensitive: i.sensitive,
+      suggested_kind: i.suggestedKind,
       masked_file_id: i.maskedFileId,
       intake_account_id: i.accountId,
       project_account_id: p.accountId,
@@ -170,25 +172,11 @@ export async function readWaitingIntake(
     scan_clean: row.scan_clean,
     sender_is_customer: row.sender_is_customer,
     sensitive: row.sensitive,
+    suggested_kind: row.suggested_kind,
     masked_file_id: row.masked_file_id,
     masked_account_id: row.masked_file_id === null ? null : row.intake_account_id,
     project_account_id: row.project_account_id,
   };
-}
-
-/** The masked copy of a waiting document the caller may open, or not found. */
-export async function readWaitingCopyId(
-  ctx: Pick<RequestContext, 'tx'>,
-  entityId: number,
-  intakeId: string,
-): Promise<string> {
-  const waiting = await readWaitingIntake(ctx, entityId, intakeId);
-  if (waiting.state !== 'masked' || waiting.masked_file_id === null) {
-    throw new DomainError('not_found', `document intake ${intakeId} is not waiting`, {
-      reason: 'document_intake_missing',
-    });
-  }
-  return waiting.masked_file_id;
 }
 
 /**

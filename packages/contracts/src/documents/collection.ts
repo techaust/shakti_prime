@@ -285,6 +285,15 @@ export const DocumentQueueDto = z
   .strict();
 export type DocumentQueueDto = z.infer<typeof DocumentQueueDto>;
 
+/**
+ * What opening a waiting document needs: its masked copy, which the screen signs an address for.
+ * Opening an identity or bank paper is audited (`documents.intake.view`), as J3's is.
+ */
+export const DocumentIntakeViewDto = z
+  .object({ intakeId: IdSchema, fileId: IdSchema, sensitive: z.boolean() })
+  .strict();
+export type DocumentIntakeViewDto = z.infer<typeof DocumentIntakeViewDto>;
+
 /** Opening a waiting document's masked copy. */
 export const OpenWaitingDocumentInput = z
   .object({ entityId: EntityIdSchema, intakeId: IdSchema })

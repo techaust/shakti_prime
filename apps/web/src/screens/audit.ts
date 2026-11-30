@@ -389,6 +389,7 @@ const ACTIONS = {
   'documents.trial.set': 'documentTrialSet',
   'documents.intake.file': 'documentIntakeFile',
   'documents.intake.reject': 'documentIntakeReject',
+  'documents.intake.view': 'documentIntakeView',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';

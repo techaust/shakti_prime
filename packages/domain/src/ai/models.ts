@@ -5,7 +5,7 @@ import { AGENT_DEFAULTS, type ModelPrice } from './agent-defaults';
 // up, so a daily cap is never under-counted.
 
 /** Haiku 4.5, the default for every agent (BLUEPRINT §9.3, ADR 0011). */
-export const DEFAULT_CLAUDE_MODEL = 'claude-haiku-4-5-20251001';
+export { DEFAULT_CLAUDE_MODEL } from './default-model';
 
 /** The embedding model of the Knowledge Vault: 1,024 dimensions (DATABASE §2, ADR 0011). */
 export const DEFAULT_EMBEDDING_MODEL = 'voyage-3.5';

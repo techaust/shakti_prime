@@ -1,5 +1,7 @@
 import {
   DocumentIntakeMoved,
+  DocumentIntakeViewDto,
+  OpenWaitingDocumentInput,
   DomainError,
   FileDocumentIntakeInput,
   hasGrant,
@@ -115,5 +117,46 @@ export const rejectDocumentIntake = defineCommand({
       after: { intakeState: to, intakeRejectReason: input.reason },
     });
     return { intakeId: waiting.id, state: to, reviewReason: null };
+  },
+});
+
+/**
+ * `documents.intake.view` (a person who writes the project): opening a waiting document's masked
+ * copy (review H1). An identity or bank paper opens only with `documents.sensitive.read`, and each
+ * such opening is audited with who opened which document, its suggested kind and its company, as
+ * J3's `documents.document.view` audits a filed one; never the picture or a number. The screen
+ * signs the address only after this command, through the copy's own read rule.
+ */
+export const viewDocumentIntake = defineCommand({
+  name: 'documents.intake.view',
+  permission: 'projects.write',
+  minScope: 'own',
+  peopleOnly: true,
+  input: OpenWaitingDocumentInput,
+  output: DocumentIntakeViewDto,
+  auditFields: ['documentKind', 'sensitive'],
+  auditWhen: 'changed',
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const waiting = await readWaitingIntake(ctx, input.entityId, input.intakeId);
+    if (waiting.state !== 'masked' || waiting.masked_file_id === null) {
+      throw new DomainError('not_found', `document intake ${waiting.id} is not waiting`, {
+        reason: 'document_intake_missing',
+      });
+    }
+    if (waiting.sensitive) {
+      if (!hasGrant(ctx.principal.permissions, 'documents.sensitive.read', 'entity')) {
+        throw new DomainError('forbidden', 'a sensitive document needs documents.sensitive.read', {
+          reason: 'document_sensitive_forbidden',
+        });
+      }
+      ctx.audit({
+        aggregateType: 'document_intake',
+        aggregateId: waiting.id,
+        entityId: waiting.entity_id,
+        after: { documentKind: waiting.suggested_kind, sensitive: true },
+      });
+    }
+    return { intakeId: waiting.id, fileId: waiting.masked_file_id, sensitive: waiting.sensitive };
   },
 });

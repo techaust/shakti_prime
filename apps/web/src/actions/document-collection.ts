@@ -23,10 +23,10 @@ import {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
-  readWaitingCopyId,
   rejectDocumentIntake,
   requestDocuments,
   setDocumentTrial as setDocumentTrialCommand,
+  viewDocumentIntake,
 } from '@shakti/domain';
 import { requireFileStore } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
@@ -130,9 +130,9 @@ export async function rejectWaitingDocument(
 }
 
 /**
- * Opens a waiting document's masked copy in a new tab through a short-lived address; row security
- * lets only a person who writes its project read it, an identity paper only with
- * `documents.sensitive.read`.
+ * Opens a waiting document's masked copy in a new tab through a short-lived address, after
+ * `documents.intake.view`, which refuses an identity paper without `documents.sensitive.read` and
+ * audits each opening of one (review H1); row security on the copy decides again as it is read.
  */
 export async function openWaitingDocument(
   rawInput: unknown,
@@ -140,14 +140,18 @@ export async function openWaitingDocument(
   return toResult('openWaitingDocument', async () => {
     const principal = await signedIn();
     const input = parseInput(OpenWaitingDocumentInput, rawInput);
-    const { requestId } = await requestMeta();
-    const file = await executeQuery(
+    const meta = await requestMeta();
+    const scope = { entityIds: [input.entityId], requestId: meta.requestId };
+    const view = await executeCommand(
       principal,
-      { entityIds: [input.entityId], requestId },
-      async (ctx) =>
-        getStoredFile(ctx, await readWaitingCopyId(ctx, input.entityId, input.intakeId)),
-      { name: 'openWaitingDocument' },
+      scope,
+      viewDocumentIntake,
+      input,
+      commandOptions(meta),
     );
+    const file = await executeQuery(principal, scope, (ctx) => getStoredFile(ctx, view.fileId), {
+      name: 'openWaitingDocument',
+    });
     if (file?.status !== 'ready' || file.deletedAt !== null) {
       throw new DomainError('not_found', 'file not visible', { reason: 'file_missing' });
     }

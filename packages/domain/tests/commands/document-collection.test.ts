@@ -40,7 +40,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { fileDocumentIntake, rejectDocumentIntake } from '../../src/commands/documents/queue';
 import { takeInWhatsAppDocument } from '../../src/documents/take-in';
 import { createAiProvider } from '../../src/ai/provider';
-import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
+import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/transport';
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
@@ -88,6 +88,20 @@ async function refusal(
     };
   }
   throw new Error('expected the command to fail');
+}
+
+/** The database's own refusal of a statement: its SQLSTATE and message. */
+async function databaseRefusal(promise: Promise<unknown>): Promise<{ code: string; message: string }> {
+  try {
+    await promise;
+  } catch (e) {
+    const cause = (e instanceof Error && e.cause instanceof Error ? e.cause : e) as {
+      code?: string;
+      message?: string;
+    };
+    return { code: cause.code ?? 'unknown', message: cause.message ?? '' };
+  }
+  throw new Error('expected the statement to fail');
 }
 
 interface CustomerProject {
@@ -161,19 +175,25 @@ async function strangerThread(accountId: string): Promise<string> {
 /** A photo the customer sent on `threadId`, through its checks: a ready, masked WhatsApp file. */
 async function mediaOn(
   threadId: string,
-  options: { scan?: Record<string, unknown>; status?: string; bytes?: Uint8Array } = {},
+  options: {
+    scan?: Record<string, unknown>;
+    status?: string;
+    bytes?: Uint8Array;
+    pdf?: boolean;
+  } = {},
 ): Promise<string> {
   const file = newId();
   const message = newId();
-  const key = `${E}/whatsapp_media/${file}-checked.jpg`;
+  const type = options.pdf === true ? 'application/pdf' : 'image/jpeg';
+  const key = `${E}/whatsapp_media/${file}-checked.${options.pdf === true ? 'pdf' : 'jpg'}`;
   const sha = options.bytes === undefined ? SHA : sha256Hex(options.bytes);
-  if (options.bytes !== undefined) await store.put(key, options.bytes, 'image/jpeg');
+  if (options.bytes !== undefined) await store.put(key, options.bytes, type);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                  status, scan_result, created_by)
         values (${file}, ${E}, 'whatsapp_media', ${store.bucket}, ${key},
-                'photo.jpg', 'image/jpeg', ${options.bytes?.length ?? 10}, ${sha}, ${options.status ?? 'ready'},
+                'photo.jpg', ${type}, ${options.bytes?.length ?? 10}, ${sha}, ${options.status ?? 'ready'},
                 ${tx.json(options.scan ?? PLAIN)}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, file_id)
         values (${message}, ${E}, ${threadId}, 'inbound', 'media', ${`wamid.j7.${message}`}, ${file})`;
@@ -566,18 +586,22 @@ describe('a customer’s WhatsApp document', () => {
       reviewReason: 'sender_not_customer',
     });
     expect(await documentsOf(customer.accountId)).toEqual([]);
-    // The filing definer refuses a stranger's file whatever a caller asks of it.
+    // The filing definer refuses a stranger's file whatever a caller asks of it (review L5).
     const unclassified = await takeIn(await mediaOn(stranger));
-    const forced = await asPrincipal(workers(), (ctx) =>
-      ctx.tx.execute(
-        sql`select app.document_intake_classified(${unclassified}::uuid, 'electricity_bill', 1, null,
-                                                  'electricity_bill', ${newId()}::uuid)`,
+    expect(
+      await databaseRefusal(
+        asPrincipal(workers(), (ctx) =>
+          ctx.tx.execute(
+            sql`select app.document_intake_classified(${unclassified}::uuid, 'electricity_bill', 1,
+                                                      null, 'electricity_bill', ${newId()}::uuid,
+                                                      0.85)`,
+          ),
+        ),
       ),
-    ).then(
-      () => 'filed',
-      () => 'refused',
-    );
-    expect(forced).toBe('refused');
+    ).toEqual({
+      code: '42501',
+      message: 'a file from a number not of the customer is never filed by the platform',
+    });
   });
 
   it('is never taken for, nor filed against, another customer', async () => {
@@ -945,16 +969,21 @@ describe('the worker’s take-in (messaging.media.checked)', () => {
     await setTrial(false);
   });
 
-  function deps(answers: string[] | null) {
-    const transport = fakeModelTransport(answers === null ? [] : answers.map((a) => fakeReply(a)));
+  function deps(answers: (string | ModelCallError)[] | null) {
+    const transport = fakeModelTransport(
+      answers === null ? [] : answers.map((a) => (typeof a === 'string' ? fakeReply(a) : a)),
+    );
     const provider = createAiProvider({
       claude: answers === null ? undefined : transport,
       voyage: undefined,
       keyValue: memoryKeyValue(),
       logger: memoryLogger(),
+      retries: 0,
     });
+    const logger = memoryLogger();
     return {
       transport,
+      logger,
       deps: {
         principal: workers(),
         store,
@@ -962,10 +991,78 @@ describe('the worker’s take-in (messaging.media.checked)', () => {
         pdfPages: () => Promise.resolve([]),
         requestId: newId(),
         hosted: false,
-        logger: memoryLogger(),
+        logger,
       },
     };
   }
+
+  /** The cause the take-in logged for leaving a paper "not sure", and the paper's state. */
+  async function notSure(file: string, logger: ReturnType<typeof memoryLogger>) {
+    const [row] = await asMigrator(
+      (m) => m<{ state: string; review_reason: string | null }[]>`
+        select state, review_reason from document_intakes where source_file_id = ${file}`,
+    );
+    const cause = logger.entries.find((e) => e.event === 'documents.classify_not_sure')?.fields
+      .cause;
+    return { ...row, cause };
+  }
+
+  it('leaves the paper for a person when the model is unavailable, not delivered for ever', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    const { logger, deps: d } = deps([new ModelCallError('http', { status: 503 })]);
+    expect(await takeInWhatsAppDocument(E, file, d)).toMatchObject({ state: 'masked' });
+    expect(await notSure(file, logger)).toEqual({
+      state: 'masked',
+      review_reason: 'not_sure',
+      cause: 'model_unavailable',
+    });
+  });
+
+  it('leaves the paper for a person when its copy cannot be read back', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    const { logger, transport, deps: d } = deps(['{"kind":"electricity_bill","confidence":0.9}']);
+    const unreadable: typeof store = {
+      ...store,
+      get: (key) =>
+        key.includes('/customer_document/') ? Promise.resolve(undefined) : store.get(key),
+    };
+    expect(await takeInWhatsAppDocument(E, file, { ...d, store: unreadable })).toMatchObject({
+      state: 'masked',
+    });
+    expect(await notSure(file, logger)).toEqual({
+      state: 'masked',
+      review_reason: 'not_sure',
+      cause: 'copy_unreadable',
+    });
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it('leaves a PDF for a person when its pages cannot be drawn, drawing only those it reads', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO, pdf: true });
+    const { logger, transport, deps: d } = deps(['{"kind":"electricity_bill","confidence":0.9}']);
+    const asked: number[] = [];
+    const broken = {
+      ...d,
+      pdfPages: (_bytes: Uint8Array, limit: number) => {
+        asked.push(limit);
+        return Promise.reject(new Error('not a PDF the renderer reads'));
+      },
+    };
+    expect(await takeInWhatsAppDocument(E, file, broken)).toMatchObject({ state: 'masked' });
+    expect(asked).toEqual([2]);
+    expect(await notSure(file, logger)).toEqual({
+      state: 'masked',
+      review_reason: 'not_sure',
+      cause: 'nothing_to_show',
+    });
+    expect(transport.requests).toHaveLength(0);
+  });
 
   it('files a sure answer read on the masked copy alone, once however often delivered', async () => {
     const customer = await customerProject();

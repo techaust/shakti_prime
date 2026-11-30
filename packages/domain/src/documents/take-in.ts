@@ -36,7 +36,7 @@ export interface TakeInDeps {
   store: FileStore;
   provider: AiProvider;
   /** Draws a masked PDF's pages as JPEG pictures, in order (the web app's PDFium). */
-  pdfPages: (bytes: Uint8Array) => Promise<Uint8Array[]>;
+  pdfPages: (bytes: Uint8Array, limit: number) => Promise<Uint8Array[]>;
   requestId: string;
   hosted: boolean;
   logger?: Logger;
@@ -73,7 +73,8 @@ async function picturesOf(
   }
   if (copy.contentType !== 'application/pdf') return null;
   try {
-    const pages = await deps.pdfPages(bytes);
+    // Only the pages the model reads are drawn (review L3).
+    const pages = await deps.pdfPages(bytes, AGENT_DEFAULTS.documents.pagesRead);
     const shown = pages.slice(0, AGENT_DEFAULTS.documents.pagesRead);
     return shown.length === 0
       ? null
@@ -83,25 +84,50 @@ async function picturesOf(
   }
 }
 
+/** Why a paper was left "not sure" without an answer, as a code for the log. */
+export type NotSureCause =
+  | 'no_model'
+  | 'nothing_to_show'
+  | 'spend_cap'
+  | 'model_unavailable'
+  | 'copy_unreadable'
+  | 'failed';
+
+/** A failure as the log names it: the domain code, or `failed`. */
+function causeOf(error: unknown, stage: 'copy' | 'model'): NotSureCause {
+  if (error instanceof DomainError && error.code === 'rate_limited') return 'spend_cap';
+  if (stage === 'copy') return 'copy_unreadable';
+  if (error instanceof DomainError && error.code === 'integration_unavailable') {
+    return 'model_unavailable';
+  }
+  return 'failed';
+}
+
 /**
- * The classifier's answer on the masked copy, or null ("not sure") when no model is set up here,
- * the classifier's daily cap is reached, or nothing could be shown: the document then waits for a
- * person, as any answer the platform cannot act on does. Any other failure is thrown, so the event
- * is delivered again.
+ * The classifier's answer on the masked copy, or null ("not sure") with the cause: no model set up
+ * here, nothing that can be shown (an unknown type or a PDF that cannot be drawn), the classifier's
+ * daily cap reached, the model unavailable (a vendor outage or an open breaker), or a copy the
+ * store cannot give back. The paper then waits for a person as any answer the platform cannot act
+ * on does, so a failure never leaves it out of the queue or delivered again for ever (review M2).
  */
 async function answerFor(
   facts: IntakeFacts,
   copy: StoredFile,
   deps: TakeInDeps,
-): Promise<DocumentClassification | null> {
-  if (!deps.provider.claudeAvailable) return null;
-  const pictures = await picturesOf(copy, await storedBytes(deps.store, copy), deps);
-  if (pictures === null) return null;
+): Promise<{ answer: DocumentClassification | null; cause: NotSureCause | null }> {
+  if (!deps.provider.claudeAvailable) return { answer: null, cause: 'no_model' };
+  let pictures: ModelDocument[] | null;
   try {
-    return (await classifyPictures(deps.provider, facts.entity_id, pictures)).answer;
+    pictures = await picturesOf(copy, await storedBytes(deps.store, copy), deps);
   } catch (error) {
-    if (error instanceof DomainError && error.code === 'rate_limited') return null;
-    throw error;
+    return { answer: null, cause: causeOf(error, 'copy') };
+  }
+  if (pictures === null) return { answer: null, cause: 'nothing_to_show' };
+  try {
+    const { answer } = await classifyPictures(deps.provider, facts.entity_id, pictures);
+    return { answer, cause: null };
+  } catch (error) {
+    return { answer: null, cause: causeOf(error, 'model') };
   }
 }
 
@@ -182,7 +208,10 @@ export async function takeInWhatsAppDocument(
     const copyId = current.masked_file_id;
     const copy = copyId === null ? undefined : await file(copyId);
     if (copy === undefined) throw new DomainError('not_found', `intake ${intakeId} has no copy`);
-    const answer = await answerFor(current, copy, deps);
+    const { answer, cause } = await answerFor(current, copy, deps);
+    if (cause !== null) {
+      log.log('warn', 'documents.classify_not_sure', { requestId: deps.requestId, intakeId, cause });
+    }
     await run(classifyDocument, { entityId, intakeId, answer });
     current = await facts(intakeId);
   }

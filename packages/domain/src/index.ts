@@ -325,12 +325,15 @@ export {
 } from './commands/documents/intake';
 export { classifyDocument } from './commands/documents/classify';
 export { setDocumentTrial } from './commands/documents/trial';
-export { fileDocumentIntake, rejectDocumentIntake } from './commands/documents/queue';
+export {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from './commands/documents/queue';
 export {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
-  readWaitingCopyId,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';

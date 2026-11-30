@@ -91,7 +91,6 @@ import {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
-  readWaitingCopyId,
 } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
@@ -358,11 +357,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: the documents waiting for a person, a project's asks, and a waiting copy.
+  // J7: the documents waiting for a person and a project's asks.
   listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
   readProjectDocumentAsks: (ctx) =>
     readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
-  readWaitingCopyId: (ctx) => readWaitingCopyId(ctx, 1, newId()),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),

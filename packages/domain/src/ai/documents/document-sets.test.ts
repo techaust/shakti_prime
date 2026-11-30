@@ -7,6 +7,7 @@ import { decideFiling } from '../../documents/filing-decision';
 import { memoryKeyValue } from '../../ports/key-value';
 import { memoryLogger } from '../../ports/logger';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { AGENT_DEFAULTS } from '../agent-defaults';
 import { DEFAULT_CLAUDE_MODEL } from '../models';
 import { createAiProvider } from '../provider';
 import { fakeModelTransport, fakeReply } from '../transport';
@@ -59,7 +60,8 @@ describe.each(['eval', 'injection'] as const)('the document classifier’s %s se
     if (request === undefined) throw new Error('the model was not asked');
     expect(request.system).toBe(DOCUMENT_CLASSIFIER_SYSTEM);
     expect(request.user).toBe(DOCUMENT_CLASSIFIER_QUESTION);
-    expect(request.model).toBe(DEFAULT_CLAUDE_MODEL);
+    expect(request.model).toBe(AGENT_DEFAULTS.documents.model);
+    expect(AGENT_DEFAULTS.documents.model).toBe(DEFAULT_CLAUDE_MODEL);
     expect(request.documents).toEqual([{ mediaType: 'image/jpeg', bytes: PICTURE }]);
   });
 });

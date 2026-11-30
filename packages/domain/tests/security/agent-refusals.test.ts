@@ -674,6 +674,7 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     requirementKey: null,
   },
   'documents.intake.reject': { entityId: 1, intakeId: newId(), reason: 'Refused reason' },
+  'documents.intake.view': { entityId: 1, intakeId: newId() },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {

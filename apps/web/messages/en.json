@@ -2330,7 +2330,8 @@
       "documentIntakeClassify": "Sorted a document sent on WhatsApp",
       "documentTrialSet": "Changed whether every document waits for a person",
       "documentIntakeFile": "Filed a document sent on WhatsApp",
-      "documentIntakeReject": "Rejected a document sent on WhatsApp"
+      "documentIntakeReject": "Rejected a document sent on WhatsApp",
+      "documentIntakeView": "Opened a document sent on WhatsApp"
     },
     "events": {
       "entityUpdated": "Company details changed",
