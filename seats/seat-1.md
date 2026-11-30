@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 4
-updated: 30-11-2026 08:30 UTC
+updated: 30-11-2026 09:55 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -403,3 +403,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: report: lt1-load-test done
 done_when: review: lt1-load-test done
 note: Tier B review (seat 2 built it). Weigh above all: that no run, no input and no secret can point a scenario at production or at anything but staging or a loopback `next start` (read lib/target.js, run.js, the workflow and its inputs: an API dispatch, a crafted scenario name, a redirect, a DNS name that resolves to loopback); that the seed writes only through domain commands and the import path and refuses a hosted target other than staging; that no password, session file or authenticator secret is committed or printed; that the workflow is pinned by commit SHA, runs from main only, holds the least permissions and reads only the one named secret; that NFR-01's thresholds are encoded as written. You cannot run k6 or Docker here: read the scenarios and run the node tests and the seed on your slot database. Write the findings into the run file's Review section, then commit "review: lt1-load-test done" and push.
+
+lane: 215
+role: build
+branch: feat/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: report: au1-autonomy early check
+done_when: report: au1-autonomy done
+note: continue. The lead read your early check: accepted as built. Point 6: the artifact and the job summary only, agreed; the signed route waits for the owner. The 90-day window in AGENT_DEFAULTS.promotion, agreed (one rule, SECURITY §6). Go on with the next lane as your report lists it: the nightly demotion route and its JOB_SCHEDULES entry (`agent-demotion-<env>`, the owner's schedule), the notices (the owner on an execution, every Executive on a demotion) and the events switched on, agent_run_traces (AGENTS §6 step by step; masked, `audit.read` only, retention 30 days), the eval workflow (`.github/workflows/agent-evals.yml`, workflow_dispatch and nightly, pinned by SHA, the secret only by name, a spend cap; it is a checks change), Admin › Agents' figures with the Sign off button and the last demotion, and the journeys (write them; a seat cannot sign in: say which did not run). Then the whole-repository lint through the lock, build, js-budget, and report: au1-autonomy done.
