@@ -3479,7 +3479,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### help_feedback
 
-**Catalogue entry** (05-database.md §6.10; created in HP1; append-only): `entity_id` (the first company the person was viewing), `author_id`, `screen` (the menu item's id the help panel was open on, or `general`; a code, `help_feedback_screen_check`), `body` (1 to 1000 characters), `created_at`; written only by `help.feedback.submit` as the person (`profile.write`, `author_id` the caller, a company of the request), never changed or removed (no update or delete grant); read only with `help.feedback.read` for the company (the Executives), who are told of it by the notice `feedback_received`; no file or screenshot
+**Catalogue entry** (05-database.md §6.10; created in 0292; append-only): `entity_id` (the first company the person was viewing), `author_id`, `screen` (the menu item's id the help panel was open on, or `general`; a code, `help_feedback_screen_check`), `body` (1 to 1000 characters), `created_at`; written only by `help.feedback.submit` as the person (`profile.write`, `author_id` the caller, a company of the request), never changed or removed (no update or delete grant); read only with `help.feedback.read` for the company (the Executives), who are told of it by the notice `feedback_received`; no file or screenshot
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
