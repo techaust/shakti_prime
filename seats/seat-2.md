@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 06:55 UTC
+updated: 30-11-2026 07:55 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -442,3 +442,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: none
 done_when: report: lt1-load-test early check
 note: briefed by the lead 30-11-2026 from main 4534c16e (R3 merged).
+
+lane: 210
+role: build
+branch: feat/lt1-load-test
+run_file: docs/runs/phase7/lt1-load-test.md
+wait_for: report: lt1-load-test early check
+done_when: report: lt1-load-test done
+note: continue. The lead read your early check: the harness, the address check and the seed are right. Question 1 answered (b): the ingestion scenario is measured locally only (a loopback `next start` with the test keys), the other four on staging; no change to the start check. Make the workflow refuse `ingestion` on staging with a plain message, and say so in the appendix page. Finish the workflow and the appendix page from their drafts, and add the appendix's index row in docs/04-architecture-appendix/readme.md (one line, by hand). Leave NFR-02's PRD row to the lead. Run one short local k6 scenario is not possible on a seat (no Docker, no k6): say again that the lead runs it at integration. Then report: lt1-load-test done.
