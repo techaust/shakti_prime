@@ -14,6 +14,7 @@ import {
   createTestTeam,
   createTestUser,
   principalFor,
+  testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -46,9 +47,7 @@ const RUN = newId().slice(-6);
 let numbers = 0;
 function phone(): string {
   numbers += 1;
-  return `93${RUN.replace(/[^0-9]/g, '7')
-    .padEnd(6, '7')
-    .slice(0, 6)}${String(numbers).padStart(2, '0')}`;
+  return testPhone();
 }
 
 let team: string;

@@ -6,9 +6,10 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  tierId,
   principalFor,
   stageId,
-  tierId,
+  testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -95,13 +96,9 @@ function refusal(work: Promise<unknown>): Promise<unknown> {
 
 const reason = (r: string) => ({ details: { reason: r } });
 
-let numbers = 0;
 /** A mobile number of this run only, as a caller types it. */
 function phone(): string {
-  numbers += 1;
-  return `93${RUN.replace(/[^0-9]/g, '7')
-    .padEnd(6, '7')
-    .slice(0, 6)}${String(numbers).padStart(2, '0')}`;
+  return testPhone();
 }
 
 interface Lead {

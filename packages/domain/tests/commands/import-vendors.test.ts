@@ -9,6 +9,7 @@ import {
   closeDb,
   createReadyImportFile,
   createTestPrincipal,
+  testGstin,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -45,18 +46,14 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   );
 }
 
-/** A GSTIN no earlier run used: state 08, the PAN's letters from the run, its digits counted. */
+/** This run's word in every name, in capitals. */
 const tag = newId()
   .slice(-5)
   .toUpperCase()
   .replace(/[^A-Z]/g, 'K')
   .padEnd(5, 'K');
-let n = 0;
-const fresh = () => {
-  n += 1;
-  const digits = String(1000 + Math.floor(Math.random() * 8000) + n).slice(-4);
-  return `08${tag}${digits}F1Z5`;
-};
+/** A GSTIN of state 08 no other test or earlier run holds. */
+const fresh = () => testGstin('08').gstin;
 
 const MAPPING = {
   columns: {

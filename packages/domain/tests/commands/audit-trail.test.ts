@@ -4,10 +4,10 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  tierId,
   principalFor,
   roleId,
-  testPhone,
-  tierId,
+  testPhoneEnding,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -98,8 +98,9 @@ describe('the audit row of a command that commits (docs/03-roadmap-appendix/back
   it('masks the phone of a new lead and names the opportunity', async () => {
     const cc = await createTestPrincipal('tele_caller_cc', [1]);
     const requestId = newId();
-    // A number no earlier run used (one a colleague's customer has is refused, 0055), ending 3210.
-    const first = testPhone().slice(0, 6);
+    // A number no other test or earlier run holds (one a colleague's customer has is refused,
+    // 0055), ending 3210.
+    const first = testPhoneEnding('3210').slice(0, 6);
     const lead = await executeCommand(cc, { entityIds: [1], requestId }, createLead, {
       entityId: 1,
       pipelineKey: 'farmer_pumps',
