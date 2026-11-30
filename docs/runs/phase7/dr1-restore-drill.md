@@ -5,9 +5,9 @@
 | Branch | `feat/dr1-restore-drill` on GitHub, from `main` `747b63db` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the way back after losing production's data |
-| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC, stopped blocked |
-| State | blocked: the first local run needs the PostgreSQL 17 client |
-| Next step | the lead: the PostgreSQL 17 client on the machine (see the Report), then the builder again with the note continue |
+| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check) |
+| State | early check |
+| Next step | the lead: the early check's diff, and the first local run at integration |
 
 ## Brief
 Build [phase7 §4 DR1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 2 as decided: point-in-time recovery is bought for production before go-live, and the drill covers both paths. The procedure it automates is [DATABASE §10](../../05-database.md#10-backups-and-recovery)'s restore drill, steps 1 to 7, and [INCIDENTS §6](../../runbooks/incidents.md#6-restore-from-a-backup). The copy's format is fixed by `infra/aws/backups.yaml`: `pg_dump --format=custom --compress=9` of the BOS's schemas as `app_backup`, its SHA-256 in the build log and the object's metadata. Points settled here:
@@ -94,3 +94,31 @@ Shared registration points take one line or one block each, kept together under 
 
 #### 30-11-2026, the lead: answer to the blocked question
 Do not install anything. Give both scripts one option for where the Postgres 17 client tools are, read from the environment (for example `PG_TOOLS`, a directory or a command prefix such as `docker exec -i <container>`), defaulting to the tools on the `PATH`; check the tools' major version at the start and refuse anything below 17 with a plain sentence. Test the option in `restore-drill-test.sh` with the stand-ins. The first local run (Brief point 3) is the lead's at integration, through the Postgres 17 tools in the local Docker image; write in the page how the lead runs it, and leave its record's place empty. The open points you list (step 6's site, the dashboard path for point-in-time recovery) stay open for the lead and the owner. Then `report: dr1-restore-drill early check`.
+
+### 30-11-2026 seat (cloud VM worktree, Postgres 54331): early check
+Done as the lead's answer says; commits `482c1266b`, `e1310fd8d` and this report.
+
+**`PG_TOOLS`, in both scripts.** It names where the PostgreSQL 17 client tools are: a folder that holds them, or a command that the tool's name and arguments follow (for example `docker run … <image>`). When it is empty, the scripts use the tools on `PATH`. `PG_BIN` is gone.
+- **Version check.** The tools are checked at the start: `psql`, plus `pg_restore` for a copy, or `pg_dump` and `pg_restore` in `make-copy.sh`. Anything below 17 is refused in one sentence, for example "The drill needs the PostgreSQL 17 client tools, and pg_restore in the folder PG_TOOLS names is 16.4. Name the version 17 tools in PG_TOOLS." A `PG_TOOLS` that runs nothing is refused too. In the drill the check comes straight after step 1, because the review checklist keeps the SHA-256 first. Nothing connects before the check.
+- **The copy on standard input.** The copy now reaches `pg_restore` on its standard input, for the listing and the restore, and `pg_dump` writes to its standard output. This works the same wherever the tools run. A copy made this way carries no offsets of its tables' data, which matters only to a restore that skips around, and the drill reads the copy from start to end.
+- **A command only for this machine.** A command in `PG_TOOLS` is refused for a hosted target or source, because the certificate file would not reach the tools.
+
+**The first local run is the lead's.** The page's *The local run* says how: `PG_TOOLS="docker run --rm -i --network host -e PGPASSWORD -e PGAPPNAME -e PGCONNECT_TIMEOUT -e TZ <the image of compose.yaml>"`.
+- The tools then reach the worktree's Postgres at the same address as `pnpm db:verify`, and `-e` passes them the password, the time zone and the session's name.
+- `docker exec -i <the slot's container>` does not fit, because inside the container the database is on 5432, not the worktree's port.
+- The record's place under *Runs*, *The first local run*, is empty.
+- I have not run Docker. The image's tools on `PATH` under `docker run`, and whether the image's entry point passes the command through, are unproven: the lead's `$PG_TOOLS pg_restore --version` shows both.
+
+**A change found by the test.** `make-copy.sh` can no longer take `app_backup`'s role with `--role`. The local `postgres` is not a superuser on the Supabase image, and the migrator's grant of `app_backup` carries neither SET nor INHERIT (`permission denied to set role "app_backup"`). The helper therefore copies as the local migrator, which reads past the policies as `app_backup` does on production. Everything else matches the backup job: the schemas, the flags, the table count check, UTC and the last line. The page says so.
+
+**Checks:**
+- `bash tools/ops/restore-drill-test.sh`, through the lock, on the migrated and seeded slot database: `restore-drill-test: every check passed`, 72 checks (50 before). The 22 new ones cover:
+  - the tools' versions: `pg_restore` 16, `psql` 16 in a folder and on `PATH`, `pg_dump` 16;
+  - a `PG_TOOLS` that runs nothing, and a command in `PG_TOOLS` with a hosted target;
+  - every tool run through a command in `PG_TOOLS`, and the tools on `PATH` with no `PG_TOOLS`;
+  - the copy listed and restored from standard input, and never named by its path;
+  - `make-copy.sh`: the backup job's flags and the six schemas, no password on a command line or the screen, a copy missing tables not kept, a remote address refused, and a copy made through a command.
+- `pnpm format:check`, through the lock: `All matched files use Prettier code style!`.
+- `check-doc-links.py`: `bad 5`, the same five as before the slice.
+
+**Still open (the lead's and the owner's):** step 6's site on a scratch project, and the dashboard path for point-in-time recovery into a new project.
