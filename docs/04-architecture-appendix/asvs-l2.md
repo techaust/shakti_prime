@@ -2,7 +2,7 @@
 
 > **Summary.** Walked on 30-11-2026 over `main` at `4534c16e` (migrations through 0291), by the code and a local database only; no hosted environment was probed.
 > - **Scope:** every route under `apps/web/src/app/api` and the one route under `(bos)`, every server action in `apps/web/src/actions`, the 295 registered commands and the queries of `packages/domain`, the workers, the proxy, the auth module, the field app's API (`/api/v1/auth/mobile/*`, `/api/v1/sync/*`), the Tally connector's routes (`/api/v1/connector/tally/*`) and the voice agent (`apps/voice-agent`).
-> - **Result:** no high finding. Seven medium and eleven low findings, each with its fix, are in the run file's Report ([sr1-security-review](../runs/phase7/sr1-security-review.md)); this page names them as `SR1-M<n>` and `SR1-L<n>` beside the requirements they fail.
+> - **Result:** no high finding. Five medium and twelve low findings, each with its fix, are in the run file's Report ([sr1-security-review](../runs/phase7/sr1-security-review.md)); this page names them as `SR1-M<n>` and `SR1-L<n>` beside the requirements they fail.
 > - **Not reviewed here:** the slices of the integration queue, listed under [After the queue](#after-the-queue), which part two walks.
 
 **Contents:** [How it was walked](#how-it-was-walked) · [V1](#v1-architecture-design-and-threat-modelling) · [V2](#v2-authentication) · [V3](#v3-session-management) · [V4](#v4-access-control) · [V5](#v5-validation-sanitization-and-encoding) · [V6](#v6-stored-cryptography) · [V7](#v7-error-handling-and-logging) · [V8](#v8-data-protection) · [V9](#v9-communication) · [V10](#v10-malicious-code) · [V11](#v11-business-logic) · [V12](#v12-files-and-resources) · [V13](#v13-api-and-web-service) · [V14](#v14-configuration) · [SECURITY §9 and §11](#security-9-and-11-the-deferred-items) · [Scans](#dependency-and-secret-scans) · [After the queue](#after-the-queue)
@@ -53,7 +53,7 @@
 | 1.14.2 | Signed binaries and verified deployment | met | the connector's provenance-checked releases; the field app signed through EAS; production deploys only from `release.yml` |
 | 1.14.3 | The pipeline warns of vulnerable components | met | Dependabot and `pnpm audit --audit-level=moderate` (`ci.yml:202`) |
 | 1.14.4 | The pipeline builds and verifies deployment | met | `ci.yml`, `release.yml`, `migrate.yml` |
-| 1.14.5 | Deployments isolated at the network level | not met | SR1-M5: no Supabase network restriction on any environment (`docs/07-security.md` §9, a target before production) |
+| 1.14.5 | Deployments isolated at the network level | not met | SR1-M4: no Supabase network restriction on any environment (`docs/07-security.md` §9, a target before production) |
 | 1.14.6 | No unsupported client-side technology | met | no plug-ins, Flash or Java applets; React 19 |
 
 ## V2 Authentication
@@ -132,7 +132,7 @@
 |---|---|---|---|
 | 4.1.1 | Enforced on a trusted service layer | met | the command guard; row security on every table (`packages/db/tests/security/fail-closed.test.ts`) |
 | 4.1.2 | Attributes cannot be changed by the person | met | the principal comes from the session; `app.permissions` is set by `withRequestContext()` alone |
-| 4.1.3 | Least privilege | met | `roleMayHold()` and `app.role_may_hold()`; platform-only and agent-only permissions (`docs/07-security.md` §3.1) |
+| 4.1.3 | Least privilege | met | `roleMayHold()` and `app.role_may_hold()`; platform-only and agent-only permissions (`docs/07-security.md` §3.1); one definer answers more than its caller needs (SR1-L8) |
 | 4.1.5 | Fails securely | met | policies deny when the setting is empty; `fail-closed.test.ts` |
 | 4.2.1 | Protection against direct object references | met | row security per company and scope (`role-entity-matrix.test.ts`, `crm-scope.test.ts`); a request scope outside the principal is refused (`context.ts:74`) |
 | 4.2.2 | Strong anti-CSRF | met | Next.js checks a server action's origin; `SameSite=Lax`; the cookie routes check the origin (`realtime/handlers.ts:113`, `voice/handlers.ts:164`, `ask/route.ts:107`) or ask for a JSON body (`observability/integration-routes.ts:97`) |
@@ -215,8 +215,8 @@
 | 8.2.2 | No sensitive data in browser storage | met | none in `localStorage`; one inbound caller's number waits in `sessionStorage` until the new-lead form reads and removes it (`apps/web/src/calls/new-lead-phone.ts:16`) |
 | 8.2.3 | Client storage cleared at sign-out | met | the website keeps none; the field app deletes the earlier person's records before another person's first sync (`docs/07-security.md` §2, Mobile) |
 | 8.3.1 | Sensitive data in bodies or headers, not addresses | not met | SR1-L2: the Exotel inbound secret is a path segment (`webhooks/exotel/incoming/[secret]`), and the set-password link carries its token in the address |
-| 8.3.2 | People can export or remove their data | not met | SR1-M7: DP1 (in flight) builds the rights requests |
-| 8.3.3 | Clear language about collection and consent | not met | SR1-M7: consent is recorded (`crm.consent.*`); the privacy notice with the grievance contact is DP1's |
+| 8.3.2 | People can export or remove their data | not met | SR1-M5: DP1 (in flight) builds the rights requests |
+| 8.3.3 | Clear language about collection and consent | not met | SR1-M5: consent is recorded (`crm.consent.*`); the privacy notice with the grievance contact is DP1's |
 | 8.3.4 | Sensitive data identified with a policy | met | `docs/07-security.md` §1, §5 |
 | 8.3.5 | Access to sensitive data audited | not met | SR1-L10: writes are audited; reads are not, apart from recordings and tokens |
 | 8.3.6 | Sensitive memory cleared after use | n/a | a garbage-collected runtime gives no control over memory |
@@ -321,14 +321,14 @@
 ## SECURITY §9 and §11: the deferred items
 | Item | State on 30-11-2026 | Next |
 |---|---|---|
-| §9 Supabase network restrictions to Vercel and the workers | not in place on any environment | SR1-M5; the owner's, before production |
+| §9 Supabase network restrictions to Vercel and the workers | not in place on any environment | SR1-M4; the owner's, before production |
 | §9 Production without point-in-time recovery, a copy every 6 hours | decided: buy point-in-time recovery (Phase 7 question 2); the 6-hourly copies have not run (CodeBuild limit 0) | DR1 and the owner |
 | §9 A protected production branch | in place: the ruleset on `main` and the environment `production` with the owner as reviewer (read back 12-11-2026, `docs/10-status.md`) | none |
 | §9 Vercel deployment protection on previews | not checked here (a hosted setting) | the pentest's scope pack |
 | §9 Upstash signing keys rotated; LiveKit credentials per environment | procedure in `docs/runbooks/deploy.md` §5; no rotation on record | the owner, every 6 months |
 | §9 The connector's PC: encrypted settings, least-privilege service account, signed updates | built (TC1, `apps/tally-connector`, DPAPI) | checked on the client's PC at go-live |
 | §11.4 Voice tokens act only as their person and expire | met in code and unit tests (`apps/web/src/auth/voice-principal.test.ts`, `packages/domain/tests/security/voice-cost.test.ts`) | none |
-| §11.5 Realtime tokens cannot open another person's or company's channel | the token route's tests run (`apps/web/tests/realtime-token.test.ts`); the channel policies are a hand-run SQL file, not a migration | SR1-M4 |
+| §11.5 Realtime tokens cannot open another person's or company's channel | the token route's tests run (`apps/web/tests/realtime-token.test.ts`); the channel policies are a hand-run SQL file, not a migration | SR1-L12 |
 | §11.7 WhatsApp documents file only against the sending customer | the document vault is J3's (in the queue) | after the queue |
 | §11.8 Aadhaar digits never in storage, logs or model payloads | the runner's masking and its tests (`run-command-masking.test.ts`, `identity-in-text.test.ts`); the OCR worker's rules; the vault's masked copies are J3's | after the queue |
 | §11.10 Dialling blocked outside TRAI hours, for DND without consent and on the wrong series | met (`packages/domain/tests/commands/click-to-dial.test.ts`, `apps/web/tests/click-to-dial.test.ts`) | none |
@@ -339,4 +339,4 @@
 - **Secret scan:** CI runs gitleaks v8.24.3 over the whole history of every branch (`ci.yml:191`), with ten accepted fingerprints in `.gitleaksignore`. This review could not run gitleaks (the seat runs no Docker); a pattern search of all 3,610 commits for AWS keys, Anthropic keys, private key blocks, GitHub and Slack tokens, Google API keys, Stripe live keys and three-part JWTs found none.
 
 ## After the queue
-Part two walks these slices once they merge, against the same requirements: J3 customer documents and requirements, H3 stock counts, FN3 collections, J6 QC and labour cost lines, FN4, F4, D2, TC3, J9 and TC4; and the slices built beside this one, AU1, DP1, HP1 and LT1. DP1 answers SR1-M7 (8.3.2, 8.3.3) and J3 the deferred items §11.7 and §11.8.
+Part two walks these slices once they merge, against the same requirements: J3 customer documents and requirements, H3 stock counts, FN3 collections, J6 QC and labour cost lines, FN4, F4, D2, TC3, J9 and TC4; and the slices built beside this one, AU1, DP1, HP1 and LT1. DP1 answers SR1-M5 (8.3.2, 8.3.3) and J3 the deferred items §11.7 and §11.8.
