@@ -258,20 +258,27 @@ begin
        where o.id = p_result and o.entity_id = p_entity
          and o.owner_id is distinct from (v.input_json ->> 'ownerId')::uuid)
     when 'crm.lead.qualification.set' then exists (
+      -- Each fact as its column keeps it: the agent's value cast to the column's own type, so a
+      -- value the column rounded (7.555 kept as 7.56) is not taken for a person's change.
       select 1
         from public.lead_qualifications q,
              pg_catalog.jsonb_each(coalesce(v.input_json -> 'facts', '{}'::jsonb)) f(key, value)
        where q.opportunity_id = p_result and q.entity_id = p_entity
-         and f.key in ('pumpDepthFt', 'requiredHp', 'monthlyBillRupees', 'roofAreaSqFt',
-                       'sanctionedLoadKw', 'discomConsumerNo')
-         and coalesce(case f.key
-               when 'pumpDepthFt' then pg_catalog.to_jsonb(q.pump_depth_ft)
-               when 'requiredHp' then pg_catalog.to_jsonb(q.required_hp)
-               when 'monthlyBillRupees' then pg_catalog.to_jsonb(q.monthly_bill_rupees)
-               when 'roofAreaSqFt' then pg_catalog.to_jsonb(q.roof_area_sq_ft)
-               when 'sanctionedLoadKw' then pg_catalog.to_jsonb(q.sanctioned_load_kw)
-               when 'discomConsumerNo' then pg_catalog.to_jsonb(q.discom_consumer_no)
-             end, 'null'::jsonb) <> f.value)
+         and case f.key
+               when 'pumpDepthFt'
+                 then q.pump_depth_ft is distinct from (f.value #>> '{}')::integer
+               when 'requiredHp'
+                 then q.required_hp is distinct from (f.value #>> '{}')::numeric(6, 2)
+               when 'monthlyBillRupees'
+                 then q.monthly_bill_rupees is distinct from (f.value #>> '{}')::numeric(14, 2)
+               when 'roofAreaSqFt'
+                 then q.roof_area_sq_ft is distinct from (f.value #>> '{}')::integer
+               when 'sanctionedLoadKw'
+                 then q.sanctioned_load_kw is distinct from (f.value #>> '{}')::numeric(8, 2)
+               when 'discomConsumerNo'
+                 then q.discom_consumer_no is distinct from (f.value #>> '{}')
+               else false
+             end)
     else false
   end;
   if not v_undone then

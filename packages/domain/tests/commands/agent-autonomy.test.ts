@@ -529,6 +529,29 @@ describe('demotion on a reversal', () => {
     ]);
   });
 
+  it('reads a fact as its column keeps it: a value rounded on the way in is not a change', async () => {
+    await setAutonomy('automatic');
+    const lead = await leadOf();
+    const acted = await proposeFacts(lead, { requiredHp: 7.555 });
+    expect(acted.outcome).toBe('acted');
+    // The column keeps 7.56; a person saving another fact of the lead undoes nothing.
+    await run(caller, setLeadQualification, {
+      entityId: ENTITY,
+      opportunityId: lead,
+      facts: { monthlyBillRupees: 2400 },
+    });
+    expect(await settingOf()).toMatchObject({ autonomy: 'automatic', demoted: false });
+    expect(await actionOf(acted.actionId)).toMatchObject({ reversed: false });
+    // Changing the agent's own fact does.
+    await run(caller, setLeadQualification, {
+      entityId: ENTITY,
+      opportunityId: lead,
+      facts: { requiredHp: 7.5 },
+    });
+    expect(await settingOf()).toMatchObject({ autonomy: 'needs_approval', demoted: true });
+    expect(await actionOf(acted.actionId)).toMatchObject({ reversed: true });
+  });
+
   it('a cancelled task a person made demotes nothing', async () => {
     await setAutonomy('automatic');
     const lead = await leadOf();
