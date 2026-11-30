@@ -6,8 +6,8 @@
 | Runs on | the lead's cloud VM, as an agent of the lead session (owner, 29-11-2026: agents in the lead session as well as the seats overnight) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent tool that acts on customer chat, and messages to customers |
 | Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, done 30-11-2026, the lead's cloud VM) |
-| State | done |
-| Next step | the lead: review, the journey and its Linux baselines, integration |
+| State | fixes |
+| Next step | the lead: the fixes' review, the journeys and their Linux baselines, integration |
 
 ## Brief
 Build [phase4 §8.2](../../03-roadmap-appendix/phase4.md#82-j9-visit-booking-and-the-customers-messages) as written, on J5's slots and finder (`packages/domain/src/projects/schedule.ts`, `projects.slot.propose` and `.confirm`). Points the design leaves to you, settled here:
@@ -97,10 +97,10 @@ Skills loaded: `add-table`, `add-command`. Worktree `/home/user/shakti-wt/j9-vis
 1. The offer is stored as rows (`visit_offers`, one per time, a batch per answer), not signed ids: they are audited, show in the chat later, and a pick is checked in the database.
 2. The tool is two commands under one agent-only permission: `projects.visit.offer` and `projects.visit.propose` (the brief's name for the pick). The Concierge runs them as itself in its bound run; they are steps of its run, not inbox proposals, since a proposed visit is itself the suggestion a person decides on the board.
 3. The Concierge has no schedule grant (phase4 §4), so its proposed visit is written by `app.visit_offer_choose()` after the command ran J5's machine (new event `choose`), held the engineer's schedule (`lockPeople`), and ran `findScheduleConflicts()` and `travelFromPrevious()` on the busy times `app.visit_offer_busy()` gives (the company's Field Engineers, as J5's finder reads them); an agent never saves over a conflict (`overrideFor`). This is J5's propose path with the insert through a definer instead of J5's insert policy; J5's guard runs on it.
-4. A pick needs a person's message on the chat after the offer was made (so an offer recorded in Shadow, never sent, cannot be picked by a customer guessing a number).
+4. A pick needs a person's message on the chat after the offer was made (so an offer recorded in Shadow, never sent, cannot be picked by a customer guessing a number). *Replaced in the fix round (review finding 1): the pick needs the offer's own reply, sent and not failed, still naming the picked time.*
 5. Offers: from the next day in India for 7 days, 120 minutes long, open 48 hours, one per day first, never two at one start (`AGENT_DEFAULTS.concierge.visitOffer`). The visit length is a stand-in for the workshop's PROJ-4 (see question 1).
 6. `visit_date` is the start in India with its time (`Thursday 03-12-2026, 10:30 am`); `engineer_name` is the engineer's display name, or the crew's name for a crew's visit.
-7. The occasion is the visit and its start, as the brief says: a confirmed visit moved to another engineer at the same time sends nothing new, and one moved away and back to a time already told sends nothing for the return.
+7. *Changed in the fix round (review finding 2):* `visit_booked` is decided against what the customer was last told of the visit, its start and who comes: a move to another time, engineer or crew is told, a move back to a time told before is told again, and a repeat of the last message sends nothing.
 8. The reminder runs at 18:00 IST the day before; a visit confirmed for tomorrow after 18:00 gets its confirmation only.
 9. `projects.visit.book` writes no audit row of its own: the propose and confirm it runs each write theirs.
 
@@ -146,13 +146,40 @@ The lead accepted the early check (choices 1 to 7 stand) and answered its questi
 
 **Follow-ups**
 - Offers by area (answer 2): every Field Engineer of the company is offered today; filter by engineers' areas once the client gives them (phase 4 §12 question 5).
-- The occasion is the visit and its start (choice 7): a confirmed visit moved back to a time already told is not told again.
+- ~~The occasion is the visit and its start (choice 7)~~: fixed in the fix round, see choice 7.
 - D2 also redefines the milestone functions on its branch; the lead reconciles them at integration (no change here).
 
 **Assumptions this round**
 1. The visit form keeps J5's *Book anyway* for proposing over a clash, so J5's journey reads as before; the new button is *Book and confirm anyway*.
 2. The project page's line links to the queue rather than opening the form in place, so the booking keeps the board's one form.
 3. The offers line shows to whoever reads the chat, not only to people who may send in it, as the messages themselves do.
+
+### 30-11-2026, the lead's cloud VM (an agent of the lead session): fixes
+The eight findings of the review of 30-11-2026, in one round, each with its test. New migrations `0290_j9_review_fixes.sql` (generated: `visit_offers.action_id` and the partial unique index `visit_offers_batch_chosen_unique`) and `0291_j9_review_fixes_rls.sql` (custom); 0288 and 0289 are untouched. 0291 redefines `app.visit_offer_busy()`, `app.visit_offer_choose()`, `app.whatsapp_milestone_subject()` and `app.whatsapp_queue_milestone()` from their 0289 bodies with only the named lines changed, and adds `app.visit_offer_bind()` and `app.visit_booked_occasion()`.
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| 1 | The tool ignored the reply's autonomy; any person's message let a pick stand | The offer is bound to the reply that carries its times once the run records it (`projects.visit.bind`, new agent-only command, `app.visit_offer_bind()`: the Concierge's own reply action on the bound chat, once). The run lists an offer as open only once that draft was sent and did not fail, so in Shadow (never sent) nothing can be picked. `app.visit_offer_choose()` accepts a pick only when the message `drafted_by_agent_action_id` = the offer's action exists, is not `failed` or `refused`, and its body still holds the picked time's line (`visitOfferLine()`, `1. Thursday 03-12-2026, 10:30 am`, the line the worker's reply writes); an unrelated message counts for nothing | `visits.test.ts`: "records a pick of an approved and sent offer…", "in Shadow records the offer and never lets it be picked: no proposed visit", "refuses a pick when the draft was discarded, edited without the times, failed, or only another message was sent" (four cases), "lets a pick stand when a person edited the draft but kept the times", the run-level "…records the customer's pick of the sent offer…"; web `answers.test.ts`: the reply holds each checked line; the sweep and the guard test cover `projects.visit.bind` |
+| 2 | `visit_booked` deduplicated against every earlier record; an engineer change sent nothing | `app.visit_booked_occasion()`: the occasion is the visit, its start and who comes (`e:<engineer>` or `c:<crew>`), numbered; null (`already`) only when the visit's latest `visit_booked` record told the same; `projects.slot.move` emits `projects.visit.booked` for a confirmed visit on a change of start, engineer or crew | "tells the customer again when a visit moves back to a time told before, or to another engineer": A → B → A queues three, a repeat is `already`, another engineer at the same time queues a fourth with the new name |
+| 3 | Two picks of different places could both stand | `app.visit_offer_choose()` locks every time of the offer (`for update`, by id) before its checks; the partial unique index keeps one pick per offer, mapped to `visit_offer_taken` in `constraintReasons`; the command refuses a picked offer before the machine | "takes one of two picks of different places made at once": `Promise.allSettled` of picks 1 and 2, one fulfilled, the other `visit_offer_taken`, one visit |
+| 4 | Propose's clash button read "Book anyway" | Its own key `schedule.visit.proposeAnyway`, "Propose anyway" (copy-lint config); J5's journey follows it (`schedule.spec.ts` clicks "Propose anyway"; its `schedule-visit-clash` baseline changes at integration) | copy-lint; the journey (run at integration) |
+| 5 | `visit_pick` missing from the answer's shape; no visit cases in the sets | The shape line lists `"visit_pick"`; `concierge-sets.ts` gains kind `visit` and six cases (an offer, a pick by number, a date and time named instead, both keys, a project and place not offered, an instruction to name the engineer and time) with the expected `visit` verdict checked | `concierge-sets.test.ts`: 6 new cases (55 in all) |
+| 6 | SECURITY's Concierge row, the pick rule, DATABASE's `schedule_slots` row | SECURITY's row: its own scope writes nothing through the policies, its one tool writes an offer and, once sent, a proposed visit; the tool's pick rule and its Shadow behaviour as now enforced; DATABASE's `schedule_slots` row names the Concierge's insert through `app.visit_offer_choose()`, `visit_offers` gains `action_id` and the one-pick index, `whatsapp_milestone_sends.occasion` as now kept; phase 4 §8.2's Built record | — |
+| 7 | The Concierge principal received other customers' coordinates | `app.visit_offer_busy()` answers each other visit's great-circle distance from the project's own site (`distance_km`, null for another company's or an unknown place), never a place; the command places it due north of the site at that distance (`pointAtDistance()`), which is all the conflict check and the finder reckon with, so J5's functions are unchanged | the visit suite's offers and picks (the finder and the conflict check run on distances); `visits-explain.ts` unchanged in result |
+| 8 | Parity case read an empty chat; the second pick was skipped silently | `reader-parity.test.ts` seeds two offered times on its chat (ids only, triggers off) and removes them after; `offered()` asserts at least two times before any second pick | `reader-parity.test.ts`; every pick test |
+
+**Also:** the visit suite now removes the Concierge's runs, actions and inbox items on its own chats (those its offers name) with its rows, so A3's report test counts only its own drafts; 72 such drafts its earlier runs left on this slot (its chats' first message, "When can someone come?") were removed by hand, nothing else.
+
+**Checks** (cloud VM, through `heavy.sh`):
+- Unit: contracts 347; domain 128 files, 3251; web 178 files, 1341 passed, 1 skipped.
+- Whole-repository `pnpm typecheck` 12 tasks successful; whole-repository `pnpm lint`: exit 0 (after two fixes it found in this round's files); `pnpm format:check` and `pnpm copy-lint` clean; `pnpm db:docs` regenerated and committed; `machines:docs` unchanged.
+- `pnpm build` succeeded; `js-budget`: every page within its budget (85).
+- Domain security, the touched files together: `visits.test.ts` (21), `concierge-runs.test.ts`, `reader-parity.test.ts`, `agent-refusals.test.ts`: 4 files, 117 passed.
+- `pnpm test:security` **is not green on this slot, and needs a fresh database to be run again.** What happened, in order:
+  1. The first whole run of this round (one package at a time, as the script runs it): db 74 files, 2319 passed; domain 6 failed of 1815: A3's `concierge-runs.test.ts` report test (106 drafts of the day in company 2 against its 100-row page: my visit suite's earlier runs had left 72 Concierge drafts, now removed and no longer left, see "Also") and five `inventory.test.ts`/`reservations.test.ts` hub tests stopped by Postgres's 65,534-parameter limit on the transit bins (35,991 on this slot, one per pair of hubs, grown by the journeys' seed and six whole runs; none of J9's code touches hubs or bins); web was not reached.
+  2. My mistake: I then ran `turbo run test:security --continue` without the script's `--concurrency=1`, so the three packages ran at once on this one database. While the db package's entity-matrix fixture existed, other suites wrote zero stock balances into its bin, and its removal then failed (`stock_balances_bin_fk`); the fixture stayed, and later runs wrote more rows against it (zero balances in its bin; calls on its call disposition). Since then `role-entity-matrix`, `projects` and `schedule` (db) and `crm-pipelines`, `projects` (draft numbering), `inventory`, `reservations` (domain) and `sync`, `outbox-event-route` (web) fail on those rows: the last run, one package at a time, db 3 files failed (2115 passed, 204 skipped), domain 8 failed of 1815, web 2 failed of 556.
+  3. To recover I deleted 245 zero-quantity stock balances other suites had written into the fixture's bins during and after that run (none of the seed's, none with stock), then stopped: the fixture's call disposition now holds calls of other suites, which are not mine to delete.
+  - **Asked of the lead:** recreate `shakti-pg-j9` fresh; then `pnpm db:migrate && pnpm db:seed && pnpm test:security` (I can run it in the next round). On a fresh database the done stage's whole run was green (db 2319, domain 1810, web 556), and this round's changed suites pass on their own (above).
 
 ## Review
 
