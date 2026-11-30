@@ -112,36 +112,60 @@ const log = (kind: string, subject: { kind: string; id: string }, entityId = 1) 
 });
 
 describe('every privacy command', () => {
-  const REFUSALS: [string, AnyCommand, unknown][] = [
+  it.each<[string, AnyCommand, unknown]>([
     ['privacy.request.log', logPrivacyRequest, log('grievance', { kind: 'lead', id: lead })],
     ['privacy.request.start', startPrivacyRequest, { entityId: 1, requestId: newId() }],
-    ['privacy.request.answer', answerPrivacyRequest, { entityId: 1, requestId: newId(), answer: 'Done' }],
-    ['privacy.request.refuse', refusePrivacyRequest, { entityId: 1, requestId: newId(), refusedReason: 'No' }],
+    [
+      'privacy.request.answer',
+      answerPrivacyRequest,
+      { entityId: 1, requestId: newId(), answer: 'Done' },
+    ],
+    [
+      'privacy.request.refuse',
+      refusePrivacyRequest,
+      { entityId: 1, requestId: newId(), refusedReason: 'No' },
+    ],
     ['privacy.request.export', exportPrivacyRequest, { entityId: 1, requestId: newId() }],
-    ['privacy.request.erase', erasePrivacyRequest, { entityId: 1, requestId: newId(), confirm: true }],
+    [
+      'privacy.request.erase',
+      erasePrivacyRequest,
+      { entityId: 1, requestId: newId(), confirm: true },
+    ],
     [
       'privacy.incident.record',
       recordPrivacyIncident,
-      { entityId: 1, detectedAt: '2026-11-01T00:00:00Z', nature: 'A lost file', recordsAffected: 1 },
+      {
+        entityId: 1,
+        detectedAt: '2026-11-01T00:00:00Z',
+        nature: 'A lost file',
+        recordsAffected: 1,
+      },
     ],
     [
       'privacy.incident.notify',
       notifyPrivacyIncident,
       { entityId: 1, incidentId: newId(), party: 'people', notifiedAt: '2026-11-01T00:00:00Z' },
     ],
-    ['privacy.incident.note', notePrivacyIncident, { entityId: 1, incidentId: newId(), note: 'A step' }],
-    ['privacy.incident.close', closePrivacyIncident, { entityId: 1, incidentId: newId(), note: 'Over' }],
+    [
+      'privacy.incident.note',
+      notePrivacyIncident,
+      { entityId: 1, incidentId: newId(), note: 'A step' },
+    ],
+    [
+      'privacy.incident.close',
+      closePrivacyIncident,
+      { entityId: 1, incidentId: newId(), note: 'Over' },
+    ],
     [
       'privacy.contact.set',
       setPrivacyContact,
       { entityId: 1, name: 'Officer', email: 'officer@shakti.test', phone: '9800000001' },
     ],
-  ];
-
-  it.each(REFUSALS)(
-    '%s is refused to the General Manager, and to an Executive outside the request’s companies',
+  ])(
+    '%s is refused to the General Manager, and to an Executive acting for another company',
     async (_name, command, input) => {
       expect(await failure(run(gm, command, input))).toMatchObject({ code: 'forbidden' });
+      // The Executive acts for company 2 only; the input names company 1, outside the request.
       expect(await failure(run(principalFor('executive', [2]), command, input))).toMatchObject({
         code: 'forbidden',
       });
@@ -285,6 +309,7 @@ describe('an access request’s export', () => {
     expect(await failure(run(exec, recordPrivacyExport, stored))).toMatchObject({
       code: 'forbidden',
     });
+    // A worker acting for another company records nothing of company 1.
     expect(
       await failure(run(principalFor('system:workers', [2]), recordPrivacyExport, stored)),
     ).toMatchObject({ code: 'forbidden' });
@@ -430,20 +455,34 @@ describe('privacy.request.erase', () => {
     const ref = { entityId: 1, requestId, confirm: true };
     expect(await failure(run(gm, erasePrivacyRequest, ref))).toMatchObject({ code: 'forbidden' });
     expect(
-      await failure(run(principalFor('executive', [2]), erasePrivacyRequest, { ...ref, entityId: 2 })),
+      await failure(
+        run(principalFor('executive', [2]), erasePrivacyRequest, { ...ref, entityId: 2 }),
+      ),
     ).toMatchObject({ code: 'not_found' });
-    expect(
-      await failure(run(exec, erasePrivacyRequest, { ...ref, confirm: false })),
-    ).toMatchObject({ code: 'validation_failed' });
-    const done = await run<{ erasure: { erased: Record<string, number>; kept: { record: string }[] } }>(
-      exec,
-      erasePrivacyRequest,
-      ref,
+    expect(await failure(run(exec, erasePrivacyRequest, { ...ref, confirm: false }))).toMatchObject(
+      { code: 'validation_failed' },
     );
-    expect(done.erasure.erased).toMatchObject({ people: 1, phones: 1, notes: 1, customers: 1, leads: 1 });
+    const done = await run<{
+      erasure: { erased: Record<string, number>; kept: { record: string }[] };
+    }>(exec, erasePrivacyRequest, ref);
+    expect(done.erasure.erased).toMatchObject({
+      people: 1,
+      phones: 1,
+      notes: 1,
+      customers: 1,
+      leads: 1,
+    });
     expect(done.erasure.kept.map((k) => k.record)).toEqual(['consents', 'audit_trail']);
     const [row] = await asMigrator(
-      (m) => m<{ name: string; gstin: string | null; anonymised: boolean; person: string; phones: number }[]>`
+      (m) => m<
+        {
+          name: string;
+          gstin: string | null;
+          anonymised: boolean;
+          person: string;
+          phones: number;
+        }[]
+      >`
         select a.name, a.gstin, a.anonymised_at is not null as anonymised, c.name as person,
                (select count(*)::int from contact_phones p where p.contact_id = c.id) as phones
           from accounts a, contacts c where a.id = ${ids.account} and c.id = ${ids.person}`,
@@ -465,7 +504,9 @@ describe('privacy.request.erase', () => {
   it('keeps a customer the law keeps, with its name and GSTIN, and says why', async () => {
     const ids = await customer();
     await asMigrator(
-      (m) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
+      (
+        m,
+      ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
         values (${newId()}, 1, ${`PV${tag}/1`}, ${ids.account}, 'No water flow', 'raised', ${exec.id})`,
     );
     const requestId = await inHand({ kind: 'contact', id: ids.person });
@@ -490,14 +531,26 @@ describe('privacy.request.erase', () => {
 
   it('erases only an erasure request in hand', async () => {
     const ids = await customer();
-    const access = await run(exec, logPrivacyRequest, log('access', { kind: 'lead', id: ids.lead }));
+    const access = await run(
+      exec,
+      logPrivacyRequest,
+      log('access', { kind: 'lead', id: ids.lead }),
+    );
     await run(exec, startPrivacyRequest, { entityId: 1, requestId: access.id });
     expect(
-      await failure(run(exec, erasePrivacyRequest, { entityId: 1, requestId: access.id, confirm: true })),
+      await failure(
+        run(exec, erasePrivacyRequest, { entityId: 1, requestId: access.id, confirm: true }),
+      ),
     ).toMatchObject({ code: 'conflict', reason: 'privacy_erasure_not_erasure' });
-    const waiting = await run(exec, logPrivacyRequest, log('erasure', { kind: 'lead', id: ids.lead }));
+    const waiting = await run(
+      exec,
+      logPrivacyRequest,
+      log('erasure', { kind: 'lead', id: ids.lead }),
+    );
     expect(
-      await failure(run(exec, erasePrivacyRequest, { entityId: 1, requestId: waiting.id, confirm: true })),
+      await failure(
+        run(exec, erasePrivacyRequest, { entityId: 1, requestId: waiting.id, confirm: true }),
+      ),
     ).toMatchObject({ code: 'conflict', reason: 'privacy_request_not_in_progress' });
   });
 });

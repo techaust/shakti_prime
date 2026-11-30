@@ -34,6 +34,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
+| Privacy request | **yes** | 4 | 4 | 0 | [privacy-request.md](privacy-request.md) |
 
 ## Workshop defaults
 
@@ -143,3 +144,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.askDays` | 90 |
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
+| `privacy.requestDueDays` | 30 |
+| `privacy.exportExpiryDays` | 7 |
+| `privacy.incidentBoardHours` | 72 |
+| `privacy.incidentPeopleHours` | 72 |

@@ -119,9 +119,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
   // DP1 privacy rights.
-  'privacy.read': "See people's privacy requests and the privacy incidents",
+  'privacy.read': "See people's privacy cases and the privacy incidents",
   'privacy.write':
-    "Answer people's privacy requests, erase their records, and record privacy incidents",
+    "Answer people's privacy cases, erase their records, and record privacy incidents",
   'privacy.export.build': "Prepare the copy of a person's records they asked to see",
 };
 

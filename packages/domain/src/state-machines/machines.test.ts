@@ -64,7 +64,10 @@ const FIXTURES: Fixture[] = [
   {
     machine: privacyRequestMachine,
     record: { kind: 'access', exportRecorded: true, erased: true },
-    params: { answer: 'Here is the copy of your records', reason: 'We could not confirm who asked' },
+    params: {
+      answer: 'Here is the copy of your records',
+      reason: 'We could not confirm who asked',
+    },
   },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
