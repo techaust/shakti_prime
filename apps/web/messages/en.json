@@ -5562,6 +5562,7 @@
       "suggests": "{agent} suggests",
       "forCustomer": "For {customer}",
       "forUnknown": "For a lead you cannot open",
+      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
       "received": "Suggested <time>{when}</time>",
       "companyLine": "In {company}",
       "openCustomer": "Open customer",

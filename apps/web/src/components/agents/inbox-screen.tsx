@@ -9,6 +9,7 @@ import {
   useFocusTargets,
   type FocusTargets,
 } from '@shakti/ui';
+import type { ErrorKey } from '../../i18n/types';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -233,7 +234,7 @@ export function InboxScreen({
  * person may change, with its own decisions, so each card's idempotency keys are its own and a
  * failure on one card never reuses another's key.
  */
-function InboxCard({
+export function InboxCard({
   item,
   focusable,
   company,
@@ -256,6 +257,8 @@ function InboxCard({
   onDecided: (decision: InboxDecisionDto) => void;
 }) {
   const t = useTranslations('agents');
+  // AU1: the sentence of a refused execution's reason.
+  const errors = useTranslations('errors');
   const customers = useTranslations('customers');
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
@@ -313,6 +316,18 @@ function InboxCard({
           <StatusBadge tone="info">{t(`autonomy.${item.autonomy}`)}</StatusBadge>
         )}
       </div>
+      {item.refusalReason === null ? null : (
+        <div role="note" className="border-border bg-surface-2 rounded-md border p-3 text-sm">
+          <p>{t('inbox.refused')}</p>
+          <p className="text-text-muted">
+            {errors(
+              errors.has(item.refusalReason as ErrorKey)
+                ? (item.refusalReason as ErrorKey)
+                : 'internal',
+            )}
+          </p>
+        </div>
+      )}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
           {item.subjectName === null

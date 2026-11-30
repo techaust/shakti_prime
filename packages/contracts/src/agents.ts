@@ -357,6 +357,14 @@ export const InboxItemDto = z
     /** The customer, for a link to Account 360, when the caller reads it. */
     accountId: IdSchema.nullable(),
     assigneeId: IdSchema.nullable(),
+    /**
+     * AU1: the agent tried to do this on its own and the command refused it, so it waits for a
+     * person: the refusal's catalogue reason (`errors.*`); null for every other suggestion.
+     */
+    refusalReason: z
+      .string()
+      .regex(/^[a-z_]{1,64}$/)
+      .nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */

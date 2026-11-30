@@ -32,6 +32,7 @@ import { cancelTask, createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+import { listInbox } from '../../src/queries/agents/inbox';
 
 // AU1 (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase6/au1-autonomy.md): the promotion
 // report, the Executive's sign-off, Automatic execution as the agent, and demotion by the nightly
@@ -431,6 +432,11 @@ describe('Automatic', () => {
       reversed: false,
     });
     expect(action?.refusal_reason).toMatch(/^[a-z_]+$/);
+    // The person deciding it sees that the agent tried and what stopped it.
+    const page = await asPrincipal(gm, (context) =>
+      listInbox(context, { limit: 10, subjectId: lead }),
+    );
+    expect(page.items.map((i) => i.refusalReason)).toEqual([action?.refusal_reason]);
     const [facts] = await asMigrator(
       (m) => m<{ n: number }[]>`
         select count(*)::int as n from lead_qualifications where opportunity_id = ${lead}`,
