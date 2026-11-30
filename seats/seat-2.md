@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 19:10 UTC
+updated: 30-11-2026 20:50 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -523,3 +523,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: report: j7-whatsapp-documents early check
 done_when: report: j7-whatsapp-documents done
 note: continue. The lead read your early check: accepted as built, with your assumptions (the command names, the purpose-template path, the masked copy as a customer_document, the trial on with no row). On the model: the classifier takes the model AGENT_DEFAULTS names for the Triage tier, by reference, and introduces no model id of its own; its daily spend cap is a named default, flagged for the owner with the per-call estimate. Go on with the next lane as your report lists it: the classifier (the prompt labelling the masked picture untrusted, the zod parser, AGENT_DEFAULTS.documents, the recorded eval and injection sets in CI with no live call), the two workers switched on, the queue's commands and query with EXPLAIN (ANALYZE), the queue screen, the Documents tab's Ask on WhatsApp, the trial switch in Settings › Document requirements, and journeys with axe (sign-in works on the seats now: run them). Then the whole-repository lint through the lock, build, js-budget, and report: j7-whatsapp-documents done.
+
+lane: 242
+role: review
+branch: feat/dr1-restore-drill
+run_file: docs/runs/phase7/dr1-restore-drill.md
+wait_for: report: dr1-restore-drill local run
+done_when: review: dr1-restore-drill done
+note: Tier A review (seat 3 built it; the lead made the local runs). Weigh above all: production can never be the target (read every refusal in restore-drill.sh: the ref anywhere in the address, BOS_ENVIRONMENT, --scratch, encodings), the SHA-256 is checked before any tool runs or connects, an unexpected pg_restore error fails the drill and the expected list is narrow (type, name, owner and text), the counts compare as the page says, no password reaches a command line, a record, a log or the screen (addresses masked; hidden prompts in the owner's steps), make-copy.sh refuses any address but a local one and copies exactly as backups.yaml does, --pitr cannot run against production either, and the owner's run steps are safe and complete. You cannot run Docker here: run bash tools/ops/restore-drill-test.sh and read the scripts; the lead's local record is in the appendix page. Write the findings into the run file's Review section, then commit "review: dr1-restore-drill done" and push.
