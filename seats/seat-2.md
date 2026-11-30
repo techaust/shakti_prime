@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 10:00 UTC
+updated: 30-11-2026 10:05 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -466,3 +466,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: review: lt1-load-test done
 done_when: report: lt1-load-test fixes
 note: The lead's triage of the review: fix all eleven findings as each row's Fix column says, with these settled: (1) keep the client times, and add in setup() a measured baseline (the median of 20 health-route round trips from the runner) recorded in the run's record; hold NFR-01's interaction thresholds to the client time minus that baseline in metrics of their own, keep the raw client times beside them, and say plainly in the record and the appendix where the runner is and what each figure measures; (2) the seed never runs a publisher: give the import commit in the seed a no-op nudge (or the equivalent the code allows) so no outbox is claimed from the seeder's process, with a test that the seed path passes no nudge; (3) staging's default volume stays at the target, but the seed turns the Triage agent off for the load companies through the existing kill switch command before it ingests and back to its prior state after, recorded; and say in the appendix how many events a full run makes; (4) a failed or timed-out import records a failed check and a sample (so its threshold fails), with a test; (5) the workflow takes its secret from a GitHub environment `load-test-staging` (`environment:` on the job), which the owner creates with the owner as the required reviewer and the one secret inside it, and the appendix says to clear the secret after each run; list this under For the owner; (6) to (11) as their Fix column says; for 11, the TESTING §6 line by hand and the node tests added to an existing CI step only if that step's file is not a checks file, else a follow-up line in the report. Then the checks as before and report: lt1-load-test fixes.
+
+lane: 217
+role: build
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: report: dp1-privacy-rights early check
+done_when: report: dp1-privacy-rights done
+note: continue. The lead read your early check: accepted, with your nine assumptions (the four periods as named defaults pending legal advice go to the owner's list; "privacy case" in copy; erasure across the companies as the retention job does). Go on with the next lane as your report lists it: Admin › Privacy (the register, a case's page and buttons, the export link, the erasure's confirmation, the incidents, the grievance contact form), the queries with EXPLAIN (ANALYZE) under RLS, the server actions, the public privacy notice (plain final English from what the system does; the text goes to the owner for the client's legal review) and the links from the landing and sign-in pages (no contact block until the contact is set), the sweep that removes an expired export's bytes (as the uploads sweep does, platform-only), and journeys with axe (write them; a seat cannot sign in: say which did not run). Then the whole-repository lint through the lock, build, js-budget, and report: dp1-privacy-rights done.
