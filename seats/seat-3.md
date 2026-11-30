@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 06:55 UTC
+updated: 30-11-2026 08:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -313,3 +313,11 @@ run_file: docs/runs/phase7/sr1-security-review.md
 wait_for: none
 done_when: report: sr1-security-review early check
 note: briefed by the lead 30-11-2026 from main 4534c16e (R3 merged). Part one only: the review, the findings with .fails tests, the scope pack; no fixes.
+
+lane: 212
+role: prep
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: none
+done_when: report: tc3-reconciliation prepped after r3
+note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 (#329, 0292 to 0294) merges first and F4 is prepped in the lead's VM; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: tc3-reconciliation prepped after r3". TC3 is 51 commits behind (from before TC2 merged as #314, F2, J5 and R3): it builds on TC2, so take TC2's merged tables and routes as main has them and keep TC3's reconciliation on top; its migrations are 0285 to 0287 on its branch (two were edited in place in its fix round): renumber after 0291. TC3 redefines the platform-only keys: main's latest is TC2's 0284 (U2's 24 plus tally.connector.sync); keep every key and add TC3's. Finding 8 still waits for the owner; do not change its behaviour.
