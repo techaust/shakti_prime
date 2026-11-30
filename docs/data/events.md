@@ -55,7 +55,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-102 types, 37 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+103 types, 38 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -263,6 +263,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`privacy.export.requested`](#privacyexportrequested) | An Executive asked for the export of a person's records, to answer their access request. | `privacy.request.export` | `POST /api/v1/workers/outbox/privacy.export.requested` (QStash URL group `evt-privacy.export.requested`) |
+| [`privacy.files.erased`](#privacyfileserased) | A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes. | `privacy.request.erase` | `POST /api/v1/workers/outbox/privacy.files.erased` (QStash URL group `evt-privacy.files.erased`) |
 
 ## Payloads
 
@@ -1006,3 +1007,9 @@ No fields apart from `v`.
 | Field | Type |
 |---|---|
 | `fileId` | id |
+
+### privacy.files.erased
+
+| Field | Type |
+|---|---|
+| `fileIds` | list of ids, at least 1 |
