@@ -5,8 +5,8 @@
 | Branch | `feat/lt1-load-test` on GitHub, from `main` `4534c16e` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high; fix round 11:05 UTC (slot 2), Opus 5.5 at high |
-| State | fixes |
+| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high; fix round 11:05 UTC (slot 2), Opus 5.5 at high; last fix round (slot 2), Opus 5.5 at high |
+| State | fixes 2 |
 | Next step | the lead, to read the fixes and integrate, with one short local k6 scenario |
 
 ## Brief
@@ -160,6 +160,44 @@ All eleven findings of the review, as the lead's triage settled them. Commits 73
 - A checks change, for the owner's `checks-ok`: run `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs` and `tsc -p tools/load --noEmit` in a CI job (finding 11).
 - NFR-02's PRD §8 row.
 - The createQuote timing of the early check.
+
+### 30-11-2026, seat (slot 2, cloud VM shared with two agents): fixes 2
+The re-check's A to D, as your note settles them. The Review section is not touched. Commit 88393ec78 to this report.
+
+| # | Fix |
+|---|---|
+| A | **Triage comes back on however the writes end.** The new `seed/guard.ts`, imported by nothing, so `node --test` loads it directly:<br>• `withTriagePaused` runs pause and writes, then always runs the resume: after success, after an error (a dropped connection), and after a stop. An error from the writes is thrown again once the resume has run. If the resume itself fails, it prints `volume --leads 0 --import-rows 0`; that failure is thrown too when the writes succeeded.<br>• `load-data.ts volume` handles SIGINT and SIGTERM. The first asks for a stop, which `StopRequested` raises before the next write; then Triage is switched back on and the command exits 130. A second Ctrl-C stops at once, saves the state and prints the command that turns Triage back on.<br>• **Staging wait:** `resumeTriage` waits through `waitForDelivery` until no `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES` (15), read every 30 s. That margin covers QStash's deliveries and retries after the publisher hands each event over. It waits at most `--drain-minutes` (120); after that it switches Triage on anyway and says the leads still queued may reach it and spend its limit. Appendix §3 and §4 say the same.<br>• **Tests:** `seed/guard.test.mjs`, 8:<br>&nbsp;&nbsp;– resume after success;<br>&nbsp;&nbsp;– resume after a failure, the failure kept;<br>&nbsp;&nbsp;– a stop between writes ends them, then resume;<br>&nbsp;&nbsp;– a pause that fails part-way is still resumed;<br>&nbsp;&nbsp;– a failing resume is reported and thrown;<br>&nbsp;&nbsp;– the wait ends after the settle time;<br>&nbsp;&nbsp;– a new event restarts the settle time;<br>&nbsp;&nbsp;– the wait gives up at its limit. |
+| B | `ingestVolume` saves the state every 100 enquiries (`SAVE_EVERY`), and when the writes end. A first Ctrl-C now ends through the same path, so that save runs too. A second Ctrl-C saves before it exits. |
+| C | The import scenario now lasts at least `imports × (2 × WAIT_MS + STEPS_MS)`: 30 minutes for each import, which covers both 10-minute waits and 10 minutes for the upload, start, match and preview. `minutes` still applies if it is longer. So k6's `maxDuration` never stops an import before its catch records how it ended. |
+| D | Appendix §4, "Once, before the first run", now says: make `LOAD_TEST_ACCOUNTS` in the environment only, never among the repository's secrets. A job whose environment lacks it falls back to a repository secret of that name, and a repository secret is readable by a workflow on any branch with no `environment:`, so the staging sessions would be open to every branch. |
+
+**Proven on the new slot 2 database** (Postgres 54332: migrated and seeded by me; the local Executive made with `invite-executive` and a throwaway script, deleted at once and never committed):
+1. `prepare --callers 8 --converters 2 --sized-leads 2`.
+2. `volume --leads 20000 --import-rows 0`, sent SIGINT after 8 seconds:
+   - Triage went off in companies 1 to 4, and the volume stopped after the write in hand.
+   - Triage came back on in all four: `agent_configs` shows each `enabled = t`, and the state shows `triagePaused: []`.
+   - Exit code 130.
+   - The state says 666 enquiries and the database holds 666 enquiry leads (B). The next number, 1,000,672, matches: the 6 converter fixtures plus the 666.
+3. `volume --leads 200 --import-rows 300` again: 200 new leads with 0 on known customers, so no number was reused. 300 rows imported. Triage went off and back on. The state matches the database: 866 enquiries, 300 imported.
+
+**Checks** (all through `heavy.sh`):
+- `pnpm typecheck`: "Tasks: 12 successful, 12 total".
+- `tsc -p tools/load --noEmit`: exit 0.
+- `pnpm exec eslint tools/load --max-warnings 0`: exit 0.
+- `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: "tests 31, pass 31, fail 0" (23 before, plus 8 here).
+- `node --check` on every k6 file: clean.
+- `pnpm format:check`: "All matched files use Prettier code style!".
+- `check-doc-links.py`: the same 7, none in this slice.
+- `pnpm --filter web build`: passed.
+- `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)".
+
+**Not run:** k6 (the seat has neither k6 nor Docker). C rests on reading k6's documented `maxDuration` behaviour. Your short local k6 run at integration is the first k6 run. My first migration of the slot database was stopped by my own wait limit while it queued for the lock; it never ran, and the second one ran.
+
+**For the owner** (unchanged from the fix round, plus D):
+- Create `load-test-staging` with the owner as reviewer and `main` as its only branch.
+- Put `LOAD_TEST_ACCOUNTS` there and nowhere else. Fill it before each run and clear it after.
+- Before the staging `volume`: check that QStash's plan takes about 100,000 messages, and make absent every caller who is not a load account.
+- I did not trigger the workflow or touch any secret or GitHub setting.
 
 ## Review
 
