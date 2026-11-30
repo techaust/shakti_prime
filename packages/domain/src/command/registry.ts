@@ -252,6 +252,7 @@ import {
 } from '../commands/documents/intake';
 import { classifyDocument } from '../commands/documents/classify';
 import { setDocumentTrial } from '../commands/documents/trial';
+import { fileDocumentIntake, rejectDocumentIntake } from '../commands/documents/queue';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 import {
   confirmTallySnapshot,
@@ -571,6 +572,8 @@ export const commands = Object.freeze({
   [maskDocumentIntake.name]: maskDocumentIntake,
   [classifyDocument.name]: classifyDocument,
   [setDocumentTrial.name]: setDocumentTrial,
+  [fileDocumentIntake.name]: fileDocumentIntake,
+  [rejectDocumentIntake.name]: rejectDocumentIntake,
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
   [ingestTallyBatch.name]: ingestTallyBatch,
   [recordTallySnapshot.name]: recordTallySnapshot,

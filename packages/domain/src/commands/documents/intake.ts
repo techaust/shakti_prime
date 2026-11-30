@@ -96,7 +96,13 @@ export async function readIntakeFacts(
 }
 
 /** The intake as the machine reads it. */
-export function intakeRecordOf(facts: IntakeFacts, needsReview: boolean): DocumentFilingRecord {
+export function intakeRecordOf(
+  facts: Pick<
+    IntakeFacts,
+    'state' | 'scan_clean' | 'sender_is_customer' | 'masked_account_id' | 'project_account_id'
+  >,
+  needsReview: boolean,
+): DocumentFilingRecord {
   return {
     state: facts.state,
     scanClean: facts.scan_clean,

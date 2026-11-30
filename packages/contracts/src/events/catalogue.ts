@@ -1214,7 +1214,7 @@ const eventCatalogue = {
     meaning:
       "A person asked a project's customer on WhatsApp for the documents a step still needs; the platform queues the company's template with the list, once.",
     emittedBy: ['documents.request.create'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         projectId: IdSchema,
@@ -1230,8 +1230,19 @@ const eventCatalogue = {
     meaning:
       "A customer's WhatsApp photo or PDF passed its checks; it is taken in as a document when the customer was asked for documents.",
     emittedBy: ['files.file.mark_ready'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({}).strict(),
+  },
+  /**
+   * A person rejected a document waiting for them; its masked copy, marked removed, has its bytes
+   * deleted by the worker.
+   */
+  'documents.intake.rejected': {
+    meaning:
+      'A person rejected a document a customer sent on WhatsApp; the copy kept of it is deleted.',
+    emittedBy: ['documents.intake.reject'],
+    subscribed: true,
+    payload: z.object({ maskedFileId: IdSchema.nullable() }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

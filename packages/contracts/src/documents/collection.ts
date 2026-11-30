@@ -243,3 +243,76 @@ export const DocumentSettingsDto = z
   .object({ entityId: EntityIdSchema, trial: z.boolean() })
   .strict();
 export type DocumentSettingsDto = z.infer<typeof DocumentSettingsDto>;
+
+/** At most this many documents waiting for a person on one page of the queue. */
+export const DOCUMENT_QUEUE_PAGE = 50;
+
+/** Documents waiting for a person, oldest first; `after` is the last item's cursor. */
+export const ListDocumentQueueInput = z
+  .object({ entityId: EntityIdSchema, after: z.string().max(80).nullable().optional() })
+  .strict();
+export type ListDocumentQueueInput = z.infer<typeof ListDocumentQueueInput>;
+
+/** One document waiting for a person, as the queue shows it. Strict. */
+export const DocumentQueueItemDto = z
+  .object({
+    intakeId: IdSchema,
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    projectNo: z.string().nullable(),
+    customerName: z.string().nullable(),
+    stepKey: z.string(),
+    requirementKeys: z.array(DocumentRequirementKeySchema),
+    suggestedKind: DocumentKindSchema.nullable(),
+    confidence: z.number().min(0).max(1).nullable(),
+    reviewReason: DocumentReviewReasonSchema,
+    senderIsCustomer: z.boolean(),
+    sensitive: z.boolean(),
+    /** The caller may open the masked copy: not an identity paper, or one they may see. */
+    canOpen: z.boolean(),
+    receivedAt: z.iso.datetime({ offset: true }),
+  })
+  .strict();
+export type DocumentQueueItemDto = z.infer<typeof DocumentQueueItemDto>;
+
+export const DocumentQueueDto = z
+  .object({
+    items: z.array(DocumentQueueItemDto),
+    next: z.string().nullable(),
+    /** Holds `documents.sensitive.read`: may open, file and reject identity and bank papers. */
+    canFileSensitive: z.boolean(),
+  })
+  .strict();
+export type DocumentQueueDto = z.infer<typeof DocumentQueueDto>;
+
+/** Opening a waiting document's masked copy. */
+export const OpenWaitingDocumentInput = z
+  .object({ entityId: EntityIdSchema, intakeId: IdSchema })
+  .strict();
+export type OpenWaitingDocumentInput = z.infer<typeof OpenWaitingDocumentInput>;
+
+/** A project's Documents tab: each step's missing papers and its latest ask. */
+export const ProjectDocumentAsksInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type ProjectDocumentAsksInput = z.infer<typeof ProjectDocumentAsksInput>;
+
+export const ProjectDocumentAsksDto = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    accountId: IdSchema,
+    steps: z.array(
+      z
+        .object({
+          stepKey: z.string(),
+          missing: z.array(DocumentRequirementKeySchema),
+          lastAsk: DocumentRequestDto.nullable(),
+        })
+        .strict(),
+    ),
+    /** Documents of the project waiting for a person. */
+    waiting: z.number().int().min(0),
+  })
+  .strict();
+export type ProjectDocumentAsksDto = z.infer<typeof ProjectDocumentAsksDto>;

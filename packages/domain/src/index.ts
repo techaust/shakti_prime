@@ -325,6 +325,12 @@ export {
 } from './commands/documents/intake';
 export { classifyDocument } from './commands/documents/classify';
 export { setDocumentTrial } from './commands/documents/trial';
+export { fileDocumentIntake, rejectDocumentIntake } from './commands/documents/queue';
+export {
+  listDocumentQueue,
+  readProjectDocumentAsks,
+  readWaitingCopyId,
+} from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.

@@ -37,6 +37,14 @@ import {
 import { deliverDocumentRequest, requestDocuments } from '../../src/commands/documents/request';
 import { setDocumentTrial } from '../../src/commands/documents/trial';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { fileDocumentIntake, rejectDocumentIntake } from '../../src/commands/documents/queue';
+import { takeInWhatsAppDocument } from '../../src/documents/take-in';
+import { createAiProvider } from '../../src/ai/provider';
+import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
+import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
+import { memoryKeyValue } from '../../src/ports/key-value';
+import { memoryLogger } from '../../src/ports/logger';
+import { listDocumentQueue, readProjectDocumentAsks } from '../../src/queries/documents/queue';
 
 const E = 3;
 const OTHER = 4;
@@ -52,6 +60,8 @@ let engineer: Principal; // Field Engineer of company 3, on none of them
 let inventory: Principal; // Inventory Manager of company 3: no projects.write
 let executive: Principal; // Executive of companies 3 and 4
 let channel: string;
+/** Where this file's WhatsApp photos and their masked copies are kept. */
+const store = memoryFileStore('test');
 const workers = (entityIds: number[] = [E]): Principal => ({
   ...principalFor('system:workers', entityIds),
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
@@ -151,16 +161,19 @@ async function strangerThread(accountId: string): Promise<string> {
 /** A photo the customer sent on `threadId`, through its checks: a ready, masked WhatsApp file. */
 async function mediaOn(
   threadId: string,
-  options: { scan?: Record<string, unknown>; status?: string } = {},
+  options: { scan?: Record<string, unknown>; status?: string; bytes?: Uint8Array } = {},
 ): Promise<string> {
   const file = newId();
   const message = newId();
+  const key = `${E}/whatsapp_media/${file}-checked.jpg`;
+  const sha = options.bytes === undefined ? SHA : sha256Hex(options.bytes);
+  if (options.bytes !== undefined) await store.put(key, options.bytes, 'image/jpeg');
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                  status, scan_result, created_by)
-        values (${file}, ${E}, 'whatsapp_media', 'test', ${`${E}/whatsapp_media/${file}-checked.jpg`},
-                'photo.jpg', 'image/jpeg', 10, ${SHA}, ${options.status ?? 'ready'},
+        values (${file}, ${E}, 'whatsapp_media', ${store.bucket}, ${key},
+                'photo.jpg', 'image/jpeg', ${options.bytes?.length ?? 10}, ${sha}, ${options.status ?? 'ready'},
                 ${tx.json(options.scan ?? PLAIN)}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, file_id)
         values (${message}, ${E}, ${threadId}, 'inbound', 'media', ${`wamid.j7.${message}`}, ${file})`;
@@ -742,5 +755,264 @@ describe('documents.trial.set', () => {
     expect(
       await refusal(run(manager, setDocumentTrial, { entityId: E, trial: false })),
     ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+  });
+});
+
+describe('documents waiting for a person', () => {
+  beforeAll(async () => {
+    await setTrial(false);
+  });
+
+  /** A document of a fresh customer, waiting for a person for the reason the answer gives. */
+  async function waiting(
+    answer: { kind: string; confidence: number } | null = null,
+    scan?: Record<string, unknown>,
+  ): Promise<{ customer: CustomerProject; intakeId: string }> {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const intakeId = await takeIn(await mediaOn(customer.threadId ?? '', scan ? { scan } : {}));
+    await classify(intakeId, answer);
+    return { customer, intakeId };
+  }
+
+  it('are listed oldest first for whoever writes their project, with why each waits', async () => {
+    const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
+    const queue = await asPrincipal(manager, (ctx) => listDocumentQueue(ctx, { entityId: E }));
+    expect(queue.items.find((i) => i.intakeId === intakeId)).toMatchObject({
+      projectId: customer.projectId,
+      stepKey: 'survey',
+      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+      suggestedKind: 'site_photo',
+      confidence: 0.4,
+      reviewReason: 'low_confidence',
+      canOpen: true,
+    });
+    const times = queue.items.map((i) => i.receivedAt);
+    expect([...times].sort()).toEqual(times);
+    // An engineer on none of the projects sees none of them.
+    const theirs = await asPrincipal(engineer, (ctx) => listDocumentQueue(ctx, { entityId: E }));
+    expect(theirs.items.find((i) => i.intakeId === intakeId)).toBeUndefined();
+    // The project's tab counts it and shows the step's ask.
+    const asks = await asPrincipal(manager, (ctx) =>
+      readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),
+    );
+    expect(asks.waiting).toBe(1);
+    expect(asks.steps.find((s) => s.stepKey === 'survey')).toMatchObject({
+      missing: ['electricity_bill', 'identity_proof', 'site_photos'],
+      lastAsk: { sendOutcome: 'queued' },
+    });
+  });
+
+  it('are filed by a person as the kind they choose, against the project’s own customer', async () => {
+    const { customer, intakeId } = await waiting(null);
+    const filed = await run<DocumentIntakeMoved>(manager, fileDocumentIntake, {
+      entityId: E,
+      intakeId,
+      kind: 'electricity_bill',
+      requirementKey: 'electricity_bill',
+    });
+    expect(filed).toEqual({ intakeId, state: 'ready', reviewReason: null });
+    expect(await documentsOf(customer.accountId)).toEqual([
+      expect.objectContaining({
+        kind: 'electricity_bill',
+        filed_by_kind: 'person',
+        confidence: null,
+        file_account_id: customer.accountId,
+      }),
+    ]);
+    expect(
+      await refusal(
+        run(manager, fileDocumentIntake, {
+          entityId: E,
+          intakeId,
+          kind: 'electricity_bill',
+          requirementKey: null,
+        }),
+      ),
+    ).toMatchObject({ code: 'conflict', reason: 'document_filing_transition_not_allowed' });
+  });
+
+  it('file a stranger’s file only by a person', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const intakeId = await takeIn(await mediaOn(await strangerThread(customer.accountId)));
+    await classify(intakeId, { kind: 'site_photo', confidence: 0.99 });
+    await run(manager, fileDocumentIntake, {
+      entityId: E,
+      intakeId,
+      kind: 'site_photo',
+      requirementKey: 'site_photos',
+    });
+    expect(await documentsOf(customer.accountId)).toEqual([
+      expect.objectContaining({ kind: 'site_photo', filed_by_kind: 'person' }),
+    ]);
+  });
+
+  it('file an identity paper only as one, and only with documents.sensitive.read', async () => {
+    const { intakeId } = await waiting({ kind: 'electricity_bill', confidence: 0.9 }, AADHAAR);
+    const gm = await createTestPrincipal('general_manager', [E]);
+    expect(
+      await refusal(
+        run(gm, fileDocumentIntake, {
+          entityId: E,
+          intakeId,
+          kind: 'identity_proof',
+          requirementKey: 'identity_proof',
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden', reason: 'document_sensitive_forbidden' });
+    expect(
+      await refusal(
+        run(manager, fileDocumentIntake, {
+          entityId: E,
+          intakeId,
+          kind: 'electricity_bill',
+          requirementKey: 'electricity_bill',
+        }),
+      ),
+    ).toMatchObject({ code: 'validation_failed', reason: 'document_identity_kind' });
+    await run(manager, fileDocumentIntake, {
+      entityId: E,
+      intakeId,
+      kind: 'identity_proof',
+      requirementKey: 'identity_proof',
+    });
+    const [kept] = await asMigrator(
+      (m) => m<{ last4: string }[]>`
+        select i.last4 from identity_documents i
+          join document_intakes d on d.document_id = i.document_id where d.id = ${intakeId}`,
+    );
+    expect(kept).toEqual({ last4: '0123' });
+  });
+
+  it('are rejected with a reason, their copy marked removed and its bytes sent for deletion', async () => {
+    const { customer, intakeId } = await waiting({ kind: 'agreement', confidence: 0.9 });
+    const moved = await run<DocumentIntakeMoved>(manager, rejectDocumentIntake, {
+      entityId: E,
+      intakeId,
+      reason: 'Not the customer’s bill',
+    });
+    expect(moved.state).toBe('rejected');
+    const row = await intake(intakeId);
+    const [copy] = await asMigrator(
+      (m) => m<{ deleted: boolean }[]>`
+        select deleted_at is not null as deleted from files where id = ${row.masked_file_id ?? ''}`,
+    );
+    expect(copy?.deleted).toBe(true);
+    const events = await asOutboxPublisher(
+      (p) => p<{ type: string; payload_json: Record<string, unknown> }[]>`
+        select type, payload_json from outbox_events where aggregate_id = ${intakeId}`,
+    );
+    expect(events).toEqual([
+      {
+        type: 'documents.intake.rejected',
+        payload_json: expect.objectContaining({ maskedFileId: row.masked_file_id }) as unknown,
+      },
+    ]);
+    expect(await documentsOf(customer.accountId)).toEqual([]);
+  });
+
+  it('are filed and rejected only by people who write the project, of its company', async () => {
+    const { intakeId } = await waiting(null);
+    const file = { entityId: E, intakeId, kind: 'electricity_bill', requirementKey: null };
+    const reject = { entityId: E, intakeId, reason: 'Not a bill' };
+    for (const who of [inventory, principalFor('agent:orchestrator', [E]), workers()]) {
+      expect(await refusal(run(who, fileDocumentIntake, file))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+      expect(await refusal(run(who, rejectDocumentIntake, reject))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+    expect(await refusal(run(engineer, fileDocumentIntake, file))).toMatchObject({
+      code: 'not_found',
+      reason: 'document_intake_missing',
+    });
+    const otherManager = await createTestPrincipal('project_manager', [OTHER]);
+    expect(
+      await refusal(run(otherManager, rejectDocumentIntake, { ...reject, entityId: OTHER })),
+    ).toMatchObject({ code: 'not_found', reason: 'document_intake_missing' });
+    expect(await intake(intakeId)).toMatchObject({ state: 'masked' });
+  });
+});
+
+describe('the worker’s take-in (messaging.media.checked)', () => {
+  const PHOTO = new TextEncoder().encode('masked photo of a bill');
+
+  beforeAll(async () => {
+    await setTrial(false);
+  });
+
+  function deps(answers: string[] | null) {
+    const transport = fakeModelTransport(answers === null ? [] : answers.map((a) => fakeReply(a)));
+    const provider = createAiProvider({
+      claude: answers === null ? undefined : transport,
+      voyage: undefined,
+      keyValue: memoryKeyValue(),
+      logger: memoryLogger(),
+    });
+    return {
+      transport,
+      deps: {
+        principal: workers(),
+        store,
+        provider,
+        pdfPages: () => Promise.resolve([]),
+        requestId: newId(),
+        hosted: false,
+        logger: memoryLogger(),
+      },
+    };
+  }
+
+  it('files a sure answer read on the masked copy alone, once however often delivered', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    const { transport, deps: d } = deps(['{"kind":"electricity_bill","confidence":0.94}']);
+    expect(await takeInWhatsAppDocument(E, file, d)).toMatchObject({
+      outcome: 'done',
+      state: 'ready',
+    });
+    const [request] = transport.requests;
+    expect(request?.documents).toEqual([{ mediaType: 'image/jpeg', bytes: PHOTO }]);
+    const row = await intake(
+      (await asMigrator((m) => m<{ id: string }[]>`
+        select id from document_intakes where source_file_id = ${file}`))[0]?.id ?? '',
+    );
+    const [copy] = await asMigrator(
+      (m) => m<{ key: string; purpose: string }[]>`
+        select key, purpose from files where id = ${row.masked_file_id ?? ''}`,
+    );
+    expect(copy?.purpose).toBe('customer_document');
+    expect(await store.get(copy?.key ?? '')).toEqual(PHOTO);
+    // A redelivery asks the model nothing and files nothing twice.
+    expect(await takeInWhatsAppDocument(E, file, d)).toMatchObject({ state: 'ready' });
+    expect(transport.requests).toHaveLength(1);
+    expect(await documentsOf(customer.accountId)).toHaveLength(1);
+  });
+
+  it('leaves the document for a person when no model is set up here', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    expect(await takeInWhatsAppDocument(E, file, deps(null).deps)).toMatchObject({
+      state: 'masked',
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ review_reason: string }[]>`
+        select review_reason from document_intakes where source_file_id = ${file}`,
+    );
+    expect(row?.review_reason).toBe('not_sure');
+  });
+
+  it('does nothing with a file on a chat with no open ask', async () => {
+    const customer = await customerProject();
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    const { transport, deps: d } = deps(['{"kind":"electricity_bill","confidence":0.94}']);
+    expect(await takeInWhatsAppDocument(E, file, d)).toEqual({ outcome: 'no_request' });
+    expect(transport.requests).toHaveLength(0);
   });
 });

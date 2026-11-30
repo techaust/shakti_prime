@@ -583,6 +583,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J7: what the platform's worker reads of a document taken in, between its steps.
+      'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
       'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.

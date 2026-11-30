@@ -667,6 +667,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J7: asking a customer for documents, and the company's trial, are people's alone.
   'documents.request.create': { entityId: 1, projectId: newId(), stepKey: 'survey' },
   'documents.trial.set': { entityId: 1, trial: false },
+  'documents.intake.file': {
+    entityId: 1,
+    intakeId: newId(),
+    kind: 'electricity_bill',
+    requirementKey: null,
+  },
+  'documents.intake.reject': { entityId: 1, intakeId: newId(), reason: 'Refused reason' },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {

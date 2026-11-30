@@ -325,3 +325,36 @@ describe('the J7 definers', () => {
     expect(row?.held).toBe(true);
   });
 });
+
+describe('the queue’s definers', () => {
+  it('file and reject only for a person who writes the project', async () => {
+    const { intake } = await waitingIntake(false);
+    const file = (who: Principal) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select app.document_intake_file_by_person(${intake}::uuid,
+                         'electricity_bill', null, ${newId()}::uuid)`),
+      );
+    const reject = (who: Principal) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select app.document_intake_reject(${intake}::uuid, 'Not a bill')`),
+      );
+    expect(await failure(file(accountant))).toContain('is required');
+    expect(await failure(reject(accountant))).toContain('is required');
+    expect(await failure(file(engineer))).toContain('document not found');
+    expect(await failure(reject(engineer))).toContain('document not found');
+    const workers = principalFor('system:workers', [E]);
+    expect(await failure(reject(workers))).toContain('is required');
+  });
+
+  it('keep an identity paper to holders of documents.sensitive.read', async () => {
+    const { intake } = await waitingIntake(true);
+    const gm = await createTestPrincipal('general_manager', [E]);
+    expect(
+      await failure(
+        asPrincipal(gm, ({ tx }) =>
+          tx.execute(sql`select app.document_intake_reject(${intake}::uuid, 'Not a bill')`),
+        ),
+      ),
+    ).toContain('documents.sensitive.read');
+  });
+});

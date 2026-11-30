@@ -387,6 +387,8 @@ const ACTIONS = {
   'documents.intake.mask': 'documentIntakeMask',
   'documents.intake.classify': 'documentIntakeClassify',
   'documents.trial.set': 'documentTrialSet',
+  'documents.intake.file': 'documentIntakeFile',
+  'documents.intake.reject': 'documentIntakeReject',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -518,6 +520,7 @@ const EVENT_NAMES = {
   // J7 document collection on WhatsApp
   'documents.request.created': 'documentRequestCreated',
   'messaging.media.checked': 'whatsappMediaChecked',
+  'documents.intake.rejected': 'documentIntakeRejected',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -1121,6 +1124,7 @@ const FIELD_KINDS = [
   ['confidencePct', 'percent'],
   ['reviewReason', 'documentReviewReason'],
   ['documentTrial', 'yesNo'],
+  ['rejectedReason', 'text'],
   // R3 warranty claims (never a cost).
   ['claimNo', 'text'],
   ['claimState', 'warrantyClaimState'],

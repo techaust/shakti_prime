@@ -2326,7 +2326,9 @@
       "documentIntakeScan": "Recorded the safety check of a document",
       "documentIntakeMask": "Kept the covered copy of a document",
       "documentIntakeClassify": "Sorted a document sent on WhatsApp",
-      "documentTrialSet": "Changed whether every document waits for a person"
+      "documentTrialSet": "Changed whether every document waits for a person",
+      "documentIntakeFile": "Filed a document sent on WhatsApp",
+      "documentIntakeReject": "Rejected a document sent on WhatsApp"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2431,7 +2433,8 @@
       "warrantyReplaced": "Warranty replacement given",
       "warrantyRmaRaised": "Faulty item sent to the supplier",
       "documentRequestCreated": "Customer asked for documents",
-      "whatsappMediaChecked": "WhatsApp file checked"
+      "whatsappMediaChecked": "WhatsApp file checked",
+      "documentIntakeRejected": "WhatsApp document rejected"
     },
     "sheet": {
       "title": "{action}",
@@ -2804,7 +2807,7 @@
       "lenderName": "Lender",
       "loanReference": "Lender's reference",
       "dispatchGate": "Dispatch waits for",
-      "rejectedReason": "Why the lender turned it down",
+      "rejectedReason": "Why it was rejected",
       "waiverReason": "Why the order no longer waits for a loan",
       "appVersion": "Field app version",
       "projectNo": "Project number",
