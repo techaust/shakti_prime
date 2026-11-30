@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 16:05 UTC
+updated: 30-11-2026 19:00 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -377,3 +377,11 @@ run_file: none
 wait_for: none
 done_when: report: test-tags-no-aadhaar
 note: tests, from main 1f35b227 (no run file; slug test-tags-no-aadhaar; the report is the done_when commit's body). main's CI failed once on packages/domain/tests/queries/search.test.ts:106 "finds a lead by the customer name": its random tag `t904767865242be0a10b4dc5d` held twelve digits in a row, which the runner's maskInputIdentity masks as an Aadhaar number (docs/07-security.md §5), so the name came back as `tXXXXXXXX5242…`. The same cause made #323's Tally card flake (fixed with apps/web/e2e/support/run-letters.ts). Fix the cause everywhere, not one file: find every test helper and test (packages/*/tests, packages/*/src/**/*.test.ts, apps/web/tests, apps/web/e2e) that builds names, villages, notes or other text a command takes from random hex, UUIDs, timestamps or run numbers, and make them unable to hold an Aadhaar-shaped run (twelve digits in any grouping, first 2 to 9; read the masker's rule): one shared helper per package where several files need it (for example a tag of letters only, or hex with digits mapped to letters as runLetters does), used by each. Prove it with a test of the helper (no output across many draws holds twelve digits; the masker leaves it unchanged) and by grepping that no test still builds such text from raw hex or UUIDs. Keep each test's meaning (unique per run, long enough to never resemble another). Checks: typecheck, lint of the folders edited, the db, domain and web security suites and the unit tests of each package touched, on your slot database. No config change. Commit with the subject "report: test-tags-no-aadhaar" and push; the lead opens the pull request.
+
+lane: 238
+role: build
+branch: fix/test-phones-unique
+run_file: none
+wait_for: none
+done_when: report: test-phones-unique
+note: tests, from main d6a9e302 (no run file; slug test-phones-unique; the report is the done_when commit's body). main's CI failed on packages/domain/tests/commands/audit-trail.test.ts:98 "masks the phone of a new lead": it builds `${testPhone().slice(0, 6)} 3210` (five random digits and a fixed tail), which matched a customer another test made, so crm.lead.create answered customer_held_by_colleague. Fix the cause everywhere: find every test (packages/*/tests, packages/*/src/**/*.test.ts, apps/web/tests, apps/web/e2e) that builds a phone, GSTIN, consumer number or other matching key from a slice of a random value plus fixed digits, or from too few random digits to stay unique across a suite run, and give each a full-entropy value from the shared testPhone() (or a sibling helper in @shakti/db/testing beside testTag, if one is needed: for example a phone with a chosen last four digits and the rest random), keeping what each test asserts (here: the mask ends in 3210). Prove the helper's uniqueness over many draws in a unit test. If #334 (testTag) has merged, take main first; if not, do not depend on it. Checks: typecheck, lint of the folders edited, the db, domain and web security suites and the unit tests of each package touched, on your slot database. Commit with the subject "report: test-phones-unique" and push; the lead opens the pull request.
