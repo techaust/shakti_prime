@@ -473,7 +473,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.privacy_export_records(smallint, uuid, uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.privacy_export_records(smallint, uuid, uuid) to app_user;
+grant execute on function app.privacy_export_records(smallint, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
 -- Records a built export on its request: the file (a ready `privacy_export` of the company, under

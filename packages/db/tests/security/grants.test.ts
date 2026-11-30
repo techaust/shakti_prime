@@ -611,7 +611,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // FN1: the proforma print loader of the render worker.
-      // DP1: the grievance contacts the client published, for the public privacy notice.
+      // DP1: a person's records for their export, the worker principal's only; the grievance
+      // contacts the client published, for the public privacy notice.
+      'app.privacy_export_records(smallint,uuid,uuid)',
       'app.privacy_grievance_contacts()',
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the

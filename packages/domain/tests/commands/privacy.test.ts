@@ -123,7 +123,7 @@ describe('every privacy command', () => {
     [
       'privacy.request.refuse',
       refusePrivacyRequest,
-      { entityId: 1, requestId: newId(), refusedReason: 'No' },
+      { entityId: 1, requestId: newId(), refusedReason: 'Not ours' },
     ],
     ['privacy.request.export', exportPrivacyRequest, { entityId: 1, requestId: newId() }],
     [
@@ -275,7 +275,7 @@ describe('an access request’s export', () => {
     const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, ref);
     const events = await asOutboxPublisher(
       (m) => m<{ type: string; payload: { fileId: string } }[]>`
-        select type, payload from outbox_events where aggregate_id = ${made.id}`,
+        select type, payload_json as payload from outbox_events where aggregate_id = ${made.id}`,
     );
     expect(events.map((e) => e.type)).toEqual(['privacy.export.requested']);
     expect(events[0]?.payload.fileId).toBe(asked.fileId);

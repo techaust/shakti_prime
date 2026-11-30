@@ -796,6 +796,22 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     kind: 'leave',
   },
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
+  // DP1: every privacy command but the worker's export record is a person's (the Executive's).
+  ...Object.fromEntries(
+    [
+      'privacy.request.log',
+      'privacy.request.start',
+      'privacy.request.answer',
+      'privacy.request.refuse',
+      'privacy.request.export',
+      'privacy.request.erase',
+      'privacy.incident.record',
+      'privacy.incident.notify',
+      'privacy.incident.note',
+      'privacy.incident.close',
+      'privacy.contact.set',
+    ].map((name) => [name, INPUTS[name]]),
+  ),
 };
 
 describe('commands for people only', () => {
