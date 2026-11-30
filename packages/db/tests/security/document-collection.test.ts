@@ -338,7 +338,7 @@ describe('the queue’s definers', () => {
       asPrincipal(who, ({ tx }) =>
         tx.execute(sql`select app.document_intake_reject(${intake}::uuid, 'Not a bill')`),
       );
-    expect(await failure(file(accountant))).toContain('is required');
+    expect(await failure(file(accountant))).toContain('are required');
     expect(await failure(reject(accountant))).toContain('is required');
     expect(await failure(file(engineer))).toContain('document not found');
     expect(await failure(reject(engineer))).toContain('document not found');
