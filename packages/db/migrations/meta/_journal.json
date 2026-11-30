@@ -2073,6 +2073,13 @@
       "when": 1796032627988,
       "tag": "0295_dp1_privacy_export_sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1796045268046,
+      "tag": "0296_dp1_privacy_fixes",
+      "breakpoints": true
     }
   ]
 }
