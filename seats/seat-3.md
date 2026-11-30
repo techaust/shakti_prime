@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 11:15 UTC
+updated: 30-11-2026 12:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -345,3 +345,11 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: review: hp1-help done
 done_when: report: hp1-help fixes
 note: The lead's triage of the review: fix all seven, with these settled: (1, high) `help.feedback.submit` declares its audit input so the words never reach `audit_logs` (the screen and the character count only), with a security-suite test that reads the audit row and finds no word of the feedback, and the same check on the event's payload; (2) the `?` key: the Converting workspace keeps its own key list; the Help button's listener yields to a screen that handles `?` itself (for example by the screen marking the event handled, or a registry of screens that own `?`), with a unit test, and the journey case kept; (3) the Executive's guide says what the system does: who sees costs and supplier rates is set per role in Admin › Roles, and the seed's roles (name them as the seed does); (4) the guide prints through the same path a quotation's PDF reaches a person today (the render worker and its file), so Chromium stays with the render route alone, ADR 0009 and DEPLOY §1 stay true, and `next.config.ts` ships Chromium to no new route; if that path is asynchronous, the panel says the guide is being prepared and offers the download when it is ready, with the copy in en.json; (5) each shared guide links only to screens every role it serves can open, or names the role beside a link; a unit test checks each guide's links against STAFF_MATRIX and nav.ts's requires; (6) a per-person daily cap on feedback in the command (a named default, 10 a day), refused with a catalogue sentence; (7) "Greet the customer politely by name" (no Hinglish in the guides). Then the checks as before and report: hp1-help fixes.
+
+lane: 227
+role: build
+branch: fix/warranty-journey-order
+run_file: none
+wait_for: none
+done_when: report: warranty-journey-order
+note: tests, from main 9f08c388 (no run file; slug warranty-journey-order; the report is the done_when commit's body). R3's apps/web/e2e/warranty.spec.ts (on main since #317) fails by run order: `lists the claims by state` (`warranty-list`, one more row) and `shows the closed claim with no cost` (`warranty-claim-closed-gm`, the replacement `JWS-DL-V-C2` "With the supplier" in place of "With the customer") failed in J9's verify runs (desktop-light and desktop-dark) and passed in update runs. The spec is fullyParallel; the suspected cause is line 101 (`serial.locator('option', { hasText: `${j.validSerial}-` }).first()`), which can pick the seeded closed claim's replacement. Find the cause (run the spec's project on a fresh slot database repeatedly with --repeat-each and in several orders; seats run the journeys through the Linux image as preps do: fresh-db.sh on your own slot, then heavy.sh pnpm --filter web e2e:snap -- --project=<p> e2e/warranty.spec.ts), prove it fails before the fix, fix the cause (exact selection, each test's own rows, or serial mode with the reason), and keep R3's pictures unless the fix changes what they rightly show (then remake them in all three projects on fresh databases and verify). Checks: the spec in all three projects, typecheck, lint of apps/web/e2e. Commit with the subject "report: warranty-journey-order" and push; the lead opens the pull request.

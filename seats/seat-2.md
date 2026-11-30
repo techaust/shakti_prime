@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 11:40 UTC
+updated: 30-11-2026 12:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -482,3 +482,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: review: lt1-load-test re-checked
 done_when: report: lt1-load-test fixes 2
 note: The last round, from the re-check's table: A (medium) Triage is switched back on whatever ends the volume (an exception, Ctrl-C/SIGINT and SIGTERM handled, a finally around the writes), and on staging only once the queue has delivered the lead events the seed wrote (wait on the count, with a time limit after which it is switched on anyway and the page says so), with a test of the failure path; B the next number saved after each batch and on SIGINT; C the import scenario's maxDuration longer than both waits together (or the waits shortened under it), so k6 never stops an import iteration before its catch runs; D the appendix tells the owner never to make a repository-level LOAD_TEST_ACCOUNTS secret, and why. Do not change the Review section's Status column (the re-check's statuses hold). Checks as before and report: lt1-load-test fixes 2.
+
+lane: 226
+role: fix
+branch: feat/j9-visit-booking
+run_file: docs/runs/phase4/j9-visit-booking.md
+wait_for: report: j9-visit-booking prep blocked
+done_when: report: j9-visit-booking prepped after r3
+note: The lead's answer to the blocked prep: fix 1 to 3 here, each in its own commit, then finish the prep. (1) the offer's time in `visit-chat-offer-and-confirmation`: render it as a `<time>` so `snap()` masks it (slice-integration §10), or mask that line in visits.spec.ts; never a fixed clock. (2) the offers line's link is underlined at rest, as the design system's inline links are (docs/08-design-system.md), so axe's link-in-text-block passes in dark. (3) the suggested times wrap inside the dialog on desktop and phone (each row's text wraps or truncates with the full text available to a screen reader), with no horizontal overflow. Do not change R3's warranty.spec.ts: the lead gives that to another lane; if its two pictures fail again, leave main's pictures and say so. Then the three projects' update and verify runs on fresh databases as the prep says, and report: j9-visit-booking prepped after r3.
