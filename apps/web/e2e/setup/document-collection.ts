@@ -65,7 +65,13 @@ export async function ensureDocumentCollectionJourneys(people: {
         const journey = DOCUMENT_COLLECTION_JOURNEY.projects[name];
         const n = (offset: number) => id(0x0100 + k * 16 + offset);
         const [account, contact, phone, order, project, thread, request] = [
-          n(0), n(1), n(2), n(3), n(4), n(5), n(6),
+          n(0),
+          n(1),
+          n(2),
+          n(3),
+          n(4),
+          n(5),
+          n(6),
         ];
         await tx`insert into accounts (id, type, name, created_by, created_at, updated_at)
           values (${account}, 'household', ${journey.customer}, ${people.projectManager},

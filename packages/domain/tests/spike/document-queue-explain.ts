@@ -72,7 +72,12 @@ async function seed(manager: string, engineer: string): Promise<void> {
     }),
   );
   await asMigrator(async (m) => {
-    for (const table of ['projects', 'document_requests', 'document_intakes', 'project_assignments']) {
+    for (const table of [
+      'projects',
+      'document_requests',
+      'document_intakes',
+      'project_assignments',
+    ]) {
       await m.unsafe(`analyze ${table}`);
     }
   });

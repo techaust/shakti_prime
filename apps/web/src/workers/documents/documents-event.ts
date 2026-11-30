@@ -33,10 +33,11 @@ export function documentsAskedWords(keys: readonly DocumentRequirementKey[]): st
     messages: en,
     namespace: 'whatsappAnswers.documentsRequested',
   });
-  const known = keys.filter((key) => (DOCUMENT_REQUIREMENT_KEYS as readonly string[]).includes(key));
+  const known = keys.filter((key) =>
+    (DOCUMENT_REQUIREMENT_KEYS as readonly string[]).includes(key),
+  );
   return known.map((key) => t(key)).join(', ');
 }
-
 
 /**
  * `documents.request.created`: the company's `documents_requested` template queued once on the

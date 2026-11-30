@@ -75,7 +75,9 @@ async function picturesOf(
   try {
     const pages = await deps.pdfPages(bytes);
     const shown = pages.slice(0, AGENT_DEFAULTS.documents.pagesRead);
-    return shown.length === 0 ? null : shown.map((page) => ({ mediaType: 'image/jpeg', bytes: page }));
+    return shown.length === 0
+      ? null
+      : shown.map((page) => ({ mediaType: 'image/jpeg', bytes: page }));
   } catch {
     return null;
   }

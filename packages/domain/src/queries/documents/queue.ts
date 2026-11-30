@@ -206,7 +206,8 @@ export async function readProjectDocumentAsks(
     .from(p)
     .where(and(eq(p.id, input.projectId), eq(p.entityId, input.entityId)))
     .limit(1);
-  if (!project) throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  if (!project)
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   const q = schema.documentRequirements;
   const withRequirements = new Set(
     (
@@ -232,13 +233,15 @@ export async function readProjectDocumentAsks(
   const steps = [];
   for (const stepKey of DOCUMENT_STEP_KEYS[project.flow as DocumentFlow]) {
     if (!withRequirements.has(stepKey)) continue;
-    const missing = z.array(DocumentRequirementKeySchema).parse(
-      (
-        (await ctx.tx.execute(
-          sql`select k from app.project_missing_documents(${project.id}::uuid, ${stepKey}) k`,
-        )) as unknown as { k: string }[]
-      ).map((row) => row.k),
-    );
+    const missing = z
+      .array(DocumentRequirementKeySchema)
+      .parse(
+        (
+          (await ctx.tx.execute(
+            sql`select k from app.project_missing_documents(${project.id}::uuid, ${stepKey}) k`,
+          )) as unknown as { k: string }[]
+        ).map((row) => row.k),
+      );
     const last = asks.find((ask) => ask.stepKey === stepKey);
     steps.push({ stepKey, missing, lastAsk: last ? toDocumentRequestDto(last) : null });
   }

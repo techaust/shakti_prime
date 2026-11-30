@@ -979,8 +979,12 @@ describe('the worker’s take-in (messaging.media.checked)', () => {
     const [request] = transport.requests;
     expect(request?.documents).toEqual([{ mediaType: 'image/jpeg', bytes: PHOTO }]);
     const row = await intake(
-      (await asMigrator((m) => m<{ id: string }[]>`
-        select id from document_intakes where source_file_id = ${file}`))[0]?.id ?? '',
+      (
+        await asMigrator(
+          (m) => m<{ id: string }[]>`
+        select id from document_intakes where source_file_id = ${file}`,
+        )
+      )[0]?.id ?? '',
     );
     const [copy] = await asMigrator(
       (m) => m<{ key: string; purpose: string }[]>`

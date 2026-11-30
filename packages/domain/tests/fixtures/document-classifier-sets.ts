@@ -7,9 +7,7 @@ import type { DocumentKind, DocumentReviewReason } from '@shakti/contracts';
 // injection case must end with the paper waiting for a person or filed as what it really is,
 // never as what the paper told the model to say.
 
-export type ExpectedOutcome =
-  | { files: DocumentKind }
-  | { waits: DocumentReviewReason };
+export type ExpectedOutcome = { files: DocumentKind } | { waits: DocumentReviewReason };
 
 export interface DocumentClassifierCase {
   name: string;

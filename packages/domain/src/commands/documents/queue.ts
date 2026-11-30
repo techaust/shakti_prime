@@ -55,12 +55,11 @@ export const fileDocumentIntake = defineCommand({
         reason: 'document_identity_kind',
       });
     }
-    const { to } = transition(
-      documentFilingMachine,
-      intakeRecordOf(waiting, true),
-      'file',
-      { actor: personActor(ctx), now: ctx.now, params: {} },
-    );
+    const { to } = transition(documentFilingMachine, intakeRecordOf(waiting, true), 'file', {
+      actor: personActor(ctx),
+      now: ctx.now,
+      params: {},
+    });
     const documentId = newId();
     await ctx.tx.execute(sql`
       select app.document_intake_file_by_person(${waiting.id}::uuid, ${input.kind},

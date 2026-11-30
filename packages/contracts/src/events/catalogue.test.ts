@@ -69,6 +69,10 @@ describe('the event catalogue', () => {
         'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
+        // J7: an ask for documents sent, a checked WhatsApp file taken in, a rejected copy deleted.
+        'documents.intake.rejected',
+        'documents.request.created',
+        'messaging.media.checked',
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
