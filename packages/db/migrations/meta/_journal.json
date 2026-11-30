@@ -2045,6 +2045,13 @@
       "when": 1795883566639,
       "tag": "0291_r3_warranty_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1796041927734,
+      "tag": "0292_backup_messaging_schema",
+      "breakpoints": true
     }
   ]
 }
