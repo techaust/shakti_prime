@@ -248,7 +248,7 @@ rm -f "$STUB_CALLS"
 COPY_SOURCE_URL=$LOCAL STUB_TABLES=500 bash "$MAKE" "$WORK/made.dump" > "$WORK/make.out" 2>&1
 check 'make-copy keeps the copy' contains "$WORK/make.out" "Kept $WORK/made.dump (SHA-256 $(sha256sum "$WORK/made.dump" | cut -d' ' -f1)), the data of 500 tables"
 check 'make-copy: the copy is what pg_dump wrote' test "$(cat "$WORK/made.dump")" = 'a stand-in copy'
-check "make-copy: the backup job's flags" grep -qE '^pg_dump .*--role=app_backup --format=custom --compress=9 --no-password --schema=public --schema=app --schema=audit_archive --schema=audit_partitions --schema=crm_partitions --schema=drizzle \(password given\)$' "$STUB_CALLS"
+check "make-copy: the backup job's flags" grep -qE '^pg_dump --dbname=[^ ]* --format=custom --compress=9 --no-password --schema=public --schema=app --schema=audit_archive --schema=audit_partitions --schema=crm_partitions --schema=drizzle \(password given\)$' "$STUB_CALLS"
 check 'make-copy: no password on a command line' lacks "$STUB_CALLS" "$PASSWORD"
 check 'make-copy: no password on the screen' lacks "$WORK/make.out" "$PASSWORD"
 COPY_SOURCE_URL=$LOCAL STUB_TABLES=3 bash "$MAKE" "$WORK/short.dump" > "$WORK/short.out" 2>&1

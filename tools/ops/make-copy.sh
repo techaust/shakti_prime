@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # make-copy.sh <file>: for this machine only. Copies the local database exactly as the backup job of
-# infra/aws/backups.yaml copies production (docs/05-database.md §10): as the login app_backup, the
-# same schemas, `pg_dump --format=custom --compress=9`, the same check that the copy holds the data
-# of every table app_backup may read, in UTC, and the same last line with its SHA-256. The restore
-# drill's local runs restore what it writes (tools/ops/restore-drill.sh).
+# infra/aws/backups.yaml copies production (docs/05-database.md §10): the same schemas,
+# `pg_dump --format=custom --compress=9`, the same check that the copy holds the data of every table
+# the login may read, in UTC, and the same last line with its SHA-256. The restore drill's local
+# runs restore what it writes (tools/ops/restore-drill.sh).
 #
 # The address is COPY_SOURCE_URL, or else DATABASE_URL_MIGRATOR, from the environment or the
-# repository's .env: a superuser on this machine, which takes app_backup's role for the copy
-# (`--role`), since app_backup has no password here. Any address not on this machine is refused.
+# repository's .env: the local migrator, which reads past the policies as app_backup does on
+# production. app_backup itself has no password here, and the migrator may not take its role (the
+# migrator's grant of it carries neither SET nor INHERIT). Any address not on this machine is
+# refused.
 # PG_TOOLS says where the PostgreSQL 17 client tools are, as for restore-drill.sh (a folder, or a
 # command the tool's name follows); the tools on PATH when it is empty. pg_dump writes the copy to
 # its standard output, so it lands here wherever the tools run; such a copy carries no offsets of
@@ -44,10 +46,9 @@ tools_from_env
 for tool in psql pg_dump pg_restore; do require_tool "$tool" > /dev/null; done
 
 export TZ=UTC0 PGCONNECT_TIMEOUT=30 PGAPPNAME=shakti-make-copy
-# How many tables of the BOS's schemas app_backup may read: the backup job's own query.
+# How many tables of the BOS's schemas the login may read: the backup job's own query.
 expected=$(pg_run "$url" psql '--dbname={dsn}' --no-psqlrc --no-password --tuples-only \
   --no-align --quiet --set=ON_ERROR_STOP=1 --set=schemas="$schemas" <<'SQL' 2>&1 | scrub
-set role app_backup;
 select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
  where n.nspname = any (string_to_array(:'schemas', ' '))
    and c.relkind = 'r'
@@ -57,7 +58,7 @@ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
 SQL
 )
 if ! [[ $expected =~ ^[0-9]+$ ]] || [ "$expected" -lt 50 ]; then
-  refuse "app_backup may read ${expected:-no} tables, fewer than the BOS has. Nothing was copied."
+  refuse "the login may read ${expected:-no} tables, fewer than the BOS has. Nothing was copied."
 fi
 
 args=()
@@ -65,7 +66,7 @@ for schema in $schemas; do args+=("--schema=$schema"); done
 umask 077
 errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
-if ! pg_run "$url" pg_dump '--dbname={dsn}' --role=app_backup --format=custom --compress=9 \
+if ! pg_run "$url" pg_dump '--dbname={dsn}' --format=custom --compress=9 \
   --no-password "${args[@]}" > "$out" 2> "$errors"; then
   scrub < "$errors" >&2
   rm -f "$out"
@@ -74,7 +75,7 @@ fi
 tables=$(pg_tool pg_restore --list < "$out" | grep -c ' TABLE DATA ' || true)
 if [ "$tables" -lt "$expected" ]; then
   rm -f "$out"
-  refuse "the copy holds the data of ${tables} tables; app_backup may read ${expected}. Nothing was kept."
+  refuse "the copy holds the data of ${tables} tables; the login may read ${expected}. Nothing was kept."
 fi
 sha=$(sha256sum "$out" | cut -d' ' -f1)
 echo "Kept $out (SHA-256 $sha), the data of $tables tables, $(du -h "$out" | cut -f1)."

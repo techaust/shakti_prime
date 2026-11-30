@@ -2,15 +2,15 @@
 
 > **Summary.** Targets: the way back from losing production's data within the 4-hour RTO, from a copy at most 6 hours old (RPO), and, once point-in-time recovery is bought, from a time minutes before the loss (NFR-03, [DATABASE §10](../05-database.md#10-backups-and-recovery), Phase 7 question 2).
 > - **The script (DR1, 30-11-2026):** `tools/ops/restore-drill.sh` runs DATABASE §10's drill, steps 1 to 7, and writes its record; `--pitr` runs steps 4 to 7 on a project Supabase restored to a time.
-> - **First run on a local Postgres:** not run yet. The machine the slice was built on has the PostgreSQL 16 client only, and a copy made by `pg_dump` 17 needs the 17 client to make and to restore ([Runs](#runs)).
+> - **First run on a local Postgres:** the lead's, at DR1's integration, with the PostgreSQL 17 tools of the local Docker image ([The local run](#the-local-run)); not run yet.
 > - **Still to run:** the first run on a local Postgres, which writes down the expected `pg_restore` errors; the owner's first run on a scratch Supabase project ([The owner's run](#the-owners-run-on-a-scratch-project)); point-in-time recovery once it is bought; then one drill a quarter ([exit-gate actions](../13-client-packs/exit-gate-actions.md#2-actions), action 19).
 
 ## What the script does
-`tools/ops/restore-drill.sh` uses the PostgreSQL 17 client tools (`PG_BIN` names their folder when they are not on `PATH`), `pnpm` and the repository's own checks, and no package of its own. It reads every address from the environment, never from its command line, and gives the tools each address without its password (the password goes through `PGPASSWORD`); what it prints and records shows each address with `***` for the password.
+`tools/ops/restore-drill.sh` uses the PostgreSQL 17 client tools, `pnpm` and the repository's own checks, and no package of its own. `PG_TOOLS` says where the tools are: a folder that holds them, or a command that the tool's name and arguments follow (such as `docker run … <image>`, for a database on this machine only); with it empty, the tools on `PATH`. The script checks their version at the start and refuses anything below 17 in one sentence naming the tool, where it was found and its version. The copy reaches `pg_restore` on its standard input, so it is read the same way wherever the tools run. It reads every address from the environment, never from its command line, and gives the tools each address without its password (the password goes through `PGPASSWORD`); what it prints and records shows each address with `***` for the password.
 
 | Step | What the script does | Fails when |
 |---|---|---|
-| Before anything | Reads its arguments | `--copy` or `--sha256` is missing (a copy), `--restore-point` is missing (`--pitr`) |
+| Before anything | Reads its arguments; after step 1, the tools' version | `--copy` or `--sha256` is missing (a copy), `--restore-point` is missing (`--pitr`) |
 | 1 The copy | The SHA-256 of the file, before anything runs or connects | It is not the one the build's log names |
 | Refusals | The target (`RESTORE_TARGET_URL`): production's project ref (`PRODUCTION_PROJECT_REF` in `packages/db/src/backup-login.ts`) anywhere in it, or `BOS_ENVIRONMENT=production`, is refused whatever else is given; an address with settings of its own (`?`) or several hosts is refused; an address not on this machine needs `--scratch`, and a hosted one `DATABASE_CA_CERT` (verified TLS, as the backup job); a copy goes only into a target that holds none of the BOS's tables, and `--pitr` needs one that holds them; the source (`RESTORE_SOURCE_URL`) may not be the target; both logins must read past the policies | Any of them: the script stops before it connects to anything else, and writes no record |
 | 2 Roles and extensions | DATABASE §10 step 2's roles and `webhook_receiver`, and the extensions `pg_trgm`, `btree_gist` and `vector`, each made only when missing | One cannot be made |
@@ -22,21 +22,22 @@
 
 The record is Markdown: the copy and its SHA-256, the copy's time, the target and source (masked), the tools' version, a row per step with its result, time and figure, the counts, each `pg_restore` error marked expected or not, and **Result: pass** or **Result: fail**. It is written for every run that reaches step 1, a failed one too.
 
-`tools/ops/make-copy.sh <file>` makes a copy of the local database as the backup job makes production's: the login `app_backup` (taken with `--role` by the local superuser, since it has no password locally), the schemas read from `infra/aws/backups.yaml`, `pg_dump --format=custom --compress=9`, the check that the copy holds the data of every table `app_backup` may read, the time zone UTC, and the build's last line with the SHA-256. It refuses any address not on this machine.
+`tools/ops/make-copy.sh <file>` makes a copy of the local database as the backup job makes production's: as the local migrator, which reads past the policies as `app_backup` does on production (`app_backup` has no password locally, and the migrator may not take its role), the schemas read from `infra/aws/backups.yaml`, `pg_dump --format=custom --compress=9`, the check that the copy holds the data of every table the login may read, the time zone UTC, and the build's last line with the SHA-256. It refuses any address not on this machine, and takes its tools from `PG_TOOLS` as the drill does. `pg_dump` writes to its standard output, so the copy carries no offsets of its tables' data; only a restore that skips around in a copy reads them, and the drill reads it from start to end.
 
-`bash tools/ops/restore-drill-test.sh` checks the script without the 17 client: a stand-in `pg_restore` and the real `psql`, on a database of its own (`drill_test`) on the worktree's local Postgres. It is not part of CI.
+`bash tools/ops/restore-drill-test.sh` checks both scripts without the 17 client: stand-ins for `pg_restore` and `pg_dump`, and a `psql` that answers its version and hands the rest to the real one, reached through `PG_TOOLS` as a folder, as a command and on `PATH`, on a database of its own (`drill_test`) on the worktree's migrated local Postgres. It is not part of CI.
 
 ## The local run
-On a machine with the PostgreSQL 17 client and the worktree's Postgres:
+The lead's, at DR1's integration, in the slice's worktree on a fresh database, with the PostgreSQL 17 tools of the local Docker image (the image of `compose.yaml`), which the scripts reach through `PG_TOOLS`:
 1. `pnpm db:migrate && pnpm db:seed`, then `pnpm --filter web e2e:seed` and the demo loader (`pnpm --filter web exec tsx scripts/demo-data.ts load`) for some volume.
-2. `bash tools/ops/make-copy.sh <folder>/local.dump` prints `Kept … (SHA-256 <sha>)`.
-3. `psql "<the migrator address>" -c 'create database drill_restore'`.
-4. `RESTORE_TARGET_URL=<the migrator address with /drill_restore> RESTORE_SOURCE_URL=<the migrator address> bash tools/ops/restore-drill.sh --copy <folder>/local.dump --sha256 <sha> --source --record <folder>/local.md`.
-5. The errors it lists are those a new database on the Supabase image gives; each one is read, and those that are expected (objects the target has already) go into `EXPECTED_RESTORE_ERRORS`, with their `pg_restore --list` lines below; the run is repeated until it passes, and its record goes under [Runs](#runs).
+2. `export PG_TOOLS="docker run --rm -i --network host -e PGPASSWORD -e PGAPPNAME -e PGCONNECT_TIMEOUT -e TZ $(. tools/integration/lib.sh && pg_image)"`, and `$PG_TOOLS pg_restore --version` prints 17. The tools run on this machine's network, so they reach the worktree's Postgres at the same address as `pnpm db:verify` does, and get the password, the time zone and the session's name through `-e`. `docker exec -i <the slot's container>` does not fit: inside it the database is on port 5432, not the worktree's port.
+3. `bash tools/ops/make-copy.sh <folder>/local.dump` prints `Kept … (SHA-256 <sha>)`.
+4. `psql "<the migrator address>" -c 'create database drill_restore'`.
+5. `RESTORE_TARGET_URL=<the migrator address with /drill_restore> RESTORE_SOURCE_URL=<the migrator address> bash tools/ops/restore-drill.sh --copy <folder>/local.dump --sha256 <sha> --source --record <folder>/local.md`.
+6. The errors it lists are those a new database on the Supabase image gives; each one is read, and those that are expected (objects the target has already) go into `EXPECTED_RESTORE_ERRORS`, with their `pg_restore --list` lines under [Expected errors](#expected-pg_restore-errors); the run is repeated until it passes, and its record goes under [Runs](#runs), *The first local run*; then DATABASE §10 step 3's list and INCIDENTS §6 are brought up to date from it.
 
 ## The owner's run on a scratch project
 The owner's, once the local run has passed, with the lead on the PC; nothing here touches production but the read-only counts and the copy's download.
-1. A checkout of the commit production runs (the newest release's tag), so `db:verify` reads the same migrations, with `pnpm install` done, the PostgreSQL 17 client and Git Bash.
+1. A checkout of the commit production runs (the newest release's tag), so `db:verify` reads the same migrations, with `pnpm install` done, the PostgreSQL 17 client on `PATH` or its `bin` folder in `PG_TOOLS`, and Git Bash.
 2. The copy downloaded and its SHA-256 written down as DATABASE §10 step 1 says.
 3. A scratch Supabase project in Mumbai on Postgres 17, made for the drill; its session pooler address for `postgres`, and the Supabase root certificate (Project Settings › Database › SSL).
 4. In Git Bash, each address typed into a hidden prompt, so it lands in no file and no history: `read -rs RESTORE_TARGET_URL && export RESTORE_TARGET_URL` (the scratch project's address), `read -rs RESTORE_SOURCE_URL && export RESTORE_SOURCE_URL` (production's migrator address; the script only counts there, in read-only transactions), and `export DATABASE_CA_CERT="$(cat <the certificate file>)"`.
@@ -55,4 +56,6 @@ It cannot run until the owner buys point-in-time recovery for production (Phase 
 None written yet: the first local run writes them, each with its `pg_restore --list` line, and the first scratch run adds Supabase's.
 
 ## Runs
-None yet. The first local run was due in slice DR1 and could not run where the slice was built: that machine has the PostgreSQL 16 client only, `pg_dump` 16 refuses a Postgres 17 server, and `pg_restore` 16 cannot read a copy made by `pg_dump` 17.
+
+### The first local run
+The lead's record goes here.
