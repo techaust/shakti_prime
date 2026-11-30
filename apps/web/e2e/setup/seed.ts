@@ -69,6 +69,8 @@ import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J4 PM Surya Ghar and subsidy gates
+import { ensureSubsidyJourneys } from './subsidy';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 // F1 field app foundation.
@@ -970,6 +972,13 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J4 PM Surya Ghar and subsidy gates
+progress('the subsidy journeys');
+await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
 });
 // J5 scheduling board
 progress('the scheduling journeys');
