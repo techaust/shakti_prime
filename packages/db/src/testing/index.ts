@@ -28,6 +28,8 @@ export {
   type ReminderCustomer,
 } from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
+// Phones with chosen last digits and GSTINs, unique in a run.
+export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';

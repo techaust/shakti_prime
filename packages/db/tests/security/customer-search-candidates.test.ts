@@ -11,6 +11,7 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  testPhone,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -28,7 +29,7 @@ const SIGNATURE = 'app.customer_search_ids(text, text, integer)';
 const WORD = `Qv${newId()
   .slice(-6)
   .replace(/[^a-z]/g, 'q')}`;
-const k = { account: newId(), contact: newId(), phone: `+9160${String(Date.now()).slice(-8)}` };
+const k = { account: newId(), contact: newId(), phone: `+91${testPhone()}` };
 const n = { account: newId(), contact: newId() };
 let x: Principal;
 let y: Principal;

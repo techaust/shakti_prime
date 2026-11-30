@@ -10,6 +10,7 @@ import {
   closeDb,
   createTestUser,
   principalFor,
+  testPhone,
   testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -51,7 +52,7 @@ afterAll(async () => {
 
 const E = 4;
 const MARK = `zqxc${testTag(8)}`;
-const DIGITS = `96${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+const DIGITS = testPhone();
 
 let person: Principal;
 let colleague: Principal;

@@ -1,6 +1,5 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
-import { randomInt } from 'node:crypto';
+import { asMigrator, closeDb, createTestPrincipal, testPhone, testTag } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
 import { createLead } from '../../src/commands/crm/create-lead';
@@ -21,7 +20,7 @@ function newLead() {
     pipelineKey: 'farmer_pumps',
     contact: {
       name: `Front test ${testTag(8)}`,
-      phone: `9${String(randomInt(100_000_000, 999_999_999))}`,
+      phone: testPhone(),
     },
     account: { type: 'farm' },
   };

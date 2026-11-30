@@ -12,6 +12,7 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   principalFor,
+  testPhone,
 } from '@shakti/db/testing';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -53,7 +54,7 @@ function run<I extends z.ZodType, O extends z.ZodType>(
 }
 
 function phone(): string {
-  return `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+  return testPhone();
 }
 
 const workers = (entityIds: number[] = [1]): Principal =>
@@ -458,7 +459,7 @@ describe('imports.job.mask_identity, the pass over imports made before the rule'
 
   it('keeps every mobile number of a phone column the import does not name in English (review M3)', async () => {
     const mobiles = [6, 7, 8, 9, 6, 7].map((first) => {
-      const body = `91${String(first)}${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+      const body = `91${String(first)}${testPhone().slice(2)}`;
       // Twelve digits whose check digit holds, so only the column keeps them a phone.
       return `${body}${verhoeffCheckDigit(body)}`;
     });

@@ -8,6 +8,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   principalFor,
+  testPhoneEnding,
   testTag,
 } from '@shakti/db/testing';
 import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
@@ -133,8 +134,7 @@ const tag = newTag();
 const misspelt = (text: string) => `${text.slice(0, 10)}${text.slice(11)}`;
 /** Five digits every seeded phone ends with, so the phone texts find several leads. */
 const suffix = String(Math.floor(10_000 + Math.random() * 89_999));
-let phoneNo = 100;
-const phone = () => `95${String(phoneNo++)}${suffix}`;
+const phone = () => testPhoneEnding(suffix);
 
 let people: Record<
   'caller' | 'teammate' | 'teamLead' | 'gm' | 'gm2' | 'gm3' | 'executive',
