@@ -1,6 +1,6 @@
 // The help panel's pure helpers (HP1, docs/03-roadmap-appendix/phase7.md §4), shared by the top
 // bar's Help button and its tests. Browser code: types only from the contracts.
-import { isTypingTarget } from './calling';
+import { isTypingTarget } from './keyboard';
 
 /**
  * Whether a key press opens or closes the help panel: `?` with no Ctrl, Alt or command key, while
