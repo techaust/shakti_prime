@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 17:45 UTC
+updated: 30-11-2026 19:10 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -515,3 +515,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: none
 done_when: report: j7-whatsapp-documents early check
 note: briefed by the lead 30-11-2026 from main 1f35b227 (J1 and J3 merged). Stop at the early check.
+
+lane: 239
+role: build
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: report: j7-whatsapp-documents early check
+done_when: report: j7-whatsapp-documents done
+note: continue. The lead read your early check: accepted as built, with your assumptions (the command names, the purpose-template path, the masked copy as a customer_document, the trial on with no row). On the model: the classifier takes the model AGENT_DEFAULTS names for the Triage tier, by reference, and introduces no model id of its own; its daily spend cap is a named default, flagged for the owner with the per-call estimate. Go on with the next lane as your report lists it: the classifier (the prompt labelling the masked picture untrusted, the zod parser, AGENT_DEFAULTS.documents, the recorded eval and injection sets in CI with no live call), the two workers switched on, the queue's commands and query with EXPLAIN (ANALYZE), the queue screen, the Documents tab's Ask on WhatsApp, the trial switch in Settings › Document requirements, and journeys with axe (sign-in works on the seats now: run them). Then the whole-repository lint through the lock, build, js-budget, and report: j7-whatsapp-documents done.
