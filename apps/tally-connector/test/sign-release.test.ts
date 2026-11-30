@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SigningRefused, signExecutable } from '../packaging/sign-release';
@@ -12,6 +12,8 @@ import { releaseKeys, sha256Of } from './release-host';
 // TC4 the release workflow's signing (docs/03-roadmap-appendix/phase5.md §9.2): without the secret
 // the release stops with a plain sentence; a key whose public half the connector does not hold, or
 // one that is not Ed25519, is refused; otherwise the signature verifies as the connector verifies.
+// The workflow's sign job installs nothing, so the script loads only Node's own modules and the
+// connector's two key files, which load only Node's own modules too.
 
 const keys = releaseKeys();
 const keyPem = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -82,5 +84,76 @@ describe('signing a release', () => {
     }
     expect(stderr).toMatch(/TALLY_CONNECTOR_SIGNING_KEY is not set/);
     expect(() => readFileSync(`${executable}.sig`)).toThrow();
+  });
+});
+
+describe('the signing script stands alone', () => {
+  const app = fileURLToPath(new URL('../', import.meta.url));
+  const SCRIPT = join(app, 'packaging/sign-release.ts');
+
+  /** Every file the script loads, by its path in the connector, following relative imports. */
+  function loaded(): Map<string, string[]> {
+    const files = new Map<string, string[]>();
+    const queue = [SCRIPT];
+    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+      const name = relative(app, file).replaceAll('\\', '/');
+      if (files.has(name)) continue;
+      const specifiers = [
+        ...readFileSync(file, 'utf8').matchAll(/\bfrom\s+'([^']+)'|\bimport\(\s*'([^']+)'\s*\)/g),
+      ].map((m) => m[1] ?? m[2] ?? '');
+      files.set(name, specifiers);
+      for (const specifier of specifiers) {
+        if (specifier.startsWith('.')) queue.push(resolve(dirname(file), specifier));
+      }
+    }
+    return files;
+  }
+
+  it('loads only Node’s own modules and the connector’s two key files', () => {
+    const files = loaded();
+    expect([...files.keys()].sort()).toEqual([
+      'packaging/sign-release.ts',
+      'src/release-key.ts',
+      'src/release-signing.ts',
+    ]);
+    for (const [name, specifiers] of files) {
+      for (const specifier of specifiers) {
+        expect(
+          specifier.startsWith('node:') || /^\.\.?\/[\w./-]+\.ts$/.test(specifier),
+          `${name} imports ${specifier}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('signs from a folder with nothing installed, as the sign job runs it', () => {
+    const copy = tempDir();
+    try {
+      for (const name of loaded().keys()) {
+        mkdirSync(dirname(join(copy.dir, name)), { recursive: true });
+        writeFileSync(join(copy.dir, name), readFileSync(join(app, name)));
+      }
+      // The copy holds the test's key, as the build holds the owner's.
+      writeFileSync(
+        join(copy.dir, 'src/release-key.ts'),
+        `export const RELEASE_PUBLIC_KEYS: readonly string[] = [${JSON.stringify(keys.publicPem)}];\n`,
+      );
+      const output = execFileSync(
+        process.execPath,
+        [join(copy.dir, 'packaging/sign-release.ts'), executable, '0.2.0'],
+        {
+          cwd: copy.dir,
+          env: { PATH: process.env.PATH, TALLY_CONNECTOR_SIGNING_KEY: keyPem },
+          encoding: 'utf8',
+        },
+      );
+      expect(output).toContain('signed 0.2.0');
+      const sha256 = readFileSync(`${executable}.sha256`, 'utf8').trim();
+      const signature = readFileSync(`${executable}.sig`, 'utf8').trim();
+      expect(sha256).toBe(sha256Of(Buffer.from('a release')));
+      expect(verifyRelease([keys.publicPem], '0.2.0', sha256, signature)).toBe(true);
+    } finally {
+      copy.remove();
+    }
   });
 });

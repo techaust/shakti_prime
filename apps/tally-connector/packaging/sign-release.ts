@@ -1,10 +1,12 @@
-// Signs a connector release (docs/03-roadmap-appendix/phase5.md §2 question 2, §9.2), on the
-// release workflow's runner (.github/workflows/tally-connector-release.yml):
+// Signs a connector release (docs/03-roadmap-appendix/phase5.md §2 question 2, §9.2), in the
+// release workflow's sign job (.github/workflows/tally-connector-release.yml), which installs
+// nothing: this script loads only Node's own modules and the connector's two key files in `src`
+// (test/sign-release.test.ts holds it to that).
 //   node apps/tally-connector/packaging/sign-release.ts <executable> <version>
 // with the Ed25519 private key, as PKCS#8 PEM, in the environment variable
-// TALLY_CONNECTOR_SIGNING_KEY (the owner's GitHub secret, never in the repository). It refuses a key
-// whose public key the connector does not hold (src/release-key.ts), since no connector would
-// install what it signs; then writes `<executable>.sha256` and `<executable>.sig` beside the file:
+// TALLY_CONNECTOR_SIGNING_KEY (the owner's secret in the GitHub environment
+// tally-connector-release, never in the repository). It refuses a key whose public key the
+// connector does not hold (src/release-key.ts), since no connector would install what it signs; then writes `<executable>.sha256` and `<executable>.sig` beside the file:
 // its SHA-256 in hex, and the signature in base64 over the version and that SHA-256
 // (src/release-signing.ts), verified before it is written.
 import { createHash, createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
@@ -43,7 +45,7 @@ export function signExecutable(options: {
 }): { sha256: string; signature: string } {
   if (options.keyPem === undefined || options.keyPem.trim() === '') {
     throw new SigningRefused(
-      `The secret ${SIGNING_KEY_ENV} is not set, so the release cannot be signed. The owner adds it under the repository's Settings, Secrets and variables, Actions (apps/tally-connector/README.md, "Releases").`,
+      `The secret ${SIGNING_KEY_ENV} is not set, so the release cannot be signed. The owner adds it to the environment tally-connector-release (apps/tally-connector/README.md, "Releases").`,
     );
   }
   if (!/^\d{1,4}\.\d{1,4}\.\d{1,6}$/.test(options.version)) {
