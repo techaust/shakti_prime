@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 4
-updated: 30-11-2026 17:45 UTC
+updated: 30-11-2026 19:20 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -444,3 +444,11 @@ run_file: docs/runs/phase4/j4-subsidy.md
 wait_for: none
 done_when: report: j4-subsidy early check
 note: briefed by the lead 30-11-2026 from main 1f35b227 (J1 and J3 merged). Stop at the early check.
+
+lane: 240
+role: build
+branch: feat/j4-subsidy
+run_file: docs/runs/phase4/j4-subsidy.md
+wait_for: report: j4-subsidy early check
+done_when: report: j4-subsidy done
+note: continue. The lead read your early check: accepted as built, with your decisions (four eyes on a gate's approval, the load locked at feasibility in the guard, J1's hook opening the flow, wordsOf moved to screens/words.ts). Go on to the screens: the project page's Subsidy tab (each gate with its documents, submit, approve or reject with a reason, the history of rejections; the stage moves as buttons, each only for who may), /projects/subsidy (the gates waiting per stage and company) with its query and EXPLAIN (ANALYZE) under RLS, readSubsidyFlow into the exports with its reader-parity entry, and the journey (a Project Manager submits a gate, a GM rejects it with a reason, it is resubmitted and approved; the load locked) with axe; sign-in works on the seats: run it. Then the whole-repository lint through the lock, build, js-budget (raise a page within 0.1 kB of its budget by 1 kB with the reason: CI measures slightly more), and report: j4-subsidy done.
