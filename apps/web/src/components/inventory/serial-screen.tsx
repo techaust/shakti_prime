@@ -10,6 +10,7 @@ import { formatDate } from '../../screens/format';
 import { stockCardHref } from '../../screens/inventory';
 import { Page } from '../shell/page';
 import { MovementsTable } from './movements-table';
+import { RaiseClaimButton } from './raise-claim-button';
 import { useSerialStateText } from './use-inventory-text';
 
 // Loaded when a label is asked for, so the page's own script stays inside its budget.
@@ -18,16 +19,20 @@ const LabelsDialog = dynamic(() => import('./labels-dialog').then((m) => m.Label
 /**
  * A serial: where it is, its warranty dates and every movement, newest first. A stock handler
  * (`inventory.stock.move` for the company) prints its label (Q1): a first one, for a serial that
- * came in without a receipt, or one again, with why.
+ * came in without a receipt, or one again, with why. A holder of `inventory.warranty.write` raises
+ * a warranty claim on a serial with its customer (R3).
  */
 export function SerialScreen({
   serial,
   company,
   canPrint,
+  canRaiseClaim = false,
 }: {
   serial: SerialDto;
   company: string;
   canPrint: boolean;
+  /** R3: the caller raises warranty claims, and the serial is with its customer. */
+  canRaiseClaim?: boolean;
 }) {
   const t = useTranslations('inventory.serial');
   const labels = useTranslations('inventory.labels');
@@ -65,6 +70,12 @@ export function SerialScreen({
       width="detail"
       actions={
         <>
+          {canRaiseClaim && serial.state === 'with_customer' ? (
+            <RaiseClaimButton
+              entityId={serial.entityId}
+              on={{ kind: 'serial', serialId: serial.id, serialNo: serial.serialNo }}
+            />
+          ) : null}
           {canPrint ? (
             <>
               <Button

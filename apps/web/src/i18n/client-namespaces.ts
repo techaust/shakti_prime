@@ -63,7 +63,8 @@ export const CLIENT_SCOPES = {
   // U1 vendors and supplier quotes.
   '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
-  '/inventory': ['catalogue', 'common', 'holds', 'inventory'],
+  // R3: the warranty claims' screens, and Raise a claim on a serial's page.
+  '/inventory': ['catalogue', 'common', 'holds', 'inventory', 'warranty'],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -93,6 +94,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'sizing',
+    // R3: Raise a warranty claim on Account 360.
+    'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
   '/design': ['common', 'leads'],

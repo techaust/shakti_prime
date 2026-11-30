@@ -215,6 +215,21 @@ export {
   updateHub,
 } from './commands/inventory/hubs';
 export { adjustStock, reverseStock, transferStock } from './commands/inventory/stock';
+// R3 warranty claims
+export {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from './commands/inventory/warranty';
+export {
+  getWarrantyClaim,
+  listClaimSerials,
+  listWarrantyClaims,
+  readWarrantyClaimCosts,
+} from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';

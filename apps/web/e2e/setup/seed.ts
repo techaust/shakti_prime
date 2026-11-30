@@ -61,6 +61,8 @@ import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// R3 warranty claims.
+import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
@@ -935,6 +937,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
+
+// R3 warranty claims
+progress('the warranty journeys');
+await ensureWarrantyJourneys(ids.executive ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
