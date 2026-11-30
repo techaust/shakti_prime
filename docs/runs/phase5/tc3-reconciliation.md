@@ -283,3 +283,59 @@ From the review at `0355b790`; `main` not taken in. Every finding of medium or w
 - web: 47 files, 549 passed and 1 failed. The failure is `outbox-event-route.test.ts`, "the publisher delivers a subscribed event to its worker", which the builder also saw once. It reads one publish run and expects its probe row published, while about 90 unpublished events of other types (messaging, admin, print) sat in this database's outbox from the earlier suites. Every TC3 event there was published. The file passed alone (25 of 25), so this is the probe meeting a backlog, not this slice.
 
 **Not run:** the journeys (the builder ran `reconciliation.spec.ts` and `orders.spec.ts` with `--ignore-snapshots`, 55 passed). The Linux baselines are still the lead's, so the layout check waits for them.
+
+## Integration
+
+### Integration prep after R3, 30-11-2026, cloud (lead's VM, worktree `/home/user/shakti-wt/tc3-reconciliation`, Postgres 54331, app 3031; integrate.sh on 54340): prepped
+Took `main` `747b63db` (J5, R3 #317, #323 to #328: SR1, the outbox route flake, the merge helpers, batched audit and outbox writers) into the branch from `dde98747` (saved in `../tc3-reconciliation-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `475bde8f`, pushed. J3 had not merged when the prep started or ended; `main` did not move during it.
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; the lockfile is `main`'s.
+- **Migrations:** `renumber-migrations.mjs origin/main dde98747` moved `0285_tc3_reconciliation` to `0292`, `0286_tc3_reconciliation_rls` to `0293` and `0287_tc3_queue_outstanding` to `0294`. Each file's SQL is the same as on the branch. Journal times: `main`'s last (0291) 1795883566639; 0292 1795962328120, 0293 1795962340189, 0294 1795967658031, all ascending. Snapshots chain from 0291's id; 0294's was written by drizzle-kit. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` ran after the last edit of `05-database.md`, whose fourteen TC3 rows now cite 0292 to 0294 (J5's rows keep 0285 to 0287).
+- **How the conflicts were settled:**
+  - `en.json` (`merge-json.py`: no key both sides changed) and the copy-lint config (`merge-copylint.py`: the union keeps TC3's `findOrder` and `find`).
+  - `merge-union.py` on the schema index and `enum-sync` (J5's and TC3's entries both kept; every hunk read).
+  - `activity-details.tsx` by hand: J5's `slotState` and `awayKind` and TC3's five code groups share one case, with one comment naming both.
+  - `js-budget.json`: `main`'s entries kept (`/admin/activity` 241, `/catalogue` 250, `/price-master` 252, `/inventory/hubs` 247, `/inventory/serials/[id]` 243), plus TC3's own `/finance/reconciliation`.
+  - The generated documents and the migration meta files: `main`'s, then rewritten by `renumber-migrations.mjs` and `db:docs`.
+- **Redefinitions checked against `main`'s latest:**
+  - `app.platform_only_permissions()` (0293): `main`'s latest is TC2's 0284 (25 keys). 0293 holds all 25 and adds `finance.recon.match` (26); `PLATFORM_ONLY_PERMISSIONS` in the contracts also lists 26. No migration from 0285 to 0291 redefines it.
+  - `app.dealer_credit_position()` and `app.guard_commission_accrual()` (0294, 0293): `main`'s only other definition is S2's 0117, so no later change is lost.
+  - Every other TC3 function (`app.recon_*`, `app.tally_company_synced`, `app.dealer_tally_ledger`, `app.dealer_outstanding_from_tally`) has no definition on `main`.
+  - TC3 redefines none of `app.next_document_no()`, `document_sequences_doc_type_check`, `app.file_purpose_grant()`, `files_purpose_check`, the notification checks or the activity checks, so R3's additions stand untouched.
+  - Every check and foreign key in 0292 is on TC3's own tables (`payments`, `reconciliation_links`).
+- **Keys used twice:** none in `en.json` (parsed with a duplicate-key hook), the audit field kinds and code groups, the command registry, the event catalogue, the permission lists, `nav.ts`'s links, the testing lists, or the journey users. The matrix fixture: TC3's offsets `0xd0` and `0xd1` are used nowhere else (R3's claim is `0x83`; J5's `0xa0` to `0xa2` overlap FN1's on other tables, as on `main`).
+- **`.env`:** `main` added only a commented `SCHEDULE_MAP_TILE_URL` to `.env.example`. The four F1 keys `.env` lacked were added empty; every database URL is on 54331.
+- **Typecheck right after the merge** (through `heavy.sh`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Every step rc=0, `urls_not_on_54340=0`, typecheck `Tasks: 12 successful, 12 total`.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, none cached:
+  - contracts 347 passed (26 files);
+  - db 172 passed (12 files);
+  - domain 3325 passed (130 files);
+  - web 1355 passed, 1 skipped (179 files);
+  - ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23; tally-connector 68 passed, 1 skipped.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`. The security suite: `Tasks: 4 successful, 4 total`:
+  - db 2414 passed (76 files);
+  - domain 1835 passed (129 files);
+  - web 553 passed (47 files).
+
+  `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`), first run: `=== INTEGRATION FAILED`, on jsbudget alone. The merged shell carries TC3's Reconciliation entry beside J5's Visit schedule and R3's Warranty claims, and two pages went over by 0.1 kB:
+  - `/inventory/hubs` 247.1 kB against 247;
+  - `/admin/integrations` 245.1 kB against 245.
+
+  Fixed in `1aa7f2c7`: each raised by 1 kB in the file's pattern ("Raised by 1 kB on 30-11-2026 for the shell's Reconciliation menu entry (TC3) beside J5's and R3's: measured …"). The other pages hold `main`'s budgets: `/price-master` 251.4 of 252, `/catalogue` 249.7 of 250, `/inventory/serials/[id]` 243.0 of 243, `/admin/activity` 240.9 of 241; `/finance/reconciliation` 232.4 of 244.
+- **Part 4**, again on `1aa7f2c7`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. audit rc=0 (3 moderate findings, already reviewed and ignored), build rc=0, jsbudget "Every page is within its budget (88 pages)", gitleaks "23 commits scanned … no leaks found", and `.env` back in place.
+- **Journeys and Linux baselines**, one project at a time, each run on a fresh database (`fresh-db.sh shakti-pg-tc3-reconciliation 54331`), the update with `--update-snapshots=changed`, the verify without it on another fresh database:
+
+  | Project | Update run | Pictures written | Verify run | Changed by the verify |
+  |---|---|---|---|---|
+  | desktop-light | 275 passed | 7 changed, 2 new | 275 passed | none |
+  | desktop-dark | 260 passed, 15 skipped | 7 changed, 2 new | 260 passed, 15 skipped | none |
+  | phone | 260 passed, 15 skipped | 2 changed, 2 new | 260 passed, 15 skipped | none |
+
+  The 15 skipped are the desktop-light-only journeys (print, labels and others), as on `main`. Commits `430e5bf1`, `deba6281` and `c3e63288`.
+- **Every new or changed picture, opened and compared with its old one:**
+  - New, TC3's own screens in each project: `reconciliation-waiting-receipt` (the waiting row, its values masked, with Link and Find the order) and `reconciliation-find-order` (the dialog with RCT/9113's fixed figures).
+  - The Reconciliation menu entry (desktop-light and desktop-dark): `admin/design`, `agents/admin-agents`, `finance/finance-order-payments-accounts`, `integrations/integration-health` and `pipelines/settings-pipelines`. Each changes by 7,582 pixels in one 223 × 34 box at the foot of the masked menu, exactly one entry's height. The dark `settings-pipelines` has 29 more pixels at one spot, by at most 2 colour levels: rendering noise under the threshold.
+  - The Reconciliation home card (all three projects): `targets/home-accounts` (desktop 1214 to 1322 px tall, phone 2856 to 2966) and `targets/home-executive` (desktop 2618 to 2638, phone 6210 to 6320). The card sits after Tally checks for Accounts and after Tally connector for the Executive.
+- **For the lead (the slice's own pictures, not changed here):** in `reconciliation-find-order`, the masks of the queue row behind the dialog are drawn across the dialog. In each project they cover parts of its text and field. The pictures are stable (all three verify runs passed), but the dialog is only partly checked. Masking only the dialog's own changing values, or taking the picture after the row's masks are dropped, would fix it. That is the slice's call.
+- **Not changed:** finding 8 waits for the owner, as before. `js-budget.json` is in this branch's diff (its own `/finance/reconciliation` entry and the two raises), so the pull request waits for the owner's `checks-ok`.
