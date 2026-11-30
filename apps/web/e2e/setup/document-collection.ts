@@ -100,9 +100,9 @@ export async function ensureDocumentCollectionJourneys(people: {
                   'residential_rooftop', 'none', 'standard', ${people.projectManager},
                   ${people.projectManager}, ${SEEDED_AT}, ${SEEDED_AT})`;
         await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
-                   contact_phone_id, last_inbound_at, handled_by, created_by)
+                   contact_phone_id, last_inbound_at, created_by)
           values (${thread}, ${e}, ${channel.id}, ${journey.phone.slice(1)}, ${account}, ${phone},
-                  ${SEEDED_AT}, 'people', ${people.projectManager})`;
+                  ${SEEDED_AT}, ${people.projectManager})`;
         await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key,
                    requirement_keys, requested_on, requested_at, requested_by, send_outcome,
                    thread_id, message_id, sent_at)

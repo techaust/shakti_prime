@@ -68,7 +68,10 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     await page.goto('/projects');
     await page.getByRole('link', { name: projectNo }).first().click();
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
-    await page.getByRole('link', { name: 'Documents' }).click();
+    await page
+      .getByRole('navigation', { name: 'Project sections' })
+      .getByRole('link', { name: 'Documents' })
+      .click();
     const tab = page.getByRole('region', { name: 'Documents asked for on WhatsApp' });
     await expect(tab).toBeVisible();
     const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
