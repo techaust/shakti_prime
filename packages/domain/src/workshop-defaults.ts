@@ -358,6 +358,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       proforma: 'PI',
       challan: 'DC',
       purchase_order: 'PO',
+      // R3: the brief's code for a warranty claim (docs/runs/phase3/r3-warranty.md, point 1).
+      warranty_claim: 'WC',
       // U2 goods receipts.
       goods_receipt: 'GRN',
       // J1: the design's own code for a project (docs/03-roadmap-appendix/phase4.md §5).

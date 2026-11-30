@@ -143,6 +143,13 @@ const ACTIONS = {
   'inventory.stock.transfer': 'stockTransfer',
   'inventory.stock.adjust': 'stockAdjust',
   'inventory.stock.reverse': 'stockReverse',
+  // R3 warranty claims
+  'inventory.warranty.raise': 'warrantyRaise',
+  'inventory.warranty.identify_serial': 'warrantyIdentifySerial',
+  'inventory.warranty.reject': 'warrantyReject',
+  'inventory.warranty.settle': 'warrantySettle',
+  'inventory.warranty.replace': 'warrantyReplace',
+  'inventory.warranty.rma_raise': 'warrantyRmaRaise',
   // H2 reservations
   'inventory.reservation.extend': 'reservationExtend',
   'inventory.reservation.release': 'reservationRelease',
@@ -456,6 +463,13 @@ const EVENT_NAMES = {
   'procurement.vendor.archived': 'vendorArchived',
   'procurement.quote.recorded': 'vendorQuoteRecorded',
   'procurement.quote.withdrawn': 'vendorQuoteWithdrawn',
+  // R3 warranty claims
+  'inventory.warranty.raised': 'warrantyRaised',
+  'inventory.warranty.serial_identified': 'warrantySerialIdentified',
+  'inventory.warranty.rejected': 'warrantyRejected',
+  'inventory.warranty.closed': 'warrantyClosed',
+  'inventory.warranty.replaced': 'warrantyReplaced',
+  'inventory.warranty.rma_raised': 'warrantyRmaRaised',
   // U2 purchase orders and goods receipt.
   'procurement.po.drafted': 'purchaseOrderDrafted',
   'procurement.po.approved': 'purchaseOrderApproved',
@@ -644,6 +658,9 @@ const CODE_GROUPS = [
   'hubKind',
   'binKind',
   'stockReason',
+  // R3 warranty claims
+  'warrantyClaimState',
+  'warrantySettlement',
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
@@ -1070,6 +1087,13 @@ const FIELD_KINDS = [
   ['quoteValidFrom', 'date'],
   ['restored', 'number'],
   ['quoteValidUntil', 'date'],
+  // R3 warranty claims (never a cost).
+  ['claimNo', 'text'],
+  ['claimState', 'warrantyClaimState'],
+  ['reportedFault', 'text'],
+  ['claimRejectedReason', 'text'],
+  ['settlement', 'warrantySettlement'],
+  ['supplierRmaRef', 'text'],
   // TC2 Tally ingest: counts and Tally's own names, never an amount.
   ['lastAlterId', 'number'],
   ['vouchersNew', 'number'],

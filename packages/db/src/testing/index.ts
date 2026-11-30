@@ -432,6 +432,10 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
+  // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
+  'warranty_claims',
+  'warranty_claim_costs',
   // TC2: a company's Tally mirror, read with finance.read for the company (purchase vouchers with
   // procurement.rate.read as well) and written only by the connector's definers; the companies
   // mapped to a connector and their cursors, read by an Executive too

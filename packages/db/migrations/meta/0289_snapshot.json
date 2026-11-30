@@ -1,6 +1,6 @@
 {
-  "id": "ad25734d-626d-4c38-ac91-5b15a872b1d1",
-  "prevId": "1fc806de-c937-4c23-b14d-bc1ab1d2496d",
+  "id": "4639df8a-8702-4fc8-939f-4ee396d6f8a9",
+  "prevId": "516ac255-4ab6-412d-bc9a-d9463f4d7be3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7450,10 +7450,6 @@
         "entities_pin_check": {
           "name": "entities_pin_check",
           "value": "\"entities\".\"pin\" is null or \"entities\".\"pin\" ~ '^[1-9][0-9]{5}$'"
-        },
-        "entities_upi_id_check": {
-          "name": "entities_upi_id_check",
-          "value": "\"entities\".\"upi_id\" is null or \"entities\".\"upi_id\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}$'"
         }
       },
       "isRLSEnabled": false
@@ -14890,28 +14886,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "payment_milestones_open_due_idx": {
-          "name": "payment_milestones_open_due_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"payment_milestones\".\"state\" in ('due', 'part_paid')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -15064,261 +15038,6 @@
         "payment_milestones_waive_check": {
           "name": "payment_milestones_waive_check",
           "value": "(\"payment_milestones\".\"state\" = 'waived') = (\"payment_milestones\".\"waived_at\" is not null)\n       and (\"payment_milestones\".\"waived_at\" is null) = (\"payment_milestones\".\"waived_by\" is null)\n       and (\"payment_milestones\".\"waived_at\" is null) = (\"payment_milestones\".\"waive_reason\" is null)\n       and (\"payment_milestones\".\"waive_reason\" is null or length(btrim(\"payment_milestones\".\"waive_reason\")) between 1 and 300)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.payment_reminders": {
-      "name": "payment_reminders",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_milestone_id": {
-          "name": "payment_milestone_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days_after_due": {
-          "name": "days_after_due",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reminded_on": {
-          "name": "reminded_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_due": {
-          "name": "amount_due",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "with_upi": {
-          "name": "with_upi",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "thread_id": {
-          "name": "thread_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "payment_reminders_order_idx": {
-          "name": "payment_reminders_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payment_reminders_thread_idx": {
-          "name": "payment_reminders_thread_idx",
-          "columns": [
-            {
-              "expression": "thread_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payment_reminders_message_idx": {
-          "name": "payment_reminders_message_idx",
-          "columns": [
-            {
-              "expression": "message_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "payment_reminders_entity_id_entities_id_fk": {
-          "name": "payment_reminders_entity_id_entities_id_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_reminders_payment_milestone_id_payment_milestones_id_fk": {
-          "name": "payment_reminders_payment_milestone_id_payment_milestones_id_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "payment_milestones",
-          "columnsFrom": [
-            "payment_milestone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_reminders_account_id_accounts_id_fk": {
-          "name": "payment_reminders_account_id_accounts_id_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_reminders_created_by_principals_id_fk": {
-          "name": "payment_reminders_created_by_principals_id_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_reminders_order_entity_fk": {
-          "name": "payment_reminders_order_entity_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_reminders_thread_fk": {
-          "name": "payment_reminders_thread_fk",
-          "tableFrom": "payment_reminders",
-          "tableTo": "whatsapp_threads",
-          "columnsFrom": [
-            "thread_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "payment_reminders_milestone_step_unique": {
-          "name": "payment_reminders_milestone_step_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "payment_milestone_id",
-            "days_after_due"
-          ]
-        },
-        "payment_reminders_milestone_day_unique": {
-          "name": "payment_reminders_milestone_day_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "payment_milestone_id",
-            "reminded_on"
-          ]
-        },
-        "payment_reminders_account_day_unique": {
-          "name": "payment_reminders_account_day_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "account_id",
-            "reminded_on"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "payment_reminders_days_check": {
-          "name": "payment_reminders_days_check",
-          "value": "\"payment_reminders\".\"days_after_due\" between 0 and 365"
-        },
-        "payment_reminders_amount_check": {
-          "name": "payment_reminders_amount_check",
-          "value": "\"payment_reminders\".\"amount_due\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -31163,7 +30882,7 @@
         },
         "whatsapp_templates_header_check": {
           "name": "whatsapp_templates_header_check",
-          "value": "\"whatsapp_templates\".\"header\" in ('none', 'document', 'image')"
+          "value": "\"whatsapp_templates\".\"header\" in ('none', 'document')"
         },
         "whatsapp_templates_purpose_check": {
           "name": "whatsapp_templates_purpose_check",
