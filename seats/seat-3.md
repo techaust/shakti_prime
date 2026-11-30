@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 13:30 UTC
+updated: 30-11-2026 15:05 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -361,3 +361,11 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: report: au1-autonomy done
 done_when: review: au1-autonomy done
 note: Tier A review (seat 1 built it). Weigh above all: Automatic runs only through a command as the agent principal, under RLS and its own permissions, with its spend cap and the kill switches honoured, never as a person or the workers principal; the sign-off re-checks the rule inside the command and only an Executive holds it; demotion by the nightly job (platform-only permission, ADR 0020) and on a person's reversal, audited, every Executive told; agent_run_traces masked before the model and before storage, readable only with audit.read, on the retention list, no app_reader beyond its policy; no cost, margin or rate reaches an agent, a trace or a report it reads; the eval workflow holds the key only as a secret, pinned by SHA, least permissions, a spend cap, and runs no code from a fork; the redefinitions (app.platform_only_permissions(), app.role_may_hold(), app.agent_configs_guard(), app.agent_actions_append_only(), the agent_actions insert policy) keep every line of main's latest; customer WhatsApp text stays untrusted input. Run the security suite and the agents journeys on your slot database. Write the findings into the run file's Review section, then commit "review: au1-autonomy done" and push.
+
+lane: 233
+role: review
+branch: feat/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: report: au1-autonomy fixes
+done_when: review: au1-autonomy re-checked
+note: Tier A re-check of the fix round (finding 1 was high): confirm 1 to 5 and 7 to 10 are fixed as the lead's triage in lane 231 settled them (6 stays, the owner's). Above all for 1: the new checks paths are equal in automerge.yml and checks-ok-lapse.yml (the test holds them equal), a pull request that changes only a prompt or an eval set is skipped without checks-ok (the workflow's MERGE_RULE run in the test), and nothing else a slice normally changes became a checks path by accident; for 2, the key reaches only the eval step and the install runs without build scripts or says why. Run the security suite and the agents journeys. Write the verdict under the Review section and commit "review: au1-autonomy re-checked" and push.
