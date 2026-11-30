@@ -236,11 +236,11 @@ export async function findPrivacySubjects(
     // number), then kept to the company's customers' people the viewer may read.
     const byPhone =
       digits.length >= 4
-        ? sql`union select p.contact_id from contact_phones p
+        ? sql`union all select p.contact_id from contact_phones p
                where p.e164_reversed like ${`${[...digits].reverse().join('')}%`}`
         : sql``;
     rows = (await ctx.tx.execute(sql`
-      with found as (
+      with found as materialized (
         select c.id from contacts c where c.name ilike ${like}
         ${byPhone}
       )
@@ -249,7 +249,7 @@ export async function findPrivacySubjects(
                where x.contact_id = c.id order by a.created_at limit 1) as customer,
              (select right(p.e164, 4) from contact_phones p where p.contact_id = c.id
                order by p.is_primary desc, p.created_at limit 1) as "phoneLast4"
-        from found f
+        from (select distinct id from found) f
         join contacts c on c.id = f.id
        where exists (select 1 from account_contacts ac
                        join account_entities ae
