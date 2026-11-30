@@ -1,8 +1,10 @@
 import { ErrorEnvelope, newId, OutboxPublishResponse } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, asOutboxPublisher, closeDb } from '@shakti/db/testing';
+import { asMigrator, asOutboxPublisher, closeDb, settleOutbox } from '@shakti/db/testing';
+import { OUTBOX_BATCH_SIZE } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveEventsWaiting } from './support/outbox-backlog';
 
 // Sentry's cron check-in, recorded rather than sent.
 const checkIns = vi.hoisted(() => ({ sent: [] as [string, string][] }));
@@ -125,10 +127,13 @@ describe('POST /api/v1/workers/outbox/publish', () => {
     expect(await publishedAt(id)).toBeNull();
   });
 
-  it.each([
-    ['the current key', CURRENT_KEY],
-    ['the next key, during a rotation', NEXT_KEY],
-  ])('runs the publisher for a call signed with %s', async (_label, key) => {
+  /**
+   * A run signed with `key` reaches a fresh event nobody listens to. A run stops once a claim of
+   * a hundred fails whole, so what earlier files left waiting is settled first: most of it is
+   * for workers, which a run here fails, since the queue refuses this file's token.
+   */
+  async function runsPublisher(key: string): Promise<void> {
+    await settleOutbox();
     const id = await pendingRow();
     const response = await call('{}', sign('{}', { key }));
     expect(response.status).toBe(200);
@@ -137,6 +142,17 @@ describe('POST /api/v1/workers/outbox/publish', () => {
     expect(counts.skipped).toBeGreaterThanOrEqual(1);
     // Nobody listens to this event yet: delivered without being sent.
     expect(await publishedAt(id)).toEqual(expect.any(Date));
+  }
+
+  it.each([
+    ['the current key', CURRENT_KEY],
+    ['the next key, during a rotation', NEXT_KEY],
+  ])('runs the publisher for a call signed with %s', (_label, key) => runsPublisher(key));
+
+  it('reaches its event whatever earlier files left waiting ahead of it', async () => {
+    // A claim's worth that cannot be delivered, so a run that met it first would stop there.
+    await leaveEventsWaiting(OUTBOX_BATCH_SIZE, { v: 0 });
+    await runsPublisher(CURRENT_KEY);
   });
 
   it('checks in to the minute monitor for the schedule’s call only, never for a nudge (review L4)', async () => {

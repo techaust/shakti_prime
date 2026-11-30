@@ -1,6 +1,12 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { closeOutboxDb, holdBackFailedEvent } from '@shakti/db/outbox';
-import { asMigrator, asOutboxPublisher, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  closeDb,
+  createTestPrincipal,
+  settleOutbox,
+} from '@shakti/db/testing';
 import { executeCommand, memoryKeyValue, replayDeadLetter } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryAlertSink } from '../src/observability/alerts';
@@ -92,6 +98,8 @@ async function row(id: string) {
  * failure callback holds it back (`worker_failed`), as after an outage of the worker.
  */
 async function heldBackEvent(): Promise<string> {
+  // A run claims the oldest hundred due events: what earlier files left must not stand ahead.
+  await settleOutbox();
   const id = newId();
   await asMigrator(
     (m) => m`insert into outbox_events (id, entity_id, type, aggregate_type, aggregate_id,

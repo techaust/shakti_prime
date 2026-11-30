@@ -12,6 +12,7 @@ import {
   principalFor,
   roleId,
   runSeeds,
+  settleOutbox,
   testPhone,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
@@ -90,7 +91,6 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
-const { publishOutbox } = await import('../src/workers/outbox');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
 const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
@@ -280,11 +280,9 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('store the events of a change with it and have the publisher deliver them after the commit', async () => {
-    // What earlier files left waiting goes out first, so the nudge after this change reaches its
+    // What earlier files left waiting is settled first, so the nudge after this change reaches its
     // own event whatever the backlog (review L7).
-    for (let run = 0; run < 100; run += 1) {
-      if ((await publishOutbox()).claimed === 0) break;
-    }
+    await settleOutbox();
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
     const created = ok(await createLead(lead(1)));
     const [row, ...more] = await asOutboxPublisher(

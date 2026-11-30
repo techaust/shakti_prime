@@ -13,6 +13,7 @@ import {
   createTestTeam,
   createTestUser,
   principalFor,
+  settleOutbox,
 } from '@shakti/db/testing';
 import {
   createLead,
@@ -65,6 +66,9 @@ let converter: Principal;
 let teamLead: Principal;
 
 beforeAll(async () => {
+  // Each test waits on a nudge's run to reach its own event, within ten seconds; what earlier
+  // files left waiting would go first (a printed document takes a second each).
+  await settleOutbox();
   await asMigrator((m) => m`delete from caller_profiles where entity_id = ${CO}`);
   team = await createTestTeam(CO, 'handover worker team');
   const a = await createTestUser([{ entityId: CO, roleKey: 'tele_caller_cc', teamId: team }]);
