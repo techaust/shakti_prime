@@ -94,6 +94,8 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       // The picking screen before the run's serial is typed.
       await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
       await expectNoAxeViolations(page);
+      // The notice that the dispatch was made fades on its own; the picture waits for it.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'dispatch-picking', { mask: [page.getByRole('heading', { level: 1 })] });
       await pickAndReady(page, DISPATCH_JOURNEY.serial[projectName()]);
       sheet = new URL(page.url()).pathname;
@@ -121,7 +123,12 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await expect(row).toBeVisible();
       await expectNoAxeViolations(page);
       await snap(page, 'dispatch-list', {
-        mask: [page.locator('table a'), page.locator('table time')],
+        // The challan number carries the financial year, so it is masked as on the sheet.
+        mask: [
+          page.locator('table a'),
+          page.locator('table time'),
+          page.locator('table td').filter({ hasText: /\/DC\// }),
+        ],
       });
     });
   });
@@ -156,6 +163,8 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await recordArrival(page);
       await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()])).toBeVisible();
       await expectNoAxeViolations(page);
+      // The notice that it was delivered fades on its own; the picture waits for it.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       // The sheet of a delivered dispatch; its number, times, serial and e-way bill differ by run.
       await snap(page, 'dispatch-sheet', {
         mask: [
