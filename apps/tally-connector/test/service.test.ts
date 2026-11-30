@@ -146,6 +146,57 @@ describe('the service’s self-update', () => {
     expect(host.requests).toEqual([]);
   });
 
+  it('puts the last good version back when the version swapped in runs but never reaches the BOS', async () => {
+    bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
+    expect(await runService(options({ executable, launch: trialPasses }))).toBe(RESTART_EXIT_CODE);
+    // WinSW starts the new version; it runs, but the BOS answers none of its heartbeats.
+    bos.knobs.down = true;
+    const started = Date.now();
+    const code = await runService(
+      options({ executable, version: '0.2.0', settings: { ...QUICK, trialTimeoutMs: 400 } }),
+    );
+    expect(code).toBe(RESTART_EXIT_CODE);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(350);
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+    // The last good version starts and reports the rollback once the BOS answers again.
+    bos.knobs.down = false;
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    const running = runService(options({ executable, stopped }));
+    for (let i = 0; i < 100 && !bos.heartbeats.some((h) => h.update !== undefined); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    stop();
+    expect(await running).toBe(0);
+    expect(bos.heartbeats.find((h) => h.update !== undefined)?.update).toEqual({
+      version: '0.2.0',
+      problem: 'rolled_back',
+    });
+  });
+
+  it('keeps the version swapped in once the BOS answers it within the trial’s time', async () => {
+    bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
+    expect(await runService(options({ executable, launch: trialPasses }))).toBe(RESTART_EXIT_CODE);
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    // Past the time limit, then stopped: still the new version.
+    setTimeout(stop, 900);
+    const code = await runService(
+      options({
+        executable,
+        version: '0.2.0',
+        stopped,
+        settings: { ...QUICK, trialTimeoutMs: 400 },
+      }),
+    );
+    expect(code).toBe(0);
+    expect(readFileSync(executable)).toEqual(NEW_BYTES);
+  });
+
   it('never replaces itself when not run as the packaged executable', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
     let stop: () => void = () => undefined;

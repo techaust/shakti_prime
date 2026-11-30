@@ -14,8 +14,10 @@ import { RESTART_EXIT_CODE, Updater, writeTrialMarker, type Launch } from './upd
  * its packaged executable, the daily self-update (TC4, `updater.ts`). A release that downloads and
  * verifies is tried while the sync is stopped; if the trial passes the files are swapped and the
  * service ends with `RESTART_EXIT_CODE` for WinSW to start the new version, else the sync carries
- * on with this one. A trial run (`TALLY_CONNECTOR_TRIAL` set) syncs as usual until the BOS answers
- * its first heartbeat, writes the marker its parent waits for and ends.
+ * on with this one. A version just swapped in must get a heartbeat answered by the BOS within
+ * `trialTimeoutMs` of its start, as its trial did, or it puts the last good version back and ends
+ * for WinSW to start that one. A trial run (`TALLY_CONNECTOR_TRIAL` set) syncs as usual until the
+ * BOS answers its first heartbeat, writes the marker its parent waits for and ends.
  */
 
 export interface ServiceOptions {
@@ -122,13 +124,21 @@ export async function runService(options: ServiceOptions): Promise<number> {
     outbox.close();
     return RESTART_EXIT_CODE;
   }
+  // A version just swapped in has the trial's time to reach the BOS, or the last good one goes back.
+  let confirmBy =
+    updating && updater.awaitingConfirmation()
+      ? deadline(timers, settings.trialTimeoutMs)
+      : undefined;
   // Whether the BOS answered the last heartbeat, set from the heartbeat's callback.
   const bos = { answered: false };
   const startSync = (): Scheduler => {
     const scheduler = new Scheduler(
       syncerWith((ok) => {
         bos.answered = ok;
-        if (ok && updating) updater.confirmed();
+        if (ok && updating) {
+          updater.confirmed();
+          confirmBy?.cancel();
+        }
       }),
       settings,
       log,
@@ -145,8 +155,24 @@ export async function runService(options: ServiceOptions): Promise<number> {
   });
 
   for (;;) {
-    const woke = await wait(timers, settings.updateLookEveryMs, options.stopped);
+    const woke = await wait(
+      timers,
+      settings.updateLookEveryMs,
+      options.stopped,
+      confirmBy?.reached,
+    );
     if (woke === 'stopped') break;
+    if (woke === 'deadline') {
+      confirmBy = undefined;
+      if (!updater.awaitingConfirmation()) continue;
+      await scheduler.stop();
+      if (updater.rollBack('no_heartbeat') === 'rolled_back') {
+        outbox.close();
+        return RESTART_EXIT_CODE;
+      }
+      scheduler = startSync();
+      continue;
+    }
     // Only while the BOS answers: a trial during an outage could not pass.
     if (!updating || !bos.answered || !updater.due()) continue;
     let prepared;
@@ -184,20 +210,49 @@ export async function runService(options: ServiceOptions): Promise<number> {
     bos.answered = false;
     scheduler = startSync();
   }
+  confirmBy?.cancel();
   await scheduler.stop();
   outbox.close();
   return 0;
 }
 
-/** Waits `ms`, or less when the service is asked to stop; the timer never outlives the wait. */
-function wait(timers: Timers, ms: number, stopped: Promise<void>): Promise<'woke' | 'stopped'> {
+/** A time limit that settles `reached` at `ms` unless cancelled first; cancelled, it never settles. */
+function deadline(timers: Timers, ms: number): { reached: Promise<void>; cancel: () => void } {
+  let handle: unknown;
+  const reached = new Promise<void>((resolve) => {
+    handle = timers.setTimeout(resolve, ms);
+  });
+  return {
+    reached,
+    cancel: () => {
+      timers.clearTimeout(handle);
+    },
+  };
+}
+
+/**
+ * Waits `ms`, or less when the service is asked to stop or `limit` is reached; the timer never
+ * outlives the wait.
+ */
+function wait(
+  timers: Timers,
+  ms: number,
+  stopped: Promise<void>,
+  limit: Promise<void> | undefined,
+): Promise<'woke' | 'stopped' | 'deadline'> {
   return new Promise((resolve) => {
     const handle = timers.setTimeout(() => {
       resolve('woke');
     }, ms);
-    void stopped.then(() => {
+    const end = (why: 'stopped' | 'deadline') => {
       timers.clearTimeout(handle);
-      resolve('stopped');
+      resolve(why);
+    };
+    void stopped.then(() => {
+      end('stopped');
+    });
+    void limit?.then(() => {
+      end('deadline');
     });
   });
 }

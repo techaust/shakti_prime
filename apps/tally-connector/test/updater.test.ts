@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConnectorReleaseAnswer } from '@shakti/contracts';
@@ -111,7 +111,7 @@ describe('a release that verifies', () => {
     const { u } = updater();
     const prepared = await u.prepare();
     expect(prepared?.version).toBe(NEW);
-    expect(await u.trial(prepared ?? { version: '', file: '' })).toBe('passed');
+    expect(await u.trial(prepared ?? { version: '', sha256: '', file: '' })).toBe('passed');
     expect(launched).toEqual([NEW_BYTES.toString('utf8')]);
     if (prepared === undefined) return;
     expect(await u.swap(prepared)).toBe('swapped');
@@ -215,6 +215,41 @@ describe('the folder the connector runs from', () => {
     expect(leftovers()).toEqual([]);
   });
 
+  it('counts a folder another account may write against the office computer, not the release', async () => {
+    unsafe = ['bin S-1-5-32-545'];
+    for (let day = 1; day <= FAST.updateMaxAttempts + 1; day += 1) {
+      expect(await updater().u.prepare()).toBeUndefined();
+    }
+    expect(updater().u.report()).toEqual({ version: NEW, problem: 'folder_unsafe' });
+    // Locked as the setup guide says, the release is tried the next day.
+    unsafe = [];
+    expect((await updater().u.prepare())?.version).toBe(NEW);
+  });
+
+  it('runs no trial when the folder became writable after the download', async () => {
+    const { u } = updater();
+    const prepared = await u.prepare();
+    if (prepared === undefined) throw new Error('expected a release');
+    unsafe = ['bin S-1-5-11'];
+    expect(await u.trial(prepared)).toBe('folder_unsafe');
+    expect(launched).toEqual([]);
+  });
+
+  it('runs no trial of a file changed on disk after its download, and reports it', async () => {
+    const { u } = updater();
+    const prepared = await u.prepare();
+    if (prepared === undefined) throw new Error('expected a release');
+    writeFileSync(prepared.file, 'planted');
+    const result = await u.trial(prepared);
+    expect(result).toBe('wrong_hash');
+    expect(launched).toEqual([]);
+    if (result === 'passed') return;
+    u.discard(prepared, result);
+    expect(u.report()).toEqual({ version: NEW, problem: 'wrong_hash' });
+    expect(leftovers()).toEqual([]);
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+  });
+
   it('swaps nothing when it became writable after the trial, and the running version stays', async () => {
     const { u } = updater();
     const prepared = await u.prepare();
@@ -245,6 +280,46 @@ describe('the download is bounded', () => {
     expect(u.report()).toEqual({ version: NEW, problem: 'bad_url' });
     expect(host.requests.some((r) => r.startsWith('refused'))).toBe(false);
     expect(leftovers()).toEqual([]);
+  });
+
+  it('follows a redirect to GitHub’s release-asset hosts, and no other of its hosts', async () => {
+    host.knobs.redirectTo = 'https://release-assets.githubusercontent.com/assets/0.2.0';
+    expect((await updater().u.prepare())?.version).toBe(NEW);
+    for (const elsewhere of [
+      'https://raw.githubusercontent.com/assets/0.2.0',
+      'https://gist.githubusercontent.com/assets/0.2.0',
+      'https://objects.githubusercontent.com.example.com/assets/0.2.0',
+    ]) {
+      state = new Map();
+      host.knobs.redirectTo = elsewhere;
+      const { u } = updater();
+      expect(await u.prepare()).toBeUndefined();
+      expect(u.report()).toEqual({ version: NEW, problem: 'bad_url' });
+    }
+    expect(host.requests.filter((r) => r.startsWith('refused'))).toEqual([]);
+  });
+
+  it('reports and counts a download that fails on this computer, and keeps nothing of it', async () => {
+    // The folder cannot be written, as with a full disk.
+    executable = join(dir.dir, 'missing', 'shakti-tally-connector.exe');
+    for (let attempt = 1; attempt <= FAST.updateMaxAttempts; attempt += 1) {
+      const { u } = updater();
+      expect(await u.prepare()).toBeUndefined();
+      expect(u.report()).toEqual({ version: NEW, problem: 'download_failed' });
+    }
+    const before = host.requests.length;
+    expect(await updater().u.prepare()).toBeUndefined();
+    expect(host.requests.length).toBe(before);
+  });
+
+  it('reports a download that cannot be put in place for its trial, and removes it', async () => {
+    const { u } = updater();
+    // The trial's file is a folder with something in it, so it cannot be replaced.
+    mkdirSync(u.paths.next);
+    writeFileSync(join(u.paths.next, 'kept'), 'x');
+    expect(await u.prepare()).toBeUndefined();
+    expect(u.report()).toEqual({ version: NEW, problem: 'download_failed' });
+    expect(existsSync(u.paths.download)).toBe(false);
   });
 
   it('removes an interrupted download and reports it', async () => {
@@ -323,6 +398,58 @@ describe('a new version that fails is rolled back', () => {
     expect(restored.onStart()).toBe('running');
     expect(existsSync(restored.paths.failed)).toBe(false);
     expect(restored.report()).toEqual({ version: NEW, problem: 'rolled_back' });
+  });
+
+  it('records the swap before the files move, and clears it when they cannot', async () => {
+    const { u } = updater();
+    const prepared = await u.prepare();
+    if (prepared === undefined) throw new Error('expected a release');
+    // What the executable held when the swap was recorded.
+    let atRecord: Buffer | undefined;
+    const watched = new Updater({
+      client: { release: () => Promise.resolve(answer) },
+      state: {
+        getState: (key) => state.get(key),
+        setState: (key, value) => {
+          if (key === 'update_swapped' && value !== '') atRecord = readFileSync(executable);
+          state.set(key, value);
+        },
+      },
+      log: createMemoryLog(),
+      settings: FAST,
+      currentVersion: RUNNING,
+      executable,
+      publicKeys: [keys.publicPem],
+      guard,
+    });
+    expect(await watched.swap(prepared)).toBe('swapped');
+    expect(atRecord).toEqual(OLD_BYTES);
+    // A power cut after the renames: the new version starts watched.
+    expect(updater({ version: NEW }).u.awaitingConfirmation()).toBe(true);
+
+    // A swap whose second rename fails puts the running file back and clears the record.
+    state = new Map();
+    writeFileSync(executable, OLD_BYTES);
+    const missing = { version: NEW, sha256: prepared.sha256, file: join(dir.dir, 'gone.exe') };
+    await expect(updater().u.swap(missing)).rejects.toThrow();
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+    expect(updater({ version: NEW }).u.awaitingConfirmation()).toBe(false);
+  });
+
+  it('a version swapped in that the BOS does not answer in time puts the last good one back', async () => {
+    const { u } = updater();
+    const prepared = await u.prepare();
+    if (prepared === undefined) throw new Error('expected a release');
+    await u.swap(prepared);
+    const started = updater({ version: NEW }).u;
+    expect(started.onStart()).toBe('running');
+    expect(started.awaitingConfirmation()).toBe(true);
+    expect(started.rollBack('no_heartbeat')).toBe('rolled_back');
+    expect(readFileSync(executable)).toEqual(OLD_BYTES);
+    expect(started.awaitingConfirmation()).toBe(false);
+    expect(updater().u.report()).toEqual({ version: NEW, problem: 'rolled_back' });
+    // Nothing more to roll back.
+    expect(started.rollBack('no_heartbeat')).toBe('running');
   });
 
   it('a version swapped in that reaches the BOS is kept, and its report goes', async () => {

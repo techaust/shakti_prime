@@ -97,13 +97,17 @@ export class ReleaseHost {
     this.base = `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}`;
   }
 
-  /** A `fetch` that sends GitHub's two hosts here and refuses any other. */
+  /** A `fetch` that sends GitHub's release page and its asset hosts here and refuses any other. */
   readonly fetch: typeof fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     let local: string;
     if (url.protocol === 'https:' && url.hostname === 'github.com') {
       local = `${this.base}/github${url.pathname}`;
-    } else if (url.protocol === 'https:' && url.hostname === 'objects.githubusercontent.com') {
+    } else if (
+      url.protocol === 'https:' &&
+      (url.hostname === 'objects.githubusercontent.com' ||
+        url.hostname === 'release-assets.githubusercontent.com')
+    ) {
       local = `${this.base}/assets${url.pathname}`;
     } else {
       this.requests.push(`refused ${url.href}`);

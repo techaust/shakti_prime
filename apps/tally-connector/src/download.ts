@@ -5,9 +5,9 @@ import { closeSync, openSync, rmSync, writeSync } from 'node:fs';
 /**
  * Downloads a release to a temporary file (docs/03-roadmap-appendix/phase5.md §9.2), bounded on
  * every side: only from the release's own address on the repository's GitHub release page, through
- * at most three redirects and only to GitHub's own download host; within `maxBytes`, refused as soon
- * as the size says more or the bytes pass it; within `timeoutMs` for the whole file. The SHA-256 is
- * taken as the bytes arrive. Whatever fails, the temporary file is removed.
+ * at most three redirects and only to GitHub's release-asset hosts; within `maxBytes`, refused as
+ * soon as the size says more or the bytes pass it; within `timeoutMs` for the whole file. The
+ * SHA-256 is taken as the bytes arrive. Whatever fails, the temporary file is removed.
  */
 
 export type DownloadProblem = 'bad_url' | 'download_failed' | 'too_large';
@@ -19,8 +19,14 @@ export class DownloadFailed extends Error {
   }
 }
 
-/** Where GitHub serves a release's file once its page redirects: its download hosts only. */
-const DOWNLOAD_HOST_SUFFIX = '.githubusercontent.com';
+/**
+ * Where GitHub serves a release's file once its page redirects: the two hosts it has used for
+ * release assets, and none of its other `githubusercontent.com` hosts, which serve anyone's files.
+ */
+export const RELEASE_ASSET_HOSTS: readonly string[] = [
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+];
 const MAX_REDIRECTS = 3;
 
 export function isGitHubDownloadHost(url: URL): boolean {
@@ -29,7 +35,7 @@ export function isGitHubDownloadHost(url: URL): boolean {
     url.username === '' &&
     url.password === '' &&
     url.port === '' &&
-    url.hostname.endsWith(DOWNLOAD_HOST_SUFFIX)
+    RELEASE_ASSET_HOSTS.includes(url.hostname)
   );
 }
 
@@ -81,7 +87,14 @@ export async function downloadRelease(
 
   const hash = createHash('sha256');
   let bytes = 0;
-  const file = openSync(options.to, 'w', 0o600);
+  let file: number;
+  try {
+    file = openSync(options.to, 'w', 0o600);
+  } catch (error) {
+    // The temporary file cannot be written (a full disk, a folder gone): the body is not read.
+    await response.body.cancel();
+    throw error;
+  }
   let whole = false;
   try {
     // Node's types give a fetch body's chunks as `any`; they are bytes.
