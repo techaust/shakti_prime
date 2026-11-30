@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -22,7 +23,7 @@ import { listPriceLists } from '../../src/queries/pricing/list-prices';
 
 // Approved lists are never cleaned and one live list per tier and company is allowed on any day,
 // so this file works on a tier of its own, made for the run and archived afterwards.
-const tag = newId().slice(-8);
+const tag = testTag(8);
 const tier = { id: newId(), code: `t_${tag}` };
 const ids = { item: newId(), kit: newId(), archivedItem: newId() };
 const today = istCalendarDate(new Date());

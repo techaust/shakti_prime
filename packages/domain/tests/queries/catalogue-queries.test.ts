@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,7 +22,7 @@ afterAll(closeDb);
 
 // The catalogue is shared and never cleaned, so this run's rows carry a tag in their code and
 // name, and each list is read with a filter on the tag.
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const ids = {
   pumpA: newId(),
   pumpB: newId(),

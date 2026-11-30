@@ -4,7 +4,13 @@ import {
   type Principal,
   type SavedViewSettings,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeCommand, executeQuery } from '../../src/command/execute';
 import { deleteView, saveView } from '../../src/commands/profile/saved-views';
@@ -75,7 +81,7 @@ describe('profile.view.save and profile.view.delete (docs/08-design-system.md §
   it('saves a view, lists it for its owner only, renames it and records each change', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const other = await createTestPrincipal('tele_caller_cc', [1]);
-    const name = `Hot leads ${newId().slice(-8)}`;
+    const name = `Hot leads ${testTag(8)}`;
     const created = newId();
     const view = await save(caller, { screen: 'leads', name: `  ${name}  `, settings }, created);
     expect(view).toMatchObject({ screen: 'leads', name, settings });
@@ -114,7 +120,7 @@ describe('profile.view.save and profile.view.delete (docs/08-design-system.md §
 
   it('answers a name the person already uses on the screen with its own sentence', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const name = `Village ${newId().slice(-8)}`;
+    const name = `Village ${testTag(8)}`;
     await save(caller, { screen: 'leads', name, settings });
     await expect(save(caller, { screen: 'leads', name, settings })).rejects.toMatchObject({
       code: 'conflict',
@@ -154,7 +160,7 @@ describe('profile.view.save and profile.view.delete (docs/08-design-system.md §
 
   it(`keeps at most ${String(SAVED_VIEWS_PER_SCREEN)} views per person on one screen`, async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const base = newId().slice(-8);
+    const base = testTag(8);
     await asMigrator(async (m) => {
       for (let i = 0; i < SAVED_VIEWS_PER_SCREEN; i++) {
         await m`insert into saved_views (id, principal_id, screen, name, settings_json)
@@ -176,7 +182,7 @@ describe('profile.view.save and profile.view.delete (docs/08-design-system.md §
 
   it('saves once when the same form is sent twice with one key', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const input = { screen: 'team_members', name: `Twice ${newId().slice(-8)}`, settings };
+    const input = { screen: 'team_members', name: `Twice ${testTag(8)}`, settings };
     const key = newId();
     const first = await save(caller, input, newId(), key);
     const repeat = await save(caller, input, newId(), key);

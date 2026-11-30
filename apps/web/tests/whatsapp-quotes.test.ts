@@ -16,8 +16,9 @@ import {
   createTestUser,
   principalFor,
   testPhone,
-  whatsappChannel,
+  testTag,
   type WhatsAppChannelFixture,
+  whatsappChannel,
 } from '@shakti/db/testing';
 import {
   attachQuotePdf,
@@ -60,7 +61,7 @@ const E = 2;
 const P = '01990000-0000-7000-8000-000000a7';
 const fixed = (n: number) => `${P}${n.toString(16).padStart(4, '0')}`;
 const ids = { tier: fixed(1), list: fixed(2), module: fixed(3), rate: fixed(4), priced: fixed(5) };
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 
 let lc: Principal;
 let exec: Principal;

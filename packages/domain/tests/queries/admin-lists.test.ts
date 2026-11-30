@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestUser,
   principalFor,
+  testTag,
   type TestUser,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ import { encodeCursor } from '../../src/queries/parse-input';
 afterAll(closeDb);
 
 // Names sort by a random prefix of this run, so the paging checks read only this run's people.
-const tag = `zz-admin-lists-${newId().slice(-8)}`;
+const tag = `zz-admin-lists-${testTag(8)}`;
 let inBoth: TestUser;
 let onlyTwo: TestUser;
 let third: TestUser;
