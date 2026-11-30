@@ -5,18 +5,22 @@
 # when each side added a block that ends the same way (a `};`, a switch case's last line, the blank
 # line after it), the shared ending sits once after the hunk and a plain union leaves our block
 # unclosed. This script therefore:
-#   - repeats that shared ending after our lines when it closes both sides' blocks: the lines after
-#     the hunk indented deeper than either side's block, and a closing line at the block's own depth
-#     when the side opened a bracket it did not close;
-#   - keeps a blank line between the two sides when the hunk stands as a paragraph of its own (blank
-#     lines before and after it);
-#   - repeats a doc comment's opening `/**` before their lines when both sides begin inside it;
-#   - leaves a hunk as a conflict, with the reason printed, when the two sides disagree on that
-#     ending or a side's block stays open;
-#   - prints each resolved hunk's file and line, and the rule used;
-#   - parses every resolved .ts, .tsx, .js, .jsx, .mjs, .cjs, .mts and .cts file with the
-#     repository's TypeScript and names the file and line of each syntax error.
-# It exits with 1 when a hunk is left as a conflict or a file does not parse, and 0 otherwise.
+#   - repeats that shared ending after our lines when it ends both sides' blocks: the lines after
+#     the hunk indented deeper than a side whose last line goes on, and a closing line at the
+#     block's own depth when the side opened a bracket it did not close;
+#   - repeats a doc comment's opening `/**` (with the blank line before it) before their lines
+#     when both sides begin inside it and close it;
+#   - keeps a blank line between the two sides when the hunk stands as a paragraph of its own;
+#   - leaves a hunk as a conflict, with the reason, when the two sides end differently or a side's
+#     bracket stays open;
+#   - gives a hunk where both sides changed the same lines of the base (read from the index's
+#     stages during a merge, or from diff3 markers) the plain union and a warning, since its
+#     shared lines are not a block's ending;
+#   - prints each hunk's file and line with the rule used, and parses every resolved .ts, .tsx,
+#     .js, .jsx, .mjs, .cjs, .mts and .cts file with the repository's TypeScript, naming the file
+#     and line of its first syntax error.
+# Run it before `git add` on the file, while the index holds the merge's stages. It exits with 1
+# when a hunk is left as a conflict or a file does not parse, and 0 otherwise.
 import json
 import os
 import subprocess
