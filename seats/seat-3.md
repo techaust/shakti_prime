@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 19:00 UTC
+updated: 30-11-2026 20:25 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -385,3 +385,11 @@ run_file: none
 wait_for: none
 done_when: report: test-phones-unique
 note: tests, from main d6a9e302 (no run file; slug test-phones-unique; the report is the done_when commit's body). main's CI failed on packages/domain/tests/commands/audit-trail.test.ts:98 "masks the phone of a new lead": it builds `${testPhone().slice(0, 6)} 3210` (five random digits and a fixed tail), which matched a customer another test made, so crm.lead.create answered customer_held_by_colleague. Fix the cause everywhere: find every test (packages/*/tests, packages/*/src/**/*.test.ts, apps/web/tests, apps/web/e2e) that builds a phone, GSTIN, consumer number or other matching key from a slice of a random value plus fixed digits, or from too few random digits to stay unique across a suite run, and give each a full-entropy value from the shared testPhone() (or a sibling helper in @shakti/db/testing beside testTag, if one is needed: for example a phone with a chosen last four digits and the rest random), keeping what each test asserts (here: the mask ends in 3210). Prove the helper's uniqueness over many draws in a unit test. If #334 (testTag) has merged, take main first; if not, do not depend on it. Checks: typecheck, lint of the folders edited, the db, domain and web security suites and the unit tests of each package touched, on your slot database. Commit with the subject "report: test-phones-unique" and push; the lead opens the pull request.
+
+lane: 241
+role: review
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: report: j7-whatsapp-documents done
+done_when: review: j7-whatsapp-documents done
+note: Tier A review (seat 2 built it). Weigh above all: the model sees only the masked copy (never the original WhatsApp file, never another customer's); its output is a closed enum and a number, validated, and nothing it writes is acted on as text; the prompt labels the picture untrusted and the injection set covers a document carrying instructions; never filed against another customer or from a number not the customer's; below 0.85 or in the trial it waits; one ask per step per day; the classifier's spend capped and its cap flagged for the owner; documents.classify platform-only on system:workers through a definer that checks it (ADR 0020), and app.platform_only_permissions() keeps every key of main's latest; RLS fails closed on the three new tables; Reject removes the copy through the files path; the masked copy is a customer_document under J3's read rules. Run the security suite and the document-collection journey on your slot database. Write the findings into the run file's Review section, then commit "review: j7-whatsapp-documents done" and push.
