@@ -129,6 +129,23 @@ describe('GET /api/v1/health/ready', () => {
   });
 });
 
+describe('the Realtime channel policies check (SR1-L12)', () => {
+  it('is ok where the spike-only send policy is absent, as on every database without Realtime', async () => {
+    expect((await readiness.checkReadiness()).realtime_policies).toBe('ok');
+  });
+
+  it('turns readiness down, naming no check, when the spike-only send policy is found', async () => {
+    vi.spyOn(readiness, 'checkReadiness').mockResolvedValue({
+      ...ALL_OK,
+      realtime_policies: 'down',
+    });
+    vi.spyOn(logger, 'log').mockImplementation(() => undefined);
+    const response = await ready({ 'x-forwarded-for': address() });
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('realtime');
+  });
+});
+
 describe('the reader check (audit 2026-10, OPS-9)', () => {
   it("asks the queries' own pool when it is set, and is ok when the queries read on app_user", async () => {
     expect(process.env.DATABASE_URL_READER).toBeTruthy();

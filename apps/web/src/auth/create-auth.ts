@@ -22,7 +22,7 @@ import { generateBackupCodes } from './backup-codes';
 import { ADDRESS_OPTIONS, clientAddress } from './client-address';
 import type { AuthDeps } from './deps';
 import { withoutPersonFields } from './library-log';
-import { mailTranslator } from './mail-copy';
+import { accountChangeMail, mailTranslator, type AccountChange } from './mail-copy';
 import { authDeviceStore } from './mobile-devices';
 import { addressKey, countRequest, type CapRule } from './request-cap';
 import {
@@ -353,10 +353,39 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const audit = (e: AuthEvent) => recordAuthEvent(e, log);
 
   /**
+   * Tells a person their own sign-in details changed (SR1-M2): called once the change is stored,
+   * from the after hook or `onPasswordReset`, never before. A failed send is logged and never
+   * fails the request, since the change has already happened.
+   */
+  async function notifyAccountChange(
+    userId: string | undefined,
+    kind: AccountChange,
+  ): Promise<void> {
+    if (userId === undefined) return;
+    try {
+      const u = authSchema.users;
+      const [user] = await authDb()
+        .select({ name: u.name, email: u.email })
+        .from(u)
+        .where(eq(u.id, userId))
+        .limit(1);
+      if (user) await deps.mailer.send(accountChangeMail(kind, user, deps.now()));
+    } catch (error) {
+      log.log('error', 'auth.mail_failed', { kind, error });
+    }
+  }
+
+  /**
    * The person behind a request, found in the before hook and read in the after hook. Better Auth
    * hands both hooks the same request headers, so they key the lookup; it is gone with the request.
    */
   const requestActors = new WeakMap<Headers, string>();
+
+  /**
+   * Code checks made by a signed-in person who has no authenticator app yet: the first code from
+   * a new app, which sets it up. Marked in the before hook, read in the after hook (SR1-M2).
+   */
+  const enrolments = new WeakSet<Headers>();
 
   /** Better Auth's code for a refused request, recorded instead of its message. */
   const errorCodeOf = (e: APIError): string =>
@@ -436,13 +465,18 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         verify: ({ hash: stored, password }) => verify(stored, password),
       },
       // The first password set through an invite link activates the user. A reset ends every
-      // website session (above) and signs every phone of the person out with them.
+      // website session (above) and signs every phone of the person out with them. Better Auth
+      // calls this once the new password is stored; a reset (not the first password of an
+      // invitation) is then mailed to the person (SR1-M2).
       onPasswordReset: async ({ user }) => {
         await authDb()
           .update(authSchema.users)
           .set({ status: 'active', emailVerified: true })
           .where(and(eq(authSchema.users.id, user.id), eq(authSchema.users.status, 'invited')));
         await authDeviceStore.signOutEverywhere(user.id, 'password_changed', deps.now());
+        if ((user as { status?: unknown }).status !== 'invited') {
+          await notifyAccountChange(user.id, 'passwordReset');
+        }
       },
       sendResetPassword: async ({ user, url, token }) => {
         const v = authSchema.auth_verifications;
@@ -530,6 +564,12 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
               ? await secondFactorUserId(ctx)
               : (await getSessionFromCtx(ctx).catch(() => null))?.user.id;
           if (actorId !== undefined) requestActors.set(ctx.headers, actorId);
+        }
+        if (ctx.headers !== undefined && ctx.path === VERIFY_TOTP_PATH) {
+          const session = await getSessionFromCtx(ctx).catch(() => null);
+          const enabled = (session?.user as { twoFactorEnabled?: unknown } | undefined)
+            ?.twoFactorEnabled;
+          if (session && enabled !== true) enrolments.add(ctx.headers);
         }
         if (ctx.headers !== undefined && ctx.path === RESET_PATH) {
           // The link names its person only until it is used, so it is read before the endpoint.
@@ -711,6 +751,13 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
           (ctx.body as { revokeOtherSessions?: unknown } | undefined)?.revokeOtherSessions === true
         ) {
           await authDeviceStore.signOutEverywhere(actorId, 'password_changed', deps.now());
+        }
+        if (!failed) {
+          if (ctx.path === CHANGE_PASSWORD_PATH) await notifyAccountChange(actorId, 'passwordChanged');
+          if (ctx.path === BACKUP_CODES_PATH) await notifyAccountChange(actorId, 'backupCodesNew');
+          if (ctx.path === VERIFY_TOTP_PATH && ctx.headers && enrolments.has(ctx.headers)) {
+            await notifyAccountChange(actorId, 'authenticatorSetUp');
+          }
         }
         if (verifying && !failed) {
           const user = ctx.context.newSession?.user;

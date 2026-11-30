@@ -102,12 +102,10 @@ describe('profile.session.end', () => {
         runCommand(endOwnSession, { context, audit, outbox }, { sessionId: ended }),
       ),
     ).rejects.toMatchObject({ code: 'not_found' });
-    expect((await auditRows(ended)).map((r) => [r.command, r.outcome, r.actor_principal_id])).toEqual(
-      [
-        ['profile.session.end', 'ok', user.id],
-        ['profile.session.end', 'failed', user.id],
-      ],
-    );
+    // A refused call is recorded by executeCommand after its rollback, not by the runner.
+    expect(await auditRows(ended)).toEqual([
+      { command: 'profile.session.end', outcome: 'ok', actor_principal_id: user.id, entity_id: null },
+    ]);
     const listed = await asPrincipal(principal, (context) =>
       listOwnSignIns(context, kept, new Date()),
     );

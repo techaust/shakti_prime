@@ -56,6 +56,7 @@ async function standIns(tx: postgres.TransactionSql): Promise<void> {
     );
     alter table sr1_rt.messages enable row level security;
     grant select, insert on sr1_rt.messages to authenticated;
+    grant usage on sequence sr1_rt.messages_id_seq to authenticated;
     create function sr1_rt.topic() returns text language sql stable as
       $$ select nullif(current_setting('realtime.topic', true), '') $$;
     create function sr1_auth.jwt() returns jsonb language sql stable as

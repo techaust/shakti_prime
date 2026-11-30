@@ -128,7 +128,14 @@ describe('the application role and the identity tables', () => {
         )) as unknown as { id: string }[];
         return rows.length;
       });
-    expect(await revoke(principalFor('tele_caller_cc', [1], { id: user.id }))).toBe(0);
+    // The person may end their own session only as signed out by them (SR1-L1,
+    // `sessions_end_own`); any other reason breaks the policy's check.
+    await expect(revoke(principalFor('tele_caller_cc', [1], { id: user.id }))).rejects.toSatisfy(
+      (e: unknown) =>
+        e instanceof Error &&
+        e.cause instanceof Error &&
+        e.cause.message.includes('row-level security policy'),
+    );
     expect(await revoke(principalFor('general_manager', [1, 2]))).toBe(0);
     expect(await revoke(principalFor('executive'))).toBe(1);
   });

@@ -1064,6 +1064,22 @@
       "subject": "Your Shakti Prime authenticator app was reset",
       "body": "Hello {name},\n\nAn Executive has reset the authenticator app on your Shakti Prime account, and you have been signed out everywhere. Sign in again with your password and set up the authenticator app on your phone when Shakti Prime asks you to. If you didn't ask for this, tell your manager today.\n\nShakti Prime"
     },
+    "passwordChanged": {
+      "subject": "Your Shakti Prime password was changed",
+      "body": "Hello {name},\n\nThe password of your Shakti Prime account was changed on {when} (India time). Every other device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't change it, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+    },
+    "passwordReset": {
+      "subject": "A new Shakti Prime password was chosen",
+      "body": "Hello {name},\n\nA new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+    },
+    "authenticatorSetUp": {
+      "subject": "An authenticator app was set up for Shakti Prime",
+      "body": "Hello {name},\n\nAn authenticator app was set up for your Shakti Prime account on {when} (India time), with a new set of backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.\n\nIf you didn't do this, tell your manager today, so an Executive can reset the app, and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+    },
+    "backupCodesNew": {
+      "subject": "New Shakti Prime backup codes were made",
+      "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+    },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
       "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{company}"
@@ -1907,7 +1923,8 @@
         "totp_enrolled": "Authenticator app set up",
         "totp_reset": "Authenticator app reset",
         "absolute_expiry": "Signed in for seven days",
-        "timedOut": "Not used for a while"
+        "timedOut": "Not used for a while",
+        "signed_out_by_user": "Signed out by the person"
       }
     },
     "moveLeadsDialog": {
@@ -1998,6 +2015,8 @@
       "signInLockClear": "Sign-in lock lifted",
       "themeSet": "Appearance changed",
       "contrastSet": "Changed the contrast setting",
+      "ownSessionEnd": "Signed out a device",
+      "ownPhoneSignOut": "Signed a phone out of the field app",
       "signIn": "Signed in",
       "twoFactorVerify": "Confirmed with the authenticator app",
       "signOut": "Signed out",
