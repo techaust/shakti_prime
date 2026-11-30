@@ -83,7 +83,7 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     // A second ask for the step the same day is refused, with what to do instead.
     await ask.click();
     await expect(
-      page.getByText('You already asked the customer for this step's documents today', {
+      page.getByText("You already asked the customer for this step's documents today", {
         exact: false,
       }),
     ).toBeVisible();
