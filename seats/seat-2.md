@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 10:05 UTC
+updated: 30-11-2026 11:40 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -474,3 +474,11 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: report: dp1-privacy-rights early check
 done_when: report: dp1-privacy-rights done
 note: continue. The lead read your early check: accepted, with your nine assumptions (the four periods as named defaults pending legal advice go to the owner's list; "privacy case" in copy; erasure across the companies as the retention job does). Go on with the next lane as your report lists it: Admin › Privacy (the register, a case's page and buttons, the export link, the erasure's confirmation, the incidents, the grievance contact form), the queries with EXPLAIN (ANALYZE) under RLS, the server actions, the public privacy notice (plain final English from what the system does; the text goes to the owner for the client's legal review) and the links from the landing and sign-in pages (no contact block until the contact is set), the sweep that removes an expired export's bytes (as the uploads sweep does, platform-only), and journeys with axe (write them; a seat cannot sign in: say which did not run). Then the whole-repository lint through the lock, build, js-budget, and report: dp1-privacy-rights done.
+
+lane: 224
+role: fix
+branch: feat/lt1-load-test
+run_file: docs/runs/phase7/lt1-load-test.md
+wait_for: review: lt1-load-test re-checked
+done_when: report: lt1-load-test fixes 2
+note: The last round, from the re-check's table: A (medium) Triage is switched back on whatever ends the volume (an exception, Ctrl-C/SIGINT and SIGTERM handled, a finally around the writes), and on staging only once the queue has delivered the lead events the seed wrote (wait on the count, with a time limit after which it is switched on anyway and the page says so), with a test of the failure path; B the next number saved after each batch and on SIGINT; C the import scenario's maxDuration longer than both waits together (or the waits shortened under it), so k6 never stops an import iteration before its catch runs; D the appendix tells the owner never to make a repository-level LOAD_TEST_ACCOUNTS secret, and why. Do not change the Review section's Status column (the re-check's statuses hold). Checks as before and report: lt1-load-test fixes 2.
