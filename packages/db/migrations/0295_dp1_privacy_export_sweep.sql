@@ -22,7 +22,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.expired_privacy_export_entities() from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.expired_privacy_export_entities() to app_user;
+grant execute on function app.expired_privacy_export_entities() to app_user, app_reader;
 --> statement-breakpoint
 
 -- Marks at most p_limit of the company's exports no person may open any more as deleted, oldest
