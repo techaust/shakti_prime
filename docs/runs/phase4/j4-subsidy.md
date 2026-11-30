@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): subsidy gates on a regulated scheme, the sanctioned load locked |
 | Usage | briefed 28-11-2026, started 30-11-2026 (Opus 5.5 at high, the seat's own account) |
-| State | early check |
-| Next step | the lead reads the early check; then `continue` for the screens |
+| State | done |
+| Next step | the lead: review, integration, the Linux baselines of `subsidy.spec.ts` |
 
 ## Brief
 Build [phase4 §7.1](../../03-roadmap-appendix/phase4.md#71-j4-pm-surya-ghar-and-subsidy-gates) as written, with question 3 (a) (portal and DISCOM steps entered by hand: no scraping, no portal API) and question 5 (a) (DCR serials are J8's; until then `material.delivered` checks the items' DCR flags). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -119,4 +119,75 @@ Skills loaded: `add-table`, `add-command`. Opus 5.5 at high effort.
 - One J1 file changed, at its hook: `packages/domain/src/commands/projects/create-project.ts` (the opening in `draftProject` and `createProject`, and their `auditFields`).
 - One import line each in `apps/web/src/components/inventory/use-inventory-text.ts` (H1) and `apps/web/src/components/projects/use-step-name.ts` (J1), for the JavaScript budget above.
 - Migrations 0295 and 0296 follow `main`'s 0294; FN3's may land first, and the lead renumbers them. Neither redefines a function or constraint of another slice.
+
+### 30-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/j4-subsidy`, Postgres 54331, app 3031): done
+The lead accepted the early check as built, with its decisions. Opus 5.5 at high effort. Skills loaded: `add-table` and `add-command` (the early check); the brief names no others.
+
+**Built after the early check:**
+- **Reads** (`packages/domain/src/queries/projects/subsidy.ts`, contracts in `packages/contracts/src/projects/subsidy.ts`):
+  - `getSubsidyFlow`, the Subsidy tab: the flow, or null while a project drafted before J4 has none; the company's mandatory requirements per stage; the names of the people its gates and history name. Not found when the caller does not read the project; `subsidy_flow_standard` for a standard project.
+  - `listSubsidyQueue`, `/projects/subsidy`: a company's running flows per stage, and the gates waiting at their project's stage (not sent, waiting for a decision, or returned), the longest waiting first, at most 200 with a `more` flag. The query is `subsidyQueueQuery()`, driven from the applications at a gated stage.
+  - `readSubsidyFlow`, `getSubsidyFlow` and `listSubsidyQueue` are in the domain's exports, each with its `reader-parity` entry.
+- **Actions** (`apps/web/src/actions/subsidy.ts`): the two reads and the fifteen commands the screens run. The three gated stage commands run only through a gate's approval.
+- **The Subsidy tab** (`components/projects/subsidy-panel.tsx`, `subsidy-tab.tsx`; `PROJECT_TABS` and `TAB_PANELS` in J1's page, one line each, with the rights worked out in the page):
+  - It is a PM Surya Ghar project's first tab, and a standard project has none.
+  - It shows the stage with its one move as a button, only for who may make it: Survey done or Start load increase, Load increase sanctioned, Agreement signed, Material delivered and Installation done for whoever writes the project; Sign off quality check for `projects.qc.signoff`; Subsidy received, with its day, for a manager. Anyone else is told who makes the move.
+  - It lists the stage's mandatory documents, filed or missing, with a link to the customer's Documents for a reader of the customer.
+  - Each gate shows its state, who sent and decided it and when, the return's reason, its documents and its history. Send for approval or Send again is for whoever writes the project, at the gate's stage. Record approval and Record return, the latter with a reason, are for `projects.gate.approve`. The sender is told that someone else records the decision.
+  - The portal and electricity details are editable by whoever writes the project. The load is read only once locked, and says why. The load decision is a checkbox at the survey only.
+  - Start subsidy steps covers a project with no flow. Cancel subsidy steps, with a reason, is for a manager.
+- **Subsidy approvals** at `/projects/subsidy` (`app/(bos)/projects/subsidy/page.tsx`; the menu entry `projects-subsidy` for `projects.gate.approve` at company scope; `home.hint`): company links, the flows per stage, and the table of approvals waiting, each opening its project's Subsidy tab.
+- **Words:** `en.json` gains `subsidy`, `projects.tabs.subsidy`, `nav.projectsSubsidy` and `home.hint.projectsSubsidy`. The `/projects` client scope gains `documents` and `subsidy`. Fifteen button keys are added to the copy lint's limits.
+- **Screen helpers:** `apps/web/src/screens/subsidy.ts` (badges, the move per stage and who may make it, the page's link).
+- **The journey** `apps/web/e2e/subsidy.spec.ts`, with fixtures in `e2e/setup/subsidy.ts` and `SUBSIDY_JOURNEY` in `support/users.ts` (projects `JRN/PRJ/2098-99/0141` to `0143`, since J5 uses 0041 to 0053). It runs serially:
+  1. The Project Manager sends the feasibility gate and is told the approval is left to someone else.
+  2. The General Manager finds it in Subsidy approvals, returns it (the empty reason is refused first) with a reason.
+  3. The Project Manager sends it again; the history holds the return's reason.
+  4. The General Manager records the approval. The project moves to Agreement, and the sanctioned load field is read only and says it is fixed.
+
+  axe runs on the tab, the approvals page, the return dialog and the page after the approval. Two pictures are taken, `subsidy-tab` and `subsidy-return-dialog`. Their local pictures were deleted and are not committed: the lead's prep makes the Linux baselines.
+- **Documents:**
+  - the design's Built (J4) record in §7.1;
+  - DATABASE §4.1 (the two definers and the three guards) and §7 (the approvals index, with the plan);
+  - SECURITY (a PM Surya Ghar paragraph beside the scheduling board's);
+  - the PRD trace row for PRJ-01 to PRJ-03;
+  - `apps/web/js-budget.json` gains `/projects/subsidy` at 202 kB (measured 191.9 kB, plus 5 %). This is a checks file, so the pull request needs the owner's `checks-ok`.
+
+**Tests added since the early check:**
+- `packages/domain/tests/commands/subsidy.test.ts`, now 14 cases (3 new):
+  - the tab's read: the flow, the requirements and the people named; refused for a standard project and for another company;
+  - a project with no flow reads as not opened;
+  - the queue lists only the gate at the project's stage, with the stage counts. An engineer on no project sees none of it; another company and a role without `projects.read` are refused.
+- `packages/domain/tests/queries/reader-parity.test.ts`: the three reads on both pools for every caller.
+- `apps/web/src/screens/subsidy.test.ts`: 3 cases.
+- `apps/web/e2e/subsidy.spec.ts`: 4 steps on each of the three Playwright projects.
+
+**Checks**, on this seat's Postgres (54331), every heavy one through `tools/integration/heavy.sh`:
+- The journey: `pnpm build`, then `pnpm --filter web e2e:seed` and `playwright test subsidy.spec.ts`: 31 passed (sign-in works on the seat), with axe clean. The first two runs failed on the journey's own faults: its project numbers clashed with J5's seeded orders, and the tab's link was matched loosely against the menu's Subsidy approvals. Both are fixed.
+- `pnpm test:security`, one workspace at a time:
+  - db: 77 files, 2422 passed and 1 failed. The failure, `alert-counts.test.ts`, hit a row the journeys' seed had left in this database (`agent_configs`, the Co-pilot of company 3, id `0199e2e0-…a002`). After removing that row, the file alone: 8 passed.
+  - domain: 130 files, 1842 passed.
+  - web: 48 files, 557 passed, 2 skipped.
+- `pnpm typecheck`: 12 of 12. `pnpm lint` (the whole repository, the final check): clean.
+- Unit tests: web 181 files, 1359 passed, 1 skipped; domain 130 files, 3263 passed; contracts 26 files, 347 passed; db 13 files, 173 passed.
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:docs` and `machines:docs`: no change.
+- `pnpm build`: successful. `pnpm --filter web js-budget`: 89 pages within budget. No page is within 0.1 kB of its budget; the nearest is `/catalogue`, at 249.7 of 250 kB.
+- `python3 tools/integration/check-doc-links.py`: 5 findings, all line citations in earlier slices' run files (R3, TC2) and LT1's orphan run file; none in this slice's edits.
+- **`EXPLAIN (ANALYZE)` under the policies** (`packages/domain/tests/spike/subsidy-explain.ts`, run with `pnpm --filter @shakti/domain exec tsx tests/spike/subsidy-explain.ts`): 4,003 applications and 12,009 gates, of which 753 are waiting in company 1.
+  - The gates waiting, as the General Manager: a bitmap scan of `subsidy_applications_entity_state_idx` (1,506 index rows, 753 kept by the policy), then `projects_pkey` and `subsidy_gates_gate_unique` per row, and a top-N sort of 201. Execution 6.0 ms; 16.0 ms as the Project Manager on the first, colder run.
+  - The stage counts: the same index, 2,519 rows, 1.4 to 2.5 ms.
+  - `listSubsidyQueue()` as a whole: 31, 23 and 15 ms.
+
+**Decisions the brief left open (after the early check):**
+1. **The approvals page** is for `projects.gate.approve` at company scope: the Project Managers and General Managers who send and decide gates. It lists the gate at each project's stage that is not yet approved, not every pending gate of a later stage.
+2. **The Subsidy tab is a Surya Ghar project's first tab;** `?tab=subsidy` on a standard project falls back to Steps.
+3. **The three gated stage commands** (`registration.approve`, `feasibility.approve`, `net_meter.install`) have no button of their own: a gate's approval runs them. The others each have their button.
+4. **Documents are filed on the customer's page.** The tab shows each stage's and gate's mandatory documents as filed or missing and links there for a reader of the customer; it uploads nothing itself (J3's Documents section does).
+5. **A project with no flow** offers Start subsidy steps to a manager only, as the command asks.
+
+**Not done, or for others:**
+- The Linux screenshot baselines of `subsidy.spec.ts` are the lead's prep.
+- J6 reads its signed-off inspection at `qc.signoff`.
+- J8 checks each serial and the ALMM reference at `material.delivered`.
+- J10's DISCOM pack (`build_pack`), J7's request for papers on a return (`request_documents`), and J11's handover kit and CMC entry at the credit.
 
