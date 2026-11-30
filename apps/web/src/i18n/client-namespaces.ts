@@ -25,6 +25,8 @@ export const CLIENT_SCOPES = {
     'catalogue',
     'common',
     'customers',
+    // J3: the Activity log names a customer document's kind, requirement and step.
+    'documents',
     'duplicates',
     'files',
     'imports',
@@ -84,6 +86,8 @@ export const CLIENT_SCOPES = {
   '/customers': [
     'common',
     'customers',
+    // J3: the Documents section.
+    'documents',
     'duplicates',
     'files',
     'leads',
@@ -116,6 +120,8 @@ export const CLIENT_SCOPES = {
     'activity',
     'common',
     'companies',
+    // J3: Settings › Document requirements.
+    'documents',
     'files',
     'finance',
     'leadSources',

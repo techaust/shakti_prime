@@ -1,4 +1,10 @@
 import {
+  DOCUMENT_FLOWS,
+  DOCUMENT_KINDS,
+  DOCUMENT_REQUIREMENT_KEYS,
+  DOCUMENT_STEP_KEYS,
+  DOCUMENT_STEPS,
+  SENSITIVE_DOCUMENT_KINDS,
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
@@ -350,6 +356,15 @@ import {
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
 } from './contract-values';
+// J3 customer documents and requirements
+import {
+  DOCUMENT_FLOWS as DOCUMENT_FLOWS_WEB,
+  DOCUMENT_KINDS as DOCUMENT_KINDS_WEB,
+  DOCUMENT_REQUIREMENT_KEYS as DOCUMENT_REQUIREMENT_KEYS_WEB,
+  DOCUMENT_STEP_KEYS as DOCUMENT_STEP_KEYS_WEB,
+  DOCUMENT_STEPS as DOCUMENT_STEPS_WEB,
+  SENSITIVE_DOCUMENT_KINDS as SENSITIVE_DOCUMENT_KINDS_WEB,
+} from './document-values';
 import {
   BARCODE_MAX_LENGTH,
   ITEM_SPEC_FIELDS,
@@ -473,6 +488,13 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // J3 customer documents and requirements
+    expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
+    expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
+    expect(DOCUMENT_REQUIREMENT_KEYS_WEB).toEqual(DOCUMENT_REQUIREMENT_KEYS);
+    expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
+    expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
+    expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
     // R3 warranty claims
     expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
     expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
