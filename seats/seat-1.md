@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 4
-updated: 30-11-2026 21:25 UTC
+updated: 30-11-2026 22:10 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -460,3 +460,11 @@ run_file: docs/runs/phase4/j4-subsidy.md
 wait_for: review: j4-subsidy done
 done_when: report: j4-subsidy fixes
 note: The lead's triage of the review: fix all five, each with its test. (1) the sanctioned load is frozen once the feasibility gate is submitted (the guard refuses a change while that gate is submitted or approved, and the command and the screen say so); a rejection reopens it; (2) the database guard holds each of the three lines exactly as the commands do (the permissions the review names); (3) a gate's approval and every gated stage move check the step's mandatory documents again; (4) completing or cancelling a Surya Ghar flow emits projects.project.completed or .cancelled and audits the project's change as J1's commands do; (5) the portal's dates and the credit day refuse a day after today (India) with a catalogue sentence, as consent_given_in_future does. Do not take main in. Do not change the Review section's statuses. Checks as before (the security suite and the subsidy journey) and report: j4-subsidy fixes.
+
+lane: 250
+role: build
+branch: fix/search-at-volume
+run_file: none
+wait_for: none
+done_when: report: search-at-volume
+note: performance, from main (no run file; slug search-at-volume; the report is the done_when commit's body; Tier B). LT1's first local k6 run (docs/04-architecture-appendix/load-test.md §6) measured ⌘K search (`searchPalette`) at p95 1,006 ms and the callers' lead search (`searchCallLeads`) at 874 ms against NFR-01's 300 ms, on about 57,000 leads: server-side 426 ms before an import, 1,080 ms while a 50,000-row import committed, 490 ms after. Find why and fix it: on your slot database, load the volume with the load seed (`pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare`, then `volume --leads 50000 --import-rows 0`, as the appendix says; a local Executive first), then run each search's SQL with EXPLAIN (ANALYZE, BUFFERS) under RLS as a tele-caller and as an Executive (the queries in packages/domain/src/queries: search, palette, the calling search). Fix the plan (an index, a rewrite of the predicate RLS or the similarity match defeats, a limit pushed down, a cheaper first pass), never by weakening RLS or the match the screens promise; prove each change with EXPLAIN before and after and a timing table at the same volume, both searches under 300 ms server-side at p95 over 50 repeated queries if the data allows, else say what bounds it. Migrations for indexes as the repository does them (concurrently where the migrator allows, or note why not). Tests: the search suites unchanged in meaning and passing; a test that the new index exists if the repository tests indexes. Checks: typecheck, lint of the folders edited, the db, domain and web security suites on your slot. Commit with the subject "report: search-at-volume" and push; the lead opens the pull request.
