@@ -9,6 +9,8 @@ import {
   SetAgentConfigInput,
   SetKillSwitchInput,
   ShadowReportInput,
+  SignOffPromotionInput,
+  type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
   type InboxCountDto,
@@ -31,6 +33,7 @@ import {
   setAgentConfig as setAgentConfigCommand,
   setKillSwitch as setKillSwitchCommand,
   loadShadowReport as shadowReportQuery,
+  signOffPromotion as signOffPromotionCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { inboxCountKey, inboxCounts } from './inbox-count-cache';
@@ -210,6 +213,28 @@ export async function setKillSwitch(
     rawInput,
     idempotencyKey,
   );
+}
+
+/**
+ * AU1: the Executive's sign-off that one agent's action type runs on its own in one company, in a
+ * request for that company; the command counts the figures again and refuses below the rule.
+ */
+export async function signOffPromotion(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PromotionSignoffDto>> {
+  return toResult('signOffPromotion', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SignOffPromotionInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      signOffPromotionCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
 }
 
 /** Routed work the person has dealt with leaves their inbox. */

@@ -31,6 +31,7 @@ import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { cancelTask, createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
+import { loadAgentSettings } from '../../src/queries/agents/settings';
 
 // AU1 (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase6/au1-autonomy.md): the promotion
 // report, the Executive's sign-off, Automatic execution as the agent, and demotion by the nightly
@@ -582,6 +583,19 @@ describe('agents.autonomy.demote_check', () => {
       autonomy: 'needs_approval',
       demotion_cause: 'unedited_share_low',
       demoted: true,
+    });
+    // Admin › Agents shows the last demotion and why, at the company.
+    const screen = await asPrincipal(
+      principalFor('executive', [ENTITY], { id: executive.id }),
+      (context) => loadAgentSettings(context),
+    );
+    const facts = screen.agents
+      .find((a) => a.agent === 'agent:copilot')
+      ?.actionTypes.find((t) => t.actionType === FACTS);
+    expect(facts).toMatchObject({
+      autonomy: 'needs_approval',
+      automaticAvailable: true,
+      lastDemotion: { cause: 'unedited_share_low' },
     });
     const [row] = await asMigrator(
       (m) => m<{ after: Record<string, unknown> }[]>`

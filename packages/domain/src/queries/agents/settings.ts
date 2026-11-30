@@ -10,7 +10,8 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, gte, inArray, sql } from 'drizzle-orm';
 import { AGENT_ACTION_TYPES } from '../../ai/action-types';
 import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../ai/config';
-import { promotionDecisions, promotionWindow } from '../../ai/promotion';
+import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { promotionDecisions, promotionFigures, promotionWindow } from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -47,7 +48,7 @@ export async function loadAgentSettings(
   }
   const level = ctx.entityIds.length === 1 ? (ctx.entityIds[0] ?? null) : null;
   const c = schema.agentConfigs;
-  const rows: AgentConfigRow[] = (
+  const rows: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] = (
     await ctx.tx
       .select({
         agent: c.agent,
@@ -56,6 +57,8 @@ export async function loadAgentSettings(
         autonomy: c.autonomy,
         dailySpendCapPaise: c.dailySpendCapPaise,
         enabled: c.enabled,
+        demotedAt: c.demotedAt,
+        demotionCause: c.demotionCause,
       })
       .from(c)
   ).filter((r) => r.entityId === null || r.entityId === level);
@@ -102,8 +105,15 @@ export async function loadAgentSettings(
   return AgentSettingsDto.parse({
     entityId: level,
     allEnabled: at(null, null)?.enabled ?? true,
-    // Automatic is never chosen from the list: only the sign-off on the promotion report sets it.
-    automaticAvailable: false,
+    promotionRule: {
+      windowDays: AGENT_DEFAULTS.promotion.windowDays,
+      minDecided: AGENT_DEFAULTS.promotion.minDecided,
+      minUneditedShare: AGENT_DEFAULTS.promotion.minUneditedShare,
+    },
+    demotionRule: {
+      windowDays: AGENT_DEFAULTS.demotion.windowDays,
+      minUneditedShare: AGENT_DEFAULTS.demotion.minUneditedShare,
+    },
     agents: AGENT_ROLE_KEYS.map((agent: AgentRoleKey) => {
       const own = at(agent, null);
       const spent = spend.find((s) => s.agent === agent);
@@ -122,13 +132,25 @@ export async function loadAgentSettings(
           .filter((t) => t.agents.includes(agent))
           .map((t) => {
             const record = records.find((x) => x.agent === agent && x.actionType === t.name);
+            const own = at(agent, t.name);
+            const figures = promotionFigures(agent, t, record, 0);
             return {
               actionType: t.name,
               shadowOnly: t.command === undefined,
-              autonomy: (at(agent, t.name)?.autonomy as AgentAutonomy | undefined) ?? null,
+              autonomy: (own?.autonomy as AgentAutonomy | undefined) ?? null,
               ...applied(agent, t.name),
-              decided: record?.decided ?? 0,
-              approvedUnedited: record?.unedited ?? 0,
+              decided: figures.decided,
+              unedited: figures.unedited,
+              edited: figures.edited,
+              rejected: figures.rejected,
+              uneditedShare: figures.uneditedShare,
+              // The rule is earned in one company: at the group it is never met.
+              meetsRule: level !== null && figures.meetsRule,
+              automaticAvailable: figures.automaticAvailable,
+              lastDemotion:
+                own?.demotedAt == null || own.demotionCause == null
+                  ? null
+                  : { at: own.demotedAt.toISOString(), cause: own.demotionCause },
             };
           }),
       };

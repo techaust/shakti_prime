@@ -10,6 +10,12 @@ import type {
 import {
   Button,
   DataGrid,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   EmptyState,
   Field,
   Input,
@@ -20,15 +26,21 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
-import { agentSettings, setAgentConfig, setKillSwitch } from '../../actions/agents';
+import {
+  agentSettings,
+  setAgentConfig,
+  setKillSwitch,
+  signOffPromotion,
+} from '../../actions/agents';
 import {
   actionTypeName,
+  formatShare,
   moneyFromPaise,
   paiseFromRupees,
   rupeesFromPaise,
 } from '../../screens/agents';
 import { AGENT_AUTONOMY_LEVELS, agentNameKey } from '../../screens/contract-values';
-import { formatCount, formatRupees } from '../../screens/format';
+import { formatCount, formatDate, formatRupees } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
@@ -42,18 +54,24 @@ const AGENT_LEVELS = AGENT_AUTONOMY_LEVELS.filter((a) => a !== 'automatic');
  * chosen at the top or the whole group, with its kill switch, and for an Executive its autonomy,
  * its daily spending limit and the autonomy of each action type. Each autonomy shows what applies
  * now and where it comes from, and its empty choice names what it would inherit; at a company the
- * group's limit is shown too, since both apply. Automatic is shown unavailable in Phase 1. A switch
- * takes effect from the agent's next action; suggestions already in an inbox wait and cannot be
- * approved while it is off. Every change sends only the field it changes.
+ * group's limit is shown too, since both apply. Automatic is never chosen from a list (AU1): at a
+ * company each action type shows its promotion figures, and an Executive signs off one whose record
+ * meets the rule (`agents.promotion.signoff`), with the figures shown again before it is final; the
+ * last time it went back to asking for approval by itself is shown with why. A switch takes effect
+ * from the agent's next action; suggestions already in an inbox wait and cannot be approved while
+ * it is off. Every change sends only the field it changes.
  */
 export function AgentsScreen({
   initial,
   canSetAutonomy,
+  canSignOff,
   companyName,
 }: {
   initial: AgentSettingsDto;
   /** Holds `agents.autonomy.write`; the controls are read-only otherwise. */
   canSetAutonomy: boolean;
+  /** Holds `agents.promotion.signoff` (the Executive, AU1): may let an agent act on its own. */
+  canSignOff: boolean;
   /** The company being viewed, or undefined for the group. */
   companyName: string | undefined;
 }) {
@@ -61,6 +79,13 @@ export function AgentsScreen({
   const [settings, setSettings] = useState(initial);
   const config = useCommand(setAgentConfig);
   const switches = useCommand(setKillSwitch);
+  const signOff = useCommand(signOffPromotion);
+  /** The action type whose sign-off is being confirmed. */
+  const [confirming, setConfirming] = useState<
+    | { row: AgentSettingDto; type: AgentSettingDto['actionTypes'][number]; label: string }
+    | undefined
+  >(undefined);
+  const rule = settings.promotionRule;
   const level = settings.entityId;
   const name = (agent: AgentRoleKey) => t(`names.${agentNameKey(agent)}`);
   const autonomyName = (a: AgentAutonomy) => t(`autonomy.${a}`);
@@ -133,11 +158,7 @@ export function AgentsScreen({
               <option value="">{inheritLabel(r.inherited)}</option>
               {/* A stored Automatic is shown as it is stored, and cannot be chosen again. */}
               {(r.autonomy === 'automatic' ? AGENT_AUTONOMY_LEVELS : AGENT_LEVELS).map((a) => (
-                <option
-                  key={a}
-                  value={a}
-                  disabled={a === 'automatic' && !settings.automaticAvailable}
-                >
+                <option key={a} value={a} disabled={a === 'automatic'}>
                   {autonomyName(a)}
                 </option>
               ))}
@@ -263,14 +284,68 @@ export function AgentsScreen({
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="font-medium">{label}</p>
-                    <p className="text-text-muted text-sm">
-                      {t('admin.decisions', {
-                        approved: formatCount(type.approvedUnedited),
-                        decided: formatCount(type.decided),
-                      })}
-                    </p>
-                    {settings.automaticAvailable ? null : (
-                      <p className="text-text-muted text-sm">{t('admin.automaticUnavailable')}</p>
+                    {type.shadowOnly ? null : (
+                      <>
+                        <p className="text-text-muted text-sm">
+                          {t('admin.decisions', {
+                            days: formatCount(rule.windowDays),
+                            approved: formatCount(type.unedited),
+                            decided: formatCount(type.decided),
+                          })}
+                          {type.uneditedShare === null
+                            ? null
+                            : ` ${t('admin.share', { share: formatShare(type.uneditedShare) })}`}
+                        </p>
+                        <p className="text-text-muted text-sm">
+                          {t('admin.decisionsDetail', {
+                            edited: formatCount(type.edited),
+                            rejected: formatCount(type.rejected),
+                          })}
+                        </p>
+                        <p className="text-text-muted text-sm">
+                          {!type.automaticAvailable
+                            ? t('admin.automaticNever')
+                            : level === null
+                              ? t('admin.ruleGroup')
+                              : type.effective.autonomy === 'automatic'
+                                ? t('admin.actsOnItsOwn')
+                                : type.meetsRule
+                                  ? t('admin.ruleMet')
+                                  : t('admin.ruleNotMet', {
+                                      decided: formatCount(rule.minDecided),
+                                      days: formatCount(rule.windowDays),
+                                      share: formatShare(rule.minUneditedShare),
+                                    })}
+                        </p>
+                        {type.lastDemotion === null ? null : (
+                          <p className="text-sm">
+                            {t('admin.lastDemotion', {
+                              date: formatDate(type.lastDemotion.at),
+                              cause: t(`demotionCause.${type.lastDemotion.cause}`),
+                            })}
+                          </p>
+                        )}
+                        {canSignOff &&
+                        level !== null &&
+                        type.meetsRule &&
+                        type.effective.autonomy !== 'automatic' ? (
+                          <div>
+                            <Button
+                              size="sm"
+                              aria-label={t('admin.signOffLabel', {
+                                agent: name(row.agent),
+                                action: label,
+                              })}
+                              disabled={signOff.pending}
+                              onClick={() => {
+                                setConfirming({ row, type, label });
+                              }}
+                            >
+                              {t('admin.signOff')}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </>
                     )}
                   </div>
                   {/* As wide as the chosen setting's whole label on a wide screen, at least 18rem;
@@ -292,15 +367,14 @@ export function AgentsScreen({
                         }}
                       >
                         <option value="">{inheritLabel(type.inherited)}</option>
-                        {AGENT_AUTONOMY_LEVELS.map((a) => (
-                          <option
-                            key={a}
-                            value={a}
-                            disabled={a === 'automatic' && !settings.automaticAvailable}
-                          >
-                            {autonomyName(a)}
-                          </option>
-                        ))}
+                        {/* Automatic comes only from the sign-off: shown when set, never chosen. */}
+                        {(type.autonomy === 'automatic' ? AGENT_AUTONOMY_LEVELS : AGENT_LEVELS).map(
+                          (a) => (
+                            <option key={a} value={a} disabled={a === 'automatic'}>
+                              {autonomyName(a)}
+                            </option>
+                          ),
+                        )}
                       </Select>
                     ) : null}
                     <div className="w-0 min-w-full">{appliesNow(type.effective)}</div>
@@ -311,6 +385,68 @@ export function AgentsScreen({
           </ul>
         </section>
       ))}
+      {confirming === undefined || level === null ? null : (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setConfirming(undefined);
+          }}
+        >
+          <DialogContent closeLabel={t('admin.signOffClose')}>
+            <DialogHeader>
+              <DialogTitle>
+                {t('admin.signOffTitle', { agent: name(confirming.row.agent) })}
+              </DialogTitle>
+              <DialogDescription>
+                {t('admin.signOffBody', {
+                  agent: name(confirming.row.agent),
+                  action: confirming.label,
+                  company: companyName ?? '',
+                })}
+              </DialogDescription>
+            </DialogHeader>
+            <p>
+              {t('admin.decisions', {
+                days: formatCount(rule.windowDays),
+                approved: formatCount(confirming.type.unedited),
+                decided: formatCount(confirming.type.decided),
+              })}
+            </p>
+            <p className="text-text-muted text-sm">
+              {t('admin.signOffAfter', {
+                share: formatShare(settings.demotionRule.minUneditedShare),
+                days: formatCount(settings.demotionRule.windowDays),
+              })}
+            </p>
+            <DialogFooter>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setConfirming(undefined);
+                }}
+              >
+                {t('admin.signOffCancel')}
+              </Button>
+              <Button
+                pending={signOff.pending}
+                onClick={() => {
+                  const { row, type } = confirming;
+                  signOff.run(
+                    { entityId: level, agent: row.agent, actionType: type.actionType },
+                    () => {
+                      setConfirming(undefined);
+                      reload(t('admin.signedOff', { agent: name(row.agent) }));
+                    },
+                  );
+                }}
+              >
+                {t('admin.signOffSubmit')}
+              </Button>
+            </DialogFooter>
+            <FailureMessage failure={signOff.failure} />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -22,7 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * (`agents.killswitch`), and for an Executive (`agents.autonomy.write`) each agent's autonomy, its
  * daily spending limit and the autonomy of each action type, at the company chosen at the top or
  * for the whole group; and a way to the Triage agent's shadow report (A1), the Caller
- * Co-pilot's (A2) and the WhatsApp Concierge's (A3).
+ * Co-pilot's (A2) and the WhatsApp Concierge's (A3). At a company each action type shows its
+ * promotion figures, the Executive's Sign off when the rule holds (`agents.promotion.signoff`) and
+ * the last time it went back to asking for approval by itself (AU1).
  */
 export default async function AgentsPage() {
   const { access, activeEntityId, can } = await screenAccess(navRequires('admin-agents'));
@@ -57,6 +59,7 @@ export default async function AgentsPage() {
         <AgentsScreen
           initial={settings.data}
           canSetAutonomy={can('agents.autonomy.write', 'all')}
+          canSignOff={can('agents.promotion.signoff', 'all')}
           companyName={companyName}
         />
       ) : (

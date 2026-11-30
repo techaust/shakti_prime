@@ -406,6 +406,11 @@ export const AGENT_SETTING_SOURCES = [
 export const AgentSettingSourceSchema = z.enum(AGENT_SETTING_SOURCES);
 export type AgentSettingSource = z.infer<typeof AgentSettingSourceSchema>;
 
+/** AU1: why an action type left Automatic by itself: its last days' unedited share, or a reversal. */
+export const AGENT_DEMOTION_CAUSES = ['unedited_share_low', 'reversed'] as const;
+export const AgentDemotionCauseSchema = z.enum(AGENT_DEMOTION_CAUSES);
+export type AgentDemotionCause = z.infer<typeof AgentDemotionCauseSchema>;
+
 /** An autonomy that applies, and where it comes from. */
 export const AppliedAutonomyDto = z
   .object({
@@ -432,9 +437,24 @@ export const AgentActionTypeSettingDto = z
     effective: AppliedAutonomyDto,
     /** What would apply with no setting at this level: the empty choice. */
     inherited: AppliedAutonomyDto,
-    /** Decisions the promotion rule counts (the agents' defaults), and how many were unedited. */
+    /**
+     * The promotion report's figures at this level (AU1): the Needs approval decisions the rule
+     * counts in its window, approved as proposed, approved after a change and rejected, the
+     * unedited share and, at a company, whether the rule holds now. No cost.
+     */
     decided: z.number().int().min(0),
-    approvedUnedited: z.number().int().min(0),
+    unedited: z.number().int().min(0),
+    edited: z.number().int().min(0),
+    rejected: z.number().int().min(0),
+    uneditedShare: z.number().min(0).max(1).nullable(),
+    meetsRule: z.boolean(),
+    /** Whether the action type may run on its own at all (AU1, `automaticAvailable()`). */
+    automaticAvailable: z.boolean(),
+    /** At a company, when it last went back from Automatic by itself, and why (AU1). */
+    lastDemotion: z
+      .object({ at: z.iso.datetime(), cause: AgentDemotionCauseSchema })
+      .strict()
+      .nullable(),
   })
   .strict();
 
@@ -469,19 +489,24 @@ export const AgentSettingsDto = z
     entityId: EntityIdSchema.nullable(),
     /** The switch for every agent at this level. */
     allEnabled: z.boolean(),
-    /** Whether an agent may be set to Automatic yet (not in Phase 1). */
-    automaticAvailable: z.boolean(),
+    /** The promotion rule the figures are held to (AU1, the agents' defaults). */
+    promotionRule: z
+      .object({
+        windowDays: z.number().int().min(1),
+        minDecided: z.number().int().min(1),
+        minUneditedShare: z.number().min(0).max(1),
+      })
+      .strict(),
+    /** When an Automatic action type goes back to Needs approval by itself (AU1). */
+    demotionRule: z
+      .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
+      .strict(),
     agents: z.array(AgentSettingDto),
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
 
 // --- AU1: promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) -------------
-
-/** Why an action type left Automatic by itself: its last days' unedited share, or a reversal. */
-export const AGENT_DEMOTION_CAUSES = ['unedited_share_low', 'reversed'] as const;
-export const AgentDemotionCauseSchema = z.enum(AGENT_DEMOTION_CAUSES);
-export type AgentDemotionCause = z.infer<typeof AgentDemotionCauseSchema>;
 
 /** A share between 0 and 1, kept to four places; null when there is nothing to divide. */
 const ShareSchema = z.number().min(0).max(1).nullable();

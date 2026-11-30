@@ -225,7 +225,10 @@ describe('loadAgentSettings', () => {
     try {
       await suggestFor(caller, 40);
       const settings = await asPrincipal(gm, (ctx) => loadAgentSettings(ctx));
-      expect(settings).toMatchObject({ entityId: ENTITY, automaticAvailable: false });
+      expect(settings).toMatchObject({
+        entityId: ENTITY,
+        promotionRule: { windowDays: 90, minDecided: 200, minUneditedShare: 0.95 },
+      });
       const copilot = settings.agents.find((a) => a.agent === 'agent:copilot');
       expect(copilot).toMatchObject({
         enabled: false,

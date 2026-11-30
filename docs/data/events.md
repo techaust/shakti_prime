@@ -54,7 +54,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-103 types, 36 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+103 types, 38 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -192,8 +192,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`agents.brief.requested`](#agentsbriefrequested) | A person asked the Caller Co-pilot for a brief on a lead; the brief worker writes one unless the lead had one within the hour. | `agents.brief.request` | `POST /api/v1/workers/outbox/agents.brief.requested` (QStash URL group `evt-agents.brief.requested`) |
-| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told. | `agents.run.record` | none |
-| [`agents.autonomy.demoted`](#agentsautonomydemoted) | An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told. | `agents.autonomy.demote_check`, `agents.reversal.note` | none |
+| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told. | `agents.run.record` | `POST /api/v1/workers/outbox/agents.action.executed` (QStash URL group `evt-agents.action.executed`) |
+| [`agents.autonomy.demoted`](#agentsautonomydemoted) | An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told. | `agents.autonomy.demote_check`, `agents.reversal.note` | `POST /api/v1/workers/outbox/agents.autonomy.demoted` (QStash URL group `evt-agents.autonomy.demoted`) |
 
 ### calls
 
