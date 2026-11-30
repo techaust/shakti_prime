@@ -170,7 +170,7 @@ async function act(principal: Principal, statements: SQL[]): Promise<number> {
 
 type PgError = Error & { code?: string; constraint_name?: string };
 const pgOf = (e: number | Error): PgError | undefined =>
-  e instanceof Error ? ((e.cause instanceof Error ? e.cause : e)) : undefined;
+  e instanceof Error ? (e.cause instanceof Error ? e.cause : e) : undefined;
 const codeOf = (e: number | Error): string | undefined => pgOf(e)?.code;
 const constraintOf = (e: number | Error): string | undefined => pgOf(e)?.constraint_name;
 const messageOf = (e: number | Error): string => pgOf(e)?.message ?? '';
