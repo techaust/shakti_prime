@@ -1,6 +1,7 @@
 import { newId, type AuditOutcome, type PrincipalKind } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { isIP } from 'node:net';
+import { insertBatches } from '../command/insert-batches';
 
 /** Where the request came from, as the web or API layer saw it. */
 export interface ClientMeta {
@@ -46,30 +47,33 @@ export function auditDevice(device: string | null | undefined): string | null {
   return device.slice(0, DEVICE_MAX_LENGTH);
 }
 
-/** The production sink: `audit_logs` through the caller's own connection and policies. */
+/**
+ * The production sink: `audit_logs` through the caller's own connection and policies, in as many
+ * statements as the rows need (a command may audit thousands of rows, as a new transit hub does).
+ */
 export const databaseAuditSink: AuditSink = {
   async write(tx, records) {
-    if (records.length === 0) return;
-    await tx.insert(schema.auditLogs).values(
-      records.map((r) => ({
-        id: newId(),
-        entityId: r.entityId,
-        actorPrincipalId: r.actorPrincipalId,
-        actorKind: r.actorKind,
-        onBehalfOfUserId: r.onBehalfOfUserId,
-        command: r.command,
-        aggregateType: r.aggregateType,
-        aggregateId: r.aggregateId,
-        outcome: r.outcome,
-        errorCode: r.errorCode,
-        inputJson: r.input,
-        beforeJson: r.before,
-        afterJson: r.after,
-        ip: auditIp(r.client.ip),
-        device: auditDevice(r.client.device),
-        requestId: r.requestId,
-      })),
-    );
+    const rows = records.map((r) => ({
+      id: newId(),
+      entityId: r.entityId,
+      actorPrincipalId: r.actorPrincipalId,
+      actorKind: r.actorKind,
+      onBehalfOfUserId: r.onBehalfOfUserId,
+      command: r.command,
+      aggregateType: r.aggregateType,
+      aggregateId: r.aggregateId,
+      outcome: r.outcome,
+      errorCode: r.errorCode,
+      inputJson: r.input,
+      beforeJson: r.before,
+      afterJson: r.after,
+      ip: auditIp(r.client.ip),
+      device: auditDevice(r.client.device),
+      requestId: r.requestId,
+    }));
+    for (const batch of insertBatches(schema.auditLogs, rows)) {
+      await tx.insert(schema.auditLogs).values(batch);
+    }
   },
 };
 
