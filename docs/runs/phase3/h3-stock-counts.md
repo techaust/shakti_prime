@@ -5,9 +5,9 @@
 | Branch | `feat/h3-stock-counts` on GitHub, from `main` `5913766` |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, values behind `finance.cost.read`, row security |
-| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC; integration prep after J5, Opus 5.5 at high, 29-11-2026 20:40 to 23:15 UTC |
-| State | prepped after J5 |
-| Next step | the lead's integration: the pull request (a checks change, `js-budget.json`, so it waits for the owner's `checks-ok`), with `main` at `e09d6aa8` or taken in again if it has moved |
+| Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC; integration prep after J5, Opus 5.5 at high, 29-11-2026 20:40 to 23:15 UTC; integration prep after R3, Opus 5.5 at high, 30-11-2026 06:00 to 08:45 UTC |
+| State | prepped after R3 |
+| Next step | a light re-take after J3 (`main` has since gained #325, #327 and #328, with no migration, budget or picture), then the lead's integration: the pull request waits for the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Build [phase3 §7.3](../../03-roadmap-appendix/phase3.md#73-h3-stock-counts) as written. The exit gate's physical audit runs on this tool (§11). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -1064,3 +1064,59 @@ I opened every changed picture and measured it against its old copy, inside and 
 | unit | `=== INTEGRATION PARTIAL (unit)` | contracts 347, db 172, domain 3,315, web 1,354 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 52 (jest) |
 | security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | db 2,370 (76 files), domain 1,825 (129 files), web 550 (47 files), all passed; `db:verify`: "every migration is applied as it is on disk" |
 | audit build jsbudget gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 3 moderate, all already reviewed and ignored; the build was forced and passed; 91 pages within budget, with no raise needed; gitleaks: 59 commits, no leaks |
+
+**What the merge broke, and the fix in a checks file:**
+- The desktop-light update run failed `leads.spec.ts:66` ("the leads list sends only the words its screen uses, within its weight") twice, on its retry too: "/leads sends 46.1 kB of HTML (gzip), over its document budget of 46 kB".
+- Every staff page carries the words that grew it: H3's 22 `errors.stock_count_*` sentences and its menu entry, now beside R3's.
+- `7d87ce9e` raises the `/leads` document budget by 1 kB to 47 in the file's pattern: "Raised by 1 kB on 30-11-2026 for H3's stock count sentences and the shell's Stock counts entry beside R3's: measured 46.1 kB."
+- **This is a checks change (`js-budget.json`): the pull request needs the owner's `checks-ok`.** No page's script budget needed raising.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time):
+- Before each run `fresh-db.sh shakti-pg-h3-stock-counts 54331`; `e2e:seed` migrated and seeded it.
+- The build was the one the last part forced.
+
+| Project | Update run (`--update-snapshots=changed`) | Pictures changed / new | Verify run (fresh database, no updating) |
+|---|---|---|---|
+| desktop-light | 275 passed, 1 failed (`/leads` document weight, above; no picture) | 20 changed, 0 new (`0dc90f0c`) | 276 passed, nothing changed |
+| desktop-dark | 260 passed, 15 skipped, 1 flaky | 20 changed, 0 new (`255cf192`) | 261 passed, 15 skipped, nothing changed |
+| phone | 261 passed, 15 skipped | 7 changed, 0 new (`04c45c76`) | 261 passed, 15 skipped, nothing changed |
+
+I opened every changed picture and measured it against `main`'s copy (`main`'s R3 pictures lack H3's entries and rows). Every change is H3's own:
+- **The menu's Stock counts entry beside R3's Warranty claims, desktop only.** In these, the masked menu is one entry (34 px) taller and nothing else differs:
+  - `design`, `admin-agents` and `finance-order-payments-accounts`;
+  - `imports-identity-left-out`, `imports-job` and `integration-health`;
+  - `settings-pipelines`, `procurement-vendors` and `project-page`;
+  - `schedule-board-day`, `leads-walk-in` and R3's `warranty-list`;
+  - H3's own `count-to-count`, which gains R3's entry the same way.
+- **Rendering noise** of at most 2 colour levels outside the menu: `admin-agents` light, 57 px; `settings-pipelines` dark, 29 px.
+- **The Stock counts card after "Hubs and bins", beside R3's Warranty claims card:** `home-accounts`, `home-general-manager` and `home-executive` in all three projects.
+  - Desktop: the accounts page is 108 px taller, the Executive's 20 px, and the GM's grid reflows at the same height.
+  - Phone: each page is 110 px taller.
+- **The slice's seed rows, accepted as before:**
+  - `stock-hubs`, all three projects: the three "Back store" hubs (`JCT-DD`, `JCT-DL`, `JCT-PH`) above the journey hub; 1,070 px taller on desktop and 2,682 px on phone.
+  - `catalogue-items`, `catalogue-read-only` and `price-master-executive`, all three projects: the six count items above the journey items. On desktop the grid has a fixed height and scrolls, so the pictures grow only 12 and 25 px and the last journey rows fall below the fold. On phone they are 1,536 px taller.
+  - "Last changed" stays masked. The price list shows the count items "Not priced", "Not set". Its "01-04-2026" is the seed's fixed price date.
+  - On phone the cards below the inserted ones are `main`'s, shifted. The few rows that do not match exactly are anti-aliasing at the new positions; I compared them side by side.
+- No picture shows today's date, a passing notice or any other value that changes from run to run.
+
+**The flaky case (not the merge's, not H3's):** desktop-dark's update run failed `procurement.spec.ts:33` once on axe's `label-content-name-mismatch`, on a link in the vendor grid's second column. It passed on retry and in every other run. That screen is outside H3, so I left it.
+
+**Notes for the lead:**
+1. **Checks change:** `js-budget.json`'s `/leads` document budget 46 → 47 (`7d87ce9e`). The pull request waits for the owner's `checks-ok`.
+2. **R3 meets H3 on a serial's rows.** `app.installed_base_remove()` (R3's 0290) deletes the serials an installed-base job added, provided they have no movement and no warranty claim. It does not check `stock_count_lines`, whose `stock_count_lines_serial_fk` has no delete action.
+   - A counter can record such a customer's serial when they find it in a bin, and the line stays even after the count is cancelled. Undoing that import would then stop with a foreign key error.
+   - It fails closed, with nothing lost. The fix belongs in R3's definer: skip a serial any count line names, or treat it like a claimed serial. I left `main`'s function as it is.
+3. **Budgets with no room:**
+
+| Page | Measured (kB) | Budget (kB) |
+|---|---|---|
+| `/inventory/hubs` | 247.0 | 247 |
+| `/admin/integrations` | 245.0 | 245 |
+| `/catalogue` | 249.6 | 250 |
+| `/inventory/serials/[id]` | 242.8 | 243 |
+| `/admin/activity` | 240.6 | 241 |
+| `/calling` | 208.7 | 209 |
+| `/imports/new` | 204.6 | 205 |
+
+   The next menu entry is likely to put several over.
+4. **`main` has moved since:** `747b63db` (#328 SR1, with #325 and #327) merged during the journeys. It adds no migration, budget or picture, so the re-take after J3 takes it in.
