@@ -38,6 +38,13 @@ Date: 27-11-2026. Status: approved by the owner on 27-11-2026, with every questi
 - **CL1:** each answered checklist question applied as its own change to the workshop defaults or data, with its record.
 - **G7:** a cutover rehearsal on staging from the client's export (`cutover.md` §2), the count reconciliation, the go/no-go checklist with each live item of Phases 1 to 6, and `currentPhase` closed.
 
+**Built (HP1):**
+- Help in Markdown in the repository, one file per screen of the menu under `apps/web/help/` (`<menu id>.md`) and `general.md` for a screen outside it; the registry (`apps/web/src/help/registry.ts`) maps a path to the longest matching menu item, and a test fails when a menu item has no file or a file falls outside the subset. Screens added later bring their help file in their own slice.
+- A fixed Markdown subset (`#` to `###` headings, paragraphs, `-` and `1.` lists, `**bold**`, links only to screens of the menu) read on the server into blocks (`apps/web/src/help/markdown.ts`) and drawn as React elements, never an HTML string; anything outside the subset is plain text and fails the test. The copy lint checks every help file (`markdownDirs` in `tools/copy-lint/copy-lint.config.json`).
+- Help in the top bar and the `?` key (the Converting workspace keeps its own `?`) open a panel from the right with the screen's help, the role's one-page guide and a feedback form.
+- `help.feedback.submit` (`profile.write`, people only): the table `help_feedback` (DATABASE §6.10), read only with the new `help.feedback.read` (the Executive's); audited with the screen and the length, not the words; the event `help.feedback.submitted` brings the notify worker, which tells the company's Executives with the notice `feedback_received` (`app.notice_feedback_people()`), whose words, screen and sender show in the notification centre.
+- Seven one-page guides (tele-caller, sales, store, accounts, project, General Manager, Executive) under `apps/web/help/guides/`, printed light through the guide template (ADR 0009) and downloaded from the panel at `/home/guide` by a person of a role that has one (HR Admin has none); the journeys print each and count one page.
+
 ## 5. The rollout
 As BLUEPRINT §15 and ROADMAP §11: pilots per role, training, UAT per role, the cutover weekend, the two-week parallel run with the legacy sheets (`parallel-run.md`), go-live sign-off by the Executives, and production releases only by the owner (`release.yml`).
 

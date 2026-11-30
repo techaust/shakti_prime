@@ -1,0 +1,164 @@
+import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { GUIDES } from '../src/help/registry';
+import {
+  expect,
+  expectNoAxeViolations,
+  projectName,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+import { storageStatePath } from './support/users';
+
+// HP1 in-app help, feedback and the guides per role (docs/03-roadmap-appendix/phase7.md §4): Help
+// in the top bar and the `?` key open the help of the screen a person is on, in both themes; a
+// link in it opens another screen; feedback sent from it reaches the Executive's notification
+// centre with its words; a person downloads their role's one-page guide; and every guide prints
+// light on one A4 page.
+
+/** The help panel, opened with the top bar's Help button. */
+async function openHelp(page: Page, title: string) {
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: title });
+  await expect(panel).toBeVisible();
+  // The help is read when the panel opens; its first heading shows once it has arrived.
+  await expect(panel.getByRole('heading', { level: 3 }).first()).toBeVisible();
+  return panel;
+}
+
+test.describe('the help panel', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('opens the help of the screen from Help and from the ? key, in both themes', async ({
+    page,
+  }) => {
+    await page.goto('/calling');
+    const panel = await openHelp(page, 'Calling');
+    await expect(panel.getByRole('heading', { name: 'How to work the queue' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Download guide' })).toBeVisible();
+    // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await snap(page, 'help-panel');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+
+    // The ? key opens the help of the screen the person is on now.
+    await page.goto('/leads');
+    await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+    await page.keyboard.press('Shift+Slash');
+    const leads = page.getByRole('dialog', { name: 'Leads' });
+    await expect(leads.getByRole('heading', { name: 'What you can do' })).toBeVisible();
+    // A link in the help opens its screen and closes the panel.
+    await leads.getByRole('link', { name: 'New lead' }).click();
+    await expect(page).toHaveURL(/\/leads\/new$/);
+    await expect(leads).toBeHidden();
+  });
+
+  test('downloads the role guide as a PDF', async ({ page }) => {
+    await page.goto('/home');
+    const panel = await openHelp(page, 'Home');
+    const saved = page.waitForEvent('download');
+    await panel.getByRole('link', { name: 'Download guide' }).click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toBe('Guide for tele-callers.pdf');
+    const pdf = readFileSync((await download.path()) ?? '');
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  });
+});
+
+test.describe('the ? key on Converting', () => {
+  test.use(signedInAs('converter'));
+
+  test('lists the workspace keys there, as before, and Help still opens the help', async ({
+    page,
+  }) => {
+    await page.goto('/converting');
+    await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
+    // The workspace's own list of keys opens, and the help panel does not.
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.getByText('Show or hide this list', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Converting' })).toHaveCount(0);
+    await openHelp(page, 'Converting');
+  });
+});
+
+test.describe('a role with no guide', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('sees the help and the feedback form, and no guide to download', async ({ page }) => {
+    await page.goto('/hr/people');
+    const panel = await openHelp(page, 'People');
+    await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Download guide' })).toHaveCount(0);
+    const guide = await page.request.get('/home/guide');
+    expect(guide.status()).toBe(404);
+  });
+});
+
+test.describe('feedback from the help panel', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('reaches the Executive in the notification centre, with its words and its screen', async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    const words = `The filters are hard to find on a phone, run ${String(Date.now()).slice(-6)}`;
+    await page.goto('/leads');
+    const panel = await openHelp(page, 'Leads');
+    await panel.getByRole('button', { name: 'Send feedback' }).click();
+    await expect(panel.getByText('Write your feedback before sending it.')).toBeVisible();
+    await panel.getByLabel('Your feedback').fill(words);
+    await panel.getByRole('button', { name: 'Send feedback' }).click();
+    await expect(page.getByText('Thank you. Your feedback was sent to the Executives.')).toBeVisible();
+    await expect(panel.getByLabel('Your feedback')).toHaveValue('');
+
+    // No queue on this machine: the notify worker runs in the app right after the feedback is kept.
+    const context = await browser.newContext({ storageState: storageStatePath('executive') });
+    const exec = await context.newPage();
+    await expect(async () => {
+      await exec.goto('/home');
+      await exec.getByRole('button', { name: /^Notifications/ }).click();
+      const centre = exec.getByRole('dialog', { name: 'Notifications' });
+      await expect(centre.getByText(words)).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+    const centre = exec.getByRole('dialog', { name: 'Notifications' });
+    await expect(centre.getByText('From Neha Saini, about Leads').first()).toBeVisible();
+    await context.close();
+  });
+});
+
+/** Pages in a PDF Chromium wrote: one `/Type /Page` object each (not `/Pages`). */
+function pages(pdf: Buffer): number {
+  return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+}
+
+test.describe('the role guides in print (ADR 0009), light only', () => {
+  test.beforeEach(() => {
+    test.skip(projectName() !== 'desktop-light', 'printed documents are light only');
+  });
+
+  test('each guide prints on one A4 page', async ({ page: tab }) => {
+    await tab.emulateMedia({ media: 'print', colorScheme: 'light' });
+    for (const guide of GUIDES) {
+      const html = readFileSync(join(import.meta.dirname, '.print', `guide-${guide}.html`), 'utf8');
+      await tab.setContent(html, { waitUntil: 'load' });
+      await tab.evaluate(() => document.fonts.ready.then(() => undefined));
+      const pdf = await tab.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '14mm', right: '15mm', bottom: '16mm', left: '15mm' },
+      });
+      expect({ guide, pages: pages(pdf) }).toEqual({ guide, pages: 1 });
+    }
+    await tab.setViewportSize({ width: 794, height: 1123 });
+    const html = readFileSync(join(import.meta.dirname, '.print', 'guide-tele-caller.html'), 'utf8');
+    await tab.setContent(html, { waitUntil: 'load' });
+    await tab.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(tab.getByRole('heading', { name: 'Guide for tele-callers' })).toBeVisible();
+    await snap(tab, 'print-guide-tele-caller');
+  });
+});

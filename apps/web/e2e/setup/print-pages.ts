@@ -2,7 +2,7 @@
 // seed on the host: the templates read the message catalogue and the font files, which the
 // Playwright runner does not load, so the spec opens these files instead. Fixed data only (the
 // print spike's), with a logo and a letterhead in plain colours.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrintImage } from '../../src/print/company';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
@@ -14,6 +14,9 @@ import {
   spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
+import { parseHelp } from '../../src/help/markdown';
+import { GUIDES, isHelpRoute } from '../../src/help/registry';
+import { renderGuide } from '../../src/print/guide-template';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';
 import { renderProforma } from '../../src/print/proforma-template';
@@ -30,6 +33,15 @@ export const PRINT_PAGES = [
   'label-package',
   'proforma',
 ] as const;
+
+/** HP1: a role's one-page guide from its Markdown, as `help.spec.ts` prints and counts it. */
+function guidePage(guide: string): string {
+  const source = readFileSync(
+    join(import.meta.dirname, '..', '..', 'help', 'guides', `${guide}.md`),
+    'utf8',
+  );
+  return renderGuide(parseHelp(source, isHelpRoute).document).html;
+}
 
 const picture = (width: number, height: number, colour: [number, number, number]): PrintImage => ({
   contentType: 'image/png',
@@ -59,4 +71,8 @@ export async function writePrintPages(): Promise<void> {
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);
+  // HP1: the role guides.
+  for (const guide of GUIDES) {
+    writeFileSync(join(PRINT_PAGES_DIR, `guide-${guide}.html`), guidePage(guide));
+  }
 }
