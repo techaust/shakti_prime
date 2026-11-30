@@ -80,7 +80,13 @@ export const DocumentRequestDelivered = z
 export type DocumentRequestDelivered = z.infer<typeof DocumentRequestDelivered>;
 
 /** The `document_filing` machine's states, as `document_intakes.state` holds them. */
-export const DOCUMENT_INTAKE_STATES = ['pending', 'scanning', 'masked', 'ready', 'rejected'] as const;
+export const DOCUMENT_INTAKE_STATES = [
+  'pending',
+  'scanning',
+  'masked',
+  'ready',
+  'rejected',
+] as const;
 export const DocumentIntakeStateSchema = z.enum(DOCUMENT_INTAKE_STATES);
 export type DocumentIntakeState = z.infer<typeof DocumentIntakeStateSchema>;
 

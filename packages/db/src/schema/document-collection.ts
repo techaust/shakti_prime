@@ -253,16 +253,13 @@ export const documentIntakes = pgTable(
  * in the trial; an Executive switches it off in Settings › Document requirements
  * (`documents.trial.set`).
  */
-export const documentSettings = pgTable(
-  'document_settings',
-  {
-    entityId: smallint('entity_id')
-      .primaryKey()
-      .references(() => entities.id),
-    trial: boolean('trial').notNull().default(true),
-    updatedAt: timestamps.updatedAt,
-    updatedBy: uuid('updated_by')
-      .notNull()
-      .references(() => principals.id),
-  },
-);
+export const documentSettings = pgTable('document_settings', {
+  entityId: smallint('entity_id')
+    .primaryKey()
+    .references(() => entities.id),
+  trial: boolean('trial').notNull().default(true),
+  updatedAt: timestamps.updatedAt,
+  updatedBy: uuid('updated_by')
+    .notNull()
+    .references(() => principals.id),
+});

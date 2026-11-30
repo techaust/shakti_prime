@@ -1828,6 +1828,49 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  document_intakes {
+    uuid id PK
+    smallint entity_id FK
+    uuid request_id FK
+    uuid project_id FK
+    uuid account_id FK
+    uuid thread_id FK
+    uuid message_id
+    uuid source_file_id FK, UK
+    text state
+    timestamptz state_changed_at
+    boolean sender_is_customer
+    boolean scan_clean "null"
+    uuid masked_file_id FK, UK "null"
+    boolean sensitive
+    text suggested_kind "null"
+    numeric confidence "(4,3), null"
+    timestamptz classified_at "null"
+    text review_reason "null"
+    uuid document_id FK "null"
+    text reject_reason "null"
+    uuid decided_by FK "null"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  document_requests {
+    uuid id PK
+    smallint entity_id FK
+    uuid project_id FK
+    uuid account_id FK
+    text step_key
+    text requirement_keys "array"
+    date requested_on
+    timestamptz requested_at
+    uuid requested_by FK
+    text send_outcome "null"
+    uuid thread_id FK "null"
+    uuid message_id "null"
+    timestamptz sent_at "null"
+    timestamptz closed_at "null"
+    text close_reason "null"
+    timestamptz updated_at
+  }
   document_requirements {
     uuid id PK
     smallint entity_id FK
@@ -1839,6 +1882,11 @@ erDiagram
     smallint position
     boolean active
     timestamptz created_at
+    timestamptz updated_at
+  }
+  document_settings {
+    smallint entity_id PK, FK
+    boolean trial
     timestamptz updated_at
   }
   documents {
@@ -1950,7 +1998,22 @@ erDiagram
   crew_members }o--|| principals : "person_id"
   crews }o--|| entities : "entity_id"
   crews }o--|| principals : "lead_id"
+  document_intakes }o--|| accounts : "account_id"
+  document_intakes }o--o| principals : "decided_by"
+  document_intakes }o--o| documents : "document_id, entity_id"
+  document_intakes }o--|| entities : "entity_id"
+  document_intakes }o--o| files : "masked_file_id, entity_id"
+  document_intakes }o--|| projects : "project_id, entity_id"
+  document_intakes }o--|| document_requests : "request_id, entity_id"
+  document_intakes }o--|| files : "source_file_id, entity_id"
+  document_intakes }o--|| whatsapp_threads : "thread_id, entity_id"
+  document_requests }o--|| accounts : "account_id"
+  document_requests }o--|| entities : "entity_id"
+  document_requests }o--|| projects : "project_id, entity_id"
+  document_requests }o--|| principals : "requested_by"
+  document_requests }o--o| whatsapp_threads : "thread_id, entity_id"
   document_requirements }o--|| entities : "entity_id"
+  document_settings ||--|| entities : "entity_id"
   documents }o--|| accounts : "account_id"
   documents }o--|| entities : "entity_id"
   documents }o--|| files : "file_id, entity_id"
@@ -2467,75 +2530,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  document_intakes {
-    uuid id PK
-    smallint entity_id FK
-    uuid request_id FK
-    uuid project_id FK
-    uuid account_id FK
-    uuid thread_id FK
-    uuid message_id
-    uuid source_file_id FK, UK
-    text state
-    timestamptz state_changed_at
-    boolean sender_is_customer
-    boolean scan_clean "null"
-    uuid masked_file_id FK, UK "null"
-    boolean sensitive
-    text suggested_kind "null"
-    numeric confidence "(4,3), null"
-    timestamptz classified_at "null"
-    text review_reason "null"
-    uuid document_id FK "null"
-    text reject_reason "null"
-    uuid decided_by FK "null"
-    timestamptz created_at
-    timestamptz updated_at
-  }
-  document_requests {
-    uuid id PK
-    smallint entity_id FK
-    uuid project_id FK
-    uuid account_id FK
-    text step_key
-    text requirement_keys "array"
-    date requested_on
-    timestamptz requested_at
-    uuid requested_by FK
-    text send_outcome "null"
-    uuid thread_id FK "null"
-    uuid message_id "null"
-    timestamptz sent_at "null"
-    timestamptz closed_at "null"
-    text close_reason "null"
-    timestamptz updated_at
-  }
-  document_settings {
-    smallint entity_id PK, FK
-    boolean trial
-    timestamptz updated_at
-  }
-  document_intakes }o--|| accounts : "account_id"
-  document_intakes }o--o| principals : "decided_by"
-  document_intakes }o--o| documents : "document_id, entity_id"
-  document_intakes }o--|| entities : "entity_id"
-  document_intakes }o--o| files : "masked_file_id, entity_id"
-  document_intakes }o--|| projects : "project_id, entity_id"
-  document_intakes }o--|| document_requests : "request_id, entity_id"
-  document_intakes }o--|| files : "source_file_id, entity_id"
-  document_intakes }o--|| whatsapp_threads : "thread_id, entity_id"
-  document_requests }o--|| accounts : "account_id"
-  document_requests }o--|| entities : "entity_id"
-  document_requests }o--|| projects : "project_id, entity_id"
-  document_requests }o--|| principals : "requested_by"
-  document_requests }o--o| whatsapp_threads : "thread_id, entity_id"
-  document_settings ||--|| entities : "entity_id"
 ```
 
 ## HR

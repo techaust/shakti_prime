@@ -71,7 +71,11 @@ async function refusal(
     await promise;
   } catch (e) {
     const error = e as { code?: string; details?: { reason?: string } };
-    return { code: error.code ?? 'unknown', reason: error.details?.reason, stage: failureOf(e)?.stage };
+    return {
+      code: error.code ?? 'unknown',
+      reason: error.details?.reason,
+      stage: failureOf(e)?.stage,
+    };
   }
   throw new Error('expected the command to fail');
 }
@@ -345,9 +349,7 @@ describe('documents.request.create', () => {
         run(manager, requestDocuments, { entityId: E, projectId: c.projectId, stepKey: 'survey' }),
       ).then((r) => r.reason);
     expect(await ask(await customerProject({ chat: false }))).toBe('document_request_no_chat');
-    expect(await ask(await customerProject({ optedOut: true }))).toBe(
-      'document_request_opted_out',
-    );
+    expect(await ask(await customerProject({ optedOut: true }))).toBe('document_request_opted_out');
     expect(await ask(await customerProject({ consent: false }))).toBe(
       'document_request_no_consent',
     );
@@ -419,7 +421,9 @@ describe('documents.request.deliver', () => {
     const first = await deliver();
     expect(first.outcome).toBe('queued');
     const [message] = await asMigrator(
-      (m) => m<{ thread_id: string; template_name: string; template_params: unknown; status: string }[]>`
+      (m) => m<
+        { thread_id: string; template_name: string; template_params: unknown; status: string }[]
+      >`
         select thread_id, template_name, template_params, status from whatsapp_messages
          where id = ${first.messageId ?? ''}`,
     );
@@ -470,7 +474,11 @@ describe('a customer’s WhatsApp document', () => {
       reviewReason: null,
     });
     const row = await intake(intakeId);
-    expect(row).toMatchObject({ state: 'ready', suggested_kind: 'electricity_bill', confidence: '0.930' });
+    expect(row).toMatchObject({
+      state: 'ready',
+      suggested_kind: 'electricity_bill',
+      confidence: '0.930',
+    });
     // Filed against the project's customer, from the masked copy alone, as the classifier's.
     expect(await documentsOf(customer.accountId)).toEqual([
       {
@@ -696,9 +704,7 @@ describe('a customer’s WhatsApp document', () => {
     }
     // The worker of company 4 does not see company 3's document.
     expect(
-      await refusal(
-        run(workers([OTHER]), classifyDocument, { entityId: OTHER, intakeId, answer }),
-      ),
+      await refusal(run(workers([OTHER]), classifyDocument, { entityId: OTHER, intakeId, answer })),
     ).toMatchObject({ code: 'not_found', reason: 'document_intake_missing' });
     expect(await intake(intakeId)).toMatchObject({ state: 'masked', document_id: null });
   });
@@ -708,13 +714,17 @@ describe('documents.trial.set', () => {
   it('is an Executive’s, audited, and on until switched off', async () => {
     const settings = (entityId: number) =>
       asMigrator(
-        (m) => m<{ trial: boolean }[]>`select trial from document_settings where entity_id = ${entityId}`,
+        (m) =>
+          m<
+            { trial: boolean }[]
+          >`select trial from document_settings where entity_id = ${entityId}`,
       );
     await asMigrator((m) => m`delete from document_settings where entity_id = ${OTHER}`);
     expect(await settings(OTHER)).toEqual([]);
-    expect(
-      await run(executive, setDocumentTrial, { entityId: OTHER, trial: false }),
-    ).toEqual({ entityId: OTHER, trial: false });
+    expect(await run(executive, setDocumentTrial, { entityId: OTHER, trial: false })).toEqual({
+      entityId: OTHER,
+      trial: false,
+    });
     expect(await settings(OTHER)).toEqual([{ trial: false }]);
     await run(executive, setDocumentTrial, { entityId: OTHER, trial: true });
     const rows = await asMigrator(

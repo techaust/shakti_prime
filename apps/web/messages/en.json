@@ -4836,7 +4836,8 @@
       "procurement_po_approve": "Approve purchase orders",
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
       "procurement_po_print": "Print a purchase order for its vendor and email it",
-      "tally_connector_sync": "Send records from Tally"
+      "tally_connector_sync": "Send records from Tally",
+      "documents_classify": "Sort the documents customers send on WhatsApp"
     },
     "empty": "There are no roles to show.",
     "locked": {

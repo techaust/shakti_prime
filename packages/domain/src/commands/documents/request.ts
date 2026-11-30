@@ -118,13 +118,7 @@ export const requestDocuments = defineCommand({
     await ctx.tx
       .update(r)
       .set({ closedAt: ctx.now, closeReason: 'replaced' })
-      .where(
-        and(
-          eq(r.projectId, project.id),
-          eq(r.stepKey, input.stepKey),
-          isNull(r.closedAt),
-        ),
-      );
+      .where(and(eq(r.projectId, project.id), eq(r.stepKey, input.stepKey), isNull(r.closedAt)));
     const id = newId();
     const row: RequestRow = {
       id,

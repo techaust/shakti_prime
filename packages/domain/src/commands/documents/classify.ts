@@ -50,10 +50,7 @@ async function requestedRequirements(
 }
 
 /** Whether the company is in its trial: every document waits for a person (on with no row). */
-async function inTrial(
-  ctx: CommandContext,
-  entityId: number,
-): Promise<boolean> {
+async function inTrial(ctx: CommandContext, entityId: number): Promise<boolean> {
   const s = schema.documentSettings;
   const [row] = await ctx.tx
     .select({ trial: s.trial })
@@ -97,7 +94,10 @@ export const classifyDocument = defineCommand({
     const answer =
       input.answer === null
         ? null
-        : { kind: input.answer.kind, confidence: Math.round(input.answer.confidence * 1000) / 1000 };
+        : {
+            kind: input.answer.kind,
+            confidence: Math.round(input.answer.confidence * 1000) / 1000,
+          };
     const decision = decideFiling({
       trial: await inTrial(ctx, facts.entity_id),
       senderIsCustomer: facts.sender_is_customer,
@@ -111,7 +111,7 @@ export const classifyDocument = defineCommand({
       await ctx.tx.execute(sql`
         select app.document_intake_classified(${facts.id}::uuid, ${answer?.kind ?? null},
                                               ${answer?.confidence ?? null}::numeric,
-                                              ${decision.reason}, null, null)`);
+                                              ${decision.because}, null, null)`);
       ctx.audit({
         aggregateType: 'document_intake',
         aggregateId: facts.id,
@@ -121,10 +121,10 @@ export const classifyDocument = defineCommand({
           intakeState: 'masked',
           documentKind: answer?.kind ?? null,
           confidencePct: answer === null ? null : Math.round(answer.confidence * 100),
-          reviewReason: decision.reason,
+          reviewReason: decision.because,
         },
       });
-      return { intakeId: facts.id, state: 'masked' as const, reviewReason: decision.reason };
+      return { intakeId: facts.id, state: 'masked' as const, reviewReason: decision.because };
     }
 
     const { to } = transition(documentFilingMachine, intakeRecordOf(facts, false), 'file', {

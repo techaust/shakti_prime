@@ -31,9 +31,10 @@ describe('decideFiling (phase4 §2 question 9)', () => {
       confidence: 0.85,
       requirementKey: 'site_photos',
     });
-    expect(
-      decideFiling({ ...SURE, answer: { kind: 'site_photo', confidence: 0.849 } }),
-    ).toEqual({ file: false, reason: 'low_confidence' });
+    expect(decideFiling({ ...SURE, answer: { kind: 'site_photo', confidence: 0.849 } })).toEqual({
+      file: false,
+      because: 'low_confidence',
+    });
   });
 
   it('leaves a stranger’s file for a person, however sure the answer', () => {
@@ -43,24 +44,24 @@ describe('decideFiling (phase4 §2 question 9)', () => {
         senderIsCustomer: false,
         answer: { kind: 'electricity_bill', confidence: 1 },
       }),
-    ).toEqual({ file: false, reason: 'sender_not_customer' });
+    ).toEqual({ file: false, because: 'sender_not_customer' });
   });
 
   it('leaves everything for a person during the trial, saying what else would have stopped it', () => {
-    expect(decideFiling({ ...SURE, trial: true })).toEqual({ file: false, reason: 'trial' });
+    expect(decideFiling({ ...SURE, trial: true })).toEqual({ file: false, because: 'trial' });
     expect(
       decideFiling({ ...SURE, trial: true, answer: { kind: 'agreement', confidence: 0.99 } }),
-    ).toEqual({ file: false, reason: 'kind_not_requested' });
+    ).toEqual({ file: false, because: 'kind_not_requested' });
   });
 
   it('treats no answer as not sure', () => {
-    expect(decideFiling({ ...SURE, answer: null })).toEqual({ file: false, reason: 'not_sure' });
+    expect(decideFiling({ ...SURE, answer: null })).toEqual({ file: false, because: 'not_sure' });
   });
 
   it('files an identity or bank paper only as one', () => {
     expect(decideFiling({ ...SURE, identityPaper: true })).toEqual({
       file: false,
-      reason: 'identity_paper',
+      because: 'identity_paper',
     });
     expect(
       decideFiling({
@@ -75,6 +76,6 @@ describe('decideFiling (phase4 §2 question 9)', () => {
   it('leaves a kind the request did not ask for to a person', () => {
     expect(
       decideFiling({ ...SURE, answer: { kind: 'net_meter_certificate', confidence: 0.97 } }),
-    ).toEqual({ file: false, reason: 'kind_not_requested' });
+    ).toEqual({ file: false, because: 'kind_not_requested' });
   });
 });

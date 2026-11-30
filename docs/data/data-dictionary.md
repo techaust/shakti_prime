@@ -11,10 +11,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Platform:** [`audit_logs`](#audit_logs), [`feature_flags`](#feature_flags), [`files`](#files), [`idempotency_keys`](#idempotency_keys), [`import_jobs`](#import_jobs), [`import_mapping_templates`](#import_mapping_templates), [`import_rows`](#import_rows), [`notification_preferences`](#notification_preferences), [`notifications`](#notifications), [`outbox_events`](#outbox_events), [`push_subscriptions`](#push_subscriptions), [`retention_runs`](#retention_runs), [`saved_views`](#saved_views), [`webhook_inbox`](#webhook_inbox)
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
 - **Inventory and logistics:** [`bins`](#bins), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses), [`warranty_claim_costs`](#warranty_claim_costs), [`warranty_claims`](#warranty_claims)
-- **Projects and field:** [`crew_members`](#crew_members), [`crews`](#crews), [`document_requirements`](#document_requirements), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability)
+- **Projects and field:** [`crew_members`](#crew_members), [`crews`](#crews), [`document_intakes`](#document_intakes), [`document_requests`](#document_requests), [`document_requirements`](#document_requirements), [`document_settings`](#document_settings), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`document_intakes`](#document_intakes), [`document_requests`](#document_requests), [`document_settings`](#document_settings)
 - **HR:** [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
 - [Planned tables](#planned-tables)
 
@@ -6109,6 +6108,156 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `crews_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.read:own')) or (select app.has_perm('projects.schedule.write:entity')))`
 - `crews_update` (update, to app_user): using `(select app.has_perm('projects.schedule.write:entity')) and (select app.request_is_person()) and entity_id = any ((select app.entity_ids())::int[])`; with check `(select app.has_perm('projects.schedule.write:entity')) and (select app.request_is_person()) and entity_id = any ((select app.entity_ids())::int[])`
 
+### document_intakes
+
+**Catalogue entry** (05-database.md §6.6; created in 0295): `entity_id`, `request_id`, `project_id`, `account_id` (the project's customer), `thread_id`, `message_id`, `source_file_id` (the `whatsapp_media` file, unique), `state` (machine `document_filing`), `sender_is_customer`, `scan_clean`, `masked_file_id` (the masked copy kept as a `customer_document` of the customer), `sensitive`, `suggested_kind`, `confidence`, `classified_at`, `review_reason`, `document_id` once filed, `reject_reason`, `decided_by`; read with the project; written only by the definers of `documents.classify` (receive, scan, mask, classify); the masked copy of one waiting for a person is read by whoever writes its project, an identity paper only with `documents.sensitive.read` (`files_document_intake_read`, 0296)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `request_id` | uuid | no |  |  |
+| `project_id` | uuid | no |  |  |
+| `account_id` | uuid | no |  | → `accounts.id` |
+| `thread_id` | uuid | no |  |  |
+| `message_id` | uuid | no |  |  |
+| `source_file_id` | uuid | no |  |  |
+| `state` | text | no | `'pending'` |  |
+| `state_changed_at` | timestamp with time zone | no | `now()` |  |
+| `sender_is_customer` | boolean | no |  |  |
+| `scan_clean` | boolean | yes |  |  |
+| `masked_file_id` | uuid | yes |  |  |
+| `sensitive` | boolean | no | `false` |  |
+| `suggested_kind` | text | yes |  |  |
+| `confidence` | numeric(4, 3) | yes |  |  |
+| `classified_at` | timestamp with time zone | yes |  |  |
+| `review_reason` | text | yes |  |  |
+| `document_id` | uuid | yes |  |  |
+| `reject_reason` | text | yes |  |  |
+| `decided_by` | uuid | yes |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+| `updated_at` | timestamp with time zone | no | `now()` |  |
+| `created_by` | uuid | no |  | → `principals.id` |
+| `updated_by` | uuid | yes |  | → `principals.id` |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `document_intakes_masked_file_unique`: (`masked_file_id`)
+- `document_intakes_source_file_unique`: (`source_file_id`)
+
+**Foreign keys**
+
+- `document_intakes_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
+- `document_intakes_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
+- `document_intakes_decided_by_principals_id_fk`: (`decided_by`) → `principals` (`id`)
+- `document_intakes_document_fk`: (`document_id`, `entity_id`) → `documents` (`id`, `entity_id`)
+- `document_intakes_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `document_intakes_masked_file_fk`: (`masked_file_id`, `entity_id`) → `files` (`id`, `entity_id`)
+- `document_intakes_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
+- `document_intakes_request_fk`: (`request_id`, `entity_id`) → `document_requests` (`id`, `entity_id`)
+- `document_intakes_source_file_fk`: (`source_file_id`, `entity_id`) → `files` (`id`, `entity_id`)
+- `document_intakes_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
+- `document_intakes_updated_by_principals_id_fk`: (`updated_by`) → `principals` (`id`)
+
+**Check constraints**
+
+- `document_intakes_confidence_check`: `"document_intakes"."confidence" is null or "document_intakes"."confidence" between 0 and 1`
+- `document_intakes_filed_check`: `("document_intakes"."state" = 'ready') = ("document_intakes"."document_id" is not null)`
+- `document_intakes_masked_check`: `"document_intakes"."state" not in ('masked', 'ready') or "document_intakes"."masked_file_id" is not null`
+- `document_intakes_rejected_check`: `("document_intakes"."state" = 'rejected') = ("document_intakes"."reject_reason" is not null) and ("document_intakes"."reject_reason" is null or length(btrim("document_intakes"."reject_reason")) between 3 and 300)`
+- `document_intakes_review_reason_check`: `"document_intakes"."review_reason" is null or "document_intakes"."review_reason" in ('trial', 'sender_not_customer', 'not_sure', 'low_confidence', 'kind_not_requested', 'identity_paper')`
+- `document_intakes_state_check`: `"document_intakes"."state" in ('pending', 'scanning', 'masked', 'ready', 'rejected')`
+- `document_intakes_suggested_kind_check`: `"document_intakes"."suggested_kind" is null or "document_intakes"."suggested_kind" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')`
+- `document_intakes_suggestion_check`: `("document_intakes"."suggested_kind" is null) = ("document_intakes"."confidence" is null)`
+
+**Indexes**
+
+- `document_intakes_account_idx` (btree): `account_id`
+- `document_intakes_document_idx` (btree): `document_id`
+- `document_intakes_project_idx` (btree): `project_id`
+- `document_intakes_request_idx` (btree): `request_id`
+- `document_intakes_thread_idx` (btree): `thread_id`
+- `document_intakes_waiting_idx` (btree): `entity_id, created_at, id` where `"document_intakes"."state" = 'masked' and "document_intakes"."classified_at" is not null`
+
+**Triggers**
+
+- `set_updated_at`: before update, runs `app.set_updated_at()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `document_intakes_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.read:entity')) or ((select app.has_perm('projects.read:own')) and app.project_is_mine(project_id)))`
+
+### document_requests
+
+**Catalogue entry** (05-database.md §6.6; created in 0295): `entity_id`, `project_id` (composite key to `projects`), `account_id` (the project's customer when asked), `step_key`, `requirement_keys` (the step's mandatory keys not yet filed when asked), `requested_on` (the day in India; unique per project and step), `requested_at`, `requested_by`, `send_outcome` (`queued`, `no_template`, `template_not_approved`, `no_chat`, `opted_out`, `no_consent`) with `thread_id`, `message_id` and `sent_at` once sent, `closed_at` and `close_reason` (`replaced`, `fulfilled`); read with the project (`projects.read` per scope); made by a person who writes the project, for its own live customer (`documents.request.create`), closed by a person only as replaced; sent once and closed as fulfilled by the platform's definers (0296)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `project_id` | uuid | no |  |  |
+| `account_id` | uuid | no |  | → `accounts.id` |
+| `step_key` | text | no |  |  |
+| `requirement_keys` | text[] | no |  |  |
+| `requested_on` | date | no |  |  |
+| `requested_at` | timestamp with time zone | no | `now()` |  |
+| `requested_by` | uuid | no |  | → `principals.id` |
+| `send_outcome` | text | yes |  |  |
+| `thread_id` | uuid | yes |  |  |
+| `message_id` | uuid | yes |  |  |
+| `sent_at` | timestamp with time zone | yes |  |  |
+| `closed_at` | timestamp with time zone | yes |  |  |
+| `close_reason` | text | yes |  |  |
+| `updated_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `document_requests_daily_unique`: (`project_id`, `step_key`, `requested_on`)
+- `document_requests_id_entity_unique`: (`id`, `entity_id`)
+
+**Foreign keys**
+
+- `document_requests_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
+- `document_requests_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `document_requests_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
+- `document_requests_requested_by_principals_id_fk`: (`requested_by`) → `principals` (`id`)
+- `document_requests_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
+
+**Check constraints**
+
+- `document_requests_close_reason_check`: `"document_requests"."close_reason" is null or "document_requests"."close_reason" in ('replaced', 'fulfilled')`
+- `document_requests_closed_check`: `("document_requests"."closed_at" is null) = ("document_requests"."close_reason" is null)`
+- `document_requests_requirement_keys_check`: `cardinality("document_requests"."requirement_keys") between 1 and 9 and "document_requests"."requirement_keys" <@ array['electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof']::text[]`
+- `document_requests_send_outcome_check`: `"document_requests"."send_outcome" is null or "document_requests"."send_outcome" in ('queued', 'no_template', 'template_not_approved', 'no_chat', 'opted_out', 'no_consent')`
+- `document_requests_sent_check`: `("document_requests"."send_outcome" = 'queued') = ("document_requests"."message_id" is not null) and ("document_requests"."send_outcome" = 'queued') = ("document_requests"."thread_id" is not null) and ("document_requests"."send_outcome" is null) = ("document_requests"."sent_at" is null)`
+- `document_requests_step_key_check`: `"document_requests"."step_key" ~ '^[a-z][a-z0-9_]{1,39}$'`
+
+**Indexes**
+
+- `document_requests_account_idx` (btree): `account_id`
+- `document_requests_open_idx` (btree): `entity_id, account_id, requested_at desc` where `"document_requests"."closed_at" is null`
+- `document_requests_project_idx` (btree): `project_id, requested_at desc`
+- `document_requests_thread_idx` (btree): `thread_id`
+
+**Triggers**
+
+- `document_requests_guard`: before update, runs `app.document_requests_guard()`
+- `set_updated_at`: before update, runs `app.set_updated_at()`
+
+**Row-level security:** enabled and forced; 3 policies.
+
+- `document_requests_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and requested_by = (select app.user_id()) and send_outcome is null and closed_at is null and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(project_id))) and exists (select 1 from projects p where p.id = document_requests.project_id and p.entity_id = document_requests.entity_id and p.account_id = document_requests.account_id and p.state in ('active', 'on_hold'))`
+- `document_requests_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.read:entity')) or ((select app.has_perm('projects.read:own')) and app.project_is_mine(project_id)))`
+- `document_requests_replace` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and closed_at is null and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(project_id)))`; with check `entity_id = any ((select app.entity_ids())::int[]) and close_reason = 'replaced'`
+
 ### document_requirements
 
 **Catalogue entry** (05-database.md §6.6; created in 0292): `entity_id`, `flow` (`standard`, `surya_ghar`), `step_key`, `requirement_key`, `mandatory`, `accepted_kinds`, `position`, `active`; unique `(entity_id, flow, step_key, requirement_key)`; seeded per company from `WORKSHOP_DEFAULTS.documents.requirements` (keys only, a missing row added, none changed); read by every principal acting in the company; added or changed only with `documents.write:all` (`documents.requirement.set`), never deleted; `app.documents_missing()` answers a step's mandatory keys not yet filed (0289)
@@ -6160,6 +6309,37 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `document_requirements_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and created_by = (select app.user_id())`
 - `document_requirements_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[])`
 - `document_requirements_update` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all'))`; with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and updated_by = (select app.user_id())`
+
+### document_settings
+
+**Catalogue entry** (05-database.md §6.6; created in 0295): `entity_id` (key), `trial` (every document from WhatsApp waits for a person; a company with no row is in the trial), `updated_by`; read in the company, written only with `documents.write:all` (`documents.trial.set`) (0296)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `entity_id` | smallint | no |  | PK → `entities.id` |
+| `trial` | boolean | no | `true` |  |
+| `updated_at` | timestamp with time zone | no | `now()` |  |
+| `updated_by` | uuid | no |  | → `principals.id` |
+
+**Primary key**
+
+- (`entity_id`)
+
+**Foreign keys**
+
+- `document_settings_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `document_settings_updated_by_principals_id_fk`: (`updated_by`) → `principals` (`id`)
+
+**Triggers**
+
+- `document_settings_guard`: before update, runs `app.document_settings_guard()`
+- `set_updated_at`: before update, runs `app.set_updated_at()`
+
+**Row-level security:** enabled and forced; 3 policies.
+
+- `document_settings_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and updated_by = (select app.user_id())`
+- `document_settings_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[])`
+- `document_settings_update` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all'))`; with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and updated_by = (select app.user_id())`
 
 ### documents
 
@@ -7817,189 +7997,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### document_intakes
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `request_id` | uuid | no |  |  |
-| `project_id` | uuid | no |  |  |
-| `account_id` | uuid | no |  | → `accounts.id` |
-| `thread_id` | uuid | no |  |  |
-| `message_id` | uuid | no |  |  |
-| `source_file_id` | uuid | no |  |  |
-| `state` | text | no | `'pending'` |  |
-| `state_changed_at` | timestamp with time zone | no | `now()` |  |
-| `sender_is_customer` | boolean | no |  |  |
-| `scan_clean` | boolean | yes |  |  |
-| `masked_file_id` | uuid | yes |  |  |
-| `sensitive` | boolean | no | `false` |  |
-| `suggested_kind` | text | yes |  |  |
-| `confidence` | numeric(4, 3) | yes |  |  |
-| `classified_at` | timestamp with time zone | yes |  |  |
-| `review_reason` | text | yes |  |  |
-| `document_id` | uuid | yes |  |  |
-| `reject_reason` | text | yes |  |  |
-| `decided_by` | uuid | yes |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-| `updated_at` | timestamp with time zone | no | `now()` |  |
-| `created_by` | uuid | no |  | → `principals.id` |
-| `updated_by` | uuid | yes |  | → `principals.id` |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `document_intakes_masked_file_unique`: (`masked_file_id`)
-- `document_intakes_source_file_unique`: (`source_file_id`)
-
-**Foreign keys**
-
-- `document_intakes_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
-- `document_intakes_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
-- `document_intakes_decided_by_principals_id_fk`: (`decided_by`) → `principals` (`id`)
-- `document_intakes_document_fk`: (`document_id`, `entity_id`) → `documents` (`id`, `entity_id`)
-- `document_intakes_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `document_intakes_masked_file_fk`: (`masked_file_id`, `entity_id`) → `files` (`id`, `entity_id`)
-- `document_intakes_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
-- `document_intakes_request_fk`: (`request_id`, `entity_id`) → `document_requests` (`id`, `entity_id`)
-- `document_intakes_source_file_fk`: (`source_file_id`, `entity_id`) → `files` (`id`, `entity_id`)
-- `document_intakes_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
-- `document_intakes_updated_by_principals_id_fk`: (`updated_by`) → `principals` (`id`)
-
-**Check constraints**
-
-- `document_intakes_confidence_check`: `"document_intakes"."confidence" is null or "document_intakes"."confidence" between 0 and 1`
-- `document_intakes_filed_check`: `("document_intakes"."state" = 'ready') = ("document_intakes"."document_id" is not null)`
-- `document_intakes_masked_check`: `"document_intakes"."state" not in ('masked', 'ready') or "document_intakes"."masked_file_id" is not null`
-- `document_intakes_rejected_check`: `("document_intakes"."state" = 'rejected') = ("document_intakes"."reject_reason" is not null) and ("document_intakes"."reject_reason" is null or length(btrim("document_intakes"."reject_reason")) between 3 and 300)`
-- `document_intakes_review_reason_check`: `"document_intakes"."review_reason" is null or "document_intakes"."review_reason" in ('trial', 'sender_not_customer', 'not_sure', 'low_confidence', 'kind_not_requested', 'identity_paper')`
-- `document_intakes_state_check`: `"document_intakes"."state" in ('pending', 'scanning', 'masked', 'ready', 'rejected')`
-- `document_intakes_suggested_kind_check`: `"document_intakes"."suggested_kind" is null or "document_intakes"."suggested_kind" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')`
-- `document_intakes_suggestion_check`: `("document_intakes"."suggested_kind" is null) = ("document_intakes"."confidence" is null)`
-
-**Indexes**
-
-- `document_intakes_account_idx` (btree): `account_id`
-- `document_intakes_document_idx` (btree): `document_id`
-- `document_intakes_project_idx` (btree): `project_id`
-- `document_intakes_request_idx` (btree): `request_id`
-- `document_intakes_thread_idx` (btree): `thread_id`
-- `document_intakes_waiting_idx` (btree): `entity_id, created_at, id` where `"document_intakes"."state" = 'masked' and "document_intakes"."classified_at" is not null`
-
-**Triggers**
-
-- `set_updated_at`: before update, runs `app.set_updated_at()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `document_intakes_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.read:entity')) or ((select app.has_perm('projects.read:own')) and app.project_is_mine(project_id)))`
-
-### document_requests
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `project_id` | uuid | no |  |  |
-| `account_id` | uuid | no |  | → `accounts.id` |
-| `step_key` | text | no |  |  |
-| `requirement_keys` | text[] | no |  |  |
-| `requested_on` | date | no |  |  |
-| `requested_at` | timestamp with time zone | no | `now()` |  |
-| `requested_by` | uuid | no |  | → `principals.id` |
-| `send_outcome` | text | yes |  |  |
-| `thread_id` | uuid | yes |  |  |
-| `message_id` | uuid | yes |  |  |
-| `sent_at` | timestamp with time zone | yes |  |  |
-| `closed_at` | timestamp with time zone | yes |  |  |
-| `close_reason` | text | yes |  |  |
-| `updated_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `document_requests_daily_unique`: (`project_id`, `step_key`, `requested_on`)
-- `document_requests_id_entity_unique`: (`id`, `entity_id`)
-
-**Foreign keys**
-
-- `document_requests_account_id_accounts_id_fk`: (`account_id`) → `accounts` (`id`)
-- `document_requests_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `document_requests_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
-- `document_requests_requested_by_principals_id_fk`: (`requested_by`) → `principals` (`id`)
-- `document_requests_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
-
-**Check constraints**
-
-- `document_requests_close_reason_check`: `"document_requests"."close_reason" is null or "document_requests"."close_reason" in ('replaced', 'fulfilled')`
-- `document_requests_closed_check`: `("document_requests"."closed_at" is null) = ("document_requests"."close_reason" is null)`
-- `document_requests_requirement_keys_check`: `cardinality("document_requests"."requirement_keys") between 1 and 9 and "document_requests"."requirement_keys" <@ array['electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof']::text[]`
-- `document_requests_send_outcome_check`: `"document_requests"."send_outcome" is null or "document_requests"."send_outcome" in ('queued', 'no_template', 'template_not_approved', 'no_chat', 'opted_out', 'no_consent')`
-- `document_requests_sent_check`: `("document_requests"."send_outcome" = 'queued') = ("document_requests"."message_id" is not null) and ("document_requests"."send_outcome" = 'queued') = ("document_requests"."thread_id" is not null) and ("document_requests"."send_outcome" is null) = ("document_requests"."sent_at" is null)`
-- `document_requests_step_key_check`: `"document_requests"."step_key" ~ '^[a-z][a-z0-9_]{1,39}$'`
-
-**Indexes**
-
-- `document_requests_account_idx` (btree): `account_id`
-- `document_requests_open_idx` (btree): `entity_id, account_id, requested_at desc` where `"document_requests"."closed_at" is null`
-- `document_requests_project_idx` (btree): `project_id, requested_at desc`
-- `document_requests_thread_idx` (btree): `thread_id`
-
-**Triggers**
-
-- `document_requests_guard`: before update, runs `app.document_requests_guard()`
-- `set_updated_at`: before update, runs `app.set_updated_at()`
-
-**Row-level security:** enabled and forced; 3 policies.
-
-- `document_requests_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and requested_by = (select app.user_id()) and send_outcome is null and closed_at is null and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(project_id))) and exists (select 1 from projects p where p.id = document_requests.project_id and p.entity_id = document_requests.entity_id and p.account_id = document_requests.account_id and p.state in ('active', 'on_hold'))`
-- `document_requests_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('projects.read:entity')) or ((select app.has_perm('projects.read:own')) and app.project_is_mine(project_id)))`
-- `document_requests_replace` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and closed_at is null and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(project_id)))`; with check `entity_id = any ((select app.entity_ids())::int[]) and close_reason = 'replaced'`
-
-### document_settings
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `entity_id` | smallint | no |  | PK → `entities.id` |
-| `trial` | boolean | no | `true` |  |
-| `updated_at` | timestamp with time zone | no | `now()` |  |
-| `updated_by` | uuid | no |  | → `principals.id` |
-
-**Primary key**
-
-- (`entity_id`)
-
-**Foreign keys**
-
-- `document_settings_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `document_settings_updated_by_principals_id_fk`: (`updated_by`) → `principals` (`id`)
-
-**Triggers**
-
-- `document_settings_guard`: before update, runs `app.document_settings_guard()`
-- `set_updated_at`: before update, runs `app.set_updated_at()`
-
-**Row-level security:** enabled and forced; 3 policies.
-
-- `document_settings_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and updated_by = (select app.user_id())`
-- `document_settings_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[])`
-- `document_settings_update` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all'))`; with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('documents.write:all')) and updated_by = (select app.user_id())`
 
 ## HR
 

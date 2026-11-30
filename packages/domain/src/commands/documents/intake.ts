@@ -197,9 +197,7 @@ export const scanDocumentIntake = defineCommand({
       params: {},
     });
     const clean = scannedClean(ctx, facts);
-    await ctx.tx.execute(
-      sql`select app.document_intake_scanned(${facts.id}::uuid, ${clean})`,
-    );
+    await ctx.tx.execute(sql`select app.document_intake_scanned(${facts.id}::uuid, ${clean})`);
     ctx.audit({
       aggregateType: 'document_intake',
       aggregateId: facts.id,

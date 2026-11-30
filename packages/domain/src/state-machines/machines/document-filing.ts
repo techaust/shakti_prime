@@ -123,7 +123,7 @@ export const documentFilingMachine = defineMachine<
       permission: null,
       system: true,
       guard: clean,
-      note: 'The masked copy kept as a customer document of the project\'s customer (`documents.intake.mask`).',
+      note: "The masked copy kept as a customer document of the project's customer (`documents.intake.mask`).",
       effects: [
         {
           key: 'ocr_mask',

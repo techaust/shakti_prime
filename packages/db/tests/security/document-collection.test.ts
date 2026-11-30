@@ -255,10 +255,12 @@ describe('document_settings', () => {
     expect(await failure(write(gm, false))).toContain('row-level security');
     await write(principalFor('executive', [2], { id: executive.id }), false);
     const read = (who: Principal) =>
-      asPrincipal(who, async ({ tx }) =>
-        (await tx.execute(
-          sql`select trial from document_settings where entity_id = 2`,
-        )) as unknown as { trial: boolean }[],
+      asPrincipal(
+        who,
+        async ({ tx }) =>
+          (await tx.execute(
+            sql`select trial from document_settings where entity_id = 2`,
+          )) as unknown as { trial: boolean }[],
       );
     expect(await read(gm)).toEqual([{ trial: false }]);
     expect(await read(principalFor('field_engineer', [E]))).toEqual([]);

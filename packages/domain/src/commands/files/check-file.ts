@@ -185,7 +185,6 @@ const PAGED_PURPOSES: ReadonlySet<string> = new Set([
   'whatsapp_media',
 ]);
 
-
 /**
  * `files.file.continue_check`: a vault PDF is masked one page per delivery (a page takes about half
  * a minute, and a delivery lives for a minute), so after each page the worker sends the file's
