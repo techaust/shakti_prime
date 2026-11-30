@@ -73,8 +73,18 @@ export async function prepareDatabase(): Promise<void> {
   }
   await runMigrations();
   await runSeeds();
-  // The suites write events but never run the publisher. Left pending, they would age past the
-  // readiness limit and turn a later run's readiness check down, so they are marked delivered.
+  // Left pending, the events of an earlier run would age past the readiness limit and turn a
+  // later run's readiness check down.
+  await settleOutbox();
+}
+
+/**
+ * Marks every waiting event delivered; a dead letter stays as it is. The suites' commands write
+ * events but run no publisher, so each file leaves its events waiting, and a publisher run claims
+ * the oldest due events first, a hundred at a time. A test that waits for a run to reach its own
+ * event calls this before writing it, so what earlier files left never stands ahead of it.
+ */
+export async function settleOutbox(): Promise<void> {
   await asMigrator(
     (m) => m`update outbox_events set published_at = now()
               where published_at is null and dead_lettered_at is null`,
@@ -424,6 +434,10 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
+  // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
+  'warranty_claims',
+  'warranty_claim_costs',
   // TC2: a company's Tally mirror, read with finance.read for the company (purchase vouchers with
   // procurement.rate.read as well) and written only by the connector's definers; the companies
   // mapped to a connector and their cursors, read by an Executive too
@@ -482,6 +496,13 @@ export const ENTITY_TABLES = [
   // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
   'lenders',
   'customer_loans',
+  // J5: a company's crews, read by any holder of projects.read there; its visits, read with
+  // projects.read for the company, by its schedulers, or by the person on one; time away, read by
+  // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)
+  'crews',
+  'crew_members',
+  'schedule_slots',
+  'unavailability',
 ] as const;
 
 /**

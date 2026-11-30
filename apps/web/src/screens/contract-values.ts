@@ -1,4 +1,6 @@
 import type {
+  // J5 scheduling board
+  UnavailabilityKind,
   // TC2 Tally ingest
   TallyCompanyProblem,
   TallyConnectorAlert,
@@ -20,6 +22,8 @@ import type {
   SerialState,
   StockAdjustment,
   StockReason,
+  WarrantyClaimState,
+  WarrantySettlement,
   WarehouseKind,
   AccountType,
   ActivityType,
@@ -729,6 +733,8 @@ export const IMPLEMENTED_IMPORT_KINDS = [
   'opening_stock',
   // C5: the catalogue's items.
   'items',
+  // R3 warranty claims: the installed base.
+  'installed_base',
 ] as const satisfies readonly ImportKind[];
 
 /** The most sites later rows of one customer add to it from one file (`MORE_SITES_MAX`). */
@@ -1097,6 +1103,23 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// R3 warranty claims
+/** The states of a warranty claim, in the order its steps run. */
+export const WARRANTY_CLAIM_STATES = [
+  'raised',
+  'serial_identified',
+  'replacement_issued',
+  'rma_raised',
+  'closed',
+  'rejected',
+] as const satisfies readonly WarrantyClaimState[];
+
+/** How a supplier settles a claim. */
+export const WARRANTY_SETTLEMENTS = [
+  'credit',
+  'replacement',
+] as const satisfies readonly WarrantySettlement[];
+
 // TC2 Tally ingest.
 /** Why a connector is not reading a Tally company, from its heartbeat. */
 export const TALLY_COMPANY_PROBLEMS = [
@@ -1254,6 +1277,13 @@ export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies reado
 /** At most this many labels in one sheet, and in one reprint. */
 export const LABEL_SHEET_MAX = 500;
 export const LABEL_REPRINT_MAX = 100;
+// J5 scheduling board
+/** The kinds of a person's time away. */
+export const UNAVAILABILITY_KINDS = [
+  'leave',
+  'training',
+  'other',
+] as const satisfies readonly UnavailabilityKind[];
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 /** When a payment falls due, in the order Settings › Payment terms offers them. */

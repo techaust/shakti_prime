@@ -215,6 +215,21 @@ export {
   updateHub,
 } from './commands/inventory/hubs';
 export { adjustStock, reverseStock, transferStock } from './commands/inventory/stock';
+// R3 warranty claims
+export {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from './commands/inventory/warranty';
+export {
+  getWarrantyClaim,
+  listClaimSerials,
+  listWarrantyClaims,
+  readWarrantyClaimCosts,
+} from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
@@ -1133,3 +1148,33 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+export {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from './commands/projects/schedule-slots';
+export { saveCrew } from './commands/projects/schedule-crews';
+export {
+  recordUnavailability,
+  removeUnavailability,
+} from './commands/projects/schedule-unavailability';
+export {
+  findScheduleConflicts,
+  suggestSlots,
+  travelMinutes,
+  type SlotSuggestion,
+  type VisitFact,
+} from './projects/schedule';
+export {
+  boardSlotsQuery,
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  scheduleQueueQuery,
+  suggestScheduleSlots,
+} from './queries/projects/schedule-board';

@@ -139,6 +139,45 @@ describe('inventory.hub.* and inventory.bin.*', () => {
     expect(row?.n).toBeGreaterThan(0);
   });
 
+  it('give a transit hub more bins than one statement can carry, each audited', async () => {
+    // 140 godowns and factories in use make 9,730 pairs: past Postgres's 65,534 values in one
+    // statement for the bins (7 values a row) and for their audit rows (16 values a row).
+    const sites = 140;
+    const live = async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from warehouses
+           where kind <> 'transit' and archived_at is null`,
+      );
+      return row?.n ?? 0;
+    };
+    for (let n = await live(); n < sites; n += 1) await run<HubOut>(exec, createHub, godown());
+    const n = await live();
+    const transit = await run<HubOut>(exec, createHub, {
+      code: code('T'),
+      name: 'Between the sites',
+      kind: 'transit',
+    });
+    try {
+      const pairs = (n * (n - 1)) / 2;
+      expect(transit.bins).toHaveLength(pairs);
+      expect(new Set(transit.bins.map((b) => b.pairHubIds?.join())).size).toBe(pairs);
+      const [audited] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from audit_logs a
+            join bins b on b.id::text = a.aggregate_id
+           where b.warehouse_id = ${transit.id}
+             and a.aggregate_type = 'bin'
+             and a.command = 'inventory.hub.create'
+             and a.outcome = 'ok'`,
+      );
+      expect(audited?.n).toBe(pairs);
+    } finally {
+      // Out of use, so the hubs later runs make do not each add a bin to it.
+      await run(exec, archiveHub, { hubId: transit.id });
+    }
+  }, 300_000);
+
   it('give two pairs whose codes join to the same text two transit bin codes (review probe C)', async () => {
     const [live] = await asMigrator(
       (m) => m<{ id: string }[]>`
