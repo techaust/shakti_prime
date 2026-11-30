@@ -127,6 +127,28 @@ describe('agent_run_traces', () => {
     ).toMatch(/append-only/);
   });
 
+  it('goes with the lead or customer the anonymisation names, and with that customer’s chats', async () => {
+    const lead = newId();
+    const other = newId();
+    const runs = [newId(), newId()];
+    const traces = [newId(), newId()];
+    for (const run of runs) await runAs(copilot(), insertRun(run));
+    await asMigrator(async (m) => {
+      await m`insert into agent_run_traces (id, entity_id, run_id, agent, subject_type, subject_id, calls_json)
+              values (${traces[0] ?? ''}, 1, ${runs[0] ?? ''}, 'agent:copilot', 'opportunity', ${lead}, ${CALLS}::text::jsonb),
+                     (${traces[1] ?? ''}, 1, ${runs[1] ?? ''}, 'agent:copilot', 'opportunity', ${other}, ${CALLS}::text::jsonb)`;
+      await m.begin(async (tx) => {
+        await tx`insert into app.lead_anonymise_scope (tx, subject_id)
+                 values (pg_current_xact_id(), ${lead})`;
+        await tx`delete from app.lead_anonymise_scope where subject_id = ${lead}`;
+      });
+    });
+    const left = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from agent_run_traces where id = any(${traces})`,
+    );
+    expect(left.map((r) => r.id)).toEqual([traces[1]]);
+  });
+
   it('the daily sweep removes traces older than its days and keeps the rest', async () => {
     const run = newId();
     const old = newId();

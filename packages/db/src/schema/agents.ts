@@ -352,6 +352,12 @@ export const agentRunTraces = pgTable(
       .references(() => entities.id),
     runId: uuid('run_id').notNull(),
     agent: text('agent').notNull(),
+    // What the run was about, when it says (the lead or customer of its step or its proposal),
+    // and the WhatsApp chat its run was bound to: the lead anonymisation removes the traces of
+    // what it anonymises by these.
+    subjectType: text('subject_type'),
+    subjectId: uuid('subject_id'),
+    threadId: uuid('thread_id'),
     callsJson: jsonb('calls_json').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -365,11 +371,26 @@ export const agentRunTraces = pgTable(
     unique('agent_run_traces_run_unique').on(t.runId, t.entityId),
     check('agent_run_traces_agent_check', sql`${t.agent} like 'agent:%'`),
     check(
+      'agent_run_traces_subject_type_check',
+      sql`${t.subjectType} in ('opportunity', 'account')`,
+    ),
+    check(
+      'agent_run_traces_subject_check',
+      sql`(${t.subjectType} is null) = (${t.subjectId} is null)`,
+    ),
+    check(
       'agent_run_traces_calls_check',
       sql`jsonb_typeof(${t.callsJson}) = 'array' and jsonb_array_length(${t.callsJson}) between 1 and 8 and pg_column_size(${t.callsJson}) <= 1000000`,
     ),
     // A company's traces by time: the reads on screen and the daily sweep.
     index('agent_run_traces_entity_created_idx').on(t.entityId, t.createdAt),
+    // The anonymisation's removal of a lead's or customer's traces, and of a chat's.
+    index('agent_run_traces_subject_idx')
+      .on(t.subjectId)
+      .where(sql`${t.subjectId} is not null`),
+    index('agent_run_traces_thread_idx')
+      .on(t.threadId)
+      .where(sql`${t.threadId} is not null`),
   ],
 );
 // --- End of AU1 ---------------------------------------------------------------------------------

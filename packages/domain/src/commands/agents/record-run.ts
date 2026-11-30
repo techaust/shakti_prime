@@ -9,7 +9,7 @@ import {
   type PermissionKey,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   AGENT_ACTION_TYPES,
   actionTypeOf,
@@ -190,12 +190,22 @@ export const recordAgentRun = defineCommand({
       requestId: ctx.requestId,
     });
     // AU1: the run's masked prompts and answers, in its own transaction, read only with audit.read.
+    // It names what the run was about and the chat it was bound to, so the lead anonymisation
+    // removes it with them.
     if (input.trace !== undefined) {
+      const subject =
+        input.subject ??
+        (input.proposal === undefined
+          ? undefined
+          : { type: input.proposal.subjectType, id: input.proposal.subjectId });
       await ctx.tx.insert(schema.agentRunTraces).values({
         id: newId(),
         entityId: input.entityId,
         runId,
         agent: input.agent,
+        subjectType: subject?.type ?? null,
+        subjectId: subject?.id ?? null,
+        threadId: sql`app.agent_thread_id()`,
         callsJson: input.trace,
       });
     }

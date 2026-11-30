@@ -1,5 +1,5 @@
 {
-  "id": "5b2a0ebb-92e8-48e6-ac7c-792d4baf4117",
+  "id": "a2e4d568-92a7-4b63-8014-daef3b1dbc6a",
   "prevId": "8b404bd0-7835-4baf-a129-5bf0e1bae34d",
   "version": "7",
   "dialect": "postgresql",
@@ -1597,6 +1597,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "calls_json": {
           "name": "calls_json",
           "type": "jsonb",
@@ -1629,6 +1647,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_subject_idx": {
+          "name": "agent_run_traces_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"subject_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_thread_idx": {
+          "name": "agent_run_traces_thread_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"thread_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1680,6 +1730,14 @@
         "agent_run_traces_agent_check": {
           "name": "agent_run_traces_agent_check",
           "value": "\"agent_run_traces\".\"agent\" like 'agent:%'"
+        },
+        "agent_run_traces_subject_type_check": {
+          "name": "agent_run_traces_subject_type_check",
+          "value": "\"agent_run_traces\".\"subject_type\" in ('opportunity', 'account')"
+        },
+        "agent_run_traces_subject_check": {
+          "name": "agent_run_traces_subject_check",
+          "value": "(\"agent_run_traces\".\"subject_type\" is null) = (\"agent_run_traces\".\"subject_id\" is null)"
         },
         "agent_run_traces_calls_check": {
           "name": "agent_run_traces_calls_check",

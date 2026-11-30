@@ -380,6 +380,7 @@ export async function runCopilot(
         eventId: input.eventId,
         purpose,
         actionType: COPILOT_PART_ACTION_TYPES[part],
+        subject: { type: 'opportunity', id: input.opportunityId },
         decide: async (model) => (await verdictsOf(model))[part],
         ceilings: copilotCeilings(input.entityId),
       },

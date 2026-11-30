@@ -4209,7 +4209,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### agent_run_traces
 
-**Catalogue entry** (05-database.md §6.9; created in 0294; written once): `entity_id`, `run_id` (composite key to the run's `(id, entity_id)`, one trace a run), `agent`, `calls_json` (each model call of the run as the model saw it, identity numbers masked: `model`, `system`, `prompt`, `answer`; 1 to 8 calls, each text at most 24,000 characters), `created_at`; written by the agent itself in the run's transaction (`agents.run.record`, the insert policy asks `app.agent_run_of_caller()`), read only with `audit.read` in the company, never updated, removed after `WORKSHOP_DEFAULTS.retention.agentTraceDays` (30) by the daily `agent-run-traces-purge` (§7)
+**Catalogue entry** (05-database.md §6.9; created in 0294; written once): `entity_id`, `run_id` (composite key to the run's `(id, entity_id)`, one trace a run), `agent`, `subject_type` and `subject_id` (the lead or customer the run read or proposed about, both or neither), `thread_id` (the WhatsApp chat the run was bound to, `app.agent_thread_id()`), `calls_json` (each model call of the run as the model saw it, identity numbers masked: `model`, `system`, `prompt`, `answer`; 1 to 8 calls, each text at most 24,000 characters), `created_at`; written by the agent itself in the run's transaction (`agents.run.record`, the insert policy asks `app.agent_run_of_caller()`), read only with `audit.read` in the company, never updated, removed after `WORKSHOP_DEFAULTS.retention.agentTraceDays` (30) by the daily `agent-run-traces-purge` (§7), and at once with a lead or customer the lead anonymisation names in `app.lead_anonymise_scope` (by `subject_id`, or a chat of the customer by `thread_id`; the trigger `app.drop_anonymised_agent_traces()`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4217,6 +4217,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `entity_id` | smallint | no |  | → `entities.id` |
 | `run_id` | uuid | no |  |  |
 | `agent` | text | no |  |  |
+| `subject_type` | text | yes |  |  |
+| `subject_id` | uuid | yes |  |  |
+| `thread_id` | uuid | yes |  |  |
 | `calls_json` | jsonb | no |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 
@@ -4237,10 +4240,14 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `agent_run_traces_agent_check`: `"agent_run_traces"."agent" like 'agent:%'`
 - `agent_run_traces_calls_check`: `jsonb_typeof("agent_run_traces"."calls_json") = 'array' and jsonb_array_length("agent_run_traces"."calls_json") between 1 and 8 and pg_column_size("agent_run_traces"."calls_json") <= 1000000`
+- `agent_run_traces_subject_check`: `("agent_run_traces"."subject_type" is null) = ("agent_run_traces"."subject_id" is null)`
+- `agent_run_traces_subject_type_check`: `"agent_run_traces"."subject_type" in ('opportunity', 'account')`
 
 **Indexes**
 
 - `agent_run_traces_entity_created_idx` (btree): `entity_id, created_at`
+- `agent_run_traces_subject_idx` (btree): `subject_id` where `"agent_run_traces"."subject_id" is not null`
+- `agent_run_traces_thread_idx` (btree): `thread_id` where `"agent_run_traces"."thread_id" is not null`
 
 **Triggers**
 

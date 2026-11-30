@@ -288,6 +288,8 @@ export const RecordAgentRunInput = z
     filterReason: AgentFilterReasonSchema.optional(),
     /** AU1: each model call of the run, masked, kept in `agent_run_traces`. */
     trace: z.array(AgentTraceCallSchema).min(1).max(AGENT_TRACE_CALLS_MAX).optional(),
+    /** AU1: the lead or customer the run read, named on its trace; else the proposal's. */
+    subject: z.object({ type: InboxSubjectTypeSchema, id: IdSchema }).strict().optional(),
   })
   .strict()
   .refine((i) => i.proposal === undefined || i.ended === 'completed', {

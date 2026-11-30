@@ -207,6 +207,12 @@ describe('runAgentStep with a stand-in agent', () => {
           select calls_json as calls from agent_run_traces where run_id = ${answer.runId}`,
       );
       expect(trace?.calls).toHaveLength(1);
+      // It names the lead the proposal is about, so the lead anonymisation removes it with it.
+      const [about] = await asMigrator(
+        (m) => m<{ subject_type: string; subject_id: string }[]>`
+          select subject_type, subject_id from agent_run_traces where run_id = ${answer.runId}`,
+      );
+      expect(about).toEqual({ subject_type: 'opportunity', subject_id: lead });
       expect(trace?.calls[0]).toMatchObject({
         model: 'claude-haiku-4-5-20251001',
         system: 'You decide when a farmer should be called again.',

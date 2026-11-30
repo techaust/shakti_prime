@@ -75,6 +75,11 @@ export interface AgentStep {
    */
   threadId?: string;
   /**
+   * AU1: the lead or customer the step reads, named on the run's trace so the lead anonymisation
+   * removes the trace with it; a proposal's subject stands in when the step names none.
+   */
+  subject?: { type: 'opportunity' | 'account'; id: string };
+  /**
    * The agent's own work: the action it proposes, null for nothing to do, or the reason its own
    * output filter refused what the model proposed (`{ filtered }`), which is recorded as such.
    */
@@ -232,6 +237,7 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
     costPaise,
     durationMs: Math.max(0, now().getTime() - started),
     ...(trace.length === 0 ? {} : { trace }),
+    ...(step.subject === undefined ? {} : { subject: step.subject }),
   };
   const record = async (input: object, requestScope: typeof scope): Promise<AgentRunDto> => {
     try {

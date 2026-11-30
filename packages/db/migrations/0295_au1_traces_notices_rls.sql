@@ -93,3 +93,24 @@ $$;
 revoke execute on function app.notice_executives(smallint) from public, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
 grant execute on function app.notice_executives(smallint) to app_user;
+--> statement-breakpoint
+
+-- 4. The lead anonymisation (0142) names what it anonymises in app.lead_anonymise_scope; a run's
+--    trace about any of them goes with it: by the lead or customer the run was about, or by a
+--    WhatsApp chat of that customer the run was bound to. The traces hold what the model read
+--    about them, so none may outlive the anonymisation; the scope table is the owner's alone.
+create or replace function app.drop_anonymised_agent_traces() returns trigger
+  language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.agent_run_traces r
+   where r.subject_id = new.subject_id
+      or r.thread_id in (select t.id from public.whatsapp_threads t
+                          where t.account_id = new.subject_id);
+  return new;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.drop_anonymised_agent_traces() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
+--> statement-breakpoint
+create trigger lead_anonymise_scope_drop_traces after insert on app.lead_anonymise_scope
+  for each row execute function app.drop_anonymised_agent_traces();

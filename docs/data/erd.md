@@ -1241,6 +1241,9 @@ erDiagram
     smallint entity_id FK
     uuid run_id FK
     text agent
+    text subject_type "null"
+    uuid subject_id "null"
+    uuid thread_id "null"
     jsonb calls_json
     timestamptz created_at
   }
