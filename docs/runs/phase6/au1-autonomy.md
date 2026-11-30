@@ -222,3 +222,34 @@ Also: the agents page keeps `screenAccess(navRequires('admin-agents'))` on one l
 - Journeys on `desktop-light` (after `e2e:seed`): 28 passed, 2 failed on screenshots only: `admin-agents` (changed by design, fix 10) and `agent-inbox` (unchanged screen, outside the Linux image). `autonomy.spec.ts` 4 of 4 passed.
 
 **For integration:** the `admin-agents` baselines on every project; `0293`'s reversal definer changed in place (unmerged); CLAUDE.md's checks line is the lead's to confirm.
+
+### 30-11-2026, re-check of the fix round (cloud VM, worktree `au1-autonomy`, of `efe39696`)
+Read `a382ea59..efe39696` (nine commits), the fix-round report and the lead's triage. **Verdict: 1 to 5 and 7 to 10 are fixed as the triage settled them; 6 stays (the owner's). Nothing new blocks the merge.**
+
+| # | State | Evidence |
+|---|---|---|
+| 1 | Fixed | `checks_path` in `automerge.yml` and `CHECKS` in `checks-ok-lapse.yml` add the same four lines (the lapse workflow holds one copy of the rule, and `merge-workflows.test.ts` holds the two equal). I ran the workflow's own `MERGE_RULE` and `CHECKS` with `jq` on a single-file pull request: `copilot/prompt.ts`, `ask/prompt.ts`, a future `sizing/prompt.ts`, `triage-sets.ts`, `agent-defaults.ts`, `models.ts` and `eval-copilot.ts` give "skip: changes the checks … waits for the owner's checks-ok label", and the lapse rule names them; with `checks-ok` the prompt gives "merge". `copilot/filter.ts`, `runtime.ts`, `prompt.test.ts`, `concierge-sets.test.ts`, `fixtures/ask-data.ts`, `scripts/machines-docs.ts`, `workshop-defaults.ts`, `crm/tasks.ts`, `en.json`, a migration, a screen and a design document give "merge". So nothing a slice normally changes became a checks path; an agent slice's prompt or `AGENT_DEFAULTS` change now waits for the owner, as decided. The test builds the predicate from the rule's regular expressions in JavaScript and does not run `jq`; the two agree on every path above. AGENTS §8, CLAUDE.md (the lead to confirm) and TESTING §6 name the files. |
+| 2 | Fixed | The job sets no `env`. The first step reads only `secrets.ANTHROPIC_API_KEY != ''`. Only "Run each agent's sets" holds the key. `pnpm install --frozen-lockfile --ignore-scripts`: the workspace has no install script of its own, and tsx's esbuild finds its binary in `@esbuild/linux-x64` (in the lockfile), so the evals need no build script. `agent-evals-workflow.test.ts` holds all of this. Not run in Actions: it needs the owner's key. |
+| 3 | Fixed | DATABASE §4.1 has rows for `app.agent_run_of_caller()` (named as an exception that checks no permission, with its reason), `app.notice_executives()`, `app.purge_agent_run_traces()` and `app.drop_anonymised_agent_traces()`. The db test holds the six AU1 definers to the table. |
+| 4 | Fixed | The GM journey opens the GM's company, which is seeded with the same record. It sees the figures and the rule met, and no Sign off. An Executive at `?company=1` sees Sign off on the same card. Passed on all three projects. |
+| 5 | Fixed | `app.agent_note_reversal()` casts each fact to its column's type (`numeric(6,2)`, `(8,2)`, `(14,2)`, `integer`, text) and compares with `is distinct from`. The contract's bounds keep every cast inside its column. The domain test covers 7.555 (kept as 7.56) with no reversal on an unrelated save, and a demotion on 7.5. `0293` was edited in place, which is fine since it is unmerged. |
+| 7 | Fixed | TESTING §5 and SECURITY's three eval lines say the evals run by hand and in `agent-evals.yml`; TESTING §6 has the workflow's paragraph. |
+| 8 | Fixed | `InboxItemDto.refusalReason` comes from `agent_actions.refusal_reason`. The card shows "The agent tried to do this on its own but could not…" and the reason's catalogue sentence (or the `internal` sentence for an unknown reason). Tested in the domain and with `refused-card.test.tsx`. |
+| 9 | Fixed | The notice carries the agent and action type as codes in a strict payload. The centre's line ("{agent}: {action}, in {company}") is worded on the server in `listNotices`. The link is `/admin/agents?company=<id>`; the page answers `notFound()` for a company outside `principal.entityIds`, and the query runs scoped to that company under RLS. The screen's reload keeps the company. |
+| 10 | Fixed | Every card stacks name, figures, then the box, as the light, dark and phone `admin-agents` actual pictures show (no overlap, text not cut). `admin.decisions` ends with a full stop. The journey checks each Co-pilot card's box is under its name. |
+
+**Runs (through the lock, on the slot database):**
+- **`pnpm test:security`** (migrated from empty):
+  - `@shakti/db`: 77 files, 2,364 passed.
+  - `@shakti/domain`: 129 files, 1,830 passed.
+  - `web`: 556 tests, 555 passed, 1 failed. The failure is `tests/outbox-event-route.test.ts` "the publisher delivers a subscribed event…", which passes alone (25 of 25). It is the order-dependent flake `main` fixed after this branch's base (`46f46aed`, `49041dc6`); the branch takes those fixes when it takes `main` at integration.
+- **`pnpm build`** passed. **`js-budget`:** every page within its budget (`/admin/agents` 237.2 of 238 kB).
+- **Journeys** (`e2e:snap` in the Linux image, no `--update-snapshots`), `autonomy.spec.ts` and `agents.spec.ts`, each project on a fresh database:
+  - `desktop-light`: 29 passed, 1 failed.
+  - `desktop-dark`: 27 passed, 2 skipped, 1 failed.
+  - `phone`: 27 passed, 2 skipped, 1 failed.
+  - Every `autonomy.spec.ts` case passed where it runs. The one failure on each project is the `admin-agents` picture, which the fix round did not remake: those baselines are still the lead's to make at integration, on all three projects. I wrote and committed no screenshot.
+
+**Notes for integration:**
+- The journeys' seed now also writes a 200-decision Co-pilot record in Shakti Supreme. Any company-1 or group baseline that counts the Co-pilot's decisions is remade with `admin-agents`.
+- `ask/prompt.ts` waits for `checks-ok` although `agent-evals.yml` runs no Ask set: the owner reads Ask's recorded evals for such a change.
