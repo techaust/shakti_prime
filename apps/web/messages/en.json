@@ -6040,6 +6040,7 @@
     "openSettings": "Settings",
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
+    "agentLine": "{agent}: {action}, in {company}",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
     "types": {

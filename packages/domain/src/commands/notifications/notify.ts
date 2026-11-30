@@ -336,7 +336,7 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         type: 'agent_demoted',
         subjectType: 'agent_config',
         subjectId: input.configId,
-        payload: {},
+        payload: { agent: input.agent, actionType: input.actionType },
         dedupeKey: `agent_demoted:${input.eventId}`,
       }));
     }

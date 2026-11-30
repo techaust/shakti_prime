@@ -11,6 +11,7 @@ import {
   PushUnsubscribeInput,
   SetNotificationSettingsInput,
   type NoticeCountDto,
+  type NoticeDto,
   type NoticePageDto,
   type NoticesReadDto,
   type NotificationSettingsDto,
@@ -30,6 +31,9 @@ import {
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
 } from '@shakti/domain';
+import { getTranslations } from 'next-intl/server';
+import { actionTypeName } from '../screens/agents';
+import { agentNameKey } from '../screens/contract-values';
 import { inboxCountKey } from './inbox-count-cache';
 import { noticeCounts } from './notice-count-cache';
 import { toResult, type ActionResult } from './result';
@@ -42,15 +46,45 @@ import {
   type Schema,
 } from './support';
 
+/**
+ * A notice as the centre shows it: AU1's `agent_demoted` with its line naming the agent, its kind
+ * of action and the company, worded here on the server, so the shell carries no agent names.
+ */
+export type NoticeView = NoticeDto & { agentLine: string | null };
+
 /** The caller's notices in the companies being viewed, newest first, a page at a time. */
-export async function listNotices(rawInput: unknown): Promise<ActionResult<NoticePageDto>> {
+export async function listNotices(
+  rawInput: unknown,
+): Promise<ActionResult<{ items: NoticeView[]; nextCursor: string | null }>> {
   return toResult('listNotices', async () => {
     const principal = await signedIn();
     const input = parseInput(ListNoticesInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listNoticesQuery(context, input), {
-      name: 'listNotices',
-    });
+    const page: NoticePageDto = await executeQuery(
+      principal,
+      { requestId },
+      (context) => listNoticesQuery(context, input),
+      { name: 'listNotices' },
+    );
+    const agents = await getTranslations('agents');
+    const notices = await getTranslations('notifications');
+    return {
+      ...page,
+      items: page.items.map((n) => {
+        const action = actionTypeName(n.actionType);
+        return {
+          ...n,
+          agentLine:
+            n.agent === null || action === undefined
+              ? null
+              : notices('agentLine', {
+                  agent: agents(`names.${agentNameKey(n.agent)}`),
+                  action: agents(`actionTypes.${action}`),
+                  company: n.companyName ?? '',
+                }),
+        };
+      }),
+    };
   });
 }
 

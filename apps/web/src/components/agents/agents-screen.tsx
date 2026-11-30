@@ -106,9 +106,11 @@ export function AgentsScreen({
   /** Reads the screen again after a change, so every derived status is the database's. */
   function reload(message: string) {
     toast.success(message);
-    void settle(() => agentSettings()).then((result) => {
-      if (result.ok) setSettings(result.data);
-    });
+    void settle(() => agentSettings(level === null ? undefined : { entityId: level })).then(
+      (result) => {
+        if (result.ok) setSettings(result.data);
+      },
+    );
   }
 
   function setSwitch(agent: AgentRoleKey | null, enabled: boolean) {

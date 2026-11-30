@@ -6,7 +6,9 @@ import {
   ConsentSourceSchema,
   SegmentSchema,
 } from './crm/enums';
+import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
+import { AgentRoleKeySchema } from './roles';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -120,6 +122,9 @@ export const NoticePayloadSchema = z
     accountId: IdSchema.optional(),
     opportunityId: IdSchema.optional(),
     quoteId: IdSchema.optional(),
+    /** AU1 `agent_demoted`: the agent and its kind of action, as codes the screen names. */
+    agent: AgentRoleKeySchema.optional(),
+    actionType: AgentActionTypeSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -150,6 +155,13 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /**
+     * AU1 `agent_demoted`: the agent, its kind of action and the company's name, so the notice
+     * says which went back to asking for approval, and where; null on every other notice.
+     */
+    agent: AgentRoleKeySchema.nullable(),
+    actionType: AgentActionTypeSchema.nullable(),
+    companyName: z.string().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -510,6 +522,8 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       entityId: EntityIdSchema,
       eventId: IdSchema,
       configId: IdSchema,
+      agent: AgentRoleKeySchema,
+      actionType: AgentActionTypeSchema,
     })
     .strict(),
 ]);

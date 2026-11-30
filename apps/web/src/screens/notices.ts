@@ -49,7 +49,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return projectHref(notice.entityId, notice.subjectId);
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
-      return '/admin/agents';
+      return `/admin/agents?company=${String(notice.entityId)}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     case 'quote_expiring':

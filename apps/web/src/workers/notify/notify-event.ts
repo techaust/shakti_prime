@@ -1,4 +1,5 @@
 import {
+  AgentRoleKeySchema,
   DomainError,
   NotifyJob,
   type DeliveredEvent,
@@ -96,7 +97,13 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
       };
     case 'agents.autonomy.demoted':
-      return { ...base, event: 'agents.autonomy.demoted', configId: event.aggregateId };
+      return {
+        ...base,
+        event: 'agents.autonomy.demoted',
+        configId: event.aggregateId,
+        agent: AgentRoleKeySchema.parse(p.agent),
+        actionType: String(p.actionType),
+      };
     case 'crm.loan.rejected':
       return {
         ...base,

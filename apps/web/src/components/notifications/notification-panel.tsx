@@ -1,6 +1,5 @@
 'use client';
 
-import type { NoticeDto, NoticePageDto } from '@shakti/contracts';
 import {
   Button,
   EmptyState,
@@ -15,7 +14,15 @@ import {
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { listNotices, markAllNoticesRead, markNoticesRead } from '../../actions/notifications';
+import {
+  listNotices,
+  markAllNoticesRead,
+  markNoticesRead,
+  type NoticeView,
+} from '../../actions/notifications';
+
+/** A page of notices as the centre reads it. */
+type NoticePage = { items: NoticeView[]; nextCursor: string | null };
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -45,9 +52,9 @@ export function NotificationPanel({
   onUnreadChange: (change: (count: number) => number) => void;
 }) {
   const t = useTranslations('notifications');
-  const [page, setPage] = useState<NoticePageDto | undefined>();
-  const first = useQuery<NoticePageDto>();
-  const more = useQuery<NoticePageDto>();
+  const [page, setPage] = useState<NoticePage | undefined>();
+  const first = useQuery<NoticePage>();
+  const more = useQuery<NoticePage>();
   const readAll = useCommand(markAllNoticesRead);
   const { load } = first;
 
@@ -185,7 +192,7 @@ function NoticeRow({
   onOpen,
   onRead,
 }: {
-  notice: NoticeDto;
+  notice: NoticeView;
   onOpen: () => void;
   onRead: () => void;
 }) {
@@ -194,11 +201,13 @@ function NoticeRow({
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
   const detail =
-    notice.orderNo !== null
-      ? t('orderLine', { orderNo: notice.orderNo })
-      : notice.quoteNo !== null
-        ? t('quoteLine', { quoteNo: notice.quoteNo })
-        : notice.customerName;
+    notice.agentLine !== null
+      ? notice.agentLine
+      : notice.orderNo !== null
+        ? t('orderLine', { orderNo: notice.orderNo })
+        : notice.quoteNo !== null
+          ? t('quoteLine', { quoteNo: notice.quoteNo })
+          : notice.customerName;
 
   function read() {
     if (!unread || mark.pending) return;

@@ -493,6 +493,10 @@ export const AgentSettingDto = z
   .strict();
 export type AgentSettingDto = z.infer<typeof AgentSettingDto>;
 
+/** AU1: the agents screen at one company the caller works in, or at the level being viewed. */
+export const AgentSettingsInput = z.object({ entityId: EntityIdSchema.optional() }).strict();
+export type AgentSettingsInput = z.infer<typeof AgentSettingsInput>;
+
 /** The agents screen: every agent at one level (one company, or the group). */
 export const AgentSettingsDto = z
   .object({

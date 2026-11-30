@@ -33,6 +33,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { listInbox } from '../../src/queries/agents/inbox';
+import { listNotices } from '../../src/queries/notifications/notices';
 
 // AU1 (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase6/au1-autonomy.md): the promotion
 // report, the Executive's sign-off, Automatic execution as the agent, and demotion by the nightly
@@ -717,13 +718,30 @@ describe('the notices (AU1)', () => {
       entityId: ENTITY,
       eventId,
       configId,
+      agent: 'agent:copilot',
+      actionType: FACTS,
     });
     const notices = await noticesOf(`agent_demoted:${eventId}`);
     expect(notices.map((n) => n.user_id)).toContain(user.id);
     expect(notices.map((n) => n.user_id)).not.toContain(caller.id);
     for (const n of notices) {
-      expect(n).toMatchObject({ type: 'agent_demoted', subject_type: 'agent_config', payload: {} });
+      expect(n).toMatchObject({
+        type: 'agent_demoted',
+        subject_type: 'agent_config',
+        payload: { agent: 'agent:copilot', actionType: FACTS },
+      });
     }
+    // The Executive's centre names the agent, its kind of action and the company.
+    const page = await asPrincipal(
+      principalFor('executive', [ENTITY], { id: user.id }),
+      (context) => listNotices(context, { limit: 10 }),
+    );
+    expect(page.items.find((n) => n.subjectId === configId)).toMatchObject({
+      type: 'agent_demoted',
+      agent: 'agent:copilot',
+      actionType: FACTS,
+      companyName: expect.any(String) as unknown,
+    });
   });
 });
 

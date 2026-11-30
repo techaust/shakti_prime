@@ -10,6 +10,7 @@ import {
   SetKillSwitchInput,
   ShadowReportInput,
   SignOffPromotionInput,
+  AgentSettingsInput,
   type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
@@ -134,14 +135,21 @@ export async function dismissSuggestion(
   return decide('dismissSuggestion', InboxItemRefInput, dismissCommand, rawInput, idempotencyKey);
 }
 
-/** The agents at the level being viewed: the company chosen, or the group. */
-export async function agentSettings(): Promise<ActionResult<AgentSettingsDto>> {
+/**
+ * The agents at the level being viewed: the company chosen, or the group; or one company the
+ * caller works in, named by `entityId` (AU1: a demotion notice opens its company).
+ */
+export async function agentSettings(rawInput?: unknown): Promise<ActionResult<AgentSettingsDto>> {
   return toResult('agentSettings', async () => {
     const principal = await signedIn();
+    const input = parseInput(AgentSettingsInput, rawInput ?? {});
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => loadAgentSettingsQuery(context), {
-      name: 'agentSettings',
-    });
+    return executeQuery(
+      principal,
+      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+      (context) => loadAgentSettingsQuery(context),
+      { name: 'agentSettings' },
+    );
   });
 }
 

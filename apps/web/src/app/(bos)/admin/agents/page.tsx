@@ -2,6 +2,7 @@ import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { agentSettings } from '../../../../actions/agents';
 import { AgentsScreen } from '../../../../components/agents/agents-screen';
 import { FailureMessage } from '../../../../components/screens/failure';
@@ -9,6 +10,7 @@ import { Page } from '../../../../components/shell/page';
 import { aiProvider } from '../../../../integrations/ai';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -26,12 +28,21 @@ export async function generateMetadata(): Promise<Metadata> {
  * promotion figures, the Executive's Sign off when the rule holds (`agents.promotion.signoff`) and
  * the last time it went back to asking for approval by itself (AU1).
  */
-export default async function AgentsPage() {
-  const { access, activeEntityId, can } = await screenAccess(navRequires('admin-agents'));
+export default async function AgentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { principal, access, activeEntityId, can } = await screenAccess(
+    navRequires('admin-agents'),
+  );
+  // AU1: `?company=` opens one company the caller works in (a demotion notice's link).
+  const asked = companyParam((await searchParams).company);
+  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
   const t = await getTranslations('agents');
-  const settings = await agentSettings();
-  const companyName =
-    activeEntityId === undefined ? undefined : companyNames(access)[activeEntityId];
+  const settings = await agentSettings(asked === undefined ? undefined : { entityId: asked });
+  const level = asked ?? activeEntityId;
+  const companyName = level === undefined ? undefined : companyNames(access)[level];
   return (
     <Page
       title={t('admin.title')}
