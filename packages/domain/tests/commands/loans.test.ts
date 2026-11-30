@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  inLetters,
   testTag,
   tierId,
 } from '@shakti/db/testing';
@@ -87,7 +88,7 @@ async function newOrder(entity = E, account = ACCOUNT, state = 'draft'): Promise
     (m) => m`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id,
                place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
                grand_total, state, cancel_reason, created_by)
-      values (${orderId}, ${entity}, ${`J2T/2098-99/${orderId.slice(-4)}`}, '2098-99',
+      values (${orderId}, ${entity}, ${`J2T/2098-99/${inLetters(orderId.slice(-4))}`}, '2098-99',
               ${account}, ${tierId('dealer')}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${state},
               ${state === 'cancelled' ? 'loan suite cancel' : null}, ${caller.id})`,
   );
@@ -566,7 +567,7 @@ describe('the loan reads', () => {
     expect(rows[0]).toMatchObject({
       id: loan.id,
       salesOrderId: orderId,
-      soNo: `J2T/2098-99/${orderId.slice(-4)}`,
+      soNo: `J2T/2098-99/${inLetters(orderId.slice(-4))}`,
       lenderName: lender.name,
       state: 'applied',
     });

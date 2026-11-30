@@ -14,6 +14,7 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -177,13 +178,13 @@ async function makeProject(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${quote.slice(-4)}`}, '2097-98', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-4))}`}, '2097-98', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2097-98/${order.slice(-4)}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-4))}`}, '2097-98', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${priceList}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -714,7 +715,7 @@ describe('projects.crew.save', () => {
     const helper = await person('field_engineer');
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });
@@ -758,7 +759,7 @@ describe('projects.crew.save', () => {
     const outsider = await person('field_engineer', [OTHER]);
     const input = {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     };
@@ -944,7 +945,7 @@ describe('the board, the queue and the slot finder', () => {
     }
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${engineer.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(engineer.id.slice(-4))}`,
       leadId: engineer.id,
       memberIds: [engineer.id],
     });
@@ -1025,7 +1026,7 @@ describe('review fixes', () => {
     const project = await makeProject();
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });

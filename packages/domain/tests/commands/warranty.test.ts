@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
   testTag,
 } from '@shakti/db/testing';
@@ -346,7 +347,7 @@ describe('inventory.warranty.settle', () => {
         m,
       ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, item_id, serial_id, reported_fault,
                  state, replacement_serial_id, vendor_id, supplier_rma_ref, created_by)
-        values (${id}, ${entityId}, ${`WT-${tag}-${id.slice(-6)}`}, ${account}, ${item}, ${failed},
+        values (${id}, ${entityId}, ${`WT-${tag}-${inLetters(id.slice(-6))}`}, ${account}, ${item}, ${failed},
                 'No water flow', 'rma_raised', ${replacement}, ${vendor}, 'RMA-77', ${exec.id})`,
     );
     return id;

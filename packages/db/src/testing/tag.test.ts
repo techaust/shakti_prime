@@ -2,11 +2,13 @@ import { findPersonalNumbers } from '@shakti/contracts/masking';
 import { describe, expect, it } from 'vitest';
 import { inLetters, testTag } from './tag';
 
-const aadhaarShaped = (text: string) => findPersonalNumbers(text).filter((n) => n.kind === 'aadhaar');
+const aadhaarShaped = (text: string) =>
+  findPersonalNumbers(text).filter((n) => n.kind === 'aadhaar');
 
 describe('testTag', () => {
   it('gives the letters asked for, a to p only', () => {
-    for (const length of [1, 6, 8, 12, 24]) expect(testTag(length)).toMatch(new RegExp(`^[a-p]{${String(length)}}$`));
+    for (const length of [1, 6, 8, 12, 24])
+      expect(testTag(length)).toMatch(new RegExp(`^[a-p]{${String(length)}}$`));
     expect(testTag()).toHaveLength(12);
     expect(() => testTag(0)).toThrow(RangeError);
   });

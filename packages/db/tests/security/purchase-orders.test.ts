@@ -6,6 +6,7 @@ import {
   asMigrator,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
   testTag,
   withoutContext,
@@ -333,7 +334,7 @@ describe('the receipt and reorder definers', () => {
           await tx.execute(sql`
             insert into goods_receipts (id, entity_id, grn_no, po_id, warehouse_id, received_at,
                                         received_by, created_by)
-            values (${receipt}, 1, ${`T${tag}/GRN/${receipt.slice(-6)}`}, ${order}, ${row.hub}, now(),
+            values (${receipt}, 1, ${`T${tag}/GRN/${inLetters(receipt.slice(-6))}`}, ${order}, ${row.hub}, now(),
                     ${drafter.id}, ${drafter.id})`);
           await tx.execute(sql`
             insert into goods_receipt_lines (id, receipt_id, entity_id, po_line_id, item_id, bin_id,

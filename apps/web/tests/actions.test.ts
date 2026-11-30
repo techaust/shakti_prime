@@ -9,6 +9,7 @@ import {
   createTestTeam,
   createTestUser,
   grantsForRole,
+  inLetters,
   principalFor,
   roleId,
   runSeeds,
@@ -413,7 +414,7 @@ describe('server actions (AUDIT M41)', () => {
   it('offer the Activity log the people who acted in the window', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     // A name that sorts first, so the filter's cap of 500 never leaves this caller out.
-    const name = `Aa activity person ${caller.id.slice(-6)}`;
+    const name = `Aa activity person ${inLetters(caller.id.slice(-6))}`;
     await asMigrator(
       (m) => m`update principals set display_name = ${name} where id = ${caller.id}`,
     );

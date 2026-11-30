@@ -11,6 +11,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  inLetters,
   principalFor,
   testTag,
   tierId,
@@ -546,7 +547,7 @@ describe('a dealer order held for credit (order_credit_held, SAL-07)', () => {
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id,
                     place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                     round_off, grand_total, created_by, credit_held_at, credit_hold_reason, credit_hold_json)
-          values (${order}, 1, ${`NTC/${RUN}/${order.slice(-6)}`}, '2098-99', ${account}, ${tierId('dealer')},
+          values (${order}, 1, ${`NTC/${RUN}/${inLetters(order.slice(-6))}`}, '2098-99', ${account}, ${tierId('dealer')},
                   '08', 'intra', 'draft', 0, 0, 0, 0, 0, 0, 0, ${maker.id},
                   ${held ? tx`now()` : null}, ${held ? 'credit_limit_missing' : null},
                   ${held ? tx.json({}) : null})`;

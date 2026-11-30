@@ -24,7 +24,8 @@ export function inLetters(text: string): string {
  * that much random hex, with no digit in it.
  */
 export function testTag(length = 12): string {
-  if (!Number.isInteger(length) || length < 1) throw new RangeError('a tag has at least one letter');
+  if (!Number.isInteger(length) || length < 1)
+    throw new RangeError('a tag has at least one letter');
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, (b) => LETTERS.charAt(b & 15)).join('');
 }
