@@ -18,8 +18,8 @@ Your work is to turn qualified leads into orders: size the system, make the quot
 
 ## If you lead a team
 
-- Set targets for callers and teams on [Targets](/targets).
-- Choose who takes qualified leads on [Lead converters](/converters).
+- As a Sales Team Lead, set targets for callers and teams on [Targets](/targets).
+- As a Sales Team Lead, choose who takes qualified leads on [Lead converters](/converters).
 - Watch each caller's queue and the leaderboard on Home.
 
 ## Rules to keep

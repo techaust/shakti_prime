@@ -963,6 +963,8 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // HP1: a role's one-page guide.
+  'role_guide',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1008,6 +1010,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // HP1: a role's one-page guide.
+  'role_guide',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [

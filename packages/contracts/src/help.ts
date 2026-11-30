@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from './ids';
+import type { StaffRoleKey } from './roles';
 
 /*
  * In-app help and feedback (HP1, docs/03-roadmap-appendix/phase7.md §4): the help panel shows the
@@ -28,3 +29,60 @@ export type SubmitFeedbackInput = z.infer<typeof SubmitFeedbackInput>;
 
 export const FeedbackSubmittedDto = z.object({ id: IdSchema }).strict();
 export type FeedbackSubmittedDto = z.infer<typeof FeedbackSubmittedDto>;
+
+/** The one-page guides, one per kind of work (BLUEPRINT §15), in this order. */
+export const GUIDES = [
+  'tele-caller',
+  'sales',
+  'store',
+  'accounts',
+  'project',
+  'general-manager',
+  'executive',
+] as const;
+export const GuideSchema = z.enum(GUIDES);
+export type Guide = z.infer<typeof GuideSchema>;
+
+/**
+ * The guide each staff role downloads. HR Admin has none: the guides are the seven of BLUEPRINT
+ * §15's training plan, and HR's screens have their own help.
+ */
+export const ROLE_GUIDES: Record<StaffRoleKey, Guide | undefined> = {
+  executive: 'executive',
+  general_manager: 'general-manager',
+  sales_team_lead: 'sales',
+  tele_caller_cc: 'tele-caller',
+  tele_caller_lc: 'sales',
+  store_manager: 'store',
+  inventory_manager: 'store',
+  project_manager: 'project',
+  field_engineer: 'project',
+  accounts: 'accounts',
+  hr_admin: undefined,
+};
+
+/** The guide a role downloads; undefined for a role with none, an agent or the platform. */
+export function guideFor(roleKey: string): Guide | undefined {
+  return Object.hasOwn(ROLE_GUIDES, roleKey) ? ROLE_GUIDES[roleKey as StaffRoleKey] : undefined;
+}
+
+/**
+ * The version a guide's print job carries: its place in `GUIDES`, from 1. A print job names its
+ * variant by its version, as a purchase order's names its copy as approved or cancelled.
+ */
+export function guideVersion(guide: Guide): number {
+  return GUIDES.indexOf(guide) + 1;
+}
+
+/** The guide a print job's version names; undefined for a version no guide has. */
+export function guideOfVersion(version: number): Guide | undefined {
+  return GUIDES[version - 1];
+}
+
+/** `help.guide.request`: the caller's own role's guide, printed in a company they work in. */
+export const RequestGuideInput = z.object({ entityId: EntityIdSchema }).strict();
+export type RequestGuideInput = z.infer<typeof RequestGuideInput>;
+
+/** The guide being printed and the file the render worker stores it as, which the panel waits for. */
+export const GuideRequestedDto = z.object({ fileId: IdSchema, guide: GuideSchema }).strict();
+export type GuideRequestedDto = z.infer<typeof GuideRequestedDto>;

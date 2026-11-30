@@ -3,9 +3,16 @@
 import { isTypingTarget } from './keyboard';
 
 /**
- * Whether a key press opens or closes the help panel: `?` with no Ctrl, Alt or command key, while
- * no field has the keyboard, no other dialog is open and the screen has not used the key itself
- * (the Converting workspace's own `?` lists its keys).
+ * The help screens (menu ids) whose own `?` key does something else, so the top bar's Help leaves
+ * it to them: the Converting workspace's `?` shows and hides its list of keys. A screen that gives
+ * `?` a use of its own is added here in its slice; Help stays on its button there.
+ */
+export const SCREENS_WITH_OWN_HELP_KEY: readonly string[] = ['converting'];
+
+/**
+ * Whether a key press opens or closes the help panel: `?` with no Ctrl, Alt or command key, on a
+ * screen that does not use the key itself (`SCREENS_WITH_OWN_HELP_KEY`), while no field has the
+ * keyboard, no other dialog is open and nothing else has used the press.
  */
 export function isHelpShortcut(
   event: {
@@ -17,8 +24,11 @@ export function isHelpShortcut(
     target: EventTarget | null;
   },
   otherDialogOpen: boolean,
+  /** The help screen the person is on (`helpScreenOf` their path). */
+  screen: string,
 ): boolean {
   if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (SCREENS_WITH_OWN_HELP_KEY.includes(screen)) return false;
   if (event.defaultPrevented || otherDialogOpen) return false;
   return !isTypingTarget(event.target);
 }

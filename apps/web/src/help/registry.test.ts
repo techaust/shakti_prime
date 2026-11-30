@@ -1,18 +1,18 @@
-import { STAFF_ROLE_KEYS } from '@shakti/contracts';
+import {
+  guideFor,
+  GUIDES,
+  ROLE_GUIDES,
+  STAFF_ROLE_KEYS,
+  type StaffRoleKey,
+} from '@shakti/contracts';
+import { grantsForRole } from '@shakti/db/testing';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../nav';
-import { parseHelp } from './markdown';
-import {
-  GENERAL_HELP,
-  guideFor,
-  GUIDES,
-  helpScreenHref,
-  helpScreenOf,
-  HELP_SCREENS,
-  isHelpRoute,
-} from './registry';
+import { visibleNav } from '../screens/menu-access';
+import { parseHelp, plainText, type HelpInline } from './markdown';
+import { GENERAL_HELP, helpScreenHref, helpScreenOf, HELP_SCREENS, isHelpRoute } from './registry';
 
 const HELP = join(import.meta.dirname, '..', '..', 'help');
 const source = (file: string) => readFileSync(join(HELP, file), 'utf8');
@@ -84,5 +84,35 @@ describe('the help registry (HP1)', () => {
     expect(guideFor('agent:triage')).toBeUndefined();
     expect(guideFor('system:workers')).toBeUndefined();
     expect(guideFor('toString')).toBeUndefined();
+  });
+
+  it('links each guide to screens every role it serves can open, or names the roles a line is for', async () => {
+    const roles = (await import('../../messages/en.json')).default.roles as Record<string, string>;
+    const problems: string[] = [];
+    for (const guide of GUIDES) {
+      const served = STAFF_ROLE_KEYS.filter((r) => ROLE_GUIDES[r] === guide);
+      const opens = (role: StaffRoleKey, href: string) =>
+        visibleNav(grantsForRole(role)).some((item) => item.href === href);
+      const lines: HelpInline[][] = parseHelp(
+        source(join('guides', `${guide}.md`)),
+        isHelpRoute,
+      ).document.blocks.flatMap((b) =>
+        b.kind === 'list' ? b.items : b.kind === 'heading' ? [] : [b.content],
+      );
+      for (const line of lines) {
+        const text = plainText(line);
+        for (const run of line) {
+          if (run.kind !== 'link') continue;
+          const able = served.filter((r) => opens(r, run.href));
+          if (able.length === served.length) continue;
+          // A line for some of the roles names each of them, and only roles that can open it.
+          const named = served.filter((r) => text.includes(roles[r] ?? r));
+          if (able.length === 0 || named.length === 0 || named.some((r) => !able.includes(r))) {
+            problems.push(`${guide}: ${run.href} (opened by ${able.join(', ') || 'none of them'})`);
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
   });
 });

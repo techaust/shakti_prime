@@ -19,6 +19,8 @@ export const RENDERED_FILE_PURPOSES = [
   'label_sheet',
   'purchase_order_pdf',
   'proforma_pdf',
+  // HP1: a role's one-page guide.
+  'role_guide',
 ] as const;
 export const RenderedFilePurposeSchema = z.enum(RENDERED_FILE_PURPOSES);
 export type RenderedFilePurpose = z.infer<typeof RenderedFilePurposeSchema>;

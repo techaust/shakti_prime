@@ -47,12 +47,7 @@ const config: NextConfig = {
     '/api/v1/workers/pdf/render': [
       '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
-    ],
-    // HP1: a role's one-page guide is printed when it is first downloaded, as the render worker
-    // prints, from the guide's Markdown.
-    '/home/guide': [
-      '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
-      './src/print/fonts/**',
+      // HP1: the render worker prints a role's one-page guide from its Markdown.
       './help/guides/*.md',
     ],
     // HP1: the help panel reads the help of the screen it opens on, from any staff screen.

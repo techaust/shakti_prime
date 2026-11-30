@@ -1,4 +1,4 @@
-import { newId, type PdfRenderJob } from '@shakti/contracts';
+import { GUIDES, guideVersion, newId, type PdfRenderJob } from '@shakti/contracts';
 import {
   envelopeCipher,
   localKeyProvider,
@@ -180,13 +180,15 @@ describe('the document registry', () => {
     expect(registered?.fileId(job, job.target)).toBe(documentId);
   });
 
-  it('prints the proof page, the quote, the purchase order and the proforma, and has no loader yet for any other document', () => {
+  it('prints the proof page, the quote, the purchase order, the proforma and the role guides, and has no loader yet for any other document', () => {
     expect(Object.keys(DOCUMENT_TYPES)).toEqual([
       'company_letterhead_proof',
       'quote',
       'purchase_order',
       'proforma',
+      'role_guide',
     ]);
+    expect(documentType('role_guide')?.purpose).toBe('role_guide');
     expect(documentType('quote')?.purpose).toBe('quote_pdf');
     expect(documentType('purchase_order')?.purpose).toBe('purchase_order_pdf');
     expect(documentType('proforma')?.purpose).toBe('proforma_pdf');
@@ -294,5 +296,33 @@ describe('a proforma as the template prints it (FN1)', () => {
       null,
     );
     expect(printed.totals.taxes).toEqual([{ tax: 'IGST', amount: '180.00' }]);
+  });
+});
+
+describe('a role guide as the render worker prints it (HP1)', () => {
+  const target = (version: number) => ({
+    kind: 'document' as const,
+    documentType: 'role_guide' as const,
+    documentId: '01990000-0000-7000-8000-00000000e101',
+    version,
+  });
+  // The guide reads no record, so the worker's context is not used.
+  const ctx = {} as Parameters<NonNullable<ReturnType<typeof documentType>>['print']>[1];
+
+  it('prints the guide its version names, light on A4, under its own file name', async () => {
+    const guide = documentType('role_guide');
+    for (const name of GUIDES) {
+      const printed = await guide?.print(target(guideVersion(name)), ctx);
+      expect(printed?.document.html, name).toContain('color-scheme:light');
+      expect(printed?.document.options.format, name).toBe('A4');
+      expect(printed?.fileName, name).toMatch(/^Guide for .+\.pdf$/);
+    }
+    expect(guide?.fileId({} as never, target(1))).toBe(target(1).documentId);
+  });
+
+  it('refuses a version no guide has', async () => {
+    await expect(
+      documentType('role_guide')?.print(target(GUIDES.length + 1), ctx),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
   });
 });

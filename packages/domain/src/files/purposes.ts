@@ -73,6 +73,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // HP1: a role's one-page guide, printed by the render worker; it holds only the guide's words,
+  // so anyone of the company reads it.
+  role_guide: { write: needs('files.process', 'entity'), read: 'company' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

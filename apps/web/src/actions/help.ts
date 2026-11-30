@@ -3,11 +3,22 @@
 // The help panel (HP1, docs/03-roadmap-appendix/phase7.md §4): the help of the screen a person is
 // on, and the feedback they send from it.
 
-import { DomainError, SubmitFeedbackInput, type FeedbackSubmittedDto } from '@shakti/contracts';
-import { executeCommand, submitFeedback } from '@shakti/domain';
+import {
+  DomainError,
+  guideFor,
+  RequestGuideInput,
+  SubmitFeedbackInput,
+  type FeedbackSubmittedDto,
+  type GuideRequestedDto,
+} from '@shakti/contracts';
+import {
+  executeCommand,
+  requestGuide as requestGuideCommand,
+  submitFeedback,
+} from '@shakti/domain';
 import { screenHelp } from '../help/content';
 import type { HelpBlock } from '../help/markdown';
-import { guideFor, helpScreenOf, isHelpScreen } from '../help/registry';
+import { helpScreenOf, isHelpScreen } from '../help/registry';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -63,6 +74,31 @@ export async function sendFeedback(
       { requestId: meta.requestId },
       submitFeedback,
       { ...input, entityId },
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/**
+ * Asks the render worker for the caller's own role's one-page guide (`help.guide.request`), in the
+ * first company the caller is viewing; the panel waits for the file it answers and then opens it.
+ * Without a queue the guide is printed before this answers.
+ */
+export async function requestGuide(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<GuideRequestedDto>> {
+  return toResult('requestGuide', async () => {
+    const principal = await signedIn();
+    parseInput(RequestGuideInput.omit({ entityId: true }), rawInput);
+    const entityId = principal.entityIds[0];
+    if (entityId === undefined) throw new DomainError('forbidden', 'no company in the request');
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [entityId], requestId: meta.requestId },
+      requestGuideCommand,
+      { entityId },
       commandOptions(meta, idempotencyKey),
     );
   });

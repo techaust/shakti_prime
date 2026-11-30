@@ -764,6 +764,7 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
   // HP1: feedback from the help panel is a person's own words.
   'help.feedback.submit': { entityId: 1, screen: 'leads', text: 'The filters are hard to find' },
+  'help.guide.request': { entityId: 1 },
 };
 
 describe('commands for people only', () => {

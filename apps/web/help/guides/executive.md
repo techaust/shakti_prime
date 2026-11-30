@@ -27,6 +27,6 @@ Your work is to run the group: decide, approve and keep the system set up right.
 
 ## Rules to keep
 
-- Only you see supplier rates, costs and margins. Share them only with the people who need them.
+- Who sees costs, margins and supplier rates is set for each role on [Roles](/admin/roles). As set up, costs and margins are seen by the Executive and Accounts roles, and supplier rates by the Executive, Accounts and Inventory Manager roles. Share them only with the people who need them.
 
 **?** opens the help of the screen you are on.

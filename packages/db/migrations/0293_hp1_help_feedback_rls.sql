@@ -49,3 +49,30 @@ $$;
 revoke execute on function app.notice_feedback_people(smallint, uuid) from public, readonly_reporter, app_reader;
 --> statement-breakpoint
 grant execute on function app.notice_feedback_people(smallint, uuid) to app_user;
+--> statement-breakpoint
+
+-- 3. How much feedback the caller has sent since `p_since` (the start of their day in India,
+--    given by `help.feedback.submit`), counted under a lock of the caller's own, so two sends at
+--    once count each other. The sender cannot read feedback, so the command asks this definer;
+--    it answers a count of the caller's own rows and nothing else.
+create or replace function app.help_feedback_sent_since(p_since timestamptz)
+  returns integer
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_sent integer;
+begin
+  if app.user_id() is null or not app.has_perm('profile.write:own') then
+    raise exception 'profile.write is required' using errcode = '42501';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('help_feedback:' || app.user_id()::text, 0));
+  select count(*)::integer into v_sent
+    from public.help_feedback f
+   where f.author_id = app.user_id() and f.created_at >= p_since;
+  return v_sent;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.help_feedback_sent_since(timestamptz) from public, readonly_reporter, app_reader;
+--> statement-breakpoint
+grant execute on function app.help_feedback_sent_since(timestamptz) to app_user;

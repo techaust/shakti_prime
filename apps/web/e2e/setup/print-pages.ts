@@ -15,7 +15,8 @@ import {
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
 import { parseHelp } from '../../src/help/markdown';
-import { GUIDES, isHelpRoute } from '../../src/help/registry';
+import { GUIDES } from '@shakti/contracts';
+import { isHelpRoute } from '../../src/help/registry';
 import { renderGuide } from '../../src/print/guide-template';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';

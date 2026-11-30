@@ -254,6 +254,8 @@ describe('workshop defaults', () => {
         sanctionedLoadRatio: 1,
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
+      // HP1: feedback a person may send a day.
+      help: { feedbackPerDay: 10 },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
       field: {
         offlineDays: 5,

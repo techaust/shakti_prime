@@ -18,11 +18,14 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
+import { requestGuide } from '../../src/commands/help/request-guide';
 import { submitFeedback } from '../../src/commands/help/submit-feedback';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listNotices } from '../../src/queries/notifications/notices';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4): any signed-in person sends
 // feedback about a screen from its help panel; it is audited without its words, and the notify
@@ -117,14 +120,26 @@ describe('help.feedback.submit', () => {
       body: 'The filters are hard to find on a phone',
     });
     const [audited] = await asMigrator(
-      (m) => m<{ after: Record<string, unknown>; actor: string }[]>`
-        select after_json as after, actor_principal_id as actor from audit_logs
+      (m) => m<
+        {
+          after: Record<string, unknown>;
+          input: Record<string, unknown>;
+          actor: string;
+          row: string;
+        }[]
+      >`
+        select after_json as after, input_json as input, actor_principal_id as actor,
+               to_jsonb(a)::text as row
+          from audit_logs a
          where command = 'help.feedback.submit' and outcome = 'ok' and aggregate_id = ${id}`,
     );
-    expect(audited).toEqual({
+    expect(audited).toMatchObject({
       after: { helpScreen: 'leads', characters: 39 },
+      input: { entityId: E, screen: 'leads', characters: 39 },
       actor: caller.id,
     });
+    // Not one word of the feedback anywhere in the audit row, input included (review finding 1).
+    for (const word of ['filters', 'hard', 'phone']) expect(audited?.row).not.toContain(word);
     const events = await asOutboxPublisher(
       (p) => p<{ type: string; payload_json: Record<string, unknown> }[]>`
         select type, payload_json from outbox_events where aggregate_id = ${id}`,
@@ -135,6 +150,71 @@ describe('help.feedback.submit', () => {
         payload_json: { screen: 'leads', authorId: caller.id, v: 1 },
       },
     ]);
+    for (const word of ['filters', 'hard', 'phone']) {
+      expect(JSON.stringify(events)).not.toContain(word);
+    }
+  });
+
+  it('takes at most the daily limit from one person, refused with its reason and audited without words', async () => {
+    const u = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const busy = principalFor('tele_caller_cc', [E], { id: u.id });
+    for (let i = 0; i < WORKSHOP_DEFAULTS.help.feedbackPerDay; i += 1) {
+      await send(busy, `Note number ${String(i)}`);
+    }
+    const requestId = newId();
+    await expect(
+      executeCommand(busy, { entityIds: [E], requestId }, submitFeedback, {
+        entityId: E,
+        screen: 'leads',
+        text: 'One more unwanted remark',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'feedback_daily_limit' } });
+    const [refused] = await asMigrator(
+      (m) => m<{ row: string; outcome: string }[]>`
+        select to_jsonb(a)::text as row, outcome from audit_logs a
+         where command = 'help.feedback.submit' and request_id = ${requestId}`,
+    );
+    expect(refused?.outcome).not.toBe('ok');
+    expect(refused?.row).not.toContain('unwanted');
+    // Another person's own limit is untouched.
+    await send(caller, 'Still room for this one');
+  });
+});
+
+describe('help.guide.request', () => {
+  it("asks the render worker for the guide of the caller's own role, as a file the panel waits for", async () => {
+    const asked = await run<{ fileId: string; guide: string }>(caller, requestGuide, {
+      entityId: E,
+    });
+    expect(asked.guide).toBe('tele-caller');
+    const events = await asOutboxPublisher(
+      (p) => p<{ type: string; payload_json: Record<string, unknown> }[]>`
+        select type, payload_json from outbox_events where aggregate_id = ${asked.fileId}`,
+    );
+    expect(events).toEqual([
+      {
+        type: 'print.document.requested',
+        payload_json: { documentType: 'role_guide', documentId: asked.fileId, version: 1, v: 1 },
+      },
+    ]);
+    const exec2 = await run<{ guide: string }>(exec, requestGuide, { entityId: E });
+    expect(exec2.guide).toBe('executive');
+  });
+
+  it('is refused to a role with no guide, to an agent and for a company outside the request', async () => {
+    const hr = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }]);
+    await expect(
+      run(principalFor('hr_admin', [E], { id: hr.id }), requestGuide, { entityId: E }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    const agent = principalFor('agent:concierge', [E], {
+      id: AGENT_PRINCIPAL_IDS['agent:concierge'],
+    });
+    await expect(run(agent, requestGuide, { entityId: E })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(run(caller, requestGuide, { entityId: 4 })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
   });
 });
 

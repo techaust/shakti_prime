@@ -2059,6 +2059,20 @@
       "when": 1796023636058,
       "tag": "0293_hp1_help_feedback_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1796037454606,
+      "tag": "0294_hp1_role_guide_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1796037459944,
+      "tag": "0295_hp1_role_guide_files_rls",
+      "breakpoints": true
     }
   ]
 }

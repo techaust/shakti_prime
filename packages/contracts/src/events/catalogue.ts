@@ -576,6 +576,8 @@ const eventCatalogue = {
       // FN1: a cancelled proforma's PDF, printed again with "Cancelled" across it.
       'finance.proforma.cancel',
       'finance.order.settle_cancelled',
+      // HP1: a role's one-page guide.
+      'help.guide.request',
     ],
     subscribed: true,
     payload: z

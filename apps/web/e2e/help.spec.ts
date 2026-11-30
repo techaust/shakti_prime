@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GUIDES } from '../src/help/registry';
+import { GUIDES } from '@shakti/contracts';
 import {
   expect,
   expectNoAxeViolations,
@@ -38,7 +38,7 @@ test.describe('the help panel', () => {
     const panel = await openHelp(page, 'Calling');
     await expect(panel.getByRole('heading', { name: 'How to work the queue' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
-    await expect(panel.getByRole('link', { name: 'Download guide' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Get your guide' })).toBeVisible();
     // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await snap(page, 'help-panel');
@@ -57,15 +57,25 @@ test.describe('the help panel', () => {
     await expect(leads).toBeHidden();
   });
 
-  test('downloads the role guide as a PDF', async ({ page }) => {
+  test('prints the role guide through the render worker and opens it', async ({ page }) => {
     await page.goto('/home');
     const panel = await openHelp(page, 'Home');
-    const saved = page.waitForEvent('download');
-    await panel.getByRole('link', { name: 'Download guide' }).click();
-    const download = await saved;
-    expect(download.suggestedFilename()).toBe('Guide for tele-callers.pdf');
-    const pdf = readFileSync(await download.path());
-    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    // The guide's file is printed by the render worker (in the app when no queue is set up), then
+    // opened at its signed address; the address is fetched here, since a browser without a PDF
+    // viewer saves a PDF rather than showing it.
+    await panel.getByRole('button', { name: 'Get your guide' }).click();
+    await expect(panel.getByText('Your guide is ready.')).toBeVisible({ timeout: 45_000 });
+    const signed = page
+      .context()
+      .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+    const opened = page.waitForEvent('popup');
+    await panel.getByRole('button', { name: 'Open guide' }).click();
+    const tab = await opened;
+    const pdf = await page.request.get((await signed).url());
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()['content-type']).toBe('application/pdf');
+    expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    await tab.close();
   });
 });
 
@@ -92,9 +102,7 @@ test.describe('a role with no guide', () => {
     await page.goto('/hr/people');
     const panel = await openHelp(page, 'People');
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
-    await expect(panel.getByRole('link', { name: 'Download guide' })).toHaveCount(0);
-    const guide = await page.request.get('/home/guide');
-    expect(guide.status()).toBe(404);
+    await expect(panel.getByRole('button', { name: 'Get your guide' })).toHaveCount(0);
   });
 });
 

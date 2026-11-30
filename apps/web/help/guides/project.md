@@ -5,7 +5,7 @@ Your work is to take each installation from a confirmed order to a finished site
 ## Your day
 
 1. Open [Projects](/projects) to see each project and where it stands.
-2. Open [Visit schedule](/projects/schedule) to see the visits booked and who is away.
+2. As a Project Manager, open [Visit schedule](/projects/schedule) to see the visits booked and who is away.
 
 ## Running a project
 

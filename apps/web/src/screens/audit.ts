@@ -376,6 +376,7 @@ const ACTIONS = {
   'crm.lender.update': 'lenderUpdate',
   // HP1 in-app help and feedback
   'help.feedback.submit': 'feedbackSubmit',
+  'help.guide.request': 'guideRequest',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';

@@ -5,6 +5,7 @@
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
   DomainError,
+  guideOfVersion,
   PO_PDF_AS_APPROVED,
   PO_PDF_CANCELLED,
   type LabelKind,
@@ -38,10 +39,12 @@ import {
   type QuoteForPrint,
   type StoredFile,
 } from '@shakti/domain';
+import { guideHelp } from '../help/content';
 import type { CompanyPrint, PrintImage } from './company';
 import { printCopy, type PrintCopy } from './copy';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
 import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
 import { purchaseOrderPdfFileName } from './purchase-order-file';
@@ -199,6 +202,26 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
     );
     for (const key of keys) await ctx.store.delete(key);
   },
+};
+
+// HP1: a role's one-page guide.
+const roleGuide: DocumentType<GuidePrint> = {
+  purpose: 'role_guide',
+  // The document's id is its file's id: the help panel that asked for it waits for that file.
+  fileId: (_job, target) => target.documentId,
+  fileName: (data) => guideFileName(data.title),
+  // The version names the guide (`guideVersion`); the guide is the repository's own Markdown, with
+  // no record of the company, so nothing is read from the database.
+  load: async (target) => {
+    const guide = guideOfVersion(target.version);
+    if (guide === undefined) {
+      throw new DomainError('validation_failed', 'no guide has this version', {
+        version: target.version,
+      });
+    }
+    return guideHelp(guide);
+  },
+  render: (data) => renderGuide(data),
 };
 
 /** A quote's site as the customer block prints it: the street, the village and the district. */
@@ -511,6 +534,8 @@ export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>
   purchase_order: register(purchaseOrderDocument),
   // FN1: a proforma, with its record and attach command.
   proforma: register(proformaDocument),
+  // HP1: a role's one-page guide.
+  role_guide: register(roleGuide),
 };
 
 /** The registered type of a job, or undefined for a type no loader prints yet. */

@@ -307,6 +307,7 @@ import {
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
 // HP1 in-app help and feedback.
+import { requestGuide } from '../commands/help/request-guide';
 import { submitFeedback } from '../commands/help/submit-feedback';
 import type { AnyCommand } from './define-command';
 
@@ -624,6 +625,7 @@ export const commands = Object.freeze({
   [removeUnavailability.name]: removeUnavailability,
   // HP1 in-app help and feedback.
   [submitFeedback.name]: submitFeedback,
+  [requestGuide.name]: requestGuide,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

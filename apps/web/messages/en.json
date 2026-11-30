@@ -723,7 +723,8 @@
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
-    "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below."
+    "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
+    "feedback_daily_limit": "You've sent as much feedback as you can today. Please send more tomorrow."
   },
   "auth": {
     "signIn": {
@@ -2223,6 +2224,7 @@
       "lenderCreate": "Lender added",
       "lenderUpdate": "Lender changed",
       "feedbackSubmit": "Feedback sent",
+      "guideRequest": "Guide asked for",
       "mobileSignIn": "Signed in on the field app",
       "mobileSignOut": "Signed out of the field app",
       "mobileRefreshReused": "Field app signed out for safety",
@@ -2892,6 +2894,7 @@
         "delivery_challan": "Delivery challan",
         "handover_kit": "Handover kit",
         "company_letterhead_proof": "Proof page of the letterhead",
+        "role_guide": "One-page guide",
         "purchase_order": "Purchase order"
       },
       "listSeparator": ", ",
@@ -4214,7 +4217,8 @@
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
       "proforma_pdf": "Proforma",
-      "purchase_order_pdf": "Purchase order PDF"
+      "purchase_order_pdf": "Purchase order PDF",
+      "role_guide": "One-page guide"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -9060,7 +9064,11 @@
     "close": "Close help",
     "guideHeading": "Your one-page guide",
     "guideIntro": "The main work of your role on one page you can print.",
-    "downloadGuide": "Download guide",
+    "prepareGuide": "Get your guide",
+    "guidePreparing": "Your guide is being prepared. It takes a few seconds.",
+    "guideReady": "Your guide is ready.",
+    "openGuide": "Open guide",
+    "guideSlow": "Your guide is taking longer than usual. Close Help and try again in a minute.",
     "feedbackHeading": "Tell us what to improve",
     "feedbackIntro": "Is something on this screen hard to use, wrong or missing? Your message goes to the Executives with your name and the screen.",
     "feedbackLabel": "Your feedback",

@@ -2,8 +2,6 @@
 
 import {
   Button,
-  buttonVariants,
-  cn,
   Field,
   Sheet,
   SheetContent,
@@ -14,19 +12,17 @@ import {
   Textarea,
   toast,
 } from '@shakti/ui';
-import { Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type SyntheticEvent } from 'react';
-import { loadHelp, sendFeedback, type HelpView } from '../../actions/help';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { loadHelp, requestGuide, sendFeedback, type HelpView } from '../../actions/help';
 import { helpScreenOf } from '../../help/registry';
 import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
+import { useOpenFile } from '../files/use-open-file';
+import { waitForFile } from '../files/wait-for-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { HelpBlocks } from './help-blocks';
-
-/** Where a person's one-page guide downloads from (`app/(bos)/home/guide/route.ts`). */
-const GUIDE_HREF = '/home/guide';
 
 /**
  * The help panel (HP1, docs/03-roadmap-appendix/phase7.md §4), from the right: the help of the
@@ -88,23 +84,88 @@ export function HelpPanel({
         ) : (
           <HelpBlocks blocks={view.blocks} onNavigate={close} />
         )}
-        {view?.guide === true ? (
-          <section className="border-border flex flex-col gap-2 border-t pt-4">
-            <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
-            <p className="text-text-muted text-sm">{t('guideIntro')}</p>
-            <a
-              href={GUIDE_HREF}
-              download
-              className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'self-start')}
-            >
-              <Download aria-hidden />
-              {t('downloadGuide')}
-            </a>
-          </section>
-        ) : null}
+        {view?.guide === true ? <GuideSection open={open} /> : null}
         {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
       </SheetContent>
     </Sheet>
+  );
+}
+
+type GuideStage =
+  { kind: 'idle' } | { kind: 'preparing' } | { kind: 'ready'; fileId: string } | { kind: 'slow' };
+
+/**
+ * The caller's role guide: printed by the render worker when asked for (in this process when no
+ * queue is configured, so often at once), waited for, then opened as its file in a new tab.
+ */
+function GuideSection({ open }: { open: boolean }) {
+  const t = useTranslations('help');
+  const { run, pending, failure } = useCommand(requestGuide);
+  const { open: openGuide, opening, failure: openFailure } = useOpenFile();
+  const [stage, setStage] = useState<GuideStage>({ kind: 'idle' });
+  const stillOpen = useRef(open);
+  // The wait stops once the panel is closed or gone.
+  useEffect(() => {
+    stillOpen.current = open;
+    return () => {
+      stillOpen.current = false;
+    };
+  }, [open]);
+
+  function prepare() {
+    run({}, (requested) => {
+      setStage({ kind: 'preparing' });
+      void waitForFile(requested.fileId, () => stillOpen.current).then((outcome) => {
+        setStage(
+          outcome === 'ready' ? { kind: 'ready', fileId: requested.fileId } : { kind: 'slow' },
+        );
+      });
+    });
+  }
+
+  const status =
+    failure !== undefined
+      ? undefined
+      : stage.kind === 'preparing'
+        ? t('guidePreparing')
+        : stage.kind === 'ready'
+          ? t('guideReady')
+          : stage.kind === 'slow'
+            ? t('guideSlow')
+            : undefined;
+
+  return (
+    <section className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-sm">{t('guideIntro')}</p>
+      <p className="text-sm" role="status" aria-live="polite">
+        {status}
+      </p>
+      <FailureMessage failure={failure} />
+      <FailureMessage failure={openFailure} />
+      {stage.kind === 'ready' ? (
+        <Button
+          size="sm"
+          className="self-start"
+          pending={opening}
+          onClick={() => {
+            openGuide(stage.fileId);
+          }}
+        >
+          {t('openGuide')}
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          pending={pending || stage.kind === 'preparing'}
+          onClick={prepare}
+        >
+          {t('prepareGuide')}
+        </Button>
+      )}
+    </section>
   );
 }
 

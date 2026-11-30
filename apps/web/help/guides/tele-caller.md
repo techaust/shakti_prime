@@ -12,7 +12,7 @@ Your work is to call new leads, find out what each customer needs, and pass the 
 
 ## On each call
 
-- Greet the customer by name with "ji", and say which company you call from.
+- Greet the customer politely by name, and say which company you call from.
 - Ask what they need: the pump or solar system, the site and its village, and when.
 - Note their language and the best time to call.
 - Qualify the lead when the customer is ready for a quote. It goes to a Lead Converter.

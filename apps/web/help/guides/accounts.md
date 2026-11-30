@@ -9,7 +9,7 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 
 ## Payments
 
-- Each confirmed order's payments are planned from its company's [Payment terms](/settings/payment-terms).
+- Each confirmed order's payments are planned from its company's payment terms, which an Executive sets.
 - Issue a proforma from the order, and waive a payment the customer will not be asked for, with a reason.
 - Plan the payments by hand when the system tells you it could not.
 

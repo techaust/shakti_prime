@@ -4,7 +4,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseHelp, type HelpDocument } from './markdown';
-import { GUIDES, isHelpRoute, isHelpScreen, type Guide } from './registry';
+import { GUIDES, type Guide } from '@shakti/contracts';
+import { isHelpRoute, isHelpScreen } from './registry';
 
 /** Where the help files are, from the app's folder (the hosted function carries them too). */
 export const HELP_DIR = 'help';

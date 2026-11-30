@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { parseHelp } from '../help/markdown';
-import { GUIDES, isHelpRoute } from '../help/registry';
+import { GUIDES } from '@shakti/contracts';
+import { isHelpRoute } from '../help/registry';
 import { guideFileName, renderGuide } from './guide-template';
 import { lightColor } from './styles';
 
