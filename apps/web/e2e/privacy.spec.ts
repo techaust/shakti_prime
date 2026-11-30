@@ -55,13 +55,14 @@ test.describe('as the Executive, privacy cases', () => {
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByText('In progress', { exact: true })).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Prepare a copy' }))).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Being prepared' })).toBeVisible();
-    // The worker builds the copy in a moment; the page shows it once asked again.
+    // The worker builds the copy in the app's own process, often before the page has refreshed;
+    // until it has, the page says it is being prepared and offers to check again.
+    const downloadCopy = page.getByRole('button', { name: 'Download the copy' });
     await expect(async () => {
+      if (await downloadCopy.isVisible()) return;
+      await expect(page.getByRole('status').filter({ hasText: 'Being prepared' })).toBeVisible();
       await page.getByRole('button', { name: 'Check again' }).click();
-      await expect(page.getByRole('button', { name: 'Download the copy' })).toBeVisible({
-        timeout: 2_000,
-      });
+      await expect(downloadCopy).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await expect(page.getByText(/^People: 1 record$/)).toBeVisible();
     await expectNoAxeViolations(page);
