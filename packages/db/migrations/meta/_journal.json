@@ -2021,22 +2021,50 @@
     {
       "idx": 288,
       "version": "7",
-      "when": 1795985124813,
-      "tag": "0288_tc4_connector_releases",
+      "when": 1795883563639,
+      "tag": "0288_r3_warranty_claims",
       "breakpoints": true
     },
     {
       "idx": 289,
       "version": "7",
-      "when": 1795985130679,
-      "tag": "0289_tc4_connector_releases_rls",
+      "when": 1795883564639,
+      "tag": "0289_r3_warranty_claims_rls",
       "breakpoints": true
     },
     {
       "idx": 290,
       "version": "7",
+      "when": 1795883565639,
+      "tag": "0290_r3_installed_base_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1795883566639,
+      "tag": "0291_r3_warranty_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1795985124813,
+      "tag": "0292_tc4_connector_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1795985130679,
+      "tag": "0293_tc4_connector_releases_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
       "when": 1795992733886,
-      "tag": "0290_tc4_update_folder_unsafe",
+      "tag": "0294_tc4_update_folder_unsafe",
       "breakpoints": true
     }
   ]

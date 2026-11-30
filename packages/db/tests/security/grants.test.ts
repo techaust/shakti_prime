@@ -200,6 +200,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // R3: a claim changes only its step columns (column grants); its costs are written only by
+    // the claim's definers (warranty.test.ts).
+    warranty_claims: { i: true, u: false },
+    warranty_claim_costs: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
