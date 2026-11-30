@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
 | Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, fixes 2 30-11-2026, on Opus 5.5 at high throughout |
-| State | integration prep blocked (a flaky journey of its own) |
+| State | integration prep ready (after R3) |
 | Next step | the lead: read the fixes, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in); the owner's GitHub set-up under the fix round's "For the owner" |
 
 ## Brief
@@ -307,3 +307,11 @@ Slice-reviewer, cloud session, on 0fd9dbd08 (`git diff d2a2f96fe..HEAD`: c011a1a
 
 #### 30-11-2026, the lead: answer to the blocked prep
 Fix it here, in its own commit: before `tally-releases.spec.ts:77` reads any box, wait for the versions list to finish loading (its loading skeleton gone, and either the list or its empty sentence shown), so the layout is settled; no fixed wait, no retry. Then a verify run of desktop-dark and phone, each on a fresh database (and desktop-light again if the journey's pictures change), and `report: tc4-connector-updates prepped after r3`.
+
+#### 30-11-2026, the fix and the verify runs (cloud, the lead's VM, worktree `tc4-connector-updates`, Postgres 54332): prepped
+- **The fix** (`9b20152e`, `apps/web/e2e/tally-releases.spec.ts` only): before the journey reads either box, it waits for the versions list (`Versions published`) or its empty sentence ("No version is published yet.") to be visible, which shows only once the loading block is gone (the two replace it in one branch of the component); no fixed wait, no retry. Lint of `apps/web/e2e`, Prettier on the file and `web`'s typecheck pass. `main` was not taken in again.
+- **Verify runs** (each on a fresh slot database, `fresh-db.sh shakti-pg-tc4-connector-updates 54332`, through the lock, `e2e:snap -- --project=<project>` with no `--update-snapshots`):
+  - desktop-dark: 259 passed and 17 skipped, nothing flaky, nothing failed, no picture written; `tally-releases.spec.ts:77` passed first time (2.5 s).
+  - phone: 259 passed and 17 skipped, nothing flaky, nothing failed, no picture written; `tally-releases.spec.ts:77` passed first time (2.3 s).
+  - The journey's picture is unchanged (it photographs only the form), so desktop-light was not run again.
+- **For the lead:** ready to integrate. The pull request needs the owner's `checks-ok` (the release workflow and `js-budget.json`); a light re-take follows once J3 (#329, 0292 to 0294) merges, which moves TC4's migrations after J3's.
