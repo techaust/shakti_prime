@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high |
-| State | prep blocked (unit) |
+| State | prep blocked (the dispatch journey) |
 | Next step | the lead reads the second fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
 
 ## Brief
@@ -332,6 +332,67 @@ The journeys and the Linux baselines (desktop-light, desktop-dark, phone): not r
 - Give `dispatch_picks`, `dispatch_serials` and `dispatch_packages` each a `05-database.md` §6 row. Then run `pnpm db:docs`.
 - Point the two planned-table assertions at tables that are still planned, for example `subsidy_gates }o--|| subsidy_applications : "application_id"` and `surplus_pool }o--|| items : "item_id"`.
 - Then run the four parts again, and after them the journeys and the baselines.
+
+### 30-11-2026, integration prep after the lead's answer: blocked at the journeys (seat lane in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54333)
+Opus 5.5 at high. `main` had not moved, so the merge `a47c0c018` stands. The lead's three fixes are in. Every `integrate.sh` part now ends INTEGRATION PARTIAL. **The journeys stop at D2's own `dispatch.spec.ts`.** Its picking screen never shows "Everything is picked."; this is the slice's code, not the merge (below). No baseline is committed.
+
+**The lead's three fixes**, each in its own commit, pushed:
+- `c4a6434c8`: `0302_d2_dispatch_costs` adds `dispatches_value_check` back `NOT VALID`, with its expression unchanged, then runs `VALIDATE CONSTRAINT` in the same migration. `pnpm db:generate` reports no changes.
+- `2b44130d9`: DATABASE §6 has one row each for `dispatch_picks`, `dispatch_serials` and `dispatch_packages` (Built (0292), append-only, the definers that write each). The `dispatch_lines` row no longer describes them. `pnpm db:docs` regenerated `docs/data`.
+- `b3b54a31c`: `data-docs.test.ts` names two links between tables still planned: `subsidy_gates }o--|| subsidy_applications : "application_id"`, and `payments }o--|| accounts : "account_id"` (a planned table pointing at a built one). It also checks that `dispatches` and `dispatch_lines` are no longer drawn as planned. `migration-rules` and `data-docs`: 20 passed (20).
+
+**Budgets raised: these are checks changes, for the lead.** Each page was 0.1 to 0.4 kB over. Each raise is 1 kB for D2's share, written as the file's other raises are:
+- `8dff22596`, from part 4's first `jsbudget` run:
+  - `/inventory/hubs` 247 to 248 (measured 247.1 kB);
+  - `/admin/integrations` 245 to 246 (245.1 kB);
+  - `/admin/activity` 241 to 242 (241.1 kB).
+
+  Each is for the shell's Dispatch menu entry beside J5's and R3's. After the raise: "Every page is within its budget (90 pages)".
+- `8985eabc6`: the `/leads` document budget, 46 to 47. The desktop-light journeys measured 46.4 kB (WEB-1, `leads.spec.ts:66`). The cause is D2's 26 error sentences: every staff page carries the error words, and J5's sentences took the same budget 1 kB up on 29-11-2026.
+
+**Parts** (`integrate.sh` through the lock, fresh Postgres 54340):
+1. `install lint format copylint generated typecheck`: INTEGRATION PARTIAL. This ran before the fixes. Each fix was formatted and linted on its own.
+2. `unit`: **INTEGRATION PARTIAL**. Tests passed:
+
+   | Package | Tests |
+   |---|---|
+   | db | 172 (12 files) |
+   | domain | 3284 (129 files) |
+   | web | 1357, 1 skipped (180 files) |
+   | contracts | 347 |
+   | tokens | 146 |
+   | ui | 107 |
+   | tally-connector | 68, 1 skipped |
+   | field | 52 |
+   | voice | 49 |
+   | voice-agent | 23 |
+   | copy-lint | 17 |
+3. `security dbverify`: **INTEGRATION PARTIAL**.
+   - Security suite: db 2392 passed (76 files), domain 1841 passed (129 files), web 553 passed (47 files).
+   - `db:verify`: "every migration is applied as it is on disk".
+4. `audit build jsbudget gitleaks`: the first run FAILED at `jsbudget` (the three pages above). After `8dff22596`: **INTEGRATION PARTIAL**.
+   - audit: 3 moderate findings, all already reviewed and ignored.
+   - jsbudget: 90 pages within budget.
+   - gitleaks: 41 commits scanned, no leaks found.
+
+**Journeys, desktop-light, update run** (`fresh-db.sh shakti-pg-d2-dispatch 54333`, then `e2e:snap -- --project=desktop-light --update-snapshots=changed`): **272 passed, 2 failed, 3 did not run**.
+- `leads.spec.ts:66`, the WEB-1 document weight: "/leads sends 46.4 kB of HTML (gzip), over its document budget of 46 kB". It comes from the merge, and `8985eabc6` raises the budget.
+- `dispatch.spec.ts:86`, "makes it from the order, picks by scan, prints the challan and is refused departure". **This comes from the slice, not the merge.**
+  - The failure: `expect(getByText('Everything is picked.')).toBeVisible()` at `dispatch.spec.ts:47` failed after 15 s.
+  - What the page showed: both lines were "Picked" (pump 1 of 1, panel 2 of 2). The form was still open on the panel, with "0 left to pick."
+  - The cause: `apps/web/src/components/dispatch/picking-screen.tsx` keeps `chosen` on the last line picked. Its `line` therefore stays defined, and the `allPicked` status never renders.
+  - A likely fix: take `line` only while it is still open, for example `lines.find((l) => l.id === chosen && !linePicked(l)) ?? open[0]`.
+  - The retry failed earlier, because the first attempt had already made the dispatch ("No dispatch is made for this order yet." was not found).
+  - The spec runs its steps in order, so its other 3 steps did not run.
+  - The journey had never run before this prep: the seats could not sign in.
+- What the update run changed, before I put it back:
+  - It wrote 23 desktop-light pictures and the new `dispatch-picking`.
+  - Most of the 23 show the menu's Dispatch entry.
+  - The catalogue, tax-rate and price-master pictures also show D2's two journey items, `JRN-DSP-PNL` and `JRN-DSP-PMP`. I opened `catalogue-items.png` and compared it with the old one: the two rows are new, and the rest of the list moved down.
+  - I put every picture back, because no verify run could pass while the dispatch journey fails.
+- Not run: the desktop-light verify run, desktop-dark and phone.
+
+**Next:** fix the picking screen in a builder round, or tell the prep to fix it. Then a fresh database and the three projects, each an update run and then a verify run.
 
 ## Review
 
