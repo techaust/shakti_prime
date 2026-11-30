@@ -67,50 +67,11 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const a = schema.accounts;
   const cs = schema.customerSites;
   const pl = schema.pipelines;
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const ph = schema.contactPhones;
 
-  const contactNamed = exists(
-    ctx.tx
-      .select({ one: sql`1` })
-      .from(ac)
-      .innerJoin(c, eq(c.id, ac.contactId))
-      .where(
-        and(
-          eq(ac.accountId, o.accountId),
-          or(ilike(c.name, pattern), bySpelling ? resembles(q, c.name) : undefined),
-        ),
-      ),
-  );
-  // `^@` (starts_with) is leakproof, so the index serves it under the policies; the digits hold
-  // no pattern character. The customers are found once, not per lead (a hashed subplan).
-  const phoneEnds =
-    digits === undefined
-      ? undefined
-      : inArray(
-          o.accountId,
-          ctx.tx
-            .select({ accountId: ac.accountId })
-            .from(ph)
-            .innerJoin(ac, eq(ac.contactId, ph.contactId))
-            .where(sql`${ph.e164Reversed} ^@ ${reversed(digits)}`),
-        );
-
-  // The best score among the lead's contacts' names, for the order.
-  const bestContact = (score: (name: typeof c.name) => SQL<number>) =>
-    ctx.tx
-      .select({ best: sql<number>`max(${score(c.name)})` })
-      .from(ac)
-      .innerJoin(c, eq(c.id, ac.contactId))
-      .where(eq(ac.accountId, o.accountId));
-  const tier = sql<number>`greatest(${matchTier(q, a.name)}, ${matchTier(q, cs.village)}, ${bestContact((n) => matchTier(q, n))})`;
-  const closeness = sql<number>`greatest(${similarityTo(q, a.name)}, ${similarityTo(q, cs.village)}, ${bestContact((n) => similarityTo(q, n))})`;
-
-  // The candidates, found through the indexes by the definer lookup (0052), then read here under
-  // the policies and tested against every condition below.
+  // The candidates in the search's order (`n`), found through the indexes by the definer lookup
+  // (0052), then read here under the policies.
   const phoneReversed = digits === undefined ? null : reversed(digits);
-  const candidates = sql`${o.id} in (select candidate from app.lead_search_ids(${q}::text, ${bySpelling}::boolean, ${phoneReversed}::text, ${input.limit}::integer) as candidate)`;
+  const candidate = sql`app.lead_search_ids(${q}::text, ${bySpelling}::boolean, ${phoneReversed}::text, ${input.limit}::integer) with ordinality as candidate(id, n)`;
 
   const query = ctx.tx
     .select({
@@ -121,28 +82,14 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
       customerName: a.name,
       village: cs.village,
     })
-    .from(o)
+    .from(candidate)
+    .innerJoin(o, sql`${o.id} = candidate.id`)
     // A lead's customer is always readable to whoever reads the lead (AUDIT M25).
     .innerJoin(a, eq(a.id, o.accountId))
     .innerJoin(pl, eq(pl.id, o.pipelineId))
     .leftJoin(cs, eq(cs.id, o.siteId))
-    .where(
-      and(
-        candidates,
-        isNull(o.archivedAt),
-        inArray(o.entityId, [...ctx.entityIds]),
-        scopeFilter(ctx),
-        or(
-          ilike(a.name, pattern),
-          ilike(cs.village, pattern),
-          bySpelling ? resembles(q, a.name) : undefined,
-          bySpelling ? resembles(q, cs.village) : undefined,
-          contactNamed,
-          phoneEnds,
-        ),
-      ),
-    )
-    .orderBy(desc(tier), desc(closeness), desc(o.updatedAt), desc(o.id))
+    .where(and(isNull(o.archivedAt), inArray(o.entityId, [...ctx.entityIds]), scopeFilter(ctx)))
+    .orderBy(sql`candidate.n`)
     .limit(input.limit);
   // Wrapped: a query builder is thenable, so returning it bare would run it.
   return { query };
