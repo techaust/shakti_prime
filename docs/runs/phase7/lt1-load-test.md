@@ -5,9 +5,9 @@
 | Branch | `feat/lt1-load-test` on GitHub, from `main` `4534c16e` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high |
-| State | early check |
-| Next step | the lead, to read the early check and start the builder again with `continue` |
+| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high |
+| State | done |
+| Next step | the lead, to review and integrate, with one short local k6 scenario |
 
 ## Brief
 Build [phase7 §4 LT1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail)'s harness with question 1 as decided (k6, a workflow started by hand against staging). The staging run itself is the owner's: it needs the owner's yes and staging's compute raised for its hours. Points settled here:
@@ -92,3 +92,22 @@ Shared registration points take one line or one block each, kept together under 
 **Still to do (next lane):** finish and review the workflow and the appendix page (both committed as drafts); the appendix index row in `docs/04-architecture-appendix/readme.md` and NFR-02's traceability row in `docs/02-prd.md` §8 are shared documents outside the brief's files, left to the lead.
 
 **Follow-ups for the lead:** createQuote answered in 855 ms and then 312 ms in the single-user walk (one call each, not a p95), above NFR-01's 300 ms; the callers' and sales scenarios at load will say whether it holds. Each `prepare` writes the callers' profile and presence again (two audit rows a caller); harmless, could be skipped when unchanged.
+
+### 30-11-2026, seat (cloud VM shared with two agents): done
+**The lead's answer to question 1, (b), applied:** ingestion is measured on a developer machine only (a loopback `next start` with Cloudflare's test keys); the other four scenarios run on staging; the start check is unchanged.
+- `tools/load/run.js` refuses `ingestion` against staging with the reason ("runs on this machine only: staging checks every enquiry with a real Turnstile secret, which a load run cannot answer"), and `all` on staging is the other four.
+- `.github/workflows/load-test.yml`: `ingestion` is no longer offered; the first step refuses it with the same plain sentence if it is asked for (an API dispatch), beside the from-`main` check. The optional Turnstile secret is gone: the one secret is `LOAD_TEST_ACCOUNTS_STAGING`.
+- `tools/load/scenarios/ingestion.js` always sends Cloudflare's dummy answer (the `LOAD_TURNSTILE_TOKEN` override is gone).
+- The seed makes website keys on a developer machine only. `volume` spreads the enquiries over the load callers' companies and names the company's load key where this machine has one, none on staging (`ingestKeyId` is optional in `crm.lead.ingest`), so the staging queues still fill through the ingest command.
+
+**Finished from the drafts:** the workflow (above) and `docs/04-architecture-appendix/load-test.md` (§5 records the decision, §4 the one secret and `all` as four, §3 keys on a developer machine only, §6 the lead's first k6 run). Index row added to `docs/04-architecture-appendix/readme.md` (one line). NFR-02's PRD row left to the lead.
+
+**Not run here:** k6. The seat has neither k6 nor Docker, so no k6 scenario ran on this seat; the lead runs one short local scenario at integration (§6 of the page gives the command). The calls of every scenario were walked once with Node at the early check (unchanged since: `lib/` is untouched in this lane).
+
+**The seed, proven again on the new empty slot database** (migrated and seeded by me; a local Executive made with `invite-executive` and a throwaway script, deleted at once, never committed): `prepare --callers 8 --converters 2 --sized-leads 3` (11 accounts, 4 keys, items, lists, 2 × 3 sized leads and a dealer each); `volume --leads 2000 --import-rows 5000`: 2,000 enquiries in 15.0 s (133.1 a second, 250 to each of the 8 callers), 5,000 rows imported in 46.0 s; `accounts`: 11 signed in, the importer with its authenticator code.
+
+**Checks** (all through `heavy.sh`): `pnpm typecheck` "Tasks: 12 successful, 12 total"; `tsc -p tools/load --noEmit` exit 0; `pnpm exec eslint tools/load --max-warnings 0` exit 0; `node --test tools/load/lib/*.test.mjs` "tests 18, pass 18, fail 0"; `node --check` on every k6 file, clean; `pnpm format:check` "All matched files use Prettier code style!"; `pnpm --filter web build` passed; `pnpm --filter web js-budget` "Every page is within its budget (87 pages)"; `check-doc-links.py` 7 problems, the same 7 as before this lane (none in this slice's files). Not applicable: the security suite, `db:docs`, `machines:docs`, `copy-lint`. No `EXPLAIN`: no list or search added.
+
+**Review checklist:** no run can reach production (address check at load, production's domain refused by name, `blockHostnames`, no redirects, the workflow names staging itself, from `main` only, no production secret); the volume goes through commands and the import path; the thresholds are NFR-01's (`lib/nfr.js`, tested); the secrets are named (`LOAD_TEST_ACCOUNTS_STAGING`, and `LOAD_TEST_PASSWORD` on the seeding machine only), never written.
+
+**Still open for the lead:** the first k6 run (one short local scenario); the createQuote timing of the early check (855 then 312 ms, single calls) to watch in the sales scenario; NFR-02's PRD traceability row. The workflow was not triggered.
