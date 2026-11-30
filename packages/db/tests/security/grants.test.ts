@@ -731,7 +731,8 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
                        or has_any_column_privilege('app_backup', c.oid, 'INSERT, UPDATE, REFERENCES') end
                as write
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname in ('public', 'app', 'audit_archive', 'audit_partitions', 'crm_partitions', 'drizzle')
+       where n.nspname in ('public', 'app', 'audit_archive', 'audit_partitions', 'crm_partitions',
+                           'messaging_partitions', 'drizzle')
          and c.relkind in ('r', 'p', 'S')
          and not exists (select 1 from pg_depend d
                           where d.objid = c.oid and d.deptype = 'e')
@@ -742,6 +743,7 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
     expect(rows.filter((r) => r.write).map((r) => r.name)).toEqual([]);
     // The monthly partitions are among them, and the migrations' own record.
     expect(rows.some((r) => r.name.startsWith('audit_partitions.'))).toBe(true);
+    expect(rows.map((r) => r.name)).toContain('messaging_partitions.whatsapp_messages_default');
     expect(rows.map((r) => r.name)).toContain('drizzle.__drizzle_migrations');
   });
 
@@ -752,8 +754,10 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`create table audit_partitions.backup_probe (id int)`;
+        await tx`create table messaging_partitions.backup_probe (id int)`;
         const [row] = await tx<{ read: boolean }[]>`
-          select has_table_privilege('app_backup', 'audit_partitions.backup_probe', 'SELECT') as read`;
+          select has_table_privilege('app_backup', 'audit_partitions.backup_probe', 'SELECT')
+             and has_table_privilege('app_backup', 'messaging_partitions.backup_probe', 'SELECT') as read`;
         read = row?.read;
         throw rollBack;
       }),
