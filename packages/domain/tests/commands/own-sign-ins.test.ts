@@ -4,7 +4,6 @@ import {
   asPrincipal,
   closeDb,
   createTestMobileDevice,
-  createTestPrincipal,
   createTestUser,
   principalFor,
 } from '@shakti/db/testing';
@@ -76,7 +75,7 @@ async function personWithPrincipal(
 
 describe('profile.session.end', () => {
   it('is refused to an agent, whatever it holds (people only)', async () => {
-    const agent = await createTestPrincipal('agent:copilot', [1]);
+    const agent = principalFor('agent:copilot', [1]);
     await expect(
       asPrincipal(agent, (context) =>
         runCommand(endOwnSession, { context, audit, outbox }, { sessionId: newId() }),
@@ -128,7 +127,7 @@ describe('profile.session.end', () => {
 
 describe('profile.phone.sign_out', () => {
   it('is refused to an agent, whatever it holds (people only)', async () => {
-    const agent = await createTestPrincipal('agent:copilot', [1]);
+    const agent = principalFor('agent:copilot', [1]);
     await expect(
       asPrincipal(agent, (context) =>
         runCommand(signOutOwnPhone, { context, audit, outbox }, { id: newId() }),
