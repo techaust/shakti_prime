@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), stopped blocked and started again on the lead's answer 30-11-2026; done 30-11-2026 on Opus 5.5 at high effort |
-| State | built, report done |
-| Next step | the lead: review, journeys and Linux baselines, integration |
+| State | fixes done (lane 223) |
+| Next step | the lead: re-check, journeys and Linux baselines, integration |
 
 ## Brief
 Build [phase7 §4 HP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 5 as decided. Points settled here:
@@ -152,6 +152,55 @@ No new list or search screen; the feedback is read only through this join.
 - **The `?` key** yields to a screen that used it (Converting's key list, through `defaultPrevented`), to another open dialog and to a field being typed in.
 
 **For the run files' template:** screens added after HP1 bring their own `apps/web/help/<menu id>.md`. `registry.test.ts` fails for a menu item without one.
+
+### 30-11-2026, seat (cloud VM, worktree `hp1-help`, Postgres 54333): fixes (lane 223)
+Each finding of the review, fixed as the lead triaged it:
+
+1. **The words never reach `audit_logs` (high).** `help.feedback.submit` now declares `auditInput`: the screen, the company and the character count, never the text. A refused call is audited the same way, through `execute.ts`, which uses the same function.
+   - Domain test "keeps the feedback as the person…" reads the whole audit row as JSON (`to_jsonb(a)::text`). It checks `input_json` is `{entityId, screen, characters}` and that no word of the feedback appears anywhere in the row. It runs the same check on the event's payload.
+   - The new daily-limit test checks the refused call's audit row the same way.
+2. **The `?` key on Converting.** `SCREENS_WITH_OWN_HELP_KEY` in `apps/web/src/screens/help.ts` (`['converting']`) lists the screens whose own `?` does something else.
+   - `isHelpShortcut()` takes the help screen of the current path and yields there, whatever order the listeners run in. The Help button still works there.
+   - Unit test in `screens/help.test.ts` covers `/converting` and pages under it. The journey case is kept and now waits for the workspace's key list to show.
+3. **The Executive's guide.** It now says who sees costs, margins and supplier rates is set for each role on Roles. As seeded: costs and margins by the Executive and Accounts roles; supplier rates by the Executive, Accounts and Inventory Manager roles (`role-permissions.ts`).
+4. **The guide goes through the render worker and its file, as a quotation does.**
+   - **Request:** `help.guide.request` (`profile.write` own, people only) emits `print.document.requested` for the new document type `role_guide`. Its version names the guide (`guideVersion`, as a purchase order's version names its copy). HR Admin is refused.
+   - **Print:** the render worker prints it through `documents.ts` (`roleGuide`: reads the guide's Markdown, no database read) into a new file purpose `role_guide`. That purpose is written only by the worker and read by every principal of the company, since it holds only the guide's words (`app.file_purpose_grant()` redefined from U2's latest, with the purpose check widened `NOT VALID`).
+   - **Panel:** "Get your guide", then "Your guide is being prepared…", then "Open guide", which opens the file at its signed address (`waitForFile`, `useOpenFile`), or the slow sentence after 90 seconds. All the words are in `en.json`.
+   - **Removed:** `/home/guide` and its Chromium include are gone. `next.config.ts` ships Chromium to no new route; it only adds the guides' Markdown to the render route. ADR 0009, DEPLOY §1 and the config comment hold as written.
+   - **Moved:** `GUIDES`, `ROLE_GUIDES` and `guideFor` moved to `packages/contracts/src/help.ts`, where the domain command uses them.
+5. **Guide links.** A unit test in `help/registry.test.ts` checks every link of every guide against each served role's seeded grants (`grantsForRole`) and `nav.ts`'s `requires`. A link must open for every role the guide serves, or its line must name only roles that can open it. It found five, now fixed:
+   - Targets and Lead converters, and the Walk-in customer line: each line now starts "As a Sales Team Lead" or "As a Store Manager".
+   - Visit schedule: the line now starts "As a Project Manager".
+   - Payment terms in the accounts guide: the link is dropped (Accounts cannot open it); the line now says an Executive sets them.
+6. **Daily limit.** `WORKSHOP_DEFAULTS.help.feedbackPerDay` = 10 a person a day in India, refused with the reason `feedback_daily_limit` and its catalogue sentence.
+   - The sender cannot read feedback, so the command asks the new definer `app.help_feedback_sent_since(since)`. It checks `profile.write:own`, sets `search_path = ''` and takes a transaction lock of the caller's own, so two sends at once count each other. It is added to 0293, which no hosted database holds.
+   - Domain test: ten sent, the eleventh refused and audited without its words, and another person unaffected. The state-machine docs were regenerated for the new default.
+7. **Tele-caller guide:** "Greet the customer politely by name, and say which company you call from."
+
+**Migrations:** 0293 gains `app.help_feedback_sent_since()`. New: 0294 (`files_purpose_check` with `role_guide`, `NOT VALID`) and 0295 (`app.file_purpose_grant()` with `role_guide`). 0295 redefines U2's 0280 definition: at the merge, check it against `main`'s latest, as slice-integration §10 says.
+
+**Checks files changed:** none in this round. `tools/copy-lint/copy-lint.config.json` (not on the checks list) swaps the button key `downloadGuide` for `prepareGuide` and `openGuide`.
+
+**Tests added or changed**
+- Domain `help-feedback.test.ts`: 5 tests become 8. The audit row and the event hold no word of the feedback; the daily limit; the guide request's event and refusals.
+- `agent-refusals.test.ts` gains the `help.guide.request` input.
+- db security: `files.test.ts` and `tally.test.ts` know the `role_guide` file (a connector reads it as it reads a logo). The fixture has one guide file per company. The matrix reads it with the company.
+- Web:
+  - `screens/help.test.ts` +1;
+  - `help/registry.test.ts`: the guide-link test, and the guide list now from the contracts;
+  - `print/documents.test.ts` +2: each guide printed through the registry, and an unknown version refused.
+- Domain `files/purposes.test.ts`: `role_guide` among the printed purposes.
+- `e2e/help.spec.ts`: the guide journey now goes Get your guide → ready → Open guide → the PDF at its signed address. HR Admin sees no Get your guide.
+
+**Checks run (this VM, 54333, through the lock)**
+- `pnpm test:security`: db 2358 passed, domain 1818 passed. Web 549 passed and 1 failed: `outbox-event-route.test.ts` "the publisher delivers a subscribed event to its worker", which passed alone (25 of 25), so a timing failure under load. The run before that one failed only on the two db tests fixed in `test(help): the guide file in the connector…`.
+- Unit tests: contracts 347, db 172, domain 3253, web 1366 passed with 1 skipped, copy-lint 20.
+- `pnpm typecheck`: 12 of 12 tasks. `pnpm copy-lint`: clean. `pnpm db:docs` and `machines:docs`: regenerated.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)", with no budget change this round.
+- `pnpm lint`: the first whole run of the round found one error (`require-await` in `request-guide.ts`), fixed; the second whole run is clean (exit 0). `pnpm format:check`: "All matched files use Prettier code style!".
+
+**Not run:** the journeys (no Playwright browser on this VM, and no sign-in on a seat). The guide is never printed here: the render worker's Chromium is the journey's.
 
 ## Review
 
