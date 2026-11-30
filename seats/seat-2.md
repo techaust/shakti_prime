@@ -378,3 +378,11 @@ run_file: docs/runs/phase4/f4-attendance-expenses.md
 wait_for: report: f4-attendance-expenses fixes
 done_when: review: f4-attendance-expenses re-checked
 note: Tier B re-check of the fix round (findings 1 and 2 were high): confirm 1 and 3 to 8 are fixed as the report says, with the tests run on your slot database; for 2, say exactly what is fixed and what remains (the photo left in the camera's cache until expo-file-system is added, which waits for the owner's go-ahead) and whether what remains still blocks the merge or can be a named follow-up with the 90-day promise worded truthfully meanwhile. Write the verdict under the Review section and commit with the subject "review: f4-attendance-expenses re-checked".
+
+lane: 187
+role: review
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: report: tc3-reconciliation fixes
+done_when: review: tc3-reconciliation re-checked
+note: Tier A re-check of the fix round (finding 1 was high): confirm findings 1 to 7 and 9 to 11 are fixed as the report says, with evidence on your slot database (app_user calling each helper directly is refused; the credit check with a synced company whose Tally books lack the dealer's ledger; a milestone paid early and undone; a days-after-invoice payment whose days have passed when the sale links; two matchers of one company at once). 0286 and 0287 were edited in place on the branch: migrate a fresh slot database before you start. Finding 8 waits for the owner. Write the verdict under the Review section and commit with the subject "review: tc3-reconciliation re-checked".
