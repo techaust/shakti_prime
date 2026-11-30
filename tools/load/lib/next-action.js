@@ -15,6 +15,20 @@ export function scriptPaths(html) {
 }
 
 /**
+ * The scripts a script file loads later, when a lazily loaded part of the page (a dialog, the ⌘K
+ * palette) first opens: the build names them as `static/chunks/<name>.js`.
+ */
+export function laterScriptPaths(js) {
+  const found = [];
+  const pattern = /["'](?:\/_next\/)?(static\/chunks\/[\w.-]+\.js)["']/g;
+  for (let m = pattern.exec(js); m !== null; m = pattern.exec(js)) {
+    const path = `/_next/${m[1]}`;
+    if (!found.includes(path)) found.push(path);
+  }
+  return found;
+}
+
+/**
  * The ids of server actions a script file refers to, by the exported name each was written under:
  * a production build calls `createServerReference("<id>", callServer, undefined,
  * findSourceMapURL, "<name>")` for every action a client component imports.

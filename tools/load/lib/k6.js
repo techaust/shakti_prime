@@ -6,7 +6,13 @@
 import { check, fail } from 'k6';
 import http from 'k6/http';
 import { Counter, Trend } from 'k6/metrics';
-import { actionBody, actionIds, actionResult, scriptPaths } from './next-action.js';
+import {
+  actionBody,
+  actionIds,
+  actionResult,
+  laterScriptPaths,
+  scriptPaths,
+} from './next-action.js';
 import { requirement } from './nfr.js';
 import { allowedFollowUp, BLOCKED_HOSTNAMES, checkTarget } from './target.js';
 
@@ -104,6 +110,9 @@ export function openPage(cookie, path, tags = {}) {
   return http.get(`${TARGET.origin}${path}`, signedIn(cookie, { name, ...tags }));
 }
 
+/** The most script files a discovery reads before it gives up. */
+const MAX_SCRIPTS = 400;
+
 /**
  * The ids of the named server actions, read from the scripts of a page the person can open. Fails
  * the run when one is missing: the page no longer calls it, and the scenario must change with it.
@@ -113,10 +122,21 @@ export function discoverActions(cookie, path, names) {
   if (page.status !== 200) {
     fail(`${path} answered ${String(page.status)} to the load account: is its session live?`);
   }
+  // The page's scripts first, then those they load later, until every name is found.
   const ids = {};
-  for (const script of scriptPaths(page.body)) {
+  const queue = scriptPaths(page.body);
+  const seen = new Set(queue);
+  while (queue.length > 0 && names.some((n) => ids[n] === undefined) && seen.size <= MAX_SCRIPTS) {
+    const script = queue.shift();
     const js = http.get(`${TARGET.origin}${script}`, { redirects: 0, tags: { name: 'script' } });
-    if (js.status === 200) Object.assign(ids, actionIds(js.body));
+    if (js.status !== 200) continue;
+    Object.assign(ids, actionIds(js.body));
+    for (const later of laterScriptPaths(js.body)) {
+      if (!seen.has(later)) {
+        seen.add(later);
+        queue.push(later);
+      }
+    }
   }
   const found = {};
   for (const name of names) {
