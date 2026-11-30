@@ -12,7 +12,7 @@
 | `GET /.well-known/openid-configuration` (cached 1 h) and `GET /.well-known/jwks.json` (current then next public key, cached 5 min) | `apps/web/src/app/.well-known/*` |
 | Shapes: `RealtimeTokenRequest` (empty), `RealtimeClaims` (strict; `bos_role` a staff role, at least one entity, life of 15 minutes at most) and `RealtimeTokenResponse` (`token`, `expiresAt`, `channels`) from the published contracts (`packages/contracts/src/api/realtime.ts`); `JwksResponse` and `OpenIdConfiguration` checked locally | `apps/web/src/realtime/claims.ts` |
 | Key generator (stdout only) | `pnpm --silent --filter web realtime-keys` |
-| `realtime.messages` policies for `user:{id}`, `entity:{id}:queue`, `entity:{id}:board` (listen only) | `docs/04-architecture-appendix/realtime/realtime-policies.sql` (not a migration) |
+| `realtime.messages` policies for `user:{id}`, `entity:{id}:queue`, `entity:{id}:board` (listen only) | The migration `*_sr1_realtime_policies.sql`, which applies them where `realtime.messages` exists and drops the spike-only policy; `docs/04-architecture-appendix/realtime/realtime-policies.sql` is the same text for a hand run |
 | A spike-only policy that lets a token send on its own user channel, for the broadcast timing | `docs/04-architecture-appendix/realtime/spike-only-latency.sql` |
 | The spike script | `pnpm --filter web realtime-spike` (`apps/web/scripts/realtime-spike.ts`; refuses to run when `CI` is set) |
 
@@ -30,7 +30,7 @@ Tested locally: unit tests `apps/web/src/realtime/*.test.ts` (signing and verifi
 4. SQL editor: run `docs/04-architecture-appendix/realtime/realtime-policies.sql`, then `docs/04-architecture-appendix/realtime/spike-only-latency.sql`. Run the checks at the bottom of the first file.
 5. In Realtime settings, switch off "Allow public access" so every channel is private.
 6. Run `pnpm --filter web realtime-spike`. It prints PASS or FAIL per check on stderr and a JSON report on stdout; save the report under `docs/04-architecture-appendix/realtime/` with the date.
-7. Drop the spike-only policy: `drop policy bos_spike_self_send on realtime.messages;`.
+7. Drop the spike-only policy: `drop policy bos_spike_self_send on realtime.messages;`. Readiness (`/api/v1/health/ready`) is down while it exists, and the next migration run drops it too.
 8. Record the results in §7 and set the status line.
 
 ## 4. Pass criteria (design §2.5)

@@ -20,10 +20,7 @@ export function twoFactorResetMail(user: { email: string; name: string }): MailM
 
 /** The changes to a person's own sign-in details that are mailed to them (SR1-M2, ASVS 2.5.5). */
 export type AccountChange =
-  | 'passwordChanged'
-  | 'passwordReset'
-  | 'authenticatorSetUp'
-  | 'backupCodesNew';
+  'passwordChanged' | 'passwordReset' | 'authenticatorSetUp' | 'backupCodesNew';
 
 /**
  * The notice a person gets after their own sign-in details change: what changed, when (in IST),

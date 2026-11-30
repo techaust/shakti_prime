@@ -167,7 +167,7 @@ describe('readiness of the Realtime channel policies (SR1-L12)', () => {
     expect(await checkRealtimePoliciesReady()).toBe('ok');
   });
 
-  it("finds the spike's send policy by the name readiness looks for", async () => {
+  it("finds the spike's send policy by the name readiness looks for", () => {
     const ready = readFileSync(resolve(migrations, '..', 'src', 'ready.ts'), 'utf8');
     expect(ready).toContain("schemaname = 'realtime' and tablename = 'messages'");
     expect(ready).toContain("policyname = 'bos_spike_self_send'");

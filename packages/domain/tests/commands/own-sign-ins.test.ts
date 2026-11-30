@@ -29,7 +29,9 @@ async function createSession(
 ): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into sessions (id, user_id, token, expires_at, created_at, user_agent, ip_address)
+    (
+      m,
+    ) => m`insert into sessions (id, user_id, token, expires_at, created_at, user_agent, ip_address)
       values (${id}, ${userId}, ${`tok-${id}`}, now() + ${options.expiresIn ?? '1 hour'}::interval,
               now() - ${options.startedAgo ?? '0 seconds'}::interval, 'Mozilla/5.0 (Linux; Android 14)', '10.0.0.9')`,
   );
@@ -46,7 +48,9 @@ async function sessionRow(id: string) {
 
 async function phoneRow(id: string) {
   const [row] = await asMigrator(
-    (m) => m<{ revoked_at: Date | null; revoked_reason: string | null; revoked_by: string | null }[]>`
+    (m) => m<
+      { revoked_at: Date | null; revoked_reason: string | null; revoked_by: string | null }[]
+    >`
       select revoked_at, revoked_reason, revoked_by from mobile_devices where id = ${id}`,
   );
   return row;
@@ -54,14 +58,18 @@ async function phoneRow(id: string) {
 
 async function auditRows(aggregateId: string) {
   return asMigrator(
-    (m) => m<{ command: string; outcome: string; actor_principal_id: string; entity_id: number | null }[]>`
+    (m) => m<
+      { command: string; outcome: string; actor_principal_id: string; entity_id: number | null }[]
+    >`
       select command, outcome, actor_principal_id, entity_id from audit_logs
        where aggregate_id = ${aggregateId} order by created_at, id`,
   );
 }
 
 /** The principal of a person who exists, as their own request would carry it. */
-async function personWithPrincipal(roleKey: 'tele_caller_cc' | 'field_engineer' = 'tele_caller_cc') {
+async function personWithPrincipal(
+  roleKey: 'tele_caller_cc' | 'field_engineer' = 'tele_caller_cc',
+) {
   const user = await createTestUser([{ entityId: 1, roleKey }]);
   return { user, principal: principalFor(roleKey, [1], { id: user.id }) };
 }
@@ -104,7 +112,12 @@ describe('profile.session.end', () => {
     ).rejects.toMatchObject({ code: 'not_found' });
     // A refused call is recorded by executeCommand after its rollback, not by the runner.
     expect(await auditRows(ended)).toEqual([
-      { command: 'profile.session.end', outcome: 'ok', actor_principal_id: user.id, entity_id: null },
+      {
+        command: 'profile.session.end',
+        outcome: 'ok',
+        actor_principal_id: user.id,
+        entity_id: null,
+      },
     ]);
     const listed = await asPrincipal(principal, (context) =>
       listOwnSignIns(context, kept, new Date()),
@@ -143,7 +156,12 @@ describe('profile.phone.sign_out', () => {
     );
     expect(await phoneRow(id)).toMatchObject({ revoked_reason: 'revoked', revoked_by: user.id });
     expect(await auditRows(id)).toEqual([
-      { command: 'profile.phone.sign_out', outcome: 'ok', actor_principal_id: user.id, entity_id: null },
+      {
+        command: 'profile.phone.sign_out',
+        outcome: 'ok',
+        actor_principal_id: user.id,
+        entity_id: null,
+      },
     ]);
     const listed = await asPrincipal(principal, (context) =>
       listOwnSignIns(context, undefined, new Date()),

@@ -753,7 +753,8 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
           await authDeviceStore.signOutEverywhere(actorId, 'password_changed', deps.now());
         }
         if (!failed) {
-          if (ctx.path === CHANGE_PASSWORD_PATH) await notifyAccountChange(actorId, 'passwordChanged');
+          if (ctx.path === CHANGE_PASSWORD_PATH)
+            await notifyAccountChange(actorId, 'passwordChanged');
           if (ctx.path === BACKUP_CODES_PATH) await notifyAccountChange(actorId, 'backupCodesNew');
           if (ctx.path === VERIFY_TOTP_PATH && ctx.headers && enrolments.has(ctx.headers)) {
             await notifyAccountChange(actorId, 'authenticatorSetUp');

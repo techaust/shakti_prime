@@ -313,7 +313,7 @@ The documented exceptions, which check no permission:
 
 | Function | Why it checks none, and what it answers | Search path | Migration |
 |---|---|---|---|
-| `app.user_grants(user_id)` | Runs before a request context exists (it builds the principal); returns the user's own grants and no secret column | `''` | 0014 (0018, 0021, 0046) |
+| `app.user_grants(user_id)` | Runs before a request context exists (it builds the principal); returns the user's own grants and no secret column; inside a request context it refuses any person but the caller (SR1-L8) | `''` | 0014 (0018, 0021, 0046, SR1's own-only migration) |
 | `app.agent_thread_binding()` | Answers only an agent principal (its role key and its principals row) whose run is bound to a thread of a company of the request: that thread's company, customer and lead, read past the thread's own policy, which reads the customer's policy that calls it; nothing otherwise, so the policies fail closed. Granted to `app_user` and `app_reader` | `''` | A3 |
 | `app.webhook_receive(provider, event_id, payload, sha256)` | The webhook routes' only call, as `webhook_receiver`, the one role it is granted to, before any person or company is known: stores a delivery that passed its provider's check once (`on conflict do nothing` on the provider and its event id) and answers the row's id and whether it was a repeat; reads nothing else | `''` | 0161 |
 | `app.request_covers_group()` | Answers only whether the request acts for every active company, which the policies of shared price lists, `tax_rates`, `composite_supply_rules`, the catalogue tables, roles and group tags need and which RLS hides from `app_user` (ADR 0016); executable by `app_user` and `app_reader` (0072) | `''` | 0019 |

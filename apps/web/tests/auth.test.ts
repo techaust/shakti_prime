@@ -26,6 +26,7 @@ import {
   resolveSessionPrincipal,
 } from '../src/auth/session-principal';
 import { TURNSTILE_HEADER } from '../src/auth/turnstile';
+import { formatDateTime } from '../src/screens/format';
 
 // Real Postgres (auth_service and app_user), in-memory Redis and mail, stubbed Turnstile and
 // breached-password services. Nothing here talks to the internet.
@@ -1295,8 +1296,8 @@ describe('the audit trail of backup codes and forgotten passwords', () => {
 
 describe('a mail when sign-in details change (SR1-M2)', () => {
   const mailsTo = (email: string) => mailer.sent.filter((m) => m.to === email);
-  /** 27-09-2026 10:00 UTC, the suite's clock, as the mail says it: India time. */
-  const WHEN = '27-09-2026 15:30 (India time)';
+  /** The suite's clock as the mail says it, in India time (the unit test checks the zone). */
+  const when = () => formatDateTime(clock) + ' (India time)';
 
   it('mails a password change and a reset after they are stored, never the first password', async () => {
     const user = await inviteAndSetPassword([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
@@ -1311,7 +1312,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     });
     const change = mailsTo(user.email).at(-1);
     expect(change?.subject).toBe('Your Shakti Prime password was changed');
-    expect(change?.text).toContain(`changed on ${WHEN}`);
+    expect(change?.text).toContain(`changed on ${when()}`);
     expect(change?.text).toContain("If you didn't change it, tell your manager today");
 
     // A wrong current password changes nothing, so nothing is mailed.
@@ -1336,7 +1337,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     });
     const reset = mailsTo(user.email).at(-1);
     expect(reset?.subject).toBe('A new Shakti Prime password was chosen');
-    expect(reset?.text).toContain(`on ${WHEN}`);
+    expect(reset?.text).toContain(`on ${when()}`);
     // No mail carries a password, a link or a code.
     for (const mail of [change, reset]) {
       expect(mail?.text).not.toContain(GOOD_PASSWORD);
@@ -1371,7 +1372,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     });
     const setUp = mailsTo(user.email).at(-1);
     expect(setUp?.subject).toBe('An authenticator app was set up for Shakti Prime');
-    expect(setUp?.text).toContain(`on ${WHEN}`);
+    expect(setUp?.text).toContain(`on ${when()}`);
     expect(setUp?.text).toContain('so an Executive can reset the app');
     expect(setUp?.text).not.toContain(good);
     expect(setUp?.text).not.toContain(secret);

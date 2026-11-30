@@ -27,9 +27,7 @@ export const endOwnSession = defineCommand({
     const [row] = await ctx.tx
       .update(s)
       .set({ revokedAt: ctx.now, revokedReason: 'signed_out_by_user' })
-      .where(
-        and(eq(s.id, input.sessionId), eq(s.userId, ctx.principal.id), isNull(s.revokedAt)),
-      )
+      .where(and(eq(s.id, input.sessionId), eq(s.userId, ctx.principal.id), isNull(s.revokedAt)))
       .returning({ id: s.id });
     if (!row) {
       throw new DomainError('not_found', 'no live session of the caller with that id', {

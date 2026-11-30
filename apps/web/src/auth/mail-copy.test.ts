@@ -34,7 +34,9 @@ describe('accountChangeMail (SR1-M2)', () => {
       expect(mail.text).not.toMatch(/\{|\}|http/);
     }
     expect(
-      KINDS.map((kind) => accountChangeMail(kind, { email: 'a@shakti.test', name: 'A' }, at).subject),
+      KINDS.map(
+        (kind) => accountChangeMail(kind, { email: 'a@shakti.test', name: 'A' }, at).subject,
+      ),
     ).toEqual([
       'Your Shakti Prime password was changed',
       'A new Shakti Prime password was chosen',
