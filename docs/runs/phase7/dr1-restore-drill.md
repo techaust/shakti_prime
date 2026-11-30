@@ -5,9 +5,9 @@
 | Branch | `feat/dr1-restore-drill` on GitHub, from `main` `747b63db` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the way back after losing production's data |
-| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check); the lead's local run (second) on Opus 5.5 at high effort, 30-11-2026 20:10 to 20:40 UTC |
-| State | local run passed |
-| Next step | the review lane, then integration; the owner's run on a scratch project |
+| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check); the lead's local run (second) on Opus 5.5 at high effort, 30-11-2026 20:10 to 20:40 UTC; the builder's fix round on Opus 5.5 at high effort, 30-11-2026 20:50 to 21:20 UTC |
+| State | fixes |
+| Next step | the lead: the fixes' diff, then integration; the owner's run on a scratch project |
 
 ## Brief
 Build [phase7 §4 DR1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 2 as decided: point-in-time recovery is bought for production before go-live, and the drill covers both paths. The procedure it automates is [DATABASE §10](../../05-database.md#10-backups-and-recovery)'s restore drill, steps 1 to 7, and [INCIDENTS §6](../../runbooks/incidents.md#6-restore-from-a-backup). The copy's format is fixed by `infra/aws/backups.yaml`: `pg_dump --format=custom --compress=9` of the BOS's schemas as `app_backup`, its SHA-256 in the build log and the object's metadata. Points settled here:
@@ -190,6 +190,58 @@ The scratch copies, the records and `drill_restore` were removed afterwards.
 **Calls I took:** the drill's reminder renumbered to action 20, since `main`'s action 19 came first; the record placed under a `####` heading below *The first local run* as the script wrote it, after a short paragraph on how the run was made; the WhatsApp counts checked by hand beside the drill, as that was the first attempt's gap, and not added to the script's step 5 (its tables are DATABASE §10 step 5's).
 
 **Still open (the lead's and the owner's):** step 6's site on a scratch project; the dashboard path for point-in-time recovery into a new project; the owner's run needs a copy made after action 19.
+
+### 30-11-2026 seat (cloud VM worktree, Postgres 54332): fixes
+The seven findings the lead's triage kept (review 1 to 7), each with its test, as the triage settled them; commits `c740d5ef2`, `f6e16c41b` and this report. The Review section's statuses are unchanged.
+
+1. **No password on any command line.** `scrub` now exports each password with the shell's own `export`, in a subshell that then runs `exec awk`, so no `env` process ever starts with them. Elsewhere the passwords already reached tools only through `PGPASSWORD`, and `db:verify` only through its environment.
+   - *Test:* `restore-drill-test.sh` runs a copy drill, a point-in-time drill with `--source`, and `make-copy.sh` under `strace -f -e trace=execve`, which records the command line of every process they start. Where strace is missing, the test reads `/proc/<pid>/cmdline` of every process while the run lasts. The database password appears in none of them.
+2. **Point-in-time recovery into a new project only.**
+   - The page names **Database › Backups › Restore to new project**, and says in bold never to use the *Point in time* tab's restore, which rewinds production itself.
+   - The note that the owner confirms the names on the project once point-in-time recovery is bought stays.
+   - `--pitr` refuses production's ref as before, through the same `check_target`.
+3. **The source is `app_backup`.**
+   - A source not on this machine must name the user `app_backup` (`app_backup.<ref>` on the pooler), checked before anything connects. Once connected, it must sign in as `app_backup`. The project's `postgres` or migrator address is refused with a plain sentence.
+   - A local source stays the local migrator (`app_backup` has no password locally).
+   - The page's owner step 4 reads the address from the backup secret the owner holds.
+   - *Tests:* a hosted source as `postgres.<ref>` and as another login are both refused, and nothing connects.
+4. **The owner's run is complete, and every production secret stays in the owner's hands.**
+   - A new `--set-passwords` option works on a scratch project only, at a terminal. At step 6 it has the person at the terminal give `app_user`, `auth_service`, `outbox_publisher` and `app_reader` new passwords through psql's `\password`, which asks on the terminal, shows nothing and sends the server only the hash.
+   - The page's owner steps 1 to 9 cover the whole run:
+     - the site, either a second Git Bash window with the four addresses and production's `BETTER_AUTH_SECRET` (from the vault via `copy-production-secret.ps1`) typed into `read -rs` prompts, `BOS_ENVIRONMENT=local` and `pnpm --filter web start`, or the same values in a Vercel preview project the owner fills in the dashboard;
+     - the sign-in;
+     - the clean-up: the window closed or the Vercel project deleted, and the scratch project and the copy deleted.
+   - The lead never sees a secret (DEPLOY §1 step 4 d, §4).
+   - *Tests:* `--set-passwords` is refused on a database on this machine and without a terminal (nothing connects), and it calls `\password` for each of the four roles with no password on a command line.
+5. **One `@` rule for every parser.**
+   - Every parser now splits an address as libpq does: the authority runs to the first `/`, the user and password to its first `@`, and the user to the first `:`. `url_password`, `url_host`, `url_user`, `mask_url` and `url_without_password` share these helpers.
+   - `check_address` refuses, with a plain sentence, an address with more than one `@`, or one with an `@` after the first `/` (a `/` written as it is in the password): "Write @ as %40 and / as %2F (and : ? # as %3A %3F %23)."
+   - The page's owner step 4 says to encode these characters.
+   - *Tests:* the `@` and `/` cases for the target and the source; nothing connects and no part of the password is shown. Also checked: the host, the user and a user with no password parse right.
+6. **libpq's environment.**
+   - `pg_run` unsets `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE` and `PGOPTIONS` for every tool. That is the triage's seven, plus `PGHOST` and `PGOPTIONS`, as the review proposed. `db:verify` runs with the same variables (and `PGPASSWORD`) unset.
+   - An IP literal or any host not on this machine needs `--scratch`, as before; I kept that rule rather than the review's pooler-only form, as the triage worded it.
+   - *Tests:* a point-in-time drill with all of these set to misleading values (`PGHOSTADDR` an unroutable address, a missing service) still passes. `203.0.113.5`, `[2001:db8::1]` and `db.example.invalid` are each refused without `--scratch`.
+7. **Step 3's two new failures.**
+   - It fails when `pg_restore` exits 1 having named no error. This check runs after the ignored-count check, so a count mismatch keeps its own message.
+   - It fails when fewer tables' data were restored (`processing data for table`) than the listing's `TABLE DATA` entries. The figure now reads "restored: N, of M".
+   - *Tests:* a silent failure, one of three tables restored, and three of three passing. The stand-in restore now prints one `processing data` line per table.
+
+**Beyond the seven:**
+- `--started` now counts the whole time in copy mode too (review 8, a two-line move); the owner's steps give the time the recovery began. Tested.
+- The test now stops at the start with "migrate and seed first" when the database is not migrated (part of review 10).
+- Review 9 to 12 are otherwise left for the lead: no "not checked" in the result line, the two `--pitr` refusal cases, the readme row, action 20 and DATABASE §10's address line. The encoding sentence of 12 is in, with 5.
+
+**Checks:**
+- `bash tools/ops/restore-drill-test.sh`, through the lock, on the slot database migrated and seeded through the lock: `restore-drill-test: every check passed`, 111 checks (77 before). The strace path ran here.
+- `pnpm format:check`, through the lock: `All matched files use Prettier code style!`.
+- `check-doc-links.py`: `bad 13`, the same thirteen as at the review's commit `b8f1690d4` (the review's own `file:line` references among them); none new.
+- Not run, because no TypeScript, schema or application file changed: typecheck, ESLint, the unit tests, the security suite and the build.
+
+**Not checked:**
+- psql's `\password` on a real terminal against a Supabase project.
+- The owner's site with `BOS_ENVIRONMENT=local` against a hosted database. `localRuntime()` asks only for a local `BETTER_AUTH_URL` and no Vercel, and `connectionOptions` takes the certificate, so I expect it to start, but it has not been run.
+- The Supabase dashboard's names, as before.
 
 ## Review
 
