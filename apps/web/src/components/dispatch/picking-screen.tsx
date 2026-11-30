@@ -45,7 +45,9 @@ export function PickingScreen({
   const [chosen, setChosen] = useState<string | undefined>(open[0]?.id);
   const [codes, setCodes] = useState<string[]>([]);
   const pick = useCommand(pickDispatch);
-  const line = lines.find((l) => l.id === chosen);
+  // The chosen line while it is still open, else the first open one; once every line is picked,
+  // none is chosen and the screen says so.
+  const line = lines.find((l) => l.id === chosen && !linePicked(l)) ?? open[0];
   const left = line === undefined ? 0 : Number(line.qty) - Number(line.qtyPicked);
 
   async function resolve(code: string): Promise<ScanResolution> {
@@ -90,14 +92,14 @@ export function PickingScreen({
             <li key={l.id}>
               <button
                 type="button"
-                aria-pressed={l.id === chosen}
+                aria-pressed={l.id === line?.id}
                 disabled={done}
                 onClick={() => {
                   setChosen(l.id);
                   setCodes([]);
                 }}
                 className={
-                  l.id === chosen
+                  l.id === line?.id
                     ? 'border-accent bg-surface-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border-2 px-4 py-3 text-left'
                     : 'border-border flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left disabled:opacity-60'
                 }
