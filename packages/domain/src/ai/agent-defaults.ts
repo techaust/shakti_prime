@@ -113,6 +113,17 @@ export const AGENT_DEFAULTS = {
   },
 
   /**
+   * The live-model eval runs (AU1, question 6 (a)): the most one script's run of an agent's eval
+   * and injection sets may spend, in paise, held as a spend cap on every call of the run (₹50).
+   * The workflow `agent-evals.yml` runs the three scripts nightly, on demand and on a pull request
+   * that changes a prompt or these defaults, so a night costs at most three times this. Flagged
+   * for the owner to confirm.
+   */
+  evals: {
+    runCapPaise: 5_000,
+  },
+
+  /**
    * Where an agent starts when no setting names its autonomy (PRD AI-04: shadow, then approval,
    * then automatic). The Triage agent starts in Shadow (A1): it records what it would propose and
    * never acts or fills an inbox; raising an action type to Suggest or Needs approval is an

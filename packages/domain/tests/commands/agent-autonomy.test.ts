@@ -26,6 +26,8 @@ import { signOffPromotion } from '../../src/commands/agents/promotion';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { setLeadQualification } from '../../src/commands/crm/lead-qualification';
+import { notifyEvent } from '../../src/commands/notifications/notify';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { cancelTask, createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
@@ -627,5 +629,71 @@ describe('agents.autonomy.demote_check', () => {
     await expect(run(workers(1), checkDemotions, { entityId: ENTITY })).rejects.toMatchObject({
       code: 'forbidden',
     });
+  });
+});
+
+describe('the notices (AU1)', () => {
+  async function noticesOf(dedupeKey: string) {
+    return asMigrator(
+      (m) => m<{ user_id: string; type: string; subject_type: string; payload: unknown }[]>`
+        select user_id, type, subject_type, payload_json as payload from notifications
+         where dedupe_key = ${dedupeKey} order by user_id`,
+    );
+  }
+
+  it('tells the lead’s owner an agent acted on its own for them, once an action', async () => {
+    const lead = await leadOf();
+    const actionId = newId();
+    const input = {
+      event: 'agents.action.executed',
+      entityId: ENTITY,
+      eventId: newId(),
+      actionId,
+      subjectType: 'opportunity',
+      subjectId: lead,
+      assigneeId: null,
+    };
+    await run(workers(), notifyEvent, input);
+    await run(workers(), notifyEvent, { ...input, eventId: newId() });
+    const notices = await noticesOf(`agent_acted:${actionId}`);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      user_id: caller.id,
+      type: 'agent_acted',
+      subject_type: 'opportunity',
+      payload: { opportunityId: lead },
+    });
+  });
+
+  it('tells every Executive of the company an agent went back to asking for approval', async () => {
+    const user = await createTestUser([{ entityId: ENTITY, roleKey: 'executive' }]);
+    const eventId = newId();
+    const configId = newId();
+    await run(workers(), notifyEvent, {
+      event: 'agents.autonomy.demoted',
+      entityId: ENTITY,
+      eventId,
+      configId,
+    });
+    const notices = await noticesOf(`agent_demoted:${eventId}`);
+    expect(notices.map((n) => n.user_id)).toContain(user.id);
+    expect(notices.map((n) => n.user_id)).not.toContain(caller.id);
+    for (const n of notices) {
+      expect(n).toMatchObject({ type: 'agent_demoted', subject_type: 'agent_config', payload: {} });
+    }
+  });
+});
+
+describe('the run traces’ sweep', () => {
+  it('keeps traces the days WORKSHOP_DEFAULTS names', async () => {
+    const [job] = await asMigrator(
+      (m) =>
+        m<
+          { command: string }[]
+        >`select command from cron.job where jobname = 'agent-run-traces-purge'`,
+    );
+    expect(job?.command).toContain(
+      `app.purge_agent_run_traces(${String(WORKSHOP_DEFAULTS.retention.agentTraceDays)})`,
+    );
   });
 });

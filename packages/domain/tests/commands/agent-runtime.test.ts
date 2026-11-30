@@ -197,6 +197,46 @@ describe('runAgentStep with a stand-in agent', () => {
     }
   });
 
+  it('keeps the run’s trace: the call as the model saw it, masked, and its answer (AU1)', async () => {
+    const cap = await setting({ cap: 100_000 });
+    try {
+      const { deps } = provider([fakeReply('2')]);
+      const answer = await runAgentStep(standIn(lead), deps);
+      const [trace] = await asMigrator(
+        (m) => m<{ calls: { model: string; system: string; prompt: string; answer: string }[] }[]>`
+          select calls_json as calls from agent_run_traces where run_id = ${answer.runId}`,
+      );
+      expect(trace?.calls).toHaveLength(1);
+      expect(trace?.calls[0]).toMatchObject({
+        model: 'claude-haiku-4-5-20251001',
+        system: 'You decide when a farmer should be called again.',
+        answer: '2',
+      });
+      expect(trace?.calls[0]?.prompt).toContain('call me on [phone] next week');
+      expect(trace?.calls[0]?.prompt).not.toContain('98765');
+      // The audit row of the run counts the calls and keeps none of their words.
+      const [row] = await asMigrator(
+        (m) => m<{ input: { trace?: unknown } }[]>`
+          select input_json as input from audit_logs
+           where command = 'agents.run.record' and aggregate_id = ${answer.runId}`,
+      );
+      expect(row?.input.trace).toEqual({ calls: 1 });
+    } finally {
+      await drop(cap);
+    }
+  });
+
+  it('keeps no trace of a run that made no call', async () => {
+    const { deps } = provider([fakeReply('2')]);
+    const answer = await runAgentStep(standIn(lead), deps);
+    expect(answer.outcome).toBe('cap_reached');
+    const [none] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from agent_run_traces where run_id = ${answer.runId}`,
+    );
+    expect(none?.n).toBe(0);
+  });
+
   it('answers a redelivered event from the run it recorded, with no second model call', async () => {
     const cap = await setting({ cap: 100_000 });
     try {
