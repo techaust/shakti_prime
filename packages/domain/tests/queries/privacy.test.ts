@@ -94,8 +94,10 @@ beforeAll(async () => {
   );
 });
 
-const read = <T>(who: Principal, q: (ctx: Parameters<typeof listPrivacyRequests>[0]) => Promise<T>) =>
-  asPrincipal(who, (ctx) => q(ctx));
+const read = <T>(
+  who: Principal,
+  q: (ctx: Parameters<typeof listPrivacyRequests>[0]) => Promise<T>,
+) => asPrincipal(who, (ctx) => q(ctx));
 
 async function code(promise: Promise<unknown>): Promise<string | undefined> {
   try {
@@ -137,10 +139,18 @@ describe('listPrivacyRequests', () => {
 
   it('is refused without privacy.read, and outside the request’s companies', async () => {
     expect(
-      await code(read(principalFor('tele_caller_lc', [ENTITY]), (ctx) => listPrivacyRequests(ctx, { entityId: ENTITY }))),
+      await code(
+        read(principalFor('tele_caller_lc', [ENTITY]), (ctx) =>
+          listPrivacyRequests(ctx, { entityId: ENTITY }),
+        ),
+      ),
     ).toBe('forbidden');
     expect(
-      await code(read(principalFor('executive', [1]), (ctx) => listPrivacyRequests(ctx, { entityId: ENTITY }))),
+      await code(
+        read(principalFor('executive', [1]), (ctx) =>
+          listPrivacyRequests(ctx, { entityId: ENTITY }),
+        ),
+      ),
     ).toBe('forbidden');
   });
 });
@@ -162,7 +172,9 @@ describe('getPrivacyRequest', () => {
 
   it('answers not found for a case of another company', async () => {
     expect(
-      await code(read(gm, (ctx) => getPrivacyRequest(ctx, { entityId: ENTITY, requestId: newId() }))),
+      await code(
+        read(gm, (ctx) => getPrivacyRequest(ctx, { entityId: ENTITY, requestId: newId() })),
+      ),
     ).toBe('not_found');
   });
 });
@@ -210,7 +222,11 @@ describe('the incidents', () => {
       { at: '2025-01-01T01:00:00.000Z', by: expect.any(String), note: 'Locked the sheet' },
     ]);
     expect(
-      await code(read(principalFor('accounts', [ENTITY]), (ctx) => listPrivacyIncidents(ctx, { entityId: ENTITY }))),
+      await code(
+        read(principalFor('accounts', [ENTITY]), (ctx) =>
+          listPrivacyIncidents(ctx, { entityId: ENTITY }),
+        ),
+      ),
     ).toBe('forbidden');
   });
 });
@@ -231,7 +247,11 @@ describe('the grievance contact', () => {
     );
     expect(published).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ entityId: ENTITY, name: 'Officer of three', email: 'officer3@shakti.test' }),
+        expect.objectContaining({
+          entityId: ENTITY,
+          name: 'Officer of three',
+          email: 'officer3@shakti.test',
+        }),
       ]),
     );
     await asMigrator((m) => m`delete from privacy_contacts where entity_id = ${ENTITY}`);

@@ -382,6 +382,7 @@ const ACTIONS = {
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
   'privacy.export.record': 'privacyExportRecord',
+  'privacy.export.expire': 'privacyExportExpire',
   'privacy.incident.record': 'privacyIncidentRecord',
   'privacy.incident.notify': 'privacyIncidentNotify',
   'privacy.incident.note': 'privacyIncidentNote',

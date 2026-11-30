@@ -142,7 +142,9 @@ export function PrivacyCaseScreen({
               {person}
             </Link>
           )}
-          <span className="text-text-muted block text-sm">{text.subject(request.subject.kind)}</span>
+          <span className="text-text-muted block text-sm">
+            {text.subject(request.subject.kind)}
+          </span>
         </Fact>
         <Fact label={t('case.due')}>{formatDate(request.dueOn)}</Fact>
         <Fact label={t('case.details')}>{request.details}</Fact>
@@ -167,7 +169,9 @@ export function PrivacyCaseScreen({
             <p className="text-sm">{inHand ? t('copy.none') : t('copy.startFirst')}</p>
           ) : exported.expired ? (
             <p className="text-sm">
-              {t('copy.expired', { date: formatDateTime(exported.expiresAt ?? exported.requestedAt) })}
+              {t('copy.expired', {
+                date: formatDateTime(exported.expiresAt ?? exported.requestedAt),
+              })}
             </p>
           ) : exported.fileId === null ? (
             <p role="status" className="text-sm">
@@ -179,17 +183,15 @@ export function PrivacyCaseScreen({
                 {t('copy.ready', { until: formatDateTime(exported.expiresAt ?? '') })}
               </p>
               <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
-                {PRIVACY_EXPORT_SECTIONS.filter((s) => (exported.counts?.[s] ?? 0) > 0).map(
-                  (s) => (
-                    <li key={s}>
-                      {t('copy.part', {
-                        part: t(`parts.${s}`),
-                        count: exported.counts?.[s] ?? 0,
-                        shown: formatCount(exported.counts?.[s] ?? 0),
-                      })}
-                    </li>
-                  ),
-                )}
+                {PRIVACY_EXPORT_SECTIONS.filter((s) => (exported.counts?.[s] ?? 0) > 0).map((s) => (
+                  <li key={s}>
+                    {t('copy.part', {
+                      part: t(`parts.${s}`),
+                      count: exported.counts?.[s] ?? 0,
+                      shown: formatCount(exported.counts?.[s] ?? 0),
+                    })}
+                  </li>
+                ))}
               </ul>
             </>
           )}
@@ -223,7 +225,9 @@ export function PrivacyCaseScreen({
                 {t('copy.checkAgain')}
               </Button>
             ) : null}
-            {canWrite && inHand && (exported === null || exported.expired || exported.fileId !== null) ? (
+            {canWrite &&
+            inHand &&
+            (exported === null || exported.expired || exported.fileId !== null) ? (
               <Button
                 pending={ask.pending}
                 onClick={() => {
@@ -262,7 +266,9 @@ export function PrivacyCaseScreen({
             </>
           ) : (
             <>
-              <p className="text-sm">{t('erasure.done', { at: formatDateTime(request.erasedAt) })}</p>
+              <p className="text-sm">
+                {t('erasure.done', { at: formatDateTime(request.erasedAt) })}
+              </p>
               <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
               {PRIVACY_ERASED_RECORDS.some((r) => (request.erasure?.erased[r] ?? 0) > 0) ? (
                 <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
@@ -284,7 +290,10 @@ export function PrivacyCaseScreen({
               <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
                 {request.erasure.kept.map((k) => (
                   <li key={k.record}>
-                    {t('erasure.keptLine', { record: text.kept(k.record), why: text.why(k.reason) })}
+                    {t('erasure.keptLine', {
+                      record: text.kept(k.record),
+                      why: text.why(k.reason),
+                    })}
                   </li>
                 ))}
               </ul>

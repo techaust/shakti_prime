@@ -105,7 +105,9 @@ export function PrivacyRegisterScreen({
     {
       id: 'state',
       header: t('columns.state'),
-      cell: (r) => <StatusBadge tone={PRIVACY_STATE_TONE[r.state]}>{text.state(r.state)}</StatusBadge>,
+      cell: (r) => (
+        <StatusBadge tone={PRIVACY_STATE_TONE[r.state]}>{text.state(r.state)}</StatusBadge>
+      ),
     },
   ];
 
@@ -171,7 +173,10 @@ export function PrivacyRegisterScreen({
             aria-current={view === 'open' ? 'page' : undefined}
             className={CHIP}
           >
-            {t('views.open', { count: initial.counts.open, shown: formatCount(initial.counts.open) })}
+            {t('views.open', {
+              count: initial.counts.open,
+              shown: formatCount(initial.counts.open),
+            })}
           </Link>
           <Link
             href={privacyListHref(entityId, 'all')}

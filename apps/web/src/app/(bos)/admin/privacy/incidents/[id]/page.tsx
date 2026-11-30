@@ -51,7 +51,6 @@ export default async function PrivacyIncidentPage({
     <PrivacyIncidentScreen
       incident={incident.data}
       company={companyNames(access)[entityId] ?? ''}
-      now={Date.now()}
       canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
     />
   );

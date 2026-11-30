@@ -442,6 +442,9 @@ export const PrivacyIncidentDto = z
     peopleDueAt: Instant,
     boardNotifiedAt: Instant.nullable(),
     peopleNotifiedAt: Instant.nullable(),
+    /** Still open, not yet told, and past the time to tell them. */
+    boardLate: z.boolean(),
+    peopleLate: z.boolean(),
     steps: z.array(PrivacyIncidentStepDto),
     closedAt: Instant.nullable(),
   })

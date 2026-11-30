@@ -74,7 +74,9 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.getByRole('button', { name: 'Mark answered' }).click();
     const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
-    await answer.getByLabel('What they were told').fill('We sent the copy of your records by email.');
+    await answer
+      .getByLabel('What they were told')
+      .fill('We sent the copy of your records by email.');
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
@@ -175,7 +177,10 @@ test.describe('as the General Manager, privacy cases', () => {
   test('reads the register and a case, and changes neither', async ({ page }) => {
     await page.goto(REGISTER);
     await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
-    await page.getByRole('link', { name: 'All', exact: false }).filter({ hasText: /^All \(/ }).click();
+    await page
+      .getByRole('link', { name: 'All', exact: false })
+      .filter({ hasText: /^All \(/ })
+      .click();
     const grid = dataGrid(page, 'Privacy cases');
     await expect(grid).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);
@@ -199,7 +204,12 @@ test.describe('the privacy notice', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Privacy notice' }).click();
     await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
-    for (const heading of ['What we collect', 'Who sees it', 'How long we keep it', 'Your rights']) {
+    for (const heading of [
+      'What we collect',
+      'Who sees it',
+      'How long we keep it',
+      'Your rights',
+    ]) {
       await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
     }
     await expectNoAxeViolations(page);

@@ -976,7 +976,8 @@
       "settingsPaymentTerms": "Set how each company's orders are paid: the advance, the balance and when each is due.",
       "projectsSchedule": "Book and confirm engineers' visits to project sites",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
-      "tallyChecks": "Confirm a daily Tally check that would mark many records as removed."
+      "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
+      "adminPrivacy": "Privacy cases, incidents and the grievance officer"
     },
     "progress": {
       "period": {
@@ -2324,7 +2325,8 @@
       "privacyIncidentNote": "Privacy incident step added",
       "privacyIncidentClose": "Privacy incident closed",
       "privacyContactSet": "Grievance contact changed",
-      "privacyRequestErase": "Person's records erased"
+      "privacyRequestErase": "Person's records erased",
+      "privacyExportExpire": "Expired copy of records removed"
     },
     "events": {
       "entityUpdated": "Company details changed",

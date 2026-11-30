@@ -177,8 +177,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
            r.erasure_json as "erasureJson"
       from privacy_requests r
      where r.id = ${input.requestId} and r.entity_id = ${input.entityId}`)) as unknown as
-    | RequestRecord[]
-    | [];
+    RequestRecord[] | [];
   if (!r) {
     throw new DomainError('not_found', 'privacy request not found', {
       reason: 'privacy_request_missing',
@@ -275,6 +274,8 @@ interface IncidentRecord {
   peopleDueAt: string | Date;
   boardNotifiedAt: string | Date | null;
   peopleNotifiedAt: string | Date | null;
+  boardLate: boolean;
+  peopleLate: boolean;
   steps: { at: string; by: string | null; note: string }[];
   closedAt: string | Date | null;
 }
@@ -285,6 +286,8 @@ const INCIDENT_SELECT = sql`
   i.nature, i.records_affected as "recordsAffected", i.board_due_at as "boardDueAt",
   i.people_due_at as "peopleDueAt", i.board_notified_at as "boardNotifiedAt",
   i.people_notified_at as "peopleNotifiedAt", i.closed_at as "closedAt",
+  (i.closed_at is null and i.board_notified_at is null and i.board_due_at < pg_catalog.now()) as "boardLate",
+  (i.closed_at is null and i.people_notified_at is null and i.people_due_at < pg_catalog.now()) as "peopleLate",
   coalesce((select json_agg(json_build_object(
                      'at', s.step ->> 'at',
                      'by', (select p.display_name from principals p
@@ -303,6 +306,8 @@ function incident(r: IncidentRecord): PrivacyIncidentDto {
     peopleDueAt: iso(r.peopleDueAt),
     boardNotifiedAt: iso(r.boardNotifiedAt),
     peopleNotifiedAt: iso(r.peopleNotifiedAt),
+    boardLate: r.boardLate,
+    peopleLate: r.peopleLate,
     steps: r.steps.map((s) => ({ at: new Date(s.at).toISOString(), by: s.by, note: s.note })),
     closedAt: iso(r.closedAt),
   });
@@ -341,17 +346,13 @@ export async function listPrivacyIncidents(
 }
 
 /** One incident's page. */
-export async function getPrivacyIncident(
-  ctx: Ctx,
-  rawInput: unknown,
-): Promise<PrivacyIncidentDto> {
+export async function getPrivacyIncident(ctx: Ctx, rawInput: unknown): Promise<PrivacyIncidentDto> {
   const input = parseQueryInput(GetPrivacyIncidentInput, rawInput, 'privacy.incident.get');
   readGuard(ctx, input.entityId);
   const [r] = (await ctx.tx.execute(sql`
     select ${INCIDENT_SELECT} from privacy_incidents i
      where i.id = ${input.incidentId} and i.entity_id = ${input.entityId}`)) as unknown as
-    | IncidentRecord[]
-    | [];
+    IncidentRecord[] | [];
   if (!r) {
     throw new DomainError('not_found', 'privacy incident not found', {
       reason: 'privacy_incident_missing',

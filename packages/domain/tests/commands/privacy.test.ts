@@ -380,7 +380,9 @@ describe('privacy.export.expire', () => {
       await failure(run(principalFor('system:workers', [1, 2]), expirePrivacyExports, {})),
     ).toMatchObject({ code: 'forbidden' });
     const swept = await run<{ keys: string[] }>(workers, expirePrivacyExports, { limit: 500 });
-    expect(swept.keys).toEqual(expect.arrayContaining([privacyExportKey(1, expired), privacyExportKey(1, stray)]));
+    expect(swept.keys).toEqual(
+      expect.arrayContaining([privacyExportKey(1, expired), privacyExportKey(1, stray)]),
+    );
     expect(swept.keys).not.toContain(privacyExportKey(1, live));
     const rows = await asMigrator(
       (m) => m<{ id: string; gone: boolean }[]>`

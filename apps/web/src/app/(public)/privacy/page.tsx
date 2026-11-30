@@ -48,7 +48,11 @@ export default async function PrivacyNoticePage() {
         <h1 className="text-h1">{t('title')}</h1>
         <p className="max-w-prose text-pretty">{t('intro')}</p>
         {SECTIONS.map((section) => (
-          <section key={section} aria-labelledby={`notice-${section}`} className="flex flex-col gap-2">
+          <section
+            key={section}
+            aria-labelledby={`notice-${section}`}
+            className="flex flex-col gap-2"
+          >
             <h2 id={`notice-${section}`} className="text-h2">
               {t(`sections.${section}.heading`)}
             </h2>

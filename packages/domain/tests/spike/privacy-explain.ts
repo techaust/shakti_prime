@@ -126,7 +126,12 @@ async function main(): Promise<void> {
     listPrivacyRequests(ctx, { entityId: ENTITY, view: 'all', limit: 50 }),
   );
   await explained('register, all, second page', manager, (ctx) =>
-    listPrivacyRequests(ctx, { entityId: ENTITY, view: 'all', limit: 50, cursor: all.nextCursor ?? '' }),
+    listPrivacyRequests(ctx, {
+      entityId: ENTITY,
+      view: 'all',
+      limit: 50,
+      cursor: all.nextCursor ?? '',
+    }),
   );
   const one = open.items[0];
   if (one !== undefined) {

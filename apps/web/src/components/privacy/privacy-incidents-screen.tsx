@@ -20,11 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { listPrivacyIncidents } from '../../actions/privacy';
 import { formatCount, formatDateTime } from '../../screens/format';
-import {
-  privacyIncidentHref,
-  privacyIncidentsHref,
-  privacyListHref,
-} from '../../screens/privacy';
+import { privacyIncidentHref, privacyIncidentsHref, privacyListHref } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
@@ -39,21 +35,16 @@ const PAGE_SIZE = 50;
 const CHIP =
   'text-text-muted hover:bg-highlight hover:text-text aria-[current=page]:bg-highlight aria-[current=page]:text-text rounded-md px-3 py-1.5 font-medium';
 
-/** Whether a party was told, is late, or is still within its time. */
-function useTold() {
+/** When a party was told, or by when they are to be, marked once that time has passed. */
+function Told({ told, due, late }: { told: string | null; due: string; late: boolean }) {
   const t = useTranslations('privacy.incidents');
-  return (told: string | null, due: string, closed: boolean, now: number) => {
-    if (told !== null) {
-      return <span>{t('toldAt', { at: formatDateTime(told) })}</span>;
-    }
-    const late = new Date(due).getTime() < now;
-    return (
-      <span className="flex flex-wrap items-center gap-2">
-        {t('toldBy', { at: formatDateTime(due) })}
-        {late && !closed ? <StatusBadge tone="danger">{t('late')}</StatusBadge> : null}
-      </span>
-    );
-  };
+  if (told !== null) return <span>{t('toldAt', { at: formatDateTime(told) })}</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {t('toldBy', { at: formatDateTime(due) })}
+      {late ? <StatusBadge tone="danger">{t('late')}</StatusBadge> : null}
+    </span>
+  );
 }
 
 /**
@@ -66,17 +57,14 @@ export function PrivacyIncidentsScreen({
   entityId,
   companies,
   canWrite,
-  now,
 }: {
   initial: PrivacyIncidentPageDto;
   entityId: number;
   companies: Record<number, string>;
   canWrite: boolean;
-  now: number;
 }) {
   const t = useTranslations('privacy.incidents');
   const common = useTranslations('common');
-  const told = useTold();
   const router = useRouter();
   const [rows, setRows] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
@@ -109,12 +97,12 @@ export function PrivacyIncidentsScreen({
     {
       id: 'board',
       header: t('columns.board'),
-      cell: (i) => told(i.boardNotifiedAt, i.boardDueAt, i.closedAt !== null, now),
+      cell: (i) => <Told told={i.boardNotifiedAt} due={i.boardDueAt} late={i.boardLate} />,
     },
     {
       id: 'people',
       header: t('columns.people'),
-      cell: (i) => told(i.peopleNotifiedAt, i.peopleDueAt, i.closedAt !== null, now),
+      cell: (i) => <Told told={i.peopleNotifiedAt} due={i.peopleDueAt} late={i.peopleLate} />,
     },
     {
       id: 'state',
@@ -227,15 +215,12 @@ export function PrivacyIncidentScreen({
   incident,
   company,
   canWrite,
-  now,
 }: {
   incident: PrivacyIncidentDto;
   company: string;
   canWrite: boolean;
-  now: number;
 }) {
   const t = useTranslations('privacy.incidents');
-  const told = useTold();
   const router = useRouter();
   const [open, setOpen] = useState<Open>();
   const boardButton = useRef<HTMLButtonElement>(null);
@@ -323,10 +308,18 @@ export function PrivacyIncidentScreen({
         <Fact label={t('fields.nature')}>{incident.nature}</Fact>
         <Fact label={t('fields.records')}>{formatCount(incident.recordsAffected)}</Fact>
         <Fact label={t('fields.board')}>
-          {told(incident.boardNotifiedAt, incident.boardDueAt, !live, now)}
+          <Told
+            told={incident.boardNotifiedAt}
+            due={incident.boardDueAt}
+            late={incident.boardLate}
+          />
         </Fact>
         <Fact label={t('fields.people')}>
-          {told(incident.peopleNotifiedAt, incident.peopleDueAt, !live, now)}
+          <Told
+            told={incident.peopleNotifiedAt}
+            due={incident.peopleDueAt}
+            late={incident.peopleLate}
+          />
         </Fact>
       </dl>
       <p className="text-text-muted text-sm">{t('deadlinesNote')}</p>

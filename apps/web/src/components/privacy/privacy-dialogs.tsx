@@ -302,6 +302,22 @@ function TextDialog({
   const command = mode === 'answer' ? answer : refuse;
   const field = mode === 'answer' ? 'answer' : 'refusedReason';
   const max = mode === 'answer' ? 2000 : 500;
+  const words =
+    mode === 'answer'
+      ? {
+          title: t('answerTitle'),
+          intro: t('answerIntro'),
+          label: t('answerLabel'),
+          invalid: t('answerInvalid'),
+          submit: t('answerSubmit'),
+        }
+      : {
+          title: t('refuseTitle'),
+          intro: t('refuseIntro'),
+          label: t('refuseLabel'),
+          invalid: t('refuseInvalid'),
+          submit: t('refuseSubmit'),
+        };
   const { fieldError, formFailure } = useFieldFailure(command.failure, [field]);
   const [problem, setProblem] = useState(false);
 
@@ -315,7 +331,7 @@ function TextDialog({
     }
     setProblem(false);
     const done = () => {
-      toast.success(t(mode === 'answer' ? 'answered' : 'refused'));
+      toast.success(mode === 'answer' ? t('answered') : t('refused'));
       onSaved();
     };
     if (mode === 'answer') answer.run({ entityId, requestId, answer: value }, done);
@@ -326,18 +342,18 @@ function TextDialog({
     <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <DialogHeader>
-          <DialogTitle>{t(`${mode}Title`)}</DialogTitle>
-          <DialogDescription>{t(`${mode}Intro`)}</DialogDescription>
+          <DialogTitle>{words.title}</DialogTitle>
+          <DialogDescription>{words.intro}</DialogDescription>
         </DialogHeader>
         <Field
           id={`case-${mode}`}
-          label={t(`${mode}Label`)}
-          error={problem ? t(`${mode}Invalid`) : fieldError(field)}
+          label={words.label}
+          error={problem ? words.invalid : fieldError(field)}
         >
           <Textarea name={field} rows={5} maxLength={max} />
         </Field>
         <FailureMessage failure={formFailure} />
-        <Footer pending={command.pending} submit={t(`${mode}Submit`)} onClose={onClose} />
+        <Footer pending={command.pending} submit={words.submit} onClose={onClose} />
       </form>
     </Frame>
   );

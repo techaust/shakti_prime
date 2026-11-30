@@ -36,13 +36,11 @@ async function ensurePerson(
 
 /** Makes the privacy fixtures. */
 export async function ensurePrivacyJourneys(executiveId: string): Promise<void> {
-  await asMigrator((m) =>
-    m.begin(async (tx) => {
-      for (const [i, project] of PROJECTS.entries()) {
-        const j = privacyJourneyOf(project);
-        await ensurePerson(tx, j.farm, j.person, `+9198700001${String(i)}0`, executiveId);
-        await ensurePerson(tx, j.eraseFarm, j.erasePerson, `+9198700001${String(i)}1`, executiveId);
-      }
-    }),
-  );
+  await asMigrator(async (m) => {
+    for (const [i, project] of PROJECTS.entries()) {
+      const j = privacyJourneyOf(project);
+      await ensurePerson(m, j.farm, j.person, `+9198700001${String(i)}0`, executiveId);
+      await ensurePerson(m, j.eraseFarm, j.erasePerson, `+9198700001${String(i)}1`, executiveId);
+    }
+  });
 }

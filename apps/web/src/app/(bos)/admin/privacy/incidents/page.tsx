@@ -41,7 +41,6 @@ export default async function PrivacyIncidentsPage({
           key={String(entityId)}
           initial={page.data}
           entityId={entityId}
-          now={Date.now()}
           canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
           companies={Object.fromEntries(
             principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
