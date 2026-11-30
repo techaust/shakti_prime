@@ -222,40 +222,47 @@ export async function findPrivacySubjects(
   const input = parseQueryInput(FindPrivacySubjectsInput, rawInput, 'privacy.subject.find');
   readGuard(ctx, input.entityId);
   const digits = input.q.replace(/\D/g, '');
-  const like = `%${input.q.toLowerCase().replace(LIKE_SPECIALS, (c) => `\\${c}`)}%`;
+  const like = `%${input.q.replace(LIKE_SPECIALS, (c) => `\\${c}`)}%`;
   let rows: unknown[];
   if (input.kind === 'lead') {
     rows = (await ctx.tx.execute(sql`
       select 'lead' as kind, o.id, a.name, null::text as customer, null::text as "phoneLast4"
         from opportunities o join accounts a on a.id = o.account_id
-       where o.entity_id = ${input.entityId} and lower(a.name) like ${like}
+       where o.entity_id = ${input.entityId} and a.name ilike ${like}
        order by a.name, o.created_at desc limit 10`)) as unknown[];
   } else if (input.kind === 'contact') {
+    // By name on `contacts_name_trgm_idx`, and by a phone's last digits on
+    // `contact_phones_e164_reversed_idx` (the digits backwards are the prefix of the reversed
+    // number), then kept to the company's customers' people the viewer may read.
     const byPhone =
       digits.length >= 4
-        ? sql`or exists (select 1 from contact_phones p
-                          where p.contact_id = c.id and p.e164 like ${`%${digits}`})`
+        ? sql`union select p.contact_id from contact_phones p
+               where p.e164_reversed like ${`${[...digits].reverse().join('')}%`}`
         : sql``;
     rows = (await ctx.tx.execute(sql`
+      with found as (
+        select c.id from contacts c where c.name ilike ${like}
+        ${byPhone}
+      )
       select 'contact' as kind, c.id, c.name,
              (select a.name from accounts a join account_contacts x on x.account_id = a.id
                where x.contact_id = c.id order by a.created_at limit 1) as customer,
              (select right(p.e164, 4) from contact_phones p where p.contact_id = c.id
                order by p.is_primary desc, p.created_at limit 1) as "phoneLast4"
-        from contacts c
+        from found f
+        join contacts c on c.id = f.id
        where exists (select 1 from account_contacts ac
                        join account_entities ae
                          on ae.account_id = ac.account_id and ae.entity_id = ${input.entityId}
                       where ac.contact_id = c.id)
          and c.name <> ''
-         and (lower(c.name) like ${like} ${byPhone})
        order by c.name limit 10`)) as unknown[];
   } else {
     rows = (await ctx.tx.execute(sql`
       select 'employee' as kind, e.id, e.name, e.office as customer,
              right(e.phone, 4) as "phoneLast4"
         from employees e
-       where e.entity_id = ${input.entityId} and lower(e.name) like ${like}
+       where e.entity_id = ${input.entityId} and e.name ilike ${like}
        order by e.name limit 10`)) as unknown[];
   }
   return PrivacySubjectMatchesDto.parse({ items: rows });
