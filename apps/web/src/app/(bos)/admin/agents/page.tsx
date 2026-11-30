@@ -33,9 +33,8 @@ export default async function AgentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId, can } = await screenAccess(
-    navRequires('admin-agents'),
-  );
+  const screen = await screenAccess(navRequires('admin-agents'));
+  const { principal, access, activeEntityId, can } = screen;
   // AU1: `?company=` opens one company the caller works in (a demotion notice's link).
   const asked = companyParam((await searchParams).company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();

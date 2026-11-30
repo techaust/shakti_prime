@@ -22,7 +22,10 @@ import {
 } from '../../actions/notifications';
 
 /** A page of notices as the centre reads it. */
-type NoticePage = { items: NoticeView[]; nextCursor: string | null };
+interface NoticePage {
+  items: NoticeView[];
+  nextCursor: string | null;
+}
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -201,13 +204,12 @@ function NoticeRow({
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
   const detail =
-    notice.agentLine !== null
-      ? notice.agentLine
-      : notice.orderNo !== null
-        ? t('orderLine', { orderNo: notice.orderNo })
-        : notice.quoteNo !== null
-          ? t('quoteLine', { quoteNo: notice.quoteNo })
-          : notice.customerName;
+    notice.agentLine ??
+    (notice.orderNo !== null
+      ? t('orderLine', { orderNo: notice.orderNo })
+      : notice.quoteNo !== null
+        ? t('quoteLine', { quoteNo: notice.quoteNo })
+        : notice.customerName);
 
   function read() {
     if (!unread || mark.pending) return;
