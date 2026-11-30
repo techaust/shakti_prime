@@ -45,7 +45,7 @@ import {
 async function modulesAreDcr(
   ctx: CommandContext,
   flow: LockedFlow,
-): Promise<{ ok: true } | { ok: false; reason: 'no_modules' | 'dcr_modules_required' }> {
+): Promise<{ ok: true } | { ok: false; because: 'no_modules' | 'dcr_modules_required' }> {
   const rows = (await ctx.tx.execute(
     sql`select is_dcr, qty from app.subsidy_module_lines(${flow.project.id}::uuid)`,
   )) as unknown as { is_dcr: boolean; qty: string }[];
@@ -56,7 +56,7 @@ async function modulesAreDcr(
   if (result.inBounds) return { ok: true };
   return {
     ok: false,
-    reason: result.reasons.includes('no_modules') ? 'no_modules' : 'dcr_modules_required',
+    because: result.reasons.includes('no_modules') ? 'no_modules' : 'dcr_modules_required',
   };
 }
 
@@ -152,7 +152,8 @@ async function moveStage(
     ) {
       // Until J8 checks each serial, the order's panels are what is refused (question 5 (a)).
       throw new DomainError('conflict', error.message, {
-        reason: dcr.reason === 'no_modules' ? 'subsidy_modules_missing' : 'subsidy_modules_not_dcr',
+        reason:
+          dcr.because === 'no_modules' ? 'subsidy_modules_missing' : 'subsidy_modules_not_dcr',
       });
     }
     throw error;

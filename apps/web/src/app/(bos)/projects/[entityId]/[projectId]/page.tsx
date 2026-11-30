@@ -66,7 +66,30 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
     />
   ),
   // J4 PM Surya Ghar and subsidy gates.
-  subsidy: ({ view, principal }) => <SubsidyTab project={view.project} principal={principal} />,
+  subsidy: ({ view, principal }) => {
+    const can = (key: Parameters<typeof hasGrant>[1], scope: Parameters<typeof hasGrant>[2]) =>
+      hasGrant(principal.permissions, key, scope);
+    const { project } = view;
+    const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
+    const manage = can('projects.write', 'entity');
+    return (
+      <SubsidyTab
+        project={project}
+        me={principal.id}
+        documentsHref={
+          can('crm.account.read', 'entity')
+            ? customerHref(project.accountId, project.entityId)
+            : null
+        }
+        rights={{
+          write: manage || (can('projects.write', 'own') && onIt),
+          manage,
+          decide: can('projects.gate.approve', 'entity'),
+          signQc: can('projects.qc.signoff', 'entity'),
+        }}
+      />
+    );
+  },
 };
 
 /**
