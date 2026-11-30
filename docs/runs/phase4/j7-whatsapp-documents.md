@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents from customers, a model reading them, untrusted input |
 | Usage | briefed 30-11-2026; builder on Opus 5.5 at high effort (the seat's own account), at the early check and at done 30-11-2026 |
-| State | done |
-| Next step | the lead, to review and integrate (Linux baselines, QStash groups, `checks-ok` for `js-budget.json`) |
+| State | fixes |
+| Next step | the lead, to integrate (H2 and L6 at the merge, Linux baselines, QStash groups, `checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase4 §7.5](../../03-roadmap-appendix/phase4.md#75-j7-document-collection-on-whatsapp) as written, with question 9 (a): 0.85 as a named default, and every file waiting for a person during the first two weeks of live use behind one setting. J3's tables, purpose and masking path are on `main` (`documents`, `identity_documents`, `document_requirements`, `customer_document` in `MASKED_PURPOSES`, `documents.file`, `app.project_missing_documents()`). W1's WhatsApp media path and W2's retention are on `main`. Points settled here:
@@ -199,6 +199,57 @@ The first full suite run found one definer test's wording; it was fixed and the 
 **Not done or open:**
 - No live classification: the owner's eval with real masked photos waits for the final phase (client-actions 21, PROJ-3), as do the threshold after the trial and switching the trial off at go-live plus two weeks.
 - `messaging.media.checked` fires for every checked WhatsApp file. A file on a chat with no open ask costs one small transaction and changes nothing.
+
+### 30-11-2026, seat (cloud VM, worktree `j7-whatsapp-documents`, Postgres 54331, app 3031): fixes
+Opus 5.5 at high effort, one fix round from `f291b7d1d`, as the lead's triage asked: H1, M1, M2, L1 to L5 and L7 here, each with its test; H2 and L6 left for the merge. `main` was not taken in, and the Review section's statuses were not changed. The slot database was a new container; I migrated and seeded it first and added the four missing `.env` keys empty.
+
+**Fixes:**
+- **H1, the opening is audited.**
+  - The new people-only command `documents.intake.view` (`projects.write` over the project) refuses an identity or bank paper without `documents.sensitive.read`. Each opening of such a paper writes one audit row, as J3's `documents.document.view` does: who opened it, which paper, its suggested kind and its company; never the picture or a number.
+  - `openWaitingDocument` runs the command first, then reads the copy under its row rule and signs the address. `readWaitingCopyId` is gone.
+  - SECURITY §5's customer-documents item now states the queue's rule.
+  - Test (domain): a sensitive opening writes exactly one row with those fields, an ordinary one none. A General Manager is refused with `document_sensitive_forbidden`. The Inventory Manager and an agent are refused at the guard, and another company's Project Manager finds nothing.
+- **M1, J3's filing rule.** New migration `0298_j7_review_fixes_rls.sql` redefines `app.document_intake_file_by_person()`. It now requires `documents.write` for the company, or at `own` scope only as the customer's owner in `account_entities`, exactly as `documents_insert` does. J3's policy names no assignee, so the project's assignee gets no wider right.
+  - Tests: domain, a Field Engineer assigned to the project but not the customer's owner is refused and the paper stays waiting; once they own the customer, they file it. db, the same engineer is refused by the definer itself.
+- **M2, no paper left out of the queue.** In `take-in.ts`, every failure after the copy is kept ends with the classifier's "not sure", so the paper waits for a person: no model set up, nothing that can be shown, the spend cap reached, the provider's `integration_unavailable`, a copy the store cannot give back, or any other failure. Each is logged (`documents.classify_not_sure`) with its cause: `no_model`, `nothing_to_show`, `spend_cap`, `model_unavailable`, `copy_unreadable` or `failed`. The paper's review reason stays `not_sure`, so no new value was needed.
+  - Tests (domain): a 503 from the model ends `not_sure` with `model_unavailable`; an unreadable copy ends `not_sure` with `copy_unreadable` and no model call; a PDF whose pages cannot be drawn ends `not_sure` with `nothing_to_show` and no model call.
+- **L1, the definer and the guard check again.** `0298` drops the six-argument `app.document_intake_classified()` and makes it take the threshold the command decided on. It refuses a platform filing below the threshold, or with none (`42501`). The command now gives the machine the real `needsReview` (in the trial, or below the threshold), so `confidentOrPerson` sees it.
+  - Test (domain): forced filings at 0.5 against 0.85, and with no threshold, are refused with code and sentence.
+- **L2, the unrounded answer decides.** The answer is decided on as given and stored rounded to three decimals.
+  - Test (domain): 0.8496 waits as `low_confidence` and is stored as 0.850.
+- **L3, only the pages it reads are drawn.** `renderMaskedPages(bytes, limit)` stops after `limit` pages, and the take-in passes `pagesRead`.
+  - Tests: web, a 3-page masked PDF drawn with a limit of 2 gives 2; domain, the take-in asks for 2.
+- **L4, the model by reference.** `DEFAULT_CLAUDE_MODEL` moved to `ai/default-model.ts`, which `models.ts` re-exports, so `AGENT_DEFAULTS` can name it without an import cycle. `AGENT_DEFAULTS.documents.model` is that constant, the one the Triage agent runs on, and `classifyPictures` passes it. `callEstimatePaise` is removed, and its estimate kept in the comment.
+  - Test: the eval sets assert the call's model is `AGENT_DEFAULTS.documents.model` and that this equals `DEFAULT_CLAUDE_MODEL`.
+- **L5, the refusal is exact.** The stranger test now asserts SQLSTATE `42501` and the sentence "a file from a number not of the customer is never filed by the platform".
+- **L7, the PRD trace.** WA-02's row in `docs/02-prd.md` names J7's four test files.
+
+**Migrations:** a new one, `0298_j7_review_fixes_rls.sql`; `0295` to `0297` are unchanged since the done report. For H2 at the merge, `0296` still redefines `app.platform_only_permissions()` from TC2's list, and the merge must add FN3's `finance.reminders.process` and anything later.
+
+**Tests changed:** domain `document-collection.test.ts` 28 → 35 (H1, M1, M2 ×3, L1, L2); db `document-collection.test.ts` 10, with the M1 case and the threshold argument; `document-sets.test.ts` (L4); `mask-pdf-pages.test.ts` (L3); the agent sweep has `documents.intake.view`.
+
+**Checks** (every one through `heavy.sh`):
+
+| Check | Result |
+|---|---|
+| `pnpm lint` (whole repository) and `pnpm typecheck` | clean |
+| Unit tests | contracts 347; db 174; domain 3,294; web 1,358 passed, 1 skipped |
+| `pnpm test:security` | db 2,418 passed; domain 1,863; web 557 passed, 2 skipped |
+| `pnpm copy-lint` | clean |
+| `pnpm format:check` | "All matched files use Prettier code style!" |
+| `db:docs`, `machines:docs` | regenerated |
+| `pnpm build` | passed |
+| `js-budget` | "Every page is within its budget (89 pages)" |
+| Journeys (`--ignore-snapshots`, after the suite, no pictures committed) | `document-collection.spec.ts` and `documents.spec.ts`: 37 passed, 3 skipped (J3's upload test without `OCR_LANG_PATH`) |
+
+The first full run found two of my own test faults, each fixed and its suites re-run green:
+- db: the engineer's reject check ran after the new assignment.
+- domain: `refusal-coverage` wanted a wrong-company case for `documents.intake.view`, and now has one.
+
+**Left for the lead at the merge:**
+- H2: list `main`'s latest platform-only keys in `app.platform_only_permissions()` when moving `0296`.
+- L6: measure `/inventory/serials/[id]` again after taking `main`.
+- The Linux baselines, the three QStash URL groups, and `checks-ok` for `js-budget.json`.
 
 ## Review
 
