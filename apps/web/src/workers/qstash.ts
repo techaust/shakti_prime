@@ -31,6 +31,9 @@ export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
 /** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
 export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
 
+/** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
+export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
+
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
 
@@ -111,6 +114,9 @@ export const EVENT_JOB_ROUTES: Readonly<
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // AU1
+  'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
+  'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

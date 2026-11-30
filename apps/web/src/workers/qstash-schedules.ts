@@ -7,6 +7,7 @@ import {
   NOTIFICATION_SCAN_PATH,
   OUTBOX_PUBLISH_PATH,
   QUOTE_EXPIRE_PATH,
+  AGENT_DEMOTION_PATH,
   RESERVATION_SCAN_PATH,
   WEBHOOK_SWEEP_PATH,
   PROCUREMENT_REORDER_PATH,
@@ -62,6 +63,8 @@ const ROUTES: Record<ScheduledRoute, { path: string; retries: number; timeout: n
   'webhook-sweep': { path: WEBHOOK_SWEEP_PATH, retries: 0, timeout: 30 },
   // U2 reorder drafts.
   'procurement-reorder': { path: PROCUREMENT_REORDER_PATH, retries: 3, timeout: 60 },
+  // AU1 the nightly demotion check.
+  'agent-demotion': { path: AGENT_DEMOTION_PATH, retries: 3, timeout: 60 },
 };
 
 /**

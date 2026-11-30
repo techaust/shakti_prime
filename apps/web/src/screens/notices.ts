@@ -47,6 +47,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
       return projectHref(notice.entityId, notice.subjectId);
+    // AU1: where the Executive sees the agent's figures and signs off again.
+    case 'agent_demoted':
+      return '/admin/agents';
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     case 'quote_expiring':

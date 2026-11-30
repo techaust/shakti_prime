@@ -4060,6 +4060,7 @@
       "caption": "Scheduled upkeep tasks and their last run",
       "names": {
         "activities-partitions": "Make room for next months’ customer history",
+        "agent-run-traces-purge": "Remove what agents sent and received after 30 days",
         "audit-logs-partitions": "Make room for next months’ activity log",
         "audit-logs-detach": "Archive activity log entries older than eight years",
         "idempotency-keys-purge": "Clear out old records of forms already sent",
@@ -6043,7 +6044,9 @@
       "reservation_expiring": "Stock held for an order is released soon",
       "payments_not_planned": "An order's payments could not be planned",
       "reorder_drafted": "Stock is low: a purchase order was drafted",
-      "po_mail_not_sent": "A purchase order you sent by email did not go"
+      "po_mail_not_sent": "A purchase order you sent by email did not go",
+      "agent_acted": "An agent did something on its own for your lead",
+      "agent_demoted": "An agent went back to asking for approval"
     },
     "settings": {
       "title": "Notification settings",
@@ -6226,6 +6229,14 @@
     "loan_rejected": {
       "title": "A loan was turned down",
       "body": "The lender turned down your customer's loan for an order. Tap to open the order and offer another way to pay."
+    },
+    "agent_acted": {
+      "title": "An agent acted on its own",
+      "body": "An agent did something for one of your leads without waiting for approval. Tap to open the customer and check it."
+    },
+    "agent_demoted": {
+      "title": "An agent needs approval again",
+      "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
     },
     "project_order_cancelled": {
       "title": "A project's order was cancelled",

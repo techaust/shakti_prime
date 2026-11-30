@@ -333,6 +333,47 @@ export const inboxItems = pgTable(
   ],
 );
 
+// --- AU1: run traces (docs/03-roadmap-appendix/phase6.md §2 question 7, §5) ---------------------
+/**
+ * What one agent run sent the model and what the model answered (AU1), so an Executive can see why
+ * an agent did what it did: each model call of the run, as the provider wrapper sent it, with
+ * identity numbers already masked, and its answer masked the same way (`calls_json`: an array of
+ * `{ model, system, prompt, answer }`). Written once by the agent's own principal in the run's own
+ * transaction (`agents.run.record`); read only with `audit.read` in the company; never updated;
+ * removed `WORKSHOP_DEFAULTS.retention.agentTraceDays` (30) after it was written by the database's
+ * daily sweep (`agent-run-traces-purge`).
+ */
+export const agentRunTraces = pgTable(
+  'agent_run_traces',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    runId: uuid('run_id').notNull(),
+    agent: text('agent').notNull(),
+    callsJson: jsonb('calls_json').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'agent_run_traces_run_fk',
+      columns: [t.runId, t.entityId],
+      foreignColumns: [agentRuns.id, agentRuns.entityId],
+    }),
+    // One trace a run; also the index of the run's foreign key.
+    unique('agent_run_traces_run_unique').on(t.runId, t.entityId),
+    check('agent_run_traces_agent_check', sql`${t.agent} like 'agent:%'`),
+    check(
+      'agent_run_traces_calls_check',
+      sql`jsonb_typeof(${t.callsJson}) = 'array' and jsonb_array_length(${t.callsJson}) between 1 and 8 and pg_column_size(${t.callsJson}) <= 1000000`,
+    ),
+    // A company's traces by time: the reads on screen and the daily sweep.
+    index('agent_run_traces_entity_created_idx').on(t.entityId, t.createdAt),
+  ],
+);
+// --- End of AU1 ---------------------------------------------------------------------------------
+
 /**
  * A scored run of an eval set for one agent's prompt version (docs/05-database.md §6.9, BLUEPRINT
  * §9.3): a prompt or model change ships only with a passing run. Of no company; written only by

@@ -248,9 +248,28 @@ export const AgentProposalSchema = z
   .strict();
 export type AgentProposal = z.infer<typeof AgentProposalSchema>;
 
+// --- AU1: run traces (docs/03-roadmap-appendix/phase6.md §2 question 7) ------------------------
+/** The longest text one field of a traced model call keeps; the rest is cut. */
+export const AGENT_TRACE_TEXT_MAX = 24_000;
+/** The most model calls one run's trace keeps: the first ones. */
+export const AGENT_TRACE_CALLS_MAX = 8;
+
+/** One model call of a run as the model saw it, identity numbers masked, and its masked answer. */
+export const AgentTraceCallSchema = z
+  .object({
+    model: ModelIdSchema,
+    system: z.string().max(AGENT_TRACE_TEXT_MAX),
+    prompt: z.string().max(AGENT_TRACE_TEXT_MAX),
+    answer: z.string().max(AGENT_TRACE_TEXT_MAX),
+  })
+  .strict();
+export type AgentTraceCall = z.infer<typeof AgentTraceCallSchema>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
 /**
  * `agents.run.record`: an agent principal records one run for one action type, with what it cost
- * and, when the model work completed, the action it proposes or takes. No prompt or answer text.
+ * and, when the model work completed, the action it proposes or takes. The prompts and answers
+ * are kept only in the run's trace (AU1, `trace`), read with `audit.read`, never on the run.
  */
 export const RecordAgentRunInput = z
   .object({
@@ -267,6 +286,8 @@ export const RecordAgentRunInput = z
     proposal: AgentProposalSchema.optional(),
     /** The model work completed, but the output filter refused what it proposed. */
     filterReason: AgentFilterReasonSchema.optional(),
+    /** AU1: each model call of the run, masked, kept in `agent_run_traces`. */
+    trace: z.array(AgentTraceCallSchema).min(1).max(AGENT_TRACE_CALLS_MAX).optional(),
   })
   .strict()
   .refine((i) => i.proposal === undefined || i.ended === 'completed', {

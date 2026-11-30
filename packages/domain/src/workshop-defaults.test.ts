@@ -273,6 +273,7 @@ describe('workshop defaults', () => {
         askDays: 90,
         callRecordingMonths: 12,
         projectYears: 8,
+        agentTraceDays: 30,
       },
     });
   });

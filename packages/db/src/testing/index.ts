@@ -367,6 +367,8 @@ export const ENTITY_TABLES = [
   'agent_runs',
   'agent_actions',
   'inbox_items',
+  // AU1: a run's masked prompts and answers, read only with audit.read in the company.
+  'agent_run_traces',
   // vault files and their chunks allow entity_id null for the whole group, and are read by
   // sensitivity as well (docs/03-roadmap-appendix/phase1.md §8.4)
   'knowledge_files',

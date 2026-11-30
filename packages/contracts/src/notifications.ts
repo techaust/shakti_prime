@@ -53,6 +53,10 @@ const Count = z.number().int().min(0);
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
+ * - `agent_acted`: an agent did something on its own for you, under Automatic (AU1): the person
+ *   the work was for, else the lead's owner.
+ * - `agent_demoted`: an agent's kind of action went back from acting on its own to asking for
+ *   approval in a company, for every Executive there (AU1).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -81,6 +85,9 @@ export const NOTICE_TYPES = [
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
   'loan_rejected',
+  // AU1: an agent acted on its own for you; an agent went back to asking for approval.
+  'agent_acted',
+  'agent_demoted',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -98,6 +105,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'purchase_order',
   // J1.
   'project',
+  // AU1: an agent's setting, on Admin › Agents.
+  'agent_config',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -313,6 +322,9 @@ export const NOTICE_EVENT_TYPES = [
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
   'crm.loan.rejected',
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed',
+  'agents.autonomy.demoted',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -477,6 +489,27 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       loanId: IdSchema,
       rejectedBy: IdSchema,
+    })
+    .strict(),
+  // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
+  z
+    .object({
+      event: z.literal('agents.action.executed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      actionId: IdSchema,
+      subjectType: z.enum(['opportunity', 'account']),
+      subjectId: IdSchema,
+      assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // AU1: an action type went back from Automatic to Needs approval: every Executive is told.
+  z
+    .object({
+      event: z.literal('agents.autonomy.demoted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      configId: IdSchema,
     })
     .strict(),
 ]);

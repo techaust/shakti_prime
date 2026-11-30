@@ -732,7 +732,7 @@ const eventCatalogue = {
     meaning:
       'An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told.',
     emittedBy: ['agents.run.record'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         agent: Code,
@@ -752,7 +752,7 @@ const eventCatalogue = {
     meaning:
       'An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told.',
     emittedBy: ['agents.autonomy.demote_check', 'agents.reversal.note'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         agent: Code,

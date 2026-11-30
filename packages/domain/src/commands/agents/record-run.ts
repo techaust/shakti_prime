@@ -70,6 +70,11 @@ export const recordAgentRun = defineCommand({
   },
   input: RecordAgentRunInput,
   output: AgentRunDto,
+  // The trace's prompts and answers stay in the trace: the audit row counts its calls.
+  auditInput: (input) => ({
+    ...input,
+    trace: input.trace === undefined ? undefined : { calls: input.trace.length },
+  }),
   auditFields: [
     'agent',
     'actionType',
@@ -184,6 +189,16 @@ export const recordAgentRun = defineCommand({
       durationMs: input.durationMs,
       requestId: ctx.requestId,
     });
+    // AU1: the run's masked prompts and answers, in its own transaction, read only with audit.read.
+    if (input.trace !== undefined) {
+      await ctx.tx.insert(schema.agentRunTraces).values({
+        id: newId(),
+        entityId: input.entityId,
+        runId,
+        agent: input.agent,
+        callsJson: input.trace,
+      });
+    }
     ctx.audit({
       aggregateType: 'agent_run',
       aggregateId: runId,
