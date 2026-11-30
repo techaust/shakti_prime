@@ -26,7 +26,7 @@ export const bindVisitOffer = defineCommand({
     const [row] = (await ctx.tx.execute(
       sql`select app.visit_offer_bind(${input.batchId}::uuid, ${input.actionId}::uuid) as bound`,
     )) as unknown as { bound: number }[];
-    const bound = Number(row?.bound ?? 0);
+    const bound = row?.bound ?? 0;
     if (bound > 0) {
       ctx.audit({
         aggregateType: 'visit_offer',

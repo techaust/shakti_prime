@@ -442,6 +442,21 @@ async function removeRows(): Promise<void> {
       await tx`set local session_replication_role = replica`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
+      // The Concierge's runs on this suite's chats (those its offers name), so A3's own report
+      // of the day's drafts in company 2 counts only its own suite's.
+      const chats = await tx<{ thread: string }[]>`
+        select distinct thread_id::text as thread from visit_offers where project_id in (${projects})`;
+      const threads = chats.map((c) => c.thread);
+      if (threads.length > 0) {
+        const actions = await tx<{ id: string; run: string }[]>`
+          select id::text as id, run_id::text as run from agent_actions
+           where agent = 'agent:concierge' and input_json ->> 'threadId' = any(${threads})`;
+        const ids = actions.map((a) => a.id);
+        await tx`delete from inbox_items where agent_action_id = any(${ids}::uuid[])`;
+        await tx`delete from visit_offers where action_id = any(${ids}::uuid[])`;
+        await tx`delete from agent_actions where id = any(${ids}::uuid[])`;
+        await tx`delete from agent_runs where id = any(${actions.map((a) => a.run)}::uuid[])`;
+      }
       await tx`delete from whatsapp_milestone_sends where subject_id in (${projects})`;
       await tx`delete from visit_offers where project_id in (${projects})`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
@@ -1065,7 +1080,7 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
     ]);
     expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     const refused = outcomes.find((o) => o.status === 'rejected');
-    expect((refused as PromiseRejectedResult | undefined)?.reason).toMatchObject({
+    expect((refused)?.reason).toMatchObject({
       code: 'validation_failed',
       details: { reason: 'visit_offer_taken' },
     });
