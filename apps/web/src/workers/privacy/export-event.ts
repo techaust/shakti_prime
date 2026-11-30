@@ -80,7 +80,7 @@ export async function buildPrivacyExportJob(
 ): Promise<PrivacyExportOutcome> {
   const log = deps.logger ?? appLogger;
   // What `privacy.export.requested` carries: the file the export is stored as.
-  const fileId = IdSchema.parse(event.payload['fileId']);
+  const fileId = IdSchema.parse(event.payload.fileId);
   const requestId = event.aggregateId;
   const entityId = event.entityId;
   const scope = { entityIds: [entityId], requestId: deps.requestId };
