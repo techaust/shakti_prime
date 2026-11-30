@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-hardening` on GitHub, from `main` (after #325 and #327; last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): sign-in mails, a definer's check, a migration of channel policies |
-| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account) |
-| State | briefed |
-| Next step | the builder, to done |
+| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check |
+| State | early check |
+| Next step | the lead reads the early check's diff, then the builder continues to done (L9, the sessions panel and its journey, L3) |
 
 ## Brief
 Fix the engineering findings of SR1 part one that need no owner decision. The findings, with their evidence and the fix the reviewer proposes, are in `docs/runs/phase7/sr1-security-review.md` (Report, Findings), on `main` once #328 merges and on `origin/feat/sr1-security-review` until then. Read `docs/04-architecture-appendix/asvs-l2.md` for each one's requirement.
@@ -51,3 +51,51 @@ Review checklist: each mail sent only after the commit, with no secret or code i
 **Built beside you (from 30-11-2026):** Phase 6's AU1 and Phase 7's DP1, HP1 and LT1, each on its own seat; the integration queue of Phases 3 to 5 merges meanwhile (J3, H3, FN3, J6, FN4, F4, D2, TC3, J9, TC4), so `main` moves under you: touch no file those slices own, and keep to your own files and the shared registration points.
 
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
+
+## Report
+
+### 30-11-2026, seat (cloud VM, worktree `sr1-hardening`, Postgres 54331): early check
+Tier A, so this stops at the early check: the migrations, the commands and query, the mails and their tests. Not built yet: L9 (the JSON helper and the routes), the server actions and the "Where you are signed in" panel of L1 with its journey, and L3 (the password field).
+
+**What was built**
+- **M2, mails when sign-in details change.** `apps/web/src/auth/create-auth.ts`: `notifyAccountChange()` mails the person after the change is stored: from the after hook (the one that writes the audit row) for a password changed (`/change-password`), new backup codes (`/two-factor/generate-backup-codes`) and an authenticator app set up (the first good code of a signed-in person with no app yet, marked in the before hook in `enrolments`), and from `onPasswordReset` for a password reset by link. A failed send is logged as `auth.mail_failed` and never fails the request. `apps/web/src/auth/mail-copy.ts`: `accountChangeMail()` (what changed, when as `DD-MM-YYYY HH:mm (India time)`, what to do if it was not them; no link, code or secret). Copy: `mail.passwordChanged`, `mail.passwordReset`, `mail.authenticatorSetUp`, `mail.backupCodesNew` in `en.json`.
+- **L8, `app.user_grants(uuid)`.** Migration `0292_sr1_user_grants_own.sql`: every line of the latest definition (0046), moved to plpgsql so it can raise; inside a request context (`app.user_id()` set) a call for anyone but the caller raises 42501. Sign-in and the import worker call it outside a request and are unchanged.
+- **L12, Realtime channel policies.** Migration `0293_sr1_realtime_policies.sql`: the policies and helpers of `realtime-policies.sql` inside a `do` block that returns when `to_regclass('realtime.messages')` is null (a no-op locally and in CI), every statement through `execute`; it drops `bos_spike_self_send` first. Readiness: `checkRealtimePoliciesReady()` in `packages/db/src/ready.ts` (down while `pg_policies` holds the spike policy), wired into `checkReadiness()` as `realtime_policies` (`ReadyChecks` in `packages/contracts/src/api/health.ts`).
+- **L1, a person's own sign-ins (schema, commands, query).** Migration `0294_sr1_own_sessions.sql`: `sessions_end_own` and `mobile_devices_sign_out_own` (a person with `profile.write:own` ends a live row of their own, sessions only as `signed_out_by_user`, phones only as `revoked` with themselves in `revoked_by`). Migration `0295_sr1_session_reason.sql` (generated, widened `NOT VALID`): the new session reason `signed_out_by_user`. Contracts `packages/contracts/src/commands/profile/sign-ins.ts`; commands `profile.session.end` and `profile.phone.sign_out` (`packages/domain/src/commands/profile/sign-ins.ts`: `profile.write` own, `peopleOnly`, audited, registered); query `listOwnSignIns()` (`packages/domain/src/queries/profile/sign-ins.ts`: live sessions, that is not ended, not expired and inside the 7-day limit, and live phones, newest first, the current session marked from the session itself). Activity log labels `ownSessionEnd`, `ownPhoneSignOut`; the admin sessions screen's reason label `signed_out_by_user`.
+- Documents: SECURITY §2 (the mails, the own sign-ins, readiness) and §11 item 5; DATABASE §4.1 (`user_grants`) and §6 (`sessions`, `mobile_devices`); API (`/health/ready`); the Realtime spike page and the header of `realtime-policies.sql`; `docs/data` regenerated.
+
+**Tests added or changed** (all on real Postgres unless named)
+- `apps/web/tests/auth.test.ts`, 3 new: a change and a reset mailed, the first password and a refused change not; an app set up and new backup codes mailed, a code at sign-in not; a mail that cannot go out keeps the change and logs `auth.mail_failed`. No mail holds a password, link, code or secret.
+- `apps/web/src/auth/mail-copy.test.ts` (unit), 1 new: the four mails, IST time across midnight, no placeholder left.
+- `packages/db/tests/security/identity-scope.test.ts`, 2 new: a request cannot read another person's grants (an Executive's included) and reads its own; sign-in's `loadUserGrants()` still answers outside a request. One changed: the person's own session written with the administrators' reason is now refused by the policy's check (it updated nothing before).
+- `packages/db/tests/security/realtime-policies.test.ts`, 4 new: the migration did nothing here; the channel test of the spike (user A's channel and entity, refused user B, another entity, a near-miss topic, another audience or role, any send), the spike policy dropped and readiness's question finding it before and not after, and a second run changing nothing; readiness ok here; readiness and the spike file name the same policy.
+- `packages/db/tests/security/mobile-devices.test.ts` and `user-company-scope.test.ts`, 2 changed: a person's own phone or session written as an administrator would is refused by the new policies' check (before: updated nothing); their own phone signed out under their own name succeeds.
+- `packages/domain/tests/commands/own-sign-ins.test.ts`, 8 new: each command refused to an agent, refused for another person's session or phone, the happy path once with its audit row; the query lists only live sign-ins of the caller with no secret; direct writes to another person's rows touch nothing and to one's own with the wrong reason or name are refused.
+- `apps/web/tests/ready.test.ts`, 2 new; the agent sweep's `PEOPLE_ONLY_INPUTS` and the reader parity's `QUERIES` gained the new commands and query; `refusal-coverage.test.ts` lists both commands in `REVIEWED` (own rows, no company in the input).
+
+**Checks run**
+- `pnpm test:security` through the lock: db "Test Files 76 passed (76), Tests 2354 passed (2354)"; domain "Test Files 129 passed (129), Tests 1817 passed (1817)"; web "Test Files 47 passed (47), Tests 558 passed (558)"; "Tasks: 4 successful, 4 total".
+- Unit tests through the lock: `@shakti/db` "Tests 171 passed (171)"; `@shakti/domain` "Tests 1 failed | 3252 passed (3253)", the failure being `refusal-coverage.test.ts` before the two `REVIEWED` entries, then that file rerun alone: "Tests 4 passed (4)"; `@shakti/contracts` "Tests 347 passed (347)"; `web` "Tests 1355 passed | 1 skipped (1356)".
+- ESLint `--max-warnings 0` on `packages/db`, `packages/domain/src/commands/profile`, `packages/domain/src/queries/profile`, `packages/domain/src/command`, `packages/domain/tests/commands/own-sign-ins.test.ts`, `packages/contracts/src`, `apps/web/src/auth`, `apps/web/src/screens`, `apps/web/tests/auth.test.ts`, `apps/web/tests/ready.test.ts`: clean.
+- `pnpm copy-lint`: "copy-lint: catalogues and templates are clean".
+- `pnpm db:docs` and `machines:docs`: regenerated (`docs/data` changed, `docs/state-machines` did not).
+- Through the lock: `pnpm typecheck` "Tasks: 12 successful, 12 total"; `pnpm format:check` "All matched files use Prettier code style!"; `pnpm build` "Tasks: 2 successful, 2 total"; `pnpm --filter web js-budget` "Every page is within its budget (87 pages)."
+- Not run: the whole-repository `pnpm lint` (the final check at done; every touched folder was linted); journeys (no screen yet).
+
+**`EXPLAIN (ANALYZE)` under RLS** (`app_user`, a person's request context; the local table holds 79 sessions and 10 phones)
+- Sessions: `Seq Scan on sessions` (79 rows, 0.136 ms; at this size the planner prefers it); with `enable_seqscan = off`, `Bitmap Index Scan on sessions_user_idx`, 0.129 ms, so the index serves it as the table grows.
+- Phones: `Index Scan using mobile_devices_live_device_idx`, 0.152 ms.
+
+**Skills loaded:** `add-command`.
+
+**Assumptions (decisions the brief did not settle)**
+- M2: the first password of an invitation is not mailed (nothing anyone had changed). "Authenticator removed": no screen removes one's own app (`/two-factor/disable` is off over HTTP and no action calls it); the only removal is an Executive's reset, which already mails `mail.twoFactorReset`, so no new mail was added for it. A reused authenticator code (ASVS 2.8.5, named in the finding but not in the brief's list) is refused as before but not mailed; the lead may want it added.
+- M2: the mails are awaited inside the hook (Better Auth's adapter runs without a transaction, so each write has committed by then), not deferred with `after()`, so the suites can see them; a slow mail lengthens that one answer.
+- L8: a refused call raises (42501) rather than answering no rows, so a misuse shows in the logs.
+- L12: readiness gained a check, `realtime_policies`, rather than a log line. The migration needs the hosted migrating role to create policies on `realtime.messages` (Supabase's `postgres` role can in the SQL editor; not tried, no hosted access). Locally `realtime` and `auth` are owned by `supabase_admin` and the migrator cannot create in them, so the channel test runs the migration's own text against stand-in schemas in a rolled-back transaction; the spike on the hosted project stays the proof against Supabase's Realtime server.
+- L1: a new session reason `signed_out_by_user` (labelled "Signed out by the person" on the administrators' sessions screen); a phone uses the existing `revoked` with the person in `revoked_by` ("Signed out from the website"). No event is emitted: `auth.session.revoked` is the administrators' (its payload says `admin`) and has no subscriber. The current password will be checked in the server action through Better Auth's `verifyPassword` (in-process, capped at 5 a minute per address) before the command, in the next lane.
+
+**Unfinished or uncertain**
+- Not built yet (next lane): L9; L1's server actions, the panel on Settings › Profile and its journey with axe; L3.
+- The migrations are numbered 0292 to 0295 after `main`'s 0291; the lead renumbers them.
+
