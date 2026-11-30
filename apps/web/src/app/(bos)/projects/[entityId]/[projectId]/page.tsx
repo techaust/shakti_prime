@@ -1,4 +1,9 @@
-import { hasGrant, PROJECT_ORDER_CANCELLED_REASON, type ProjectViewDto } from '@shakti/contracts';
+import {
+  hasGrant,
+  PROJECT_ORDER_CANCELLED_REASON,
+  type Principal,
+  type ProjectViewDto,
+} from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -8,6 +13,8 @@ import type { ReactNode } from 'react';
 import { getProject } from '../../../../../actions/projects';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
+// J4 PM Surya Ghar
+import { SubsidyTab } from '../../../../../components/projects/subsidy-tab';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -40,6 +47,8 @@ interface PanelProps {
   view: ProjectViewDto;
   names: Readonly<Record<string, string>>;
   canStep: boolean;
+  // J4: the Subsidy tab reads the caller's grants.
+  principal: Principal;
 }
 
 /**
@@ -56,6 +65,8 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       canStep={canStep}
     />
   ),
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy: ({ view, principal }) => <SubsidyTab project={view.project} principal={principal} />,
 };
 
 /**
@@ -105,7 +116,15 @@ export default async function ProjectPage({
     project.state === 'active' &&
     project.flow === 'standard' &&
     (manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt));
-  const tab = projectTab(typeof query.tab === 'string' ? query.tab : undefined);
+  // J4: a PM Surya Ghar project opens on its Subsidy tab; a standard project has none.
+  const tabs = PROJECT_TABS.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
+  const asked = typeof query.tab === 'string' ? projectTab(query.tab) : undefined;
+  const tab: ProjectTab =
+    asked !== undefined && tabs.includes(asked)
+      ? asked
+      : project.flow === 'surya_ghar'
+        ? 'subsidy'
+        : 'milestones';
   const isOpen = (key: string) => key === tab;
   const company = companyNames(access)[entityId] ?? '';
   const place =
@@ -202,7 +221,7 @@ export default async function ProjectPage({
         <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
       <nav aria-label={t('tabs.label')} className="border-border flex gap-1 border-b">
-        {PROJECT_TABS.map((key) => (
+        {tabs.map((key) => (
           <Link
             key={key}
             href={`${projectHref(entityId, project.id)}?tab=${key}` as Route}
@@ -217,7 +236,7 @@ export default async function ProjectPage({
           </Link>
         ))}
       </nav>
-      {TAB_PANELS[tab]({ view, names, canStep })}
+      {TAB_PANELS[tab]({ view, names, canStep, principal })}
     </Page>
   );
 }

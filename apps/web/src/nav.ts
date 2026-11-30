@@ -334,6 +334,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
+  {
+    id: 'projects-subsidy',
+    href: '/projects/subsidy',
+    label: 'projectsSubsidy',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',

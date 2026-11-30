@@ -1,11 +1,20 @@
 import {
   DomainError,
+  GetSubsidyFlowInput,
+  SUBSIDY_GATE_KEYS,
+  SUBSIDY_QUEUE_LIMIT,
+  SUBSIDY_STAGES,
   SubsidyFlowDto,
+  SubsidyQueueDto,
+  SubsidyQueueInput,
+  SubsidyViewDto,
   type DocumentRequirementKey,
   type SubsidyGateEventDto,
 } from '@shakti/contracts';
-import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { schema, type RequestContext, type RequestTx } from '@shakti/db';
+import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { checkPermission } from '../../command/run-command';
+import { parseQueryInput } from '../parse-input';
 
 /*
  * J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): a project's
@@ -130,5 +139,149 @@ export async function readSubsidyFlow(
       missingDocuments: missing.get(g.gate) ?? [],
       history: historyOf(g.id),
     })),
+  });
+}
+
+type SubsidyReadContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+function requireCompany(ctx: SubsidyReadContext, entityId: number): void {
+  if (!ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
+  }
+}
+
+/**
+ * The Subsidy tab (docs/03-roadmap-appendix/phase4.md §7.1): the project's flow, or null while a
+ * PM Surya Ghar project drafted before J4 has none; the company's mandatory requirements of each
+ * stage; and the names of the people its gates and history name. Not found when the caller does
+ * not read the project; a standard project has no subsidy flow.
+ */
+export async function getSubsidyFlow(
+  ctx: SubsidyReadContext,
+  rawInput: unknown,
+): Promise<SubsidyViewDto> {
+  const input = parseQueryInput(GetSubsidyFlowInput, rawInput, 'projects.subsidy.get');
+  checkPermission(ctx.principal, 'projects.read', 'own');
+  requireCompany(ctx, input.entityId);
+  const p = schema.projects;
+  const [project] = await ctx.tx
+    .select({ id: p.id, flow: p.flow })
+    .from(p)
+    .where(and(eq(p.id, input.projectId), eq(p.entityId, input.entityId)))
+    .limit(1);
+  if (!project) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  if (project.flow !== 'surya_ghar') {
+    throw new DomainError('conflict', 'a standard project has no subsidy flow', {
+      reason: 'subsidy_flow_standard',
+    });
+  }
+  const opened = await readApplication(ctx.tx, input.entityId, project.id);
+  const flow = opened ? await readSubsidyFlow(ctx.tx, input.entityId, project.id) : null;
+  const r = schema.documentRequirements;
+  const requirements = await ctx.tx
+    .select({ stepKey: r.stepKey, requirementKey: r.requirementKey })
+    .from(r)
+    .where(
+      and(
+        eq(r.entityId, input.entityId),
+        eq(r.flow, 'surya_ghar'),
+        eq(r.active, true),
+        eq(r.mandatory, true),
+      ),
+    )
+    .orderBy(asc(r.stepKey), asc(r.position), asc(r.requirementKey));
+  const ids = [
+    ...new Set(
+      (flow?.gates ?? []).flatMap((g) => [
+        g.submittedBy,
+        g.decidedBy,
+        ...g.history.map((h) => h.actorId),
+      ]),
+    ),
+  ].filter((id): id is string => id !== null);
+  const people =
+    ids.length === 0
+      ? []
+      : await ctx.tx
+          .select({ id: schema.principals.id, name: schema.principals.displayName })
+          .from(schema.principals)
+          .where(inArray(schema.principals.id, ids));
+  return SubsidyViewDto.parse({ flow, requirements, people });
+}
+
+/** The stages a flow runs through, without its two ends. */
+const RUNNING = SUBSIDY_STAGES.filter((s) => s !== 'completed' && s !== 'cancelled');
+
+/**
+ * `/projects/subsidy` (docs/03-roadmap-appendix/phase4.md §7.1): one company's running flows per
+ * stage, and the gates waiting at their project's stage (to be sent, for the portal's or the
+ * DISCOM's decision, or to be sent again after a rejection), the longest waiting first. Read from
+ * the applications at a gated stage (`subsidy_applications_entity_state_idx`), each joined to its
+ * one gate there (`subsidy_gates_gate_unique`), under the caller's row security
+ * (tests/spike/subsidy-explain.ts).
+ */
+export async function listSubsidyQueue(
+  ctx: SubsidyReadContext,
+  rawInput: unknown,
+): Promise<SubsidyQueueDto> {
+  const input = parseQueryInput(SubsidyQueueInput, rawInput, 'projects.subsidy.queue');
+  checkPermission(ctx.principal, 'projects.read', 'own');
+  requireCompany(ctx, input.entityId);
+  const a = schema.subsidyApplications;
+  const counts = await ctx.tx
+    .select({ stage: a.state, count: sql<number>`count(*)::int` })
+    .from(a)
+    .where(and(eq(a.entityId, input.entityId), notInArray(a.state, ['completed', 'cancelled'])))
+    .groupBy(a.state);
+  const g = schema.subsidyGates;
+  const p = schema.projects;
+  const rows = await ctx.tx
+    .select({
+      gateId: g.id,
+      gate: g.gate,
+      state: g.state,
+      stateChangedAt: g.stateChangedAt,
+      projectId: p.id,
+      projectNo: p.projectNo,
+    })
+    .from(a)
+    .innerJoin(g, and(eq(g.applicationId, a.id), eq(g.gate, a.state)))
+    .innerJoin(p, eq(p.id, a.projectId))
+    .where(
+      and(
+        eq(a.entityId, input.entityId),
+        inArray(a.state, [...SUBSIDY_GATE_KEYS]),
+        ne(g.state, 'approved'),
+      ),
+    )
+    .orderBy(asc(g.stateChangedAt), asc(g.id))
+    .limit(SUBSIDY_QUEUE_LIMIT + 1);
+  const shown = rows.slice(0, SUBSIDY_QUEUE_LIMIT);
+  const customers = new Map<string, { name: string; village: string | null }>();
+  if (shown.length > 0) {
+    const found = (await ctx.tx.execute(
+      sql`select project_id, account_name, village
+            from app.project_customers(${`{${shown.map((r) => r.projectId).join(',')}}`}::uuid[])`,
+    )) as unknown as { project_id: string; account_name: string; village: string | null }[];
+    for (const c of found)
+      customers.set(c.project_id, { name: c.account_name, village: c.village });
+  }
+  const byStage = new Map(counts.map((c) => [c.stage, c.count]));
+  return SubsidyQueueDto.parse({
+    entityId: input.entityId,
+    stages: RUNNING.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 })),
+    gates: shown.map((r) => ({
+      gateId: r.gateId,
+      gate: r.gate,
+      state: r.state,
+      stateChangedAt: r.stateChangedAt.toISOString(),
+      projectId: r.projectId,
+      projectNo: r.projectNo,
+      customerName: customers.get(r.projectId)?.name ?? null,
+      village: customers.get(r.projectId)?.village ?? null,
+    })),
+    more: rows.length > SUBSIDY_QUEUE_LIMIT,
   });
 }

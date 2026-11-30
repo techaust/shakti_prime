@@ -1203,3 +1203,4 @@ export {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
+export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';

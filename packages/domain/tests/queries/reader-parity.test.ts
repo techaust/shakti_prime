@@ -259,6 +259,12 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates
+import {
+  getSubsidyFlow,
+  listSubsidyQueue,
+  readSubsidyFlow,
+} from '../../src/queries/projects/subsidy';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -544,6 +550,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
+  getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
+  readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
+  listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
   // J2 customer loans
   readCustomerLoan: (ctx) => readCustomerLoan(ctx, 1, newId()),
   getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),

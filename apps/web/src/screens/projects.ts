@@ -24,7 +24,11 @@ export const PROJECT_STATE_TONE: Record<ProjectState, StatusTone> = {
  * slice adds its tab here, one line each (Documents J3, Schedule J5, QC and Costs J6, Loan J2),
  * and its panel in the page's `TAB_PANELS`.
  */
-export const PROJECT_TABS = ['milestones'] as const;
+export const PROJECT_TABS = [
+  'milestones',
+  // J4 PM Surya Ghar: shown for a Surya Ghar project only, and its first tab.
+  'subsidy',
+] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 /** The tab a `?tab=` value names, the first tab for anything else. */

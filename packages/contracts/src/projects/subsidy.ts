@@ -175,3 +175,61 @@ export const SubsidyFlowDto = z
   })
   .strict();
 export type SubsidyFlowDto = z.infer<typeof SubsidyFlowDto>;
+
+/** The Subsidy tab's read: a PM Surya Ghar project of a company. */
+export const GetSubsidyFlowInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type GetSubsidyFlowInput = z.input<typeof GetSubsidyFlowInput>;
+
+/**
+ * The Subsidy tab: the project's flow (null until it is opened), the mandatory requirements of each
+ * stage in the company (`document_requirements`, flow `surya_ghar`), and the names of the people
+ * the gates and their history name. Strict.
+ */
+export const SubsidyViewDto = z
+  .object({
+    flow: SubsidyFlowDto.nullable(),
+    requirements: z.array(
+      z
+        .object({ stepKey: SubsidyStageSchema, requirementKey: DocumentRequirementKeySchema })
+        .strict(),
+    ),
+    people: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+  })
+  .strict();
+export type SubsidyViewDto = z.infer<typeof SubsidyViewDto>;
+
+/** `/projects/subsidy`: one company's gates waiting. */
+export const SubsidyQueueInput = z.object({ entityId: EntityIdSchema }).strict();
+export type SubsidyQueueInput = z.input<typeof SubsidyQueueInput>;
+
+/** The most gates `/projects/subsidy` lists, the longest waiting first. */
+export const SUBSIDY_QUEUE_LIMIT = 200;
+
+/** A gate waiting at its project's stage: to be sent, for a decision, or to be sent again. */
+export const SubsidyQueueRowDto = z
+  .object({
+    gateId: IdSchema,
+    gate: SubsidyGateKeySchema,
+    state: SubsidyGateStateSchema,
+    stateChangedAt: z.iso.datetime(),
+    projectId: IdSchema,
+    projectNo: z.string(),
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+  })
+  .strict();
+export type SubsidyQueueRowDto = z.infer<typeof SubsidyQueueRowDto>;
+
+/** The running flows per stage, and the gates waiting, the longest waiting first. Strict. */
+export const SubsidyQueueDto = z
+  .object({
+    entityId: EntityIdSchema,
+    stages: z.array(z.object({ stage: SubsidyStageSchema, count: z.number().int() }).strict()),
+    gates: z.array(SubsidyQueueRowDto).max(SUBSIDY_QUEUE_LIMIT),
+    /** More gates wait than the list shows. */
+    more: z.boolean(),
+  })
+  .strict();
+export type SubsidyQueueDto = z.infer<typeof SubsidyQueueDto>;
