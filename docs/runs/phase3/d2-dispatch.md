@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high |
-| State | prep blocked (the dispatch journey) |
-| Next step | the lead reads the second fix diff at integration, runs the journeys and makes the `dispatch-picking`, `dispatch-list` and `dispatch-sheet` baselines on a fresh database |
+| State | prepped after R3 (merge, all four integrate parts, journeys and Linux baselines on all three projects) |
+| Next step | the lead reads the prep entries (two checks changes in `js-budget.json`), takes J3 in with a light re-take, and opens the pull request |
 
 ## Brief
 Build [phase3 §8.1](../../03-roadmap-appendix/phase3.md#81-d2-dispatch-challans-and-the-e-way-bill-gate) as written, with question 7 (a) (arrival recorded by holders of `inventory.dispatch.write`, photo required) and question 8 (a) (U2's scan field). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The `dispatch` machine is specified (`docs/state-machines/dispatch.md`) and comes into use (`MACHINES_IN_USE`). Points the design leaves to you, settled here:
@@ -393,6 +393,50 @@ Opus 5.5 at high. `main` had not moved, so the merge `a47c0c018` stands. The lea
 - Not run: the desktop-light verify run, desktop-dark and phone.
 
 **Next:** fix the picking screen in a builder round, or tell the prep to fix it. Then a fresh database and the three projects, each an update run and then a verify run.
+
+### 30-11-2026, integration prep after the second answer: prepped (seat lane in the lead's cloud VM, worktree `d2-dispatch`, Postgres 54333)
+Opus 5.5 at high. `main` is still `747b63db4`, so the merge `a47c0c018` and its renumbering (0292 to 0303) stand. The four `integrate.sh` parts passed in the entry above, and two of them ran again after the fixes in this entry. The journeys pass on all three projects, and the Linux baselines are made and verified on fresh databases.
+
+**D2's own fixes**, each in its own commit, pushed:
+- `9ddfd61e5`, the picking screen (`apps/web/src/components/dispatch/picking-screen.tsx`). The chosen line counts only while it is still open; otherwise the first open line is chosen. Once every line is picked, no line is chosen and "Everything is picked." shows, which is what `dispatch.spec.ts:47` waits for. `aria-pressed` and the chosen style follow the same line.
+  - The screen has no unit or component test; the journey is the test.
+  - Typecheck and eslint of the folder pass.
+  - Afterwards I ran `INTEGRATE_STEPS="build jsbudget"`: **INTEGRATION PARTIAL**, "Every page is within its budget (90 pages)".
+- `422d5a0bf`, `dispatch.spec.ts`, for pictures that the journey's own timing and dates would change:
+  - The first desktop-light update made `dispatch-picking` and `dispatch-sheet` with the toast still showing ("Dispatch 1 made. Pick it now.", "Dispatch 1 is delivered."). Both pictures now wait for `[data-sonner-toast]` to reach a count of 0, as `converting`, `imports` and `loans` do (slice-integration §10).
+  - `dispatch-list` showed the challan number `SS/DC/2026-27/0001`, which carries the financial year. It is now masked, as the sheet already masked it.
+  - Prettier, eslint and the web typecheck pass. I deleted the three new pictures and made them again.
+
+**Journeys and baselines.** Each run was `fresh-db.sh shakti-pg-d2-dispatch 54333`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, with `--update-snapshots=changed` for the update run and nothing for the verify run:
+
+| Project | Update | Verify | Pictures | Commit |
+|---|---|---|---|---|
+| desktop-light | 277 passed (the run after `422d5a0bf`; the run before it also passed 277) | 277 passed, nothing changed | 23 changed, 3 new | `a4cf6198c` |
+| desktop-dark | 262 passed | 262 passed, nothing changed | 23 changed, 3 new | `575c9a21d` |
+| phone | 262 passed | 262 passed, nothing changed | 12 changed, 3 new | `8d9501573` |
+
+**Every changed picture, and why.** I opened each one, beside its old version or as a crop of the part that changed. The same pictures changed in light and dark, for the same reasons.
+- **The menu's Dispatch entry, on desktop only.** In 11 pictures the masked menu block is one row (34 px) taller and nothing else changes: `design`, `admin-agents`, `imports-identity-left-out`, `imports-job`, `integration-health`, `settings-pipelines`, `procurement-vendors`, `project-page`, `schedule-board-day`, `leads-walk-in` and `warranty-list`.
+- **The home pages' cards.** `home-executive`, `home-general-manager` and `home-accounts` each gain the "Dispatch" card ("Pick, pack and send orders, record e-way bills and confirm arrival."), and the cards after it move along one place.
+- **The order page's Dispatch tab.** `finance-order-payments-accounts` gains the "Dispatch" section ("No dispatch is made for this order yet.") above Loan.
+- **D2's notices.** `notification-settings` gains two rows: "An e-way bill on the road lapses soon" and "An e-way bill on the road has lapsed".
+- **The `dispatched` milestone.** `whatsapp-templates` gains the "Dispatched" milestone's template picker with its note: "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number."
+- **D2's journey seed rows.** This is the accepted seed-rows case of slice-integration §10, as Q1's labels and R3's warranty items were.
+  - `catalogue-items`, `catalogue-read-only`, `tax-rates`, `tax-rates-one-company` and `price-master-executive` list D2's two journey items, `JRN-DSP-PNL` and `JRN-DSP-PMP`.
+  - `stock-hubs` shows D2's second journey godown, "Journey second godown (JRN-HUB2)", with its `JB-01` bin.
+- **D2's own pictures (new).**
+  - `dispatch-picking` is the picking screen before the run's serial is typed: two lines, the pump chosen, the scan field.
+  - `dispatch-list` is the Ready tab with one dispatch "Ready to leave". Its number and challan are masked.
+  - `dispatch-sheet` is a delivered sheet: kind, hub, order, vehicle, value with GST, lines, packages and e-way bill. Its number, times, serial, challan and e-way bill number are masked.
+
+**A layout note on the phone pictures** (a follow-up for D2; no journey fails on it):
+- The `dispatch-list` table is squeezed into 400 px. The status badge reads "Ready to" and the order number is cut at "JRN/SO/209".
+- The `dispatch-sheet` lines table cuts its last column at "₹60,000.".
+- Both tables would read better as a scrolling table or as cards on a phone.
+
+**Checks changes recorded for the lead** (both from the entry above):
+- `js-budget.json`: `/inventory/hubs` 248, `/admin/integrations` 246 and `/admin/activity` 242.
+- The `/leads` document budget: 47.
 
 ## Review
 
