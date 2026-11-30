@@ -1,6 +1,13 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
-import { asMigrator, closeDb, createTestUser, principalFor, testPhone } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestUser,
+  principalFor,
+  testPhone,
+  testTag,
+} from '@shakti/db/testing';
 import {
   executeCommand,
   executeQuery,
@@ -38,7 +45,7 @@ vi.setConfig({ testTimeout: 120_000 });
 
 // Long enough to satisfy Better Auth, low-entropy so the secret scan does not mistake it for a key.
 const TEST_AUTH_SECRET = 'test-only-secret-test-only-secret-test-only-secret';
-const RUN = newId().slice(-8).toUpperCase();
+const RUN = testTag(8).toUpperCase();
 const set = demoSet({
   tag: RUN,
   phone: (() => {

@@ -7,14 +7,15 @@ import {
   closeDb,
   createTestPrincipal,
   ENTITY_TABLES,
+  inLetters,
   PLATFORM_TABLES,
   principalFor,
   tierId,
+  type WhatsAppChannelFixture,
+  type WhatsAppCustomerFixture,
   whatsappChannel,
   whatsappCustomer,
   withoutContext,
-  type WhatsAppChannelFixture,
-  type WhatsAppCustomerFixture,
 } from '../../src/testing/index';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, migrations
@@ -153,9 +154,9 @@ describe('the milestone tables', () => {
     const other = newId();
     await asMigrator(async (m) => {
       await m`insert into whatsapp_templates (id, entity_id, name, label, category, params, status, created_by)
-              values (${template}, 1, ${`s3_quote_${template.slice(-8)}`}, 'Quote', 'utility',
+              values (${template}, 1, ${`s3_quote_${inLetters(template.slice(-8))}`}, 'Quote', 'utility',
                       '["Quote", "Total", "Valid until"]'::jsonb, 'approved', ${exec1.id}),
-                     (${other}, 2, ${`s3_other_${other.slice(-8)}`}, 'Quote', 'utility',
+                     (${other}, 2, ${`s3_other_${inLetters(other.slice(-8))}`}, 'Quote', 'utility',
                       '["Quote", "Total", "Valid until"]'::jsonb, 'approved', ${exec1.id})`;
     });
     const insert = (who: Principal, templateId: string, milestone = 'visit_booked') =>

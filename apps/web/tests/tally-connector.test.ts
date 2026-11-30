@@ -1,5 +1,5 @@
 import { newId, type Principal } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import {
   envelopeCipher,
   localKeyProvider,
@@ -35,7 +35,7 @@ import { CONNECTOR_HEADERS, signConnectorRequest } from '../src/integrations/tal
 
 const ORIGIN = 'http://localhost:3034';
 const BASE = '/api/v1/connector/tally';
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY = `TC2 web ${RUN}`;
 const NOW = new Date();
 

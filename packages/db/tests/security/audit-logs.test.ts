@@ -9,12 +9,13 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '../../src/testing/index';
 
 afterAll(closeDb);
 
 /** Every row this file writes carries its own command name, so other suites' rows never count. */
-const TAG = `test.audit.${newId().slice(-8)}`;
+const TAG = `test.audit.${testTag(8)}`;
 
 async function asAuthService<T>(fn: (s: postgres.Sql) => Promise<T>): Promise<T> {
   const auth = postgres(requireEnv('DATABASE_URL_AUTH'), { max: 1, prepare: false });

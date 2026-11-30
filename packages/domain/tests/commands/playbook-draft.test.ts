@@ -10,6 +10,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import type { output, ZodType } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -416,7 +417,7 @@ describe('the review of a pair whose other rule the reader cannot read (finding 
 
 describe('the files a drafter may draft from (finding 11)', () => {
   it('reaches every usable file by name and a page at a time, never an Executive-only one', async () => {
-    const mark = `zq${newId().slice(-8)}`;
+    const mark = `zq${testTag(8)}`;
     const usable = await vaultFile('staff_ai_ok');
     const hidden = await vaultFile('exec_only');
     await asMigrator(async (m) => {

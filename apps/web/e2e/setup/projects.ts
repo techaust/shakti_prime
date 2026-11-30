@@ -3,7 +3,8 @@
 // project two confirmed orders, each with its project of the five standard steps, all open, run by
 // the Project Manager; the Field Engineer is on the second; and a third confirmed order, of a
 // customer of its own, with no project (a journey starts one). Fixed ids, so a run replaces the
-// last, and the projects a journey started go with the seed's orders.
+// last, and the projects a journey started go with the seed's orders. The journeys' customer has
+// the survey's mandatory papers filed (J3).
 // Every name here is a test value for these journeys alone.
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { PROJECT_JOURNEY, PROJECTS } from '../support/users';
@@ -40,6 +41,28 @@ export async function ensureProjectJourneys(people: {
       await tx`insert into customer_sites (id, account_id, type, village, district, created_by)
         values (${SITE}, ${ACCOUNT}, 'borewell', ${PROJECT_JOURNEY.village}, 'Jaipur', ${people.executive})
         on conflict (id) do nothing`;
+      // J3: the customer's papers each mandatory requirement of the survey asks for, filed, so the
+      // Project Manager may mark the survey done (the guard documents_missing). Never opened, so
+      // no bytes are stored.
+      const papers = await tx<{ key: string; kind: string }[]>`
+        select requirement_key as key, accepted_kinds[1] as kind from document_requirements
+         where entity_id = ${e} and flow = 'standard' and step_key = 'survey' and active and mandatory
+         order by position, requirement_key`;
+      for (const [i, paper] of papers.entries()) {
+        const file = id(0x2000 + i);
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                    sha256, status, account_id, created_by)
+          values (${file}, ${e}, 'customer_document', 'journeys', ${`journeys/${file}`},
+                  'Survey paper.png', 'image/png', 1, ${'f'.repeat(64)}, 'ready', ${ACCOUNT},
+                  ${people.projectManager})
+          on conflict (id) do nothing`;
+        await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
+                                        sensitive, filed_by_kind, filed_by)
+          values (${id(0x2100 + i)}, ${e}, ${ACCOUNT}, ${paper.key}, ${paper.kind}, ${file},
+                  ${paper.kind === 'identity_proof' || paper.kind === 'bank_proof'}, 'person',
+                  ${people.projectManager})
+          on conflict (id) do nothing`;
+      }
       for (const [i, project] of PROJECTS.entries()) {
         // The order the Project Manager starts a project for, of a customer of its own.
         const start = PROJECT_JOURNEY.start;
