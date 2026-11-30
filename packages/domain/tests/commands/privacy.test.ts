@@ -15,6 +15,7 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { setPrivacyContact } from '../../src/commands/privacy/contact';
 import {
+  expirePrivacyExports,
   privacyExportKey,
   privacyExportRecords,
   recordPrivacyExport,
@@ -344,6 +345,52 @@ describe('an access request’s export', () => {
         run(exec, answerPrivacyRequest, { entityId: 1, requestId: made.id, answer: 'Done.' }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'privacy_erasure_missing' });
+  });
+});
+
+describe('privacy.export.expire', () => {
+  it('removes the exports no one may open any more, by the worker alone, one company at a time', async () => {
+    const expired = newId();
+    const stray = newId();
+    const live = newId();
+    const request = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const id of [expired, stray, live]) {
+          await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+            values (${id}, 1, 'privacy_export', 'local', ${privacyExportKey(1, id)}, 'Records.zip',
+                    'application/zip', 10, ${'e'.repeat(64)}, 'ready', ${workers.id})`;
+        }
+        await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                   received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id,
+                   export_file_id, export_expires_at, export_counts, created_by)
+          values (${request}, 1, 'access', 'contact', ${contact}, 'Expired copy', '2026-11-01', '2026-12-01',
+                  'in_progress', ${exec.id}, now(), ${expired}, ${expired}, now() - interval '1 minute',
+                  '{}'::jsonb, ${exec.id})`;
+        await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                   received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id,
+                   export_file_id, export_expires_at, export_counts, created_by)
+          values (${newId()}, 1, 'access', 'contact', ${contact}, 'Live copy', '2026-11-01', '2026-12-01',
+                  'in_progress', ${exec.id}, now(), ${live}, ${live}, now() + interval '1 day',
+                  '{}'::jsonb, ${exec.id})`;
+      }),
+    );
+    expect(await failure(run(exec, expirePrivacyExports, {}))).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(run(principalFor('system:workers', [1, 2]), expirePrivacyExports, {})),
+    ).toMatchObject({ code: 'forbidden' });
+    const swept = await run<{ keys: string[] }>(workers, expirePrivacyExports, { limit: 500 });
+    expect(swept.keys).toEqual(expect.arrayContaining([privacyExportKey(1, expired), privacyExportKey(1, stray)]));
+    expect(swept.keys).not.toContain(privacyExportKey(1, live));
+    const rows = await asMigrator(
+      (m) => m<{ id: string; gone: boolean }[]>`
+        select id, deleted_at is not null as gone from files where id in (${expired}, ${stray}, ${live})`,
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.gone]))).toEqual({
+      [expired]: true,
+      [stray]: true,
+      [live]: false,
+    });
   });
 });
 

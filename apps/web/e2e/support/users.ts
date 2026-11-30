@@ -907,3 +907,31 @@ export const SCHEDULE_JOURNEY = {
   awayDay: Record<ProjectName, string>;
   [key: string]: unknown;
 };
+
+/**
+ * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
+ * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
+ * logs, and a second whose records the Executive erases, made again once a run has erased them.
+ * The grievance officer is set on RCREF, a company no other journey reads it from. Every name and
+ * number is a test value.
+ */
+export const PRIVACY_JOURNEY = {
+  entityId: 1,
+  contactCompany: { entityId: 4, name: 'RCREF' },
+  projects: {
+    'desktop-light': { tag: 'DL' },
+    'desktop-dark': { tag: 'DD' },
+    phone: { tag: 'PH' },
+  },
+} as const;
+
+/** The two people of one project's privacy journey. */
+export function privacyJourneyOf(project: ProjectName) {
+  const { tag } = PRIVACY_JOURNEY.projects[project];
+  return {
+    farm: `Journey privacy farm ${tag}`,
+    person: `Journey privacy person ${tag}`,
+    eraseFarm: `Journey erase farm ${tag}`,
+    erasePerson: `Journey erase person ${tag}`,
+  };
+}

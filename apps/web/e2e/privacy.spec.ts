@@ -1,0 +1,212 @@
+import type { Page } from '@playwright/test';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  signedOut,
+  snap,
+  test,
+} from './support/fixtures';
+import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
+
+// DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
+// customer of company 1 with one person, and a second whose person is erased, made again after a
+// run erased them (`e2e/setup/privacy.ts`). The Executive logs a case where the person asks to see
+// their records, takes it in hand, prepares the copy (the worker builds it in the app's own
+// process, as no queue is set up locally), downloads it and marks the case answered; logs an
+// erasure, confirms it and reads what the law kept; records an incident, when the Board was told,
+// a step and the close; and sets RCREF's grievance officer, which the public notice then shows.
+// The General Manager reads the register and a case and cannot change them. Anyone can read the
+// privacy notice, linked from the landing and sign-in pages.
+
+const REGISTER = `/admin/privacy?company=${String(PRIVACY_JOURNEY.entityId)}`;
+
+/** Logs a case about the person found by name, and opens its page. */
+async function logCase(page: Page, kind: string, person: string, asked: string): Promise<void> {
+  await page.goto(REGISTER);
+  await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+  await (await hydrated(page.getByRole('button', { name: 'Log a case' }))).click();
+  const dialog = page.getByRole('dialog', { name: 'Log a privacy case' });
+  await dialog.getByLabel('They ask to').selectOption({ label: kind });
+  await dialog.getByLabel('The person is').selectOption({ label: "A customer's person" });
+  await dialog.getByLabel('Find the person').fill(person);
+  await dialog.getByRole('button', { name: 'Find', exact: true }).click();
+  await dialog.getByRole('radio', { name: new RegExp(person) }).check();
+  await dialog.getByLabel('What they asked').fill(asked);
+  await expectNoAxeViolations(page);
+  await dialog.getByRole('button', { name: 'Log case' }).click();
+  await expect(page.getByRole('heading', { name: kind, level: 1 })).toBeVisible();
+  await expect(page.getByText(asked)).toBeVisible();
+}
+
+test.describe('as the Executive, privacy cases', () => {
+  test.use(signedInAs('executive'));
+
+  test('answers a person who asks to see their records with a masked copy they can download', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    const asked = `Sent a letter asking for everything we hold, ${String(Date.now()).slice(-6)}`;
+    await logCase(page, 'See their records', j.person, asked);
+    await expect(page.getByText('Start work on this case to prepare a copy.')).toBeVisible();
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(page.getByText('In progress', { exact: true })).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: 'Prepare a copy' }))).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Being prepared' })).toBeVisible();
+    // The worker builds the copy in a moment; the page shows it once asked again.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Check again' }).click();
+      await expect(page.getByRole('button', { name: 'Download the copy' })).toBeVisible({
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await expect(page.getByText(/^People: 1 record$/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'privacy-case-copy-ready', {
+      mask: [page.getByText(/Received \d/), page.getByText(/Ready to download until/)],
+    });
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download the copy' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^Records \d{2}-\d{2}-\d{4}\.zip$/);
+
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer.getByLabel('What they were told').fill('We sent the copy of your records by email.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
+  });
+
+  test('erases a person once confirmed, and shows what the law kept and why', async ({ page }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'Erase their records', j.erasePerson, 'Asked on the phone to be forgotten');
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
+    const erase = page.getByRole('dialog', { name: "Erase this person's records" });
+    await expect(erase.getByText("This can't be undone.")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'privacy-erase-dialog', { element: erase });
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(erase.getByText('Tick the box to confirm.')).toBeVisible();
+    await erase.getByLabel("I understand the records can't be brought back.").check();
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByRole('heading', { name: 'What was kept, and why' })).toBeVisible();
+    // The seeded customer bought nothing, so only the record of changes is kept.
+    await expect(
+      page.getByText(/^The record of who did what, without personal details: the law requires/),
+    ).toBeVisible();
+    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer
+      .getByLabel('What they were told')
+      .fill('Your records are erased; we keep only the record of changes the law requires.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
+  test('records an incident, when the Board was told, a step and its close', async ({ page }) => {
+    const nature = `A price list with phone numbers went to a dealer, ${String(Date.now()).slice(-6)}`;
+    await page.goto(`/admin/privacy/incidents?company=${String(PRIVACY_JOURNEY.entityId)}`);
+    await expect(page.getByRole('heading', { name: 'Privacy incidents', level: 1 })).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: 'Record incident' }))).click();
+    const record = page.getByRole('dialog', { name: 'Record a privacy incident' });
+    await record.getByLabel('Found at').fill('2026-11-02T10:30');
+    await record.getByLabel('What happened').fill(nature);
+    await record.getByLabel('Records affected').fill('12');
+    await expectNoAxeViolations(page);
+    await record.getByRole('button', { name: 'Record incident' }).click();
+    await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
+    await expect(page.getByText(nature)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Board told' }).click();
+    const told = page.getByRole('dialog', { name: 'When was the Board told?' });
+    await told.getByLabel('Told at').fill('2026-11-03T09:00');
+    await told.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: 'Board told' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add step' }).click();
+    const step = page.getByRole('dialog', { name: 'Add a step' });
+    await step.getByLabel('What was done').fill('Asked the dealer to delete the list');
+    await step.getByRole('button', { name: 'Add step' }).click();
+    await expect(page.getByText('Asked the dealer to delete the list')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Close incident' }).click();
+    const close = page.getByRole('dialog', { name: 'Close this incident' });
+    await close.getByLabel('What was done').fill('The dealer confirmed the list is deleted');
+    await close.getByRole('button', { name: 'Close incident' }).click();
+    await expect(page.getByText('Closed', { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('link', { name: 'All incidents' }).click();
+    await expect(dataGrid(page, 'Privacy incidents')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('names RCREF’s grievance officer, whom the privacy notice then shows', async ({ page }) => {
+    const { entityId, name: company } = PRIVACY_JOURNEY.contactCompany;
+    const officer = `Journey grievance officer ${projectName()}`;
+    await page.goto(`/admin/privacy?company=${String(entityId)}`);
+    const button = page.getByRole('button', { name: /^(Add grievance officer|Change)$/ });
+    await (await hydrated(button)).click();
+    const dialog = page.getByRole('dialog', { name: 'Grievance officer' });
+    await dialog.getByLabel('Name').fill(officer);
+    await dialog.getByLabel('Email').fill('grievance@rcref.example');
+    await dialog.getByLabel('Phone').fill('98765 43210');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(new RegExp(`^${officer}, grievance@rcref.example`))).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.goto('/privacy');
+    await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${company}: `)).first()).toBeVisible();
+  });
+});
+
+test.describe('as the General Manager, privacy cases', () => {
+  test.use(signedInAs('gm'));
+
+  test('reads the register and a case, and changes neither', async ({ page }) => {
+    await page.goto(REGISTER);
+    await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: 'All', exact: false }).filter({ hasText: /^All \(/ }).click();
+    const grid = dataGrid(page, 'Privacy cases');
+    await expect(grid).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /grievance officer|^Change$/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    const first = grid.getByRole('link').first();
+    if ((await first.count()) > 0) {
+      await first.click();
+      await expect(page.getByRole('link', { name: 'All cases' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
+      await expectNoAxeViolations(page);
+    }
+  });
+});
+
+test.describe('the privacy notice', () => {
+  test.use(signedOut);
+
+  test('is public, linked from the landing and sign-in pages', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Privacy notice' }).click();
+    await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+    for (const heading of ['What we collect', 'Who sees it', 'How long we keep it', 'Your rights']) {
+      await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
+    }
+    await expectNoAxeViolations(page);
+    await snap(page, 'privacy-notice', { mask: [page.locator('#notice-how').locator('..')] });
+
+    await page.goto('/sign-in');
+    await page.getByRole('link', { name: 'Privacy notice' }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+});
