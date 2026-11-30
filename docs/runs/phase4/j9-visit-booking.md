@@ -258,3 +258,51 @@ The re-check's two new low points, each with its test, and its tidying point; N3
 **Not checked:** the journeys, the Linux baselines (`schedule-visit-clash` and the three J9 pictures) and their layout, and axe; these come at integration.
 
 ## Integration
+
+### 30-11-2026, Integration prep after R3 (an agent of the lead session, the lead's cloud VM): blocked
+**Verdict: blocked by the slice's own journey, not by the merge.** Every `integrate.sh` part passed; the journeys show two J9 faults the merge did not cause (a picture holding the run's time, an axe finding in dark), one layout point, and R3's warranty journeys failing by run order.
+
+**Merge.** `main` at `747b63db4` (#328 SR1, after R3 #317, #323 to #327), taken by the merge commit `9387cae23` (§5). Conflicts: `js-budget.json` (main's `/inventory/serials/[id]` entry kept, 243; J9's own raise dropped; the page measured 242.8, so nothing re-raised), `en.json` (`merge-json.py`: no key changed on both sides), `copy-lint.config.json` (`merge-copylint.py`; every key of both sides kept, `bookSubmit`, `bookAnyway`, `proposeAnyway` added), `docs/data/*` (main's, then `pnpm db:docs`), the migration journal and snapshots (`renumber-migrations.mjs`). No list file conflicted, so `merge-union.py` had no hunk to resolve. `pnpm install --offline --frozen-lockfile`, then the renumbering; `pnpm db:generate`: "No schema changes, nothing to migrate". `.env` given main's four new keys empty (`FIELD_LATEST_APP_VERSION`, `FIELD_MIN_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`); every URL stays on 54331.
+
+**Migrations:** `0288_j9_visit_booking` → `0292`, `0289_j9_visit_booking_rls` → `0293`, `0290_j9_review_fixes` → `0294`, `0291_j9_review_fixes_rls` → `0295`, `0292_j9_recheck_fixes` → `0296`; journal times after `0291_r3_warranty_ledger`'s. The comments in 0295 and 0296 that cite an earlier J9 migration now cite its new number; `visit-propose.ts`'s comment no longer cites one. `05-database.md`: `visit_offers` Built (0292, 0293, 0294, 0295) and `whatsapp_milestone_sends` (… 0227, 0292, 0293, 0295, 0296), which main's `data-docs.test.ts` asks for (commit `4c2e6e0c5`; the first unit run failed on it: "visit_offers: expected [ 'J9' ] to include '0292'").
+
+**Redefinitions checked against main's latest**
+| Definition | Main's latest | Result |
+|---|---|---|
+| `app.platform_only_permissions()` (0293) | 0284 (TC2) | All 25 keys of 0284 kept, `projects.reminders.process` added; no R3 migration redefines it |
+| `app.role_may_hold()` (0293) | 0223 | 0223's body, only `projects.visit.propose` beside `agents.note.write` for agent roles |
+| `app.whatsapp_milestone_subject()`, `app.whatsapp_queue_milestone()` (0293, 0295, 0296) | 0201, 0227 | Unchanged on main since the review read them; no migration 0285 to 0291 touches them |
+| `whatsapp_milestone_sends_subject_kind_check`, `_subject_unique` (0292) | 0200 | Main's values kept, `project` and `occasion` added |
+| `app.next_document_no()`, `document_sequences_doc_type_check`, `app.file_purpose_grant()`, `files_purpose_check`, the notification and activity checks | — | Not redefined by J9 (grep of 0292 to 0296) |
+| Matrix fixture offsets | — | J9 adds only `per(e, 0xa8)` (`visit_offers`), used nowhere else in the file; its other `per()` calls name main's rows (0x60 chat, 0x90 project, 0x92 step) |
+| Shared lists | — | No key used twice in `packages/db/src/testing/index.ts`, the registry, `en.json`; `permissions.ts` and the event catalogue repeat only what main and the branch each repeat (separate lists); journey users, project numbers and phones: no new clash |
+
+Typecheck right after the merge: 12 tasks successful.
+
+**`integrate.sh`** (fresh Postgres on 54340, through `heavy.sh`):
+- `install lint format copylint generated typecheck`: INTEGRATION PARTIAL (install lint format copylint generated typecheck), every step rc=0.
+- `unit`: first run failed on the data-docs check above; after `4c2e6e0c5`, INTEGRATION PARTIAL (unit). db 12 files 173, contracts 26 files 347, domain 130 files 3277, web 180 files 1359 passed and 1 skipped, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 passed and 1 skipped.
+- `security dbverify`: INTEGRATION PARTIAL (security dbverify). db 75 files 2352, domain 129 files 1842, web 48 files 559 passed; "db: every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`: INTEGRATION PARTIAL (audit build jsbudget gitleaks). Audit: 3 moderate, all ignored as reviewed; build passed; "Every page is within its budget (87 pages)" (`/inventory/serials/[id]` 242.8 of 243); gitleaks: 31 commits, no leaks.
+
+**Journeys and Linux baselines** (`e2e:snap`, each run on a fresh 54331 from `fresh-db.sh`)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 275 passed; 7 pictures | 3 failed, 1 flaky, 271 passed |
+| desktop-dark | 1 failed, 1 flaky, 15 skipped, 258 passed; 8 pictures, 6 kept | 3 failed, 1 flaky, 15 skipped, 256 passed |
+| phone | 15 skipped, 260 passed; 6 pictures | 15 skipped, 260 passed |
+
+Pictures committed (`c13b9b04f`, `53fd0655f`, `9377c95cb`), each opened and compared with its old one:
+- `visits.spec.ts`: `visit-book-from-free-times`, `visit-assistant-proposal` (new, all three projects), `visit-chat-offer-and-confirmation` (new, desktop-light and phone; desktop-dark's journey stops before it, below).
+- `projects.spec.ts`: `project-page` (all three; 44 px taller with J9's "Book a visit for … on the visit schedule" link above the steps), `project-hold-dialog` (desktop-light and dark; only the menu's mask behind the dialog moved down with that link).
+- `schedule.spec.ts`: `schedule-visit-clash` (all three; "Propose anyway" beside "Book and confirm anyway" in place of J5's "Book anyway").
+- `whatsapp-quotes.spec.ts`: `whatsapp-templates` (all three; the "Site visit booked" and "Site visit reminder" updates and "… quote, order or site visit" in the lead line).
+- Not kept: desktop-dark's rewritten R3 `warranty-list` and `warranty-claim-closed-gm` (restored to main's; see 4 below).
+
+**What blocks, none caused by the merge**
+1. `visit-chat-offer-and-confirmation` shows the offer's time of the run ("Offered 30-11-2026 15:55 for JRN/PRJ/2098-99/0071"): desktop-light's verify failed on it ("1126 pixels (ratio 0.02 of all image pixels) are different"); phone's passed only under the 1 % allowance. The slice's fix: mask that line in `visits.spec.ts` or seed the offer at a fixed time, then remake the picture in all three projects.
+2. desktop-dark, both runs: `visits.spec.ts:85` fails axe `link-in-text-block` (serious) on "Open the visit schedule" in the chat's offers line (`apps/web/src/screens/concierge/visit-offers.tsx:122`, `text-accent-text hover:underline`): "insufficient color contrast of 2.95:1 with the surrounding text … no styling (such as underline)". The slice's fix: underline the link at rest (as the design system's inline links); then make desktop-dark's `visit-chat-offer-and-confirmation`. The file runs serially, so the retry re-runs `visits.spec.ts:32`, which then times out at line 44 (its project already booked): the flaky count follows from this failure.
+3. Layout (no test fails): in `visit-book-from-free-times`, the suggested times' rows run past the dialog's right edge on desktop ("… first visit of t") and are cut on phone ("Ravi Meena, 09-07-2098 at 09:30, first visit o"); the list also names the three `E2E phone owner …` journey users as engineers, which is seed data and stable.
+4. R3's `warranty.spec.ts` (not J9's): `lists the claims by state` (`warranty-list`, one more row, "39606 pixels (ratio 0.04 …)") and `shows the closed claim with no cost` (`warranty-claim-closed-gm`, the replacement `JWS-DL-V-C2` "With the supplier" in place of "With the customer", "888 pixels (ratio 0.01 …)") failed in desktop-light's verify and both desktop-dark runs, and passed in desktop-light's update run. The spec runs `fullyParallel`; the probable cause is line 101 (`serial.locator('option', { hasText: \`${j.validSerial}-\` }).first()`), which can pick the seeded closed claim's replacement `-C2` and send it to the supplier, depending on the order the tests run in. J9's added journeys change which worker runs which warranty test, so this shows here; it is R3's to make independent of order.
+
+**Next:** a J9 fix round for 1 to 3 (then `visit-chat-offer-and-confirmation` in all three projects, and verifying); the lead to decide 4 with R3's owner; then the light re-take after J3.
