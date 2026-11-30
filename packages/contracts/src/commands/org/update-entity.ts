@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GstinSchema } from '../../api/connector';
+import { UpiIdSchema } from '../../finance/collections';
 import { EntityIdSchema } from '../../ids';
 import { StateCodeSchema } from '../../tax/engine';
 
@@ -57,12 +58,7 @@ export const UpdateEntityInput = z
   .object({
     entityId: EntityIdSchema,
     brandName: z.string().trim().min(2).max(80).optional(),
-    upiId: z
-      .string()
-      .trim()
-      .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/)
-      .nullable()
-      .optional(),
+    upiId: UpiIdSchema.nullable().optional(),
     gstin: EntityGstinSchema.nullable().optional(),
     stateCode: GstStateCodeSchema.optional(),
     addressLine1: AddressLineSchema.nullable().optional(),

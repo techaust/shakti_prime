@@ -1044,7 +1044,12 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
       template_params: [],
     });
     const extras = await asPrincipal(workers(), (context) => readSendExtras(context, codeId));
-    expect(extras).toEqual({ milestone: null, templatePurpose: 'acceptance_code', file: null });
+    expect(extras).toEqual({
+      milestone: null,
+      templatePurpose: 'acceptance_code',
+      file: null,
+      templateHeader: 'none',
+    });
     const expired = await answer({ kind: 'quote_expired', quoteNo: quote.quoteNo });
     expect(await messageRow(expired.messageId ?? '')).toMatchObject({
       template_name: expiredTemplate,
@@ -1274,6 +1279,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         name: 'file',
         status: 'ready',
       },
+      templateHeader: 'document',
     });
   });
 });
