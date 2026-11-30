@@ -124,6 +124,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // H3 stock counts
   stock_counts: 'x.id::text',
   stock_count_lines: 'x.id::text',
+  // R3 warranty claims.
+  warranty_claims: 'x.id::text',
+  warranty_claim_costs: 'x.claim_id::text',
   // TC2 Tally ingest.
   tally_connector_companies: "x.connector_id::text || '/' || x.tally_company",
   tally_cursors: 'x.id::text',
@@ -373,6 +376,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // H3: a count's lines name its serial, bin and item.
       await tx`delete from stock_count_lines where id::text like ${like}`;
       await tx`delete from stock_counts where id::text like ${like}`;
+      // R3: a claim names the serial, its costs the claim.
+      await tx`delete from warranty_claim_costs where claim_id::text like ${like}`;
+      await tx`delete from warranty_claims where id::text like ${like}`;
       // H1's ledger is append-only: its triggers are set aside for the fixture's own rows.
       await tx`alter table stock_movement_costs disable trigger stock_movement_costs_append_only`;
       await tx`alter table stock_movements disable trigger stock_movements_append_only`;
@@ -536,6 +542,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // H3 stock counts
     stock_counts: [],
     stock_count_lines: [],
+    // R3 warranty claims.
+    warranty_claims: [],
+    warranty_claim_costs: [],
     // TC2 Tally ingest.
     tally_connector_companies: [],
     tally_cursors: [],
@@ -850,8 +859,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.stock_movement_costs.push({ key: movement, entities: only });
         rows.stock_balances.push({ key: balance, entities: only });
         // H3: a cancelled count of the matrix hub, so it never holds the hub, with the serial's line.
-        const stockCount = per(e, 0x83);
-        const countLine = per(e, 0x84);
+        const stockCount = per(e, 0x84);
+        const countLine = per(e, 0x85);
         await tx`insert into stock_counts (id, entity_id, warehouse_id, scope, state, started_by,
                                            cancelled_at, cancelled_by, cancel_reason)
           values (${stockCount}, ${e}, ${hub}, 'hub', 'cancelled', ${ownerId}, now(), ${ownerId}, 'matrix count')`;
@@ -859,6 +868,14 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${countLine}, ${e}, ${stockCount}, ${bin}, ${item}, ${serial}, 1)`;
         rows.stock_counts.push({ key: stockCount, entities: only });
         rows.stock_count_lines.push({ key: countLine, entities: only });
+        // R3: a claim on the company's customer for that serial, with its costs.
+        const claim = per(e, 0x83);
+        await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id, reported_fault, state, created_by)
+          values (${claim}, ${e}, ${`MX${e.toString()}/WC/0001`}, ${account}, ${site}, ${item}, ${serial}, 'matrix fault', 'serial_identified', ${ownerId})`;
+        await tx`insert into warranty_claim_costs (claim_id, entity_id, replacement_cost)
+          values (${claim}, ${e}, 100.00)`;
+        rows.warranty_claims.push({ key: claim, entities: only });
+        rows.warranty_claim_costs.push({ key: claim, entities: only });
         await tx`insert into document_sequences (id, entity_id, doc_type, fy, prefix)
           values (${sequence}, ${e}, 'challan', '2098-99', ${`MX${e.toString()}/C`})`;
         await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command, outcome)

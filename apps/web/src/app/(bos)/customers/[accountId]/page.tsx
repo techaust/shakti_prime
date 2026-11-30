@@ -71,6 +71,7 @@ export default async function AccountPage({
       companies={companyNames(access)}
       {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
       duplicates={duplicates?.ok === true ? duplicates.data : undefined}
+      canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
       projects={projects?.ok === true ? <AccountProjects projects={projects.data} /> : undefined}
       loans={loans?.ok === true ? loans.data : undefined}
     />

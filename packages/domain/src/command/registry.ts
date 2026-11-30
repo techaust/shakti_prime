@@ -183,6 +183,15 @@ import {
   submitStockCount,
 } from '../commands/inventory/counts';
 import { postStockCount } from '../commands/inventory/counts-post';
+// R3 warranty claims
+import {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from '../commands/inventory/warranty';
 // H2 reservations
 import {
   extendReservation,
@@ -422,6 +431,13 @@ export const commands = Object.freeze({
   [submitStockCount.name]: submitStockCount,
   [postStockCount.name]: postStockCount,
   [cancelStockCount.name]: cancelStockCount,
+  // R3 warranty claims
+  [raiseWarrantyClaim.name]: raiseWarrantyClaim,
+  [identifyWarrantySerial.name]: identifyWarrantySerial,
+  [rejectWarrantyClaim.name]: rejectWarrantyClaim,
+  [replaceWarranty.name]: replaceWarranty,
+  [raiseWarrantyRma.name]: raiseWarrantyRma,
+  [settleWarrantyClaim.name]: settleWarrantyClaim,
   // H2 reservations
   [extendReservation.name]: extendReservation,
   [releaseReservation.name]: releaseReservation,

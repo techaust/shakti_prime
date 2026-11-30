@@ -63,6 +63,8 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // H3 stock counts
 import { ensureStockCountJourneys } from './stock-counts';
+// R3 warranty claims.
+import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
@@ -940,6 +942,10 @@ await ensureStockJourneys(ids.executive ?? '');
 // H3 stock counts
 progress('the stock count journeys');
 await ensureStockCountJourneys(ids.executive ?? '');
+
+// R3 warranty claims
+progress('the warranty journeys');
+await ensureWarrantyJourneys(ids.executive ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');

@@ -29,6 +29,8 @@ export * from './inventory/enums';
 export * from './inventory/stock';
 // H3 stock counts
 export * from './inventory/counts';
+// R3 warranty claims and supplier returns.
+export * from './inventory/warranty';
 // H2 reservations and availability
 export * from './inventory/reservations';
 // Q1 labels

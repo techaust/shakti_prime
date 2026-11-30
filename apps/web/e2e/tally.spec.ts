@@ -1,4 +1,5 @@
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
 
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): an Executive sets up a Tally
@@ -24,6 +25,8 @@ test.describe('the Tally connector as an Executive', () => {
     await expect(page.getByRole('heading', { name: 'Tally connector', level: 1 })).toBeVisible();
     const run = String(Date.now()).slice(-6);
     const name = `Office computer ${run}`;
+    // The run in letters: its digits beside the year's could make an Aadhaar number, stored masked.
+    const tallyCompany = `RCREF ${runLetters(run)} 2026-27`;
     await (await hydrated(page.getByLabel('Connector name'))).fill(name);
     await page.getByRole('button', { name: 'Set up connector' }).click();
     const shown = page.getByRole('status').filter({ hasText: `${name} is set up` });
@@ -36,10 +39,10 @@ test.describe('the Tally connector as an Executive', () => {
     const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
     await expect(card.getByText('Has not checked in yet')).toBeVisible();
     await card.getByLabel('Our company').selectOption({ label: 'RCREF' });
-    await card.getByLabel('Tally company name').fill(`RCREF ${run} 2026-27`);
+    await card.getByLabel('Tally company name').fill(tallyCompany);
     await card.getByRole('button', { name: 'Link', exact: true }).click();
     await expect(page.getByText('The Tally company is linked.')).toBeVisible();
-    await expect(card.getByText(`RCREF ${run} 2026-27, records go to RCREF`)).toBeVisible();
+    await expect(card.getByText(`${tallyCompany}, records go to RCREF`)).toBeVisible();
 
     await card.getByRole('button', { name: 'Make a new key' }).click();
     await expect(
@@ -50,7 +53,7 @@ test.describe('the Tally connector as an Executive', () => {
     await expect(page.getByText('The old key is turned off.')).toBeVisible();
     await expect(card.getByText(/New key ends with/)).toHaveCount(0);
 
-    await card.getByRole('button', { name: `Unlink RCREF ${run} 2026-27 from RCREF` }).click();
+    await card.getByRole('button', { name: `Unlink ${tallyCompany} from RCREF` }).click();
     await expect(page.getByText('The Tally company is unlinked.')).toBeVisible();
     await card.getByRole('button', { name: `Turn off ${name}` }).click();
     await expect(page.getByText(`${name} is turned off.`)).toBeVisible();

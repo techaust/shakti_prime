@@ -153,6 +153,8 @@ import {
   EditableBinKindSchema,
   SerialStateSchema,
   StockAdjustmentSchema,
+  WarrantyClaimStateSchema,
+  WarrantySettlementSchema,
   StockReasonSchema,
   TALLY_COMPANY_PROBLEMS,
   TALLY_CONNECTOR_ALERTS,
@@ -320,6 +322,9 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // R3 warranty claims
+  WARRANTY_CLAIM_STATES as WARRANTY_CLAIM_STATES_WEB,
+  WARRANTY_SETTLEMENTS as WARRANTY_SETTLEMENTS_WEB,
   // TC2 Tally ingest
   TALLY_COMPANY_PROBLEMS as TALLY_COMPANY_PROBLEMS_WEB,
   TALLY_CONNECTOR_ALERTS as TALLY_CONNECTOR_ALERTS_WEB,
@@ -480,6 +485,9 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_COUNT_STATES).toEqual(StockCountStateSchema.options);
     expect(STOCK_COUNT_SCOPES).toEqual(StockCountScopeSchema.options);
     expect(STOCK_COUNT_LINE_STATES).toEqual(StockCountLineStateSchema.options);
+    // R3 warranty claims
+    expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
+    expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
     // TC2 Tally ingest
     expect(TALLY_COMPANY_PROBLEMS_WEB).toEqual(TALLY_COMPANY_PROBLEMS);
     expect(TALLY_CONNECTOR_ALERTS_WEB).toEqual(TALLY_CONNECTOR_ALERTS);
