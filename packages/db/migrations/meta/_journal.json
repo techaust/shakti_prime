@@ -2066,6 +2066,20 @@
       "when": 1795883569639,
       "tag": "0294_j3_documents_project_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1796061555051,
+      "tag": "0295_j4_subsidy",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1796061565822,
+      "tag": "0296_j4_subsidy_rls",
+      "breakpoints": true
     }
   ]
 }
