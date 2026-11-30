@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 4
-updated: 30-11-2026 11:10 UTC
+updated: 30-11-2026 14:00 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -427,3 +427,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: report: lt1-load-test fixes
 done_when: review: lt1-load-test re-checked
 note: Tier B re-check of the fix round (finding 1 was high): confirm each of the eleven is fixed as the report's table says, with the node tests and the seed on your slot database; for 1, that the baseline-adjusted metrics are the ones held to NFR-01 and the record says where the runner is; for 2, that no path of the seed can run a publisher; for 3, that Triage is switched back on even when the volume step fails part-way; for 5, that the workflow reads only the environment's secret. Write the verdict under the Review section and commit "review: lt1-load-test re-checked" and push.
+
+lane: 231
+role: fix
+branch: feat/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: review: au1-autonomy done
+done_when: report: au1-autonomy fixes
+note: The lead's triage of the review: fix 1 to 5 and 7 to 10, each with its test; 6 stays as built (90 days in AGENT_DEFAULTS.promotion, one rule with SECURITY §6; the lead accepted it at the early check, and it goes on the owner's list). Settled: (1, high) the gate the design promises (Phase 6 question 6 (a), decided by the owner): the agents' prompts, their eval and injection sets, `agent-defaults.ts`, `provider.ts`/`models.ts` and the eval scripts join `checks_path` in both automerge.yml and checks-ok-lapse.yml, kept equal (merge-workflows.test.ts), with cases proving a prompt change waits for checks-ok; AGENTS §8's and CLAUDE.md's lists of checks files get the line (one targeted line each; CLAUDE.md's line is the lead's to confirm at the pull request); (2) ANTHROPIC_API_KEY only in the env of the one step that runs the live eval, never the job's, and the install step before it with `--ignore-scripts` if the eval does not need the four build scripts (else say why); (3) the four definers in DATABASE §4.1 with their reasons (app.agent_run_of_caller()'s exception named); (4) the GM test opens a company, sees the figures and no Sign off; an Executive at the same company sees it; (5) the reversal compares facts after the column's own rounding (cast the input to the column's type), with a test of 7.555; (7) TESTING §5 and §6 and SECURITY's eval lines say what the workflow now does; (8) the inbox shows a refused execution's reason to the person deciding it (contract, query, screen, copy); (9) the demotion notice names the agent, the kind of action and the company, and links to Admin › Agents at that company; (10) the action type cards lay out one way (the autonomy control always under the text, or always beside it), with the picture remade at integration. Then the checks as before and report: au1-autonomy fixes.
