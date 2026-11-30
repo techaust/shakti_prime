@@ -41,6 +41,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 
 | Setting | Default |
 |---|---|
+| `help.feedbackPerDay` | 10 |
 | `tax.placeOfSupplyOrder` | site, account_gstin, entity |
 | `tax.roundDocumentToRupee` | true |
 | `tax.compositeSegments` | residential_rooftop, commercial_epc |

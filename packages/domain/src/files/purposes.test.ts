@@ -27,6 +27,8 @@ describe('file purposes', () => {
         'vendor_quote',
         'label_sheet',
         'purchase_order_pdf',
+        // HP1: a role's one-page guide (the render worker's, as the other printed files).
+        'role_guide',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
