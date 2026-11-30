@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
 | Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
-| State | prepped |
-| Next step | the lead reads the prep, then opens the pull request |
+| State | cost write |
+| Next step | the lead reads the cost-write diff, then opens the pull request |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -233,6 +233,51 @@ The three budget lines this round touches:
 `db:docs` and `machines:docs` left the tree unchanged.
 
 **Journeys:** not run on the seat. The prep runs them on all three projects and makes the phone baselines. On the desktop projects, `costs-tab` and `qc-waiting` should now be taken without the notice, and `qc-form` and `costs-form` without the stale sentences, so those four pictures change.
+
+### 30-11-2026, seat (lane 182): cost write
+Built on Opus 5.5 at high effort, on the branch as prepped after J5 (`main` not taken in again). The `add-command` skill was loaded. This puts the owner's answer to question 1 (29-11-2026, option (a)) into the code.
+
+**What changed** (9ef52c0b):
+- **The permission.** `projects.cost.write`, scopes `entity` and `all`, in `PERMISSION_KEYS` and `PERMISSION_SCOPES`. Its role-editor description "Add and reverse project costs" is in the seed and `en.json` (`adminRoles.permissions.projects_cost_write`). The seed grants it to the Executive (all companies) and Accounts (their company) and to no other role. It is in `AGENT_FORBIDDEN_PERMISSIONS`, so the agent refusal sweep and `cost-permissions.test.ts` check that no agent or system principal holds it.
+- **The commands.** `projects.cost.add` and `.reverse` require `finance.cost.read` with `projects.cost.write` at `entity` scope (`alsoRequires`) in place of `projects.write:own`. They stay for people only.
+- **The database.** Migration 0290 `j6_cost_write` recreates the insert policy on `project_cost_lines`. It requires `finance.cost.read:entity` and `projects.cost.write:entity`, the caller writing as themselves, and a project of the row's company that the caller reads. `projects.write` no longer decides it. No definer checked the write, and the guard `app.project_cost_lines_guard()` is unchanged.
+- **The screen.** The Costs tab shows Add a charge and Reverse to a holder of `projects.cost.write` for the company; it still shows only with `finance.cost.read`.
+- **The journey.** `qc-costs.spec.ts`'s cost case runs as Accounts again, as the brief wrote it.
+- **Documents:**
+  - SECURITY §3.2: the row `projects.cost.write` (Executive all, Accounts entity), which is the oracle of `permission-matrix.test.ts`. The J6 rule now names both grants and the owner's decision, and §3.3's list of what no agent holds gains the key.
+  - phase4 §7.3's Built record: the commands' grants, and the decisions line reads "kept through the slice's review" in place of "accepted by the lead" (review L6). A new line records the owner's decision.
+  - DATABASE: `project_cost_lines` is Built (0288, 0290) and inserted with both grants.
+
+**Decision the lead's note did not settle:** `app.role_may_hold()` is not changed. An Executive could still put `projects.cost.write` on another role in the role editor, but it writes nothing there: `finance.cost.read`, which only the Executive and Accounts may hold, is required beside it, by the command and by the policy. Both tests prove that each grant alone is refused.
+
+**Tests:**
+- `packages/domain/tests/commands/project-qc-costs.test.ts`:
+  - New: Accounts adds a charge and reverses it, and the total comes to ₹0.00.
+  - The refusal case now covers the Project Manager, the Field Engineer and an Accounts person of company 1 on company 2's project (refused for both add and reverse), and a Project Manager given `projects.cost.write` without `finance.cost.read`.
+- `packages/db/tests/security/project-qc-costs.test.ts`: the write case now lets the Executive and Accounts insert. It refuses the Project Manager, the Field Engineer, both roles in another company, a Project Manager with `projects.cost.write` alone, and Accounts without it.
+- The matrix, grants and enum-sync lists needed no change: no table, column grant or check changed. The permission lists in the tests derive from `PERMISSION_KEYS`.
+
+**Checks before the parts:** a typecheck (12 of 12); the focused suites (db 175 passed, domain 80 passed); `permission-matrix.test.ts` 108 passed; contracts 347 passed; the roles and project component tests 9 passed; lint of every touched folder; `pnpm copy-lint` clean; `pnpm format:check` clean after Prettier on the security test.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step), on 9ef52c0b:
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. contracts 347, db 172, domain 3274, web 1348 (1 skipped), field 52, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 75 files, 2417 passed; domain 126 files, 1801 passed; web 47 files, 550 passed. `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Every page is within its budget (86 pages; the project page 233.5 of 242), gitleaks scanned 42 commits and found no leaks, and the audit found nothing new.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54332`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 272 passed; 1 picture written | 271 passed, 1 flaky, nothing written; committed 5bddb756 |
+| desktop-dark | 257 passed, 15 skipped; 1 picture written | 257 passed, 15 skipped, nothing written; committed 16bd646e |
+| phone | 257 passed, 15 skipped; 2 pictures written | 257 passed, 15 skipped, nothing written; committed ed7563b2 |
+
+What the pictures show (I opened each one):
+- **`costs-tab`, all three projects.** The charge is added by Accounts: the company switcher reads Shakti Supreme in place of All companies, and Added by names the Accounts person. The header has All projects alone, since Accounts runs no project moves, so the phone picture is 52 pixels shorter.
+- **`roles`, phone.** The Executive's card reads 80 permissions in place of 79, and Accounts' 30 in place of 29. The desktop `roles` picture shows no counts and did not change.
+
+**The flaky test (TC2's, not J6's):** on desktop-light's verify run, `tally.spec.ts:15` ("sets up a connector, links a company, rotates its key and turns it off") failed once at line 42. The card's text `RCREF … 2026-27, records go to RCREF` was not visible within 15 s after "The Tally company is linked." It passed on the retry, and in the update run. J6 changes nothing that page uses.
 
 ## Review
 
