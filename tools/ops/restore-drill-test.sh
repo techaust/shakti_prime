@@ -390,6 +390,58 @@ check 'every table restored passes step 3' contains "$WORK/all-data.md" 'tables 
 RESTORE_TARGET_URL=$TEST_DB run started --copy "$COPY" --sha256 "$SHA" --started "$(date -u -d '-5 hours' +%Y-%m-%dT%H:%M:%SZ)"
 check '--started is honoured for a copy' contains "$WORK/started.md" 'the whole time counts from there'
 
+# --- The second fix round's cases (the re-check of 30-11-2026) ---
+
+# R1: the addresses' form is checked before step 1, so a wrong SHA-256 with a malformed address
+# writes no record and shows no part of the password.
+for target in 'postgresql://postgres:madeup/secret@scratch.example.invalid:5432/postgres' 'postgresql://postgres:madeup@secret@scratch.example.invalid:5432/postgres'; do
+  RESTORE_TARGET_URL=$target run raw-before-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})" --scratch
+  check "a malformed address is refused before step 1: $(mask_url "${target/madeup/x}")" code raw-before-hash 2
+  check 'a malformed address before step 1: no record written' test ! -e "$WORK/raw-before-hash.md"
+  check 'a malformed address before step 1: no part of the password shown' lacks "$WORK/raw-before-hash.out" 'secret'
+  check 'a malformed address before step 1: step 1 did not run' lacks "$WORK/raw-before-hash.out" '== 1 The copy'
+done
+RESTORE_TARGET_URL=$TEST_DB RESTORE_SOURCE_URL='postgresql://app_backup:madeup/secret@source.example.invalid:5432/postgres' \
+  run raw-source-before-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})" --source
+check 'a malformed source is refused before step 1' bash -c "test ! -e '$WORK/raw-source-before-hash.md' && grep -q 'RESTORE_SOURCE_URL has an @ or a /' '$WORK/raw-source-before-hash.out'"
+
+# R2: --set-passwords never on one of the BOS's hosted projects, read from where the repository
+# names them (the migrate workflow for dev and staging).
+read -r DEV_REF STAGING_REF < <(sed -n "s/.*inputs.environment == 'dev' \&\& '\([a-z]\{20\}\)' || '\([a-z]\{20\}\)'.*/\1 \2/p" "$ROOT/.github/workflows/migrate.yml")
+check 'the dev and staging refs are read for the test' test -n "${DEV_REF:-}" -a -n "${STAGING_REF:-}"
+for ref in "$DEV_REF" "$STAGING_REF"; do
+  RESTORE_TARGET_URL="postgresql://postgres.$ref:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
+    run set-hosted --pitr --restore-point now --scratch --set-passwords
+  check "--set-passwords is refused on the BOS's project $ref" contains "$WORK/set-hosted.out" "one of the BOS's own projects"
+  check "--set-passwords on $ref: nothing connected" untouched
+done
+RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${DEV_REF:0:1}")${DEV_REF:1}:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
+  run set-hosted-encoded --pitr --restore-point now --scratch --set-passwords
+check '--set-passwords is refused on a percent-encoded dev ref' contains "$WORK/set-hosted-encoded.out" "one of the BOS's own projects"
+
+# R4: in Git Bash on Windows (MSYSTEM set), psql's \password runs under winpty.
+WINPTY="$WORK/winpty-bin"
+mkdir -p "$WINPTY"
+printf '#!/usr/bin/env bash\nprintf "winpty %%s\\n" "${1##*/}" >> "$STUB_CALLS"\nexec "$@"\n' > "$WINPTY/winpty"
+chmod +x "$WINPTY/winpty"
+rm -f "$STUB_CALLS"
+(
+  tools_from_env
+  TARGET_URL=$TEST_DB
+  MSYSTEM=MINGW64 PATH="$WINPTY:$PATH"
+  set_login_passwords
+) > /dev/null 2>&1
+check 'in Git Bash on Windows, psql asks for passwords under winpty' test "$(grep -c '^winpty psql$' "$STUB_CALLS" 2> /dev/null)" = 4
+check 'under winpty each role is still asked for' test "$(grep -c -- '--command=\\password ' "$STUB_CALLS" 2> /dev/null)" = 4
+rm -f "$STUB_CALLS"
+(
+  tools_from_env
+  TARGET_URL=$TEST_DB
+  unset MSYSTEM
+  set_login_passwords
+) > /dev/null 2>&1
+check 'elsewhere, psql runs without winpty' bash -c "! grep -q '^winpty' '$STUB_CALLS'"
+
 if ((fail)); then
   echo 'restore-drill-test: failed'
   exit 1

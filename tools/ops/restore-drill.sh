@@ -221,6 +221,19 @@ production_ref() {
   printf '%s\n' "$ref"
 }
 
+# The refs of every hosted project of the BOS: production's (production_ref) and those the migrate
+# workflow names for dev and staging. Fewer than three is refused, so a moved line fails closed.
+hosted_refs() {
+  local refs
+  refs=$( {
+    production_ref
+    sed -n 's/^ *project-ref: //p' "$ROOT/.github/workflows/migrate.yml" 2> /dev/null | grep -oE '[a-z]{20}'
+  } | sort -u)
+  (($(wc -w <<< "$refs") >= 3)) ||
+    refuse "the BOS's dev and staging project refs cannot be read from .github/workflows/migrate.yml; run the script from the repository."
+  printf '%s\n' "$refs"
+}
+
 # Refuses an address the drill must not use; $1 names it for the message, $2 is the address.
 check_address() {
   local name=$1 url=$2
@@ -280,16 +293,17 @@ tools_place() {
   fi
 }
 
-# Runs one tool ($1) with its arguments, from where PG_TOOLS says.
+# Runs one tool ($1) with its arguments, from where PG_TOOLS says, under TTY_WRAP when it is set.
+TTY_WRAP=()
 pg_tool() {
   local name=$1
   shift
   if ((${#TOOL_PREFIX[@]} > 0)); then
-    "${TOOL_PREFIX[@]}" "$name" "$@"
+    "${TTY_WRAP[@]}" "${TOOL_PREFIX[@]}" "$name" "$@"
   elif [[ -n $TOOL_DIR ]]; then
-    "$TOOL_DIR/$name" "$@"
+    "${TTY_WRAP[@]}" "$TOOL_DIR/$name" "$@"
   else
-    "$name" "$@"
+    "${TTY_WRAP[@]}" "$name" "$@"
   fi
 }
 
@@ -367,14 +381,23 @@ count_rows() {
 
 # Has the person at the terminal give each site role its password on the target, through psql's
 # \password: psql asks on the terminal twice, shows nothing, and sends the server only the hash.
+#
+# In Git Bash on Windows (MSYSTEM set) the terminal gives a Windows program such as psql.exe no
+# console to ask on, so psql runs under winpty there, as Git Bash's own psql alias does.
 set_login_passwords() {
   local role
+  if [[ -n ${MSYSTEM:-} ]]; then
+    command -v winpty > /dev/null ||
+      fail_step '6 Sign-in' "Git Bash on Windows needs winpty to let psql ask for a password, and it is not on PATH: set the passwords from PowerShell instead (the restore drill's page, the owner's step 6)"
+    TTY_WRAP=(winpty)
+  fi
   for role in "${SITE_ROLES[@]}"; do
     echo "   The password of $role on this project, for the site of step 6 (typed twice, not shown):" >&2
     pg_run "$TARGET_URL" psql '--dbname={dsn}' --no-psqlrc --no-password --quiet \
       --set=ON_ERROR_STOP=1 "--command=\\password $role" ||
       fail_step '6 Sign-in' "the password of $role could not be set"
   done
+  TTY_WRAP=()
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -548,6 +571,15 @@ main() {
   remember_secrets "$TARGET_URL"
   remember_secrets "$SOURCE_URL"
 
+  # The addresses' form, read from their text alone, before step 1 can write a record that shows
+  # them: an address the masking could misread is refused with nothing written.
+  [[ -n $TARGET_URL ]] || refuse 'RESTORE_TARGET_URL is not set.'
+  check_address RESTORE_TARGET_URL "$TARGET_URL"
+  if [[ $SOURCE == yes ]]; then
+    [[ -n $SOURCE_URL ]] || refuse '--source needs RESTORE_SOURCE_URL.'
+    check_address RESTORE_SOURCE_URL "$SOURCE_URL"
+  fi
+
   # Step 1, before anything else: the copy is the one the build's log names.
   if [[ $MODE == copy ]]; then
     begin_step '1 The copy'
@@ -563,12 +595,9 @@ main() {
   tools_from_env
   TOOLS=$(require_tool psql)
   if [[ $MODE == copy ]]; then TOOLS="$TOOLS; $(require_tool pg_restore)"; fi
-  [[ -n $TARGET_URL ]] || refuse 'RESTORE_TARGET_URL is not set.'
   check_target "$TARGET_URL"
   is_local_host "$(url_host "$TARGET_URL")" || TARGET_KIND=scratch
   if [[ $SOURCE == yes ]]; then
-    [[ -n $SOURCE_URL ]] || refuse '--source needs RESTORE_SOURCE_URL.'
-    check_address RESTORE_SOURCE_URL "$SOURCE_URL"
     [[ $SOURCE_URL != "$TARGET_URL" ]] || refuse 'RESTORE_SOURCE_URL is the target.'
     if ! is_local_host "$(url_host "$SOURCE_URL")"; then
       local source_user
@@ -578,8 +607,15 @@ main() {
     fi
   fi
   if [[ $SET_PASSWORDS == yes ]]; then
-    [[ $TARGET_KIND == scratch ]] ||
-      refuse "--set-passwords is for a scratch project: the login roles of a database on this machine are the worktree's own."
+    [[ $TARGET_KIND == scratch && $SCRATCH == yes ]] ||
+      refuse "--set-passwords is for a scratch project, with --scratch: the login roles of a database on this machine are the worktree's own."
+    local ref refs decoded
+    refs=$(hosted_refs) || exit 2
+    decoded=$(percent_decode "$TARGET_URL")
+    for ref in $refs; do
+      [[ ${TARGET_URL,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
+        refuse "--set-passwords sets passwords only on a scratch project made for the drill, and the target is one of the BOS's own projects (dev, staging or production)."
+    done
     [[ -t 0 && -t 2 ]] || refuse '--set-passwords asks for each password at the terminal: run the drill at a terminal.'
   fi
   umask 077
