@@ -4,6 +4,7 @@
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istDay } from './ist';
+import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1307,19 +1308,9 @@ function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
 
-/**
- * `textVersion` → `Text version`, `sign_in` → `Sign in`. Only the fallback for a key or a code no
- * catalogue names yet: every field the commands record has its own label under
- * `activity.fields`.
- */
-export function wordsOf(key: string): string {
-  const words = key
-    .replaceAll(/[_-]+/g, ' ')
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
+// above (J4: the serial page's budget).
+export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;
