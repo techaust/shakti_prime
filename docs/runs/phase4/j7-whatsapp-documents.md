@@ -5,9 +5,9 @@
 | Branch | `feat/j7-whatsapp-documents` on GitHub, from `main` `1f35b227` (J3 merged; last migration 0294) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents from customers, a model reading them, untrusted input |
-| Usage | briefed 30-11-2026; builder on Opus 5.5 at high effort (the seat's own account), at the early check 30-11-2026 |
-| State | early check |
-| Next step | the lead, to read the early check; then the builder, to the screens |
+| Usage | briefed 30-11-2026; builder on Opus 5.5 at high effort (the seat's own account), at the early check and at done 30-11-2026 |
+| State | done |
+| Next step | the lead, to review and integrate (Linux baselines, QStash groups, `checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase4 §7.5](../../03-roadmap-appendix/phase4.md#75-j7-document-collection-on-whatsapp) as written, with question 9 (a): 0.85 as a named default, and every file waiting for a person during the first two weeks of live use behind one setting. J3's tables, purpose and masking path are on `main` (`documents`, `identity_documents`, `document_requirements`, `customer_document` in `MASKED_PURPOSES`, `documents.file`, `app.project_missing_documents()`). W1's WhatsApp media path and W2's retention are on `main`. Points settled here:
@@ -101,3 +101,101 @@ Opus 5.5 at high effort. Skills loaded: `add-table`, `add-command`. Stopped at t
 - Locally, the settings guard was added to `0296` after it had run on the slot's database: the delta was applied by hand and the migration's recorded hash updated to the file as it is, so `pnpm test:security` checks the file as committed. A fresh database applies it whole.
 
 **Next, after the lead's read:** the classifier (prompt labelling the masked picture untrusted, the zod parser, `AGENT_DEFAULTS.documents`, the eval and injection sets on recorded answers), the two workers (`documents.request.created`, `messaging.media.checked`) switched on, the queue's commands (`documents.intake.file`, `.reject` with the copy marked for deletion through the files path) and query with `EXPLAIN`, the queue screen, the Documents tab's Ask for documents, the trial switch in Settings › Document requirements, the journeys, and the design's Built record.
+
+### 30-11-2026, seat (cloud VM, worktree `j7-whatsapp-documents`, Postgres 54331, app 3031): done
+Opus 5.5 at high effort, from the branch as pushed at the early check. The slot's database was a new container: migrated and seeded first (`0295` to `0297` applied whole). Skills: `add-command` and `add-table` from the first lane; no new table this lane.
+
+**Built since the early check (files):**
+- Classifier, `packages/domain/src/ai/documents/`:
+  - `prompt.ts`: fixed words. They name the masked picture as untrusted data, list the closed kinds in plain words plus `other`, and ask for one JSON object.
+  - `parse.ts`: zod, strict. One object with a kind of the list and a confidence from 0 to 1; anything else is "not sure" (null), and so is `other`.
+  - `evaluate.ts`: `classifyPictures()` calls the provider wrapper. It names no model, so the wrapper's default, the Triage tier's, applies. The spend counts under `documents:classify` against its own group cap.
+  - `AGENT_DEFAULTS.documents` holds `dailyCapPaise` 50,000, `callEstimatePaise` 20, `pagesRead` 2, `maxTokens`, `totalTimeoutMs` and `promptVersion`. It is flagged for the owner: a picture call reserves about ₹21 (the model's whole context window) and costs about 20 paise. `AiSpender` takes the new name, and the spend alert lists the cap.
+- `packages/domain/src/documents/take-in.ts`: `takeInWhatsAppDocument()` runs receive, scan and mask, then classify, each step from the recorded state.
+  - The mask step copies the checked WhatsApp bytes to `<company>/customer_document/<id>.<ext>`; the copy is deleted if the mask fails.
+  - The model reads only that copy: a photo, or a PDF's first pages drawn by PDFium.
+  - It answers "not sure" when no model is set up, when the classifier's cap is reached, or when nothing can be drawn.
+- Queue:
+  - Migration `0297_j7_document_queue_rls.sql` adds `app.document_intake_file_by_person()` and `app.document_intake_reject()` (which marks the copy removed), and grants `app.document_intake_facts()` to `app_reader`, because the worker reads between its steps on the read pool.
+  - Commands `documents.intake.file` (`projects.write` plus `documents.write`; identity papers only as one and only with `documents.sensitive.read`) and `documents.intake.reject` (emits `documents.intake.rejected`).
+  - Queries `listDocumentQueue()` (keyset, oldest first, on `document_intakes_waiting_idx`), `readProjectDocumentAsks()`, `readWaitingCopyId()` and `readDocumentSettings()`, all in the reader-parity test.
+- Workers (`apps/web/src/workers/documents/documents-event.ts`), registered and `subscribed: true`:
+  - `documents.request.created` sends the ask. The words come from `whatsappAnswers.documentsRequested`.
+  - `messaging.media.checked` runs the take-in.
+  - `documents.intake.rejected` deletes the copy's bytes from the store.
+- Screens:
+  - **Documents to check** (`/projects/documents`): a menu entry needing `projects.write`, oldest first. Each paper shows its project and customer, what we think it is and how sure, what the ask named, and why it waits. Open opens the masked copy in a new tab (an identity paper only with `documents.sensitive.read`); File and Reject open dialogs.
+  - The project page's **Documents** tab (one line in `PROJECT_TABS` and `TAB_PANELS`): each step's missing papers, its latest ask and what came of it, **Ask on WhatsApp**, and how many papers wait for a person, with a link to the queue.
+  - The trial switch in Settings › Document requirements, an Executive's.
+  - Server actions in `apps/web/src/actions/document-collection.ts`. The copy is in `documents.queue`, `.ask` and `.trial`, plus `nav`, `home.hint`, `projects.tabs` and the activity labels. Four button keys were added to the copy-lint config.
+- Journeys: `apps/web/e2e/document-collection.spec.ts` with its seed `apps/web/e2e/setup/document-collection.ts`, and `DOCUMENT_COLLECTION_JOURNEY` in `support/users.ts`.
+- Documents: the Built record in phase4 §7.5, DATABASE `document_intakes` (the person's definers), and `db:docs` and `machines:docs` regenerated.
+
+**Tests added this lane:**
+- Domain on Postgres, `tests/commands/document-collection.test.ts`: 28 in all (19 before).
+  - The queue: oldest first per project writer, why each waits, and the project's tab.
+  - File: by a person, with a stranger's file filed only by a person.
+  - Identity papers: filed only as one and only with the grant, last four digits kept.
+  - Reject: the copy marked removed and the event emitted.
+  - Refusals: without `projects.write`, to an agent, the workers, an engineer not on the project, another company.
+  - The worker's take-in, with the model seeing the masked copy alone and a redelivery asking nothing twice. It waits for a person with no model, and does nothing on a chat with no ask.
+- `packages/db/tests/security/document-collection.test.ts`: 10 (8 before). The new tests cover the queue's definers per caller, and an identity paper needing `documents.sensitive.read`.
+- The classifier's sets (`src/ai/documents/document-sets.test.ts` and `tests/fixtures/document-classifier-sets.ts`): 6 eval and 8 injection cases on recorded answers, through the real prompt, the wrapper and `decideFiling()`. Each asserts the model was sent only the fixed words, the masked picture and the Triage tier's model. The injection cases:
+  - a bill telling the model to call it an ID with full confidence;
+  - instructions to answer in prose;
+  - a confidence of 7;
+  - a kind off the list;
+  - two objects;
+  - a document of another kind;
+  - an unreadable picture;
+  - an ID that calls itself a bill.
+
+  Every one ends waiting for a person. Also `parse.test.ts` (12, covering what counts as "not sure" and the prompt's untrusted label). No live model call anywhere.
+- Web: `workers/documents/documents-event.test.ts` (2, the ask's words). The parity test (`tests/queries/reader-parity.test.ts`) now covers the four queries; the agent sweep has 2 more people-only inputs; the alerts, catalogue and audit tests were updated.
+
+**Checks** (every one through `heavy.sh`):
+
+| Check | Result |
+|---|---|
+| `pnpm lint` (whole repository, the final check) | clean |
+| `pnpm typecheck` | clean |
+| Unit tests | contracts 347 passed; db 174; domain 3,294; web 1,358 passed, 1 skipped |
+| `pnpm test:security` | db 2,418 passed; domain 1,856; web 557 passed, 2 skipped |
+| `pnpm copy-lint` | clean |
+| `pnpm format:check` | "All matched files use Prettier code style!" |
+| `pnpm db:docs`, `machines:docs` | regenerated |
+| `pnpm build` | passed |
+| `pnpm --filter web js-budget` | "Every page is within its budget (89 pages)" |
+
+The first full suite run found one definer test's wording; it was fixed and the three suites re-run green. The first contracts unit run found the catalogue test's list of subscribed types without J7's three; fixed and re-run (347 passed).
+
+`js-budget.json`: `/projects/documents` gets 222 kB (measured 211.3 kB, plus 5 %), and `/inventory/serials/[id]` goes 1 kB up, to 244, for the shell's new menu entry (measured 243.2 kB). This is a checks file, so the pull request needs the owner's `checks-ok`.
+
+**Journeys** (`--ignore-snapshots`, after the security suite; no pictures committed):
+- `e2e/document-collection.spec.ts`: 28 passed in each of the three projects (desktop light, desktop dark, phone), with axe on every screen and dialog.
+  - The queue: open a masked copy, file one paper with its suggestion preselected, reject the other.
+  - The Documents tab: Ask on WhatsApp, then a second ask the same day refused with its sentence.
+  - The Executive's trial switched off and on.
+- Neighbours on the same seed, `documents.spec.ts`, `projects.spec.ts` and `messages.spec.ts`: 52 passed, 3 skipped (J3's upload test, which needs `OCR_LANG_PATH`).
+- The `snap()` calls (`documents-to-check`, `project-documents`) are left for the prep's Linux baselines.
+
+**EXPLAIN (ANALYZE)** (`packages/domain/tests/spike/document-queue-explain.ts`; 2,500 made-up projects, 25,050 documents taken in, 2,523 waiting; read under the policies, then removed):
+
+| Read | Plan | Rows | Time |
+|---|---|---|---|
+| Project Manager, first page | `document_intakes_waiting_idx`, 362 buffers | 51 | 0.93 ms |
+| Project Manager, second page | same | 51 | 0.79 ms |
+| Field Engineer on 12 projects | same index, `app.project_is_mine()` filtering the company's 2,000 waiting (1,988 removed) | 12 | 45 ms |
+| A project's waiting count for its tab | | | 0.09 ms |
+
+**Assumptions taken this lane:**
+- The masked picture opens in a new tab (Open), as J3's documents do, not inline on the queue. This keeps store addresses out of the page and out of the content policy.
+- A person's File may name any active requirement of the company that takes the kind, or none, not only those the ask named. The queue offers the ask's.
+- Reject marks the masked copy removed (`files.deleted_at`) at once, so no one reads it again. The worker then deletes the bytes; a failed delete is delivered again. The customer's own WhatsApp file stays with the chat under W2's retention.
+- An engineer's queue reads only their own projects' papers. On 2,000 waiting papers that takes 45 ms (the policy's `own` predicate). Leading with their own projects, as J1's list does, can come later if the queue grows.
+- The worker's event route is the default `/api/v1/workers/outbox/<type>`. Hosted, the three QStash URL groups `evt-documents.request.created`, `evt-messaging.media.checked` and `evt-documents.intake.rejected` are for the lead to create.
+- `0297` was edited on the slot database after it ran: the grant to `app_reader` was applied by hand and the recorded hash updated. A fresh database applies it whole.
+
+**Not done or open:**
+- No live classification: the owner's eval with real masked photos waits for the final phase (client-actions 21, PROJ-3), as do the threshold after the trial and switching the trial off at go-live plus two weeks.
+- `messaging.media.checked` fires for every checked WhatsApp file. A file on a chat with no open ask costs one small transaction and changes nothing.
