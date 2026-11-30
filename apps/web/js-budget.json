@@ -10,16 +10,16 @@
       "reason": "The page shown for an address that does not exist, public like the sign-in pages, kept near its measured size (158.3 kB on 29-09-2026, plus 5 %) rather than the 250 kB default."
     },
     "/admin/activity": {
-      "maxKb": 241,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 240.3 kB."
+      "maxKb": 242,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 240.3 kB. Raised by 1 kB on 30-11-2026 for the shell's Document requirements menu entry (J3) beside R3's Warranty claims entry: measured 241.0 kB."
     },
     "/admin/agents": {
       "maxKb": 238,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the agents grid with its switches, autonomy choices and spending limits. Measured 226.1 kB on 05-10-2026, plus 5 %."
     },
     "/admin/integrations": {
-      "maxKb": 245,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Integration health grids, the delivery check and Send again. Measured 224.6 kB on 30-09-2026, plus 5 %. Raised by 1 kB on 23-11-2026 for the shell's three Inventory menu entries (H1): measured 240.4 kB. Raised by 1 kB on 27-11-2026 for the shell's two Projects menu entries (J1): measured 241.1 kB. Raised by 1 kB on 28-11-2026 for the shell's Payment terms menu entry (FN1) beside J1's and J2's: measured 242.1 kB. With the shell's five HR menu entries (HR1) beside FN1's, 243.0 kB on 28-11-2026, under the same 243. Raised by 1 kB on 28-11-2026 for the shell's purchase order notices (U2) taken in beside HR1's five menu entries: measured 243.3 kB. Raised by 1 kB on 29-11-2026 for its Tally section and the shell's two Tally menu entries (TC2) beside U2's purchase order notices: measured 244.0 kB."
+      "maxKb": 246,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Integration health grids, the delivery check and Send again. Measured 224.6 kB on 30-09-2026, plus 5 %. Raised by 1 kB on 23-11-2026 for the shell's three Inventory menu entries (H1): measured 240.4 kB. Raised by 1 kB on 27-11-2026 for the shell's two Projects menu entries (J1): measured 241.1 kB. Raised by 1 kB on 28-11-2026 for the shell's Payment terms menu entry (FN1) beside J1's and J2's: measured 242.1 kB. With the shell's five HR menu entries (HR1) beside FN1's, 243.0 kB on 28-11-2026, under the same 243. Raised by 1 kB on 28-11-2026 for the shell's purchase order notices (U2) taken in beside HR1's five menu entries: measured 243.3 kB. Raised by 1 kB on 29-11-2026 for its Tally section and the shell's two Tally menu entries (TC2) beside U2's purchase order notices: measured 244.0 kB. Raised by 1 kB on 30-11-2026 for the shell's Document requirements menu entry (J3) beside R3's Warranty claims entry: measured 245.1 kB."
     },
     "/admin/integrations/tally": {
       "maxKb": 205,
@@ -230,8 +230,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the dealers' credit grid with its terms and outstanding dialogs. Measured 229.1 kB on 13-10-2026, plus 5 %."
     },
     "/inventory/hubs": {
-      "maxKb": 247,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the hubs with their bins and, for an Executive, their forms. Measured 233.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 246.2 kB."
+      "maxKb": 248,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the hubs with their bins and, for an Executive, their forms. Measured 233.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 246.2 kB. Raised by 1 kB on 30-11-2026 for the shell's Document requirements menu entry (J3) beside R3's Warranty claims entry: measured 247.0 kB."
     },
     "/inventory/serials/[id]": {
       "maxKb": 243,
