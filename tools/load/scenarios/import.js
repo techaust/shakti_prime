@@ -51,7 +51,8 @@ function waitFor(read, done, what) {
   for (;;) {
     const answer = read();
     if (answer.ok && done(answer.data)) return answer.data;
-    if (Date.now() > until) fail(`${what} did not finish within ${String(WAIT_MS / 60_000)} minutes`);
+    if (Date.now() > until)
+      fail(`${what} did not finish within ${String(WAIT_MS / 60_000)} minutes`);
     sleep(2);
   }
 }
@@ -62,7 +63,8 @@ export function importIteration(uploadIds) {
   // Numbers from 90 million up, counted from the run's start, apart from the seed's.
   const first = 90_000_000 + ((Math.floor(Date.now() / 1000) * 50_000 + __ITER * rows) % 9_000_000);
   const body = leadList(rows, first);
-  const call = (page, ids, name, args) => callAction(me.cookie, page, ids, name, args, { timed: false });
+  const call = (page, ids, name, args) =>
+    callAction(me.cookie, page, ids, name, args, { timed: false });
   const started = Date.now();
 
   const upload = call(UPLOAD_PAGE, uploadIds, 'startUpload', [

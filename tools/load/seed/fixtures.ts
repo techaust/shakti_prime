@@ -78,7 +78,10 @@ async function liveList(deps: FixtureDeps, tier: Tier, today: string): Promise<s
   if (live) return live.id;
   const left = lists.find(
     (l) =>
-      l.tierCode === tier && l.entityId === null && l.state === 'draft' && l.effectiveFrom === today,
+      l.tierCode === tier &&
+      l.entityId === null &&
+      l.state === 'draft' &&
+      l.effectiveFrom === today,
   );
   const draft =
     left ??

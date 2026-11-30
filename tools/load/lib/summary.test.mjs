@@ -44,7 +44,10 @@ const data = {
       thresholds: { 'p(95)<300': { ok: false } },
     },
     nfr01_import_50k_rows_under_5min: { values: { count: 0 } },
-    checks: { values: { rate: 0.9975, passes: 3990, fails: 10 }, thresholds: { 'rate>0.99': { ok: true } } },
+    checks: {
+      values: { rate: 0.9975, passes: 3990, fails: 10 },
+      thresholds: { 'rate>0.99': { ok: true } },
+    },
     http_req_duration: { values: { 'p(95)': 1 } },
   },
 };
@@ -90,6 +93,12 @@ test('the Markdown names the run and holds the table', () => {
     startedAt: '2026-11-30T10:00:00.000Z',
   });
   assert.match(text, /^### Load run: callers$/m);
-  assert.match(text, /\| NFR-01 p95 interaction < 300 ms \| action listCallQueue \| 310\.1 ms \(p\(95\)\) \| 400 \| missed \|/);
-  assert.match(text, /\| Answers as expected \(at least 99 %\) \| all \| 99\.8 % \(rate\) \| 4000 \| met \|/);
+  assert.match(
+    text,
+    /\| NFR-01 p95 interaction < 300 ms \| action listCallQueue \| 310\.1 ms \(p\(95\)\) \| 400 \| missed \|/,
+  );
+  assert.match(
+    text,
+    /\| Answers as expected \(at least 99 %\) \| all \| 99\.8 % \(rate\) \| 4000 \| met \|/,
+  );
 });

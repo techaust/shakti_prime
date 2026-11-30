@@ -84,7 +84,10 @@ function signedIn(cookie, tags, headers = {}) {
 
 /** The site answers its health route: the address is a BOS and it is up. Run in `setup()`. */
 export function checkSite() {
-  const res = http.get(`${TARGET.origin}/api/v1/health`, { redirects: 0, tags: { name: 'health' } });
+  const res = http.get(`${TARGET.origin}/api/v1/health`, {
+    redirects: 0,
+    tags: { name: 'health' },
+  });
   let ok = false;
   try {
     ok = res.status === 200 && res.json('status') === 'ok';

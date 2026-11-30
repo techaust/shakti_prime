@@ -76,8 +76,9 @@ export function callersIteration(ids) {
     }
   }
   if (__ITER % 3 === 0) {
-    callAction(me.cookie, PAGE, ids, 'searchCallLeads', [{ q: madeUpSearch(__VU * 1000 + __ITER) }]);
+    callAction(me.cookie, PAGE, ids, 'searchCallLeads', [
+      { q: madeUpSearch(__VU * 1000 + __ITER) },
+    ]);
   }
   sleep(thinkTime(think));
 }
-
