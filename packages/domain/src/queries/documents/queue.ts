@@ -43,16 +43,13 @@ function parseCursor(cursor: string | null | undefined): { at: Date; id: string 
  * index `document_intakes_waiting_idx`), with their project's number and customer as the caller
  * reads them, what the ask named, the model's suggestion and why each waits.
  */
-export async function listDocumentQueue(
-  ctx: Ctx,
-  input: ListDocumentQueueInput,
-): Promise<DocumentQueueDto> {
+export function documentQueueQuery(ctx: Pick<RequestContext, 'tx'>, input: ListDocumentQueueInput) {
   const i = schema.documentIntakes;
   const r = schema.documentRequests;
   const p = schema.projects;
   const a = schema.accounts;
   const after = parseCursor(input.after);
-  const rows = await ctx.tx
+  return ctx.tx
     .select({
       id: i.id,
       entityId: i.entityId,
@@ -84,6 +81,13 @@ export async function listDocumentQueue(
     )
     .orderBy(asc(i.createdAt), asc(i.id))
     .limit(DOCUMENT_QUEUE_PAGE + 1);
+}
+
+export async function listDocumentQueue(
+  ctx: Ctx,
+  input: ListDocumentQueueInput,
+): Promise<DocumentQueueDto> {
+  const rows = await documentQueueQuery(ctx, input);
   const sensitiveRead = hasGrant(ctx.principal.permissions, 'documents.sensitive.read', 'entity');
   const page = rows.slice(0, DOCUMENT_QUEUE_PAGE);
   const last = page.at(-1);
