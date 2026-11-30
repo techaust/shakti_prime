@@ -235,29 +235,7 @@ export async function listSubsidyQueue(
     .from(a)
     .where(and(eq(a.entityId, input.entityId), notInArray(a.state, ['completed', 'cancelled'])))
     .groupBy(a.state);
-  const g = schema.subsidyGates;
-  const p = schema.projects;
-  const rows = await ctx.tx
-    .select({
-      gateId: g.id,
-      gate: g.gate,
-      state: g.state,
-      stateChangedAt: g.stateChangedAt,
-      projectId: p.id,
-      projectNo: p.projectNo,
-    })
-    .from(a)
-    .innerJoin(g, and(eq(g.applicationId, a.id), eq(g.gate, a.state)))
-    .innerJoin(p, eq(p.id, a.projectId))
-    .where(
-      and(
-        eq(a.entityId, input.entityId),
-        inArray(a.state, [...SUBSIDY_GATE_KEYS]),
-        ne(g.state, 'approved'),
-      ),
-    )
-    .orderBy(asc(g.stateChangedAt), asc(g.id))
-    .limit(SUBSIDY_QUEUE_LIMIT + 1);
+  const rows = await subsidyQueueQuery(ctx.tx, input.entityId);
   const shown = rows.slice(0, SUBSIDY_QUEUE_LIMIT);
   const customers = new Map<string, { name: string; village: string | null }>();
   if (shown.length > 0) {
@@ -284,4 +262,35 @@ export async function listSubsidyQueue(
     })),
     more: rows.length > SUBSIDY_QUEUE_LIMIT,
   });
+}
+
+/**
+ * The gates waiting of one company, the longest waiting first, one more than the list shows: the
+ * applications at a gated stage, each with its gate there, not approved.
+ */
+export function subsidyQueueQuery(tx: RequestTx, entityId: number) {
+  const a = schema.subsidyApplications;
+  const g = schema.subsidyGates;
+  const p = schema.projects;
+  return tx
+    .select({
+      gateId: g.id,
+      gate: g.gate,
+      state: g.state,
+      stateChangedAt: g.stateChangedAt,
+      projectId: p.id,
+      projectNo: p.projectNo,
+    })
+    .from(a)
+    .innerJoin(g, and(eq(g.applicationId, a.id), eq(g.gate, a.state)))
+    .innerJoin(p, eq(p.id, a.projectId))
+    .where(
+      and(
+        eq(a.entityId, entityId),
+        inArray(a.state, [...SUBSIDY_GATE_KEYS]),
+        ne(g.state, 'approved'),
+      ),
+    )
+    .orderBy(asc(g.stateChangedAt), asc(g.id))
+    .limit(SUBSIDY_QUEUE_LIMIT + 1);
 }

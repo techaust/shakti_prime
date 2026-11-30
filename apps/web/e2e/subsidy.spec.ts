@@ -41,7 +41,7 @@ test.describe('as the Project Manager, the feasibility approval', () => {
     const projectNo = SUBSIDY_JOURNEY.projectNo[projectName()];
     await page.goto(projectHref());
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Subsidy' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Subsidy', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );
