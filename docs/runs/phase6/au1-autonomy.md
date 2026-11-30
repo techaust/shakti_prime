@@ -196,3 +196,29 @@ Tier A, adversarial, against `origin/main` at `263c6516` (the slice's base `4534
   - Not run: `desktop-dark` (the same layout as light; its `admin-agents` baseline is to be made with the other two). No screenshot written or committed.
 
 **Not checked:** the live eval workflow (it needs the owner's key and a GitHub run); the QStash schedule (the owner's); `EXPLAIN` of `app.agent_note_reversal()` and the nightly definer on a large table (both use the new partial indexes by their predicates; the builder's `EXPLAIN` covers the report's decisions read); the trace reader screen (none is built, a recorded follow-up).
+
+### 30-11-2026, seat (worktree `au1-autonomy`, Postgres 54331): fixes
+The lead's triage of the review: 1 to 5 and 7 to 10 fixed, each with its test; 6 stays as built (90 days in `AGENT_DEFAULTS.promotion`, on the owner's list).
+
+| # | Fix | Test |
+|---|---|---|
+| 1 | `checks_path` in `automerge.yml` and `checks-ok-lapse.yml`, kept equal, now names `packages/domain/src/ai/**/prompt.ts`, `agent-defaults.ts`, `provider.ts`, `models.ts`, `tests/fixtures/*-sets.ts` and `scripts/eval-*.ts`; the workflow's comments say why; `agent-evals.yml` runs on `models.ts` too; AGENTS §8, CLAUDE.md (the lead to confirm at the pull request) and TESTING §6 name the files. | `merge-workflows.test.ts`: the rule read from the workflow's jq as a predicate; prompts, defaults, provider, models, eval sets, eval scripts and the workflow wait for `checks-ok`, while a filter, the runtime, `ask-data.ts`, `machines-docs.ts` and a screen do not. |
+| 2 | `ANTHROPIC_API_KEY` only in the `env` of "Run each agent's sets"; the first step learns only whether it is set (`KEY_SET`); `pnpm install --frozen-lockfile --ignore-scripts`: the evals need only tsx, whose esbuild binary comes in its platform package (`@esbuild/linux-x64`), as `@swc/core`'s, `@parcel/watcher`'s and `unrs-resolver`'s do, so their install scripts are not needed (not run in Actions here: the workflow needs the owner's key). | `agent-evals-workflow.test.ts`: one step holds the key, the job sets no env, the first step reads only whether it is set; the install runs no script, restores no cache, keeps no credentials. |
+| 3 | DATABASE §4.1 rows for `app.agent_run_of_caller()` (the trace insert policy's predicate, checking no permission, named as an exception with its reason), `app.notice_executives()`, `app.purge_agent_run_traces()` and `app.drop_anonymised_agent_traces()`. | `agent-autonomy.test.ts` (db): the six AU1 functions are definers in `app` and each is a row of the table. |
+| 4 | The journey at the General Manager's company: the seed gives the same record in Shakti Supreme with no setting changed; the GM sees the figures and the rule met and no Sign off; an Executive opening `/admin/agents?company=1` sees Sign off on the same card. | `autonomy.spec.ts`, two cases (all projects; read-only). |
+| 5 | `app.agent_note_reversal()` reads each fact the agent set at its column's own type (`::numeric(6,2)`, `::numeric(8,2)`, `::numeric(14,2)`, `::integer`), so a value the column rounded is not a person's change (edited in `0293`, unmerged). | `agent-autonomy.test.ts` (domain): the agent sets `requiredHp` 7.555 (kept 7.56); a person saving the monthly bill undoes nothing; a person setting 7.5 demotes. |
+| 7 | TESTING §5 and a new §6 paragraph on `agent-evals.yml`; SECURITY's three eval lines: by hand and in the workflow, the key only in its step. | — (documents) |
+| 8 | `InboxItemDto.refusalReason` (from `agent_actions.refusal_reason`); the inbox card says the agent tried to do it on its own and could not, with the reason's catalogue sentence (`agents.inbox.refused`). | `agent-autonomy.test.ts`: the refused execution's item lists its reason; `refused-card.test.tsx`: the card shows the sentence, and none on an ordinary suggestion. |
+| 9 | The `agent_demoted` notice carries the agent and its action type (codes, `NoticePayloadSchema`), `NoticeDto` gains `agent`, `actionType` and `companyName`; the centre's line reads "Caller Co-pilot: Record details the customer gave, in Shakti Supreme", worded on the server (`listNotices`, so the shell carries no agent names); the link opens `/admin/agents?company=<id>`, which the page and `agentSettings` now take for a company the caller works in. | `agent-autonomy.test.ts`: the notice's payload and the Executive's listed notice; `notices.test.ts`: the link; `tests/notifications.test.ts` (web): the line in the centre. |
+| 10 | Every action type card stacks one way: name, figures, then the autonomy box; `admin.decisions` ends with a full stop and the share reads "That is 95% of them." The `admin-agents` picture is remade at integration. | `autonomy.spec.ts`: each of the Co-pilot's cards has its box under its name. |
+
+Also: the agents page keeps `screenAccess(navRequires('admin-agents'))` on one line (the page guard test), and two lint findings in the notification panel.
+
+**Checks run (fresh slot database, through the lock):**
+- `pnpm format:check`: clean. `pnpm typecheck`: 12 of 12. **Whole-repository `pnpm lint`: exit 0.** `pnpm copy-lint`: clean.
+- Unit: `web` 1348 passed (1 skipped), `@shakti/domain` 3256, `@shakti/db` 173, `@shakti/contracts` 347.
+- `test:security`, one workspace at a time: `@shakti/db` 77 files, 2364 passed; `@shakti/domain` 129 files, 1830 passed; `web` 48 files, 556 passed (the sync test passes on this database without the journeys' seed).
+- `pnpm build`: passed. `js-budget`: every page within its budget (87 pages).
+- Journeys on `desktop-light` (after `e2e:seed`): 28 passed, 2 failed on screenshots only: `admin-agents` (changed by design, fix 10) and `agent-inbox` (unchanged screen, outside the Linux image). `autonomy.spec.ts` 4 of 4 passed.
+
+**For integration:** the `admin-agents` baselines on every project; `0293`'s reversal definer changed in place (unmerged); CLAUDE.md's checks line is the lead's to confirm.
