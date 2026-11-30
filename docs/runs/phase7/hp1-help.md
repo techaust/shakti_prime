@@ -5,9 +5,9 @@
 | Branch | `feat/hp1-help` on GitHub, from `main` `4534c16e` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account) |
-| State | briefed |
-| Next step | the builder, to done |
+| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started and stopped blocked 30-11-2026 |
+| State | blocked: no Markdown package in the repository |
+| Next step | the lead, to answer the question in the Report |
 
 ## Brief
 Build [phase7 §4 HP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 5 as decided. Points settled here:
@@ -51,3 +51,21 @@ Review checklist: every `nav.ts` route has help; the copy rules hold in the Mark
 **Built beside you (from 30-11-2026):** Phase 6's AU1 and Phase 7's DP1, HP1, LT1 and SR1, each on its own seat; the integration queue of Phases 3 to 5 merges meanwhile (J3, H3, FN3, J6, FN4, F4, D2, TC3, J9, TC4), so `main` moves under you: touch no file those slices own, and keep to your own files and the shared registration points.
 
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
+
+## Report
+
+### 30-11-2026, seat (cloud VM, worktree `hp1-help`): blocked
+**Question.** Brief point 2 says the panel renders the help "server-side from the Markdown (no new Markdown package if the repository has one; else stop and report)". The repository has none:
+- no workspace (`apps/web`, `apps/field`, `apps/tally-connector`, `apps/voice-agent`, `packages/*`, `tools/copy-lint`) lists a Markdown parser or renderer (`marked`, `markdown-it`, `remark`, `micromark`, `react-markdown`, `unified`, `showdown`, `snarkdown`, none);
+- the store under `node_modules/.pnpm` holds none either, not even as a transitive dependency (`mammoth` converts Word files to HTML and does not parse Markdown);
+- the code's own Markdown handling is limited to reading sections of the documents in tests and the `docs:` generators; nothing renders Markdown to HTML.
+
+Which way should HP1 go?
+1. **A small renderer of our own** in `apps/web/src/help/` for a fixed subset (headings `#` to `###`, paragraphs, `-` and `1.` lists, `**bold**`, inline links to app routes only), escaping every character it does not recognise, with unit tests; anything outside the subset fails a test, so the help files stay inside it. No package, no lockfile change. This is the builder's suggestion: the help files are ours, short and reviewed, so a full CommonMark parser is not needed.
+2. **The owner approves a package** (for example `marked`), which changes `apps/web/package.json` and `pnpm-lock.yaml`; a lead or the owner adds it, since a builder may not.
+3. **The help in a structured form** (a typed TypeScript or JSON file per screen) in place of Markdown, which departs from the design's "Markdown in the repository".
+
+**Done so far.** Nothing beyond reading the brief, the design (phase7 §2 question 5 and §4), `AGENTS.md` and the code: `nav.ts` holds 51 routes, which the help registry will cover. No code is committed.
+
+**Assumptions.** None taken; the brief names this case as a stop.
+
