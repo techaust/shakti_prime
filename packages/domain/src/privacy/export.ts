@@ -227,7 +227,7 @@ export function exportValue(
   if (value === null || value === undefined) return '';
   if (kind === 'yesNo') return value === true ? copy.yes : copy.no;
   if (kind === 'number' || kind === 'money') {
-    const n = typeof value === 'number' ? value : Number(String(value));
+    const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
     if (!Number.isFinite(n)) return '';
     return kind === 'money' ? n.toFixed(2) : String(n);
   }

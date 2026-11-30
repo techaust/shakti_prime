@@ -277,12 +277,8 @@ describe('an access request’s export', () => {
       (m) => m<{ type: string; payload: { fileId: string } }[]>`
         select type, payload from outbox_events where aggregate_id = ${made.id}`,
     );
-    expect(events).toEqual([
-      {
-        type: 'privacy.export.requested',
-        payload: expect.objectContaining({ fileId: asked.fileId }),
-      },
-    ]);
+    expect(events.map((e) => e.type)).toEqual(['privacy.export.requested']);
+    expect(events[0]?.payload.fileId).toBe(asked.fileId);
 
     // The worker reads the person's records; the Executive may not.
     const records = await asPrincipal(workers, ({ tx }) =>

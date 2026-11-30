@@ -132,7 +132,7 @@ describe('the privacy export', () => {
     for (const [section, columns] of Object.entries(PRIVACY_EXPORT_COLUMNS)) {
       const csv = files.get(`${section}.csv`);
       if (csv === undefined) continue;
-      const header = csv.replace(/^﻿/, '').split('\r\n')[0];
+      const header = csv.replace(/^\uFEFF/, '').split('\r\n')[0];
       expect(header).toBe(columns.map(([c]) => `${section}:${c}`).join(','));
     }
   });
@@ -146,7 +146,7 @@ describe('the privacy export', () => {
 
   it('lists columns for every part', () => {
     for (const section of PRIVACY_EXPORT_SECTIONS) {
-      expect(PRIVACY_EXPORT_COLUMNS[section as PrivacyExportSection].length).toBeGreaterThan(0);
+      expect(PRIVACY_EXPORT_COLUMNS[section].length).toBeGreaterThan(0);
     }
   });
 });

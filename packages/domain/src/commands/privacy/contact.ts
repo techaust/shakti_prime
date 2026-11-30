@@ -41,7 +41,7 @@ export const setPrivacyContact = defineCommand({
     }
     ctx.audit({
       aggregateType: 'privacy_contact',
-      aggregateId: `${String(input.entityId)}`,
+      aggregateId: String(input.entityId),
       entityId: input.entityId,
       before:
         before === undefined
