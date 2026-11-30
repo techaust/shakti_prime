@@ -40,7 +40,7 @@ function print(label: string, rows: Record<string, string>[]): void {
   process.stdout.write(`\n=== ${label} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`);
 }
 
-async function seed(manager: string): Promise<void> {
+async function seed(manager: string, decider: string): Promise<void> {
   await remove();
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -89,7 +89,7 @@ async function seed(manager: string): Promise<void> {
                case when x.state <> 'pending' then now() end,
                case when x.state <> 'pending' then ${manager}::uuid end,
                case when x.state in ('approved', 'rejected') then now() end,
-               case when x.state in ('approved', 'rejected') then ${manager}::uuid end,
+               case when x.state in ('approved', 'rejected') then ${decider}::uuid end,
                case when x.state = 'rejected' then 'plan' end
           from subsidy_applications a
           join projects p on p.id = a.project_id and p.project_no like ${`${PREFIX}%`}
@@ -127,7 +127,7 @@ async function main(): Promise<void> {
   await prepareDatabase();
   const manager = await createTestPrincipal('project_manager', [1]);
   const gm = await createTestPrincipal('general_manager', [1]);
-  await seed(manager.id);
+  await seed(manager.id, gm.id);
   const [counts] = await asMigrator(
     (m) => m<{ applications: number; gates: number; waiting: number }[]>`
       select (select count(*)::int from subsidy_applications) as applications,

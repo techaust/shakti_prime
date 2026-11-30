@@ -48,7 +48,11 @@ import {
 } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readProject } from '../../src/queries/projects/project-dto';
-import { readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import {
+  getSubsidyFlow,
+  listSubsidyQueue,
+  readSubsidyFlow,
+} from '../../src/queries/projects/subsidy';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -689,5 +693,80 @@ describe('every subsidy command is refused without its grant, and for another co
       reason: 'project_missing',
     });
     expect((await flowOf(manager, projectId)).stage).toBe('survey');
+  });
+});
+
+describe('the Subsidy tab and the approvals waiting', () => {
+  it('the tab reads the flow, the stages’ requirements and the people its gates name', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    const flow = await flowOf(manager, projectId);
+    await fileSurvey(order);
+    await run(manager, completeSubsidySurvey, { entityId: E, projectId });
+    await run(manager, submitSubsidyGate, {
+      entityId: E,
+      gateId: gateOf(flow, 'portal_registration'),
+    });
+    const view = await asPrincipal(gm, (context) =>
+      getSubsidyFlow(context, { entityId: E, projectId }),
+    );
+    expect(view.flow?.stage).toBe('portal_registration');
+    expect(view.requirements).toContainEqual({
+      stepKey: 'feasibility',
+      requirementKey: 'sanctioned_load_letter',
+    });
+    expect(view.people).toContainEqual({ id: manager.id, name: 'subsidy project_manager' });
+    // A standard project has no subsidy tab; another company is refused.
+    const standard = await drafted(await makeOrder({ scheme: 'none' }));
+    await expect(
+      asPrincipal(gm, (context) => getSubsidyFlow(context, { entityId: E, projectId: standard })),
+    ).rejects.toMatchObject({ details: { reason: 'subsidy_flow_standard' } });
+    await expect(
+      asPrincipal(gm, (context) => getSubsidyFlow(context, { entityId: OTHER, projectId })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('a project drafted before the flow existed reads as not opened', async () => {
+    const projectId = await drafted(await makeOrder());
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from subsidy_gates where project_id = ${projectId}`;
+        await tx`delete from subsidy_applications where project_id = ${projectId}`;
+      }),
+    );
+    const view = await asPrincipal(manager, (context) =>
+      getSubsidyFlow(context, { entityId: E, projectId }),
+    );
+    expect(view.flow).toBeNull();
+  });
+
+  it('lists the gates waiting at their stage per company, for its readers only', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    await fileSurvey(order);
+    await run(manager, completeSubsidySurvey, { entityId: E, projectId });
+    const flow = await flowOf(manager, projectId);
+    const gateId = gateOf(flow, 'portal_registration');
+    const queue = await asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: E }));
+    expect(queue.gates).toContainEqual(
+      expect.objectContaining({ gateId, gate: 'portal_registration', state: 'pending', projectId }),
+    );
+    // The feasibility and net meter gates wait for their own stages and are not listed.
+    expect(queue.gates.filter((g) => g.projectId === projectId)).toHaveLength(1);
+    expect(queue.stages.find((s) => s.stage === 'portal_registration')?.count).toBeGreaterThan(0);
+    // An engineer on no project of company 2 sees none of its gates; another company is refused.
+    const engineers = await asPrincipal(strangerEngineer, (context) =>
+      listSubsidyQueue(context, { entityId: E }),
+    );
+    expect(engineers.gates.filter((g) => g.projectId === projectId)).toEqual([]);
+    await expect(
+      asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: OTHER })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(principalFor('tele_caller_cc', [E]), (context) =>
+        listSubsidyQueue(context, { entityId: E }),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
