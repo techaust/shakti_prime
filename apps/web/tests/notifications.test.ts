@@ -594,8 +594,21 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
 
   it('counts, lists and clears a person’s notices, and saves their settings', async () => {
     request.principal = owner;
+    // AU1: an agent's demotion is listed naming the agent, its kind of action and the company.
+    const demoted = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json, dedupe_key)
+               values (${demoted}, ${owner.id}, 1, 'agent_demoted', 'agent_config', ${newId()},
+                       ${JSON.stringify({ agent: 'agent:copilot', actionType: 'crm.lead.qualification.set' })}::text::jsonb,
+                       ${`agent_demoted:${demoted}`})`,
+    );
     const page = ok(await listNotices({ limit: 10 }));
     expect(page.items.length).toBeGreaterThan(0);
+    expect(page.items.find((n) => n.id === demoted)?.agentLine).toBe(
+      'Caller Co-pilot: Record details the customer gave, in Shakti Supreme',
+    );
     expect(ok(await noticeCount()).unread).toBeGreaterThanOrEqual(0);
     ok(await markAllNoticesRead(newId()));
     expect(ok(await noticeCount())).toEqual({ unread: 0 });

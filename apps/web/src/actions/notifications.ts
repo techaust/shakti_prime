@@ -31,7 +31,7 @@ import {
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
 } from '@shakti/domain';
-import { getTranslations } from 'next-intl/server';
+import en from '../../messages/en.json';
 import { actionTypeName } from '../screens/agents';
 import { agentNameKey } from '../screens/contract-values';
 import { inboxCountKey } from './inbox-count-cache';
@@ -66,22 +66,20 @@ export async function listNotices(
       (context) => listNoticesQuery(context, input),
       { name: 'listNotices' },
     );
-    const agents = await getTranslations('agents');
-    const notices = await getTranslations('notifications');
     return {
       ...page,
       items: page.items.map((n) => {
         const action = actionTypeName(n.actionType);
         return {
           ...n,
+          // The one catalogue is English (ADR 0014), read as the push of a notice reads it.
           agentLine:
             n.agent === null || action === undefined
               ? null
-              : notices('agentLine', {
-                  agent: agents(`names.${agentNameKey(n.agent)}`),
-                  action: agents(`actionTypes.${action}`),
-                  company: n.companyName ?? '',
-                }),
+              : en.notifications.agentLine
+                  .replace('{agent}', en.agents.names[agentNameKey(n.agent)])
+                  .replace('{action}', en.agents.actionTypes[action])
+                  .replace('{company}', n.companyName ?? ''),
         };
       }),
     };
