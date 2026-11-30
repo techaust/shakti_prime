@@ -127,7 +127,7 @@ Builder on Opus 5.5 at high effort, continuing from `c72b6c1be` with the lead's 
 - **Journeys** (`apps/web/e2e/tally-releases.spec.ts`): publish a version and see it as the latest, the same version refused, an address that is not the release page refused, and the form pictured in every layout (`tally-release-form`). Not run: a seat cannot sign in, and another agent's journeys held the browser; the lead runs them and makes the baselines at integration.
 - **Documents:** phase 5 §9.2's "Built (TC4)", SECURITY §9 and the connector principal's definers, DATABASE (`folder_unsafe`), the appendix's §6, the connector README (install, releases, the rehearsal), `docs/data` regenerated.
 
-**Tests added since the early check:** `folder-guard.test.ts` 18; `updater.test.ts` +2 (21: a folder another account may write gets nothing downloaded; one that became writable after the trial gets nothing swapped); the journeys' 3. The connector's suite is now 15 files, 117 passed and 1 skipped (DPAPI, Windows only).
+**Tests added since the early check:** `folder-guard.test.ts` 19; `updater.test.ts` +2 (21: a folder another account may write gets nothing downloaded; one that became writable after the trial gets nothing swapped); the journeys' 3. The connector's suite is now 15 files, 117 passed and 1 skipped (DPAPI, Windows only).
 
 **Checks** (all through `heavy.sh`)
 - `pnpm typecheck`: 12 of 12. `pnpm copy-lint`: clean. `pnpm format:check`: all matched files use Prettier code style. `pnpm lint` (`tools/lint/run.mjs`, the whole repository): passed.
