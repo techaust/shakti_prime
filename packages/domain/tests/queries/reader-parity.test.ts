@@ -214,6 +214,9 @@ import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-bu
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+// FN3 collections.
+import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
+import { readAgeing } from '../../src/queries/finance/ageing';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -465,6 +468,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
   listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
+  listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
+  readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
+  readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),

@@ -183,6 +183,7 @@ import {
   LABEL_REPRINT_MAX,
   LABEL_SHEET_MAX,
   LabelKindSchema,
+  AgeingKindSchema,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -351,6 +352,7 @@ import {
   LOAN_DISPATCH_GATES as LOAN_DISPATCH_GATES_WEB,
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
+  AGEING_KINDS as AGEING_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
   // J5 scheduling board
@@ -534,6 +536,7 @@ describe('the contract values copied for the browser', () => {
     expect(LOAN_DISPATCH_GATES_WEB).toEqual(CONTRACT_LOAN_DISPATCH_GATES);
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
+    expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
     // J5 scheduling board

@@ -245,6 +245,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     proforma_lines: { i: true, u: false },
     payment_milestone_templates: { i: true, u: false },
     payment_milestones: { i: false, u: false },
+    // FN3: reminders are queued only by app.payment_reminder_queue(), as the table owner.
+    payment_reminders: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table
     // owner (reservations.test.ts).
     reservation_needs: { i: false, u: false },
@@ -614,6 +616,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
+      // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
+      // (finance.reminders.process, checked inside).
+      'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
