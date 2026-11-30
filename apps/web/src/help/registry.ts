@@ -32,9 +32,14 @@ export function helpScreenHref(screen: string): Route {
   return helpNavItem(screen)?.href ?? '/home';
 }
 
+/** The screen of the menu a help file's link names; undefined for any other target. */
+export function helpRoute(href: string): Route | undefined {
+  return NAV_ITEMS.find((i) => i.href === href)?.href;
+}
+
 /** Whether a help file may link to `href`: only a screen of the menu. */
 export function isHelpRoute(href: string): boolean {
-  return NAV_ITEMS.some((i) => i.href === href);
+  return helpRoute(href) !== undefined;
 }
 
 /** The one-page guides, one per kind of work (BLUEPRINT §15). */

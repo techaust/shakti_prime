@@ -32,6 +32,6 @@ export function screenHelp(screen: string): Promise<HelpDocument> {
 
 /** One role's guide. */
 export function guideHelp(guide: Guide): Promise<HelpDocument> {
-  if (!GUIDES.includes(guide)) throw new Error(`no guide ${String(guide)}`);
+  if (!GUIDES.includes(guide)) throw new Error(`no guide ${guide}`);
   return read(join('guides', `${guide}.md`));
 }

@@ -1,8 +1,7 @@
-import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { HelpBlock, HelpInline } from '../../help/markdown';
-import { isHelpRoute } from '../../help/registry';
+import { helpRoute } from '../../help/registry';
 
 /**
  * A help file's blocks as React elements (HP1): headings, paragraphs, lists, bold words and links
@@ -52,11 +51,12 @@ function runs(content: readonly HelpInline[], onNavigate: (() => void) | undefin
   return content.map((run, i) => {
     if (run.kind === 'bold') return <strong key={i}>{run.text}</strong>;
     // A link only to a screen of the menu; any other target reads as its words.
-    if (run.kind === 'link' && isHelpRoute(run.href)) {
+    const route = run.kind === 'link' ? helpRoute(run.href) : undefined;
+    if (route !== undefined) {
       return (
         <Link
           key={i}
-          href={run.href as Route}
+          href={route}
           className="text-accent-text underline underline-offset-4"
           {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
         >
