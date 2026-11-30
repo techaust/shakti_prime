@@ -88,6 +88,10 @@ import {
   ProjectStateSchema,
   // J5 scheduling board
   ScheduleSlotStateSchema,
+  SubsidyGateEventKindSchema,
+  SubsidyGateKeySchema,
+  SubsidyGateStateSchema,
+  SubsidyStageSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -469,6 +473,20 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
+  // pending says who submitted it, a decided one who decided, a rejected one why; the history's
+  // moves, the states they leave and reach, and a rejection's reason.
+  subsidy_applications_state_check: SubsidyStageSchema.options,
+  subsidy_applications_cancel_reason_check: ['cancelled'],
+  subsidy_gates_gate_check: SubsidyGateKeySchema.options,
+  subsidy_gates_state_check: SubsidyGateStateSchema.options,
+  subsidy_gates_submitted_check: ['pending'],
+  subsidy_gates_decided_check: ['approved', 'rejected'],
+  subsidy_gates_rejection_check: ['rejected'],
+  subsidy_gate_events_event_check: SubsidyGateEventKindSchema.options,
+  subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
+  subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
+  subsidy_gate_events_reason_check: ['reject'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

@@ -172,6 +172,10 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy_applications: 'x.id::text',
+  subsidy_gates: 'x.id::text',
+  subsidy_gate_events: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -261,6 +265,12 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J4: a subsidy flow names its project; its history is append-only.
+      await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gate_events where id::text like ${like}`;
+      await tx`alter table subsidy_gate_events enable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gates where id::text like ${like}`;
+      await tx`delete from subsidy_applications where id::text like ${like}`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
@@ -594,6 +604,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // J4 PM Surya Ghar and subsidy gates.
+    subsidy_applications: [],
+    subsidy_gates: [],
+    subsidy_gate_events: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -1430,6 +1444,34 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+      }
+
+      // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its
+      // subsidy application, one gate submitted and the gate's history. The project and its flow
+      // are cancelled, so the order stays free for the suites that make a project of it.
+      for (const e of ALL_ENTITY_IDS) {
+        const project = per(e, 0xd0);
+        const application = per(e, 0xd1);
+        const gate = per(e, 0xd2);
+        const event = per(e, 0xd3);
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, state, cancel_reason, owner_id, created_by)
+          values (${project}, ${e}, ${`MX${e.toString()}/PRJ/2098-99/0002`}, '2098-99', ${per(e, 0x32)},
+                  ${per(e, 0x02)}, 'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'cancelled',
+                  'matrix', ${ownerId}, ${ownerId})`;
+        await tx`insert into subsidy_applications (id, entity_id, project_id, state, cancel_reason, created_by)
+          values (${application}, ${e}, ${project}, 'cancelled', 'matrix', ${ownerId})`;
+        await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
+                   submitted_at, submitted_by)
+          values (${gate}, ${e}, ${application}, ${project}, 'portal_registration', 1, 'submitted', now(),
+                  ${ownerId})`;
+        await tx`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state,
+                   to_state, actor_id)
+          values (${event}, ${e}, ${gate}, ${project}, 'submit', 'pending', 'submitted', ${ownerId})`;
+        rows.projects.push({ key: project, entities: [e] });
+        rows.subsidy_applications.push({ key: application, entities: [e] });
+        rows.subsidy_gates.push({ key: gate, entities: [e] });
+        rows.subsidy_gate_events.push({ key: event, entities: [e] });
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.

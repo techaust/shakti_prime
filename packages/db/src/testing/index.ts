@@ -505,6 +505,12 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
+  // (projects.read for the company, or at `own` scope by a person on it)
+  // (docs/03-roadmap-appendix/phase4.md §7.1)
+  'subsidy_applications',
+  'subsidy_gates',
+  'subsidy_gate_events',
 ] as const;
 
 /**
