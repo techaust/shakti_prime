@@ -163,7 +163,7 @@
     "noSitePosition": "This job's site has no map point yet. Your check-in will be marked for review.",
     "distance": "You are {metres} m from {place}.",
     "forReview": "You are not close enough to the place, or your phone could not find you exactly. Your check-in will still be saved, and marked for review.",
-    "selfieIntro": "Take a photo of yourself. It is kept for 90 days, and only you, HR and the Executive team can see it.",
+    "selfieIntro": "Take a photo of yourself. The office keeps it for 90 days and then deletes it. Only you, HR and the Executive team can see it. This phone may keep its own copy until the app clears it.",
     "takeSelfie": "Take your photo",
     "selfieTaken": "Your photo is ready.",
     "retake": "Take the photo again",

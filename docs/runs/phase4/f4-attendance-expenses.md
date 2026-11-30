@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026); fix round by Opus 5.5 at high on the seat's own account (29-11-2026) |
-| State | fixes done (finding 2 in part: see the fix round) |
-| Next step | the lead reads the fix diff, settles `expo-file-system` for finding 2's rest, runs the journey and makes its Linux baselines at integration |
+| State | fixes 2 done (the re-check's condition) |
+| Next step | integration: the lead runs the journey and makes its Linux baselines; the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
 
 ## Brief
 Build [phase4 §8.5](../../03-roadmap-appendix/phase4.md#85-f4-attendance-and-expense-capture) as written, with question 8 (a) (capture in Phase 4 on the tables DATABASE plans; approval, regularisation and the export are Phase 5's HR2, FN5 and HR4). The contracts are [API §3.2](../../06-api.md)'s `POST /attendance/check-in` and `POST /expenses`. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -196,6 +196,16 @@ Opus 5.5 at high. Branch from `b1db4742`; `main` not taken in. No skill loaded (
 **Unfinished:**
 - Finding 2's copy into the document folder and the deletion after upload wait on `expo-file-system` (question above).
 - The journey and its Linux baseline remain for integration.
+
+### Fix round 2, 30-11-2026, seat (cloud VM, worktree `/home/user/shakti-wt/f4-attendance-expenses`, Postgres 54331)
+
+Opus 5.5 at high, from `32bd032d`; `main` not taken in. This round meets the re-check's one condition before the merge.
+
+- `apps/field/messages/en.json` `checkIn.selfieIntro` now promises the 90 days for the office's copy only: "Take a photo of yourself. The office keeps it for 90 days and then deletes it. Only you, HR and the Executive team can see it. This phone may keep its own copy until the app clears it." The sentence is in English, as is the rest of the Check in screen's copy.
+- SECURITY §8 (F4 paragraph) and DATABASE §7 (check-in selfies) now say the same. The 90 days apply to the store's copy. The phone's copy stays in the camera's cache folder until Android clears it.
+- **Follow-up** (finding 2's rest, waiting on the owner's go-ahead for `expo-file-system`): copy each photo into the app's document folder as it is taken, and delete it once `complete` has answered. It goes in this slice or in F5.
+
+**Checks (through `heavy.sh`):** `@shakti/field` jest 15 suites, 68 passed; `pnpm copy-lint` exit 0 (it covers `apps/field/messages`); `pnpm format:check` every file in Prettier style; `pnpm exec eslint --max-warnings 0 apps/field` exit 0.
 
 ## Review
 
