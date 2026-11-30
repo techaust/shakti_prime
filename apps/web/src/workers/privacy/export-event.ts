@@ -19,9 +19,7 @@ import { logger as appLogger } from '../../log';
 import { formatDate } from '../../print/format';
 
 /** The archive's words, from the message catalogue (`privacyExport`); English, as every file. */
-export function privacyExportCopy(
-  madeOn: Date,
-): PrivacyExportCopy & {
+export function privacyExportCopy(madeOn: Date): PrivacyExportCopy & {
   archiveName: string;
   mediaFile: (n: number, at: Date, ext: string) => string;
 } {
