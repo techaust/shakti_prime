@@ -86,6 +86,9 @@ import {
   ProjectFlowSchema,
   ProjectSegmentSchema,
   ProjectStateSchema,
+  // J5 scheduling board
+  ScheduleSlotStateSchema,
+  UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
   TaskStateSchema,
@@ -113,6 +116,8 @@ import {
   // H1 stock ledger
   BIN_KINDS,
   SERIAL_STATES,
+  WARRANTY_CLAIM_STATES,
+  WARRANTY_SETTLEMENTS,
   SERIAL_STATES_IN_BIN,
   SERIAL_STATES_OUT,
   STOCK_REASONS,
@@ -355,6 +360,24 @@ const PAIRS: Record<string, readonly string[]> = {
   serials_bin_check: [...SERIAL_STATES_IN_BIN, ...SERIAL_STATES_OUT, 'in_transit'],
   stock_movements_reason_check: STOCK_REASONS,
   stock_movements_reversal_check: ['reversal'],
+  // R3: a claim's state and settlement; each step keeps what its guard asked for (a serial from
+  // identification, the replacement from the replacement, the vendor and RMA from the RMA, the
+  // settlement only when closed, the reason only when rejected, the supplier's serial only with
+  // a replacement).
+  warranty_claims_state_check: WARRANTY_CLAIM_STATES,
+  warranty_claims_settlement_check: WARRANTY_SETTLEMENTS,
+  warranty_claims_steps_check: [
+    'raised',
+    'rejected',
+    'replacement_issued',
+    'rma_raised',
+    'closed',
+    'rma_raised',
+    'closed',
+    'closed',
+    'rejected',
+    'replacement',
+  ],
   // TC2: a voucher's type names its table; a tombstoned or reversed voucher, and only one, is
   // deleted; a snapshot holds GUIDs only while it is held.
   tally_vouchers_type_check: TALLY_SALES_VOUCHER_TYPES,
@@ -422,6 +445,13 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_waiver_check: ['rejected'],
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
+  // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
+  // cancelled one why; the kinds of time away.
+  schedule_slots_state_check: ScheduleSlotStateSchema.options,
+  schedule_slots_confirmed_check: ['confirmed', 'done'],
+  schedule_slots_done_check: ['done'],
+  schedule_slots_cancel_reason_check: ['cancelled'],
+  unavailability_kind_check: UnavailabilityKindSchema.options,
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

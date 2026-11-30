@@ -424,6 +424,10 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
+  // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
+  'warranty_claims',
+  'warranty_claim_costs',
   // TC2: a company's Tally mirror, read with finance.read for the company (purchase vouchers with
   // procurement.rate.read as well) and written only by the connector's definers; the companies
   // mapped to a connector and their cursors, read by an Executive too
@@ -480,6 +484,13 @@ export const ENTITY_TABLES = [
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',
+  // J5: a company's crews, read by any holder of projects.read there; its visits, read with
+  // projects.read for the company, by its schedulers, or by the person on one; time away, read by
+  // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)
+  'crews',
+  'crew_members',
+  'schedule_slots',
+  'unavailability',
 ] as const;
 
 /**

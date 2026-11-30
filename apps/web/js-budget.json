@@ -10,8 +10,8 @@
       "reason": "The page shown for an address that does not exist, public like the sign-in pages, kept near its measured size (158.3 kB on 29-09-2026, plus 5 %) rather than the 250 kB default."
     },
     "/admin/activity": {
-      "maxKb": 240,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %."
+      "maxKb": 241,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 240.3 kB."
     },
     "/admin/agents": {
       "maxKb": 238,
@@ -48,6 +48,10 @@
     "/projects/[entityId]/[projectId]": {
       "maxKb": 233,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the project page's steps with Mark done and the manager's moves and their dialogs (J1). Measured 221.2 kB on 27-11-2026, plus 5 %."
+    },
+    "/projects/schedule": {
+      "maxKb": 241,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the scheduling board's tabs, the visit, crew and time-away forms and their dialogs (J5); the board's grid with its drag layer (@dnd-kit/core) and the map (MapLibre) load only when shown. Measured 229.0 kB on 28-11-2026 with 30 engineers × 7 days × 6 visits in mind, plus 5 %."
     },
     "/settings/project-steps": {
       "maxKb": 217,
@@ -86,8 +90,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the month-end stock check: the record form, the grid of checked months, a month's figures and history, and the correction dialog (FN4). Measured 236.4 kB on 29-11-2026, plus 5 %."
     },
     "/catalogue": {
-      "maxKb": 249,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the items grid with its search, category filter and saved views; the item sheet and forms load when first opened. Measured 233.2 kB on 04-10-2026, plus 5 %. Raised by 1 kB on 27-11-2026 for the shell's two Projects menu entries (J1) and its Lenders menu entry (J2): each measured 245.1 kB alone. Raised by 1 kB on 28-11-2026 for the shell's Payment terms menu entry (FN1) beside J1's and J2's: measured 246.1 kB. Raised by 1 kB on 28-11-2026 for the shell's five HR menu entries (HR1) beside FN1's: measured 247.1 kB. Raised by 1 kB on 29-11-2026 for the shell's Month-end stock check menu entry (FN4): measured 248.4 kB."
+      "maxKb": 250,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the items grid with its search, category filter and saved views; the item sheet and forms load when first opened. Measured 233.2 kB on 04-10-2026, plus 5 %. Raised by 1 kB on 27-11-2026 for the shell's two Projects menu entries (J1) and its Lenders menu entry (J2): each measured 245.1 kB alone. Raised by 1 kB on 28-11-2026 for the shell's Payment terms menu entry (FN1) beside J1's and J2's: measured 246.1 kB. Raised by 1 kB on 28-11-2026 for the shell's five HR menu entries (HR1) beside FN1's: measured 247.1 kB. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 248.1 kB. Raised by 1 kB on 29-11-2026 for the shell's Warranty claims menu entry (R3) beside J5's: measured 249.5 kB."
     },
     "/catalogue/kits": {
       "maxKb": 241,
@@ -134,8 +138,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the walk-in form. Measured 189.8 kB on 30-09-2026, plus 5 %."
     },
     "/price-master": {
-      "maxKb": 251,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the item and kit price grids, saved views and the price dialog; the list, approve and history views load when first opened. Measured 235.0 kB on 04-10-2026, plus 5 %. Raised by 1 kB on 28-11-2026 for the shell's Projects (J1) and Lenders (J2) menu entries together (measured 247.0 kB), and the same 248 held with F1 (measured 247.1 kB with J2's entry alone). With the Payment terms entry (FN1) as well, 247.6 kB on 28-11-2026, under the same 248. Raised by 1 kB on 28-11-2026 for the shell's five HR menu entries (HR1) beside FN1's: measured 248.6 kB. Raised by 1 kB on 29-11-2026 for the shell's two Tally menu entries (TC2) beside U2's purchase order notices: measured 249.3 kB. Raised by 1 kB on 29-11-2026 for the shell's Month-end stock check menu entry (FN4): measured 250.4 kB."
+      "maxKb": 252,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the item and kit price grids, saved views and the price dialog; the list, approve and history views load when first opened. Measured 235.0 kB on 04-10-2026, plus 5 %. Raised by 1 kB on 28-11-2026 for the shell's Projects (J1) and Lenders (J2) menu entries together (measured 247.0 kB), and the same 248 held with F1 (measured 247.1 kB with J2's entry alone). With the Payment terms entry (FN1) as well, 247.6 kB on 28-11-2026, under the same 248. Raised by 1 kB on 28-11-2026 for the shell's five HR menu entries (HR1) beside FN1's: measured 248.6 kB. Raised by 1 kB on 29-11-2026 for the shell's two Tally menu entries (TC2) beside U2's purchase order notices: measured 249.3 kB. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside TC2's: measured 250.8 kB. Raised by 1 kB on 29-11-2026 for the shell's Warranty claims menu entry (R3) beside J5's: measured 251.2 kB."
     },
     "/set-password": {
       "maxKb": 175,
@@ -227,11 +231,11 @@
     },
     "/inventory/hubs": {
       "maxKb": 247,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the hubs with their bins and, for an Executive, their forms. Measured 233.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Month-end stock check menu entry (FN4): measured 246.2 kB."
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the hubs with their bins and, for an Executive, their forms. Measured 233.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 246.2 kB."
     },
     "/inventory/serials/[id]": {
-      "maxKb": 242,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a serial's facts and its movements. Measured 229.9 kB on 23-11-2026, plus 5 %."
+      "maxKb": 243,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a serial's facts and its movements. Measured 229.9 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Warranty claims menu entry (R3) beside J5's: measured 242.7 kB."
     },
     "/inventory/stock": {
       "maxKb": 250,
@@ -244,6 +248,14 @@
     "/inventory/valuation": {
       "maxKb": 250,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the valuation grid by hub and category with its company and date. Measured 238.0 kB on 23-11-2026, plus 5 %."
+    },
+    "/inventory/warranty": {
+      "maxKb": 250,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the warranty claims grid with its company and state filters (R3). Measured 237.3 kB on 27-11-2026, plus 5 %."
+    },
+    "/inventory/warranty/[id]": {
+      "maxKb": 216,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the warranty claim sheet with its steps; the identify, reject and credit dialogs load when first opened (R3). Measured 205.5 kB on 27-11-2026, plus 5 %."
     },
     "/orders": {
       "maxKb": 241,
@@ -348,8 +360,8 @@
       "reason": "A first visit to the public sign-in page: its HTML with the server's payload inline, the words of the sign-in forms and their own error sentences only (WEB-1). Measured 5.6 kB on 13-10-2026, plus 5 %; before the catalogue was cut per part of the app, about 50 kB of messages alone rode in it."
     },
     "/leads": {
-      "maxKb": 45,
-      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads."
+      "maxKb": 46,
+      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB."
     }
   }
 }

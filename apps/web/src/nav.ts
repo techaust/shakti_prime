@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   Calculator,
+  CalendarClock,
   Building2,
   // HR1 people and leave
   CalendarDays,
@@ -325,6 +326,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.read', scope: 'own' }],
   },
+  // J5 scheduling board: the company's schedulers book, move and confirm visits.
+  {
+    id: 'projects-schedule',
+    href: '/projects/schedule',
+    label: 'projectsSchedule',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -335,6 +345,17 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { key: 'inventory.stock.read', scope: 'entity' },
       { key: 'finance.cost.read', scope: 'entity' },
     ],
+  },
+  // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
+  {
+    id: 'inventory-warranty',
+    href: '/inventory/warranty',
+    label: 'inventoryWarranty',
+    icon: ShieldCheck,
+    group: 'work',
+    // listWarrantyClaims reads a company's claims with inventory.stock.read for the company (or
+    // inventory.warranty.write, which every holder of the first that raises claims also holds).
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.
   {

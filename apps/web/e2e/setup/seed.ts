@@ -61,11 +61,15 @@ import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// R3 warranty claims.
+import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J5 scheduling board
+import { ensureScheduleJourneys } from './schedule';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -933,6 +937,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
 
+// R3 warranty claims
+progress('the warranty journeys');
+await ensureWarrantyJourneys(ids.executive ?? '');
+
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
 await ensurePurchaseOrderJourneys(ids.executive ?? '');
@@ -953,6 +961,13 @@ const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.co
 // J1 projects
 progress('the project journeys');
 await ensureProjectJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J5 scheduling board
+progress('the scheduling journeys');
+await ensureScheduleJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',

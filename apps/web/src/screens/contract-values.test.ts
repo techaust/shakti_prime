@@ -3,6 +3,8 @@ import {
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
   STOCK_CHECK_TALLY_SOURCES as CONTRACT_STOCK_CHECK_TALLY_SOURCES,
+  // J5 scheduling board
+  UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
@@ -151,6 +153,8 @@ import {
   EditableBinKindSchema,
   SerialStateSchema,
   StockAdjustmentSchema,
+  WarrantyClaimStateSchema,
+  WarrantySettlementSchema,
   StockReasonSchema,
   TALLY_COMPANY_PROBLEMS,
   TALLY_CONNECTOR_ALERTS,
@@ -314,6 +318,9 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // R3 warranty claims
+  WARRANTY_CLAIM_STATES as WARRANTY_CLAIM_STATES_WEB,
+  WARRANTY_SETTLEMENTS as WARRANTY_SETTLEMENTS_WEB,
   // TC2 Tally ingest
   TALLY_COMPANY_PROBLEMS as TALLY_COMPANY_PROBLEMS_WEB,
   TALLY_CONNECTOR_ALERTS as TALLY_CONNECTOR_ALERTS_WEB,
@@ -348,6 +355,8 @@ import {
   STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX,
   STOCK_CHECK_TALLY_SOURCES,
+  // J5 scheduling board
+  UNAVAILABILITY_KINDS,
 } from './contract-values';
 import {
   BARCODE_MAX_LENGTH,
@@ -472,6 +481,9 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // R3 warranty claims
+    expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
+    expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
     // TC2 Tally ingest
     expect(TALLY_COMPANY_PROBLEMS_WEB).toEqual(TALLY_COMPANY_PROBLEMS);
     expect(TALLY_CONNECTOR_ALERTS_WEB).toEqual(TALLY_CONNECTOR_ALERTS);
@@ -510,6 +522,8 @@ describe('the contract values copied for the browser', () => {
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
+    // J5 scheduling board
+    expect(UNAVAILABILITY_KINDS).toEqual(UnavailabilityKindSchema.options);
     // FN1 proformas and payment milestones
     expect(MILESTONE_DUE_RULES_WEB).toEqual(MilestoneDueRuleSchema.options);
     expect(MILESTONE_LOAN_GATES_WEB).toEqual(MilestoneLoanGateSchema.options);
