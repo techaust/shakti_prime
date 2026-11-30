@@ -31,7 +31,8 @@ jobs:
       BEFORE: ${{ github.event.before }}
       AFTER: ${{ github.event.after }}
       # The paths that define the checks, kept equal to `checks_path` in automerge.yml
-      # (apps/web/src/merge-workflows.test.ts); the `scripts` of a package.json are compared below.
+      # (apps/web/src/merge-workflows.test.ts), the agents' prompts and live eval files among them
+      # (AU1); the `scripts` of a package.json are compared below.
       CHECKS: |
         def checks_path:
           test("^\\.github/")
@@ -41,7 +42,11 @@ jobs:
           or . == ".gitleaksignore"
           or . == "pnpm-workspace.yaml"
           or test("(^|/)js-budget\\.json$")
-          or test("(^|/)lighthouserc\\.json$");
+          or test("(^|/)lighthouserc\\.json$")
+          or test("^packages/domain/src/ai/.+/prompt\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
+          or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
         [.[] | .filename, (.previous_filename // empty)] | map(select(checks_path)) | unique
     steps:
       - name: Read the push, and take the label off when it changes the checks

@@ -39,4 +39,51 @@ describe('the checks that wait for the owner', () => {
       expect(rule).toContain(part);
     }
   });
+
+  it('wait for the owner on a change of an agent’s prompt or its live evals (AU1)', () => {
+    const waits = checksRule(checksPath('automerge.yml'));
+    for (const path of [
+      'packages/domain/src/ai/copilot/prompt.ts',
+      'packages/domain/src/ai/triage/prompt.ts',
+      'packages/domain/src/ai/agent-defaults.ts',
+      'packages/domain/src/ai/provider.ts',
+      'packages/domain/src/ai/models.ts',
+      'packages/domain/tests/fixtures/concierge-sets.ts',
+      'packages/domain/scripts/eval-triage.ts',
+      '.github/workflows/agent-evals.yml',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    for (const path of [
+      'packages/domain/src/ai/copilot/filter.ts',
+      'packages/domain/src/ai/runtime.ts',
+      'packages/domain/tests/fixtures/ask-data.ts',
+      'packages/domain/scripts/machines-docs.ts',
+      'apps/web/src/components/agents/agents-screen.tsx',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
 });
+
+/**
+ * The rule as a predicate, read from its jq: each `test("…")` a regular expression and each
+ * `. == "…"` an exact name (jq's string escapes are JSON's), any one of them enough.
+ */
+function checksRule(lines: string[]): (path: string) => boolean {
+  const parts = lines.flatMap((line): ((path: string) => boolean)[] => {
+    const tested = /test\(("(?:[^"\\]|\\.)*")\)/.exec(line);
+    if (tested?.[1] !== undefined) {
+      const pattern = new RegExp(JSON.parse(tested[1]) as string);
+      return [(path) => pattern.test(path)];
+    }
+    const named = /\. == ("(?:[^"\\]|\\.)*")/.exec(line);
+    if (named?.[1] !== undefined) {
+      const name = JSON.parse(named[1]) as string;
+      return [(path) => path === name];
+    }
+    return [];
+  });
+  expect(parts.length).toBe(lines.length - 1);
+  return (path) => parts.some((part) => part(path));
+}

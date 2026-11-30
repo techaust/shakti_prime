@@ -19,6 +19,7 @@ on:
       - 'packages/domain/src/ai/**/prompt.ts'
       - 'packages/domain/src/ai/agent-defaults.ts'
       - 'packages/domain/src/ai/provider.ts'
+      - 'packages/domain/src/ai/models.ts'
       - 'packages/domain/tests/fixtures/*-sets.ts'
       - 'packages/domain/scripts/eval-*.ts'
       - '.github/workflows/agent-evals.yml'
