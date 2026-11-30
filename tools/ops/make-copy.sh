@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# make-copy.sh <file>: for this machine only. Copies the local database exactly as the backup job of
+# infra/aws/backups.yaml copies production (docs/05-database.md §10): as the login app_backup, the
+# same schemas, `pg_dump --format=custom --compress=9`, the same check that the copy holds the data
+# of every table app_backup may read, in UTC, and the same last line with its SHA-256. The restore
+# drill's local runs restore what it writes (tools/ops/restore-drill.sh).
+#
+# The address is COPY_SOURCE_URL, or else DATABASE_URL_MIGRATOR, from the environment or the
+# repository's .env: a superuser on this machine, which takes app_backup's role for the copy
+# (`--role`), since app_backup has no password here. Any address not on this machine is refused.
+# PG_BIN names the folder of the PostgreSQL 17 client tools when they are not on PATH.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+. "$ROOT/tools/ops/restore-drill.sh"
+PROG=make-copy
+
+out=${1:-}
+[[ -n $out && $# -eq 1 ]] || {
+  echo 'usage: make-copy.sh <file>' >&2
+  exit 2
+}
+[[ ! -e $out ]] || refuse "$out exists already."
+
+url=${COPY_SOURCE_URL:-${DATABASE_URL_MIGRATOR:-}}
+if [[ -z $url && -f $ROOT/.env ]]; then
+  url=$(sed -n 's/^DATABASE_URL_MIGRATOR=//p' "$ROOT/.env" | tail -n 1)
+fi
+[[ -n $url ]] || refuse 'neither COPY_SOURCE_URL nor DATABASE_URL_MIGRATOR is set.'
+check_address COPY_SOURCE_URL "$url"
+is_local_host "$(url_host "$url")" || refuse 'the address is not on this machine: this helper copies a local database only.'
+remember_secrets "$url"
+
+# The backup job's schemas, read from its template so the two cannot differ.
+schemas=$(grep -A 2 '"Name": "SCHEMAS"' "$ROOT/infra/aws/backups.yaml" |
+  sed -n 's/^ *"Value": "\([a-z_ ]*\)"$/\1/p')
+[[ -n $schemas ]] || refuse 'the schemas cannot be read from infra/aws/backups.yaml.'
+
+bin=${PG_BIN:+$PG_BIN/}
+PSQL=${bin}psql
+dump=${bin}pg_dump
+version=$("$dump" --version)
+[[ $version =~ \)\ ([0-9]+) && ${BASH_REMATCH[1]} -ge 17 ]] ||
+  refuse "$version is older than the backup job's pg_dump 17: use the PostgreSQL 17 client (PG_BIN)."
+
+export TZ=UTC0 PGCONNECT_TIMEOUT=30 PGAPPNAME=shakti-make-copy
+# How many tables of the BOS's schemas app_backup may read: the backup job's own query.
+expected=$(pg_run "$url" "$PSQL" '--dbname={dsn}' --no-psqlrc --no-password --tuples-only \
+  --no-align --quiet --set=ON_ERROR_STOP=1 --set=schemas="$schemas" <<'SQL' 2>&1 | scrub
+set role app_backup;
+select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = any (string_to_array(:'schemas', ' '))
+   and c.relkind = 'r'
+   and has_table_privilege(c.oid, 'SELECT')
+   and not exists (select 1 from pg_depend d
+                    where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e');
+SQL
+)
+if ! [[ $expected =~ ^[0-9]+$ ]] || [ "$expected" -lt 50 ]; then
+  refuse "app_backup may read ${expected:-no} tables, fewer than the BOS has. Nothing was copied."
+fi
+
+args=()
+for schema in $schemas; do args+=("--schema=$schema"); done
+umask 077
+pg_run "$url" "$dump" '--dbname={dsn}' --role=app_backup --format=custom --compress=9 --no-password \
+  "${args[@]}" --file="$out" 2>&1 | scrub
+tables=$(TZ=UTC0 "${bin}pg_restore" --list "$out" | grep -c ' TABLE DATA ' || true)
+if [ "$tables" -lt "$expected" ]; then
+  rm -f "$out"
+  refuse "the copy holds the data of ${tables} tables; app_backup may read ${expected}. Nothing was kept."
+fi
+sha=$(sha256sum "$out" | cut -d' ' -f1)
+echo "Kept $out (SHA-256 $sha), the data of $tables tables, $(du -h "$out" | cut -f1)."

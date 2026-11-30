@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# restore-drill-test.sh: checks tools/ops/restore-drill.sh: production and other addresses refused,
+# the SHA-256 checked before anything runs or connects, pg_restore's errors read and an unexpected
+# one failing the drill, the counts and the point-in-time mode, and no password in a command line,
+# on the screen or in the record. pg_restore is a stand-in that prints what a test gives it; psql
+# is the real one. The cases that connect use the database on this machine that the worktree's
+# .env names (RESTORE_TEST_URL overrides it), in a database of their own, drill_test, made here
+# and dropped at the end. Run from the repository: bash tools/ops/restore-drill-test.sh
+set -u
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+DRILL="$ROOT/tools/ops/restore-drill.sh"
+WORK=$(mktemp -d)
+LOCAL=${RESTORE_TEST_URL:-$(sed -n 's/^DATABASE_URL_MIGRATOR=//p' "$ROOT/.env" | tail -n 1)}
+TEST_DB="${LOCAL%/*}/drill_test"
+PASSWORD=$(sed -n 's#^[a-z]*://[^:]*:\([^@]*\)@.*#\1#p' <<< "$LOCAL")
+cleanup() {
+  psql "$LOCAL" --no-psqlrc --quiet --command='drop database if exists drill_test' > /dev/null 2>&1
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+fail=0
+check() { # check <description> <command...>: passes when the command succeeds
+  local what=$1
+  shift
+  if "$@"; then echo "ok   $what"; else echo "FAIL $what"; fail=1; fi
+}
+contains() { grep -qF -- "$2" "$1"; }
+lacks() { ! grep -qF -- "$2" "$1"; }
+
+# The stand-in pg_restore: its version, a listing with the copy's time, and a restore that prints
+# the log in STUB_LOG. Every call is written down, with its arguments.
+STUB="$WORK/bin"
+mkdir -p "$STUB"
+ln -s "$(command -v psql)" "$STUB/psql"
+cat > "$STUB/pg_restore" << 'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUB_CALLS"
+case " $* " in
+  *" --version "*) echo "pg_restore (PostgreSQL) ${STUB_VERSION:-17.6}" ;;
+  *" --list "*)
+    printf ';\n; Archive created at %s UTC\n;     Format: CUSTOM\n' "${STUB_TIME:-2026-11-30 10:00:00}"
+    printf ';     Dumped from database version: 17.6\n;     Dumped by pg_dump version: 17.6\n;\n'
+    printf '7; 0 0 TABLE DATA public entities postgres\n' ;;
+  *) cat "$STUB_LOG"; exit "${STUB_EXIT:-0}" ;;
+esac
+EOF
+chmod +x "$STUB/pg_restore"
+export PG_BIN=$STUB STUB_CALLS="$WORK/calls" STUB_LOG="$WORK/restore.log"
+: > "$STUB_LOG"
+
+COPY="$WORK/copy.dump"
+printf 'a copy' > "$COPY"
+SHA=$(sha256sum "$COPY" | cut -d' ' -f1)
+REMOTE='postgresql://postgres.abcdefghijklmnopqrst:a-remote-secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
+
+# run <name> <args...>: runs the drill with a fresh record and call list; output in $WORK/<name>.out.
+run() {
+  local name=$1
+  shift
+  rm -f "$STUB_CALLS" "$WORK/$name.md"
+  bash "$DRILL" --record "$WORK/$name.md" "$@" < /dev/null > "$WORK/$name.out" 2>&1
+  echo $? > "$WORK/$name.code"
+}
+code() { [[ $(cat "$WORK/$1.code") == "$2" ]]; }
+untouched() { [[ ! -e $STUB_CALLS ]]; }
+
+# Production, by its ref, whatever else holds; and BOS_ENVIRONMENT=production.
+ref=$(sed -n "s/^export const PRODUCTION_PROJECT_REF = '\([a-z]*\)';$/\1/p" "$ROOT/packages/db/src/backup-login.ts")
+RESTORE_TARGET_URL="postgresql://postgres.$ref:secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
+  run production --copy "$COPY" --sha256 "$SHA" --scratch
+check 'production is refused by its ref' code production 2
+check 'production: refused by name' contains "$WORK/production.out" 'names the production project'
+check 'production: no tool ran' untouched
+RESTORE_TARGET_URL="postgresql://postgres:secret@db.${ref^^}.supabase.co:5432/postgres" \
+  run production-upper --copy "$COPY" --sha256 "$SHA" --scratch
+check 'production is refused in capitals too' code production-upper 2
+BOS_ENVIRONMENT=production RESTORE_TARGET_URL="$TEST_DB" run environment --copy "$COPY" --sha256 "$SHA"
+check 'BOS_ENVIRONMENT=production is refused' code environment 2
+
+# Another address needs --scratch, and a hosted one the certificate; settings in an address and
+# several hosts are refused.
+RESTORE_TARGET_URL=$REMOTE run remote --copy "$COPY" --sha256 "$SHA"
+check 'a remote target without --scratch is refused' contains "$WORK/remote.out" 'give --scratch'
+RESTORE_TARGET_URL=$REMOTE DATABASE_CA_CERT='' run no-cert --copy "$COPY" --sha256 "$SHA" --scratch
+check 'a hosted target without DATABASE_CA_CERT is refused' contains "$WORK/no-cert.out" 'DATABASE_CA_CERT is not set'
+RESTORE_TARGET_URL="$TEST_DB?sslmode=disable" run settings --copy "$COPY" --sha256 "$SHA"
+check 'an address with settings is refused' contains "$WORK/settings.out" 'settings of its own'
+RESTORE_TARGET_URL='postgresql://postgres:x@127.0.0.1:1,evil.example:5432/postgres' run hosts --copy "$COPY" --sha256 "$SHA"
+check 'an address with several hosts is refused' code hosts 2
+check 'none of these printed a password' lacks "$WORK/remote.out" 'a-remote-secret'
+
+# The SHA-256 first: a wrong one fails the drill before any tool runs or anything connects.
+RESTORE_TARGET_URL='postgresql://postgres:secret@127.0.0.1:1/nothing' \
+  run wrong-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})"
+check 'a wrong SHA-256 fails the drill' code wrong-hash 1
+check 'a wrong SHA-256: no tool ran' untouched
+check 'a wrong SHA-256: the record says fail' contains "$WORK/wrong-hash.md" '**Result: fail**'
+check 'a wrong SHA-256: the record names step 1' contains "$WORK/wrong-hash.md" '| 1 The copy | fail |'
+check 'the SHA-256 may be given in capitals' bash -c "RESTORE_TARGET_URL='$TEST_DB' STUB_VERSION=16.1 bash '$DRILL' --record '$WORK/upper.md' --copy '$COPY' --sha256 '${SHA^^}' 2>&1 | grep -q 'pg_dump 17'"
+
+# A pg_restore older than 17 cannot read the copy.
+RESTORE_TARGET_URL=$TEST_DB STUB_VERSION=16.4 run old-tools --copy "$COPY" --sha256 "$SHA"
+check 'pg_restore 16 is refused' contains "$WORK/old-tools.out" 'cannot read a copy made by pg_dump 17'
+
+# Reading pg_restore's errors.
+. "$DRILL"
+set +eu +o pipefail
+cat > "$WORK/sample.log" << 'EOF'
+pg_restore: connecting to database for restore
+pg_restore: creating SCHEMA "public"
+pg_restore: while PROCESSING TOC:
+pg_restore: from TOC entry 6; 2615 2200 SCHEMA public pg_database_owner
+pg_restore: error: could not execute query: ERROR:  schema "public" already exists
+Command was: CREATE SCHEMA public;
+pg_restore: from TOC entry 4812; 826 2200 DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES postgres
+pg_restore: error: could not execute query: ERROR:  permission denied to change default privileges
+Command was: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin GRANT ALL ON TABLES TO postgres;
+pg_restore: error: could not execute query: ERROR:  a second error of the same entry
+pg_restore: while FINALIZING:
+pg_restore: error: could not execute query: ERROR:  after the entries
+pg_restore: warning: errors ignored on restore: 4
+EOF
+errors=$(restore_errors < "$WORK/sample.log")
+check 'each error is read with its entry' test "$(sed -n 1p <<< "$errors")" = $'SCHEMA public pg_database_owner\tERROR: schema "public" already exists'
+check 'an entry with spaces is read whole' test "$(sed -n 2p <<< "$errors")" = $'DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES postgres\tERROR: permission denied to change default privileges'
+check 'a second error of an entry keeps the entry' test "$(sed -n 3p <<< "$errors" | cut -f1)" = 'DEFAULT ACL DEFAULT PRIVILEGES FOR TABLES postgres'
+check 'an error outside the entries has none' test "$(sed -n 4p <<< "$errors" | cut -f1)" = '(no entry)'
+check 'the ignored count is read' test "$(ignored_errors < "$WORK/sample.log")" = 4
+check 'no ignored count reads as 0' test "$(ignored_errors < /dev/null)" = 0
+
+# Masking.
+check 'an address is printed with its password masked' test "$(mask_url 'postgresql://u.ref:p%40ss@h:5432/postgres')" = 'postgresql://u.ref:***@h:5432/postgres'
+check 'the tools get the address without its password' test "$(url_without_password 'postgresql://u:p%40ss@h:5432/db')" = 'postgresql://u@h:5432/db'
+check 'a password is decoded for PGPASSWORD' test "$(percent_decode 'p%40ss%2Fw')" = 'p@ss/w'
+SECRETS=()
+remember_secrets 'postgresql://u:p%40ss@h/db'
+check 'scrub masks a password as written and decoded' test "$(printf 'p%%40ss and p@ss\n' | scrub)" = '*** and ***'
+
+# The cases that connect: a database of their own on this machine.
+if ! psql "$LOCAL" --no-psqlrc --quiet --command='drop database if exists drill_test' --command='create database drill_test' > /dev/null 2>&1; then
+  echo "FAIL cannot make drill_test on the local database ($(mask_url "$LOCAL"))"
+  exit 1
+fi
+
+# A copy is not restored over a database that holds the BOS's tables.
+RESTORE_TARGET_URL=$LOCAL run not-empty --copy "$COPY" --sha256 "$SHA"
+check 'a target holding the BOS is refused for a copy' contains "$WORK/not-empty.out" 'already holds the BOS'
+
+# An error off the expected list fails the drill at step 3, with every error in the record.
+cp "$WORK/sample.log" "$STUB_LOG"
+RESTORE_TARGET_URL=$TEST_DB STUB_EXIT=1 run unexpected --copy "$COPY" --sha256 "$SHA"
+check 'an unexpected restore error fails the drill' code unexpected 1
+check 'unexpected: steps 1 and 2 passed' contains "$WORK/unexpected.md" '| 2 Roles and extensions | pass |'
+check 'unexpected: step 3 fails' contains "$WORK/unexpected.md" 'not on the expected list: 4'
+check 'unexpected: the record lists the error' contains "$WORK/unexpected.md" 'schema "public" already exists | **no** |'
+check 'unexpected: the extensions were made' bash -c "psql '$TEST_DB' -XAtc \"select count(*) from pg_extension where extname in ('pg_trgm', 'btree_gist', 'vector')\" | grep -qx 3"
+check 'no password on any command line' lacks "$STUB_CALLS" "$PASSWORD"
+check 'no password in the record' lacks "$WORK/unexpected.md" "$PASSWORD"
+check 'no password on the screen' lacks "$WORK/unexpected.out" "$PASSWORD"
+
+# A count of ignored errors that the log does not account for fails the drill.
+printf 'pg_restore: warning: errors ignored on restore: 2\n' > "$STUB_LOG"
+RESTORE_TARGET_URL=$TEST_DB STUB_EXIT=1 run miscount --copy "$COPY" --sha256 "$SHA"
+check 'errors not read from the log fail the drill' contains "$WORK/miscount.md" 'ignored 2 errors, and 0 could be read'
+
+# A clean restore of the stand-in leaves the database empty, so db:verify fails at step 4.
+: > "$STUB_LOG"
+RESTORE_TARGET_URL=$TEST_DB run clean --copy "$COPY" --sha256 "$SHA"
+check 'a clean restore passes step 3' contains "$WORK/clean.md" '| 3 Restore | pass |'
+check 'db:verify on a database without the migrations fails step 4' contains "$WORK/clean.md" '| 4 db:verify | fail |'
+check 'clean: the record holds the copy time' contains "$WORK/clean.md" '2026-11-30T10:00:00Z'
+
+# Point-in-time recovery on the local database, compared with drill_test (no BOS tables): steps 4
+# to 7 pass, every table is "not at the source", and a person not at the terminal leaves step 6
+# not checked.
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL=$TEST_DB run pitr --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
+check 'point-in-time: passes' contains "$WORK/pitr.md" '**Result: pass**'
+check 'point-in-time: no step 1 to 3' lacks "$WORK/pitr.md" '| 3 Restore'
+check 'point-in-time: db:verify passes' contains "$WORK/pitr.md" '| 4 db:verify | pass |'
+check 'point-in-time: the counts are compared' contains "$WORK/pitr.md" '| entities |'
+check 'point-in-time: step 6 not checked' contains "$WORK/pitr.md" '| 6 Sign-in | not checked |'
+check 'point-in-time: a copy is refused in this mode' bash -c "RESTORE_TARGET_URL='$LOCAL' bash '$DRILL' --pitr --restore-point now --copy '$COPY' --sha256 '$SHA' 2>&1 | grep -q 'restores no copy'"
+RESTORE_TARGET_URL=$TEST_DB run pitr-empty --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+check 'point-in-time: a target without the BOS is refused' contains "$WORK/pitr-empty.out" 'holds none of the BOS'
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL=$LOCAL run same --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
+check 'the source may not be the target' code same 2
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL="${LOCAL/127.0.0.1/localhost}" run same-host --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
+check 'the source may not be the target under another name' contains "$WORK/same-host.out" 'are the same database'
+RESTORE_TARGET_URL=$LOCAL run old-point --pitr --restore-point "$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+check 'a restore point older than the RPO fails' contains "$WORK/old-point.md" '| 7 Recovery targets | fail |'
+
+if ((fail)); then
+  echo 'restore-drill-test: failed'
+  exit 1
+fi
+echo 'restore-drill-test: every check passed'
