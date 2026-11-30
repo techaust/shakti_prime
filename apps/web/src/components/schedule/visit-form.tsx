@@ -264,7 +264,7 @@ export function VisitForm({
                     <li key={`${s.engineerId}:${s.startsAt}`}>
                       <Button
                         variant="ghost"
-                        className="h-auto w-full justify-start text-left"
+                        className="h-auto w-full min-w-0 justify-start py-2 text-left whitespace-normal"
                         onClick={() => {
                           change({
                             who: `e:${s.engineerId}`,
