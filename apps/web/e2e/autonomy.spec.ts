@@ -52,7 +52,7 @@ test.describe('as an Executive', () => {
     ).toBeVisible();
 
     await facts
-      .getByRole('button', { name: `Let ${AUTONOMY.agent} do this on its own: ${AUTONOMY.action}` })
+      .getByRole('button', { name: `Sign off ${AUTONOMY.agent}: ${AUTONOMY.action}` })
       .click();
     const dialog = page.getByRole('dialog', { name: `Let ${AUTONOMY.agent} act on its own` });
     await expect(dialog).toBeVisible();
@@ -70,7 +70,7 @@ test.describe('as an Executive', () => {
     await expect(box).toHaveValue('automatic');
     await expect(
       facts.getByRole('button', {
-        name: `Let ${AUTONOMY.agent} do this on its own: ${AUTONOMY.action}`,
+        name: `Sign off ${AUTONOMY.agent}: ${AUTONOMY.action}`,
       }),
     ).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -88,6 +88,6 @@ test.describe('as a General Manager', () => {
   test('sees the figures but no Sign off', async ({ page }) => {
     await page.goto('/admin/agents');
     await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Let .+ do this on its own: / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Sign off / })).toHaveCount(0);
   });
 });

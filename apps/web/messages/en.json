@@ -5660,7 +5660,7 @@
       "ruleNotMet": "To do this on its own here it needs at least {decided} decisions in {days} days, with {share} of them approved without changes.",
       "lastDemotion": "Went back to asking for approval on {date}: {cause}.",
       "signOff": "Sign off",
-      "signOffLabel": "Let {agent} do this on its own: {action}",
+      "signOffLabel": "Sign off {agent}: {action}",
       "signOffTitle": "Let {agent} act on its own",
       "signOffBody": "From now on, in {company}, {agent} will do this without waiting for approval: {action}. The person it is for is told each time.",
       "signOffAfter": "It goes back to asking for approval by itself if fewer than {share} of its actions in {days} days are kept as it made them, or as soon as someone undoes one.",
