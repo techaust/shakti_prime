@@ -56,7 +56,9 @@ describe('the help registry (HP1)', () => {
 
   it('keeps each guide to one printed page', () => {
     for (const guide of GUIDES) {
-      const words = source(join('guides', `${guide}.md`)).split(/\s+/).filter(Boolean).length;
+      const words = source(join('guides', `${guide}.md`))
+        .split(/\s+/)
+        .filter(Boolean).length;
       // About as much as one A4 page holds at the guide's type size; the print journey prints each.
       expect(words, guide).toBeLessThanOrEqual(420);
     }

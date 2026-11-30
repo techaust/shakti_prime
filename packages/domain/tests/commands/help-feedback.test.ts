@@ -45,7 +45,10 @@ function run<T = unknown>(principal: Principal, command: AnyCommand, input: unkn
   ) as Promise<T>;
 }
 
-async function send(by: Principal, text = 'The filters are hard to find on a phone'): Promise<string> {
+async function send(
+  by: Principal,
+  text = 'The filters are hard to find on a phone',
+): Promise<string> {
   const { id } = await run<FeedbackSubmittedDto>(by, submitFeedback, {
     entityId: E,
     screen: 'leads',

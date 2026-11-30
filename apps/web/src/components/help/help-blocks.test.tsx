@@ -34,7 +34,9 @@ describe('HelpBlocks', () => {
 
   it('shows HTML in a help file as text, never as markup', () => {
     const out = html('# Leads\n\n<script>alert(1)</script> <img src=x onerror=alert(1)>');
-    expect(out).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=alert(1)&gt;');
+    expect(out).toContain(
+      '&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=alert(1)&gt;',
+    );
     expect(out).not.toContain('<script');
     expect(out).not.toContain('<img');
   });

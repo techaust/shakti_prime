@@ -3,11 +3,13 @@
 Your work is to turn qualified leads into orders: size the system, make the quote and follow it to an order.
 
 ## Your day
+
 1. Open [Home](/home) for your targets, and your team's if you lead one.
 2. Open [Converting](/converting). Your leads are grouped by stage, the most urgent first.
 3. Open a lead and work it on one screen: calls, sizing, quote.
 
 ## From lead to order
+
 - **Size:** enter what was measured at the site. The size is worked out from these figures.
 - **Quote:** choose the items. Prices come from the customer's price list and tax is worked out for you.
 - **Send:** send the quote on WhatsApp or by hand, and record it.
@@ -15,11 +17,13 @@ Your work is to turn qualified leads into orders: size the system, make the quot
 - **Order:** an accepted quote becomes an order. A dealer's order may be held by the credit check.
 
 ## If you lead a team
+
 - Set targets for callers and teams on [Targets](/targets).
 - Choose who takes qualified leads on [Lead converters](/converters).
 - Watch each caller's queue and the leaderboard on Home.
 
 ## Rules to keep
+
 - There are no discounts. A different price comes only from a different price list.
 - A quote keeps its prices and tax rate. Make a new quote for a change.
 

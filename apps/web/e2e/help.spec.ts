@@ -113,7 +113,9 @@ test.describe('feedback from the help panel', () => {
     await expect(panel.getByText('Write your feedback before sending it.')).toBeVisible();
     await panel.getByLabel('Your feedback').fill(words);
     await panel.getByRole('button', { name: 'Send feedback' }).click();
-    await expect(page.getByText('Thank you. Your feedback was sent to the Executives.')).toBeVisible();
+    await expect(
+      page.getByText('Thank you. Your feedback was sent to the Executives.'),
+    ).toBeVisible();
     await expect(panel.getByLabel('Your feedback')).toHaveValue('');
 
     // No queue on this machine: the notify worker runs in the app right after the feedback is kept.
@@ -155,7 +157,10 @@ test.describe('the role guides in print (ADR 0009), light only', () => {
       expect({ guide, pages: pages(pdf) }).toEqual({ guide, pages: 1 });
     }
     await tab.setViewportSize({ width: 794, height: 1123 });
-    const html = readFileSync(join(import.meta.dirname, '.print', 'guide-tele-caller.html'), 'utf8');
+    const html = readFileSync(
+      join(import.meta.dirname, '.print', 'guide-tele-caller.html'),
+      'utf8',
+    );
     await tab.setContent(html, { waitUntil: 'load' });
     await tab.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(tab.getByRole('heading', { name: 'Guide for tele-callers' })).toBeVisible();

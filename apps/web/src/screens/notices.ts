@@ -54,7 +54,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return messagesHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
-      return notice.feedback?.screen === undefined ? '/home' : helpScreenHref(notice.feedback.screen);
+      return notice.feedback?.screen === undefined
+        ? '/home'
+        : helpScreenHref(notice.feedback.screen);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

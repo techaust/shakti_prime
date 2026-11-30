@@ -26,7 +26,10 @@ describe('parseHelp', () => {
     expect(document).toEqual({
       title: 'Leads',
       blocks: [
-        { kind: 'paragraph', content: [{ kind: 'text', text: 'The leads you can see, newest first.' }] },
+        {
+          kind: 'paragraph',
+          content: [{ kind: 'text', text: 'The leads you can see, newest first.' }],
+        },
         { kind: 'heading', level: 2, content: [{ kind: 'text', text: 'What you can do' }] },
         {
           kind: 'list',
@@ -103,7 +106,9 @@ describe('parseHelp', () => {
     expect(parseHelp('Just words.', isRoute).problems).toEqual([
       'the file does not start with its one # title',
     ]);
-    expect(parseHelp('# Leads', isRoute).problems).toEqual(['the file has no help under its title']);
+    expect(parseHelp('# Leads', isRoute).problems).toEqual([
+      'the file has no help under its title',
+    ]);
     expect(parseHelp('# Leads\n\nWords.\n\n# Again\n\nMore.', isRoute).problems).toEqual([
       'the file has more than one # title',
     ]);

@@ -3,6 +3,7 @@
 Home is where your day starts. It shows what needs you now and the screens your role uses most.
 
 ## What you see
+
 - **Where to go:** shortcuts to the screens you can open, each with a line on what it is for.
 - If you make calls: your calls due today, the ones running late and your progress against your targets.
 - If you lead a team: your team's targets, a leaderboard and each caller's queue.
@@ -11,5 +12,6 @@ Home is where your day starts. It shows what needs you now and the screens your 
 - If you are an Executive: quotes, orders and their value for each company and the whole group.
 
 ## Good to know
+
 - The company at the top decides which company's work you see. Choose all companies to see them together.
 - The figures are worked out when the page opens. Open Home again to see the latest.

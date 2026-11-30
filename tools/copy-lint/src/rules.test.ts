@@ -116,7 +116,9 @@ describe('checkCatalogues', () => {
 describe('checkMarkdown (HP1 help files)', () => {
   it('passes plain help', () => {
     expect(
-      checkMarkdown('# Leads\n\nThe leads you can see.\n\n## What you can do\n- Open a **lead**.\n'),
+      checkMarkdown(
+        '# Leads\n\nThe leads you can see.\n\n## What you can do\n- Open a **lead**.\n',
+      ),
     ).toEqual([]);
   });
 

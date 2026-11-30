@@ -42,8 +42,12 @@ async function send(by: Principal, entityId = E, author = by.id): Promise<string
 }
 
 async function seen(by: Principal, id: string): Promise<number> {
-  const rows = await asPrincipal(by, async ({ tx }) =>
-    (await tx.execute(sql`select id from help_feedback where id = ${id}`)) as unknown as unknown[],
+  const rows = await asPrincipal(
+    by,
+    async ({ tx }) =>
+      (await tx.execute(
+        sql`select id from help_feedback where id = ${id}`,
+      )) as unknown as unknown[],
   );
   return rows.length;
 }

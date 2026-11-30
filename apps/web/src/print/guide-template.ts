@@ -47,7 +47,13 @@ function block(b: HelpBlock): Html {
       return html`<p>${line(b.content)}</p>`;
     case 'list': {
       const items = b.items.map((item) => html`<li>${line(item)}</li>`);
-      return b.ordered ? html`<ol>${items}</ol>` : html`<ul>${items}</ul>`;
+      return b.ordered
+        ? html`<ol>
+            ${items}
+          </ol>`
+        : html`<ul>
+            ${items}
+          </ul>`;
     }
   }
 }

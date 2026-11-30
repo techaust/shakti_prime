@@ -3,11 +3,7 @@
 // The help panel (HP1, docs/03-roadmap-appendix/phase7.md §4): the help of the screen a person is
 // on, and the feedback they send from it.
 
-import {
-  DomainError,
-  SubmitFeedbackInput,
-  type FeedbackSubmittedDto,
-} from '@shakti/contracts';
+import { DomainError, SubmitFeedbackInput, type FeedbackSubmittedDto } from '@shakti/contracts';
 import { executeCommand, submitFeedback } from '@shakti/domain';
 import { screenHelp } from '../help/content';
 import type { HelpBlock } from '../help/markdown';
