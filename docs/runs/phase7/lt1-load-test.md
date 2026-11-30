@@ -5,9 +5,9 @@
 | Branch | `feat/lt1-load-test` on GitHub, from `main` `4534c16e` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high; fix round 11:05 UTC (slot 2), Opus 5.5 at high; last fix round (slot 2), Opus 5.5 at high |
-| State | fixes 2 |
-| Next step | the lead, to read the fixes and integrate, with one short local k6 scenario |
+| Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high; fix round 11:05 UTC (slot 2), Opus 5.5 at high; last fix round (slot 2), Opus 5.5 at high; integration 30-11-2026 12:55 to 14:10 UTC (the lead's VM, an integration agent), Opus 5.5 at high |
+| State | integrated |
+| Next step | the lead: the pull request (the owner's checks-ok for the workflow) |
 
 ## Brief
 Build [phase7 §4 LT1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail)'s harness with question 1 as decided (k6, a workflow started by hand against staging). The staging run itself is the owner's: it needs the owner's yes and staging's compute raised for its hours. Points settled here:
@@ -294,3 +294,26 @@ The re-check's A to D, as your note settles them. The Review section is not touc
 - Fix A before the owner's staging `volume`: its first part is a `try`/`finally`.
 - B, C and D are one-line follow-ups.
 - The workflow is a checks change: it needs the owner's `checks-ok`.
+
+## Integration
+
+### 30-11-2026, Integration (cloud, the lead's VM, worktree `lt1-load-test`, Postgres 54348, app 3048): integrated
+- **Main taken in:** `origin/main` at `9f08c388` (SR1 part one; the web suite's outbox settling), by the merge commit `f5e364ff` over the slice's `87721fcb`. One conflict, `docs/04-architecture-appendix/readme.md`: LT1's `load-test.md` row and `main`'s `asvs-l2.md` row, both kept. TESTING §6 merged without a conflict. No package, lockfile or migration changed on either side; `pnpm install --offline --frozen-lockfile`: "Lockfile is up to date". No migrations, so nothing renumbered.
+- **integrate.sh in parts** (fresh Postgres on 54340, `urls_not_on_54340=0`; no e2e step), every one through `heavy.sh`:
+  - `install lint format copylint generated typecheck`: every step `rc=0`, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`: `rc=0`, `Tasks: 12 successful, 12 total`; 5,535 passed and 2 skipped (tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 347, db 171, tally-connector 68 and 1 skipped, domain 3,253, web 1,354 and 1 skipped). `=== INTEGRATION PARTIAL (unit)`.
+  - `audit build jsbudget gitleaks`: every step `rc=0`; the audit's 3 moderate already reviewed and ignored; the build with `.env` aside; "Every page is within its budget (87 pages)"; gitleaks, 21 commits, "no leaks found". `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - `security dbverify`: `rc=0` both; db 2,348 (75 files), domain 1,809 (128 files), web 554 (47 files); "every migration is applied as it is on disk". `=== INTEGRATION PARTIAL (security dbverify)`.
+  - The harness's own tests, `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: 31 of 31 pass.
+  - Nothing the merge broke; no fix commit.
+- **The first k6 run** ([load-test.md §6, the first k6 run](../../04-architecture-appendix/load-test.md#the-first-k6-run-30-11-2026) has the whole table and the server log's reading). A local machine, not production-sized: this VM (4 processors, 15 GB), the integration's `pnpm build` under `next start -p 3048` (`BOS_ENVIRONMENT=local`, `BETTER_AUTH_URL=http://127.0.0.1:3048`, Cloudflare's test Turnstile keys, the journeys' fake AI transport and other settings, `NODE_USE_ENV_PROXY=1` for the Turnstile check), k6 1.8.3 from `grafana/k6:1.8.3` with `--network host`. The slot database made afresh by `fresh-db.sh`, migrated and seeded; a local Executive with an authenticator app made by `invite-executive` and a scratch script under the ignored `tools/load/.out/` (deleted at once); `prepare --callers 8 --converters 2 --sized-leads 3`, `volume --leads 2000 --import-rows 5000` (12.9 s and 12.0 s), `accounts` (11 signed in). `LOAD_SCENARIO=all`, `LOAD_DURATION=2`: 2 min 19 s, 24 virtual users at most, 99 enquiries, 90 calls, 11 quotes and 11 orders, one 50,000-row import, 419 searches; baseline 2 ms. k6 exit 99.
+  - **Passed:** the 50k-row import (88.4 s), the checks (99.9 %, 905 of 906), the callers scenario (p95 210.5 ms net, 212.5 ms client), `listCallQueue` (86.0), `loadCallLead` (99.1), `logCall` (263.8), `previewQuote` (261.2), `previewOrder` (54.9), `createOrder` (151.3).
+  - **Failed:** the interaction p95 over the run (875.3 ms net, 877.3 client; longest 10,136.0 and 10,138.0), the sales scenario (536.4; longest 10,136.0), the search scenario and `searchPalette` (1,005.9; longest 2,023.2), `searchCallLeads` (873.7; longest 1,889.6), `createQuote` (10,118.8; longest 10,136.0) and ingestion → assignment (p95 461.1 ms, longest 11,095.7 ms, client time).
+  - **Why, from the server's log:** the seed leaves about 2,000 `crm.lead.created` for the environment's publisher, and on a local server the run's first commands with events ran the in-process publisher for its whole 10-second budget (`LOCAL_NUDGE_BUDGET_MS`), delivering them to Triage (2,109 runs): the two 10.1 s quote saves, the four slow enquiries (10.1, 10.8, 6.3, 2.3 s) and the upload completion (10.1 s), all in the first 25 seconds. The 95 later enquiries took at most 143 ms in the command. Hosted, the nudge is one QStash call.
+  - **What the sales scenario measured for `createQuote`** (855 then 312 ms in single calls at the early check): 11 saves, two at 10.1 s (above) and nine between 225 and 501 ms in the command. Each of the nine includes the quote PDF's render in Chromium (182 to 395 ms), which the local publisher runs inside the save's request; the save without it took about 40 to 130 ms. Staging renders in the QStash worker, outside the interaction, so its run measures the save as a person meets it.
+  - **Search is a finding for staging:** `searchPalette`'s server time was 426 ms at p95 before the import, 1,080 ms while its 50,000 rows committed, and 490 ms after, at about 57,000 leads, 8 searchers every 2 seconds on 4 processors shared with Postgres, the server and k6.
+  - **The one failed check:** a `POST /calling` answered by a connection reset, 35 seconds in.
+  - Fixes 2's C seen working: the import scenario's 30-minute `maxDuration` did not lengthen the run; k6 ended once the import's one iteration (88 s) and the other scenarios' 2 minutes were done.
+  - `tools/load/.out/` and `tools/load/results/` removed afterwards; nothing of them is in git. The server on 3048 stopped.
+- **Follow-ups for the lead:** (1) a local run should let the seed's outbox drain before k6 starts (the appendix says so; the `volume` step or §6's steps could do it); (2) if staging's ⌘K search is over 300 ms at p95, a slice on the search's plan.
+- **Documents:** the appendix's first-run section and summary, the appendix index row, and NFR-02's row in PRD §8.

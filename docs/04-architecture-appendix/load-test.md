@@ -3,7 +3,8 @@
 > **Summary.** The load test of NFR-02 against NFR-01's targets (PRD §5, BLUEPRINT §6.4 and §17), built in slice LT1 ([phase7 §4](../03-roadmap-appendix/phase7.md#4-slices-in-detail)) with question 1 as decided: k6, started by hand in a workflow against staging, with staging's database compute raised for the hours it runs, on the owner's yes before each run.
 > - **Built:** five scenarios (ingestion, callers working queues, quote and order creation, an import, ⌘K search) in `tools/load/`, a seed that reaches the volume through the domain commands and the import path (`tools/load/seed/`), and the workflow `.github/workflows/load-test.yml`.
 > - **Where each runs:** ingestion on a developer machine only (a `next start` with Cloudflare's test keys), the other four on staging, as the owner decided on 30-11-2026 ([§5](#5-limits)).
-> - **Still to run:** the first k6 run, the lead's, on a developer machine at integration ([§6](#6-a-run-on-this-machine)); the staging run, the owner's, with its results in [§7](#7-results).
+> - **Run so far:** the first k6 run, the lead's, on a developer machine at integration on 30-11-2026, all five scenarios for 2 minutes: the import, the checks and the callers met NFR-01; search, the quote save and ingestion did not, the last two because of the local publisher ([§6](#the-first-k6-run-30-11-2026)).
+> - **Still to run:** the staging run, the owner's, with its results in [§7](#7-results).
 
 **Contents:** [1. What it measures](#1-what-it-measures) · [2. Where a run may go](#2-where-a-run-may-go) · [3. The data](#3-the-data) · [4. The staging run](#4-the-staging-run) · [5. Limits](#5-limits) · [6. A run on this machine](#6-a-run-on-this-machine) · [7. Results](#7-results)
 
@@ -90,7 +91,41 @@ On a `pnpm build` served by `next start` with `BOS_ENVIRONMENT=local` (the journ
 2. `prepare`, `volume` and `accounts` as in §3, with small numbers for a short run (`--callers 8 --converters 2 --sized-leads 3`, `--leads 2000 --import-rows 5000`). A `tools/load/.out/` left from an earlier database is refused: move it aside first.
 3. `mkdir -p tools/load/results && k6 run -e LOAD_BASE_URL=http://localhost:3000 -e LOAD_ACCOUNTS_FILE=$PWD/tools/load/.out/k6-input-local.json -e LOAD_SCENARIO=callers -e LOAD_DURATION=2 tools/load/run.js`, with the server's port.
 
-The ingestion scenario needs the server to reach Cloudflare's verification address, as the journeys' server does. On 30-11-2026 the seed was run this way against an empty slot database (§3's figures), and each scenario's calls were walked once with Node against a `pnpm build` served by `next start`, with the scripts' own modules finding and reading the actions: every call was answered as the scenario expects (the 5,000-row import committed in 8.7 seconds from the upload). k6 itself was not run there, since the seat that built the slice has neither k6 nor Docker; the first k6 run, one short scenario on a developer machine, is the lead's at integration.
+The ingestion scenario needs the server to reach Cloudflare's verification address, as the journeys' server does. On 30-11-2026 the seed was run this way against an empty slot database (§3's figures), and each scenario's calls were walked once with Node against a `pnpm build` served by `next start`, with the scripts' own modules finding and reading the actions: every call was answered as the scenario expects (the 5,000-row import committed in 8.7 seconds from the upload). k6 itself was not run there, since the seat that built the slice has neither k6 nor Docker; the first k6 run was the lead's at integration, below.
+
+### The first k6 run (30-11-2026)
+The lead's run at integration, on the branch with `main` `9f08c388` merged in (`f5e364ff`). **A local machine, not production-sized:** a cloud development VM with 4 processors and 15 GB ran the `pnpm build` under `next start` on port 3048 (`BOS_ENVIRONMENT=local`, Cloudflare's test Turnstile keys, the journeys' fake AI transport), its Postgres 17 in Docker, and k6 1.8.3 from the official image (`grafana/k6:1.8.3`, `--network host`), all on the same processors. There was no QStash, so every command with events ran the outbox publisher in its own request, as a local server does. The figures say how the harness behaves and where to look on staging; they do not decide NFR-01 or NFR-02, which the staging run does.
+
+- **Data:** a fresh slot database, migrated and seeded; `prepare --callers 8 --converters 2 --sized-leads 3` (11 load accounts, 4 website keys); `volume --leads 2000 --import-rows 5000` (2,000 enquiries in 12.9 s, 154.7 a second; 5,000 rows imported in 12.0 s); `accounts` (11 signed in).
+- **Run:** `LOAD_SCENARIO=all` (ingestion included), `LOAD_DURATION=2`, `LOAD_BASE_URL=http://127.0.0.1:3048`; 2 minutes 19 seconds in all, at most 24 virtual users. Ingestion: 5 virtual users at the day's rate with its two bursts, 99 enquiries. Callers: 8, 90 calls logged, 317 interactions. Sales: 2 converters, 11 quotes and 11 orders, 44 interactions. Import: one list of 50,000 rows. Search: 8 searchers, 419 searches. Network baseline: 2 ms.
+- **k6's verdict:** exit code 99, thresholds crossed. Passed: the 50,000-row import, the checks, the callers scenario and six of the nine actions. Failed: the interaction p95 over the run, the sales and search scenarios, `createQuote`, `searchCallLeads`, `searchPalette`, and ingestion → assignment.
+
+| Requirement | Scope | p95, net of the baseline | Longest, net | p95, client time | Longest, client time | Samples | Threshold |
+|---|---|---|---|---|---|---|---|
+| Interaction < 300 ms at p95 | the run | 875.3 ms | 10,136.0 ms | 877.3 ms | 10,138.0 ms | 780 | failed |
+| Interaction < 300 ms at p95 | callers | 210.5 ms | 1,889.6 ms | 212.5 ms | 1,891.6 ms | 317 | passed |
+| Interaction < 300 ms at p95 | sales | 536.4 ms | 10,136.0 ms | 538.4 ms | 10,138.0 ms | 44 | failed |
+| Interaction < 300 ms at p95 | search | 1,005.9 ms | 2,023.2 ms | 1,007.9 ms | 2,025.2 ms | 419 | failed |
+| Interaction < 300 ms at p95 | `listCallQueue` | 86.0 ms | 110.3 ms | 88.0 ms | 112.3 ms | 90 | passed |
+| Interaction < 300 ms at p95 | `loadCallLead` | 99.1 ms | 137.2 ms | 101.1 ms | 139.2 ms | 90 | passed |
+| Interaction < 300 ms at p95 | `logCall` | 263.8 ms | 1,645.9 ms | 265.8 ms | 1,647.9 ms | 90 | passed |
+| Interaction < 300 ms at p95 | `searchCallLeads` | 873.7 ms | 1,889.6 ms | 875.7 ms | 1,891.6 ms | 32 | failed |
+| Interaction < 300 ms at p95 | `previewQuote` | 261.2 ms | 264.1 ms | 263.2 ms | 266.1 ms | 11 | passed |
+| Interaction < 300 ms at p95 | `createQuote` | 10,118.8 ms | 10,136.0 ms | 10,120.8 ms | 10,138.0 ms | 11 | failed |
+| Interaction < 300 ms at p95 | `previewOrder` | 54.9 ms | 63.7 ms | 56.9 ms | 65.7 ms | 11 | passed |
+| Interaction < 300 ms at p95 | `createOrder` | 151.3 ms | 160.0 ms | 153.3 ms | 162.0 ms | 11 | passed |
+| Interaction < 300 ms at p95 | `searchPalette` | 1,005.9 ms | 2,023.2 ms | 1,007.9 ms | 2,025.2 ms | 419 | failed |
+| Ingestion → assignment < 10 s, longest | the run | (client time only) | | 461.1 ms | 11,095.7 ms | 99 | failed |
+| 50k-row import < 5 min, longest | the run | (client time only) | | 88,362 ms | 88,362 ms | 1 | passed |
+| Answers as expected, at least 99 % | the run | | | | | 906 | passed (99.9 %, one failed) |
+
+What the server's log shows behind the failures:
+
+1. **The 10-second samples come from the local publisher, not the commands.** The seed leaves its events for the environment's publisher (§3): about 2,000 `crm.lead.created` were waiting when the run started. On a local server the first commands with events ran that publisher in their own request for its whole 10-second budget (`LOCAL_NUDGE_BUDGET_MS`), delivering the backlog to Triage (2,109 Triage runs in the log, on the fake AI transport). The two slow `createQuote` saves (10.1 s), the first four enquiries (10.1, 10.8, 6.3 and 2.3 s) and the import's upload completion (10.1 s) all ended in the run's first 25 seconds, with the publisher's claims of 600, 400 and 400 events. The 95 later enquiries took at most 143 ms in the command. Hosted, the nudge is one QStash call and no request waits for the backlog. A local run should let the seed's events drain before k6 starts.
+2. **`createQuote` (855 then 312 ms in single calls at the early check).** The sales scenario measured 11 saves: the two above at 10.1 s, and nine between 225 and 501 ms in the command (k6's median 404 ms). Each of the nine includes rendering the quote's PDF in Chromium (182 to 395 ms; 1.4 and 2.3 s for the first two, as the browser started), because the local publisher hands the quote's event to the PDF worker inside the save's request; the save without the render took about 40 to 130 ms. Hosted, the render runs in the worker QStash calls, outside the interaction, so staging's run is the one that measures `createQuote` as a person meets it. The order save (p95 151 ms) and both previews passed.
+3. **Search is slow on this machine.** The server's own times for `searchPalette` were 426 ms at p95 before the import committed, 1,080 ms while its 50,000 rows were committed (100 batches, 13:27:22 to 13:28:33) and 490 ms after it, against about 57,000 leads by the end; `searchCallLeads` was 1,021 ms at p95 during the import and 120 ms after it. ⌘K search is over 300 ms even with the import done, with 8 searchers every 2 seconds on 4 processors shared with Postgres, the server and k6. The staging run decides it on production's compute; a p95 over 300 ms there is a follow-up on the search's plan.
+4. **The one failed check** was a `POST /calling` answered by a connection reset (`read: connection reset by peer`, the one failed request of 1,049), 35 seconds into the run.
+5. The ingest route checked each Turnstile answer with Cloudflare through the VM's outbound proxy (`NODE_USE_ENV_PROXY=1`), which is inside ingestion's client times.
 
 ## 7. Results
 One row per requirement and scope of each run, from its job summary, with the run's date, commit, staging compute size, and the runner and network baseline the record names (§1).
