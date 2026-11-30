@@ -3849,7 +3849,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### privacy_contacts
 
-**Catalogue entry** (05-database.md §6.10; created in DP1): `entity_id` (primary key), `name`, `email`, `phone` (E.164): the company's grievance officer as the client names them; read with `privacy.read:entity`, set with `privacy.write`; the privacy notice and the landing page read every company's through `app.privacy_grievance_contacts()`
+**Catalogue entry** (05-database.md §6.10; created in 0292): `entity_id` (primary key), `name`, `email`, `phone` (E.164): the company's grievance officer as the client names them; read with `privacy.read:entity`, set with `privacy.write`; the privacy notice and the landing page read every company's through `app.privacy_grievance_contacts()`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -3890,7 +3890,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### privacy_incidents
 
-**Catalogue entry** (05-database.md §6.10; created in DP1): `entity_id`, `detected_at`, `nature`, `records_affected` (0 to 1,000,000), `board_due_at` and `people_due_at` (when the Data Protection Board and the people affected are to be told: `detected_at` plus `WORKSHOP_DEFAULTS.privacy.incidentBoardHours` and `incidentPeopleHours`, named defaults pending legal advice), `board_notified_at`, `people_notified_at` (each set once, never before `detected_at`), `steps_json` (the response's steps, `{ at, by, note }`, only ever added to, at most 200), `closed_at` (final); read with `privacy.read:entity`, written with `privacy.write`, which only the Executive role may hold (`app.role_may_hold()`); `app.privacy_incidents_guard()` holds the rules whoever writes
+**Catalogue entry** (05-database.md §6.10; created in 0292): `entity_id`, `detected_at`, `nature`, `records_affected` (0 to 1,000,000), `board_due_at` and `people_due_at` (when the Data Protection Board and the people affected are to be told: `detected_at` plus `WORKSHOP_DEFAULTS.privacy.incidentBoardHours` and `incidentPeopleHours`, named defaults pending legal advice), `board_notified_at`, `people_notified_at` (each set once, never before `detected_at`), `steps_json` (the response's steps, `{ at, by, note }`, only ever added to, at most 200), `closed_at` (final); read with `privacy.read:entity`, written with `privacy.write`, which only the Executive role may hold (`app.role_may_hold()`); `app.privacy_incidents_guard()` holds the rules whoever writes
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -3945,7 +3945,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### privacy_requests
 
-**Catalogue entry** (05-database.md §6.10; created in DP1): `entity_id`, `kind` (`access`, `correction`, `erasure`, `grievance`, `consent_withdrawal`), `subject_kind` (`lead`, `contact`, `employee`) with exactly its reference (`opportunity_id` and `employee_id` by composite key with the company, or `contact_id`), `details` (what the person asked), `received_on`, `due_on` (`received_on` plus `WORKSHOP_DEFAULTS.privacy.requestDueDays`, a named default pending legal advice), `state` (the `privacy_request` machine: `received`, `in_progress`, `answered`, `refused`), `handled_by`, `answer`, `refused_reason`, `closed_at`; an access request's export: `export_requested_at` and `export_requested_file_id` (the file the latest ask names), then `export_file_id` (composite key to the company's `files`), `export_expires_at` and `export_counts` (the rows of each part), written only by `app.attach_privacy_export()`; an erasure request's `erased_at` and `erasure_json`; read with `privacy.read:entity`, logged and moved with `privacy.write`; a person updates only the step columns and the export's ask (column grants), and `app.privacy_requests_guard()` holds each update to one step of the machine with its own columns, final once answered or refused
+**Catalogue entry** (05-database.md §6.10; created in 0292): `entity_id`, `kind` (`access`, `correction`, `erasure`, `grievance`, `consent_withdrawal`), `subject_kind` (`lead`, `contact`, `employee`) with exactly its reference (`opportunity_id` and `employee_id` by composite key with the company, or `contact_id`), `details` (what the person asked), `received_on`, `due_on` (`received_on` plus `WORKSHOP_DEFAULTS.privacy.requestDueDays`, a named default pending legal advice), `state` (the `privacy_request` machine: `received`, `in_progress`, `answered`, `refused`), `handled_by`, `answer`, `refused_reason`, `closed_at`; an access request's export: `export_requested_at` and `export_requested_file_id` (the file the latest ask names), then `export_file_id` (composite key to the company's `files`), `export_expires_at` and `export_counts` (the rows of each part), written only by `app.attach_privacy_export()`; an erasure request's `erased_at` and `erasure_json`; read with `privacy.read:entity`, logged and moved with `privacy.write`; a person updates only the step columns and the export's ask (column grants), and `app.privacy_requests_guard()` holds each update to one step of the machine with its own columns, final once answered or refused
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

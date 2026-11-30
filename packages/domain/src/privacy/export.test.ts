@@ -1,4 +1,4 @@
-import { PRIVACY_EXPORT_SECTIONS, type PrivacyExportSection } from '@shakti/contracts';
+import { PRIVACY_EXPORT_SECTIONS } from '@shakti/contracts';
 import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { verhoeffCheckDigit } from './verhoeff';
