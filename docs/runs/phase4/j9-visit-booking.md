@@ -259,7 +259,7 @@ The re-check's two new low points, each with its test, and its tidying point; N3
 
 ## Integration
 
-### 30-11-2026, Integration prep after R3 (an agent of the lead session, the lead's cloud VM): blocked
+### 30-11-2026, Integration prep after R3 (an agent of the lead session, the lead's cloud VM): blocked, then fixed and prepped
 **Verdict: blocked by the slice's own journey, not by the merge.** Every `integrate.sh` part passed; the journeys show two J9 faults the merge did not cause (a picture holding the run's time, an axe finding in dark), one layout point, and R3's warranty journeys failing by run order.
 
 **Merge.** `main` at `747b63db4` (#328 SR1, after R3 #317, #323 to #327), taken by the merge commit `9387cae23` (§5). Conflicts: `js-budget.json` (main's `/inventory/serials/[id]` entry kept, 243; J9's own raise dropped; the page measured 242.8, so nothing re-raised), `en.json` (`merge-json.py`: no key changed on both sides), `copy-lint.config.json` (`merge-copylint.py`; every key of both sides kept, `bookSubmit`, `bookAnyway`, `proposeAnyway` added), `docs/data/*` (main's, then `pnpm db:docs`), the migration journal and snapshots (`renumber-migrations.mjs`). No list file conflicted, so `merge-union.py` had no hunk to resolve. `pnpm install --offline --frozen-lockfile`, then the renumbering; `pnpm db:generate`: "No schema changes, nothing to migrate". `.env` given main's four new keys empty (`FIELD_LATEST_APP_VERSION`, `FIELD_MIN_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`); every URL stays on 54331.
@@ -306,3 +306,21 @@ Pictures committed (`c13b9b04f`, `53fd0655f`, `9377c95cb`), each opened and comp
 4. R3's `warranty.spec.ts` (not J9's): `lists the claims by state` (`warranty-list`, one more row, "39606 pixels (ratio 0.04 …)") and `shows the closed claim with no cost` (`warranty-claim-closed-gm`, the replacement `JWS-DL-V-C2` "With the supplier" in place of "With the customer", "888 pixels (ratio 0.01 …)") failed in desktop-light's verify and both desktop-dark runs, and passed in desktop-light's update run. The spec runs `fullyParallel`; the probable cause is line 101 (`serial.locator('option', { hasText: \`${j.validSerial}-\` }).first()`), which can pick the seeded closed claim's replacement `-C2` and send it to the supplier, depending on the order the tests run in. J9's added journeys change which worker runs which warranty test, so this shows here; it is R3's to make independent of order.
 
 **Next:** a J9 fix round for 1 to 3 (then `visit-chat-offer-and-confirmation` in all three projects, and verifying); the lead to decide 4 with R3's owner; then the light re-take after J3.
+
+**Fixes after the lead's answer** (lane 226; `main` not taken again, the merge `9387cae23` kept), one commit each:
+1. The offer's moment: `visit-offers.tsx` writes the offer's moment through `t.rich` with `momentValues()` (`messaging.visitOffers.offeredAt` and `offeredFor` now hold `<time>{when}</time>`), so `snap()` masks it as it masks every `time`; no clock is fixed.
+2. The offers line's "Open the visit schedule" link is underlined at rest (`text-accent-text underline underline-offset-2`), so axe's `link-in-text-block` passes in dark.
+3. The suggested free times (`visit-form.tsx`): each row's button takes `whitespace-normal min-w-0 py-2`, so its text wraps inside the dialog on desktop and phone with no horizontal overflow; the whole text stays the button's name.
+
+**Checks after the fixes** (through `heavy.sh`): `web` typecheck clean; eslint on `apps/web/src/screens/concierge` and `apps/web/src/components/schedule` clean; units of those folders 4 files, 15 passed, then all of `web` 180 files, 1359 passed and 1 skipped; `pnpm copy-lint` "catalogues and templates are clean"; `pnpm format:check` clean; `pnpm build` passed; js-budget "Every page is within its budget (87 pages)".
+
+**Journeys after the fixes** (each run on a fresh 54331)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 275 passed; 2 pictures | 275 passed |
+| desktop-dark | 15 skipped, 260 passed; 2 pictures | 15 skipped, 260 passed |
+| phone | 15 skipped, 260 passed; 2 pictures | 15 skipped, 260 passed |
+
+Pictures (each opened; committed per project, `a9eda302d`, `a9f16cbb6`, `8eb67598d`): `visit-book-from-free-times` (all three; every suggested time wraps inside the dialog, two lines for the longer names; on phone a date can break at its hyphen) and `visit-chat-offer-and-confirmation` (all three, new in desktop-dark; the offer's moment masked, the link underlined). No other picture changed. R3's `warranty-list` and `warranty-claim-closed-gm` passed against main's pictures in all six runs this time (`warranty.spec.ts` untouched; its order dependence, point 4 above, is with another lane).
+
+**Verdict: prepped.** Ready for the lead's integration; the light re-take after J3 follows.
