@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 21:00 UTC
+updated: 30-11-2026 21:40 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -409,3 +409,11 @@ run_file: docs/runs/phase7/dr1-restore-drill.md
 wait_for: review: dr1-restore-drill done
 done_when: report: dr1-restore-drill fixes
 note: The lead's triage of the review: fix all seven, each with its test. Settled: (1) no password on any process's command line: export the scrub values into the environment of the one process that reads them (a subshell with `export`, or pass them on stdin), never as arguments to env or any other program, and the test reads /proc's cmdline of every child it starts; (2) point-in-time recovery restores into a NEW project only: the page names Supabase's "Restore to new project" path and says in bold never to use the restore that rewinds production; the script's --pitr refuses production's ref as before; (3) --source reads with production's app_backup login (read-only, bypasses RLS for the counts; its password is in the backup secret the owner holds), never the postgres/migrator address, and the page says so; (4) the owner's run is complete and keeps every production secret in hidden prompts typed by the owner (the login roles' passwords on the scratch project set by the script from hidden prompts, the sign-in site's secrets entered by the owner in Vercel's preview project or a local `next start` against the scratch project, as DEPLOY §1 step 4 d and §4 say), the lead never sees one; (5) every parser splits an address at the same `@` libpq does, and an address with an unencoded `@` in the password is refused with a plain sentence; (6) pg_run clears PGHOSTADDR, PGSERVICE, PGSERVICEFILE, PGPORT, PGDATABASE, PGUSER and PGPASSFILE for every tool it runs, and an IP literal or a non-Supabase host needs --scratch; (7) step 3 fails when pg_restore exits 1 with no error read, and when the tables restored with data are fewer than the listing's TABLE DATA entries. Do not change the Review section's statuses. Checks as before (restore-drill-test.sh on a migrated slot database, format:check) and report: dr1-restore-drill fixes.
+
+lane: 248
+role: review
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: report: j7-whatsapp-documents fixes
+done_when: review: j7-whatsapp-documents re-checked
+note: Tier A re-check of the fix round (H1 was high): confirm H1, M1, M2 and L1 to L5 and L7 are fixed as the lead's triage in lane 243 settled them (H2 and L6 are the lead's at the merge). Above all: open a waiting identity paper as a Project Manager and find its audit row (who, intake, kind, company; no picture, no number); a Field Engineer on the project who is not the customer's owner cannot file; every unclassified failure path ends as "not sure" and waits (no redelivery loop); the threshold decided on the unrounded value and held again in the definer. Run the security suite and the document-collection journey. Write the verdict under the Review section and commit "review: j7-whatsapp-documents re-checked" and push.
