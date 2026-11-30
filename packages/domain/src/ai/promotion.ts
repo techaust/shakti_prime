@@ -3,6 +3,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { automaticAvailable, automaticEarned, type AgentActionType } from './action-types';
 import { AGENT_DEFAULTS } from './agent-defaults';
+import { shareOf } from './shares';
 
 // The promotion report's figures (AU1, docs/03-roadmap-appendix/phase6.md §5, BLUEPRINT §9.3): for
 // one agent, action type and company, the decisions people took in the window on the suggestions
@@ -85,16 +86,6 @@ export async function promotionRuns(
     .from(r)
     .where(and(...where))
     .groupBy(r.agent, r.actionType);
-}
-
-/** A share kept to four places, or null with nothing to divide. */
-export function shareOf(part: number, whole: number): number | null {
-  return whole === 0 ? null : Math.round((part / whole) * 10_000) / 10_000;
-}
-
-/** A share as a percentage to two places, as the Activity log shows it. */
-export function percentOf(share: number | null): number | null {
-  return share === null ? null : Math.round(share * 10_000) / 100;
 }
 
 /** One row of the report: the counts, the unedited share and whether the rule holds now. */

@@ -2,12 +2,8 @@ import { DomainError, PromotionSignoffDto, SignOffPromotionInput } from '@shakti
 import { actionTypeOf, automaticAvailable } from '../../ai/action-types';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { lockAgentSettingsForChange } from '../../ai/config';
-import {
-  percentOf,
-  promotionDecisions,
-  promotionFigures,
-  promotionWindow,
-} from '../../ai/promotion';
+import { promotionDecisions, promotionFigures, promotionWindow } from '../../ai/promotion';
+import { percentOf } from '../../ai/shares';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import { upsertAgentConfig } from './config';

@@ -9,7 +9,7 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
-import { percentOf, shareOf } from '../../ai/promotion';
+import { percentOf, shareOf } from '../../ai/shares';
 import { REVERSALS, reversalOf } from '../../ai/reversals';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';

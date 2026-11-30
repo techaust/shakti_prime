@@ -30,6 +30,8 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+// AU1 the promotion report
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
@@ -409,6 +411,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AU1 the promotion report.
+  loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
