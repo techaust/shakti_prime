@@ -89,7 +89,7 @@ export const rejectDocumentIntake = defineCommand({
   peopleOnly: true,
   input: RejectDocumentIntakeInput,
   output: DocumentIntakeMoved,
-  auditFields: ['intakeState', 'rejectedReason'],
+  auditFields: ['intakeState', 'intakeRejectReason'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const waiting = await readWaitingIntake(ctx, input.entityId, input.intakeId);
@@ -113,7 +113,7 @@ export const rejectDocumentIntake = defineCommand({
       aggregateId: waiting.id,
       entityId: waiting.entity_id,
       before: { intakeState: waiting.state },
-      after: { intakeState: to, rejectedReason: input.reason },
+      after: { intakeState: to, intakeRejectReason: input.reason },
     });
     return { intakeId: waiting.id, state: to, reviewReason: null };
   },

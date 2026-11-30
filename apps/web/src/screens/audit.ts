@@ -1124,7 +1124,7 @@ const FIELD_KINDS = [
   ['confidencePct', 'percent'],
   ['reviewReason', 'documentReviewReason'],
   ['documentTrial', 'yesNo'],
-  ['rejectedReason', 'text'],
+  ['intakeRejectReason', 'text'],
   // R3 warranty claims (never a cost).
   ['claimNo', 'text'],
   ['claimState', 'warrantyClaimState'],

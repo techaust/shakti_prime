@@ -306,7 +306,22 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // J7: a project's ask for documents sent on WhatsApp once; a customer's checked WhatsApp file
+  // taken in, classified and filed or left for a person; a rejected document's copy deleted.
+  'documents.request.created': { ordering: 'every', handle: documentsEvent('requested') },
+  'messaging.media.checked': { ordering: 'every', handle: documentsEvent('media') },
+  'documents.intake.rejected': { ordering: 'every', handle: documentsEvent('rejected') },
 };
+
+/** J7's handlers, loaded on first use so the PDF drawing stays out of every other worker's start. */
+function documentsEvent(kind: 'requested' | 'media' | 'rejected'): EventHandler {
+  return async (event, ctx) => {
+    const handlers = await import('../documents/documents-event');
+    if (kind === 'requested') await handlers.handleDocumentRequestCreated(event, ctx);
+    else if (kind === 'media') await handlers.handleWhatsAppMediaChecked(event, ctx);
+    else await handlers.handleDocumentIntakeRejected(event, ctx);
+  };
+}
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
 async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

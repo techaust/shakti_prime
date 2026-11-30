@@ -171,6 +171,12 @@ describe('ai.spend_high', () => {
         capPaise: AGENT_DEFAULTS.playbook.dailyCapPaise,
       },
       { spender: 'knowledge:ask', entityId: null, capPaise: AGENT_DEFAULTS.ask.dailyCapPaise },
+      // J7: the document classifier, for the group.
+      {
+        spender: 'documents:classify',
+        entityId: null,
+        capPaise: AGENT_DEFAULTS.documents.dailyCapPaise,
+      },
     ]);
   });
 

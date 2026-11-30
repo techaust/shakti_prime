@@ -2807,7 +2807,7 @@
       "lenderName": "Lender",
       "loanReference": "Lender's reference",
       "dispatchGate": "Dispatch waits for",
-      "rejectedReason": "Why it was rejected",
+      "rejectedReason": "Why the lender turned it down",
       "waiverReason": "Why the order no longer waits for a loan",
       "appVersion": "Field app version",
       "projectNo": "Project number",
@@ -2899,7 +2899,8 @@
       "scanClean": "Passed the safety check",
       "confidencePct": "How sure",
       "reviewReason": "Why it waits for a person",
-      "documentTrial": "Every document waits for a person"
+      "documentTrial": "Every document waits for a person",
+      "intakeRejectReason": "Why it was rejected"
     },
     "values": {
       "percent": "{value}%",
@@ -7092,6 +7093,17 @@
       "install": "installation",
       "commission": "commissioning",
       "handover": "handover"
+    },
+    "documentsRequested": {
+      "electricity_bill": "your latest electricity bill",
+      "identity_proof": "a photo of your Aadhaar card or another identity card",
+      "property_papers": "your property papers",
+      "site_photos": "photos of the place where the system will go",
+      "sanctioned_load_letter": "the sanctioned load letter from the power company",
+      "agreement": "the signed agreement",
+      "commissioning_report": "the commissioning report",
+      "net_meter_certificate": "the net meter certificate",
+      "bank_proof": "a bank passbook page or a cancelled cheque"
     }
   },
   "voice": {
