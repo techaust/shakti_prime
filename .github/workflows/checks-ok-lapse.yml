@@ -1,9 +1,10 @@
 name: Checks-ok lapses
 
 # The owner's `checks-ok` label approves a pull request's changes to the checks as they stood when
-# the owner read them (owner, 13-10-2026). A later push that changes the checks again takes the
-# label off, so the owner reads the pull request again before it can merge. Only the owner adds
-# the label (AGENTS.md §8).
+# the owner read them (owner, 13-10-2026). A later push that changes the pull request's own changes
+# to the checks takes the label off, so the owner reads the pull request again before it can merge.
+# A push that only takes main into the branch leaves them as they were, so the label stays. Only
+# the owner adds the label (AGENTS.md §8).
 #
 # It runs from main (`pull_request_target`), checks out nothing and runs nothing from the pull
 # request; every value reaches the shell through `env`. A commit the merge workflow makes when it
@@ -21,18 +22,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # Reading the pushed files and the package.json files of a private repository.
+      # Reading the compared files and the package.json files of a private repository.
       contents: read
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
       BEFORE: ${{ github.event.before }}
       AFTER: ${{ github.event.after }}
-      # The paths that define the checks, kept equal to `checks_path` in automerge.yml
-      # (apps/web/src/merge-workflows.test.ts); the `scripts` of a package.json are compared below.
-      CHECKS: |
+      # Judges the push from three documents on its input: the pull request's own changes before
+      # the push and after it (GitHub's three-dot comparison of the base branch with the commit,
+      # which diffs from their merge base: `merge_base`, and `files` with each one's patch), and
+      # the `scripts` of every package.json either changes, at the merge base and at the commit,
+      # each as compact JSON or `null` where the file is not. It prints why the label lapses, or
+      # nothing when it stays. A checks file's own change is its status, its name before a rename
+      # and its added and removed lines in order, without the hunk headers and context lines, so
+      # a change main brings around them moves nothing. The label lapses when either comparison
+      # has no merge base or reaches GitHub's 300 files, a checks file has no patch, a checks file
+      # joins or leaves the list, one's own change differs, or a package.json's own change to its
+      # `scripts` differs (any change to the `scripts` text counts, as before). The paths that
+      # define the checks are kept equal to `checks_path` in automerge.yml
+      # (apps/web/src/merge-workflows.test.ts, which runs this definition too).
+      OWN_CHECKS: |
         def checks_path:
           test("^\\.github/")
           or test("(^|/)turbo\\.jsonc?$")
@@ -42,9 +55,36 @@ jobs:
           or . == "pnpm-workspace.yaml"
           or test("(^|/)js-budget\\.json$")
           or test("(^|/)lighthouserc\\.json$");
-        [.[] | .filename, (.previous_filename // empty)] | map(select(checks_path)) | unique
+        def own_checks:
+          [.files[]
+            | select((.filename | checks_path) or ((.previous_filename // "") | checks_path))
+            | {key: .filename,
+               value: {status, previous_filename,
+                       lines: (if .patch == null then null
+                               else [.patch | split("\n")[] | select(startswith("+") or startswith("-"))]
+                               end)}}]
+          | from_entries;
+        def own_scripts($side): if $side.base == $side.head then null else $side end;
+        def lapse($before; $after; $scripts):
+          ($before | own_checks) as $b
+          | ($after | own_checks) as $a
+          | if $before.merge_base == null or $after.merge_base == null then
+              "the pull request's own changes could not be found"
+            elif ($before.files | length) >= 300 or ($after.files | length) >= 300 then
+              "the pull request changes more files than GitHub lists"
+            elif any($b[], $a[]; .lines == null) then
+              "GitHub gives no patch to compare for \([$b, $a | to_entries[] | select(.value.lines == null) | .key] | unique | join(", "))"
+            elif ($b | keys) != ($a | keys) then
+              "the push changed which checks files the pull request changes: \(($b | keys) - ($a | keys) + (($a | keys) - ($b | keys)) | join(", "))"
+            elif $b != $a then
+              "the push changed the pull request's own changes to \([$b | keys[] | select($b[.] != $a[.])] | join(", "))"
+            elif any($scripts | to_entries[]; own_scripts(.value.before) != own_scripts(.value.after)) then
+              "the push changed the pull request's own changes to the scripts of \([$scripts | to_entries[] | select(own_scripts(.value.before) != own_scripts(.value.after)) | .key] | join(", "))"
+            else empty
+            end;
+        lapse(.[0]; .[1]; .[2])
     steps:
-      - name: Read the push, and take the label off when it changes the checks
+      - name: Compare the pull request's own changes to the checks before and after the push
         run: |
           set -euo pipefail
           say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
@@ -53,28 +93,39 @@ jobs:
             gh pr edit "$NUMBER" --remove-label checks-ok
             exit 0
           }
-          # The `scripts` of a package.json at a commit, or null where the file is not.
+          # The pull request's own changes at a commit: the merge base with the base branch, and
+          # every file changed since, with its patch (GitHub lists at most 300 files). A commit that
+          # cannot be compared, one a force push lost for example, takes the label off.
+          own_changes() {
+            gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" \
+              --jq '{merge_base: .merge_base_commit.sha,
+                     files: [.files[]? | {filename, previous_filename, status, patch}]}'
+          }
+          # The `scripts` of a package.json at a commit, as compact JSON, or null where the file is not.
           scripts_at() {
             gh api "repos/${GH_REPO}/contents/$1?ref=$2" --jq .content 2> /dev/null \
               | base64 -d | jq -c '.scripts // {}' || echo null
           }
-          # Every file the push changed (GitHub lists at most 300; a longer push counts as changing
-          # the checks). A push that cannot be compared, a force push of lost commits for one,
-          # counts the same way.
-          if ! pushed=$(gh api "repos/${GH_REPO}/compare/${BEFORE}...${AFTER}" \
-            --jq '[.files[]? | {filename, previous_filename}]'); then
-            lapse "the push could not be compared with the commit before it"
+          if ! before=$(own_changes "$BEFORE"); then
+            lapse "the commit before the push could not be compared with ${BASE_REF}"
           fi
-          if [ "$(jq length <<< "$pushed")" -ge 300 ]; then
-            lapse "the push changed more files than GitHub lists"
+          if ! after=$(own_changes "$AFTER"); then
+            lapse "the pushed commit could not be compared with ${BASE_REF}"
           fi
-          checks=$(jq -r "$CHECKS | join(\", \")" <<< "$pushed")
-          if [ -n "$checks" ]; then lapse "the push changed ${checks}"; fi
-          while IFS= read -r path; do
-            [ -n "$path" ] || continue
-            if [ "$(scripts_at "$path" "$BEFORE")" != "$(scripts_at "$path" "$AFTER")" ]; then
-              lapse "the push changed the scripts of ${path}"
-            fi
-          done < <(jq -r '[.[] | .filename, (.previous_filename // empty)]
-                          | map(select(test("(^|/)package\\.json$"))) | unique[]' <<< "$pushed")
-          say "Pull request ${NUMBER}: the push changed no check; checks-ok stays."
+          base_before=$(jq -r '.merge_base // empty' <<< "$before")
+          base_after=$(jq -r '.merge_base // empty' <<< "$after")
+          scripts='{}'
+          if [ -n "$base_before" ] && [ -n "$base_after" ]; then
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              scripts=$(jq -c --arg path "$path" \
+                --arg bb "$(scripts_at "$path" "$base_before")" --arg bh "$(scripts_at "$path" "$BEFORE")" \
+                --arg ab "$(scripts_at "$path" "$base_after")" --arg ah "$(scripts_at "$path" "$AFTER")" \
+                '.[$path] = {before: {base: $bb, head: $bh}, after: {base: $ab, head: $ah}}' <<< "$scripts")
+            done < <(printf '%s\n' "$before" "$after" \
+              | jq -rs '[.[].files[] | .filename, (.previous_filename // empty)]
+                        | map(select(test("(^|/)package\\.json$"))) | unique[]')
+          fi
+          reason=$(printf '%s\n' "$before" "$after" "$scripts" | jq -rs "$OWN_CHECKS")
+          if [ -n "$reason" ]; then lapse "$reason"; fi
+          say "Pull request ${NUMBER}: the push left the pull request's own changes to the checks as they were; checks-ok stays."
