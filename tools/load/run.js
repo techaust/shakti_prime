@@ -5,12 +5,20 @@
 //   LOAD_SCENARIO       ingestion (this machine only), callers, sales, import, search, or all
 //                       (several, comma-separated; on staging, all is every scenario but ingestion)
 //   LOAD_DURATION       the run's length in minutes (10)
+//   LOAD_RUNNER         where k6 runs, in words, for the record (`a developer machine`)
 // for example: k6 run -e LOAD_BASE_URL=http://localhost:3000 -e LOAD_ACCOUNTS_FILE=$PWD/tools/load/.out/k6-input-local.json -e LOAD_SCENARIO=callers -e LOAD_DURATION=2 tools/load/run.js
 // The thresholds are NFR-01's (`lib/nfr.js`); `handleSummary` writes the run's record to
 // `tools/load/results/` (LOAD_RESULTS_DIR) as JSON and Markdown.
 /* global __ENV */
-import { BASE_OPTIONS, checkSite, durationMinutes, TARGET } from './lib/k6.js';
-import { thresholdsFor } from './lib/nfr.js';
+import {
+  BASE_OPTIONS,
+  checkSite,
+  durationMinutes,
+  measureBaseline,
+  TARGET,
+  useBaseline,
+} from './lib/k6.js';
+import { CLIENT_TIME, thresholdsFor } from './lib/nfr.js';
 import { summaryMarkdown } from './lib/summary.js';
 import {
   callersActions,
@@ -68,10 +76,17 @@ function thresholds() {
   const out = thresholdsFor(measures);
   for (const [metric, limits] of Object.entries(thresholdsFor(['interaction']))) {
     if (metric === 'checks' || out[metric] === undefined) continue;
+    // The client's own time beside each scope, reported and never failing (`CLIENT_TIME`).
+    const client = [CLIENT_TIME.threshold];
+    out[CLIENT_TIME.metric] = client;
     for (const name of NAMES) {
       if (!SCENARIOS[name].measures.includes('interaction')) continue;
       out[`${metric}{scenario:${name}}`] = limits;
-      for (const action of SCENARIOS[name].actions) out[`${metric}{action:${action}}`] = limits;
+      out[`${CLIENT_TIME.metric}{scenario:${name}}`] = client;
+      for (const action of SCENARIOS[name].actions) {
+        out[`${metric}{action:${action}}`] = limits;
+        out[`${CLIENT_TIME.metric}{action:${action}}`] = client;
+      }
     }
   }
   return out;
@@ -83,11 +98,15 @@ export const options = {
   thresholds: thresholds(),
 };
 
-/** Before the first scenario: the site's health, then the actions each scenario calls. */
+/**
+ * Before the first scenario: the site's health, the network baseline from this runner, then the
+ * actions each scenario calls.
+ */
 export function setup() {
   checkSite();
   return {
     startedAt: new Date().toISOString(),
+    baselineMs: measureBaseline(),
     callers: NAMES.includes('callers') ? callersSetup() : null,
     sales: NAMES.includes('sales') ? salesSetup() : null,
     import: NAMES.includes('import') ? importSetup() : null,
@@ -95,23 +114,28 @@ export function setup() {
   };
 }
 
-export function ingestion() {
+export function ingestion(data) {
+  useBaseline(data.baselineMs);
   ingestionIteration();
 }
 
 export function callers(data) {
+  useBaseline(data.baselineMs);
   callersIteration(data.callers);
 }
 
 export function sales(data) {
+  useBaseline(data.baselineMs);
   salesIteration(data.sales);
 }
 
 export function importRun(data) {
+  useBaseline(data.baselineMs);
   importIteration(data.import);
 }
 
 export function search(data) {
+  useBaseline(data.baselineMs);
   searchIteration(data.search);
 }
 
@@ -126,6 +150,8 @@ export function handleSummary(data) {
     kind: TARGET.kind,
     duration: `${String(MINUTES)} minutes`,
     startedAt,
+    runner: __ENV.LOAD_RUNNER ?? 'a developer machine',
+    baselineMs: data.setup_data?.baselineMs ?? null,
   });
   return {
     stdout: `\n${markdown}\n`,

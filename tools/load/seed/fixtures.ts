@@ -26,7 +26,8 @@ import {
 } from '../../../packages/domain/src/index';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up';
 import { actor, type LoadAuth } from './auth';
-import { inTurns, LOAD_CLIENT } from './people';
+import { SEED_OPTIONS } from './options';
+import { inTurns } from './people';
 import type { ConverterFixture, LoadState } from './state';
 
 /** The mark on every record of the load test a person can see. */
@@ -92,7 +93,7 @@ export interface FixtureDeps {
   log: (line: string) => void;
 }
 
-const options = { client: LOAD_CLIENT };
+const options = SEED_OPTIONS;
 
 function read<T>(principal: Principal, name: string, query: Parameters<typeof executeQuery<T>>[2]) {
   return executeQuery(principal, {}, query, { name });

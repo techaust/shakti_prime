@@ -6,9 +6,10 @@
 // from the first call to the last batch is held to NFR-01's 50k-row import under 5 minutes; the
 // single calls are not interactions, since a preview of 50,000 rows is no click's answer.
 /* global __ENV, __VU, __ITER */
-import { fail, sleep } from 'k6';
+import { check, fail, sleep } from 'k6';
 import crypto from 'k6/crypto';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up.js';
+import { failedImportMs } from '../lib/nfr.js';
 import { ACCOUNTS, callAction, discoverActions, metrics, sendUpload, TARGET } from '../lib/k6.js';
 
 const UPLOAD_PAGE = '/imports/new';
@@ -57,7 +58,7 @@ function waitFor(read, done, what) {
   }
 }
 
-export function importIteration(uploadIds) {
+function runImport(uploadIds, started) {
   const me = ACCOUNTS.importers[(__VU - 1) % ACCOUNTS.importers.length];
   const rows = Math.min(Number(__ENV.LOAD_IMPORT_ROWS ?? '50000'), 50_000);
   // Numbers from 90 million up, counted from the run's start, apart from the seed's.
@@ -65,7 +66,6 @@ export function importIteration(uploadIds) {
   const body = leadList(rows, first);
   const call = (page, ids, name, args) =>
     callAction(me.cookie, page, ids, name, args, { timed: false });
-  const started = Date.now();
 
   const upload = call(UPLOAD_PAGE, uploadIds, 'startUpload', [
     {
@@ -129,8 +129,25 @@ export function importIteration(uploadIds) {
     'The commit',
   );
   const total = Date.now() - started - discovery;
-  metrics.import.add(total, { rows: String(rows) });
+  metrics.import.add(total, { outcome: 'committed' });
   console.log(
     `${TARGET.origin}: ${String(done.committedRows)} of ${String(rows)} rows committed in ${String(Math.round(total / 1000))} s`,
   );
+}
+
+/**
+ * One import, with its outcome recorded either way: a committed import adds its time to the
+ * requirement's metric; one that fails, is refused or waits too long records a failed check and a
+ * sample over the limit (`failedImportMs`), so the threshold fails with it (review finding 4).
+ */
+export function importIteration(uploadIds) {
+  const started = Date.now();
+  try {
+    runImport(uploadIds, started);
+  } catch (error) {
+    check(null, { 'import committed': () => false });
+    metrics.import.add(failedImportMs(Date.now() - started), { outcome: 'failed' });
+    throw error;
+  }
+  check(null, { 'import committed': () => true });
 }

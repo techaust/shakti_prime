@@ -8,6 +8,8 @@ export const REQUIREMENTS = [
   {
     key: 'interaction',
     requirement: 'NFR-01 p95 interaction < 300 ms',
+    // The client's time less the network baseline the run measured first (`k6.js`), so the figure
+    // is the app's, wherever the runner is; the client's own time is kept beside it.
     metric: 'nfr01_p95_interaction_under_300ms',
     threshold: 'p(95)<300',
     stat: 'p(95)',
@@ -48,4 +50,43 @@ export function requirement(key) {
   const found = REQUIREMENTS.find((r) => r.key === key);
   if (found === undefined) throw new Error(`no requirement ${key}`);
   return found;
+}
+
+/**
+ * The client's own time of each interaction, network included, kept beside the requirement for the
+ * record: its thresholds never fail (`p(95)>=0`), they only make k6 report each scope.
+ */
+export const CLIENT_TIME = {
+  metric: 'load_interaction_client_ms',
+  label: 'Client time of an interaction, network included (not held to a limit)',
+  threshold: 'p(95)>=0',
+};
+
+/** How many round trips to the health route the baseline is the median of. */
+export const BASELINE_TRIPS = 20;
+
+/** The median of a list of times, or 0 for none. */
+export function median(times) {
+  if (times.length === 0) return 0;
+  const sorted = [...times].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** An interaction's time net of the network baseline, never below zero. */
+export function netOfBaseline(clientMs, baselineMs) {
+  return Math.max(0, clientMs - baselineMs);
+}
+
+/** The import's limit in milliseconds, read from its threshold. */
+export function importLimitMs() {
+  return Number(/<(\d+)$/.exec(requirement('import').threshold)[1]);
+}
+
+/**
+ * The sample a failed or timed-out import records: its time, or just over the limit when it ended
+ * sooner, so the import's threshold fails with it (review finding 4).
+ */
+export function failedImportMs(elapsedMs) {
+  return Math.max(elapsedMs, importLimitMs() + 1);
 }

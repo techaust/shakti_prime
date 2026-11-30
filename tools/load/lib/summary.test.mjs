@@ -2,7 +2,16 @@
 // `node --test tools/load/lib/*.test.mjs`: the thresholds and the run's record.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { REQUIREMENTS, requirement, thresholdsFor } from './nfr.js';
+import {
+  CLIENT_TIME,
+  failedImportMs,
+  importLimitMs,
+  median,
+  netOfBaseline,
+  REQUIREMENTS,
+  requirement,
+  thresholdsFor,
+} from './nfr.js';
 import { summaryMarkdown, summaryRows } from './summary.js';
 
 test('each threshold is NFR-01’s figure, on a metric named after it', () => {
@@ -44,6 +53,10 @@ const data = {
       values: { count: 400, 'p(95)': 310.06 },
       thresholds: { 'p(95)<300': { ok: false } },
     },
+    'load_interaction_client_ms{action:listCallQueue}': {
+      values: { count: 400, 'p(95)': 512.06 },
+      thresholds: { 'p(95)>=0': { ok: true } },
+    },
     nfr01_import_50k_rows_under_5min: { values: { count: 0 } },
     checks: {
       values: { rate: 0.9975, passes: 3990, fails: 10 },
@@ -74,6 +87,15 @@ test('the record has a row per requirement and interaction measured, and the che
       result: 'missed',
     },
     {
+      requirement: 'Client time of an interaction, network included (not held to a limit)',
+      scope: 'action listCallQueue',
+      measured: 512.1,
+      unit: 'ms',
+      stat: 'p(95)',
+      count: 400,
+      result: 'reported',
+    },
+    {
       requirement: 'Answers as expected (at least 99 %)',
       scope: 'all',
       measured: 99.8,
@@ -92,7 +114,14 @@ test('the Markdown names the run and holds the table', () => {
     kind: 'local',
     duration: '10 minutes',
     startedAt: '2026-11-30T10:00:00.000Z',
+    runner: 'a GitHub-hosted runner',
+    baselineMs: 201.5,
   });
+  assert.match(
+    text,
+    /Runner: a GitHub-hosted runner\. Network baseline: 201\.5 ms, the median of 20/,
+  );
+  assert.match(text, /client time less that baseline/);
   assert.match(text, /^### Load run: callers$/m);
   assert.match(
     text,
@@ -102,4 +131,19 @@ test('the Markdown names the run and holds the table', () => {
     text,
     /\| Answers as expected \(at least 99 %\) \| all \| 99\.8 % \(rate\) \| 4000 \| met \|/,
   );
+});
+
+test('an interaction is held to its time net of the network baseline', () => {
+  assert.equal(median([240, 200, 210, 900]), 225);
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([]), 0);
+  assert.equal(netOfBaseline(450, 200), 250);
+  assert.equal(netOfBaseline(150, 200), 0);
+  assert.equal(CLIENT_TIME.threshold, 'p(95)>=0');
+});
+
+test('a failed or timed-out import counts as over the limit', () => {
+  assert.equal(importLimitMs(), 300_000);
+  assert.equal(failedImportMs(12_000), 300_001);
+  assert.equal(failedImportMs(600_000), 600_000);
 });

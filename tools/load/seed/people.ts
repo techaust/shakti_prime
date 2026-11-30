@@ -14,10 +14,8 @@ import {
   setPresence,
 } from '../../../packages/domain/src/index';
 import { actor, type LoadAuth } from './auth';
+import { SEED_OPTIONS } from './options';
 import type { LoadAccount, LoadRole, LoadState } from './state';
-
-/** What the audit rows record as the device of the seed's changes, as the demo loader does. */
-export const LOAD_CLIENT = { ip: null, device: 'tools/load/seed' } as const;
 
 const ROLE_KEYS: Record<LoadRole, StaffRoleKey> = {
   caller: 'tele_caller_cc',
@@ -118,7 +116,7 @@ export async function preparePeople(
 ): Promise<void> {
   const people = await everyone(deps.operator);
   const byEmail = new Map(people.map((u) => [u.email, u]));
-  const options = { client: LOAD_CLIENT };
+  const options = SEED_OPTIONS;
   const accounts: LoadAccount[] = [];
 
   await inTurns(planned, 4, async (plan) => {
@@ -199,15 +197,7 @@ async function importerSecret(
   const kept = state.accounts.find((a) => a.email === email)?.totpSecret;
   if (user.twoFactorEnabled && kept !== undefined) return kept;
   if (user.twoFactorEnabled) {
-    await executeCommand(
-      deps.operator,
-      {},
-      resetTwoFactor,
-      { userId: user.id },
-      {
-        client: LOAD_CLIENT,
-      },
-    );
+    await executeCommand(deps.operator, {}, resetTwoFactor, { userId: user.id }, SEED_OPTIONS);
     deps.log(`reset the authenticator app of ${email}, whose secret this machine did not hold`);
   }
   const session = await deps.auth.signIn(email, deps.password);

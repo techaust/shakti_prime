@@ -10,7 +10,8 @@
 // k6 reads (`tools/load/.out/k6-input-<local|staging>.json`), good for 12 hours of idleness.
 // Options: --email-domain <domain> (example.com), --staging-ref <project ref> (staging only),
 // --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
-// --leads <n> (100000) and --import-rows <n> (150000).
+// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long, on
+// staging, the seed waits for the queue to deliver the volume's events before Triage is on again).
 // LOAD_TEST_PASSWORD is the load accounts' password, which this command sets and signs in with;
 // it is never written down. Every write is a domain command, as the first Executive, a load
 // account or the platform, as the app itself would make it.
@@ -27,6 +28,7 @@ import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
 import { plannedAccounts, preparePeople } from './people';
 import { readState, writeState } from './state';
+import { pauseTriage, resumeTriage } from './triage';
 import { importVolume, ingestVolume } from './volume';
 
 function arg(name: string): string | undefined {
@@ -52,7 +54,7 @@ function log(line: string): void {
 const action = process.argv[2];
 if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
   console.error(
-    'usage: load-data.ts prepare|volume|accounts [--email-domain <domain>] [--staging-ref <ref>] [--callers <n>] [--converters <n>] [--sized-leads <n>] [--leads <n>] [--import-rows <n>]',
+    'usage: load-data.ts prepare|volume|accounts [--email-domain <domain>] [--staging-ref <ref>] [--callers <n>] [--converters <n>] [--sized-leads <n>] [--leads <n>] [--import-rows <n>] [--drain-minutes <n>]',
   );
   process.exit(1);
 }
@@ -62,6 +64,10 @@ if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
 // the site the sessions are for (BETTER_AUTH_URL: a local server or the staging site).
 let kind: 'local' | 'staging';
 let origin: string;
+
+/** Staging's Supabase project (migrate.yml) and its files bucket (`infra/aws/files.yaml`). */
+const STAGING_PROJECT_REF = 'azydxxvlboivablvvojp';
+const STAGING_FILES_BUCKET = 'shakti-prime-staging-files';
 try {
   const database = demoTarget(process.env, arg('staging-ref'));
   const site = checkTarget(process.env.BETTER_AUTH_URL);
@@ -70,6 +76,18 @@ try {
   }
   kind = site.kind;
   origin = site.origin;
+  if (kind === 'staging') {
+    // Staging is one project and one files bucket, named here, so a `.env` that mixes another
+    // environment's database or bucket with staging's site is refused (review finding 7).
+    if (arg('staging-ref') !== STAGING_PROJECT_REF) {
+      throw new TargetRefused(`--staging-ref must be staging's project, ${STAGING_PROJECT_REF}.`);
+    }
+    if (process.env.FILES_BUCKET !== STAGING_FILES_BUCKET) {
+      throw new TargetRefused(
+        `FILES_BUCKET must be staging's bucket, ${STAGING_FILES_BUCKET}, so the import's list goes there.`,
+      );
+    }
+  }
 } catch (error) {
   if (error instanceof DemoTargetRefused || error instanceof TargetRefused) {
     console.error(`refused: ${error.message}`);
@@ -113,7 +131,7 @@ if (operator.kind !== 'ready') {
 }
 console.log(`acting as: ${operator.name}`);
 
-const state = readState(kind, origin, emailDomain);
+const state = readState(kind, origin, emailDomain, operator.principal.id);
 const save = () => {
   writeState(kind, state);
 };
@@ -141,8 +159,15 @@ try {
     log('prepared: run volume next, then accounts before each k6 run');
   } else if (action === 'volume') {
     const volumeDeps = { kind, log, save };
-    await ingestVolume(volumeDeps, state, count('leads', 100_000));
+    const leads = count('leads', 100_000);
     const rows = count('import-rows', 150_000);
+    const triage = { operator: operator.principal, kind, log, save };
+    // Triage is off in the load companies while the volume is written, and on again after.
+    if (leads + rows > 0) {
+      const companies = [...new Set(state.accounts.map((a) => a.entityId))];
+      await pauseTriage(triage, state, companies);
+    }
+    await ingestVolume(volumeDeps, state, leads);
     if (rows > 0) {
       const importer = state.accounts.find((a) => a.role === 'importer');
       if (importer === undefined) throw new Error('no load importer: run prepare first');
@@ -155,6 +180,7 @@ try {
         rows,
       );
     }
+    await resumeTriage(triage, state, count('drain-minutes', 120));
     log(
       `the load data now holds ${String(state.volume.ingested)} website enquiries and ${String(state.volume.imported)} imported leads`,
     );

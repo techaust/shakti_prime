@@ -66,15 +66,28 @@ test('k6 is told to refuse production by name too', () => {
   assert.deepEqual(BLOCKED_HOSTNAMES, ['shaktiprime.com', '*.shaktiprime.com']);
 });
 
-test('a signed upload address is followed only to the target or, for staging, to S3', () => {
+test('a signed upload address is followed only to the target or staging’s own bucket', () => {
   const local = checkTarget('http://localhost:3033');
   const staging = checkTarget(STAGING_ORIGIN);
+  const bucket = 'https://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com/1/import/a.csv';
   assert.equal(allowedFollowUp(local, 'http://localhost:3033/api/v1/files/local/abc'), true);
-  assert.equal(allowedFollowUp(local, 'https://bucket.s3.ap-south-1.amazonaws.com/k'), false);
+  assert.equal(allowedFollowUp(local, bucket), false);
   assert.equal(allowedFollowUp(local, 'http://localhost:3034/api/v1/files/local/abc'), false);
-  assert.equal(allowedFollowUp(staging, 'https://bucket.s3.ap-south-1.amazonaws.com/k?x=1'), true);
-  assert.equal(allowedFollowUp(staging, 'http://bucket.s3.ap-south-1.amazonaws.com/k'), false);
-  assert.equal(allowedFollowUp(staging, 'https://amazonaws.com.example.com/k'), false);
-  assert.equal(allowedFollowUp(staging, 'https://shaktiprime.com/api/v1/files/local/abc'), false);
-  assert.equal(allowedFollowUp(staging, undefined), false);
+  assert.equal(allowedFollowUp(staging, `${bucket}?X-Amz-Signature=1`), true);
+  assert.equal(
+    allowedFollowUp(staging, 'https://s3.ap-south-1.amazonaws.com/shakti-prime-staging-files/k'),
+    true,
+  );
+  for (const other of [
+    'https://shakti-prime-dev-files.s3.ap-south-1.amazonaws.com/k',
+    'https://shakti-prime-production-files.s3.ap-south-1.amazonaws.com/k',
+    'https://bucket.s3.ap-south-1.amazonaws.com/k',
+    'https://s3.ap-south-1.amazonaws.com/shakti-prime-staging-files-x/k',
+    'https://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com.example.com/k',
+    'http://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com/k',
+    'https://shaktiprime.com/api/v1/files/local/abc',
+    undefined,
+  ]) {
+    assert.equal(allowedFollowUp(staging, other), false, String(other));
+  }
 });

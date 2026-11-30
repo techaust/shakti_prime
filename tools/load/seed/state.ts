@@ -43,45 +43,69 @@ export interface ConverterFixture {
 export interface LoadState {
   origin: string;
   emailDomain: string;
+  /**
+   * The first Executive the seed acts as, which names the database: a state kept from an earlier
+   * database at the same address is refused, not applied to rows that are gone (review finding 9).
+   */
+  operatorId: string;
   accounts: LoadAccount[];
   ingestKeys: LoadIngestKey[];
   items: { pumpId: string; cableId: string } | null;
   converters: ConverterFixture[];
-  volume: { ingested: number; imported: number; nextNumber: number };
+  volume: {
+    ingested: number;
+    imported: number;
+    nextNumber: number;
+    /** Companies whose Triage agent the seed switched off and has not switched on again. */
+    triagePaused: number[];
+  };
 }
 
 export function statePath(kind: 'local' | 'staging'): string {
   return join(OUT_DIR, `state-${kind}.json`);
 }
 
-export function emptyState(origin: string, emailDomain: string): LoadState {
+export function emptyState(origin: string, emailDomain: string, operatorId: string): LoadState {
   return {
     origin,
     emailDomain,
+    operatorId,
     accounts: [],
     ingestKeys: [],
     items: null,
     converters: [],
-    // Numbers below a million are left to the k6 ingestion run, which counts up from its own start.
-    volume: { ingested: 0, imported: 0, nextNumber: 1_000_000 },
+    // Numbers below a million are left to the k6 ingestion run (`scenarios/ingestion.js`).
+    volume: { ingested: 0, imported: 0, nextNumber: 1_000_000, triagePaused: [] },
   };
 }
 
-/** The state of an earlier run against the same site, or a fresh one. */
-export function readState(kind: 'local' | 'staging', origin: string, emailDomain: string) {
+/** The state of an earlier run against the same site and database, or a fresh one. */
+export function readState(
+  kind: 'local' | 'staging',
+  origin: string,
+  emailDomain: string,
+  operatorId: string,
+): LoadState {
   let text: string;
   try {
     text = readFileSync(statePath(kind), 'utf8');
   } catch {
-    return emptyState(origin, emailDomain);
+    return emptyState(origin, emailDomain, operatorId);
   }
-  const state = JSON.parse(text) as LoadState;
+  const state = JSON.parse(text) as Partial<LoadState> & Pick<LoadState, 'origin' | 'emailDomain'>;
   if (state.origin !== origin || state.emailDomain !== emailDomain) {
     throw new Error(
       `${statePath(kind)} belongs to ${state.origin} with @${state.emailDomain}: move it aside first.`,
     );
   }
-  return state;
+  if (state.operatorId !== operatorId) {
+    throw new Error(
+      `${statePath(kind)} was made on another database (another first Executive): move it aside first.`,
+    );
+  }
+  const full = state as LoadState;
+  full.volume = { triagePaused: [], ...full.volume };
+  return full;
 }
 
 export function writeState(kind: 'local' | 'staging', state: LoadState): void {

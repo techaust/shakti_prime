@@ -7,6 +7,7 @@
 //   then `imports.job.create`, map, preview, commit and the worker's batches, as Imports does.
 import { IMPORT_LIMITS, newId, type Principal } from '../../../packages/contracts/src/index';
 import {
+  commitImportBatch,
   commitImportJob,
   createImportJob,
   executeCommand,
@@ -22,9 +23,9 @@ import { requireFileStore } from '../../../apps/web/src/files/uploads';
 import { completeUploadFor, presignUpload } from '../../../apps/web/src/files/uploads';
 import { handleFileUploaded } from '../../../apps/web/src/workers/files/handle-file-uploaded';
 import { systemWorkersPrincipal } from '../../../apps/web/src/workers/events/system-principal';
-import { runImportCommit } from '../../../apps/web/src/workers/imports';
 import { madeUpMobile, madeUpPerson } from '../lib/made-up';
-import { inTurns, LOAD_CLIENT } from './people';
+import { commitInBatches, SEED_OPTIONS } from './options';
+import { inTurns } from './people';
 import type { LoadState } from './state';
 
 export interface VolumeDeps {
@@ -81,7 +82,7 @@ export async function ingestVolume(
           message: 'Load test enquiry',
           ...(keyId === undefined ? {} : { ingestKeyId: keyId }),
         },
-        { client: LOAD_CLIENT },
+        SEED_OPTIONS,
       );
       outcomes[out.outcome] += 1;
       done += 1;
@@ -168,7 +169,7 @@ async function importOne(
   const started = performance.now();
   const first = state.volume.nextNumber;
   const bytes = csvOf(first, rows);
-  const call = { requestId: newId(), options: { client: LOAD_CLIENT } };
+  const call = { requestId: newId(), options: SEED_OPTIONS };
   const store = requireFileStore();
   const slot = await presignUpload(
     importer,
@@ -234,8 +235,10 @@ async function importOne(
   );
   const previewed = await executeCommand(importer, scope, previewImportJob, ref, call.options);
   await executeCommand(importer, scope, commitImportJob, ref, call.options);
-  // The worker's batches, run here to the end, as the import worker runs them.
-  const done = await runImportCommit({ jobId: job.id, entityId, userId: importer.id });
+  // The worker's batches, run here to the end, one transaction each, with no outbox nudge.
+  const done = await commitInBatches((options) =>
+    executeCommand(importer, scope, commitImportBatch, ref, options),
+  );
   if (done.state !== 'committed') throw new Error(`the import ended ${done.state}`);
   state.volume.nextNumber = first + rows;
   state.volume.imported += done.committedRows;

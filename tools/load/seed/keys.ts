@@ -12,7 +12,8 @@ import {
 import { join } from 'node:path';
 import type { LoadAuth } from './auth';
 import { LOAD_MARK } from './fixtures';
-import { inTurns, LOAD_CLIENT } from './people';
+import { SEED_OPTIONS } from './options';
+import { inTurns } from './people';
 import { OUT_DIR, writeJson, type LoadState } from './state';
 
 const KEY_LABEL = `Load test website ${LOAD_MARK}`;
@@ -57,7 +58,7 @@ export async function prepareKeys(
         keyHash: made.keyHash,
         keyHint: made.keyHint,
       },
-      { client: LOAD_CLIENT },
+      SEED_OPTIONS,
     );
     keys.push({ entityId, entityCode: code, keyId: row.id, key: made.key });
     log(`made the load key of ${code}`);

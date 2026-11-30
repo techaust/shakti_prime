@@ -11,8 +11,8 @@ import {
   ACCOUNTS,
   callAction,
   discoverActions,
-  metrics,
   openPage,
+  recordInteraction,
   thinkTime,
   uuid,
 } from '../lib/k6.js';
@@ -49,7 +49,7 @@ export function callersIteration(ids) {
   const think = Number(__ENV.LOAD_THINK_SECONDS ?? '5');
   if (__ITER % 10 === 0) {
     const page = openPage(me.cookie, PAGE);
-    metrics.interaction.add(page.timings.duration, { action: 'page /calling' });
+    recordInteraction(page.timings.duration, 'page /calling');
   }
   const queue = callAction(me.cookie, PAGE, ids, 'listCallQueue', [{ limit: 50 }]);
   const items = queue.ok ? queue.data.items : [];
@@ -70,8 +70,9 @@ export function callersIteration(ids) {
         ids,
         'logCall',
         [{ ...ref, dispositionId: retry.id, durationSeconds: 20 }, uuid()],
-        // The lead can change under the caller (a colleague's call, the retry rule).
-        { expectRefusal: ['conflict'] },
+        // The lead can change under the caller (a colleague's call, the retry rule): the action
+        // answers the catalogue reason (`errorKey()`), not the code.
+        { expectRefusal: ['call_lead_closed', 'concurrent_change', 'conflict'] },
       );
     }
   }

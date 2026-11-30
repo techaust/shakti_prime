@@ -13,7 +13,7 @@ import {
   laterScriptPaths,
   scriptPaths,
 } from './next-action.js';
-import { requirement } from './nfr.js';
+import { BASELINE_TRIPS, CLIENT_TIME, median, netOfBaseline, requirement } from './nfr.js';
 import { allowedFollowUp, BLOCKED_HOSTNAMES, checkTarget } from './target.js';
 
 // The address check runs as the script loads, before any request: a refused address stops k6
@@ -47,6 +47,7 @@ export const BASE_OPTIONS = {
 
 export const metrics = {
   interaction: new Trend(requirement('interaction').metric, true),
+  interactionClient: new Trend(CLIENT_TIME.metric, true),
   ingestion: new Trend(requirement('ingestion').metric, true),
   import: new Trend(requirement('import').metric, true),
   refused: new Counter('load_answers_refused'),
@@ -102,6 +103,41 @@ export function checkSite() {
     ok = false;
   }
   if (!ok) fail(`${TARGET.origin} did not answer its health check (status ${String(res.status)})`);
+}
+
+/**
+ * The network's share of every call, measured once before the scenarios start: the median of
+ * `BASELINE_TRIPS` round trips from this runner to the health route, which touches nothing (no
+ * database, no session). It is the trip to the site and back plus the platform's own handling.
+ */
+export function measureBaseline() {
+  const times = [];
+  for (let i = 0; i < BASELINE_TRIPS; i++) {
+    const res = http.get(`${TARGET.origin}/api/v1/health`, {
+      redirects: 0,
+      tags: { name: 'baseline' },
+    });
+    if (res.status === 200) times.push(res.timings.duration);
+  }
+  if (times.length < BASELINE_TRIPS / 2) fail('the health route did not answer the baseline trips');
+  return Math.round(median(times) * 10) / 10;
+}
+
+// The baseline this virtual user subtracts, from the run's `setup()` (`useBaseline`).
+let baselineMs = 0;
+
+/** Sets the network baseline of the run in this virtual user. */
+export function useBaseline(ms) {
+  baselineMs = typeof ms === 'number' && ms > 0 ? ms : 0;
+}
+
+/**
+ * Records one interaction: the client's time as k6 measured it, and the same time less the
+ * network baseline, which is what NFR-01's 300 ms at the 95th percentile is held to.
+ */
+export function recordInteraction(clientMs, action) {
+  metrics.interactionClient.add(clientMs, { action });
+  metrics.interaction.add(netOfBaseline(clientMs, baselineMs), { action });
 }
 
 /** Opens a page as a signed-in person; answers the response. Tagged by its path, not its query. */
@@ -175,7 +211,7 @@ export function callAction(cookie, page, ids, name, args, options = {}) {
   const accepted = answered && (result.ok || (options.expectRefusal ?? []).includes(result.error));
   check(res, { [`${name} answered as expected`]: () => accepted });
   if (answered && !result.ok) metrics.refused.add(1, { action: name, error: String(result.error) });
-  if (options.timed !== false) metrics.interaction.add(res.timings.duration, { action: name });
+  if (options.timed !== false) recordInteraction(res.timings.duration, name);
   return result ?? { ok: false, error: `status ${String(res.status)}` };
 }
 

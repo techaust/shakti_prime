@@ -67,13 +67,22 @@ export function checkTarget(raw) {
 }
 
 /**
+ * Staging's files bucket (`infra/aws/files.yaml`, in Mumbai), in the two address forms S3 signs:
+ * the bucket's own host, or the regional host with the bucket as the first part of the path.
+ */
+const STAGING_BUCKET_ADDRESSES = [
+  'https://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com/',
+  'https://s3.ap-south-1.amazonaws.com/shakti-prime-staging-files/',
+];
+
+/**
  * Whether an address the server answered (an upload's signed address) may be called during the
- * run: the target itself, or, for staging, the files bucket's https address on Amazon S3, which the
- * staging site signs for its own uploads.
+ * run: the target itself, or, for staging, staging's own files bucket and no other host (review
+ * finding 8).
  */
 export function allowedFollowUp(target, address) {
   if (typeof address !== 'string') return false;
   if (address.startsWith(`${target.origin}/`)) return true;
   if (target.kind !== 'staging') return false;
-  return /^https:\/\/[a-z0-9.-]+\.amazonaws\.com\//.test(address);
+  return STAGING_BUCKET_ADDRESSES.some((start) => address.startsWith(start));
 }

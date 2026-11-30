@@ -71,8 +71,9 @@ export function ingestionConfig(minutes) {
 
 export function ingestionIteration() {
   const key = ACCOUNTS.ingestKeys[(__VU + __ITER) % ACCOUNTS.ingestKeys.length];
-  // Numbers counted from the run's start in seconds: apart from the seed's, and from earlier runs.
-  const n = (Math.floor(Date.now() / 1000) % 900_000) * 100 + ((__VU * 7 + __ITER) % 100);
+  // Numbers below 1,000,000, the block the seed leaves to this run (`seed/state.ts`), counted from
+  // the run's start in seconds, so they differ from the seed's and, mostly, from earlier runs'.
+  const n = (Math.floor(Date.now() / 1000) % 10_000) * 100 + ((__VU * 7 + __ITER) % 100);
   const person = madeUpPerson(n);
   const res = http.post(
     `${TARGET.origin}/api/v1/ingest/leads`,

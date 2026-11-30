@@ -2,7 +2,7 @@
 // The record of a load run (k6's `handleSummary`): one row per requirement and per interaction it
 // measured, with the value, the limit and whether it was met, as Markdown for the job summary and
 // the results table of docs/04-architecture-appendix/load-test.md. Pure, so `node --test` checks it.
-import { REQUIREMENTS } from './nfr.js';
+import { CLIENT_TIME, REQUIREMENTS } from './nfr.js';
 
 function round(value) {
   return Math.round(value * 10) / 10;
@@ -16,7 +16,8 @@ function scopeOf(name, metric) {
 }
 
 /** Whether every threshold of a metric held. */
-function met(entry) {
+function met(entry, name) {
+  if (name.startsWith(CLIENT_TIME.metric)) return 'reported';
   const thresholds = entry.thresholds ?? {};
   const results = Object.values(thresholds);
   if (results.length === 0) return 'no limit';
@@ -30,7 +31,13 @@ function met(entry) {
 export function summaryRows(data) {
   const rows = [];
   const metrics = data.metrics ?? {};
-  for (const r of REQUIREMENTS) {
+  // Each requirement, then the interactions' client time beside the first.
+  const measures = [
+    REQUIREMENTS[0],
+    { requirement: CLIENT_TIME.label, metric: CLIENT_TIME.metric, stat: 'p(95)', unit: 'ms' },
+    ...REQUIREMENTS.slice(1),
+  ];
+  for (const r of measures) {
     const names = Object.keys(metrics)
       .filter((name) => name === r.metric || name.startsWith(`${r.metric}{`))
       .sort((a, b) => (a === r.metric ? -1 : b === r.metric ? 1 : a.localeCompare(b)));
@@ -44,7 +51,7 @@ export function summaryRows(data) {
         unit: r.unit,
         stat: r.stat,
         count: values.count ?? null,
-        result: met(metrics[name]),
+        result: met(metrics[name], name),
       });
     }
   }
@@ -58,7 +65,7 @@ export function summaryRows(data) {
       unit: '%',
       stat: 'rate',
       count: (values.passes ?? 0) + (values.fails ?? 0),
-      result: met(checks),
+      result: met(checks, 'checks'),
     });
   }
   return rows;
@@ -70,6 +77,13 @@ export function summaryMarkdown(data, run) {
     `### Load run: ${run.scenarios}`,
     '',
     `Target ${run.origin} (${run.kind}), ${run.duration}, started ${run.startedAt}.`,
+    '',
+    `Runner: ${run.runner}. Network baseline: ${
+      run.baselineMs === null ? 'not measured' : `${String(run.baselineMs)} ms`
+    }, the median of 20 round trips from the runner to the site's health route before the run.`,
+    "The NFR-01 interaction rows are the client time less that baseline, the app's share of each",
+    'interaction; the client time rows are as k6 measured them, the trip from the runner included.',
+    'Ingestion and the import are client times.',
     '',
     '| Requirement | Scope | Measured | Samples | Result |',
     '|---|---|---|---|---|',

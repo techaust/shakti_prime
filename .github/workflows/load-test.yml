@@ -15,10 +15,15 @@ name: Load test
 # decision of 30-11-2026), since staging checks every enquiry with a real Turnstile secret that no
 # load run can answer. `all` here is the other four together.
 #
-# The repository secret, the owner's to add (staging's, with the `_STAGING` suffix of migrate.yml):
-# LOAD_TEST_ACCOUNTS_STAGING, the file `tools/load/seed/load-data.ts accounts` writes for staging
+# The secret lives in the GitHub environment `load-test-staging`, which the owner creates with
+# the owner as its required reviewer (so each run waits for the owner's yes) and the one secret
+# inside it, LOAD_TEST_ACCOUNTS: the file `tools/load/seed/load-data.ts accounts` writes for staging
 # (the load accounts' sessions, good for 12 hours of idleness, and the fixtures), made again before
-# each run.
+# each run and cleared after it (docs/04-architecture-appendix/load-test.md §4).
+#
+# The interaction figures are held to NFR-01 net of the network baseline the run measures first:
+# the runner is GitHub-hosted, and GitHub chooses its region (usually the United States), while
+# staging runs in Mumbai (§1 of the page above).
 on:
   workflow_dispatch:
     inputs:
@@ -45,8 +50,11 @@ jobs:
     name: Load test (${{ inputs.scenario }})
     runs-on: ubuntu-latest
     timeout-minutes: 270
+    # The owner's approval and the one secret (above); the owner creates it, never this workflow.
+    environment: load-test-staging
     env:
       LOAD_BASE_URL: https://shakti-prime-staging.vercel.app
+      LOAD_RUNNER: a GitHub-hosted runner (ubuntu-latest, in a region GitHub chooses, usually the United States)
     steps:
       - name: Only from main, and no ingestion on staging
         env:
@@ -71,10 +79,10 @@ jobs:
           k6-version: '1.8.3'
       - name: The accounts file
         env:
-          ACCOUNTS: ${{ secrets.LOAD_TEST_ACCOUNTS_STAGING }}
+          ACCOUNTS: ${{ secrets.LOAD_TEST_ACCOUNTS }}
         run: |
           if [ -z "$ACCOUNTS" ]; then
-            echo 'The secret LOAD_TEST_ACCOUNTS_STAGING is empty: make the file with load-data.ts accounts and add it.'
+            echo 'The secret LOAD_TEST_ACCOUNTS of the environment load-test-staging is empty: make the file with load-data.ts accounts and add it.'
             exit 1
           fi
           umask 077
