@@ -7,9 +7,10 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { loadThreadVisitOffers } from '../../actions/visits';
+import { momentValues } from '../../components/date-time';
 import { FailureMessage } from '../../components/screens/failure';
 import { useQuery } from '../../components/screens/use-command';
-import { formatDate, formatDateTime } from '../format';
+import { formatDate } from '../format';
 import { istDay } from '../ist';
 import { istTime } from '../schedule';
 
@@ -91,10 +92,10 @@ export function VisitOffersLine({ entityId, threadId }: { entityId: number; thre
             <p className="text-text-muted flex flex-wrap items-center gap-2">
               <span>
                 {first.projectNo === null
-                  ? t('offeredAt', { when: formatDateTime(first.offeredAt) })
-                  : t('offeredFor', {
+                  ? t.rich('offeredAt', momentValues(first.offeredAt))
+                  : t.rich('offeredFor', {
+                      ...momentValues(first.offeredAt),
                       projectNo: first.projectNo,
-                      when: formatDateTime(first.offeredAt),
                     })}
               </span>
               <StatusBadge tone={OUTCOME_TONE[outcome]}>{t(`outcome.${outcome}`)}</StatusBadge>

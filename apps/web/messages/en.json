@@ -6151,8 +6151,8 @@
     "visitOffers": {
       "label": "Visit times offered by the assistant",
       "heading": "Visit times the assistant offered",
-      "offeredAt": "Offered {when}",
-      "offeredFor": "Offered {when} for {projectNo}",
+      "offeredAt": "Offered <time>{when}</time>",
+      "offeredFor": "Offered <time>{when}</time> for {projectNo}",
       "time": "{number}. {day}, {from} to {to}",
       "picked": "Picked by the customer",
       "outcome": {
