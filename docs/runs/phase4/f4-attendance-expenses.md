@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026); fix round by Opus 5.5 at high on the seat's own account (29-11-2026) |
-| State | fixes 2 done (the re-check's condition) |
-| Next step | integration: the lead runs the journey and makes its Linux baselines; the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
+| State | prepped for integration after R3: `main` `747b63db` taken in, migrations 0292 to 0294, every check part and the three projects' baselines green (30-11-2026) |
+| Next step | the lead's light re-take of `main` if J3 (#329) has merged, then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`); the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
 
 ## Brief
 Build [phase4 §8.5](../../03-roadmap-appendix/phase4.md#85-f4-attendance-and-expense-capture) as written, with question 8 (a) (capture in Phase 4 on the tables DATABASE plans; approval, regularisation and the export are Phase 5's HR2, FN5 and HR4). The contracts are [API §3.2](../../06-api.md)'s `POST /attendance/check-in` and `POST /expenses`. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -274,3 +274,46 @@ Opus 5.5 at high. I read the fix diff and the code each finding names. Suites we
 Nothing new found in the fix diff. `FileCompleteResponse.status` widened from `scanning` to the file statuses, and typecheck passed per the builder.
 
 **Verdict:** findings 1 and 3 to 8 are closed. Finding 2's blocking part is closed. Its rest (the cached photo, and no deletion on the phone) is a named follow-up waiting on the owner's go-ahead for `expo-file-system`. The slice can merge once the one-line rewording of `checkIn.selfieIntro` (and the matching note in SECURITY §8 and DATABASE §7) is in, so the 90-day promise is not made for the phone's copy. The journey and its Linux baselines remain for integration, as before.
+
+## Integration
+
+### Integration prep after R3, 30-11-2026, builder (cloud VM, worktree `/home/user/shakti-wt/f4-attendance-expenses`, Postgres 54345, app 3045)
+
+Opus 5.5 at high. `main` `747b63db` (J5 #315, R3 #317, #316, #318, #323 to #328; TC2 was already in) taken in by the merge commit `d39970cd`, from the pre-merge commit `e82263b3`, as slice-integration §5 says: `merge-json.py` on `en.json` (no key changed on both sides; no key of either side lost, checked against both), `merge-copylint.py`, `merge-union.py` on the schema index, the command registry, the machine registry, the agent refusal sweep and `contract-values.ts` (six union hunks, each read), `js-budget.json`'s four conflict hunks resolved to `main`'s entries, `docs/data` regenerated. J3 (#329) was not taken in.
+
+**Migrations:** `pnpm install --frozen-lockfile`, then `renumber-migrations.mjs origin/main e82263b3`: 0285_f4_attendance_expenses → **0292**, 0286_f4_attendance_expenses_rls → **0293**, 0287_f4_selfie_retention → **0294**, journal times 1795954290933, 1795954302075 and 1795962330178, after R3's 0291 (1795883566639). `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` rerun; DATABASE §6's four F4 rows now cite 0292 and 0293.
+
+**Redefinitions checked against `main`'s latest:**
+- `files_purpose_check` (0292) against U2's 0279: all 22 of `main`'s purposes kept, `attendance_selfie` and `expense_receipt` added, none twice. J5 and R3 change no purpose.
+- `app.file_purpose_grant()` (0293) against U2's 0280: every line of `main`'s kept; the only difference is F4's two purposes in each of its two lists.
+- Not redefined by F4, so `main`'s latest stands unchanged: `app.platform_only_permissions()` (TC2's 0284), `app.role_may_hold()` (0223), the activities type check, the notification and retention lists, and F2's sync collections registry (unchanged on `main` since F4's base).
+- F4's own functions (`app.expense_claims_guard()`, `app.expense_draft_is_mine()`, `app.expense_line_refs_ok()`, `app.attendance_selfies_due()`, `app.drop_attendance_selfie()`) clash with no name on `main`.
+- Shared lists grepped for a key used twice: the testing lists, `PERMISSION_KEYS`, the seeded permissions, the event catalogue (same repeats as `main`'s), the command registry, `MACHINES_IN_USE`, `nav.ts` and the copy-lint lists: none.
+- Matrix fixture: F4's files use offsets 0xc0 to 0xc3 in `files` and its rows 0xc4 to 0xca in its own tables; TC2's 0xc0 to 0xc6 are in the Tally tables, J5's 0xa0 to 0xa3 in its schedule tables and R3's 0x83 in its claims, so no id is shared within a table. The security suite's matrix passed.
+- Typecheck right after the merge: 12 of 12 tasks.
+
+**Fixes the merge needed** (each its own commit):
+- `9177dccf` raises `/admin/activity`, `/admin/integrations`, `/inventory/hubs` and `/inventory/serials/[id]` by 1 kB each (measured 241.2, 245.3, 247.3 and 243.2 kB): F4's My expenses entry and error sentences beside J5's and R3's.
+- `db87639c` raises the `/leads` document budget from 46 to 47 kB (measured 46.0 kB), for F4's error sentences beside J5's and R3's.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. Domain 3,264, web 1,356 (1 skipped), contracts 347, db 172, tokens 146, ui 107, tally-connector 68 (1 skipped), voice 49, voice-agent 23, copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 76 files, 2,379 tests; domain 129 files, 1,836; web 48 files, 567. `db:verify`: every migration applied as on disk.
+- `audit build jsbudget gitleaks`: the first run failed only at `jsbudget` (the four pages above); after `9177dccf`, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. gitleaks: 29 commits, no leaks.
+
+**Journeys and Linux baselines** (`e2e:snap`, each project on its own fresh database from `fresh-db.sh shakti-pg-f4-attendance-expenses 54345`, update then verify on a second fresh database):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 273 passed, 1 failed (the `/leads` document budget, fixed by `db87639c`); 45 pictures changed, 1 new | 274 passed, nothing changed |
+| desktop-dark | 259 passed, 15 skipped; 45 changed, 1 new | 259 passed, 15 skipped, nothing changed |
+| phone | 259 passed, 15 skipped; 9 changed, 1 new | 259 passed, 15 skipped, nothing changed |
+
+Each changed picture was measured against its old one and the larger ones opened. Committed in `e677fd1b` (102 files):
+- New: `expenses.spec.ts/expenses-new-claim.png` in each project (the web's My expenses form; the day field and the menu masked).
+- The menu's mask one entry (34 px) taller, for the My expenses entry, and nothing else (7,582 pixels in the menu column on each), in 36 desktop pictures per theme: `access` not-found, `admin` design, `agents` (2), `calling`, `catalogue`, `click-to-dial`, `converting` (2), `customers` (3), `finance` (2), `hr` (2), `imports` (2), `integrations`, `knowledge`, `leads` (4), `messages`, `notifications` settings, `pipelines`, `price-master`, `procurement`, `projects` (3), `schedule`, `targets`, `walk-in` and `warranty`.
+- The home pages' "Where to go" cards gain a My expenses card, which moves the cards after it along and, where it starts a row, makes the page longer (20 px on the Executive's and 108 px on Accounts' desktop page; 110 px on every phone home): `targets.spec.ts`'s seven home pictures and `notifications.spec.ts`'s notification centre (whose home page shows behind it), in all three projects.
+- `roles.spec.ts/roles.png`: each role's permission count one higher (F4's `finance.expense.submit` and `hr.attendance.record` grants), in all three projects.
+
+**Not done here:** J3 (#329) is not taken in, and the e2e step of `integrate.sh` was not run (the three `e2e:snap` projects ran every journey instead). `js-budget.json` is changed, so the pull request waits for the owner's `checks-ok`.
