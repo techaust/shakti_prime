@@ -5,9 +5,9 @@
 | Branch | `feat/tc4-connector-updates` on GitHub, from `main` `e09d6aa8` (TC1 #303 and TC2 #314 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026 on Opus 5.5 at high |
-| State | early check |
-| Next step | the lead reads the early check, then the builder goes on to Integration health, the Admin screen, the outage script and the journeys |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, on Opus 5.5 at high throughout |
+| State | done |
+| Next step | the lead: review, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in) |
 
 ## Brief
 Build [phase5 §9.2](../../03-roadmap-appendix/phase5.md#92-tc4-self-update-integration-health-and-the-outage-test) as written, with question 2 as decided. Points the design leaves to you, settled here:
@@ -110,3 +110,46 @@ Builder on Opus 5.5 at high effort. Skills loaded: `add-table`, `add-command`. E
 **Not yet, or uncertain**
 - Next lane: Integration health (version against the latest release, last sync per company, lag, outbox depth, the update report), Admin › Integrations › Tally's publish form, action and list, the outage script and its record, the journeys, the design's "Built (TC4)" and SECURITY's lines.
 - Only Windows proves the swap: renaming the running executable, WinSW's restart on exit code 75 and the SEA child's trial. The Windows CI job runs the updater's tests with Node children, not the packaged executable under WinSW; the final-phase install on the office PC is the real check.
+
+### 30-11-2026, seat (cloud VM), done
+Builder on Opus 5.5 at high effort, continuing from `c72b6c1be` with the lead's note. Skills: `add-table` and `add-command` (loaded at the early check). Decisions 1 to 10 of the early check stand.
+
+**The lead's security point, first**
+- `apps/tally-connector/src/folder-guard.ts`: the pure decisions `aclProblems()` (any account but SYSTEM `S-1-5-18`, the Administrators `S-1-5-32-544` and the service's own SID holding an allow rule with a write bit (write data or add a file, append or add a folder, extended attributes, delete a child, attributes, delete, change permissions, take ownership, generic all or write), or owning the path, on the folder above `bin`, `bin` or the running executable; a path not read is unsafe) and `posixProblems()` (off Windows: owned by the user or root, no group or other write). Reading is behind `AclReader`; Windows answers it through PowerShell's `Get-Acl` with the paths on standard input (`windowsAclReader()`), and an answer that does not read counts as unsafe.
+- The updater checks before the download and again before the swap; refused, it downloads or swaps nothing and reports `folder_unsafe` (a new `TALLY_UPDATE_PROBLEMS` value; its widened check is a third migration, `tc4_update_folder_unsafe`, `NOT VALID`).
+- README install step 2, exactly: `mkdir` of `bin`, then `icacls "%ProgramData%\ShaktiTallyConnector" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "ShaktiTally:(OI)(CI)F"`, `icacls "%ProgramData%\ShaktiTallyConnector\bin" /grant:r "*S-1-5-32-545:(OI)(CI)RX"`, `icacls "%ProgramData%\ShaktiTallyConnector" /setowner "*S-1-5-32-544" /T /C`, and a printout to check; the executable is then copied in (not moved, which would keep Program Files' rules).
+- SECURITY §9's client PC line: the signature, the key in a secret, the locked folder, the download, the trial's file (`.next`) and the last good version (`.previous`) in that same folder, the guard, the trial and the rollback.
+
+**Built since the early check**
+- **Integration health** (`readTallyConnectorHealth`, `ConnectorHealth`, `tally-health.tsx`): per company, the connector's version with "Version x is waiting to be installed" when it is older than the latest release, its last update that failed and why, when the company's records last arrived, the lag and the records waiting (the outbox depth), beside TC2's columns.
+- **Admin › Integrations › Tally** (`components/tally/tally-releases.tsx`, `actions/tally-releases.ts`, the page): the versions published, newest first, the latest marked, and the form to publish one with the four values (errors under the field they are about).
+- **The outage rehearsal** (`apps/tally-connector/scripts/outage.ts`, `packages/domain/tests/spike/tally-outage-bos.ts`): see `docs/04-architecture-appendix/tally.md` §6. Against the local BOS (`next start` of this branch on port 3032): 1,436 vouchers to AlterID 1,528 after 72 hourly cycles of a 3-day outage; caught up in one cycle, 16.2 s; 9 batches (6 after the outage), contiguous; 1,436 new, 39 changed, 0 unchanged; no resend; the BOS stores each voucher once at its latest version and its cursor is 1,528. Against the stub BOS, two companies: the same in 33.2 s.
+- **Journeys** (`apps/web/e2e/tally-releases.spec.ts`): publish a version and see it as the latest, the same version refused, an address that is not the release page refused, and the form pictured in every layout (`tally-release-form`). Not run: a seat cannot sign in, and another agent's journeys held the browser; the lead runs them and makes the baselines at integration.
+- **Documents:** phase 5 §9.2's "Built (TC4)", SECURITY §9 and the connector principal's definers, DATABASE (`folder_unsafe`), the appendix's §6, the connector README (install, releases, the rehearsal), `docs/data` regenerated.
+
+**Tests added since the early check:** `folder-guard.test.ts` 18; `updater.test.ts` +2 (21: a folder another account may write gets nothing downloaded; one that became writable after the trial gets nothing swapped); the journeys' 3. The connector's suite is now 15 files, 117 passed and 1 skipped (DPAPI, Windows only).
+
+**Checks** (all through `heavy.sh`)
+- `pnpm typecheck`: 12 of 12. `pnpm copy-lint`: clean. `pnpm format:check`: all matched files use Prettier code style. `pnpm lint` (`tools/lint/run.mjs`, the whole repository): passed.
+- `pnpm test:security`: db 75 files, 2348 passed; domain 126 files, 1790 passed; web 47 files, 550 passed and 1 failed (`outbox-route.test.ts`, "runs the publisher for a call signed with the current key": no event skipped, after the rehearsal's server had published the pending ones), rerun alone: 12 of 12 passed.
+- Unit: `@shakti/tally-connector` 117 passed, 1 skipped; `@shakti/domain` 127 files, 3229 passed; `web` 168 files, 1245 passed, 1 skipped; `@shakti/contracts` 347 passed.
+- `pnpm build`: 2 of 2; `js-budget`: every page within its budget (85 pages). `pnpm db:docs`: regenerated.
+
+**EXPLAIN (ANALYZE)**, as an Executive on the local database: Integration health's Tally rows with the latest release (a lateral sort of the releases, one row) and the update report (index scan on its key): 0.59 ms; the releases' list and the latest as at the early check.
+
+**Decisions**
+11. Users get read and run on `bin` only, nothing on the folder above it, which holds the outbox with voucher details (the lead's note named read and execute on both; the stricter split keeps the outbox to the service and the Administrators, and the guard is the same either way).
+12. The guard also refuses an owner outside the three accounts, since an owner may change the permissions; the install makes the Administrators the owner.
+13. The rehearsal verifies from what crossed a proxy in front of the BOS and from `GET cursor`, and, against the local BOS, from the stored vouchers and cursor through the domain's spike helper (the connector itself reads no table). The BOS's retries are cut to 50 ms in the rehearsal only, so the 72 cycles of the outage take seconds.
+
+**For the owner**
+- Make the release signing key on your own computer: `openssl genpkey -algorithm ed25519 -out tally-release.pem`, and print its public half with `openssl pkey -in tally-release.pem -pubout`.
+- Add the whole of `tally-release.pem` as the repository secret `TALLY_CONNECTOR_SIGNING_KEY` (Settings, Secrets and variables, Actions), then delete the file or keep it offline.
+- The public half goes into `RELEASE_PUBLIC_KEYS` in `apps/tally-connector/src/release-key.ts` in a pull request (the lead's); until it is merged the workflow refuses to sign and connectors install nothing.
+- `checks-ok` on this slice's pull request: it adds `.github/workflows/tally-connector-release.yml`.
+
+**Not done, or uncertain**
+- The journeys and their Linux baselines (the lead's, at integration).
+- Only Windows proves the swap: renaming the running executable, WinSW's restart on exit code 75, the packaged trial and the ACL reading through `Get-Acl`. The Windows CI job runs the updater and guard tests with Node children and fake readers; the office PC is the real check, with the rehearsal there (final phase).
+- The local database holds the rehearsals' made-up connectors and vouchers; the first, which stopped on compressed answers before the fix, is still turned on there.
+
