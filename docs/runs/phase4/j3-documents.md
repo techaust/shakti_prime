@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents, masking, sensitive files, row security |
 | Usage | briefed 27-11-2026; built from 27-11-2026 on Opus 5.5 at high (a seat's own account; worktree j3-documents, Postgres 54332, app 3032); finished 28-11-2026 on Opus 5.5 at high (lane 92, the lead's VM) |
-| State | prepped (after J5) |
-| Next step | the lead's integration: `main` (`e09d6aa8`) taken in, migrations 0288 to 0290, every integrate part and all three projects' baselines passing (Integration prep after J5, 29-11-2026) |
+| State | prepped (after R3) |
+| Next step | the lead's integration: `main` (`4534c16e`) taken in, migrations 0292 to 0294, every integrate part and all three projects' baselines passing (Integration prep after R3, 30-11-2026) |
 
 ## Brief
 Build [phase4 §6.3](../../03-roadmap-appendix/phase4.md#63-j3-customer-documents-and-requirements) as written. SECURITY §5 and §11 items 7 and 8 are the heart of this slice. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -588,4 +588,64 @@ FN1 (#309, migrations 0263 to 0268) merged while the first pass ran. `main` was 
     - desktop-light's `settings-pipelines` also differs by one level of colour at the stage cards' corners, nothing visible.
   - All three projects: `home-executive`. Its "Where to go" gains the Document requirements card, after WhatsApp templates and before TC2's Tally connector. Desktop 2530 → 2638 px, phone 6100 → 6210 px.
   - J3's own `customer-documents` and `document-requirements` matched unchanged in every project.
+- **Left for the lead at integration**, as before: the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions (the milestones' `requires`, customer merges).
+
+### 30-11-2026, Integration prep after R3 (the lead's VM, worktree `/home/user/shakti-wt/j3-documents`, Postgres 54344, app 3044; the slice builder on Opus 5.5 at high)
+`main` was taken in at `4534c16e` (#323 the Tally card's flake, #324 `merge-union.py` rewritten, #326 batched audit and outbox writers, R3 #317 with migrations 0288 to 0291). At this report `main` is at `747b63db` (#325, #327, #328, no migrations), not taken in. This section holds where it differs from the five above.
+- **Merge commit `ee809434`** from `0bb8dea2`, as §5 says: `git merge --no-commit origin/main`, then the install, `renumber-migrations.mjs origin/main 0bb8dea2`, `pnpm db:generate` ("No schema changes, nothing to migrate"), `pnpm db:docs` and `machines:docs`.
+  - The install: `--offline` failed again (`@maplibre/vt-pbf` not in the offline store), so `pnpm install --frozen-lockfile` on `main`'s lockfile, which carries Dependabot's #318 bumps. No package was added or removed. The renumbering ran before that install by a slip of the command chain; `drizzle-kit` is 0.31.11 on both lockfiles, the snapshots chain by `prevId` and `db:generate` wrote nothing, so the lesson's stale-snapshot case did not arise.
+  - `en.json` by `merge-json.py`: no key both sides changed. `copy-lint.config.json` by `merge-copylint.py`.
+  - The migrations' journal and snapshots, `docs/data/*` and the four conflicted pictures were taken from `main`, then renumbered, regenerated or remade.
+  - The lists by the new `merge-union.py` (`seed.ts`, `activity-details.tsx`, `audit.ts`, `contract-values.test.ts`, `schema/index.ts`, `entity-matrix-fixture.ts`, `testing/index.ts`, `enum-sync.test.ts`, `grants.test.ts`): 11 hunks, exit 0, every file parsed. Each hunk read: J3's block then R3's, each whole; `activity-details.tsx`'s `documentState` case kept its ending (the shared-ending rule).
+  - `js-budget.json`: `main`'s three entries kept (`/price-master` 252, `/catalogue` 250, `/inventory/serials/[id]` 243, now with R3's reasons). J3's own `/settings/document-requirements` entry stayed.
+  - `05-database.md` merged with no conflict. J3's citations moved by hand: `identity_documents`, `documents` and `document_requirements` Built (0292), the documents' project key 0294, `files_customer_document_read` (0293), the `files` row's "J3, 0292"; `db:docs` then wrote the same into the data dictionary.
+  - `.env` took F2's four empty keys from `.env.example` (`MOBILE_JWT_*`, `FIELD_*_APP_VERSION`), missing in this slot's `.env`.
+  - Typecheck at once: 12 of 12 tasks successful.
+- **Migrations' new numbers:**
+  - 0288 → **0292** `j3_documents`, 0289 → **0293** `j3_documents_rls`, 0290 → **0294** `j3_documents_project_fk`. All three are byte for byte their earlier SQL (`cmp`).
+  - Journal times: 0291 `1795883566639`, 0292 `…567639`, 0293 `…568639`, 0294 `…569639`.
+  - The chain 0291 → 0292 → 0293 → 0294 links by `prevId`.
+- **Redefinitions against `main`'s latest:**
+  - `app.file_purpose_grant()`: `main`'s latest is still U2's 0280. J3's 0293 differs from it only by the one `customer_document` writer line (`documents.write:own`). R3 does not redefine it.
+  - `files_purpose_check`: `main`'s latest is still U2's 0279, which lists `customer_document`. Neither J3 nor R3 redefines it; R3 adds no constraint, policy or column on `files`.
+  - `app.next_document_no()` and `document_sequences_doc_type_check`: redefined by R3 (0289, 0288) for `warranty_claim`; J3 redefines neither.
+  - `app.platform_only_permissions()`: `main`'s latest is TC2's 0284; neither J3 nor R3 redefines it.
+  - The activity and notification checks: neither side redefines them. R3's other redefinitions (`import_jobs_kind_check`, `import_mapping_templates_kind_check`, `import_rows_created_type_check`, `app.installed_base_add/remove()`) J3 does not touch.
+  - `app.project_missing_documents()`: redefined only by J1's 0254 and J3's 0293.
+  - Policies and foreign keys: J3's own unchanged; R3's warranty keys are on its own tables. No clash.
+- **The matrix fixture's offsets:** no collision. J3 keeps `0xa5` and `0xa6` in `files`, `documents`, `identity_documents` and `document_requirements`; R3 uses `0x83` in `warranty_claims` and its costs, and adds no file. The repeated offsets left are `main`'s own, each in other tables.
+- **Keys used twice:** none. Checked: `FIELD_KINDS` (438), `CODE_GROUPS` (105), the command names (299), `nav.ts` ids and addresses (51), the event catalogue (101), `ENTITY_TABLES` (126), the journey users' keys, `en.json` (parsed for repeated keys).
+- **`integrate.sh`, four parts on a fresh Postgres on 54340** (`urls_not_on_54340=0` in each; logs `/home/user/shakti-wt/j3prep6/int*.log`):
+  - `install lint format copylint generated typecheck`: every step rc=0; `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - `unit`, first run: `=== INTEGRATION FAILED`, on one case of `data-docs.test.ts`: "expected '## Planned tables…' to contain '  identity_documents }o--|| accounts : "account_id"'".
+    - Cause: J3 had moved that line from its own `identity_documents` to the then planned `warranty_claims`; R3 had moved it from its own `warranty_claims` to the then planned `identity_documents`. The merge took R3's, and both tables are now built.
+    - Fixed (`e5010815`): the line names `payments`, the one planned table left with an `account_id` key to `accounts`. The file alone: 18 passed.
+  - `unit` again: rc=0; `=== INTEGRATION PARTIAL (unit)`. Domain 3,256; web 1,344 passed and 1 skipped; contracts 347; db 173; tokens 146; ui 107; voice 49; voice-agent 23; copy-lint 17; tally-connector 68 passed and 1 skipped; field 52.
+  - `security dbverify`: rc=0 both; `=== INTEGRATION PARTIAL (security dbverify)`.
+    - db: 76 files, 2,397 passed. Domain: 129 files, 1,828 passed. Web: 48 files, 553 passed and 2 skipped. `db:verify`: "every migration is applied as it is on disk".
+    - The 2 skipped are `customer-documents.test.ts`'s generated-document cases, which need the OCR model. That file alone again, on the slot database with CI's model (`@tesseract.js-data/eng@1.0.0`, its `eng.traineddata.gz` checked against ci.yml's SHA-256, in the session's scratch folder, nothing installed): 5 passed.
+  - `audit build jsbudget gitleaks`, first run: `=== INTEGRATION FAILED`, on the JavaScript budget alone.
+    - "/inventory/hubs loads 247.0 kB … over its budget of 247 kB"; "/admin/integrations loads 245.1 kB … over its budget of 245 kB"; "/admin/activity loads 241.0 kB … over its budget of 241 kB". `main`'s three raised pages passed.
+    - Cause: J3's Document requirements entry beside R3's Warranty claims entry.
+    - Fixed (`5a703745`): each raised by 1 kB with its reason in the file's pattern: 247 → 248, 245 → 246, 241 → 242.
+  - The same part again: rc=0 each; `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+    - Audit: 3 moderate, all reviewed and ignored. Build: 2 of 2 tasks.
+    - JavaScript budget: every page within its budget (88 pages). Gitleaks: 43 commits, no leaks.
+- **Journeys and Linux baselines.**
+  - Each run was on a fresh slot database: `fresh-db.sh shakti-pg-j3-documents 54344`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>` (its `e2e:seed` migrates and seeds). Update first with `--update-snapshots=changed`, then verify without it.
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 276 passed, 1 skipped, 5 pictures written | 276 passed, 1 skipped, nothing changed |
+  | desktop-dark | 261 passed, 16 skipped, 5 pictures written | 261 passed, 16 skipped, nothing changed |
+  | phone | 261 passed, 16 skipped, 1 picture written | 261 passed, 16 skipped, nothing changed |
+
+  - The skipped desktop-light case is J3's upload journey (`documents.spec.ts:48`), which needs the OCR model on the server, as before. On desktop-dark and phone the 16 skips are that case and the 15 desktop-light-only journeys.
+  - R3's `warranty.spec.ts` (5 cases) passes beside J3's `documents.spec.ts` in every project.
+- **Pictures changed, each opened and measured against `main`'s** (commits `8e4c48a1`, `e0930f44`, `0099e615`, made as `wip:` commits per project):
+  - desktop-light and desktop-dark: `design`, `admin-agents`, `integration-health` and `settings-pipelines`.
+    - The only visible change is the Executive's menu mask, 34 px longer (y 1802 to 1836), for J3's Document requirements entry beside R3's Warranty claims entry.
+    - Elsewhere `admin-agents` (light) and `settings-pipelines` (dark) differ by at most two levels of colour, nothing visible.
+  - All three projects: `home-executive`. Its "Where to go" gains the Document requirements card, after WhatsApp templates and before TC2's Tally connector. Desktop 2618 → 2638 px, phone 6210 → 6320 px.
+  - J3's own `customer-documents` and `document-requirements` and R3's warranty pictures matched unchanged in every project.
 - **Left for the lead at integration**, as before: the project page's Documents tab, `documents.document.file` with a project, `own` widened to the project's assignee, and the two questions (the milestones' `requires`, customer merges).
