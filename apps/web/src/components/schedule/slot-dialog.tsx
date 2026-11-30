@@ -1,0 +1,252 @@
+'use client';
+
+import type { BoardSlotDto, ScheduleConflictDto, VisitCheckDto } from '@shakti/contracts';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  StatusBadge,
+  Textarea,
+} from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import { useState, type SyntheticEvent } from 'react';
+import { cancelSlot, checkScheduleVisit, confirmSlot, doneSlot } from '../../actions/schedule';
+import { formatDate } from '../../screens/format';
+import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
+import { useStepName } from '../projects/use-step-name';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand, useQuery } from '../screens/use-command';
+import { ConflictList } from './conflict-list';
+
+type Asking = 'confirm' | 'cancel' | 'done' | undefined;
+
+/**
+ * One visit on the board: its project, step, customer, place, time and who does it, its
+ * conflicts as they stand, and what a scheduler may do with it: confirm a proposal (its conflicts
+ * checked again, a reason asked to book over them), move it (the visit form, the keyboard's way to
+ * every move a drag makes), cancel it with a reason, or record it done once it has started.
+ */
+export function SlotDialog({
+  slot,
+  entityId,
+  assigneeName,
+  now,
+  nameOf,
+  onMove,
+  onClose,
+  onDone,
+}: {
+  slot: BoardSlotDto;
+  entityId: number;
+  assigneeName: string;
+  /** The time the board was read, to tell a visit that has started. */
+  now: string;
+  nameOf: (personId: string) => string;
+  onMove: () => void;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const t = useTranslations('schedule.slot');
+  const states = useTranslations('schedule.states');
+  const common = useTranslations('common');
+  const stepName = useStepName();
+  const [asking, setAsking] = useState<Asking>();
+  const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>();
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const check = useQuery<VisitCheckDto>();
+  const confirm = useCommand(confirmSlot);
+  const cancel = useCommand(cancelSlot);
+  const done = useCommand(doneSlot);
+  const failing = asking === 'cancel' ? cancel : asking === 'done' ? done : confirm;
+  const { fieldError, formFailure } = useFieldFailure(failing.failure, [
+    'reason',
+    'overrideReason',
+    'note',
+  ]);
+  const ref = { entityId, slotId: slot.id };
+  const open = slot.state === 'proposed' || slot.state === 'confirmed';
+  const started = Date.parse(slot.startsAt) <= Date.parse(now);
+
+  function startConfirm() {
+    setAsking('confirm');
+    check.load(
+      () =>
+        checkScheduleVisit({
+          entityId,
+          slotId: slot.id,
+          projectId: slot.projectId,
+          engineerId: slot.engineerId,
+          crewId: slot.crewId,
+          startsAt: slot.startsAt,
+          endsAt: slot.endsAt,
+        }),
+      (answer) => {
+        setConflicts(answer.conflicts);
+        if (answer.conflicts.length === 0) {
+          confirm.run(ref, () => {
+            onDone(t('confirmed'));
+          });
+        }
+      },
+    );
+  }
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const text = formText(new FormData(e.currentTarget), 'text');
+    if (asking === 'done') {
+      done.run({ ...ref, note: text === '' ? null : text }, () => {
+        onDone(t('recordedDone'));
+      });
+      return;
+    }
+    if (text === '') {
+      setReasonMissing(true);
+      return;
+    }
+    setReasonMissing(false);
+    if (asking === 'cancel') {
+      cancel.run({ ...ref, reason: text }, () => {
+        onDone(t('cancelled'));
+      });
+    } else {
+      confirm.run({ ...ref, overrideReason: text }, () => {
+        onDone(t('confirmed'));
+      });
+    }
+  }
+
+  const step = stepName({ key: slot.stepKey, title: slot.stepTitle });
+  const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
+  return (
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{t('title', { projectNo: slot.projectNo, step })}</DialogTitle>
+            <DialogDescription>
+              {t('when', {
+                day: formatDate(slot.startsAt),
+                from: istTime(slot.startsAt),
+                to: istTime(slot.endsAt),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-text-muted">{t('who')}</dt>
+            <dd>{assigneeName}</dd>
+            <dt className="text-text-muted">{t('customer')}</dt>
+            <dd>{slot.customerName ?? t('noCustomer')}</dd>
+            <dt className="text-text-muted">{t('village')}</dt>
+            <dd>{slot.village ?? t('noVillage')}</dd>
+            <dt className="text-text-muted">{t('status')}</dt>
+            <dd>
+              <StatusBadge tone={SLOT_STATE_TONE[slot.state]}>{states(slot.state)}</StatusBadge>
+            </dd>
+            {slot.travelMin === null ? null : (
+              <>
+                <dt className="text-text-muted">{t('travel')}</dt>
+                <dd>{t('travelMinutes', { minutes: slot.travelMin })}</dd>
+              </>
+            )}
+            {slot.overrideReason === null ? null : (
+              <>
+                <dt className="text-text-muted">{t('overrideReason')}</dt>
+                <dd>{slot.overrideReason}</dd>
+              </>
+            )}
+          </dl>
+          <ConflictList conflicts={conflicts ?? slot.conflicts} nameOf={nameOf} />
+          {asksText ? (
+            <Field
+              id="slot-text"
+              label={
+                asking === 'cancel'
+                  ? t('cancelReason')
+                  : asking === 'done'
+                    ? t('doneNote')
+                    : t('overrideLabel')
+              }
+              helper={asking === 'done' ? t('doneNoteHelper') : undefined}
+              error={
+                reasonMissing
+                  ? t('reasonMissing')
+                  : (fieldError('reason') ?? fieldError('overrideReason') ?? fieldError('note'))
+              }
+            >
+              <Textarea name="text" rows={3} maxLength={asking === 'done' ? 500 : 300} />
+            </Field>
+          ) : null}
+          <FailureMessage failure={check.failure} />
+          <FailureMessage failure={formFailure} />
+          <DialogFooter>
+            {asksText ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAsking(undefined);
+                    setConflicts(undefined);
+                  }}
+                >
+                  {t('back')}
+                </Button>
+                <Button type="submit" pending={failing.pending}>
+                  {asking === 'cancel'
+                    ? t('cancelSubmit')
+                    : asking === 'done'
+                      ? t('doneSubmit')
+                      : t('confirmAnyway')}
+                </Button>
+              </>
+            ) : (
+              <>
+                {open ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setAsking('cancel');
+                    }}
+                  >
+                    {t('cancelVisit')}
+                  </Button>
+                ) : null}
+                {open ? (
+                  <Button variant="secondary" onClick={onMove}>
+                    {t('moveVisit')}
+                  </Button>
+                ) : null}
+                {slot.state === 'confirmed' && started ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setAsking('done');
+                    }}
+                  >
+                    {t('recordDone')}
+                  </Button>
+                ) : null}
+                {slot.state === 'proposed' ? (
+                  <Button pending={check.pending || confirm.pending} onClick={startConfirm}>
+                    {t('confirmVisit')}
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

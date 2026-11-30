@@ -27,6 +27,8 @@ export * from './catalogue/specs';
 // H1 stock ledger
 export * from './inventory/enums';
 export * from './inventory/stock';
+// R3 warranty claims and supplier returns.
+export * from './inventory/warranty';
 // H2 reservations and availability
 export * from './inventory/reservations';
 // Q1 labels

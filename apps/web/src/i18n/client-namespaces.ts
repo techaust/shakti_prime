@@ -64,7 +64,17 @@ export const CLIENT_SCOPES = {
   '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
-  '/inventory': ['catalogue', 'common', 'dispatch', 'files', 'holds', 'inventory', 'scan'],
+  // R3: the warranty claims' screens, and Raise a claim on a serial's page.
+  '/inventory': [
+    'catalogue',
+    'common',
+    'dispatch',
+    'files',
+    'holds',
+    'inventory',
+    'scan',
+    'warranty',
+  ],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -94,6 +104,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'sizing',
+    // R3: Raise a warranty claim on Account 360.
+    'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
   '/design': ['common', 'leads'],
@@ -107,7 +119,8 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  '/projects': ['common', 'projects'],
+  // J5: the scheduling board's words beside the project screens'.
+  '/projects': ['common', 'projects', 'schedule'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',

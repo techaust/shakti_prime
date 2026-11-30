@@ -14,6 +14,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { insertBatches } from '../../command/insert-batches';
 import { readHub } from '../../queries/inventory/hubs';
 
 /**
@@ -161,20 +162,21 @@ async function addTransitBins(ctx: CommandContext, hub: HubRow): Promise<BinRow[
     taken.set(hubId, codes);
     return codes;
   };
-  return ctx.tx
-    .insert(schema.bins)
-    .values(
-      pairs.map((p) => ({
-        id: newId(),
-        warehouseId: p.transit.id,
-        code: pairCode(p.a, p.b, codesOf(p.transit.id)),
-        kind: 'transit',
-        pairAWarehouseId: p.a.id,
-        pairBWarehouseId: p.b.id,
-        createdBy: ctx.principal.id,
-      })),
-    )
-    .returning();
+  const rows = pairs.map((p) => ({
+    id: newId(),
+    warehouseId: p.transit.id,
+    code: pairCode(p.a, p.b, codesOf(p.transit.id)),
+    kind: 'transit',
+    pairAWarehouseId: p.a.id,
+    pairBWarehouseId: p.b.id,
+    createdBy: ctx.principal.id,
+  }));
+  // A pair for every two sites in use passes one statement's limit on values from 138 sites on.
+  const made: BinRow[] = [];
+  for (const batch of insertBatches(schema.bins, rows)) {
+    made.push(...(await ctx.tx.insert(schema.bins).values(batch).returning()));
+  }
+  return made;
 }
 
 /** `inventory.hub.create`: a hub, with its receiving and dispatch bins, or the transit hub. */

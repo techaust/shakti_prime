@@ -207,6 +207,48 @@ export const LABEL_JOURNEY = {
 } as const;
 
 /**
+ * R3's warranty journeys (warranty.spec.ts), written by the seed (`e2e/setup/warranty.ts`): per
+ * project, in company 1, a customer with a site and two delivered serials of a pump, one in
+ * warranty (made again once a run has used it) and one whose warranty ended, on which the
+ * Inventory Manager takes a claim from Account 360 through the replacement, the supplier return
+ * and the credit; and a closed claim with its costs, made once, which the General Manager opens
+ * without its costs and Accounts with them. Every date, amount and number is a test value.
+ */
+export const WARRANTY_JOURNEY = {
+  entityId: 1,
+  /** The day the expired serial's warranty ended. */
+  expiredOn: '2025-01-31',
+  /** The in-warranty serial's end, far ahead so a run never reaches it. */
+  validUntil: '2099-12-31',
+  /** The quarantine bin the seed adds to the stock journeys' godown. */
+  quarantineBin: 'JQ-01',
+  /** The pump's cost in stock, so a replacement leaves at it. */
+  replacementCost: '15000.0000',
+  /** The closed claim's costs, which only a holder of finance.cost.read sees. */
+  closedCosts: { replacement: '18500.00', credit: '16250.50' },
+  projects: {
+    'desktop-light': { tag: 'DL', village: 'Chomu', farm: 'Journey warranty farm, light' },
+    'desktop-dark': { tag: 'DD', village: 'Bassi', farm: 'Journey warranty farm, dark' },
+    phone: { tag: 'PH', village: 'Sanganer', farm: 'Journey warranty farm, phone' },
+  },
+} as const;
+
+/** The pump, the serials and the seeded claims' numbers of one project's warranty journey. */
+export function warrantyJourneyOf(project: ProjectName) {
+  const { tag, village, farm } = WARRANTY_JOURNEY.projects[project];
+  return {
+    farm,
+    village,
+    sku: `JRN-WTY-${tag}`,
+    pump: `Journey pump ${tag}`,
+    /** The in-warranty serials start with this; the seed adds one with a suffix of its own. */
+    validSerial: `JWS-${tag}-V`,
+    expiredSerial: `JWS-${tag}-OLD`,
+    closedClaimNo: `JRN/WC/${tag}/CLOSED`,
+  };
+}
+
+/**
  * H2's reservation journeys (reservations.spec.ts), written by the seed (`e2e/setup/reservations.ts`):
  * per project, an item of company 1 kept at least `freeQty` free in the stock journeys' first bin,
  * and three orders of `orderQty` of it for a farm customer of the Lead Converter's: one left a
@@ -875,3 +917,51 @@ export const DISPATCH_IDS = {
     phone: dispatchId(0x022),
   },
 } as const;
+
+/**
+ * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
+ * each run: per journey project, in company 1, a project whose five standard steps are all open
+ * and none has a visit (so it waits in the queue), and a second project with a visit booked for
+ * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
+ * own, far ahead. Every name here is a test value for these journeys alone.
+ */
+export const SCHEDULE_JOURNEY = {
+  entityId: 1,
+  waiting: {
+    'desktop-light': 'JRN/PRJ/2098-99/0041',
+    'desktop-dark': 'JRN/PRJ/2098-99/0042',
+    phone: 'JRN/PRJ/2098-99/0043',
+  },
+  booked: {
+    'desktop-light': 'JRN/PRJ/2098-99/0051',
+    'desktop-dark': 'JRN/PRJ/2098-99/0052',
+    phone: 'JRN/PRJ/2098-99/0053',
+  },
+  /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
+  day: {
+    'desktop-light': '2098-06-02',
+    'desktop-dark': '2098-06-03',
+    phone: '2098-06-04',
+  },
+  typedDay: {
+    'desktop-light': '02-06-2098',
+    'desktop-dark': '03-06-2098',
+    phone: '04-06-2098',
+  },
+  /** The day the journey records the engineer away, the week after its own. */
+  awayDay: {
+    'desktop-light': '09-06-2098',
+    'desktop-dark': '10-06-2098',
+    phone: '11-06-2098',
+  },
+  customer: 'Journey schedule customer',
+  village: 'Journey schedule village',
+} as const satisfies {
+  waiting: Record<ProjectName, string>;
+  booked: Record<ProjectName, string>;
+  day: Record<ProjectName, string>;
+  typedDay: Record<ProjectName, string>;
+  awayDay: Record<ProjectName, string>;
+  [key: string]: unknown;
+};

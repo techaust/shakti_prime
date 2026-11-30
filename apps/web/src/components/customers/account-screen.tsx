@@ -41,6 +41,7 @@ import { settle } from '../screens/settle';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { TimelineRow } from './timeline-row';
 import type { CustomerDialogKind } from './customer-dialogs';
+import { RaiseClaimButton } from '../inventory/raise-claim-button';
 
 // The dialogs and the sizing panel load on first use, so the page ships only what it shows.
 const CustomerDialog = dynamic(() => import('./customer-dialogs').then((m) => m.CustomerDialog));
@@ -104,6 +105,7 @@ export function AccountScreen({
   companies,
   proofLimit,
   duplicates,
+  canRaiseClaim = false,
   projects,
   loans,
 }: {
@@ -113,6 +115,8 @@ export function AccountScreen({
   proofLimit?: UploadLimitView;
   /** The customer's duplicate cards and the merges into it, when it has any. */
   duplicates?: AccountDuplicatesDto | undefined;
+  /** R3: the caller raises warranty claims for the company shown (`inventory.warranty.write`). */
+  canRaiseClaim?: boolean;
   /** J1: the customer's projects in this company, for a caller who reads projects. */
   projects?: ReactNode;
   /** J2: the customer's loans in this company, when the caller reads them. */
@@ -159,6 +163,12 @@ export function AccountScreen({
           <Button asChild variant="secondary">
             <Link href="/customers">{t('account.back')}</Link>
           </Button>
+          {canRaiseClaim ? (
+            <RaiseClaimButton
+              entityId={view.entityId}
+              on={{ kind: 'customer', accountId: view.account.id, sites: view.sites }}
+            />
+          ) : null}
           {view.canSetTier ? (
             <Button
               variant="secondary"

@@ -81,6 +81,10 @@ export const OPEN_STOCK_REASONS = {
   count: 'inventory.stock.adjust',
   reversal: 'inventory.stock.adjust',
   transfer: 'inventory.stock.move',
+  // R3 warranty claims: the replacement from stock, the failed serial back, and to its supplier.
+  warranty_replacement: 'inventory.warranty.write',
+  return_customer: 'inventory.warranty.write',
+  return_supplier: 'procurement.po.write',
   // U2: a goods receipt, posted and reversed by its own commands (procurement.grn.post, .reverse).
   receipt: 'procurement.grn.write',
   // D2: a dispatch's pick and its departure's issue, posted only by the dispatch's definers.

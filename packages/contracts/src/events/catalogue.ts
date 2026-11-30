@@ -14,6 +14,7 @@ import { INBOUND_MATCH_LIMIT } from '../commands/calls/inbound';
 import { PROVIDER_CALL_ENDS } from '../commands/calls/provider-calls';
 import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
+import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 
@@ -295,6 +296,9 @@ const eventCatalogue = {
       'inventory.stock.adjust',
       'inventory.stock.reverse',
       'imports.job.commit_batch',
+      // R3 warranty claims
+      'inventory.warranty.replace',
+      'inventory.warranty.rma_raise',
       // U2 goods receipts.
       'procurement.grn.post',
       'procurement.grn.reverse',
@@ -991,6 +995,46 @@ const eventCatalogue = {
     emittedBy: ['procurement.quote.withdraw'],
     subscribed: false,
     payload: z.object({ vendorId: IdSchema, itemId: IdSchema, forGroup: z.boolean() }).strict(),
+  },
+  // R3 warranty claims (docs/03-roadmap-appendix/phase3.md §7.5): ids only, never a cost.
+  'inventory.warranty.raised': {
+    meaning: 'A warranty claim was raised on a customer, or on the serial they reported.',
+    emittedBy: ['inventory.warranty.raise'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema, serialId: IdSchema.nullable() }).strict(),
+  },
+  'inventory.warranty.serial_identified': {
+    meaning: "A warranty claim's failed serial was identified, in warranty.",
+    emittedBy: ['inventory.warranty.identify_serial'],
+    subscribed: false,
+    payload: z.object({ serialId: IdSchema }).strict(),
+  },
+  'inventory.warranty.replaced': {
+    meaning:
+      'A replacement was given from stock on a warranty claim; its cost stays on the claim, restricted.',
+    emittedBy: ['inventory.warranty.replace'],
+    subscribed: false,
+    payload: z.object({ replacementSerialId: IdSchema, faultyReturned: z.boolean() }).strict(),
+  },
+  'inventory.warranty.rma_raised': {
+    meaning:
+      "A warranty claim's failed serial was sent to its supplier with their return reference.",
+    emittedBy: ['inventory.warranty.rma_raise'],
+    subscribed: false,
+    payload: z.object({ vendorId: IdSchema }).strict(),
+  },
+  'inventory.warranty.rejected': {
+    meaning: 'A warranty claim was rejected: out of warranty, or not a fault.',
+    emittedBy: ['inventory.warranty.reject'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'inventory.warranty.closed': {
+    meaning:
+      "A warranty claim was closed by the supplier's settlement; the amount stays restricted.",
+    emittedBy: ['inventory.warranty.settle'],
+    subscribed: false,
+    payload: z.object({ settlement: WarrantySettlementSchema }).strict(),
   },
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2): ids, codes and
   // counts only, never a rate or an amount.
