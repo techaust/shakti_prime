@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 4
-updated: 30-11-2026 10:55 UTC
+updated: 30-11-2026 11:15 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -337,3 +337,11 @@ run_file: none
 wait_for: none
 done_when: report: outbox-tests-offline
 note: tests, from main 747b63db (no run file; slug outbox-tests-offline; the report is the done_when commit's body). Two follow-ups of #327 (lane 196's report) and one flake: (1) apps/web/tests/outbox-route.test.ts sends its publisher runs to the real QStash address with a test token; mock @upstash/qstash there as outbox-replay.test.ts does, so the web suite makes no outbound call, keeping what the test proves (the route's answer and what it left alone); (2) apps/web/tests/actions.test.ts drains with up to 100 publisher runs (review L7): call settleOutbox() instead where it only clears earlier events, keep a publisher run where the test proves delivery; (3) outbox-replay.test.ts:103 "sends a replayed event under a new deduplication id each time" failed twice then passed in J6's prep on a branch without #327: run the whole web security suite at least 5 times on your slot database and say whether it recurs on main; if it does, find the cause as lane 196 did (a test that fails before the fix), fix the cause, not a timeout. Checks: typecheck, lint of the folders edited, the web security suite. No vitest config change. Commit with the subject "report: outbox-tests-offline" and push; the lead opens the pull request.
+
+lane: 223
+role: fix
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: review: hp1-help done
+done_when: report: hp1-help fixes
+note: The lead's triage of the review: fix all seven, with these settled: (1, high) `help.feedback.submit` declares its audit input so the words never reach `audit_logs` (the screen and the character count only), with a security-suite test that reads the audit row and finds no word of the feedback, and the same check on the event's payload; (2) the `?` key: the Converting workspace keeps its own key list; the Help button's listener yields to a screen that handles `?` itself (for example by the screen marking the event handled, or a registry of screens that own `?`), with a unit test, and the journey case kept; (3) the Executive's guide says what the system does: who sees costs and supplier rates is set per role in Admin › Roles, and the seed's roles (name them as the seed does); (4) the guide prints through the same path a quotation's PDF reaches a person today (the render worker and its file), so Chromium stays with the render route alone, ADR 0009 and DEPLOY §1 stay true, and `next.config.ts` ships Chromium to no new route; if that path is asynchronous, the panel says the guide is being prepared and offers the download when it is ready, with the copy in en.json; (5) each shared guide links only to screens every role it serves can open, or names the role beside a link; a unit test checks each guide's links against STAFF_MATRIX and nav.ts's requires; (6) a per-person daily cap on feedback in the command (a named default, 10 a day), refused with a catalogue sentence; (7) "Greet the customer politely by name" (no Hinglish in the guides). Then the checks as before and report: hp1-help fixes.
