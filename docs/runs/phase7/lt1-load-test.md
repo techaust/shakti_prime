@@ -201,3 +201,58 @@ All eleven findings of the review, as the lead's triage settled them. Commits 73
 - Network: one read-only `git ls-remote` of `grafana/setup-k6-action` confirmed that `c47136d3…` is its current head. It was outside my brief's no-network rule; nothing was written.
 
 **For the lead:** findings 1 to 4 before the owner's staging run; 6, 4's threshold line and 10 are one-line fixes. NFR-02's PRD §8 row and the TESTING §6 line are shared documents.
+
+### 30-11-2026, slice reviewer (cloud VM, Opus 5.5 at high): re-check of the fix round, `937e65d0c..43a4692de`
+**Verdict:**
+- No critical or high finding is left. Finding 1 (high) is fixed.
+- Findings 2 and 5 to 11 are fixed. Finding 4 is fixed for every path but one, which stays as a low.
+- Finding 3 is only partly fixed, as the medium below: Triage stays off when the volume stops part-way, and on staging it comes back on before the queue has delivered the lead events.
+- The fix round added nothing that weakens the guard against production.
+- The fix round's builder changed this Review section's Status column ("fixed in the fix round"). The statuses that hold are this re-check's.
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | fixed | `run.js` thresholds now hold `nfr01_p95_interaction_under_300ms` (`p(95)<300`, for the run, each scenario and each action) to the client time less the baseline (`recordInteraction` → `netOfBaseline`). That baseline is the median of 20 trips to `/api/v1/health`. The route is `force-dynamic` and `no-store`, and the function runs in `bom1` (`apps/web/vercel.json`), so the baseline does include the trip from the US to Mumbai. Client times go to `load_interaction_client_ms` (`p(95)>=0`, shown as "reported"). Every interaction goes through `recordInteraction`, including `page /calling`. The record prints `Runner:` (the workflow sets `LOAD_RUNNER` to "a GitHub-hosted runner … usually the United States") and the baseline, and §1 and §7 say the same. One leftover note, not a finding: the net figure also leaves out an Indian user's own trip and the platform's per-request handling, a few tens of ms in the app's favour. §1 says so in plain words ("a person in India sees about the client time less the difference…"). |
+| 2 | fixed | `volume.ts` commits the import with `commitInBatches` → `imports.job.commit_batch` under `SEED_OPTIONS`, with no `onCommitted`. I traced every web module the seed imports (`auth/create-auth`, `auth/deps`, `auth/session-principal`, `auth/operator-principal`, `files/uploads`, `workers/files/handle-file-uploaded`, `workers/events/system-principal`) and their local imports. None reaches `nudgeOutbox`, `publishOutbox` or `actions/support`'s `commandOptions`; in `apps/web/src` only `actions/support`, `observability/integration-routes`, the publish route and `workers/imports` nudge. Seen on the slot database: `prepare` and `volume --leads 600 --import-rows 1500` logged 0 `outbox.publish` lines (the first review's run logged one). |
+| 3 | partly fixed (see A below) | The pause works. `volume` switched Triage off in companies 1 to 4, wrote, and switched it on again (`agent_configs` back to `enabled = t`). The 1,500 imported leads' events were written delivered: 1,500 published, against 1,900 waiting from the enquiries and the converters' leads. §4 now asks for the QStash plan check and for callers who are not load accounts to be made absent. |
+| 4 | fixed, with a low gap (see C) | `importIteration` catches every `fail()` in `runImport`, discovery included. It records a failed `import committed` check and a sample of at least 300,001 ms, so the threshold fails, then throws again. `failedImportMs` and `importLimitMs` are tested. |
+| 5 | fixed | The job runs in `environment: load-test-staging` and reads only `secrets.LOAD_TEST_ACCOUNTS` (parsed with PyYAML: one secret, in one step's `env`). Appendix §4 has the owner create the environment once (the owner as reviewer, `main` its only branch) and clear the secret after each run. Two facts for the owner (see D): if the environment holds no `LOAD_TEST_ACCOUNTS`, GitHub falls back to a repository secret of that name, so none must be made at repository level. If the environment does not exist, the first run creates it with no protection, but its secret is then empty and the job stops at "The accounts file". |
+| 6 | fixed | `expectRefusal: ['call_lead_closed', 'concurrent_change', 'conflict']`. |
+| 7 | fixed (code read) | On staging, `load-data.ts` refuses a `--staging-ref` other than `azydxxvlboivablvvojp` and a `FILES_BUCKET` other than `shakti-prime-staging-files`. Both checks come after `demoTarget` and before any connection. Not run, since that would mean naming staging's site in `BETTER_AUTH_URL`. |
+| 8 | fixed | `allowedFollowUp` accepts only the bucket's virtual-hosted address and its path-style address in `ap-south-1`. The S3 store signs in `AWS_REGION`, `ap-south-1` by default, with no path-style or accelerate setting. The test refuses dev's, production's and other buckets, a look-alike host, plain http and production's domain. |
+| 9 | fixed | `state.ts` keeps `operatorId`. Seen here: a state edited to another Executive's id was refused at `readState`, before the `try`, so its `finally` save did not overwrite it. A file without `operatorId` (any earlier one) is refused too. |
+| 10 | fixed | `(seconds % 10,000) × 100 + 0..99` is at most 999,999, below the seed's block. These numbers now repeat every 2.8 hours instead of every 10.4 days, so two local ingestion runs on one database the same day reuse numbers and take the `attached` path. The comment in `ingestion.js` says "mostly"; no action needed. |
+| 11 | fixed | TESTING §6 has the `load-test.yml` line, and says the load scripts' tests and the seed's typecheck run in no CI job yet. The CI job is a follow-up for the owner's `checks-ok`. |
+
+**New and remaining findings:**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| A | medium | `seed/load-data.ts` `volume` branch (`pauseTriage` → `ingestVolume` → `importVolume` → `resumeTriage`); `seed/triage.ts` `leadEventsWaiting` | (1) **Triage is not switched back on when the volume stops part-way.** `resumeTriage` runs only after both writes succeed. An exception, or Ctrl-C, skips it: the outer `finally` only saves the state, and nothing tells the person that Triage is now off. (2) **On staging it comes back on too early.** "Delivered" is read from `app.outbox_health()`'s `pending`, which counts rows with `published_at is null`. `published_at` is set when the publisher hands an event to QStash (`packages/db/src/outbox-client.ts:124`), not when the event route has run Triage on it. Appendix §3 says "once staging's queue has delivered every waiting `crm.lead.created`", which is not what is checked. | (1) Seen here: `volume --leads 20000` stopped by SIGINT after its first 1,000 left `agent_configs` at `enabled = f` in all four companies and `triagePaused: [1,2,3,4]` in the state. An exception (a dropped connection two hours into staging's 100,000 enquiries) takes the same path, by reading. Staging's Triage stays off for every company until someone notices and runs `volume --leads 0 --import-rows 0`, which did restore it here. (2) On staging, the last minutes of the 100,000 events still sit in QStash, being delivered at the event route's pace, when `pending` reaches 0. Those load leads reach Triage after it is back on and spend its daily cap. | (1) Put the writes in `try { … } finally { await resumeTriage(…) }`. If the drain cannot be waited for, at least print the `--leads 0 --import-rows 0` instruction in a `catch`, as the drain timeout already does. (2) After `pending` is 0, wait for the event route's own record of the volume's last event. Triage records a stopped run per event while it is off, so the seed can check the last volume lead's run, or simply wait a fixed margin (for example 15 minutes, QStash's retry window). Change §3's wording to match. | (1) confirmed on the slot database; (2) confirmed by reading the code |
+| B | low | `seed/volume.ts` `ingestVolume` | `state.volume.nextNumber` is saved only every 1,000 enquiries and in the `finally`. A SIGINT skips the `finally`, so the next `volume` reuses the numbers of up to 999 enquiries already written. Seen here: the state said 1,600 ingested, while the outbox held about 1,900 enquiry and converter-lead events. | A re-run after an interrupted volume makes several hundred `attached` enquiries on known customers instead of new leads. This is harmless, but the counts in the state and the log are off. | Save the state on `SIGINT` and `SIGTERM` (a `process.on` handler that calls `save()` and exits), or save more often. | confirmed |
+| C | low | `scenarios/import.js` with `importConfig` (`maxDuration: max(minutes, 15)` minutes) | The catch covers `fail()`, but not k6 stopping an iteration at the scenario's `maxDuration`. That stop interrupts the JavaScript runtime and no `catch` runs, so no sample and no failed check are recorded. The two waits can take up to 10 minutes each, more than the 15 minutes the scenario has. | An import whose checks take 8 minutes and whose commit is still running at minute 15 is stopped with no sample. The import threshold has nothing to fail on, and the run stays green. | The first review's one line: hold the import metric to `['max<300000', 'count>=' + LOAD_IMPORTS]`. Or make `maxDuration` at least 2 × `WAIT_MS` plus the upload. | plausible (k6's interrupt behaviour not run here) |
+| D | low | appendix §4, "Once, before the first run" | The page does not tell the owner never to create a repository-level secret named `LOAD_TEST_ACCOUNTS`. A job falls back to such a secret when the environment holds none, and it would bypass the environment's branch rule for a workflow without `environment:`. | The owner, following an older note, adds `LOAD_TEST_ACCOUNTS` at repository level. Any branch's workflow can then read the staging sessions. | One sentence in §4: the secret goes in the environment only, never in the repository's secrets. | confirmed (GitHub's documented resolution order) |
+
+**Run here** (all through `heavy.sh`, on the slot database migrated and seeded afresh; a local Executive made by a scratch script, deleted after):
+- `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: 23 of 23 pass.
+- `tsc -p tools/load --noEmit`: exit 0.
+- `eslint --max-warnings 0 tools/load`: exit 0.
+- Prettier on `tools/load` and the workflow: clean.
+- `node --check` on every k6 file: clean.
+- `prepare --callers 6 --converters 2 --sized-leads 2`, then `volume --leads 600 --import-rows 1500` (Triage off, then on, in companies 1 to 4; 0 in-process publishes).
+- The interrupted `volume` (finding A).
+- `volume --leads 0 --import-rows 0`, which switched Triage on again.
+- The refused state (finding 9).
+- `accounts` (9 signed in).
+- `tools/load/.out/` removed afterwards.
+
+**Not run or not checked:**
+- k6, the workflow and staging.
+- The staging refusals of finding 7: checked by reading only, since running them would mean naming staging's site.
+- No network was used this time. The pinned SHAs (`grafana/setup-k6-action@c47136d3…`, `actions/upload-artifact@cf430e03…`) and k6 1.8.3 cannot be checked offline.
+- `pnpm typecheck`, the build and `js-budget` were not repeated: the round touched only `tools/load`, the workflow and documents. The fix report records them passing.
+
+**For the lead:**
+- Fix A before the owner's staging `volume`: its first part is a `try`/`finally`.
+- B, C and D are one-line follow-ups.
+- The workflow is a checks change: it needs the owner's `checks-ok`.
