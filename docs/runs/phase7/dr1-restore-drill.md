@@ -5,9 +5,9 @@
 | Branch | `feat/dr1-restore-drill` on GitHub, from `main` `747b63db` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the way back after losing production's data |
-| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check) |
-| State | early check; local run blocked (the backup job's copy leaves out `messaging_partitions`) |
-| Next step | the lead: the copy's schemas (`SCHEMAS` in `infra/aws/backups.yaml` and `app_backup`'s grants, outside this slice's files), then the local run again; then the review lane and integration |
+| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check); the lead's local run (second) on Opus 5.5 at high effort, 30-11-2026 20:10 to 20:40 UTC |
+| State | local run passed |
+| Next step | the review lane, then integration; the owner's run on a scratch project |
 
 ## Brief
 Build [phase7 §4 DR1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 2 as decided: point-in-time recovery is bought for production before go-live, and the drill covers both paths. The procedure it automates is [DATABASE §10](../../05-database.md#10-backups-and-recovery)'s restore drill, steps 1 to 7, and [INCIDENTS §6](../../runbooks/incidents.md#6-restore-from-a-backup). The copy's format is fixed by `infra/aws/backups.yaml`: `pg_dump --format=custom --compress=9` of the BOS's schemas as `app_backup`, its SHA-256 in the build log and the object's metadata. Points settled here:
@@ -160,3 +160,33 @@ The page's *The local run*, steps 1 to 6, with `PG_TOOLS="docker run --rm -i --n
 The scratch copies, the records and `drill_restore` were removed afterwards.
 
 **Calls I took:** the four expected errors are written in now, though no run has passed, because each was read and the diagnostic run shows they are the only ones once the gap is closed. The diagnostic copy was made by hand and not with `make-copy.sh`, because the helper reads the schemas from `infra/aws/backups.yaml`, which this slice may not touch.
+
+### 30-11-2026 lead's local run (second) (cloud VM, worktree `/home/user/shakti-wt/dr1-restore-drill`, Postgres 54346): local run passed
+**`main` taken in** (commit `3b01a3c67`, pre-merge `3639328e9`): #331 (`messaging_partitions` in `SCHEMAS` of `infra/aws/backups.yaml` and in `app_backup`'s grants, with the guard test `packages/db/src/backup-schemas.test.ts`) and #336. One conflict, in `docs/13-client-packs/exit-gate-actions.md`: `main` took action 19 (the backup stack's update), so the drill's quarterly reminder is now action 20, and the page cites both. `pnpm install --offline --frozen-lockfile`: up to date. DR1 has no migrations to move. `restore-drill-test.sh`'s make-copy flags check now names the seven schemas.
+
+**The run**, as the page's *The local run* says, with `PG_TOOLS="docker run --rm -i --network host -e PGPASSWORD -e PGAPPNAME -e PGCONNECT_TIMEOUT -e TZ <the image of compose.yaml>"` (`pg_restore`, `pg_dump` and `psql` 17.6):
+1. `fresh-db.sh shakti-pg-dr1-restore-drill 54346`: 12 s. `pnpm db:migrate && pnpm db:seed && pnpm --filter web e2e:seed` through the lock: 33 s. The demo loader on the local target: 81 changes in 5 s; its log (set-password links) deleted at once.
+2. `make-copy.sh` (the seven schemas): 2 s. `Kept …/local.dump (SHA-256 adb0fb1d75d10728ef678c0383ccdfdf5a936fee923180f1743cb2c99d4b494c), the data of 167 tables, 2.4M` (2,473,440 bytes; archive time 2026-11-30 20:19:03 UTC; 3,937 TOC entries).
+3. `drill_restore` made with SQL on 54346; the drill with `--source` and `--record`, `< /dev/null`: **pass**.
+   - 1 the copy: pass, 0 s (SHA-256 matches).
+   - 2 roles and extensions: pass, 5 s (made `pg_trgm`, `btree_gist`, `vector`; the seven roles there already).
+   - 3 restore: pass, 3 s; 4 errors, all on the expected list (`SCHEMA public pg_database_owner`, and Supabase's `DEFAULT ACL … FOR SEQUENCES / FUNCTIONS / TABLES supabase_admin`); the data of 167 tables restored.
+   - 4 `db:verify`: pass, 2 s (`db: every migration is applied as it is on disk`).
+   - 5 row counts: pass, 10 s. Restored totals: entities 4, accounts 105, opportunities 71, stock movements 17, `payments` in neither database, audit rows of 2026-11 553. Rows made before the copy's time less 5 minutes, restore and source the same: 0, 4, 1, 2, -, 0.
+   - 6 sign-in: not checked (no person at the terminal).
+   - 7 recovery targets: pass; the whole drill 22 s against the 4-hour RTO; the copy 11 s old at the start against the 6-hour RPO.
+4. Beside the record (by hand, read-only): `whatsapp_messages` 27 rows and `whatsapp_message_keys` 21 in both databases, and `messaging_partitions` with its 5 partitions in the restore, so the gap of the first attempt is closed.
+
+**Written from it:** the record under the page's *Runs › The first local run*, with a note that step 5's comparison is thin on a database seeded minutes before (the owner's run on production's copy tests it properly); the page's status lines (local run passed; the owner's run waits for a copy made after production's backup stack is updated, action 19); *Expected pg_restore errors*' paragraph on the gap, now closed; DATABASE §10 step 3 (the four entries named, kept in `EXPECTED_RESTORE_ERRORS`); INCIDENTS §6 (the run's time, and timing each run against the RTO). One line each, by hand.
+
+**Checks:**
+- `bash tools/ops/restore-drill-test.sh` (through the lock): `restore-drill-test: every check passed`, 77 checks.
+- `pnpm format:check` (through the lock): `All matched files use Prettier code style!`.
+- `python3 tools/integration/check-doc-links.py`: `bad 8`, the same eight as on the tree without this commit's edits (four paths in older run files and three orphan run files, this one among them); none new.
+- No password in the record, the drill's log, the preparation log or the checks' log: each of the six local passwords of `.env` searched, 0 matches. The only matches anywhere are the repository's committed local default (`.env.example`, `compose.yaml`, `tools/integration/lib.sh`) and other checkouts' copies of those files.
+
+**Cleaned up:** `drill_restore` dropped (`drill_test` too, by the test itself: 0 of either left), the copy, the record and the logs removed from the scratch folder.
+
+**Calls I took:** the drill's reminder renumbered to action 20, since `main`'s action 19 came first; the record placed under a `####` heading below *The first local run* as the script wrote it, after a short paragraph on how the run was made; the WhatsApp counts checked by hand beside the drill, as that was the first attempt's gap, and not added to the script's step 5 (its tables are DATABASE §10 step 5's).
+
+**Still open (the lead's and the owner's):** step 6's site on a scratch project; the dashboard path for point-in-time recovery into a new project; the owner's run needs a copy made after action 19.
