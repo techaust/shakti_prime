@@ -5,8 +5,8 @@
 | Branch | `feat/dr1-restore-drill` on GitHub, from `main` `747b63db` (last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the way back after losing production's data |
-| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check); the lead's local run (second) on Opus 5.5 at high effort, 30-11-2026 20:10 to 20:40 UTC; the builder's fix round on Opus 5.5 at high effort, 30-11-2026 20:50 to 21:20 UTC |
-| State | fixes |
+| Usage | briefed 30-11-2026 10:55 UTC; builder on Opus 5.5 at high effort (the seat's own account) from 30-11-2026 10:56 UTC to 11:15 UTC (stopped blocked) and 11:50 to 12:25 UTC (to the early check); the lead's local run (second) on Opus 5.5 at high effort, 30-11-2026 20:10 to 20:40 UTC; the builder's fix rounds on Opus 5.5 at high effort, 30-11-2026 20:50 to 21:20 UTC and 21:35 to 22:00 UTC |
+| State | fixes 2 |
 | Next step | the lead: the fixes' diff, then integration; the owner's run on a scratch project |
 
 ## Brief
@@ -242,6 +242,37 @@ The seven findings the lead's triage kept (review 1 to 7), each with its test, a
 - psql's `\password` on a real terminal against a Supabase project.
 - The owner's site with `BOS_ENVIRONMENT=local` against a hosted database. `localRuntime()` asks only for a local `BETTER_AUTH_URL` and no Vercel, and `connectionOptions` takes the certificate, so I expect it to start, but it has not been run.
 - The Supabase dashboard's names, as before.
+
+### 30-11-2026 seat (cloud VM worktree, Postgres 54332): fixes 2
+I fixed the re-check's R1 to R4 as the lane note settled them, each with a test where code changed. The commits are `6a2d70a90` and this report. The Review section's statuses are unchanged.
+
+- **R1: the address checks now run before step 1.**
+  - `check_address` checks `RESTORE_TARGET_URL`, and `RESTORE_SOURCE_URL` when `--source` is given, right after the arguments are read. This runs before step 1 and before any record can be written.
+  - A malformed address is now refused with nothing written, so no part of its password is shown. The check reads only the text, so the SHA-256 still comes before anything runs or connects.
+  - *Tests:* a wrong SHA-256 combined with a raw `/` or a raw `@` in the target's password, and with a raw `/` in the source's. Each is refused (exit 2) with no record, step 1 never runs, and `secret` appears nowhere in the output.
+- **R2: `--set-passwords` stays off the BOS's own projects.**
+  - It now needs `--scratch`.
+  - It refuses a target that names any hosted BOS project. `hosted_refs()` reads production's ref from `backup-login.ts` and dev's and staging's from the `project-ref` lines of `.github/workflows/migrate.yml`. Refs are matched as written and percent-decoded, in any case.
+  - If fewer than three refs can be read, the script refuses (fails closed).
+  - *Tests:* dev's and staging's refs (the test reads them from `migrate.yml` itself) are each refused, with nothing connected, and so is a percent-encoded dev ref.
+- **R3: the owner's step 7 keeps only the local `next start` path.**
+  - The Vercel alternative is gone, along with its clean-up in step 9.
+  - Step 7 says why: `BOS_ENVIRONMENT=local` counts only off Vercel. On Vercel the build counts as hosted and needs production's vendor, mail and queue values, which would send the copy's waiting updates and mail to real workers and customers.
+  - The intro now says every secret goes into a hidden prompt.
+- **R4: psql's `\password` on Windows, and a rehearsal before the real drill.**
+  - When `MSYSTEM` is set (Git Bash on Windows), `set_login_passwords` runs `psql` under `winpty`, as Git Bash's own `psql` alias does. Without `winpty` it stops at step 6 and points to the page.
+  - The owner's step 6 says this. It also gives the PowerShell way to set the four passwords by hand if the question does not appear: `$env:PGSSLMODE`, `$env:PGSSLROOTCERT`, then `psql -h … -U postgres.<scratch ref> -c '\password <login>'`, with every password typed into psql's hidden questions.
+  - The intro says, in bold, that the owner tries steps 1 to 9 once with the lead on a call, on a scratch project made for the try, before the first real drill.
+  - *Tests:* with `MSYSTEM` set and a stand-in `winpty` on `PATH`, all four `\password` questions run under `winpty`; with `MSYSTEM` unset, none do.
+- **Page rows.** The page's "Before anything" row now names the address check, and the refusals row names the `--set-passwords` rules.
+
+**Checks:**
+- `bash tools/ops/restore-drill-test.sh`, through the lock, on the slot database after migrating and seeding it through the lock: `restore-drill-test: every check passed`, 129 checks (111 before).
+- `pnpm format:check`, through the lock: `All matched files use Prettier code style!`.
+- `check-doc-links.py`: `bad 13`, the same thirteen as at `b8f1690d4` and `aa3ae77d3`; none new.
+- Not run, because no TypeScript, schema or application file changed: typecheck, ESLint, the unit tests, the security suite and the build.
+
+**Not checked:** psql's `\password` under a real `winpty` and a real terminal; the PowerShell path; the owner's site against a hosted database. The rehearsal of R4 is where these are tried.
 
 ## Review
 
