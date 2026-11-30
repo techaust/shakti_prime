@@ -16,6 +16,7 @@ import { assertLocalDatabase } from './local-database';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
 // W2 media retention.
