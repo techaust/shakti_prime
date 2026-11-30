@@ -43,9 +43,9 @@
     "@babel/plugin-proposal-decorators": "7.28.6",
     "@testing-library/react-native": "14.1.0",
     "@types/react": "19.3.3",
-    "babel-preset-expo": "58.0.25",
+    "babel-preset-expo": "58.0.27",
     "jest": "30.5.2",
-    "jest-expo": "58.0.14",
+    "jest-expo": "58.0.16",
     "tailwindcss": "3.4.19",
     "typescript": "~5.9.3"
   }
