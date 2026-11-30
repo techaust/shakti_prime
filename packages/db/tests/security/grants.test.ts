@@ -205,6 +205,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     document_requirements: { i: true, u: false },
     documents: { i: true, u: false },
     identity_documents: { i: true, u: false },
+    // J7: an ask closes only as replaced (column grants); a document taken in is written only by
+    // the platform's definers.
+    document_requests: { i: true, u: false },
+    document_intakes: { i: false, u: false },
     // R3: a claim changes only its step columns (column grants); its costs are written only by
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },

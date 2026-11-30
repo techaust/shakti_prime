@@ -131,6 +131,11 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   IDENTITY_DOCUMENT_KINDS,
   SENSITIVE_DOCUMENT_KINDS,
+  // J7 document collection on WhatsApp
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REQUEST_CLOSE_REASONS,
+  DOCUMENT_REQUEST_SEND_OUTCOMES,
+  DOCUMENT_REVIEW_REASONS,
   // TC2 Tally ingest
   TALLY_COMPANY_PROBLEMS,
   TALLY_PURCHASE_VOUCHER_TYPES,
@@ -379,6 +384,19 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // J7: an ask's keys, how its sending went (a queued one names its chat and message) and why it
+  // closed; a document taken in's state (the masked copy from masked on, the document once
+  // filed, the reason once rejected), its suggested kind and why it waits for a person.
+  document_requests_requirement_keys_check: DOCUMENT_REQUIREMENT_KEYS,
+  document_requests_send_outcome_check: DOCUMENT_REQUEST_SEND_OUTCOMES,
+  document_requests_sent_check: ['queued', 'queued'],
+  document_requests_close_reason_check: DOCUMENT_REQUEST_CLOSE_REASONS,
+  document_intakes_state_check: DOCUMENT_INTAKE_STATES,
+  document_intakes_suggested_kind_check: DOCUMENT_KINDS,
+  document_intakes_review_reason_check: DOCUMENT_REVIEW_REASONS,
+  document_intakes_masked_check: ['masked', 'ready'],
+  document_intakes_filed_check: ['ready'],
+  document_intakes_rejected_check: ['rejected'],
   // R3: a claim's state and settlement; each step keeps what its guard asked for (a serial from
   // identification, the replacement from the replacement, the vendor and RMA from the RMA, the
   // settlement only when closed, the reason only when rejected, the supplier's serial only with

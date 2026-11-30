@@ -143,9 +143,21 @@ create policy document_settings_update on document_settings for update to app_us
 --> statement-breakpoint
 revoke all on document_settings from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
-grant select, insert on document_settings to app_user;
+-- A setting stays its company's: only the trial and who changed it change.
+create or replace function app.document_settings_guard() returns trigger
+  language plpgsql set search_path = '' as $$
+begin
+  if new.entity_id is distinct from old.entity_id then
+    raise exception 'a setting stays its company''s' using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$$;
 --> statement-breakpoint
-grant update (trial, updated_at, updated_by) on document_settings to app_user;
+create trigger document_settings_guard before update on document_settings
+  for each row execute function app.document_settings_guard();
+--> statement-breakpoint
+grant select, insert, update on document_settings to app_user;
 --> statement-breakpoint
 grant select on document_settings to app_reader;
 --> statement-breakpoint

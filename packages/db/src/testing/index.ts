@@ -441,6 +441,11 @@ export const ENTITY_TABLES = [
   'document_requirements',
   'documents',
   'identity_documents',
+  // J7: a project's asks for documents and the documents its customer sent on WhatsApp, read with
+  // the project (projects.read per scope); written by a person who writes the project, and by the
+  // platform's definers (docs/03-roadmap-appendix/phase4.md §7.5)
+  'document_requests',
+  'document_intakes',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',
@@ -573,6 +578,9 @@ export const CONFIG_TABLES = [
   // F1: feature flags start empty; read with any context, written with admin.flags.write
   // (feature-flags.test.ts).
   'feature_flags',
+  // J7: a company's document settings start empty (in the trial); read with any context in the
+  // company, written by an Executive (document-collection.test.ts).
+  'document_settings',
 ] as const;
 
 /**

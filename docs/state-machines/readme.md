@@ -19,7 +19,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
 | Customer loan | **yes** | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
-| WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
+| WhatsApp document filing | **yes** | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
 | Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
@@ -130,6 +130,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.sanctionedLoadRatio` | 1 |
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
 | `documents.requirements` | flow: standard; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: standard; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: standard; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: standard; stepKey: survey; requirementKey: property_papers; mandatory: false; acceptedKinds: property_papers; position: 4<br>flow: standard; stepKey: commission; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: surya_ghar; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: surya_ghar; stepKey: survey; requirementKey: property_papers; mandatory: true; acceptedKinds: property_papers; position: 4<br>flow: surya_ghar; stepKey: feasibility; requirementKey: sanctioned_load_letter; mandatory: true; acceptedKinds: sanctioned_load_letter; position: 1<br>flow: surya_ghar; stepKey: agreement; requirementKey: agreement; mandatory: true; acceptedKinds: agreement; position: 1<br>flow: surya_ghar; stepKey: installation; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: net_metering; requirementKey: net_meter_certificate; mandatory: true; acceptedKinds: net_meter_certificate; position: 1 |
+| `documents.classifyThreshold` | 0.85 |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
 | `field.syncPageLimit` | 500 |

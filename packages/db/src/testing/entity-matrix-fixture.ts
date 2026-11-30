@@ -6,7 +6,7 @@
 // never copy.
 // `user_entity_roles` is the one table whose policy also shows the caller's own rows in any
 // company (0049), so the owner holds a role in every company, as does a second person.
-import { AGENT_PRINCIPAL_IDS, newId } from '@shakti/contracts';
+import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { ALL_ENTITY_IDS } from '../../seeds/entities';
 import { PIPELINE_SEED, stageId } from '../../seeds/pipelines';
 import { tierId } from '../../seeds/price-tiers';
@@ -125,6 +125,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
   identity_documents: 'x.id::text',
+  // J7 document collection on WhatsApp.
+  document_requests: 'x.id::text',
+  document_intakes: 'x.id::text',
   // R3 warranty claims.
   warranty_claims: 'x.id::text',
   warranty_claim_costs: 'x.claim_id::text',
@@ -211,6 +214,11 @@ export interface MatrixRow {
   /** J3: a sensitive customer document, or its file: read only with `documents.sensitive.read`. */
   sensitive?: true;
   /**
+   * J7: the masked copy of a document a customer sent on WhatsApp, waiting for a person: read by
+   * whoever writes its project (`files_document_intake_read`).
+   */
+  intakeCopy?: true;
+  /**
    * HR1: whose an employee row (or a leave request or balance movement of one) is: the actor's
    * own, someone the actor manages, or someone nobody in the fixture manages.
    */
@@ -256,6 +264,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from customer_loans where id::text like ${like}`;
       await tx`alter table customer_loans enable trigger customer_loans_guard`;
       await tx`delete from lenders where id::text like ${like}`;
+      // J7: a document taken in names its ask, its project, its chat and its files.
+      await tx`delete from document_intakes where id::text like ${like}`;
+      await tx`delete from document_requests where id::text like ${like}`;
       // J5: a visit names a project's step and a crew.
       await tx`delete from schedule_slots where id::text like ${like}`;
       await tx`delete from crew_members where id::text like ${like}`;
@@ -547,6 +558,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     document_requirements: [],
     documents: [],
     identity_documents: [],
+    // J7 document collection on WhatsApp.
+    document_requests: [],
+    document_intakes: [],
     // R3 warranty claims.
     warranty_claims: [],
     warranty_claim_costs: [],
@@ -1083,6 +1097,35 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${projectStep}, ${e}, ${project}, 1, 'survey', 'matrix step')`;
         await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
           values (${projectPerson}, ${e}, ${project}, ${otherUserId}, ${ownerId})`;
+        // J7: the project's ask for the survey's bill, sent on the customer's chat, and the photo
+        // the customer sent back with its masked copy (the platform's, as the worker makes it),
+        // waiting for a person in the trial.
+        const docRequest = per(e, 0xd0);
+        const sentPhoto = per(e, 0xd1);
+        const photoCopy = per(e, 0xd2);
+        const photoMessage = per(e, 0xd3);
+        const docIntake = per(e, 0xd4);
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by) values
+          (${sentPhoto}, ${e}, 'whatsapp_media', 'matrix', ${`matrix/${sentPhoto}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', null, ${ownerId}),
+          (${photoCopy}, ${e}, 'customer_document', 'matrix', ${`matrix/${photoCopy}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, file_id)
+          values (${photoMessage}, ${e}, ${thread}, 'inbound', 'media', ${`wamid.matrix.${photoMessage}`}, ${sentPhoto})`;
+        await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key, requirement_keys,
+                   requested_on, requested_by, send_outcome, thread_id, message_id, sent_at)
+          values (${docRequest}, ${e}, ${project}, ${account}, 'survey', array['electricity_bill'], '2098-01-01',
+                  ${ownerId}, 'queued', ${thread}, ${message}, now())`;
+        await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id, message_id,
+                   source_file_id, state, sender_is_customer, scan_clean, masked_file_id, suggested_kind,
+                   confidence, classified_at, review_reason, created_by)
+          values (${docIntake}, ${e}, ${docRequest}, ${project}, ${account}, ${thread}, ${photoMessage}, ${sentPhoto},
+                  'masked', true, true, ${photoCopy}, 'electricity_bill', 0.5, now(), 'trial', ${ownerId})`;
+        rows.document_requests.push({ key: docRequest, entities: only });
+        rows.document_intakes.push({ key: docIntake, entities: only });
+        rows.files.push(
+          { key: sentPhoto, entities: only, purpose: 'whatsapp_media' },
+          { key: photoCopy, entities: only, purpose: 'customer_document', intakeCopy: true },
+        );
+        rows.whatsapp_messages.push({ key: photoMessage, entities: only, leadIn: only });
         await tx`insert into accounts (id, type, name, created_by) values (${twin}, 'farm', ${`matrix account ${e}`}, ${ownerId})`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
           values (${twinLink}, ${twin}, ${e}, ${ownerId}, ${team}, ${ownerId})`;

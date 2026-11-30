@@ -121,6 +121,16 @@ const SENSITIVE_DOCUMENT_READ: Rule = {
 };
 const documentRead = (row: MatrixRow): Rule =>
   row.sensitive === true ? SENSITIVE_DOCUMENT_READ : DOCUMENT_READ;
+/**
+ * J7: a project's asks for documents and the documents taken in for it, read with the project;
+ * the masked copy of one waiting for a person, by whoever writes the project (the matrix acts as
+ * the project's owner) and reads the document taken in.
+ */
+const PROJECT_READ = grant('projects.read', 'own');
+const INTAKE_COPY_READ: Rule = {
+  kind: 'all',
+  rules: [PROJECT_READ, grant('projects.write', 'own')],
+};
 
 /**
  * HR1: an employee row, and the leave requests and balance movements read with it: the person's
@@ -172,6 +182,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   vendor_quote: RATE_READ,
   // J3: a customer document is read with its document (the fixture's are filed).
   customer_document: DOCUMENT_READ,
+  // A customer's WhatsApp file is read with its message, here on the customer's own chat (0185).
+  whatsapp_media: ACCOUNT_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
   // U2: a purchase order's PDF prints its rates.
@@ -325,9 +337,11 @@ const RULES: Record<MatrixTable, TableRule> = {
   files: {
     read: IMPORTS,
     readRow: (row) =>
-      row.purpose === 'customer_document'
-        ? { kind: 'any', rules: [documentRead(row), grant('files.process', 'entity')] }
-        : fileRead(row.purpose),
+      row.intakeCopy === true
+        ? { kind: 'any', rules: [INTAKE_COPY_READ, grant('files.process', 'entity')] }
+        : row.purpose === 'customer_document'
+          ? { kind: 'any', rules: [documentRead(row), grant('files.process', 'entity')] }
+          : fileRead(row.purpose),
     // A supplier's quote document named by a group quote is read with that quote in any company
     // (0234, review M2): no leak of another company's file.
     leak: (e, groupVisible) =>
@@ -483,6 +497,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   // documents by documents.read, and a sensitive one with documents.sensitive.read too.
   document_requirements: { read: CONTEXT, leak: otherCompany },
   documents: { read: DOCUMENT_READ, readRow: documentRead, leak: otherCompany },
+  // J7: asks for documents and the documents taken in, with the project.
+  document_requests: { read: PROJECT_READ, leak: otherCompany },
+  document_intakes: { read: PROJECT_READ, leak: otherCompany },
   identity_documents: { read: SENSITIVE_DOCUMENT_READ, leak: otherCompany },
   // TC2: a company's Tally mirror with finance.read for the company; purchase vouchers with
   // procurement.rate.read as well; the mapped companies and cursors to an Executive too
@@ -579,7 +596,11 @@ const readRule = (rule: TableRule, row: MatrixRow): Rule => rule.readRow?.(row) 
  * The file purposes read through a lead (a call's transcript, with its call): for an agent, thread
  * bound like the tables above, so an unbound agent's `own` grants read none.
  */
-const THREAD_BOUND_FILE_PURPOSES: ReadonlySet<string> = new Set(['call_transcript']);
+const THREAD_BOUND_FILE_PURPOSES: ReadonlySet<string> = new Set([
+  'call_transcript',
+  // A customer's WhatsApp file, read with its message.
+  'whatsapp_media',
+]);
 
 /** The principal as a row's policy reads it: `readingAs`, and a thread-bound file's too. */
 function readingRowAs(principal: Principal, table: MatrixTable, row: MatrixRow): Principal {
