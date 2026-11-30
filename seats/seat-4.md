@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 30-11-2026 08:20 UTC
+updated: 30-11-2026 10:35 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
@@ -282,3 +282,11 @@ run_file: docs/runs/phase3/d2-dispatch.md
 wait_for: none
 done_when: report: d2-dispatch prepped after r3
 note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 (#329, 0292 to 0294) merges first and F4 is prepped in the lead's VM; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: d2-dispatch prepped after r3". D2 is 51 commits behind (from before F2, TC2, J5 and R3); D2 and J9 both redefine app.whatsapp_milestone_subject() and app.whatsapp_queue_milestone() (J9 is not on main; keep main's latest and D2's `dispatched` milestone). Its migrations are 0285 to 0296 on its branch (twelve): renumber after 0291.
+
+lane: 219
+role: review
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: report: hp1-help done
+done_when: review: hp1-help done
+note: Tier C review (seat 3 built it). Weigh above all: that nothing in a help file can reach the page as markup (the renderer builds React elements only; try a `<script>`, an `<img onerror>`, a `javascript:` and a `data:` link, an unclosed `**`, a very long line); that the registry reads files only by a registry name (no path from the request reaches the file system); that `help.feedback.submit` is people-only, audited without the words, length-checked, and its notice reaches only the company's Executives (RLS on `help_feedback`, the definer `app.notice_feedback_people()`); that the guide route prints only the caller's own role's guide and renders light; that the help text is final plain English with no technical word (§11) and says nothing the screens do not do; the six 1 kB budget raises and the `next.config.ts` tracing change. Write the findings into the run file's Review section, then commit "review: hp1-help done" and push.
