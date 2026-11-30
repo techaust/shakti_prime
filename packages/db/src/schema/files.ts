@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
@@ -43,6 +44,11 @@ export const files = pgTable(
      * once its job no longer needs it (audit SEC-1). A deleted file is never opened or read.
      */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /**
+     * DP1: a file a privacy erasure deleted whose bytes the store has still to delete, in any
+     * company; the erasure's worker, then the hourly files sweep, delete them and clear the mark.
+     */
+    bytesPending: boolean('bytes_pending').notNull().default(false),
     ...timestamps,
     ...actorsRequired,
   },
@@ -56,6 +62,7 @@ export const files = pgTable(
       sql`${t.status} in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked', 'ready', 'rejected')`,
     ),
     check('files_size_check', sql`${t.size} > 0`),
+    check('files_bytes_pending_check', sql`not ${t.bytesPending} or ${t.deletedAt} is not null`),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     check('files_name_length_check', sql`char_length(${t.name}) between 1 and 200`),
     unique('files_bucket_key_unique').on(t.bucket, t.key),
@@ -68,6 +75,10 @@ export const files = pgTable(
     index('files_pending_created_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.status} = 'pending'`),
+    // DP1: the files an erasure deleted whose bytes the store has still to delete, by company.
+    index('files_bytes_pending_idx')
+      .on(t.entityId, t.createdAt)
+      .where(sql`${t.bytesPending}`),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)

@@ -1214,9 +1214,18 @@ const eventCatalogue = {
     meaning:
       "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
     emittedBy: ['privacy.request.erase'],
-    // The worker deletes each file's bytes from the store (`apps/web/src/workers/privacy`).
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
     subscribed: true,
-    payload: z.object({ fileIds: z.array(IdSchema).min(1).max(200) }).strict(),
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
+      })
+      .strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

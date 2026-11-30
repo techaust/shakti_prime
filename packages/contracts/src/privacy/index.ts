@@ -498,3 +498,28 @@ export type ExpirePrivacyExportsInput = z.input<typeof ExpirePrivacyExportsInput
 /** How many the sweep marked deleted. */
 export const PrivacyExportsExpiredDto = z.object({ expired: Count }).strict();
 export type PrivacyExportsExpiredDto = z.infer<typeof PrivacyExportsExpiredDto>;
+
+/**
+ * `privacy.files.purge`: the files of one company an erasure deleted whose bytes the store has now
+ * deleted (the others stay due, for the next run).
+ */
+export const PurgeErasedFilesInput = z
+  .object({ fileIds: z.array(IdSchema).min(1).max(500) })
+  .strict();
+export type PurgeErasedFilesInput = z.input<typeof PurgeErasedFilesInput>;
+
+/** How many files the store's deletion was recorded for. */
+export const ErasedFilesPurgedDto = z.object({ purged: Count }).strict();
+export type ErasedFilesPurgedDto = z.infer<typeof ErasedFilesPurgedDto>;
+
+/** A file an erasure deleted whose bytes are still due, with every key the worker deletes. */
+export const PendingErasedFileDto = z
+  .object({
+    fileId: IdSchema,
+    bucket: z.string(),
+    key: z.string(),
+    originalKey: z.string().nullable(),
+    contentType: z.string(),
+  })
+  .strict();
+export type PendingErasedFileDto = z.infer<typeof PendingErasedFileDto>;

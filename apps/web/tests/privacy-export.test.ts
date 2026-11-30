@@ -2,6 +2,7 @@ import { newId, type DeliveredEvent, type Principal } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -9,11 +10,21 @@ import {
   whatsappCustomer,
   whatsappMediaMessage,
 } from '@shakti/db/testing';
-import { memoryFileStore, verhoeffCheckDigit, type FileStore } from '@shakti/domain';
+import {
+  erasePrivacyRequest,
+  executeCommand,
+  logPrivacyRequest,
+  memoryFileStore,
+  purgeErasedFiles,
+  startPrivacyRequest,
+  verhoeffCheckDigit,
+  type FileStore,
+} from '@shakti/domain';
 import { sql } from 'drizzle-orm';
 import { inflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deleteErasedFiles } from '../src/workers/privacy/erased-files-event';
+import { systemWorkersPrincipal as workersOf } from '../src/workers/events/system-principal';
+import { deleteErasedFiles, sweepErasedFiles } from '../src/workers/privacy/erased-files-event';
 import { buildPrivacyExportJob } from '../src/workers/privacy/export-event';
 import { sweepPrivacyExports } from '../src/workers/privacy/sweep-exports';
 
@@ -68,16 +79,16 @@ function event(file: string, of = request): DeliveredEvent {
   };
 }
 
-/** A file row of company 1 as the worker leaves it, deleted or not. */
-async function fileRow(purpose: string, key: string, deleted: boolean): Promise<string> {
+/** A file row of company 1 as the worker leaves it. */
+async function fileRow(purpose: string, key: string): Promise<string> {
   const id = key.replace(/^.*\/([^/.]+)\..*$/, '$1');
   await asMigrator(
     (
       m,
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
-                               status, deleted_at, created_by)
+                               status, created_by)
       values (${id}, 1, ${purpose}, 'local', ${key}, 'file', 'application/octet-stream', 10,
-              ${'e'.repeat(64)}, 'ready', ${deleted ? new Date() : null}, ${workers.id})`,
+              ${'e'.repeat(64)}, 'ready', ${workers.id})`,
   );
   return id;
 }
@@ -207,7 +218,7 @@ describe('the sweep of privacy exports', () => {
     const goneKey = `1/privacy_export/${goneId}.zip`;
     // Two copies no case names any more, so both are due.
     for (const key of [refusedKey, goneKey]) {
-      await fileRow('privacy_export', key, false);
+      await fileRow('privacy_export', key);
       await store.put(key, new Uint8Array([1]), 'application/zip');
     }
     const refusing: FileStore = {
@@ -241,7 +252,7 @@ describe('the sweep of privacy exports', () => {
 
   it('marks nothing where there is no store', async () => {
     const id = newId();
-    await fileRow('privacy_export', `1/privacy_export/${id}.zip`, false);
+    await fileRow('privacy_export', `1/privacy_export/${id}.zip`);
     const swept = await sweepPrivacyExports({ store: undefined, requestId: newId() });
     expect(swept.expired).toBe(0);
     const [row] = await asMigrator(
@@ -254,37 +265,130 @@ describe('the sweep of privacy exports', () => {
 });
 
 describe('the files an erasure removed', () => {
-  const erased = (fileIds: string[]): DeliveredEvent => ({
-    id: newId(),
-    sequence: '1',
-    type: 'privacy.files.erased',
-    entityId: 1,
-    aggregateType: 'privacy_request',
-    aggregateId: newId(),
-    payload: { fileIds, v: 1 },
+  /** A person of company 1 who sent a WhatsApp file to company 1 and another to company 2. */
+  async function personWithFilesInTwoCompanies(store: ReturnType<typeof memoryFileStore>) {
+    const chat = await whatsappCustomer(1);
+    await asMigrator(
+      (m) => m`insert into account_entities (id, account_id, entity_id, created_by)
+        values (${newId()}, ${chat.accountId}, 2, ${exec.id})`,
+    );
+    const files = [];
+    for (const entityId of [1, 2]) {
+      const media = await whatsappMediaMessage(
+        await whatsappChannel(entityId),
+        { ...chat, entityId },
+        { at: new Date(), bucket: store.bucket },
+      );
+      await store.put(media.key, new Uint8Array([0xff, 0xd8, 0xff]), 'image/jpeg');
+      files.push({ ...media, entityId });
+    }
+    return { chat, files };
+  }
+
+  /** The person's erasure, by the Executive of company 1, and the event it emitted. */
+  async function erase(contactId: string): Promise<DeliveredEvent> {
+    const scope = { entityIds: [1], requestId: newId() };
+    const made = await executeCommand(exec, scope, logPrivacyRequest, {
+      entityId: 1,
+      kind: 'erasure',
+      subject: { kind: 'contact', id: contactId },
+      receivedOn: '2026-11-25',
+      details: 'Asked by letter',
+    });
+    await executeCommand(exec, scope, startPrivacyRequest, { entityId: 1, requestId: made.id });
+    await executeCommand(exec, scope, erasePrivacyRequest, {
+      entityId: 1,
+      requestId: made.id,
+      confirm: true,
+    });
+    const [row] = await asOutboxPublisher(
+      (m) => m<{ id: string; payload: Record<string, unknown> }[]>`
+        select id, payload_json as payload from outbox_events
+         where aggregate_id = ${made.id} and type = 'privacy.files.erased'`,
+    );
+    if (!row) throw new Error('no privacy.files.erased event');
+    return {
+      id: row.id,
+      sequence: '1',
+      type: 'privacy.files.erased',
+      entityId: 1,
+      aggregateType: 'privacy_request',
+      aggregateId: made.id,
+      payload: row.payload,
+    };
+  }
+
+  const pending = async (ids: string[]) =>
+    Object.fromEntries(
+      (
+        await asMigrator(
+          (m) => m<{ id: string; pending: boolean; gone: boolean }[]>`
+            select id, bytes_pending as pending, deleted_at is not null as gone
+              from files where id in ${m(ids)}`,
+        )
+      ).map((r) => [r.id, { pending: r.pending, gone: r.gone }]),
+    );
+
+  it('lose their bytes in every company that holds one, each in its own company', async () => {
+    const store = memoryFileStore('erased-files');
+    const { chat, files } = await personWithFilesInTwoCompanies(store);
+    const event = await erase(chat.contactId);
+    expect(event.payload.files).toEqual(
+      expect.arrayContaining(files.map((f) => ({ id: f.fileId, entityId: f.entityId }))),
+    );
+    const outcome = await deleteErasedFiles(event, { requestId: newId(), store });
+    expect(outcome).toEqual({ deleted: 2, refused: 0, otherStore: 0 });
+    for (const f of files) expect(store.objects.has(f.key)).toBe(false);
+    expect(await pending(files.map((f) => f.fileId))).toEqual(
+      Object.fromEntries(files.map((f) => [f.fileId, { pending: false, gone: true }])),
+    );
+    // Delivered again, it finds nothing more to delete.
+    expect(await deleteErasedFiles(event, { requestId: newId(), store })).toEqual({
+      deleted: 0,
+      refused: 0,
+      otherStore: 0,
+    });
   });
 
-  it('lose their bytes, and a file still in use keeps its own', async () => {
-    const store = memoryFileStore('local');
-    const deletedKey = `1/quote_pdf/${newId()}.pdf`;
-    const liveKey = `1/quote_pdf/${newId()}.pdf`;
-    const deleted = await fileRow('quote_pdf', deletedKey, true);
-    const live = await fileRow('quote_pdf', liveKey, false);
-    for (const key of [deletedKey, liveKey])
-      await store.put(key, new Uint8Array([1]), 'application/pdf');
-    const deps = { principal: workers, requestId: newId(), store };
-    expect(await deleteErasedFiles(erased([deleted, live]), deps)).toEqual({ deleted: 1 });
-    expect(store.objects.has(deletedKey)).toBe(false);
-    expect(store.objects.has(liveKey)).toBe(true);
-    // Delivered again, it deletes nothing more and fails nothing.
-    expect(await deleteErasedFiles(erased([deleted]), deps)).toEqual({ deleted: 1 });
-    // A store that refuses fails the delivery, so the queue tries it again.
+  it('keep a file the store refused due, and the hourly sweep removes it', async () => {
+    const store = memoryFileStore('erased-files');
+    const { chat, files } = await personWithFilesInTwoCompanies(store);
+    const [first, second] = files;
+    if (!first || !second) throw new Error('two files expected');
+    const event = await erase(chat.contactId);
     const refusing: FileStore = {
       ...store,
-      delete: () => Promise.reject(new Error('the store is down')),
+      delete: (key) =>
+        key === second.key ? Promise.reject(new Error('the store is down')) : store.delete(key),
     };
-    await expect(
-      deleteErasedFiles(erased([deleted]), { ...deps, store: refusing }),
-    ).rejects.toThrow('the store is down');
+    const lines: string[] = [];
+    const logger = { log: (_level: string, name: string) => void lines.push(name) };
+    expect(await deleteErasedFiles(event, { requestId: newId(), store: refusing, logger })).toEqual(
+      { deleted: 1, refused: 1, otherStore: 0 },
+    );
+    expect(lines).toContain('privacy.erased_file_delete_failed');
+    expect(store.objects.has(second.key)).toBe(true);
+    expect((await pending([second.fileId]))[second.fileId]).toEqual({ pending: true, gone: true });
+
+    const swept = await sweepErasedFiles({ store, requestId: newId() });
+    expect(swept.deleted).toBeGreaterThanOrEqual(1);
+    expect(store.objects.has(second.key)).toBe(false);
+    expect((await pending([second.fileId]))[second.fileId]).toEqual({ pending: false, gone: true });
+  });
+
+  it('are recorded removed only by the worker of the file’s own company', async () => {
+    const store = memoryFileStore('erased-files');
+    const { chat, files } = await personWithFilesInTwoCompanies(store);
+    await erase(chat.contactId);
+    const second = files[1];
+    if (!second) throw new Error('two files expected');
+    const purge = (entityIds: number[], principal: Principal) =>
+      executeCommand(principal, { entityIds, requestId: newId() }, purgeErasedFiles, {
+        fileIds: [second.fileId],
+      });
+    // The Executive may not; the worker of company 1 changes nothing of company 2's.
+    await expect(purge([2], exec)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await purge([1], workersOf(1))).toEqual({ purged: 0 });
+    expect(await purge([2], workersOf(2))).toEqual({ purged: 1 });
   });
 });

@@ -316,11 +316,7 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
 /** DP1: an erasure's files lose their bytes. */
 async function privacyErasedFiles(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
   const { deleteErasedFiles } = await import('../privacy/erased-files-event');
-  await deleteErasedFiles(event, {
-    principal: ctx.principal,
-    requestId: ctx.requestId,
-    store: requireFileStore(),
-  });
+  await deleteErasedFiles(event, { requestId: ctx.requestId, store: requireFileStore() });
 }
 
 /** DP1: a person's export, built and recorded by the worker principal of the request's company. */

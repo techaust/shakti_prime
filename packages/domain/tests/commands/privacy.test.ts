@@ -751,18 +751,19 @@ describe('privacy.request.erase', () => {
     expect(done.erasure.erased).toMatchObject({ customers: 1, files: 1 });
     expect(done.erasure.kept.map((k) => k.record)).toEqual(['consents', 'audit_trail']);
     const [row] = await asMigrator(
-      (m) => m<{ name: string; gone: boolean }[]>`
-        select a.name, f.deleted_at is not null as gone
+      (m) => m<{ name: string; gone: boolean; pending: boolean }[]>`
+        select a.name, f.deleted_at is not null as gone, f.bytes_pending as pending
           from accounts a, files f where a.id = ${ids.account} and f.id = ${pdf}`,
     );
-    expect(row).toEqual({ name: '', gone: true });
+    // Deleted, with its bytes due for the worker.
+    expect(row).toEqual({ name: '', gone: true, pending: true });
     // The worker is told which files' bytes to delete; the request's record names none.
     const events = await asOutboxPublisher(
-      (m) => m<{ payload: { fileIds: string[] } }[]>`
+      (m) => m<{ payload: { files: { id: string; entityId: number }[] } }[]>`
         select payload_json as payload from outbox_events
          where aggregate_id = ${requestId} and type = 'privacy.files.erased'`,
     );
-    expect(events.map((e) => e.payload.fileIds)).toEqual([[pdf]]);
+    expect(events.map((e) => e.payload.files)).toEqual([[{ id: pdf, entityId: 1 }]]);
     const [stored] = await asMigrator(
       (m) => m<{ erasure: string }[]>`
         select erasure_json::text as erasure from privacy_requests where id = ${requestId}`,
@@ -837,11 +838,11 @@ describe('privacy.request.erase', () => {
     );
     expect(row).toEqual({ consumer: null, bill: null, inputs: {}, gone: true, body: null });
     const events = await asOutboxPublisher(
-      (m) => m<{ payload: { fileIds: string[] } }[]>`
+      (m) => m<{ payload: { files: { id: string; entityId: number }[] } }[]>`
         select payload_json as payload from outbox_events
          where aggregate_id = ${requestId} and type = 'privacy.files.erased'`,
     );
-    expect(events.flatMap((e) => e.payload.fileIds)).toEqual([media.fileId]);
+    expect(events.flatMap((e) => e.payload.files)).toEqual([{ id: media.fileId, entityId: 1 }]);
   });
 
   it('erases with a lead its customer’s leads in every company, and only the people it alone holds', async () => {

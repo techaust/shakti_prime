@@ -417,12 +417,15 @@ export const exportPrivacyRequest = defineCommand({
   },
 });
 
-/** What `app.erase_privacy_subject()` answers: the erasure, and the files it marked deleted. */
+/**
+ * What `app.erase_privacy_subject()` answers: the erasure, and the files it marked deleted with
+ * their bytes due, each with the company that holds it.
+ */
 const ErasureAnswer = z
   .object({
     erased: z.record(z.string(), z.number().int().min(0)),
     kept: z.array(z.unknown()),
-    fileIds: z.array(z.uuid()),
+    files: z.array(z.object({ id: z.uuid(), entityId: z.number().int().min(1) }).strict()),
   })
   .strict();
 
@@ -462,15 +465,16 @@ export const erasePrivacyRequest = defineCommand({
     const answered = ErasureAnswer.parse(rows[0]?.erasure);
     const erasure = PrivacyErasureSchema.parse({ erased: answered.erased, kept: answered.kept });
     const erasedRows = Object.values(erasure.erased).reduce((sum, n) => sum + n, 0);
-    // The files the erasure marked deleted lose their bytes in the worker
-    // (`privacy.files.erased`), a delivery of at most 200 files each.
-    for (let at = 0; at < answered.fileIds.length; at += ERASED_FILES_PER_EVENT) {
+    // The files the erasure marked deleted lose their bytes in the worker, each in its own
+    // company (`privacy.files.erased`), a delivery of at most 200 files each; the hourly files
+    // sweep takes any the store refused.
+    for (let at = 0; at < answered.files.length; at += ERASED_FILES_PER_EVENT) {
       ctx.emit({
         type: 'privacy.files.erased',
         entityId: row.entityId,
         aggregateType: 'privacy_request',
         aggregateId: row.id,
-        payload: { fileIds: answered.fileIds.slice(at, at + ERASED_FILES_PER_EVENT) },
+        payload: { files: answered.files.slice(at, at + ERASED_FILES_PER_EVENT) },
       });
     }
     ctx.audit({

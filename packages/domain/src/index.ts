@@ -1178,6 +1178,11 @@ export {
   startPrivacyRequest,
 } from './commands/privacy/requests';
 export {
+  erasedFileCompanies,
+  pendingErasedFiles,
+  purgeErasedFiles,
+} from './commands/privacy/erased-files';
+export {
   duePrivacyExports,
   expiredPrivacyExportCompanies,
   expirePrivacyExports,

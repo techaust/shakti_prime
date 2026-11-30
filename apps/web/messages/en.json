@@ -2326,7 +2326,8 @@
       "privacyIncidentClose": "Privacy incident closed",
       "privacyContactSet": "Grievance contact changed",
       "privacyRequestErase": "Person's records erased",
-      "privacyExportExpire": "Expired copy of records removed"
+      "privacyExportExpire": "Expired copy of records removed",
+      "privacyFilesPurge": "Erased person's file removed from storage"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2900,7 +2901,8 @@
       "contactName": "Grievance officer",
       "erasedRows": "Records erased",
       "keptRecords": "Kinds of record kept",
-      "stepsRecorded": "Steps recorded"
+      "stepsRecorded": "Steps recorded",
+      "bytesPending": "Still to be removed from storage"
     },
     "values": {
       "percent": "{value}%",

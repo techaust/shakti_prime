@@ -583,6 +583,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
+      'app.erased_file_entities()',
       // DP1: the companies holding a privacy export to remove, the worker principal's only.
       'app.expired_privacy_export_entities()',
       // HR1: whether an employee's manager is the caller, for the employees policy.
@@ -610,13 +612,15 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
+      // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
+      'app.pending_erased_files(smallint,integer,uuid[])',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
-      // FN1: the proforma print loader of the render worker.
       // DP1: a person's records for their export, the worker principal's only.
       'app.privacy_export_records(smallint,uuid,uuid)',
+      // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.

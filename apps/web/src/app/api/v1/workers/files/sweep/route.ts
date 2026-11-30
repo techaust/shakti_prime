@@ -6,6 +6,7 @@ import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
 // DP1 the removal of expired privacy exports.
+import { sweepErasedFiles } from '../../../../../../workers/privacy/erased-files-event';
 import { sweepPrivacyExports } from '../../../../../../workers/privacy/sweep-exports';
 import { recordJobOutcome } from '../../../../../../workers/job-streak';
 import {
@@ -70,8 +71,10 @@ export async function POST(request: Request): Promise<Response> {
     const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
     // DP1: privacy exports past their expiry, or no longer named by their case.
     const privacyExports = await sweepPrivacyExports({ store, requestId });
+    // DP1: the files an erasure deleted whose bytes the store refused before.
+    const erasedFiles = await sweepErasedFiles({ store, requestId });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
-    return Response.json({ ...swept, imports, calls, privacyExports }, { headers });
+    return Response.json({ ...swept, imports, calls, privacyExports, erasedFiles }, { headers });
   } catch (error) {
     logger.log('error', 'files.sweep_failed', { requestId, error });
     await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });
