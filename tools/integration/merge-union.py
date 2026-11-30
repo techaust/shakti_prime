@@ -214,6 +214,11 @@ def read_hunks(lines):
     return items
 
 
+def hunk_key(ours, theirs):
+    # Without line endings: the stages may hold LF where the working file has CRLF.
+    return tuple(map(bare, ours)), tuple(map(bare, theirs))
+
+
 def stage_bases(ours, base, theirs):
     """{(our lines, their lines): base lines} for each conflict hunk of a three-way merge of the
     texts, from git's own merge with the base shown (zdiff3, which trims the shared lines as the
@@ -230,7 +235,7 @@ def stage_bases(ours, base, theirs):
     if run.returncode < 0 or run.returncode > 127:
         return {}
     return {
-        (tuple(h['ours']), tuple(h['theirs'])): h['base']
+        hunk_key(h['ours'], h['theirs']): h['base']
         for h in read_hunks(run.stdout.split('\n'))
         if isinstance(h, dict) and not h.get('broken') and h['base'] is not None
     }
@@ -267,7 +272,7 @@ def resolve_text(text, bases=None):
             left += 1
             continue
         ours, theirs = item['ours'], item['theirs']
-        base = item['base'] if item['base'] is not None else (bases or {}).get((tuple(ours), tuple(theirs)))
+        base = item['base'] if item['base'] is not None else (bases or {}).get(hunk_key(ours, theirs))
         if base and not all(map(blank, base)):
             resolved, note = ours + theirs, (
                 f'union, but both sides changed the same {len(base)} line(s) of the base: '
