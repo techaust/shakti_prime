@@ -1,6 +1,6 @@
 seat: 1
-max_agents: 4
-updated: 29-11-2026 21:45 UTC
+max_agents: 2
+updated: 30-11-2026 04:20 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 51
@@ -371,3 +371,11 @@ run_file: none
 wait_for: none
 done_when: report: tally-card-flake
 note: a small fix from main e09d6aa8 (no run file: write the report as the commit message body of the done_when commit). TC2's journey apps/web/e2e/tally.spec.ts:15 ("sets up a connector, links a company, rotates its key and turns it off") still fails now and then at line 42, where the connector's card should show the linked company (seen on 29-11 in CI before #314 merged, and again on 30-11 in J6's verify run), after the lead's fix on 29-11 (apps/web/src/components/tally/tally-connectors-screen.tsx: the card takes the command's DTO, and a reads counter drops an older list read). Find the root cause: run the spec repeatedly on a fresh slot database in the Linux Playwright image (`pnpm --filter web e2e:snap -- --project=desktop-light --repeat-each=20 e2e/tally.spec.ts`, through heavy.sh, after e2e:seed), read the trace of a failure, and check whether the card's text depends on a second read, a refresh after revalidation, a server-rendered list racing the client state, or the journey's own wait. Fix the cause (not the wait), with a component or unit test where one can show it; then the same repeat run must pass 20 of 20 on desktop-light and 10 of 10 on phone. Checks: the touched folders' lint, typecheck of web, the web unit tests, format:check. Commit with the subject "report: tally-card-flake" and the cause, the fix and the repeat runs in its body; push. The lead opens the pull request.
+
+lane: 197
+role: build
+branch: fix/transit-bin-audit-batch
+run_file: none
+wait_for: none
+done_when: report: transit-bin-audit-batch
+note: a follow-up, from main af6992d6 (no run file; slug transit-bin-audit-batch; the report is the done_when commit's body; Tier C). packages/domain/tests/commands/inventory.test.ts:122 "give the transit hub one bin per pair, and a later hub its pairs" fails on a database that has run the suites many times: an insert over every transit bin (one per pair of hubs; the follow-up names the audit insert) passes Postgres's limit of 65,534 bind parameters, because each run adds hubs. Find the statement (the command or definer that creates the pairs' bins and its audit rows), and make it safe at any number of hubs in the same transaction: insert in chunks below the limit, or as one set-based INSERT ... SELECT in SQL with no per-row parameters (prefer the set-based form if the code allows it). A test that fails before the fix: enough hubs that the old statement passes the limit (or a unit test of the chunking at its boundary, if seeding that many hubs is slow; say which). Same audit rows, same events, same results as before. Checks: typecheck, lint of the folders edited, the domain suite and the security suite on your slot database. Commit with the subject "report: transit-bin-audit-batch" and push; the lead opens the pull request.

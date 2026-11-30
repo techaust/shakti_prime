@@ -1,6 +1,6 @@
 seat: 3
-max_agents: 4
-updated: 29-11-2026 21:45 UTC
+max_agents: 2
+updated: 30-11-2026 04:20 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 6
@@ -281,3 +281,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: report: tc4-connector-updates fixes
 done_when: review: tc4-connector-updates re-checked
 note: Tier A re-check of the fix round (finding 1 was high): the signing job's ancestor check against main and its environment; no workspace code or dependency running in the job that holds the key; per-job permissions and pinned actions; the rollback of a swapped version that never reaches the BOS; findings 4 to 10. Write the verdict under the Review section and commit with the subject "review: tc4-connector-updates re-checked".
+
+lane: 196
+role: build
+branch: fix/outbox-route-flake
+run_file: none
+wait_for: none
+done_when: report: outbox-route-flake
+note: tooling and tests, from main af6992d6 (no run file; slug outbox-route-flake; the report is the done_when commit's body). apps/web/tests/outbox-event-route.test.ts:282 "the publisher delivers a subscribed event to its worker through the same path" fails now and then in the whole web security suite and passes alone (25 of 25 on 30-11; seen in the whole suite on TC3's and J9's branches on 29-11 and 30-11; STATUS's follow-up "outbox route timing"). Find the root cause as lane 192 did for the Tally card (#323): run the web suite whole on your slot database until it fails (`pnpm --filter web test:security`, through heavy.sh; never turbo with more than one package at once on one database), read what the publisher and the route saw (claimed, published, skipped, failed, deadLettered in its log lines; another test's rows in outbox_events, a shared subscription, a clock or ordering race), prove it with a test that fails before the fix, then fix the cause, not a timeout or a retry. Do not change a vitest config unless that is the root cause, and say so if it is (it is a checks file). Run the whole web suite at least 5 times after the fix and give the count. Checks: typecheck, lint of the folders edited, the web security suite. Commit with the subject "report: outbox-route-flake" and push; the lead opens the pull request.
