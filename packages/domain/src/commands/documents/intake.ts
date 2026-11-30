@@ -79,7 +79,7 @@ export type IntakeFacts = z.infer<typeof IntakeFactsRow>;
 
 /** The document taken in, through the platform's definer; one of another company is not found. */
 export async function readIntakeFacts(
-  ctx: CommandContext,
+  ctx: Pick<CommandContext, 'tx'>,
   entityId: number,
   intakeId: string,
 ): Promise<IntakeFacts> {

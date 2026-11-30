@@ -326,6 +326,7 @@ export {
 export { classifyDocument } from './commands/documents/classify';
 export { setDocumentTrial } from './commands/documents/trial';
 export { decideFiling } from './documents/filing-decision';
+export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
 export { createCustomerLoan } from './commands/crm/loans-create';
 export { sanctionCustomerLoan } from './commands/crm/loans-sanction';

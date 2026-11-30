@@ -259,6 +259,34 @@ export const AGENT_DEFAULTS = {
     speechPaisePerMinute: 50,
   },
 
+  // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
+  /**
+   * The document classifier, which no agent principal runs: the platform's worker asks a model
+   * which kind of paper a customer's masked photo or PDF is. It names no model of its own: the
+   * call leaves the model out, so the provider wrapper's default applies, the one the Triage
+   * agent runs on (the Triage tier, ADR 0011), a small model that reads pictures. Each value is
+   * flagged for the owner to confirm:
+   * - `spendName`: its spend is counted under its own name, for the whole group;
+   * - `dailyCapPaise`: ₹500 a day for the group. A call with a picture reserves the model's whole
+   *   context window before it is sent (about ₹21 on the Triage tier's model, 200,000 tokens at
+   *   $1 a million) and costs about 20 paise once it answers (`callEstimatePaise`: a picture of
+   *   about 1,600 tokens, the prompt and a short answer), so the cap holds some 2,500 documents a
+   *   day and about 20 calls at once;
+   * - `pagesRead`: the most pages of a PDF the model is shown, from the first;
+   * - `maxTokens` and `totalTimeoutMs`: the answer's length and the whole call's time, every
+   *   attempt included, inside the event route's minute;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  documents: {
+    spendName: 'documents:classify',
+    dailyCapPaise: 50_000,
+    callEstimatePaise: 20,
+    pagesRead: 2,
+    maxTokens: 200,
+    totalTimeoutMs: 30_000,
+    promptVersion: 'documents-1',
+  },
+
   // --- The Caller Co-pilot (A2, docs/03-roadmap-appendix/phase2.md §7.3) -------------------------
   /**
    * The Caller Co-pilot. Each value is flagged for the owner to confirm:

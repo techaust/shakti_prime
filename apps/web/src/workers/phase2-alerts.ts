@@ -255,6 +255,12 @@ export function spendSubjects(
       entityId: null,
       capPaise: AGENT_DEFAULTS.ask.dailyCapPaise,
     },
+    // J7: the document classifier, for the group.
+    {
+      spender: AGENT_DEFAULTS.documents.spendName,
+      entityId: null,
+      capPaise: AGENT_DEFAULTS.documents.dailyCapPaise,
+    },
   );
   return subjects;
 }
