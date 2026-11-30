@@ -642,7 +642,11 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
-      case 'awayKind': {
+      case 'awayKind':
+      // J4 PM Surya Ghar and subsidy gates
+      case 'subsidyStage':
+      case 'subsidyGate':
+      case 'subsidyGateState': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }

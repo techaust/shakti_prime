@@ -123,7 +123,7 @@ export const projectSuryaGharMachine = defineMachine<
   name: 'project_surya_ghar',
   title: 'Project, PM Surya Ghar flow',
   summary:
-    '`projects.state` for the PM Surya Ghar flow template; the stages are the blueprint sequence survey → load enhancement (when required) → portal registration → feasibility → agreement → material → installation → QC → net-meter/JIR → DBT tracking.',
+    "`subsidy_applications.state`, the stage of a PM Surya Ghar project (the project's own state stays active until the flow completes or is cancelled); the stages are the blueprint sequence survey → load enhancement (when required) → portal registration → feasibility → agreement → material → installation → QC → net-meter/JIR → DBT tracking.",
   sources: ['BLUEPRINT §8.5, §19 item 2', 'PRD PRJ-02, PRJ-03'],
   states: PROJECT_SURYA_GHAR_STATES,
   initial: 'survey',
@@ -141,9 +141,10 @@ export const projectSuryaGharMachine = defineMachine<
       event: 'create',
       to: 'survey',
       permission: 'projects.write',
+      scope: 'entity',
       system: true,
       effects: [{ key: 'open_gates', description: 'create the subsidy application and its gates' }],
-      note: 'The platform creates the project from a confirmed rooftop subsidy order.',
+      note: 'The platform opens the flow when it drafts the project from a confirmed rooftop subsidy order; a Project Manager opens it for a project made by hand or drafted before.',
     },
     {
       from: ['survey'],
@@ -171,6 +172,7 @@ export const projectSuryaGharMachine = defineMachine<
       event: 'registration.approved',
       to: 'feasibility',
       permission: 'projects.gate.approve',
+      scope: 'entity',
       guard: gate,
     },
     {
@@ -178,6 +180,7 @@ export const projectSuryaGharMachine = defineMachine<
       event: 'feasibility.approved',
       to: 'agreement',
       permission: 'projects.gate.approve',
+      scope: 'entity',
       guard: allOf(gate, sanctionedLoad),
       effects: [
         {
@@ -199,7 +202,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'installation',
       permission: 'projects.write',
       guard: dcrSerials,
-      note: 'The dispatch machine also refuses to leave `ready` with unvalidated DCR serials.',
+      note: "The dispatch machine also refuses to leave `ready` with unvalidated DCR serials. Until J8 checks each serial, the order's solar modules must all be DCR items (question 5 (a)).",
     },
     {
       from: ['installation'],
@@ -213,13 +216,16 @@ export const projectSuryaGharMachine = defineMachine<
       event: 'qc.signoff',
       to: 'net_metering',
       permission: 'projects.qc.signoff',
+      scope: 'entity',
       guard: documents,
+      note: "J6's signed-off inspection is read here once J6 is built; until then the permission signs off.",
     },
     {
       from: ['net_metering'],
       event: 'net_meter.installed',
       to: 'dbt_tracking',
       permission: 'projects.gate.approve',
+      scope: 'entity',
       guard: gate,
     },
     {
@@ -227,10 +233,15 @@ export const projectSuryaGharMachine = defineMachine<
       event: 'subsidy.credited',
       to: 'completed',
       permission: 'projects.write',
+      scope: 'entity',
       guard: credited,
       effects: [
-        { key: 'handover_kit', description: 'send the handover kit on WhatsApp' },
-        { key: 'cmc_register', description: 'open the CMC register entry (PRJ-07)' },
+        { key: 'handover_kit', description: 'send the handover kit on WhatsApp', proposed: true },
+        {
+          key: 'cmc_register',
+          description: 'open the CMC register entry (PRJ-07)',
+          proposed: true,
+        },
       ],
     },
     {

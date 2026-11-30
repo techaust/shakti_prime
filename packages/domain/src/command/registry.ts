@@ -313,6 +313,29 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// J4 PM Surya Ghar and subsidy gates.
+import {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from '../commands/projects/subsidy-flow';
+import {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from '../commands/projects/subsidy-gates';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -632,6 +655,25 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+  [openSubsidy.name]: openSubsidy,
+  [updateSubsidyApplication.name]: updateSubsidyApplication,
+  [enhanceSubsidyLoad.name]: enhanceSubsidyLoad,
+  [completeSubsidySurvey.name]: completeSubsidySurvey,
+  [sanctionSubsidyLoad.name]: sanctionSubsidyLoad,
+  [approveSubsidyRegistration.name]: approveSubsidyRegistration,
+  [approveSubsidyFeasibility.name]: approveSubsidyFeasibility,
+  [signSubsidyAgreement.name]: signSubsidyAgreement,
+  [deliverSubsidyMaterial.name]: deliverSubsidyMaterial,
+  [completeSubsidyInstallation.name]: completeSubsidyInstallation,
+  [signoffSubsidyQc.name]: signoffSubsidyQc,
+  [installSubsidyNetMeter.name]: installSubsidyNetMeter,
+  [creditSubsidy.name]: creditSubsidy,
+  [cancelSubsidy.name]: cancelSubsidy,
+  [submitSubsidyGate.name]: submitSubsidyGate,
+  [resubmitSubsidyGate.name]: resubmitSubsidyGate,
+  [approveSubsidyGate.name]: approveSubsidyGate,
+  [rejectSubsidyGate.name]: rejectSubsidyGate,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

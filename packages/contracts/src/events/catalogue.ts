@@ -17,6 +17,8 @@ import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
+// J4 PM Surya Ghar and subsidy gates
+import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -1199,6 +1201,69 @@ const eventCatalogue = {
         // True: the event is raised only when the dispatch was released.
         dispatch: z.boolean(),
       })
+      .strict(),
+  },
+  // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): ids and codes
+  // only, never a number from the portal, a load or a rejection's reason.
+  'projects.subsidy.opened': {
+    meaning:
+      "A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates.",
+    emittedBy: ['projects.project.draft', 'projects.project.create', 'projects.subsidy.open'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.subsidy.stage_moved': {
+    meaning:
+      "A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled.",
+    emittedBy: [
+      'projects.subsidy.load.enhance',
+      'projects.subsidy.survey.complete',
+      'projects.subsidy.load.sanction',
+      'projects.subsidy.registration.approve',
+      'projects.subsidy.feasibility.approve',
+      'projects.subsidy.agreement.sign',
+      'projects.subsidy.material.deliver',
+      'projects.subsidy.installation.complete',
+      'projects.subsidy.qc.signoff',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, fromStage: SubsidyStageSchema, stage: SubsidyStageSchema })
+      .strict(),
+  },
+  'projects.subsidy.gate_submitted': {
+    meaning:
+      'A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection.',
+    emittedBy: ['projects.subsidy.gate.submit', 'projects.subsidy.gate.resubmit'],
+    subscribed: false,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        gateId: IdSchema,
+        gate: SubsidyGateKeySchema,
+        resubmitted: z.boolean(),
+      })
+      .strict(),
+  },
+  'projects.subsidy.gate_approved': {
+    meaning:
+      'The portal or the DISCOM approved a subsidy gate, recorded by a person other than its submitter; the project moved past the gated stage.',
+    emittedBy: ['projects.subsidy.gate.approve'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, gateId: IdSchema, gate: SubsidyGateKeySchema })
+      .strict(),
+  },
+  'projects.subsidy.gate_rejected': {
+    meaning:
+      'The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted.',
+    emittedBy: ['projects.subsidy.gate.reject'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, gateId: IdSchema, gate: SubsidyGateKeySchema })
       .strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
