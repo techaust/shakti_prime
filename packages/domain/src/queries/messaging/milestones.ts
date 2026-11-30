@@ -28,10 +28,11 @@ export interface MilestoneSubject {
   threadId: string | null;
   alreadySent: boolean;
   /**
-   * J9: a project's visit (the milestone named its `slotId`): when it starts and who comes (the
-   * engineer's name, or the crew's); null for a quote or an order.
+   * J9: a project's visit (the milestone named its `slotId`): when it starts, who comes (the
+   * engineer's name, or the crew's) and which they are (`e:<id>` or `c:<id>`, passed back with the
+   * send so a visit given to another since is not due); null for a quote or an order.
    */
-  visit: { startsAt: Date; with: string } | null;
+  visit: { startsAt: Date; with: string; who: string } | null;
 }
 
 /**
@@ -53,7 +54,7 @@ export async function readMilestoneSubject(
 ): Promise<MilestoneSubject | null> {
   const [r] = (await ctx.tx.execute(sql`
     select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent,
-           visit_starts_at, visit_with
+           visit_starts_at, visit_with, visit_who
       from app.whatsapp_milestone_subject(${input.entityId}::smallint, ${input.milestone},
                                           ${input.subjectKind}, ${input.subjectId}::uuid,
                                           ${input.threadId}::uuid,
@@ -67,6 +68,7 @@ export async function readMilestoneSubject(
     already_sent: boolean;
     visit_starts_at: Date | string | null;
     visit_with: string | null;
+    visit_who: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -79,9 +81,9 @@ export async function readMilestoneSubject(
     threadId: r.thread_id,
     alreadySent: r.already_sent,
     visit:
-      r.visit_starts_at === null || r.visit_with === null
+      r.visit_starts_at === null || r.visit_with === null || r.visit_who === null
         ? null
-        : { startsAt: new Date(r.visit_starts_at), with: r.visit_with },
+        : { startsAt: new Date(r.visit_starts_at), with: r.visit_with, who: r.visit_who },
   };
 }
 

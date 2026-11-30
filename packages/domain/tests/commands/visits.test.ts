@@ -695,6 +695,7 @@ describe('the visit messages', () => {
       values: visitMilestoneValues(subject.visit),
       slotId,
       visitAt: subject.visit.startsAt.toISOString(),
+      visitWho: subject.visit.who,
     });
   }
 
@@ -717,6 +718,7 @@ describe('the visit messages', () => {
     expect(subject?.visit).toEqual({
       startsAt: new Date(slot.startsAt),
       with: 'Visit Suite Engineer',
+      who: `e:${engineer.id}`,
     });
     const first = await sendBooked(project.projectId, slot.id);
     expect(first).toMatchObject({ outcome: 'queued', threadId: customer.threadId });
@@ -814,9 +816,55 @@ describe('the visit messages', () => {
       values: ['Visit Suite Engineer', 'an earlier time'],
       slotId: confirmed.id,
       visitAt: inIndia('08:00', 5),
+      visitWho: `e:${engineer.id}`,
     });
     expect(stale).toMatchObject({ outcome: 'not_due' });
     expect(await sendsOf(project.projectId)).toEqual([]);
+  });
+
+  it('sends nothing for a name read before the visit went to another engineer; the change’s own send names the new one (the re-check’s N1)', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_who_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await confirmedVisit(project, inIndia('11:30', 8));
+    // The worker reads the subject, then a person gives the visit to another engineer.
+    const before = await asPrincipal(workers(), (ctx) =>
+      readMilestoneSubject(ctx, {
+        entityId: E,
+        milestone: 'visit_booked',
+        subjectKind: 'project',
+        subjectId: project.projectId,
+        threadId: null,
+        slotId: slot.id,
+      }),
+    );
+    if (before?.visit == null) throw new Error('no visit subject');
+    await run<ScheduleSlotDto>(manager, moveSlot, {
+      entityId: E,
+      slotId: slot.id,
+      engineerId: secondEngineer.id,
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
+    });
+    const stale = await run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'visit_booked',
+      subjectKind: 'project',
+      subjectId: project.projectId,
+      values: visitMilestoneValues(before.visit),
+      slotId: slot.id,
+      visitAt: before.visit.startsAt.toISOString(),
+      visitWho: before.visit.who,
+    });
+    expect(stale).toMatchObject({ outcome: 'not_due', messageId: null });
+    expect(await sendsOf(project.projectId)).toEqual([]);
+    const told = await sendBooked(project.projectId, slot.id);
+    expect(told).toMatchObject({ outcome: 'queued' });
+    const [message] = await asMigrator(
+      (m) => m<{ template_params: string[] }[]>`select template_params from whatsapp_messages
+        where id = ${told.messageId ?? ''}`,
+    );
+    expect(message?.template_params[0]).toBe('Visit Suite Second Engineer');
   });
 
   it('holds the message, sending nothing, while the template is not approved (WA-01)', async () => {
@@ -858,6 +906,7 @@ describe('the visit messages', () => {
           values: ['x'],
           slotId: newId(),
           visitAt: inIndia('10:00', 2),
+          visitWho: `e:${newId()}`,
         }),
       ),
     ).toMatchObject({ code: 'validation_failed' });
@@ -1080,7 +1129,7 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
     ]);
     expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     const refused = outcomes.find((o) => o.status === 'rejected');
-    expect((refused)?.reason).toMatchObject({
+    expect(refused?.reason).toMatchObject({
       code: 'validation_failed',
       details: { reason: 'visit_offer_taken' },
     });
@@ -1169,5 +1218,29 @@ describe('the visit offers in the conversation', () => {
     expect((await read(customer.owner)).offers).toHaveLength(offers.length);
     expect((await read(otherManager, OTHER)).offers).toEqual([]);
     expect(await failed(read(otherManager))).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('the conversation says whether the offer reached the customer (the re-check’s N2)', () => {
+  it('marks the reply sent once a person sent it, and not sent in Shadow or when discarded', async () => {
+    const read = (customer: Customer) =>
+      asPrincipal(exec, (ctx) =>
+        listThreadVisitOffers(ctx, { entityId: E, threadId: customer.threadId }),
+      );
+    const cases = [
+      ['sent', 'needs_approval', 'approve', true],
+      ['shadow', 'shadow', 'approve', false],
+      ['discarded', 'needs_approval', 'reject', false],
+    ] as const;
+    for (const [label, autonomy, decision, sent] of cases) {
+      const customer = await customerWithChat();
+      await projectOf(customer);
+      await offered(customer, autonomy, decision);
+      const seen = await read(customer);
+      expect({ label, sent: seen.offers.map((o) => o.replySent) }).toEqual({
+        label,
+        sent: seen.offers.map(() => sent),
+      });
+    }
   });
 });

@@ -387,11 +387,24 @@ export const SendWhatsAppMilestoneInput = z
      * own move tells the customer. Null for every other milestone.
      */
     visitAt: z.iso.datetime().nullable().default(null),
+    /**
+     * J9: who comes, as the values were made for them: `e:<engineer id>` or `c:<crew id>`; a visit
+     * given to another since is not due here. Null for every other milestone.
+     */
+    visitWho: z
+      .string()
+      .regex(/^[ec]:[0-9a-f-]{36}$/)
+      .nullable()
+      .default(null),
   })
   .strict()
   .superRefine((v, ctx) => {
     const visit = (WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(v.milestone);
-    if (visit !== (v.slotId !== null) || visit !== (v.visitAt !== null)) {
+    if (
+      visit !== (v.slotId !== null) ||
+      visit !== (v.visitAt !== null) ||
+      visit !== (v.visitWho !== null)
+    ) {
       ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });
     }
   });

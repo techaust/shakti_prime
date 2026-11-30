@@ -144,6 +144,11 @@ export const ThreadVisitOfferDto = z
     chosenAt: z.iso.datetime().nullable(),
     slotId: IdSchema.nullable(),
     slotState: z.enum(['proposed', 'confirmed', 'done', 'cancelled']).nullable(),
+    /**
+     * Whether the reply that carries the offer's times was sent to the customer and did not fail;
+     * false in Shadow, for a discarded draft, or before a person sends it.
+     */
+    replySent: z.boolean(),
   })
   .strict();
 export type ThreadVisitOfferDto = z.infer<typeof ThreadVisitOfferDto>;

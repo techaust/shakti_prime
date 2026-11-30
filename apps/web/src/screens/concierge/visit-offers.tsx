@@ -14,12 +14,12 @@ import { istDay } from '../ist';
 import { istTime } from '../schedule';
 
 /** What became of one offer, as the conversation says it. */
-export type OfferOutcome = 'proposed' | 'booked' | 'closed' | 'lapsed' | 'open';
+export type OfferOutcome = 'proposed' | 'booked' | 'closed' | 'unsent' | 'lapsed' | 'open';
 
 /**
  * What became of an offer: picked and waiting for a person (`proposed`), picked and booked, picked
- * but its visit cancelled or not readable here (`closed`), never picked and no longer open
- * (`lapsed`), or waiting for the customer (`open`).
+ * but its visit cancelled or not readable here (`closed`), its reply never sent to the customer
+ * (`unsent`), never picked and no longer open (`lapsed`), or waiting for the customer (`open`).
  */
 export function offerOutcome(times: readonly ThreadVisitOfferDto[], now: Date): OfferOutcome {
   const picked = times.find((o) => o.chosenAt !== null);
@@ -28,6 +28,8 @@ export function offerOutcome(times: readonly ThreadVisitOfferDto[], now: Date): 
     if (picked.slotState === 'confirmed' || picked.slotState === 'done') return 'booked';
     return 'closed';
   }
+  // Its reply never reached the customer (Shadow, a discarded draft, not yet sent): nothing waits.
+  if (!times.some((o) => o.replySent)) return 'unsent';
   return times.every((o) => Date.parse(o.expiresAt) <= now.getTime()) ? 'lapsed' : 'open';
 }
 
@@ -44,6 +46,7 @@ const OUTCOME_TONE = {
   proposed: 'warning',
   booked: 'success',
   closed: 'neutral',
+  unsent: 'neutral',
   lapsed: 'neutral',
   open: 'accent',
 } as const;

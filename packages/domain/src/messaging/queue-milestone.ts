@@ -36,7 +36,8 @@ export async function queueMilestone(
                                         ${JSON.stringify(values)}::jsonb,
                                         ${input.requestedBy}::uuid,
                                         ${input.slotId}::uuid,
-                                        ${input.visitAt}::timestamptz)`)) as unknown as {
+                                        ${input.visitAt}::timestamptz,
+                                        ${input.visitWho})`)) as unknown as {
     outcome: string;
     message_id: string | null;
     thread_id: string | null;

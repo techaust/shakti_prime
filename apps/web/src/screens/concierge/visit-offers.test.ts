@@ -18,10 +18,18 @@ const time = (over: Partial<ThreadVisitOfferDto>): ThreadVisitOfferDto => ({
   chosenAt: null,
   slotId: null,
   slotState: null,
+  replySent: true,
   ...over,
 });
 
 describe('offerOutcome', () => {
+  it('says an offer whose reply never reached the customer was not sent (the re-check’s N2)', () => {
+    expect(offerOutcome([time({ replySent: false })], NOW)).toBe('unsent');
+    expect(
+      offerOutcome([time({ replySent: false, expiresAt: '2026-12-01T05:30:00.000Z' })], NOW),
+    ).toBe('unsent');
+  });
+
   it('waits for the customer while open, and lapses when every time is past its offer', () => {
     expect(offerOutcome([time({})], NOW)).toBe('open');
     expect(offerOutcome([time({ expiresAt: '2026-12-01T05:30:00.000Z' })], NOW)).toBe('lapsed');

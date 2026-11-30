@@ -6107,6 +6107,7 @@
         "proposed": "Waiting for a person",
         "booked": "Booked",
         "closed": "Not booked",
+        "unsent": "Not sent to the customer",
         "lapsed": "No longer open",
         "open": "Waiting for the customer"
       },

@@ -164,6 +164,8 @@ export async function handleVisitBooked(
     requestedBy: null,
     slotId,
     visitAt: subject.visit.startsAt.toISOString(),
+    // Who the name was read for: a visit given to another meanwhile is not due here.
+    visitWho: subject.visit.who,
   });
   log.log('info', 'messaging.milestone', {
     requestId: ctx.requestId,
