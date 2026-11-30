@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // Ingestion: website enquiries through `POST /api/v1/ingest/leads` with each company's load key
 // and a Turnstile answer, at NFR-02's 10,000 leads a day spread over business hours (8 AM to
 // 10 PM), with bursts of `LOAD_BURST` times that rate, as a campaign brings. The route makes the

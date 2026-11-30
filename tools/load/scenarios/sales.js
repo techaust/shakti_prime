@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // Quote and order creation: each virtual user is a load converter, making a quote on one of their
 // sized leads from the quote builder (`/quotes/new`) and a draft order for their dealer from the
 // order builder (`/orders/new`), with the load items priced from the Retail and Dealer lists. The

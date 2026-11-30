@@ -20,7 +20,7 @@
 import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
 import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
 import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
-import { checkTarget, TargetRefused } from '../lib/target.js';
+import { checkTarget, TargetRefused } from '../lib/target';
 import { actor, loadAuth } from './auth';
 import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';

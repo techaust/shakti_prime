@@ -22,7 +22,7 @@ import {
   setPrice,
   setTaxRate,
 } from '../../../packages/domain/src/index';
-import { madeUpMobile, madeUpPerson } from '../lib/made-up.js';
+import { madeUpMobile, madeUpPerson } from '../lib/made-up';
 import { actor, type LoadAuth } from './auth';
 import { inTurns, LOAD_CLIENT } from './people';
 import type { ConverterFixture, LoadState } from './state';

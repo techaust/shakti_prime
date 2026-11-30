@@ -23,7 +23,7 @@ import { completeUploadFor, presignUpload } from '../../../apps/web/src/files/up
 import { handleFileUploaded } from '../../../apps/web/src/workers/files/handle-file-uploaded';
 import { systemWorkersPrincipal } from '../../../apps/web/src/workers/events/system-principal';
 import { runImportCommit } from '../../../apps/web/src/workers/imports';
-import { madeUpMobile, madeUpPerson } from '../lib/made-up.js';
+import { madeUpMobile, madeUpPerson } from '../lib/made-up';
 import { inTurns, LOAD_CLIENT } from './people';
 import type { LoadState } from './state';
 

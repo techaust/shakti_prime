@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // The record of a load run (k6's `handleSummary`): one row per requirement and per interaction it
 // measured, with the value, the limit and whether it was met, as Markdown for the job summary and
 // the results table of docs/04-architecture-appendix/load-test.md. Pure, so `node --test` checks it.

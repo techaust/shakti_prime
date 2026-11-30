@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // Callers working their queues (NFR-02's 100 concurrent users): each virtual user is one load
 // caller, signed in, on the Cold Caller workspace (`/calling`), doing what the screen does for a
 // call: the queue, the lead, the call logged with an unanswered outcome (the lead comes back on

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // An import: the load importer (a General Manager) sends a made-up lead list of
 // `LOAD_IMPORT_ROWS` rows (50,000 by default, the import limit) through Imports as the screens do:
 // the upload recorded, the bytes sent to the signed address, the checks waited for, then start,

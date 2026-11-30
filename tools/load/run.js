@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // The load test of the BOS (docs/04-architecture-appendix/load-test.md): k6 runs this file, with
 //   LOAD_BASE_URL       the staging site or a local `next start` (anything else is refused)
 //   LOAD_ACCOUNTS_FILE  the absolute path of the file `tools/load/seed/load-data.ts accounts` wrote

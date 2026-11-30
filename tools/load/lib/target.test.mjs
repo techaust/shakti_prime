@@ -1,4 +1,5 @@
-// `node --test tools/load/lib/`: the address check every load script runs before its first request.
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
+// `node --test tools/load/lib/*.test.mjs`: the address check every load script runs before its first request.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

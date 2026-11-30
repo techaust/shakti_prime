@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // ⌘K search: each virtual user is a load caller typing into the palette (`searchPalette`, the
 // shell's search on every screen), a text every couple of seconds: a made-up name, surname,
 // village or the last four digits of a phone. Each search is an interaction held to NFR-01's

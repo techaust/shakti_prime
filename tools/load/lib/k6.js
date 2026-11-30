@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // What every scenario shares in k6: the target, checked when the script loads and again against
 // the site's health route before the first scenario starts; the load accounts' sessions; the calls
 // to server actions and pages; and the metrics named after NFR-01 (`nfr.js`).
@@ -97,9 +98,10 @@ export function checkSite() {
   if (!ok) fail(`${TARGET.origin} did not answer its health check (status ${String(res.status)})`);
 }
 
-/** Opens a page as a signed-in person; answers the response. */
+/** Opens a page as a signed-in person; answers the response. Tagged by its path, not its query. */
 export function openPage(cookie, path, tags = {}) {
-  return http.get(`${TARGET.origin}${path}`, signedIn(cookie, { name: path, ...tags }));
+  const name = `page ${path.split('?')[0]}`;
+  return http.get(`${TARGET.origin}${path}`, signedIn(cookie, { name, ...tags }));
 }
 
 /**
@@ -107,7 +109,7 @@ export function openPage(cookie, path, tags = {}) {
  * the run when one is missing: the page no longer calls it, and the scenario must change with it.
  */
 export function discoverActions(cookie, path, names) {
-  const page = openPage(cookie, path, { name: `discover ${path}` });
+  const page = openPage(cookie, path, { name: `discover ${path.split('?')[0]}` });
   if (page.status !== 200) {
     fail(`${path} answered ${String(page.status)} to the load account: is its session live?`);
   }
