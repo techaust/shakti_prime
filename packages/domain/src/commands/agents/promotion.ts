@@ -2,7 +2,12 @@ import { DomainError, PromotionSignoffDto, SignOffPromotionInput } from '@shakti
 import { actionTypeOf, automaticAvailable } from '../../ai/action-types';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { lockAgentSettingsForChange } from '../../ai/config';
-import { promotionDecisions, promotionFigures, promotionSince } from '../../ai/promotion';
+import {
+  percentOf,
+  promotionDecisions,
+  promotionFigures,
+  promotionWindow,
+} from '../../ai/promotion';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import { upsertAgentConfig } from './config';
@@ -29,9 +34,9 @@ export const signOffPromotion = defineCommand({
     'autonomy',
     'decided',
     'unedited',
-    'edited',
-    'rejected',
-    'uneditedShare',
+    'editedCount',
+    'rejectedCount',
+    'uneditedPct',
     'windowDays',
   ],
   async handler(ctx, input) {
@@ -51,7 +56,7 @@ export const signOffPromotion = defineCommand({
     await lockAgentSettingsForChange(ctx.tx, input.agent);
     const [counts] = await promotionDecisions(ctx.tx, {
       entityIds: [input.entityId],
-      since: promotionSince(ctx.now),
+      ...promotionWindow(ctx.now),
       agent: input.agent,
       actionType: type.name,
     });
@@ -74,9 +79,9 @@ export const signOffPromotion = defineCommand({
         autonomy: 'automatic',
         decided: figures.decided,
         unedited: figures.unedited,
-        edited: figures.edited,
-        rejected: figures.rejected,
-        uneditedShare: figures.uneditedShare,
+        editedCount: figures.edited,
+        rejectedCount: figures.rejected,
+        uneditedPct: percentOf(figures.uneditedShare),
         windowDays: AGENT_DEFAULTS.promotion.windowDays,
       },
     });

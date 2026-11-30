@@ -144,12 +144,12 @@ create index agent_actions_reversed_by_idx on agent_actions (reversed_by);
 --> statement-breakpoint
 
 -- 4. The nightly demotion check of one company (agents.autonomy.demote_check): every Automatic
---    action type there, its decisions and executions since `p_since` read under the agent's
+--    action type there, its decisions and executions from `p_since` to `p_until` read under the agent's
 --    settings lock (the one `lockAgentSettingsForChange()` takes); one whose share approved as
 --    proposed or executed and not undone is under `p_min_share` goes back to Needs approval. The
 --    figures are counted here, never taken from the caller. Answers each demotion with its counts.
 create or replace function app.agent_demotion_check(
-  p_entity smallint, p_since timestamptz, p_min_share numeric)
+  p_entity smallint, p_since timestamptz, p_until timestamptz, p_min_share numeric)
   returns table (config_id uuid, agent text, action_type text, decided int, unedited int)
   language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -164,7 +164,8 @@ begin
   if p_entity is null or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
-  if p_min_share is null or p_min_share <= 0 or p_min_share > 1 or p_since is null then
+  if p_min_share is null or p_min_share <= 0 or p_min_share > 1 or p_since is null
+     or p_until is null or p_until < p_since then
     raise exception 'the demotion rule is not valid' using errcode = '22023';
   end if;
   for r in
@@ -180,13 +181,13 @@ begin
       from public.agent_actions a
      where a.entity_id = p_entity and a.agent = r.agent and a.action_type = r.action_type
        and a.autonomy = 'needs_approval' and a.state in ('approved', 'rejected')
-       and a.decided_at >= p_since;
+       and a.decided_at >= p_since and a.decided_at <= p_until;
     select v_decided + count(*)::int,
            v_unedited + (count(*) filter (where a.reversed_at is null))::int
       into v_decided, v_unedited
       from public.agent_actions a
      where a.entity_id = p_entity and a.agent = r.agent and a.action_type = r.action_type
-       and a.state = 'executed' and a.created_at >= p_since;
+       and a.state = 'executed' and a.created_at >= p_since and a.created_at <= p_until;
     if v_decided > 0 and v_unedited < p_min_share * v_decided then
       update public.agent_configs c
          set autonomy = 'needs_approval', demoted_at = pg_catalog.now(),
@@ -205,9 +206,9 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.agent_demotion_check(smallint, timestamptz, numeric) from public, app_reader, readonly_reporter, auth_service, outbox_publisher;
+revoke execute on function app.agent_demotion_check(smallint, timestamptz, timestamptz, numeric) from public, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
-grant execute on function app.agent_demotion_check(smallint, timestamptz, numeric) to app_user;
+grant execute on function app.agent_demotion_check(smallint, timestamptz, timestamptz, numeric) to app_user;
 --> statement-breakpoint
 
 -- 5. A person's undo of what an execution under Automatic made (agents.reversal.note, run inside

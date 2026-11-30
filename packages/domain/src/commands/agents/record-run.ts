@@ -70,7 +70,15 @@ export const recordAgentRun = defineCommand({
   },
   input: RecordAgentRunInput,
   output: AgentRunDto,
-  auditFields: ['agent', 'actionType', 'autonomy', 'state', 'outcome', 'filterReason'],
+  auditFields: [
+    'agent',
+    'actionType',
+    'autonomy',
+    'state',
+    'outcome',
+    'filterReason',
+    'refusalReason',
+  ],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     if (!isAgent(ctx.principal) || ctx.principal.roleKey !== input.agent) {

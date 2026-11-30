@@ -265,22 +265,19 @@ describe('loadAgentSettings', () => {
     }
   });
 
-  it('reports a stored Automatic as Needs approval, with its note, and shows the stored value', async () => {
-    // Only the owner could have stored it: `agents.config.set` refuses Automatic in Phase 1.
-    const automatic = await setting({
-      entityId: ENTITY,
-      actionType: 'crm.task.create',
-      autonomy: 'automatic',
-    });
+  it('reports a stored Automatic as Needs approval where only the sign-off could set it, with its note', async () => {
+    // Only the owner could have stored it: `agents.config.set` never sets Automatic, and the
+    // sign-off sets it only on one action type in one company (AU1).
+    const automatic = await setting({ entityId: ENTITY, autonomy: 'automatic' });
     try {
       const settings = await asPrincipal(gm, (ctx) => loadAgentSettings(ctx));
       const copilot = settings.agents.find((a) => a.agent === 'agent:copilot');
-      expect(copilot?.actionTypes[0]).toMatchObject({
+      expect(copilot).toMatchObject({
         autonomy: 'automatic',
-        effective: { autonomy: 'needs_approval', source: 'action_company', automaticHeld: true },
+        effective: { autonomy: 'needs_approval', source: 'agent_company', automaticHeld: true },
       });
     } finally {
-      await setting({ entityId: ENTITY, actionType: 'crm.task.create' });
+      await setting({ entityId: ENTITY });
       await drop(automatic);
     }
   });

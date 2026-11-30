@@ -1,6 +1,6 @@
 import type { AgentRoleKey, PromotionFiguresDto } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { automaticAvailable, automaticEarned, type AgentActionType } from './action-types';
 import { AGENT_DEFAULTS } from './agent-defaults';
 
@@ -12,9 +12,9 @@ import { AGENT_DEFAULTS } from './agent-defaults';
 
 const DAY_MS = 86_400_000;
 
-/** The start of the promotion window that ends at `now`. */
-export function promotionSince(now: Date): Date {
-  return new Date(now.getTime() - AGENT_DEFAULTS.promotion.windowDays * DAY_MS);
+/** The promotion window that ends at `now`. */
+export function promotionWindow(now: Date): { since: Date; until: Date } {
+  return { since: new Date(now.getTime() - AGENT_DEFAULTS.promotion.windowDays * DAY_MS), until: now };
 }
 
 /** One agent's decisions on one action type in the window. */
@@ -30,6 +30,7 @@ export interface DecisionCounts {
 export interface FigureFilter {
   entityIds: readonly number[];
   since: Date;
+  until: Date;
   agent?: AgentRoleKey;
   actionType?: string;
 }
@@ -48,6 +49,7 @@ export async function promotionDecisions(
     eq(a.autonomy, AGENT_DEFAULTS.promotion.countedAutonomy),
     inArray(a.state, ['approved', 'rejected']),
     gte(a.decidedAt, filter.since),
+    lte(a.decidedAt, filter.until),
   ];
   if (filter.agent !== undefined) where.push(eq(a.agent, filter.agent));
   if (filter.actionType !== undefined) where.push(eq(a.actionType, filter.actionType));
@@ -71,7 +73,11 @@ export async function promotionRuns(
   filter: FigureFilter,
 ): Promise<{ agent: string; actionType: string; runs: number }[]> {
   const r = schema.agentRuns;
-  const where: SQL[] = [inArray(r.entityId, [...filter.entityIds]), gte(r.createdAt, filter.since)];
+  const where: SQL[] = [
+    inArray(r.entityId, [...filter.entityIds]),
+    gte(r.createdAt, filter.since),
+    lte(r.createdAt, filter.until),
+  ];
   if (filter.agent !== undefined) where.push(eq(r.agent, filter.agent));
   if (filter.actionType !== undefined) where.push(eq(r.actionType, filter.actionType));
   return tx
@@ -84,6 +90,11 @@ export async function promotionRuns(
 /** A share kept to four places, or null with nothing to divide. */
 export function shareOf(part: number, whole: number): number | null {
   return whole === 0 ? null : Math.round((part / whole) * 10_000) / 10_000;
+}
+
+/** A share as a percentage to two places, as the Activity log shows it. */
+export function percentOf(share: number | null): number | null {
+  return share === null ? null : Math.round(share * 10_000) / 100;
 }
 
 /** One row of the report: the counts, the unedited share and whether the rule holds now. */

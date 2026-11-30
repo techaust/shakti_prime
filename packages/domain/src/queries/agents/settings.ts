@@ -10,7 +10,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, gte, inArray, sql } from 'drizzle-orm';
 import { AGENT_ACTION_TYPES } from '../../ai/action-types';
 import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../ai/config';
-import { promotionDecisions, promotionSince } from '../../ai/promotion';
+import { promotionDecisions, promotionWindow } from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -81,7 +81,7 @@ export async function loadAgentSettings(
 
   const records = await promotionDecisions(ctx.tx, {
     entityIds: level === null ? ctx.entityIds : [level],
-    since: promotionSince(options.now ?? new Date()),
+    ...promotionWindow(options.now ?? new Date()),
   });
 
   const resolveAt = level ?? GROUP_LEVEL;

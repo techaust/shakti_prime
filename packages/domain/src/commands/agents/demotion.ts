@@ -9,7 +9,7 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
-import { shareOf } from '../../ai/promotion';
+import { percentOf, shareOf } from '../../ai/promotion';
 import { REVERSALS, reversalOf } from '../../ai/reversals';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -53,7 +53,7 @@ function recordDemotion(
         : {
             decided: demotion.figures.decided,
             unedited: demotion.figures.unedited,
-            uneditedShare: shareOf(demotion.figures.unedited, demotion.figures.decided),
+            uneditedPct: percentOf(shareOf(demotion.figures.unedited, demotion.figures.decided)),
           }),
     },
   });
@@ -81,7 +81,7 @@ export const checkDemotions = defineCommand({
   input: CheckDemotionsInput,
   output: DemotionCheckDto,
   auditWhen: 'changed',
-  auditFields: ['autonomy', 'demotionCause', 'decided', 'unedited', 'uneditedShare'],
+  auditFields: ['autonomy', 'demotionCause', 'decided', 'unedited', 'uneditedPct'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const rule = AGENT_DEFAULTS.demotion;
@@ -89,6 +89,7 @@ export const checkDemotions = defineCommand({
       sql`select config_id, agent, action_type, decided, unedited
             from app.agent_demotion_check(${input.entityId}::smallint,
                                           ${demotionSince(ctx.now).toISOString()}::timestamptz,
+                                          ${ctx.now.toISOString()}::timestamptz,
                                           ${rule.minUneditedShare}::numeric)`,
     )) as unknown as {
       config_id: string;
@@ -138,6 +139,7 @@ export const noteReversal = defineCommand({
   input: NoteReversalInput,
   output: ReversalNoteDto,
   auditWhen: 'changed',
+  // A reversal demotes without figures: the undo itself is the reason.
   auditFields: ['autonomy', 'demotionCause', 'reversedAt'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);

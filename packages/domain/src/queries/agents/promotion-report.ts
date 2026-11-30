@@ -13,7 +13,7 @@ import {
   promotionDecisions,
   promotionFigures,
   promotionRuns,
-  promotionSince,
+  promotionWindow,
 } from '../../ai/promotion';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -42,7 +42,7 @@ export async function loadPromotionReport(
       entityId: input.entityId,
     });
   }
-  const filter = { entityIds: [input.entityId], since: promotionSince(options.now ?? new Date()) };
+  const filter = { entityIds: [input.entityId], ...promotionWindow(options.now ?? new Date()) };
   const decisions = await promotionDecisions(ctx.tx, filter);
   const runs = await promotionRuns(ctx.tx, filter);
   const rule = AGENT_DEFAULTS.promotion;
