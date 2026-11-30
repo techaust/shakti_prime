@@ -454,3 +454,100 @@ export const AgentSettingsDto = z
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
+
+// --- AU1: promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) -------------
+
+/** Why an action type left Automatic by itself: its last days' unedited share, or a reversal. */
+export const AGENT_DEMOTION_CAUSES = ['unedited_share_low', 'reversed'] as const;
+export const AgentDemotionCauseSchema = z.enum(AGENT_DEMOTION_CAUSES);
+export type AgentDemotionCause = z.infer<typeof AgentDemotionCauseSchema>;
+
+/** A share between 0 and 1, kept to four places; null when there is nothing to divide. */
+const ShareSchema = z.number().min(0).max(1).nullable();
+
+/**
+ * One agent's record with one action type in one company over the promotion window (the agents'
+ * defaults): its runs, and the decisions people took on its Needs approval suggestions. No cost.
+ */
+export const PromotionFiguresDto = z
+  .object({
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+    /** Runs recorded for the action type in the window, whatever became of them. */
+    runs: Count,
+    /** Needs approval suggestions approved or rejected in the window. */
+    decided: Count,
+    /** Of those, approved as proposed. */
+    unedited: Count,
+    /** Of those, approved after a change. */
+    edited: Count,
+    rejected: Count,
+    /** `unedited` over `decided`; null with no decision. */
+    uneditedShare: ShareSchema,
+    /** Whether the figures meet the promotion rule now. */
+    meetsRule: z.boolean(),
+    /** Whether the action type may run on its own at all (it runs a command an agent may run). */
+    automaticAvailable: z.boolean(),
+  })
+  .strict();
+export type PromotionFiguresDto = z.infer<typeof PromotionFiguresDto>;
+
+/** The promotion report of one company: every agent's action types, with the rule it is held to. */
+export const PromotionReportDto = z
+  .object({
+    entityId: EntityIdSchema,
+    windowDays: z.number().int().min(1),
+    minDecided: z.number().int().min(1),
+    minUneditedShare: z.number().min(0).max(1),
+    rows: z.array(PromotionFiguresDto),
+  })
+  .strict();
+export type PromotionReportDto = z.infer<typeof PromotionReportDto>;
+
+/** `agents.promotion.signoff`: one agent's action type in one company moves to Automatic. */
+export const SignOffPromotionInput = z
+  .object({
+    entityId: EntityIdSchema,
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+  })
+  .strict();
+export type SignOffPromotionInput = z.infer<typeof SignOffPromotionInput>;
+
+/** What the sign-off answers: the setting it made and the figures it saw. */
+export const PromotionSignoffDto = z
+  .object({
+    configId: IdSchema,
+    entityId: EntityIdSchema,
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+    autonomy: z.literal('automatic'),
+    decided: Count,
+    unedited: Count,
+    uneditedShare: ShareSchema,
+  })
+  .strict();
+export type PromotionSignoffDto = z.infer<typeof PromotionSignoffDto>;
+
+/** `agents.autonomy.demote_check`: the nightly check of one company's Automatic action types. */
+export const CheckDemotionsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type CheckDemotionsInput = z.infer<typeof CheckDemotionsInput>;
+
+export const DemotionCheckDto = z.object({ checked: Count, demoted: Count }).strict();
+export type DemotionCheckDto = z.infer<typeof DemotionCheckDto>;
+
+/**
+ * `agents.reversal.note`: a person's undo, cancel or reject of what an action type made
+ * (`resultId`, the task, lead or card), run inside that person's own command.
+ */
+export const NoteReversalInput = z
+  .object({
+    entityId: EntityIdSchema,
+    actionType: AgentActionTypeSchema,
+    resultId: IdSchema,
+  })
+  .strict();
+export type NoteReversalInput = z.infer<typeof NoteReversalInput>;
+
+export const ReversalNoteDto = z.object({ demoted: z.boolean() }).strict();
+export type ReversalNoteDto = z.infer<typeof ReversalNoteDto>;

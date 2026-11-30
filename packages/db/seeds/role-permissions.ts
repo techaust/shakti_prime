@@ -388,6 +388,10 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5), and the
+  // platform's nightly demotion check, which no person's role holds (SECURITY §3.3).
+  'agents.promotion.signoff': { ...EXEC },
+  'agents.autonomy.demote': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

@@ -84,16 +84,12 @@ export const AGENT_DEFAULTS = {
   } satisfies Record<string, ModelPrice>,
 
   /**
-   * Automatic is not available in Phase 1 (the owner, 05-10-2026): the level is in the data
-   * model, but `agents.config.set` refuses it until Phase 6 and the screen shows it unavailable.
-   */
-  automaticAvailable: false,
-
-  /**
-   * The promotion rule for Phase 6, flagged for later: at least 200 decisions on the action type
-   * in the last 90 days, in the one company, of suggestions filed under Needs approval; at least
-   * 95% approved without an edit, rejections counted among the decisions; then the Executive's
-   * change is the sign-off.
+   * The promotion rule (BLUEPRINT §9.3, the owner's decisions of 05-10-2026 and 27-11-2026): at
+   * least 200 decisions on the action type in the last 90 days, in the one company, of suggestions
+   * filed under Needs approval; at least 95% approved without an edit, rejections counted among the
+   * decisions. The promotion report shows these figures (AU1), and the Executive's sign-off
+   * (`agents.promotion.signoff`) moves the action type to Automatic only while they hold. The 90
+   * days are flagged for the owner to confirm.
    */
   promotion: {
     minDecided: 200,
@@ -101,6 +97,20 @@ export const AGENT_DEFAULTS = {
     windowDays: 90,
     countedAutonomy: 'needs_approval',
   } satisfies PromotionRule,
+
+  // --- AU1: demotion (docs/03-roadmap-appendix/phase6.md §5, question 5 (a)) --------------------
+  /**
+   * When an Automatic action type goes back to Needs approval by itself (question 5 (a) of the
+   * Phase 6 design): the nightly check finds its share over the last `windowDays` days under
+   * `minUneditedShare` (90%), counting its Needs approval decisions (approved without an edit
+   * counts as unedited) and its executions (one a person has not undone counts as unedited); and a
+   * person's undo of an execution made within the same days demotes it at once. Each value is
+   * flagged for the owner to confirm.
+   */
+  demotion: {
+    windowDays: 7,
+    minUneditedShare: 0.9,
+  },
 
   /**
    * Where an agent starts when no setting names its autonomy (PRD AI-04: shadow, then approval,

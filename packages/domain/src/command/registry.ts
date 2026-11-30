@@ -9,6 +9,9 @@ import {
   rejectInboxItem,
 } from '../commands/agents/inbox';
 import { recordAgentRun } from '../commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+import { signOffPromotion } from '../commands/agents/promotion';
+import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
@@ -620,6 +623,10 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // AU1 promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5).
+  [signOffPromotion.name]: signOffPromotion,
+  [checkDemotions.name]: checkDemotions,
+  [noteReversal.name]: noteReversal,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

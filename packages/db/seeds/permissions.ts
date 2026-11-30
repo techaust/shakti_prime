@@ -118,6 +118,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_ACTION_TYPES,
   applyEdits,
-  AUTOMATIC_AVAILABLE,
+  automaticAvailable,
   automaticEarned,
   editableFields,
   isShadowOnly,
@@ -21,6 +21,8 @@ import {
   withAssignee,
 } from './action-types';
 import { AGENT_DEFAULTS } from './agent-defaults';
+import { REVERSALS } from './reversals';
+import { getCommand } from '../command/registry';
 
 // The actions an agent may propose or take: each runs a command the agent may run itself, or a
 // command for people only that runs on a person's approval as that person (the Co-pilot's
@@ -209,10 +211,33 @@ describe('withAssignee and summaryFields', () => {
   });
 });
 
-describe('the promotion rule', () => {
-  it('is not available in Phase 1', () => {
-    expect(AUTOMATIC_AVAILABLE).toBe(false);
+describe('Automatic (AU1)', () => {
+  it('is open only to an action type that runs a command an agent may run, with a named undo', () => {
+    const open = Object.values(AGENT_ACTION_TYPES)
+      .filter((t) => automaticAvailable(t))
+      .map((t) => t.name)
+      .sort();
+    expect(open).toEqual(Object.keys(REVERSALS).sort());
+    for (const t of Object.values(AGENT_ACTION_TYPES)) {
+      if (t.command === undefined || personOnly(t)) expect(automaticAvailable(t)).toBe(false);
+    }
   });
+
+  it('names each undo by a registered command for people that needs what the note asks for', () => {
+    for (const [name, reversal] of Object.entries(REVERSALS)) {
+      expect(AGENT_ACTION_TYPES[name]?.command).toBeDefined();
+      const undo = getCommand(reversal.reversedBy);
+      expect(undo.permission).toBe(reversal.requirement.permission);
+      expect(undo.minScope ?? 'own').toBe(reversal.requirement.minScope);
+    }
+  });
+
+  it('demotes under 90% over the last 7 days', () => {
+    expect(AGENT_DEFAULTS.demotion).toEqual({ windowDays: 7, minUneditedShare: 0.9 });
+  });
+});
+
+describe('the promotion rule', () => {
 
   it('needs 200 decisions in its window, 95% approved unedited', () => {
     const { minDecided } = AGENT_DEFAULTS.promotion;

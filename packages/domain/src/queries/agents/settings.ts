@@ -7,10 +7,10 @@ import {
   type AgentRoleKey,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
-import { AGENT_ACTION_TYPES, AUTOMATIC_AVAILABLE } from '../../ai/action-types';
-import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { and, gte, inArray, sql } from 'drizzle-orm';
+import { AGENT_ACTION_TYPES } from '../../ai/action-types';
 import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../ai/config';
+import { promotionDecisions, promotionSince } from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -79,26 +79,10 @@ export async function loadAgentSettings(
     )
     .groupBy(r.agent);
 
-  const a = schema.agentActions;
-  const rule = AGENT_DEFAULTS.promotion;
-  const since = new Date((options.now ?? new Date()).getTime() - rule.windowDays * 86_400_000);
-  const records = await ctx.tx
-    .select({
-      agent: a.agent,
-      actionType: a.actionType,
-      decided: sql<number>`count(*) filter (where ${a.state} in ('approved', 'rejected'))::int`,
-      approvedUnedited: sql<number>`count(*) filter (where ${a.state} = 'approved' and not ${a.edited})::int`,
-    })
-    .from(a)
-    .where(
-      and(
-        level === null ? inArray(a.entityId, [...ctx.entityIds]) : eq(a.entityId, level),
-        eq(a.autonomy, rule.countedAutonomy),
-        inArray(a.state, ['approved', 'rejected']),
-        gte(a.decidedAt, since),
-      ),
-    )
-    .groupBy(a.agent, a.actionType);
+  const records = await promotionDecisions(ctx.tx, {
+    entityIds: level === null ? ctx.entityIds : [level],
+    since: promotionSince(options.now ?? new Date()),
+  });
 
   const resolveAt = level ?? GROUP_LEVEL;
   /** What applies with, and without, the row at this level for the agent and action type. */
@@ -118,7 +102,8 @@ export async function loadAgentSettings(
   return AgentSettingsDto.parse({
     entityId: level,
     allEnabled: at(null, null)?.enabled ?? true,
-    automaticAvailable: AUTOMATIC_AVAILABLE,
+    // Automatic is never chosen from the list: only the sign-off on the promotion report sets it.
+    automaticAvailable: false,
     agents: AGENT_ROLE_KEYS.map((agent: AgentRoleKey) => {
       const own = at(agent, null);
       const spent = spend.find((s) => s.agent === agent);
@@ -143,7 +128,7 @@ export async function loadAgentSettings(
               autonomy: (at(agent, t.name)?.autonomy as AgentAutonomy | undefined) ?? null,
               ...applied(agent, t.name),
               decided: record?.decided ?? 0,
-              approvedUnedited: record?.approvedUnedited ?? 0,
+              approvedUnedited: record?.unedited ?? 0,
             };
           }),
       };

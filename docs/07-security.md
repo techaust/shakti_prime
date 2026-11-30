@@ -101,10 +101,10 @@ Roles are permission templates that Executives can edit; the set of roles is fix
 **The role editor** (Admin › Roles, `admin.role.permissions.set`, `admin.roles.write:all` with `admin.users.write:all`):
 - It replaces a staff role's grants as a set, in a request acting for every active company, since a role's grants reach every company (ADR 0016); a request narrowed to some companies sees a notice and cannot save. It never edits an agent role or a system role (`role_not_editable`).
 - **Who may hold a permission** is fixed, whoever writes (BLUEPRINT §7.1 to §7.3; `roleMayHold()` in `@shakti/contracts` and `app.role_may_hold()`, which a security test compares for every role and permission):
-  - every `admin.*` permission and `integrations.dlq.replay`: the Executive role only (`EXECUTIVE_ONLY_PERMISSIONS`);
+  - every `admin.*` permission, `integrations.dlq.replay` and `agents.promotion.signoff`: the Executive role only (`EXECUTIVE_ONLY_PERMISSIONS`);
   - `finance.cost.read`: Executive and Accounts only; `procurement.rate.read`: Executive, Inventory Manager and Accounts only (`COST_PERMISSION_HOLDERS`);
   - agent-only permissions (`AGENT_ONLY_PERMISSIONS`: `agents.note.write`): an agent role only, so the editor never lists them;
-  - platform-only permissions (`PLATFORM_ONLY_PERMISSIONS`: `files.process`, `imports.process`, `crm.score.refresh`, `crm.duplicates.scan`, `sales.quote.expire`, `notifications.send`, `knowledge.index`, `crm.handover.run`, `crm.retention.run`, `platform.jobs.check`, `crm.dnd.record`, `webhooks.process`, `knowledge.playbook.check`, `calls.process`, `crm.ingest.run`, `messaging.process`, `voice.session.record`, `sales.quote.accept.remote`, `messaging.media.expire`, `inventory.reservations.process`, `projects.draft`, `finance.milestones.process`, `procurement.reorder.draft`, `procurement.po.print`, `tally.connector.sync`): a system role only.
+  - platform-only permissions (`PLATFORM_ONLY_PERMISSIONS`: `files.process`, `imports.process`, `crm.score.refresh`, `crm.duplicates.scan`, `sales.quote.expire`, `notifications.send`, `knowledge.index`, `crm.handover.run`, `crm.retention.run`, `platform.jobs.check`, `crm.dnd.record`, `webhooks.process`, `knowledge.playbook.check`, `calls.process`, `crm.ingest.run`, `messaging.process`, `voice.session.record`, `sales.quote.accept.remote`, `messaging.media.expire`, `inventory.reservations.process`, `projects.draft`, `finance.milestones.process`, `procurement.reorder.draft`, `procurement.po.print`, `tally.connector.sync`, `agents.autonomy.demote`): a system role only.
 - The command refuses any other holder (`permission_not_for_role`, `permission_platform_only`), the trigger `role_permissions_holder_guard` refuses it in the database, the seed included, and the editor shows such a permission locked with its reason.
 - Each permission is offered only at the scopes it honours (`PERMISSION_SCOPES`, the scopes the matrix in §3.2 uses for it: `admin.*` all companies, the cost permissions a company or all; `scope_not_offered`).
 - The Executive role always keeps `admin.roles.write:all` and `admin.users.write:all` (`EXECUTIVE_KEPT_GRANTS`, `executive_keeps_admin`), which a deferred constraint trigger also checks at the end of every transaction, so the group cannot lock itself out.
@@ -176,6 +176,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `agents.inbox.act` | all | entity | team | own | own | own | entity | entity | – | entity | – |
 | `agents.autonomy.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `agents.killswitch` | all | all | – | – | – | – | – | – | – | – | – |
+| `agents.promotion.signoff` | all | – | – | – | – | – | – | – | – | – | – |
 | `voice.use` | all | all | – | – | – | – | – | – | – | – | – |
 | `reports.export` | all | entity | team | – | – | – | entity | entity | – | entity | all |
 | `audit.read` | all | entity | – | – | – | – | – | – | – | entity | – |
@@ -208,6 +209,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `procurement.reorder.draft` | – | – | – | – | – | – | – | – | – | – | – |
 | `procurement.po.print` | – | – | – | – | – | – | – | – | – | – | – |
 | `finance.milestones.process` | – | – | – | – | – | – | – | – | – | – | – |
+| `agents.autonomy.demote` | – | – | – | – | – | – | – | – | – | – | – |
 
 "–" means not granted. The matrix is data in `role_permissions`; this table is its seed and its test oracle (`packages/db/src/permission-matrix.test.ts`). The seed keeps to the holder rules and scopes of §3.1 (a security test): only the Executive role holds `admin.*` and `integrations.dlq.replay`, and the cost permissions only the roles named for them.
 
