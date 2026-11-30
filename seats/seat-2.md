@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 4
-updated: 30-11-2026 07:55 UTC
+updated: 30-11-2026 08:45 UTC
 note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 91
@@ -450,3 +450,11 @@ run_file: docs/runs/phase7/lt1-load-test.md
 wait_for: report: lt1-load-test early check
 done_when: report: lt1-load-test done
 note: continue. The lead read your early check: the harness, the address check and the seed are right. Question 1 answered (b): the ingestion scenario is measured locally only (a loopback `next start` with the test keys), the other four on staging; no change to the start check. Make the workflow refuse `ingestion` on staging with a plain message, and say so in the appendix page. Finish the workflow and the appendix page from their drafts, and add the appendix's index row in docs/04-architecture-appendix/readme.md (one line, by hand). Leave NFR-02's PRD row to the lead. Run one short local k6 scenario is not possible on a seat (no Docker, no k6): say again that the lead runs it at integration. Then report: lt1-load-test done.
+
+lane: 214
+role: prep
+branch: feat/j9-visit-booking
+run_file: docs/runs/phase4/j9-visit-booking.md
+wait_for: none
+done_when: report: j9-visit-booking prepped after r3
+note: A re-take: take main in as the prep prompt says. main now holds R3 #317 (migrations 0288 to 0291: 0288_r3_warranty_claims, 0289_r3_warranty_claims_rls, 0290_r3_installed_base_rls, 0291_r3_warranty_ledger), #323, #324 (merge-union.py rewritten: run it before `git add`; it repeats a shared block ending, leaves an unsure hunk as a conflict with the reason, warns where both sides changed the same base lines, parses every resolved file and exits 1 on a failure; read every hunk it prints), #326 (audit and outbox writers insert in batches), and possibly #325 and #327 (tests and a workflow). The slice's migrations go after 0291, with journal times after main's. Carry every line of main's latest in each shared definer and check you redefine: R3 added to app.next_document_no() and document_sequences_doc_type_check; check app.platform_only_permissions(), app.file_purpose_grant(), files_purpose_check, the notification and activity checks against main's latest before keeping yours, and the matrix fixture's offsets against R3's. js-budget.json: keep main's entries (R3 raised /price-master to 252, /catalogue to 250, /inventory/serials/[id] to 243) and re-raise a page only if it still fails, by 1 kB per share, in the file's pattern. Then every integrate.sh part and the journeys and Linux baselines on all three projects; open every changed picture. J3 (#329, 0292 to 0294) merges first and F4 is prepped in the lead's VM; this prep saves the work of the R3 merge, and a light re-take after J3 follows. Commit with the subject "report: j9-visit-booking prepped after r3". J9's migrations are 0288 to 0292 on its branch: renumber after 0291. J9 redefines app.platform_only_permissions() (main's latest is TC2's 0284: keep every key and add J9's), app.role_may_hold() (0223's, add projects.visit.propose), app.whatsapp_milestone_subject() and app.whatsapp_queue_milestone() (keep main's latest; D2, not yet on main, adds its `dispatched` milestone and will be taken in at the re-take after it). Its journeys visits.spec.ts and schedule.spec.ts run here for the first time on a seat: fix what they show only if the merge broke it, else report it; pictures schedule-visit-clash and whatsapp-templates change.
