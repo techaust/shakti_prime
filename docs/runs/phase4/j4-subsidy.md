@@ -191,3 +191,8 @@ The lead accepted the early check as built, with its decisions. Opus 5.5 at high
 - J8 checks each serial and the ALMM reference at `material.delivered`.
 - J10's DISCOM pack (`build_pack`), J7's request for papers on a return (`request_documents`), and J11's handover kit and CMC entry at the credit.
 
+
+## Review
+
+### 30-11-2026, slice reviewer (cloud VM, worktree `/home/user/shakti-wt/j4-subsidy`, Postgres 54331), Tier A
+In progress: the security suite runs on this slot; the findings follow when the journeys have run.
