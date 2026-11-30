@@ -467,6 +467,9 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
+  // SR1 hardening: a person's own sign-ins
+  'profile.session.end': { sessionId: newId() },
+  'profile.phone.sign_out': { id: newId() },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {

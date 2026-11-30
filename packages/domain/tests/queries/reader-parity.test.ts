@@ -209,6 +209,7 @@ import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
+import { listOwnSignIns } from '../../src/queries/profile/sign-ins';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
   homeCaller,
@@ -395,6 +396,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),
   listSavedViews: (ctx) => listSavedViews(ctx, { screen: 'leads' }),
+  // SR1 hardening: a person's own sign-ins
+  listOwnSignIns: (ctx) => listOwnSignIns(ctx, undefined, new Date()),
   getFile: (ctx) => getFile(ctx, newId()),
   getStoredFile: (ctx) => getStoredFile(ctx, newId()),
   listCompanyFiles: (ctx) => listCompanyFiles(ctx, ['entity_logo', 'letterhead']),
