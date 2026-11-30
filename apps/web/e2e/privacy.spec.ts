@@ -178,6 +178,10 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(
       page.getByText(new RegExp(`^${officer.name}, ${officer.email}, \\+91 98765 43210`)),
     ).toBeVisible();
+    // The saved notice fades in over the page, which axe would measure mid-fade: the check waits
+    // for it to show and then to close (re-check R2).
+    await expect(page.getByText('Grievance officer saved.')).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await expectNoAxeViolations(page);
 
     await page.goto('/privacy');
