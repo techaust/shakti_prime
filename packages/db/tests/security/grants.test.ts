@@ -204,6 +204,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
     warranty_claim_costs: { i: false, u: false },
+    // DP1: a request and an incident change only their step columns, a grievance contact only its
+    // own (column grants; privacy.test.ts).
+    privacy_requests: { i: true, u: false },
+    privacy_incidents: { i: true, u: false },
+    privacy_contacts: { i: true, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },

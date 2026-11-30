@@ -104,6 +104,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // DP1: the export of a person's records for their access request (`privacy.export.record`):
+    // it reads them through one definer, only for a request an Executive asked an export of, and
+    // records the file on the request through another; it reads no customer by a person's rule.
+    { key: 'privacy.export.build', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

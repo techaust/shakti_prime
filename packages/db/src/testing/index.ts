@@ -488,6 +488,11 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // DP1: a company's privacy requests, incidents and grievance contact, read with privacy.read for
+  // the company (docs/runs/phase7/dp1-privacy-rights.md)
+  'privacy_requests',
+  'privacy_incidents',
+  'privacy_contacts',
 ] as const;
 
 /**

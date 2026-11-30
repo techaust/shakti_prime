@@ -1,4 +1,7 @@
 import {
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -415,6 +418,16 @@ const PAIRS: Record<string, readonly string[]> = {
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // DP1: a privacy request's kind, person and state; the person's reference its kind names; each
+  // state keeps its step's columns; an export only on an access request and an erasure only on an
+  // erasure request.
+  privacy_requests_kind_check: PRIVACY_REQUEST_KINDS,
+  privacy_requests_subject_kind_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_subject_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_state_check: PRIVACY_REQUEST_STATES,
+  privacy_requests_steps_check: ['received', 'answered', 'refused', 'answered', 'refused'],
+  privacy_requests_export_check: ['access'],
+  privacy_requests_erasure_check: ['erasure'],
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,

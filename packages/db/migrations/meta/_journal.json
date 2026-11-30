@@ -2045,6 +2045,20 @@
       "when": 1795883566639,
       "tag": "0291_r3_warranty_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1796020530946,
+      "tag": "0292_dp1_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1796020536531,
+      "tag": "0293_dp1_privacy_rls",
+      "breakpoints": true
     }
   ]
 }

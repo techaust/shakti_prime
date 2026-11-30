@@ -183,6 +183,8 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `profile.write` | own | own | own | own | own | own | own | own | own | own | own |
 | `admin.users.write` / `.roles.write` / `.entities.write` / `.integrations.write` / `.flags.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `integrations.dlq.replay` | all | – | – | – | – | – | – | – | – | – | – |
+| `privacy.read` | all | entity | – | – | – | – | – | – | – | – | – |
+| `privacy.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `files.process` | – | – | – | – | – | – | – | – | – | – | – |
 | `imports.process` | – | – | – | – | – | – | – | – | – | – | – |
 | `crm.score.refresh` | – | – | – | – | – | – | – | – | – | – | – |
@@ -208,6 +210,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `procurement.reorder.draft` | – | – | – | – | – | – | – | – | – | – | – |
 | `procurement.po.print` | – | – | – | – | – | – | – | – | – | – | – |
 | `finance.milestones.process` | – | – | – | – | – | – | – | – | – | – | – |
+| `privacy.export.build` | – | – | – | – | – | – | – | – | – | – | – |
 
 "–" means not granted. The matrix is data in `role_permissions`; this table is its seed and its test oracle (`packages/db/src/permission-matrix.test.ts`). The seed keeps to the holder rules and scopes of §3.1 (a security test): only the Executive role holds `admin.*` and `integrations.dlq.replay`, and the cost permissions only the roles named for them.
 

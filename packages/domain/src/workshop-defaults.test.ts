@@ -274,6 +274,13 @@ describe('workshop defaults', () => {
         callRecordingMonths: 12,
         projectYears: 8,
       },
+      // DP1 privacy rights: named defaults pending legal advice.
+      privacy: {
+        requestDueDays: 30,
+        exportExpiryDays: 7,
+        incidentBoardHours: 72,
+        incidentPeopleHours: 72,
+      },
     });
   });
 

@@ -388,6 +388,12 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // DP1: a person's rights requests and the privacy incidents, read by the Executive and the
+  // General Manager for their company and answered by the Executive alone (privacy.write is
+  // Executive-only); the export of a person's records is the platform's (SECURITY §3.3).
+  'privacy.read': { ...EXEC, general_manager: 'entity' },
+  'privacy.write': { ...EXEC },
+  'privacy.export.build': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

@@ -26,6 +26,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// DP1 privacy rights
+import { privacyRequestMachine } from './machines/privacy-request';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -64,6 +66,8 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // DP1 privacy rights
+  privacyRequestMachine,
 ];
 
 /**
@@ -103,6 +107,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'customer_loan',
   // J5 scheduling board
   'schedule_slot',
+  // DP1 privacy rights
+  'privacy_request',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

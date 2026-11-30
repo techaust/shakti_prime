@@ -168,6 +168,10 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // DP1 privacy rights.
+  privacy_requests: 'x.id::text',
+  privacy_incidents: 'x.id::text',
+  privacy_contacts: 'x.entity_id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -255,6 +259,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // DP1: a request names a lead of the company; the grievance contact is the company's own.
+      await tx`delete from privacy_requests where id::text like ${like}`;
+      await tx`delete from privacy_incidents where id::text like ${like}`;
+      await tx`delete from privacy_contacts where email like 'matrix-grievance-%@shakti.test'`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
@@ -580,6 +588,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    privacy_requests: [],
+    privacy_incidents: [],
+    privacy_contacts: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -1390,6 +1401,25 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+        // DP1: a grievance about the company's lead, an incident and the company's grievance
+        // contact (left as it is when the company has one already).
+        const privacyRequest = per(e, 0xe0);
+        const privacyIncident = per(e, 0xe1);
+        await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, opportunity_id, details,
+                   received_on, due_on, state, created_by)
+          values (${privacyRequest}, ${e}, 'grievance', 'lead', ${per(e, 0x08)}, 'matrix grievance',
+                  '2098-06-01', '2098-07-01', 'received', ${ownerId})`;
+        await tx`insert into privacy_incidents (id, entity_id, detected_at, nature, records_affected,
+                   board_due_at, people_due_at, created_by)
+          values (${privacyIncident}, ${e}, '2098-06-01T00:00:00Z', 'matrix incident', 1,
+                  '2098-06-04T00:00:00Z', '2098-06-04T00:00:00Z', ${ownerId})`;
+        await tx`insert into privacy_contacts (entity_id, name, email, phone, created_by)
+          values (${e}, 'matrix grievance officer', ${`matrix-grievance-${e.toString()}@shakti.test`},
+                  '+919700000000', ${ownerId})
+          on conflict (entity_id) do nothing`;
+        rows.privacy_requests.push({ key: privacyRequest, entities: [e] });
+        rows.privacy_incidents.push({ key: privacyIncident, entities: [e] });
+        rows.privacy_contacts.push({ key: String(e), entities: [e] });
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.

@@ -1166,3 +1166,35 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// DP1 privacy rights requests, incidents and the grievance contact
+// (docs/runs/phase7/dp1-privacy-rights.md).
+export {
+  answerPrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  privacyRequestDueOn,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from './commands/privacy/requests';
+export {
+  PRIVACY_EXPORT_CONTENT_TYPE,
+  privacyExportKey,
+  privacyExportRecords,
+  recordPrivacyExport,
+} from './commands/privacy/export';
+export {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from './commands/privacy/incidents';
+export { setPrivacyContact } from './commands/privacy/contact';
+export {
+  buildPrivacyExport,
+  PRIVACY_EXPORT_COLUMNS,
+  type PrivacyExportArchive,
+  type PrivacyExportCopy,
+  type PrivacyExportRecords,
+} from './privacy/export';
+export { zipArchive, type ZipEntry } from './files/zip';
+export { privacyRequestMachine } from './state-machines/machines/privacy-request';

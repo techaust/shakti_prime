@@ -118,6 +118,11 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // DP1 privacy rights.
+  'privacy.read': "See people's privacy requests and the privacy incidents",
+  'privacy.write':
+    "Answer people's privacy requests, erase their records, and record privacy incidents",
+  'privacy.export.build': "Prepare the copy of a person's records they asked to see",
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

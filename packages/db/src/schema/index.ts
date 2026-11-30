@@ -118,3 +118,5 @@ export { featureFlags } from './feature-flags';
 export { lenders, customerLoans } from './loans';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// DP1 privacy rights requests, incidents and the grievance contact (docs/runs/phase7/dp1-privacy-rights.md).
+export { privacyRequests, privacyIncidents, privacyContacts } from './privacy';

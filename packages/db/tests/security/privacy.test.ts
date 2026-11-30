@@ -1,0 +1,422 @@
+import { newId, ROLE_KEYS, STAFF_ROLE_KEYS, type Principal } from '@shakti/contracts';
+import { sql, type SQL } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withRequestContext } from '../../src/context';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  withoutContext,
+} from '../../src/testing/index';
+
+afterAll(closeDb);
+
+/**
+ * DP1 (docs/runs/phase7/dp1-privacy-rights.md): a company's privacy requests, incidents and
+ * grievance contact read with privacy.read for the company, on both pools, and written with
+ * privacy.write, which only the Executive role may hold; a request moves only along its machine,
+ * changing only its step's columns, and is final once answered or refused; an incident's
+ * notifications stand once recorded, its steps are only added to and a closed one is final. An
+ * access request's export is read and recorded only by the worker principal's definers
+ * (privacy.export.build), and its file is read with privacy.read through its request until it
+ * expires. The role × company matrix covers the rows by role and company; this file asks the
+ * policies, grants, guards and definers themselves.
+ */
+
+const tag = newId().slice(-8).toUpperCase();
+const account = newId();
+const contact = newId();
+const otherContact = newId();
+const employee = newId();
+/** An access request in hand with its export asked for, a grievance received, one answered. */
+const access = newId();
+const exportFile = newId();
+const grievance = newId();
+const answered = newId();
+const staffAccess = newId();
+const staffFile = newId();
+const incident = newId();
+let owner: Principal;
+
+const REQUESTS = [access, grievance, answered, staffAccess];
+
+async function failure(promise: Promise<unknown>): Promise<{ code?: string; message: string }> {
+  try {
+    await promise;
+  } catch (e) {
+    const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
+    const code = (cause as { code?: unknown }).code;
+    return {
+      ...(typeof code === 'string' ? { code } : {}),
+      message: cause instanceof Error ? cause.message : String(cause),
+    };
+  }
+  throw new Error('expected the statement to fail');
+}
+
+interface Seen {
+  requests: number;
+  incidents: number;
+  contacts: number;
+}
+
+async function seen(principal: Principal, reader: boolean): Promise<Seen> {
+  return withRequestContext(
+    principal,
+    {},
+    async ({ tx }) => {
+      const rows = (await tx.execute(sql`
+        select (select count(*)::int from privacy_requests
+                 where id in (${access}, ${grievance}, ${answered}, ${staffAccess})) as requests,
+               (select count(*)::int from privacy_incidents where id = ${incident}) as incidents,
+               (select count(*)::int from privacy_contacts where entity_id = 4) as contacts
+      `)) as unknown as Seen[];
+      return rows[0] ?? { requests: -1, incidents: -1, contacts: -1 };
+    },
+    { readOnly: true, reader },
+  );
+}
+
+function holds(principal: Principal, key: string): boolean {
+  return principal.permissions.some(
+    (g) => g.key === key && (g.scope === 'entity' || g.scope === 'all'),
+  );
+}
+
+const worker = (entityIds: number[] = [1]) => principalFor('system:workers', entityIds);
+
+beforeAll(async () => {
+  owner = await createTestPrincipal('executive');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, gstin, created_by) values
+        (${account}, 'farm', ${`Privacy customer ${tag}`}, '08ABCDE1234F1Z5', ${owner.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, created_by) values
+        (${newId()}, ${account}, 1, ${owner.id})`;
+      await tx`insert into contacts (id, name, email, created_by) values
+        (${contact}, ${`Privacy person ${tag}`}, ${`privacy-${tag.toLowerCase()}@shakti.test`}, ${owner.id}),
+        (${otherContact}, ${`Privacy other ${tag}`}, null, ${owner.id})`;
+      await tx`insert into account_contacts (account_id, contact_id, created_by) values
+        (${account}, ${contact}, ${owner.id})`;
+      await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by) values
+        (${newId()}, ${contact}, ${`+9198${String(Date.now()).slice(-8)}`}, true, ${owner.id})`;
+      await tx`insert into employees (id, entity_id, name, phone, joined_on, created_by) values
+        (${employee}, 1, ${`Privacy staff ${tag}`}, '+919812300000', '2025-04-01', ${owner.id})`;
+      await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                 received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id, created_by)
+        values (${access}, 1, 'access', 'contact', ${contact}, 'Asked for a copy of their records',
+                '2026-11-20', '2026-12-20', 'in_progress', ${owner.id}, now(), ${exportFile}, ${owner.id})`;
+      await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, employee_id, details,
+                 received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id, created_by)
+        values (${staffAccess}, 1, 'access', 'employee', ${employee}, 'Asked for their staff records',
+                '2026-11-20', '2026-12-20', 'in_progress', ${owner.id}, now(), ${staffFile}, ${owner.id})`;
+      await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                 received_on, due_on, state, created_by)
+        values (${grievance}, 1, 'grievance', 'contact', ${contact}, 'Unhappy with the calls',
+                '2026-11-21', '2026-12-21', 'received', ${owner.id})`;
+      await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                 received_on, due_on, state, handled_by, answer, closed_at, created_by)
+        values (${answered}, 1, 'consent_withdrawal', 'contact', ${contact}, 'No more calls',
+                '2026-11-19', '2026-12-19', 'answered', ${owner.id}, 'Calls stopped', now(), ${owner.id})`;
+      await tx`insert into privacy_incidents (id, entity_id, detected_at, nature, records_affected,
+                 board_due_at, people_due_at, created_by)
+        values (${incident}, 1, now() - interval '1 hour', 'A list was sent to the wrong person', 3,
+                now() + interval '71 hours', now() + interval '71 hours', ${owner.id})`;
+      await tx`insert into privacy_contacts (entity_id, name, email, phone, created_by)
+        values (4, 'Grievance officer', 'grievance@shakti.test', '+919800000004', ${owner.id})
+        on conflict (entity_id) do nothing`;
+    }),
+  );
+});
+
+afterAll(async () => {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`alter table privacy_requests disable trigger privacy_requests_guard`;
+      await tx`delete from privacy_requests where contact_id in (${contact}, ${otherContact}) or employee_id = ${employee}`;
+      await tx`alter table privacy_requests enable trigger privacy_requests_guard`;
+      await tx`delete from privacy_incidents where id = ${incident}`;
+      await tx`delete from files where id in (${exportFile}, ${staffFile})`;
+      await tx`delete from privacy_contacts where entity_id = 4 and email = 'grievance@shakti.test'`;
+    }),
+  );
+});
+
+describe('privacy requests, incidents and contacts, read', () => {
+  it('return no row without a request context', async () => {
+    const [row] = await withoutContext<Seen>(sql`
+      select (select count(*)::int from privacy_requests) as requests,
+             (select count(*)::int from privacy_incidents) as incidents,
+             (select count(*)::int from privacy_contacts) as contacts`);
+    expect(row).toEqual({ requests: 0, incidents: 0, contacts: 0 });
+  });
+
+  it.each(STAFF_ROLE_KEYS)('%s reads them only with privacy.read, on both pools', async (roleKey) => {
+    const principal = principalFor(roleKey, [1, 4]);
+    const n = holds(principal, 'privacy.read') ? 1 : 0;
+    const expected = { requests: REQUESTS.length * n, incidents: n, contacts: n };
+    expect(await seen(principal, false)).toEqual(expected);
+    expect(await seen(principal, true)).toEqual(expected);
+  });
+
+  it('only the Executive and the General Manager hold privacy.read; only the Executive privacy.write', () => {
+    const readers = STAFF_ROLE_KEYS.filter((r) => holds(principalFor(r, [1]), 'privacy.read'));
+    const writers = STAFF_ROLE_KEYS.filter((r) => holds(principalFor(r, [1]), 'privacy.write'));
+    expect(readers.sort()).toEqual(['executive', 'general_manager']);
+    expect(writers).toEqual(['executive']);
+  });
+
+  it('reads nothing of a company the request does not act for', async () => {
+    expect(await seen(principalFor('executive', [2, 3]), false)).toEqual({
+      requests: 0,
+      incidents: 0,
+      contacts: 0,
+    });
+  });
+
+  it('no agent reads any of them', async () => {
+    for (const agent of ROLE_KEYS.filter((r) => r.startsWith('agent:'))) {
+      const got = await seen(principalFor(agent, [1, 2, 3, 4]), true);
+      expect({ agent, ...got }).toEqual({ agent, requests: 0, incidents: 0, contacts: 0 });
+    }
+  });
+});
+
+describe('the permissions', () => {
+  it('privacy.write may be held by the Executive role alone, privacy.export.build by the platform alone', async () => {
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      select app.role_may_hold('executive', 'privacy.write') as exec,
+             app.role_may_hold('general_manager', 'privacy.write') as gm,
+             app.role_may_hold('general_manager', 'privacy.read') as gmRead,
+             app.role_may_hold('executive', 'privacy.export.build') as execBuild,
+             app.role_may_hold('system:workers', 'privacy.export.build') as workers,
+             'privacy.export.build' = any (app.platform_only_permissions()) as platform`);
+    expect(row).toEqual({
+      exec: true,
+      gm: false,
+      gmread: true,
+      execbuild: false,
+      workers: true,
+      platform: true,
+    });
+  });
+});
+
+describe('privacy requests, written', () => {
+  it('app_user selects, inserts and updates step columns only; the export and erasure only by definers', async () => {
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      select has_table_privilege('app_user', 'privacy_requests', 'INSERT') as i,
+             has_table_privilege('app_user', 'privacy_requests', 'UPDATE') as u,
+             has_table_privilege('app_user', 'privacy_requests', 'DELETE') as d,
+             has_column_privilege('app_user', 'privacy_requests', 'state', 'UPDATE') as state,
+             has_column_privilege('app_user', 'privacy_requests', 'details', 'UPDATE') as details,
+             has_column_privilege('app_user', 'privacy_requests', 'due_on', 'UPDATE') as due,
+             has_column_privilege('app_user', 'privacy_requests', 'export_file_id', 'UPDATE') as file,
+             has_column_privilege('app_user', 'privacy_requests', 'erased_at', 'UPDATE') as erased,
+             has_table_privilege('app_reader', 'privacy_requests', 'SELECT') as rs,
+             has_table_privilege('app_reader', 'privacy_requests', 'INSERT, UPDATE, DELETE') as rw,
+             has_table_privilege('readonly_reporter', 'privacy_requests', 'SELECT') as reporter,
+             has_table_privilege('app_user', 'privacy_incidents', 'DELETE') as incidentDelete,
+             has_column_privilege('app_user', 'privacy_incidents', 'nature', 'UPDATE') as nature,
+             has_column_privilege('app_user', 'privacy_incidents', 'board_due_at', 'UPDATE') as boardDue,
+             has_table_privilege('readonly_reporter', 'privacy_incidents', 'SELECT') as reporterIncidents
+    `);
+    expect(row).toEqual({
+      i: true,
+      u: false,
+      d: false,
+      state: true,
+      details: false,
+      due: false,
+      file: false,
+      erased: false,
+      rs: true,
+      rw: false,
+      reporter: false,
+      incidentdelete: false,
+      nature: false,
+      boarddue: false,
+      reporterincidents: false,
+    });
+  });
+
+  it('a request is logged only with privacy.write for its company, as the caller, as received', async () => {
+    const insert = (who: Principal, entityId: number, createdBy: string, state = 'received') =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id,
+                         details, received_on, due_on, state, created_by)
+          values (${newId()}, ${entityId}, 'grievance', 'contact', ${otherContact}, 'Asked twice',
+                  '2026-11-22', '2026-12-22', ${state}, ${createdBy})`),
+      );
+    const gm = await createTestPrincipal('general_manager', [1]);
+    expect((await failure(insert(gm, 1, gm.id))).code).toBe('42501');
+    const exec = await createTestPrincipal('executive', [1, 2]);
+    expect((await failure(insert(exec, 1, owner.id))).code).toBe('42501');
+    expect((await failure(insert(principalFor('executive', [1]), 2, owner.id))).code).toBe('42501');
+    expect((await failure(insert(exec, 1, exec.id, 'answered'))).code).toBe('42501');
+    await insert(exec, 1, exec.id);
+  });
+
+  it('moves only along the machine, changing only its step’s columns, and is final once answered', async () => {
+    const exec = await createTestPrincipal('executive', [1]);
+    const write = (id: string, changes: SQL) =>
+      asPrincipal(exec, async ({ tx }) => {
+        const rows = (await tx.execute(
+          sql`update privacy_requests set ${changes}, updated_by = ${exec.id} where id = ${id} returning id`,
+        )) as unknown as unknown[];
+        return rows.length;
+      });
+    // Straight from received to answered is not a step of the machine.
+    const skip = await failure(
+      write(grievance, sql`state = 'answered', answer = 'Done', closed_at = now(), handled_by = ${exec.id}`),
+    );
+    expect(skip.code).toBe('23514');
+    expect(skip.message).toMatch(/cannot go from received to answered/);
+    // An answered request is final.
+    expect((await failure(write(answered, sql`state = 'refused', refused_reason = 'No'`))).message).toMatch(
+      /is answered/,
+    );
+    // A step changes only its own columns: an answer cannot ride along with taking it in hand.
+    const extra = await failure(
+      write(grievance, sql`state = 'in_progress', handled_by = ${exec.id}, answer = 'Early'`),
+    );
+    expect(extra.message).toMatch(/changes only its own columns/);
+    // The export's own columns are the definers': no grant for a person.
+    expect((await failure(write(access, sql`export_file_id = ${exportFile}`))).code).toBe('42501');
+    // A General Manager may not move a request at all.
+    const gm = await createTestPrincipal('general_manager', [1]);
+    const gmMove = await asPrincipal(gm, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`update privacy_requests set state = 'in_progress', handled_by = ${gm.id}, updated_by = ${gm.id}
+             where id = ${grievance} returning id`,
+      )) as unknown as unknown[];
+      return rows.length;
+    });
+    expect(gmMove).toBe(0);
+  });
+});
+
+describe('privacy incidents, written', () => {
+  it('stand once told, only add steps, and are final once closed', async () => {
+    const exec = await createTestPrincipal('executive', [1]);
+    const write = (changes: SQL) =>
+      asPrincipal(exec, async ({ tx }) => {
+        await tx.execute(
+          sql`update privacy_incidents set ${changes}, updated_by = ${exec.id} where id = ${incident}`,
+        );
+      });
+    await write(sql`board_notified_at = now(), steps_json = '[{"at":"x","by":"y","note":"Told the Board"}]'::jsonb`);
+    expect((await failure(write(sql`board_notified_at = now() + interval '1 minute'`))).message).toMatch(
+      /stands once recorded/,
+    );
+    expect((await failure(write(sql`steps_json = '[]'::jsonb`))).message).toMatch(/only added to/);
+    expect(
+      (await failure(write(sql`steps_json = '[{"at":"x","by":"y","note":"Changed"}]'::jsonb`))).message,
+    ).toMatch(/only added to/);
+    await write(sql`steps_json = steps_json || '[{"at":"x","by":"y","note":"Closed"}]'::jsonb, closed_at = now()`);
+    expect((await failure(write(sql`people_notified_at = now()`))).message).toMatch(/is closed/);
+  });
+});
+
+describe('the export of an access request', () => {
+  const records = (who: Principal, request: string, file: string) =>
+    asPrincipal(who, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`select app.privacy_export_records(1::smallint, ${request}::uuid, ${file}::uuid) as r`,
+      )) as unknown as { r: Record<string, unknown[]> | null }[];
+      return rows[0]?.r ?? null;
+    });
+
+  it('is read only by the worker principal, for a company in its request', async () => {
+    const exec = await createTestPrincipal('executive', [1]);
+    expect((await failure(records(exec, access, exportFile))).code).toBe('42501');
+    expect((await failure(records(worker([2]), access, exportFile))).code).toBe('42501');
+  });
+
+  it('answers nothing for a request that is not an access request in hand, or another file', async () => {
+    expect(await records(worker(), grievance, exportFile)).toBeNull();
+    expect(await records(worker(), access, newId())).toBeNull();
+  });
+
+  it('answers the person’s records, and never a cost, a bank detail or a cost model', async () => {
+    const got = await records(worker(), access, exportFile);
+    expect(got?.people).toHaveLength(1);
+    expect(got?.phones).toHaveLength(1);
+    expect(got?.customers).toHaveLength(1);
+    const text = JSON.stringify(got);
+    for (const word of ['cost', 'margin', 'rate', 'bank', 'ifsc']) {
+      expect(text.toLowerCase()).not.toContain(`"${word}`);
+    }
+  });
+
+  it('answers a staff member’s record and leave', async () => {
+    const got = await records(worker(), staffAccess, staffFile);
+    expect(Object.keys(got ?? {}).sort()).toEqual(['employee', 'leave']);
+    expect(got?.employee).toHaveLength(1);
+  });
+
+  it('is recorded only by the worker, on a ready export of its own key, and opened with privacy.read until it expires', async () => {
+    const attach = (who: Principal, file: string) =>
+      asPrincipal(who, async ({ tx }) => {
+        const rows = (await tx.execute(
+          sql`select app.attach_privacy_export(1::smallint, ${access}::uuid, ${file}::uuid,
+                now() + interval '7 days', '{"people":1}'::jsonb) as ok`,
+        )) as unknown as { ok: boolean }[];
+        return rows[0]?.ok;
+      });
+    const exec = await createTestPrincipal('executive', [1]);
+    expect((await failure(attach(exec, exportFile))).code).toBe('42501');
+    // No file yet: refused.
+    expect((await failure(attach(worker(), exportFile))).code).toBe('23514');
+    const workers = await createTestPrincipal('system:workers', [1]);
+    await asPrincipal(workers, ({ tx }) =>
+      tx.execute(sql`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+        values (${exportFile}, 1, 'privacy_export', 'local', ${`1/privacy_export/${exportFile}.zip`},
+                'records.zip', 'application/zip', 10, ${'a'.repeat(64)}, 'ready', ${workers.id})`),
+    );
+    const opened = async (who: Principal) =>
+      asPrincipal(who, async ({ tx }) => {
+        const rows = (await tx.execute(
+          sql`select count(*)::int as n from files where id = ${exportFile}`,
+        )) as unknown as { n: number }[];
+        return rows[0]?.n;
+      });
+    // Recorded but not yet attached: no person opens it.
+    expect(await opened(exec)).toBe(0);
+    expect(await attach(workers, exportFile)).toBe(true);
+    expect(await opened(exec)).toBe(1);
+    expect(await opened(principalFor('general_manager', [1]))).toBe(1);
+    expect(await opened(principalFor('tele_caller_lc', [1]))).toBe(0);
+    expect(await opened(principalFor('executive', [2]))).toBe(0);
+    // Another file the request did not ask for is not attached.
+    const stray = newId();
+    await asPrincipal(workers, ({ tx }) =>
+      tx.execute(sql`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+        values (${stray}, 1, 'privacy_export', 'local', ${`1/privacy_export/${stray}.zip`},
+                'records.zip', 'application/zip', 10, ${'b'.repeat(64)}, 'ready', ${workers.id})`),
+    );
+    expect(await attach(workers, stray)).toBe(false);
+    // Once expired, no person opens it.
+    await asMigrator(
+      (m) => m`update privacy_requests set export_expires_at = now() - interval '1 minute' where id = ${access}`,
+    );
+    expect(await opened(exec)).toBe(0);
+    await asMigrator((m) => m`delete from files where id = ${stray}`);
+  });
+});
+
+describe('the grievance contacts', () => {
+  it('are answered to any request context, and to none without one', async () => {
+    const got = await asPrincipal(principalFor('tele_caller_lc', [1]), async ({ tx }) =>
+      (await tx.execute(
+        sql`select entity_id, name, email from app.privacy_grievance_contacts() where entity_id = 4`,
+      )) as unknown as { entity_id: number; name: string; email: string }[],
+    );
+    expect(got.length).toBe(1);
+    expect((await failure(withoutContext(sql`select * from app.privacy_grievance_contacts()`))).code).toBe(
+      '42501',
+    );
+  });
+});

@@ -1,0 +1,386 @@
+import {
+  AnswerPrivacyRequestInput,
+  DomainError,
+  LogPrivacyRequestInput,
+  newId,
+  PrivacyExportRequestedDto,
+  PrivacyRequestChangedDto,
+  PrivacyRequestRefInput,
+  RefusePrivacyRequestInput,
+  type PrivacyRequestKind,
+  type PrivacyRequestState,
+  type PrivacySubject,
+  type PrivacySubjectKind,
+} from '@shakti/contracts';
+import { schema } from '@shakti/db';
+import { and, eq } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
+import { defineCommand } from '../../command/define-command';
+import { istCalendarDate } from '../../numbering/financial-year';
+import { transition } from '../../state-machines/define-machine';
+import {
+  privacyRequestMachine,
+  type PrivacyRequestEvent,
+  type PrivacyRequestParams,
+  type PrivacyRequestRecord,
+} from '../../state-machines/machines/privacy-request';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { assertEntityInScope } from '../imports/shared';
+
+/**
+ * A person's rights requests (DP1, docs/runs/phase7/dp1-privacy-rights.md, BLUEPRINT §7.5): one
+ * command per event of the `privacy_request` machine, and the export an access request is
+ * answered by. Only the Executive role may hold `privacy.write`, and no agent runs any of them.
+ * Audit rows record the kind, the dates and the state; what the person asked stays on the request
+ * alone, and what they were told is recorded with the step.
+ */
+
+/** The request's fields its audit rows record, besides ids. */
+const REQUEST_AUDIT_FIELDS = [
+  'requestKind',
+  'subjectKind',
+  'receivedOn',
+  'dueOn',
+  'requestState',
+  'answer',
+  'refusedReason',
+  'exportRequestedAt',
+] as const;
+
+/** `due_on`: the day received plus the named default pending legal advice. */
+export function privacyRequestDueOn(receivedOn: string): string {
+  const day = new Date(`${receivedOn}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + WORKSHOP_DEFAULTS.privacy.requestDueDays);
+  return day.toISOString().slice(0, 10);
+}
+
+interface RequestRow {
+  id: string;
+  entityId: number;
+  kind: PrivacyRequestKind;
+  state: PrivacyRequestState;
+  exportFileId: string | null;
+  erasedAt: Date | null;
+}
+
+/** The request of the company named, locked for this transaction's step. */
+export async function lockPrivacyRequest(
+  ctx: CommandContext,
+  entityId: number,
+  requestId: string,
+): Promise<RequestRow> {
+  assertEntityInScope(ctx.entityIds, entityId);
+  const r = schema.privacyRequests;
+  const [row] = await ctx.tx
+    .select({
+      id: r.id,
+      entityId: r.entityId,
+      kind: r.kind,
+      state: r.state,
+      exportFileId: r.exportFileId,
+      erasedAt: r.erasedAt,
+    })
+    .from(r)
+    .where(and(eq(r.id, requestId), eq(r.entityId, entityId)))
+    .for('update')
+    .limit(1);
+  if (!row) {
+    throw new DomainError('not_found', 'privacy request not found', {
+      reason: 'privacy_request_missing',
+    });
+  }
+  return {
+    ...row,
+    kind: row.kind as PrivacyRequestKind,
+    state: row.state as PrivacyRequestState,
+  };
+}
+
+function recordOf(row: RequestRow): PrivacyRequestRecord {
+  return {
+    state: row.state,
+    kind: row.kind,
+    exportRecorded: row.exportFileId !== null,
+    erased: row.erasedAt !== null,
+  };
+}
+
+function fire(
+  ctx: CommandContext,
+  record: PrivacyRequestRecord,
+  event: PrivacyRequestEvent,
+  params: PrivacyRequestParams = {},
+): PrivacyRequestState {
+  return transition(privacyRequestMachine, record, event, {
+    actor: { kind: 'principal', principal: ctx.principal },
+    now: ctx.now,
+    params,
+  }).to;
+}
+
+/** Writes the request's step under the caller's row security; the columns are the step's grant. */
+async function writeStep(
+  ctx: CommandContext,
+  row: RequestRow,
+  changes: Partial<typeof schema.privacyRequests.$inferInsert>,
+): Promise<void> {
+  const r = schema.privacyRequests;
+  const updated = await ctx.tx
+    .update(r)
+    .set({ ...changes, updatedBy: ctx.principal.id })
+    .where(eq(r.id, row.id))
+    .returning({ id: r.id });
+  if (updated.length !== 1) {
+    throw new DomainError('forbidden', 'privacy request not writable', {
+      reason: 'privacy_request_missing',
+    });
+  }
+}
+
+const SUBJECT_MISSING = { reason: 'privacy_subject_missing' } as const;
+
+/**
+ * The person exists for the company, as the caller's row security shows them: a lead of the
+ * company, a person of a customer the company deals with, or someone on the company's staff.
+ */
+async function assertSubject(
+  ctx: CommandContext,
+  entityId: number,
+  subject: PrivacySubject,
+): Promise<void> {
+  let found = false;
+  if (subject.kind === 'lead') {
+    const o = schema.opportunities;
+    const [row] = await ctx.tx
+      .select({ id: o.id })
+      .from(o)
+      .where(and(eq(o.id, subject.id), eq(o.entityId, entityId)))
+      .limit(1);
+    found = row !== undefined;
+  } else if (subject.kind === 'contact') {
+    const ac = schema.accountContacts;
+    const ae = schema.accountEntities;
+    const [row] = await ctx.tx
+      .select({ id: ac.contactId })
+      .from(ac)
+      .innerJoin(ae, and(eq(ae.accountId, ac.accountId), eq(ae.entityId, entityId)))
+      .where(eq(ac.contactId, subject.id))
+      .limit(1);
+    found = row !== undefined;
+  } else {
+    const e = schema.employees;
+    const [row] = await ctx.tx
+      .select({ id: e.id })
+      .from(e)
+      .where(and(eq(e.id, subject.id), eq(e.entityId, entityId)))
+      .limit(1);
+    found = row !== undefined;
+  }
+  if (!found) throw new DomainError('not_found', 'the person was not found', SUBJECT_MISSING);
+}
+
+function subjectColumns(subject: PrivacySubject): {
+  subjectKind: PrivacySubjectKind;
+  opportunityId: string | null;
+  contactId: string | null;
+  employeeId: string | null;
+} {
+  return {
+    subjectKind: subject.kind,
+    opportunityId: subject.kind === 'lead' ? subject.id : null,
+    contactId: subject.kind === 'contact' ? subject.id : null,
+    employeeId: subject.kind === 'employee' ? subject.id : null,
+  };
+}
+
+/**
+ * `privacy.request.log`: a request as it reached the company, on the day it arrived (never a day
+ * still to come in India), due by that day plus the named default pending legal advice.
+ */
+export const logPrivacyRequest = defineCommand({
+  name: 'privacy.request.log',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: LogPrivacyRequestInput,
+  output: PrivacyRequestChangedDto,
+  auditFields: REQUEST_AUDIT_FIELDS,
+  async handler(ctx, input) {
+    assertEntityInScope(ctx.entityIds, input.entityId);
+    if (input.receivedOn > istCalendarDate(ctx.now)) {
+      throw new DomainError('validation_failed', 'received on a day still to come', {
+        reason: 'privacy_received_in_future',
+      });
+    }
+    await assertSubject(ctx, input.entityId, input.subject);
+    const state = fire(
+      ctx,
+      { state: null, kind: input.kind, exportRecorded: false, erased: false },
+      'log',
+    );
+    const id = newId();
+    const dueOn = privacyRequestDueOn(input.receivedOn);
+    await ctx.tx.insert(schema.privacyRequests).values({
+      id,
+      entityId: input.entityId,
+      kind: input.kind,
+      ...subjectColumns(input.subject),
+      details: input.details,
+      receivedOn: input.receivedOn,
+      dueOn,
+      state,
+      stateChangedAt: ctx.now,
+      createdBy: ctx.principal.id,
+    });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: id,
+      entityId: input.entityId,
+      after: {
+        requestKind: input.kind,
+        subjectKind: input.subject.kind,
+        receivedOn: input.receivedOn,
+        dueOn,
+        requestState: state,
+      },
+    });
+    return { id, entityId: input.entityId, state };
+  },
+});
+
+/** `privacy.request.start`: the Executive takes the request in hand. */
+export const startPrivacyRequest = defineCommand({
+  name: 'privacy.request.start',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: PrivacyRequestRefInput,
+  output: PrivacyRequestChangedDto,
+  auditFields: REQUEST_AUDIT_FIELDS,
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    const to = fire(ctx, recordOf(row), 'start');
+    await writeStep(ctx, row, { state: to, stateChangedAt: ctx.now, handledBy: ctx.principal.id });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { requestState: row.state },
+      after: { requestState: to },
+    });
+    return { id: row.id, entityId: row.entityId, state: to };
+  },
+});
+
+/**
+ * `privacy.request.answer`: what the person was told and what was done; an access request needs
+ * its export built and an erasure request its erasure recorded first.
+ */
+export const answerPrivacyRequest = defineCommand({
+  name: 'privacy.request.answer',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: AnswerPrivacyRequestInput,
+  output: PrivacyRequestChangedDto,
+  auditFields: REQUEST_AUDIT_FIELDS,
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    const to = fire(ctx, recordOf(row), 'answer', { answer: input.answer });
+    await writeStep(ctx, row, {
+      state: to,
+      stateChangedAt: ctx.now,
+      handledBy: ctx.principal.id,
+      answer: input.answer,
+      closedAt: ctx.now,
+    });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { requestState: row.state },
+      after: { requestState: to, answer: input.answer },
+    });
+    return { id: row.id, entityId: row.entityId, state: to };
+  },
+});
+
+/** `privacy.request.refuse`: why the request is refused, as the person is told. */
+export const refusePrivacyRequest = defineCommand({
+  name: 'privacy.request.refuse',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: RefusePrivacyRequestInput,
+  output: PrivacyRequestChangedDto,
+  auditFields: REQUEST_AUDIT_FIELDS,
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    const to = fire(ctx, recordOf(row), 'refuse', { reason: input.refusedReason });
+    await writeStep(ctx, row, {
+      state: to,
+      stateChangedAt: ctx.now,
+      handledBy: ctx.principal.id,
+      refusedReason: input.refusedReason,
+      closedAt: ctx.now,
+    });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { requestState: row.state },
+      after: { requestState: to, refusedReason: input.refusedReason },
+    });
+    return { id: row.id, entityId: row.entityId, state: to };
+  },
+});
+
+/** The request is in hand, or the step is refused as the machine refuses a move. */
+export function assertInProgress(row: { state: PrivacyRequestState }): void {
+  if (row.state !== 'in_progress') {
+    throw new DomainError('conflict', 'the request is not in hand', {
+      reason: 'privacy_request_not_in_progress',
+      state: row.state,
+    });
+  }
+}
+
+/**
+ * `privacy.request.export`: an access request in hand asks the worker for an export of the
+ * person's records (`privacy.export.requested`), stored as the file the answer names. Asking again
+ * (an export that expired) names a new file, and a build of an older one is no longer attached.
+ */
+export const exportPrivacyRequest = defineCommand({
+  name: 'privacy.request.export',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: PrivacyRequestRefInput,
+  output: PrivacyExportRequestedDto,
+  auditFields: REQUEST_AUDIT_FIELDS,
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    if (row.kind !== 'access') {
+      throw new DomainError('conflict', 'only an access request is answered by an export', {
+        reason: 'privacy_export_not_access',
+      });
+    }
+    assertInProgress(row);
+    const fileId = newId();
+    await writeStep(ctx, row, { exportRequestedAt: ctx.now, exportRequestedFileId: fileId });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      after: { exportRequestedAt: ctx.now.toISOString() },
+    });
+    ctx.emit({
+      type: 'privacy.export.requested',
+      entityId: row.entityId,
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      payload: { fileId },
+    });
+    return { id: row.id, entityId: row.entityId, fileId };
+  },
+});

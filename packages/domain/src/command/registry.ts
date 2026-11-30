@@ -174,6 +174,22 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// DP1 privacy rights requests, incidents and the grievance contact
+import {
+  answerPrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from '../commands/privacy/requests';
+import { recordPrivacyExport } from '../commands/privacy/export';
+import {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from '../commands/privacy/incidents';
+import { setPrivacyContact } from '../commands/privacy/contact';
 // R3 warranty claims
 import {
   identifyWarrantySerial,
@@ -620,6 +636,18 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // DP1 privacy rights requests, incidents and the grievance contact
+  [logPrivacyRequest.name]: logPrivacyRequest,
+  [startPrivacyRequest.name]: startPrivacyRequest,
+  [answerPrivacyRequest.name]: answerPrivacyRequest,
+  [refusePrivacyRequest.name]: refusePrivacyRequest,
+  [exportPrivacyRequest.name]: exportPrivacyRequest,
+  [recordPrivacyExport.name]: recordPrivacyExport,
+  [recordPrivacyIncident.name]: recordPrivacyIncident,
+  [notifyPrivacyIncident.name]: notifyPrivacyIncident,
+  [notePrivacyIncident.name]: notePrivacyIncident,
+  [closePrivacyIncident.name]: closePrivacyIncident,
+  [setPrivacyContact.name]: setPrivacyContact,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

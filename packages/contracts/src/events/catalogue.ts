@@ -1201,6 +1201,15 @@ const eventCatalogue = {
       })
       .strict(),
   },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 
 export type EventType = keyof typeof eventCatalogue;

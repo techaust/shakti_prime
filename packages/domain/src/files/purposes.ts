@@ -15,11 +15,12 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * general rule of `app.file_purpose_grant()` names nothing for it; `thread` reads it with the
  * WhatsApp message it came on, under its thread's rule (`files_whatsapp_read`); `call` reads it with
  * the provider call it is the transcript of, under its lead's rule (`files_call_transcript_read`);
- * null hides it from every request.
+ * `privacy_request` reads it with `privacy.read` for the company while the request it answers
+ * keeps it and it has not expired (`files_privacy_export_read`); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | null;
+  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'privacy_request' | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -73,13 +74,19 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // DP1: a person's export is built by the worker alone and read with its request, until it
+  // expires.
+  privacy_export: { write: needs('privacy.export.build', 'entity'), read: 'privacy_request' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
 export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read'): string | null {
   const rule = FILE_PURPOSE_RULES[purpose];
   if (access === 'read') {
-    return rule.read === 'vault' || rule.read === 'thread' || rule.read === 'call'
+    return rule.read === 'vault' ||
+      rule.read === 'thread' ||
+      rule.read === 'call' ||
+      rule.read === 'privacy_request'
       ? null
       : rule.read;
   }

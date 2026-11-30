@@ -149,3 +149,5 @@ export * from './finance/index';
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
+export * from './privacy/index';
