@@ -363,3 +363,11 @@ run_file: docs/runs/phase3/d2-dispatch.md
 wait_for: report: d2-dispatch fixes 2
 done_when: review: d2-dispatch re-checked
 note: Tier A re-check of both fix rounds (finding 1 was high): confirm findings 1 to 4, 6, 8, 11 to 13 and 7 are fixed as the reports say, with evidence on the slot database (an agent principal and a person without the grants against the order facts, the files and the transfer value, on both pools; the posting scope table no request role can write; one e-way bill number on two dispatches refused under a race). Write the verdict under the Review section and commit with the subject "review: d2-dispatch re-checked".
+
+lane: 192
+role: build
+branch: fix/tally-card-flake
+run_file: none
+wait_for: none
+done_when: report: tally-card-flake
+note: a small fix from main e09d6aa8 (no run file: write the report as the commit message body of the done_when commit). TC2's journey apps/web/e2e/tally.spec.ts:15 ("sets up a connector, links a company, rotates its key and turns it off") still fails now and then at line 42, where the connector's card should show the linked company (seen on 29-11 in CI before #314 merged, and again on 30-11 in J6's verify run), after the lead's fix on 29-11 (apps/web/src/components/tally/tally-connectors-screen.tsx: the card takes the command's DTO, and a reads counter drops an older list read). Find the root cause: run the spec repeatedly on a fresh slot database in the Linux Playwright image (`pnpm --filter web e2e:snap -- --project=desktop-light --repeat-each=20 e2e/tally.spec.ts`, through heavy.sh, after e2e:seed), read the trace of a failure, and check whether the card's text depends on a second read, a refresh after revalidation, a server-rendered list racing the client state, or the journey's own wait. Fix the cause (not the wait), with a component or unit test where one can show it; then the same repeat run must pass 20 of 20 on desktop-light and 10 of 10 on phone. Checks: the touched folders' lint, typecheck of web, the web unit tests, format:check. Commit with the subject "report: tally-card-flake" and the cause, the fix and the repeat runs in its body; push. The lead opens the pull request.
