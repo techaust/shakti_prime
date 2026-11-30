@@ -103,9 +103,13 @@ export function readState(
       `${statePath(kind)} was made on another database (another first Executive): move it aside first.`,
     );
   }
-  const full = state as LoadState;
-  full.volume = { triagePaused: [], ...full.volume };
-  return full;
+  // A file from before the Triage switch has no list of paused companies: none were paused.
+  const volume = state.volume as Omit<LoadState['volume'], 'triagePaused'> &
+    Partial<Pick<LoadState['volume'], 'triagePaused'>>;
+  return {
+    ...(state as LoadState),
+    volume: { ...volume, triagePaused: volume.triagePaused ?? [] },
+  };
 }
 
 export function writeState(kind: 'local' | 'staging', state: LoadState): void {
