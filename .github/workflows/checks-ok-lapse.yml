@@ -100,8 +100,10 @@ jobs:
             gh pr edit "$NUMBER" --remove-label checks-ok
             exit 0
           }
-          # Anything else that fails on the way counts as a push that could not be judged.
-          trap 'lapse "the push could not be judged"' ERR
+          # Anything else that fails on the way counts as a push that could not be judged. `set -E`
+          # hands the trap to command substitutions too: there it only fails the subshell, so the
+          # failure reaches the main shell, whose trap takes the label off once.
+          trap 'if [ "$BASHPID" != "$$" ]; then exit 1; fi; lapse "the push could not be judged"' ERR
           # The pull request's own changes at a commit: the merge base with the base branch, and
           # every file changed since (GitHub lists at most 300).
           own_changes() {

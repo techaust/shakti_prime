@@ -130,6 +130,8 @@ interface Scene {
   /** The text of each file at each commit (absent where not given), or a reply of its own. */
   files: Record<string, Partial<Record<'base' | 'theirs' | 'ours' | 'pushed', Reply>>>;
   noMergeBase?: boolean;
+  /** `jq` fails where the step lists the files to judge, inside a command substitution. */
+  judgingFails?: boolean;
 }
 
 const SHAS = { base: MAIN, theirs: LATER_MAIN, ours: 'before-sha', pushed: 'after-sha' } as const;
@@ -184,6 +186,10 @@ function push(scene: Scene): { stdout: string; summary: string; status: number |
       '    *) return 1 ;;',
       '  esac',
       '}',
+      'jq() {',
+      '  if [ -n "${FAKE_JUDGING_FAILS:-}" ] && [ "${2%judged}" != "$2" ]; then return 5; fi',
+      '  command jq "$@"',
+      '}',
     ].join('\n');
     // Only PATH from this machine, so no variable of the test run reaches the step.
     const env: Record<string, string | undefined> = {
@@ -200,6 +206,7 @@ function push(scene: Scene): { stdout: string; summary: string; status: number |
       FAKE_BEFORE: compare(scene.before, MAIN),
       FAKE_AFTER: compare(scene.after, theirs),
       FAKE_FILES: JSON.stringify(replies),
+      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
     };
     const result = spawnSync('bash', ['-e', '-c', `${gh}\n${STEP}`], {
       env: env as NodeJS.ProcessEnv,
@@ -481,6 +488,20 @@ describe.skipIf(noJq)('the label the owner gave', () => {
       { before: [BUDGET], after: Array.from({ length: 300 }, (_, i) => `src/f${i}.ts`), files: {} },
       'the pull request changes more files than GitHub lists',
     );
+  });
+
+  it('lapses once, with one summary line, when a command fails inside a substitution', () => {
+    const result = push({
+      before: [BUDGET],
+      after: [BUDGET],
+      judgingFails: true,
+      files: { [BUDGET]: { base: budget(ROUTES), ours: budget(OWN), pushed: budget(OWN) } },
+    });
+    expect(result.stdout.split(REMOVED)).toHaveLength(2);
+    expect(result.summary).toBe(
+      'Pull request 7: the push could not be judged; checks-ok taken off for the owner to read it again.\n',
+    );
+    expect(result.status).toBe(0);
   });
 
   it('puts each path into the address part by part, %-encoded', () => {
