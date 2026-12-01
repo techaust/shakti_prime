@@ -5,7 +5,7 @@ import { Button, StatusBadge } from '@shakti/ui';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { formatDateTime } from '../../screens/format';
+import { momentValues } from '../date-time';
 import { useDeviceName } from '../users/device-name';
 import type { Ending } from './sign-out-form';
 
@@ -104,9 +104,9 @@ function SessionRow({
         {session.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
       </div>
       <div className="text-text-muted flex flex-col gap-1 text-sm">
-        <p>{t('started', { time: formatDateTime(session.createdAt) })}</p>
+        <p>{t.rich('started', momentValues(session.createdAt))}</p>
         {session.lastSeenAt === null ? null : (
-          <p>{t('lastSeen', { time: formatDateTime(session.lastSeenAt) })}</p>
+          <p>{t.rich('lastSeen', momentValues(session.lastSeenAt))}</p>
         )}
         {session.ipAddress === null ? null : (
           <p className="break-all">{t('address', { address: session.ipAddress })}</p>
@@ -142,9 +142,9 @@ function PhoneRow({
     <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
       <span className="font-medium">{device}</span>
       <div className="text-text-muted flex flex-col gap-1 text-sm">
-        <p>{t('started', { time: formatDateTime(phone.signedInAt) })}</p>
+        <p>{t.rich('started', momentValues(phone.signedInAt))}</p>
         {phone.lastSeenAt === null ? null : (
-          <p>{t('lastUsed', { time: formatDateTime(phone.lastSeenAt) })}</p>
+          <p>{t.rich('lastUsed', momentValues(phone.lastSeenAt))}</p>
         )}
       </div>
       <Button

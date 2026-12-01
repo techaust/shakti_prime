@@ -3,13 +3,14 @@
 > **Summary.** Walked on 30-11-2026 over `main` at `4534c16e` (migrations through 0291), by the code and a local database only; no hosted environment was probed.
 > - **Scope:** every route under `apps/web/src/app/api` and the one route under `(bos)`, every server action in `apps/web/src/actions`, the 295 registered commands and the queries of `packages/domain`, the workers, the proxy, the auth module, the field app's API (`/api/v1/auth/mobile/*`, `/api/v1/sync/*`), the Tally connector's routes (`/api/v1/connector/tally/*`) and the voice agent (`apps/voice-agent`).
 > - **Result:** no high finding. Five medium and twelve low findings, each with its fix, are in the run file's Report ([sr1-security-review](../runs/phase7/sr1-security-review.md)); this page names them as `SR1-M<n>` and `SR1-L<n>` beside the requirements they fail.
+> - **Fixed since:** SR1 part two ([sr1-hardening](../runs/phase7/sr1-hardening.md)) fixes SR1-M2, SR1-L1, SR1-L3, SR1-L8 and SR1-L12, and SR1-L9 on the routes it names; the rows of those requirements cite the fixes.
 > - **Not reviewed here:** the slices of the integration queue, listed under [After the queue](#after-the-queue), which part two walks.
 
 **Contents:** [How it was walked](#how-it-was-walked) · [V1](#v1-architecture-design-and-threat-modelling) · [V2](#v2-authentication) · [V3](#v3-session-management) · [V4](#v4-access-control) · [V5](#v5-validation-sanitization-and-encoding) · [V6](#v6-stored-cryptography) · [V7](#v7-error-handling-and-logging) · [V8](#v8-data-protection) · [V9](#v9-communication) · [V10](#v10-malicious-code) · [V11](#v11-business-logic) · [V12](#v12-files-and-resources) · [V13](#v13-api-and-web-service) · [V14](#v14-configuration) · [SECURITY §9 and §11](#security-9-and-11-the-deferred-items) · [Scans](#dependency-and-secret-scans) · [After the queue](#after-the-queue)
 
 ## How it was walked
 - **Requirements:** every requirement of ASVS 4.0.3 marked Level 1 or Level 2. Requirements marked Level 3 only, and those the standard lists as deleted, are left out.
-- **Verdicts:** *met* (evidence in a file, a test or a document), *not met* (a finding names the gap) or *n/a* (the feature the requirement governs does not exist in the BOS, with the reason).
+- **Verdicts:** *met* (evidence in a file, a test or a document), *partly met* (a fix covers part of the requirement and a named follow-up the rest), *not met* (a finding names the gap) or *n/a* (the feature the requirement governs does not exist in the BOS, with the reason).
 - **The database:** migrated and seeded locally, then read for every `public` table's row security (all 147 enabled and forced), every policy (373), every `security definer` function (285) with its execute grants and the checks in its body, and the reach of Supabase's `anon` and `authenticated` roles (no table, and no function outside the extensions' own).
 - **The commands:** the registry was listed with each command's permission, narrowest scope, `peopleOnly` and `alsoRequires`; every server action was checked to resolve its caller from the session before any command or query.
 - Paths are from the repository root; a line number is given where it helps and may move as `main` moves.
@@ -66,14 +67,14 @@
 | 2.1.5 | People can change their password | met | `ChangePasswordForm` on Settings › Profile |
 | 2.1.6 | A change needs the current password | met | Better Auth's `changePassword` (`apps/web/src/actions/auth.ts:250`) |
 | 2.1.7 | Breached passwords refused | met | the `haveIBeenPwned()` plugin (`create-auth.ts:730`) |
-| 2.1.8 | A password strength meter | not met | SR1-L3 (`apps/web/src/components/auth/set-password-form.tsx`) |
+| 2.1.8 | A password strength meter | met | SR1 part two (SR1-L3): a strength line under each new-password box, the characters typed against the minimum and the breach check on save (`PasswordInput`, `packages/ui/src/password-input.tsx`), on set-password and change password (`apps/web/e2e/sign-ins.spec.ts`) |
 | 2.1.9 | No composition rules | met | length and the breach check only |
 | 2.1.10 | No periodic rotation | met | none is asked |
 | 2.1.11 | Paste and password managers allowed | met | `autoComplete="new-password"` and `current-password`, no paste block |
-| 2.1.12 | The typed password can be shown | not met | SR1-L3 |
+| 2.1.12 | The typed password can be shown | met | SR1 part two (SR1-L3): the Show password toggle of `PasswordInput` on every password box (sign-in, set-password, change password, the sign-out dialog; `apps/web/e2e/sign-ins.spec.ts`) |
 | 2.2.1 | Anti-automation; at most 100 failures an hour on one account | not met | SR1-M3: the web sign-in locks an account per address only; the account-wide count only emails the owner (`docs/07-security.md` §2) |
 | 2.2.2 | Weak authenticators only as a second step | met | email carries only set-password links; the second factor is an authenticator app |
-| 2.2.3 | Notices after changes to authentication details | not met | SR1-M2: no mail on a password change or reset, an authenticator set up or new backup codes (the mails are listed under `mail` in `apps/web/messages/en.json`) |
+| 2.2.3 | Notices after changes to authentication details | met | SR1 part two (SR1-M2): a mail after a password is changed or reset, an authenticator app is set up or new backup codes are made, sent once the change is stored (`notifyAccountChange()`, `apps/web/src/auth/create-auth.ts`; `mail.*` in `apps/web/messages/en.json`; `apps/web/tests/auth.test.ts`) |
 | 2.3.1 | First secrets random, at least 6 characters, expiring | met | invitation links stored hashed, 24 hours (`create-auth.ts:42`) |
 | 2.3.2 | Security keys (FIDO, U2F) supported | not met | SR1-L5: an authenticator app only |
 | 2.3.3 | Renewal notices for time-bound authenticators | n/a | no authenticator expires |
@@ -86,7 +87,7 @@
 | 2.5.2 | No hints or knowledge questions | met | none exist |
 | 2.5.3 | Recovery reveals no password | met | the link sets a new one |
 | 2.5.4 | No shared or default accounts | met | the first Executive is invited (`invite-executive`); seeds make no sign-in |
-| 2.5.5 | A notice when a factor is changed | not met | SR1-M2 (the Executive's authenticator reset is the one change that mails: `mail.twoFactorReset`) |
+| 2.5.5 | A notice when a factor is changed | met | SR1 part two (SR1-M2): the mails for an authenticator app set up and new backup codes (`notifyAccountChange()`); the Executive's authenticator reset mails `mail.twoFactorReset` |
 | 2.5.6 | Recovery through a secure mechanism | met | a one-hour link; the second factor is still asked at the next sign-in |
 | 2.5.7 | Identity proofing when factors are lost | met | `admin.user.two_factor.reset` after a phone or in-person check (`docs/07-security.md` §2) |
 | 2.6.1 | Lookup secrets used once | met | Better Auth's backup codes (`apps/web/src/auth/backup-codes.ts`) |
@@ -97,7 +98,7 @@
 | 2.8.2 | Their keys protected | met | the TOTP secrets stored encrypted (`docs/07-security.md` §10) |
 | 2.8.3 | Approved algorithms | met | RFC 6238 through Better Auth's `twoFactor` plugin |
 | 2.8.4 | A code used once | met | `refuseReusedCode` (`create-auth.ts:285`) |
-| 2.8.5 | A reused code logged and the holder told | not met | refused and audited, but the person is not told (SR1-M2) |
+| 2.8.5 | A reused code logged and the holder told | not met | refused and audited, but the person is not told (SR1-M2); the mail is a follow-up of SR1 part two |
 | 2.8.6 | A lost generator can be revoked | met | the Executive's reset removes the app and signs the person out everywhere |
 | 2.9.1 to 2.9.3 | Cryptographic authenticators | n/a | none are used |
 | 2.10.1 | Service secrets not unchanging | met | each role's password is rotated by the procedure of `docs/runbooks/deploy.md` §5, every 6 months (`docs/07-security.md` §10) |
@@ -116,7 +117,7 @@
 | 3.3.1 | Sign-out and expiry end the session | met | `refuseRevokedSession` on every auth route (`create-auth.ts:241`); `apps/web/tests/auth.test.ts` |
 | 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | not met | SR1-M1: idle 12 hours, absolute 7 days (`enums.ts:34`, `:35`); the field app's refresh lasts 30 days |
 | 3.3.3 | Other sessions can be ended on a password change | met | `revokeOtherSessions` (`apps/web/src/auth/session-principal.ts:162`) |
-| 3.3.4 | People can see and end their own sessions | not met | SR1-L1: only an Executive sees a person's phones (`apps/web/src/actions/field.ts`); no one sees their own website sessions |
+| 3.3.4 | People can see and end their own sessions | met | SR1 part two (SR1-L1): Settings › Profile, "Where you are signed in", lists the person's browsers and field app phones and signs one out after the current password, audited (`apps/web/src/components/profile/sign-ins-panel.tsx`, `apps/web/src/actions/sign-ins.ts`, the commands `profile.session.end` and `profile.phone.sign_out`; `apps/web/e2e/sign-ins.spec.ts`) |
 | 3.4.1 | `Secure` | met | `create-auth.ts:518` |
 | 3.4.2 | `HttpOnly` | met | the same line |
 | 3.4.3 | `SameSite` | met | `lax` |
@@ -132,7 +133,7 @@
 |---|---|---|---|
 | 4.1.1 | Enforced on a trusted service layer | met | the command guard; row security on every table (`packages/db/tests/security/fail-closed.test.ts`) |
 | 4.1.2 | Attributes cannot be changed by the person | met | the principal comes from the session; `app.permissions` is set by `withRequestContext()` alone |
-| 4.1.3 | Least privilege | met | `roleMayHold()` and `app.role_may_hold()`; platform-only and agent-only permissions (`docs/07-security.md` §3.1); one definer answers more than its caller needs (SR1-L8) |
+| 4.1.3 | Least privilege | met | `roleMayHold()` and `app.role_may_hold()`; platform-only and agent-only permissions (`docs/07-security.md` §3.1); `app.user_grants()` refuses another person's grants inside a request (SR1 part two, SR1-L8; `packages/db/tests/security/identity-scope.test.ts`) |
 | 4.1.5 | Fails securely | met | policies deny when the setting is empty; `fail-closed.test.ts` |
 | 4.2.1 | Protection against direct object references | met | row security per company and scope (`role-entity-matrix.test.ts`, `crm-scope.test.ts`); a request scope outside the principal is refused (`context.ts:74`) |
 | 4.2.2 | Strong anti-CSRF | met | Next.js checks a server action's origin; `SameSite=Lax`; the cookie routes check the origin (`realtime/handlers.ts:113`, `voice/handlers.ts:164`, `ask/route.ts:107`) or ask for a JSON body (`observability/integration-routes.ts:97`) |
@@ -196,7 +197,7 @@
 | 7.1.2 | No other sensitive data logged | met | phones, Aadhaar, bank details and message bodies removed; Better Auth's lines pass `withoutPersonFields` (`apps/web/src/auth/library-log.ts`) |
 | 7.1.3 | Security events logged | met | the auth audit events (`apps/web/src/auth/audit-events.ts`); refused commands recorded as `denied` (`packages/domain/src/command/execute.ts`, `recordRefusal`) |
 | 7.1.4 | Enough detail for a timeline | met | request id, actor, address, device, time (`audit_logs`) |
-| 7.2.1 | Authentication decisions logged | met | `auth.sign_in` and the second-factor events, with outcome |
+| 7.2.1 | Authentication decisions logged | met | `auth.sign_in` and the second-factor events, with outcome; the current password checked before a sign-out, `auth.password.verify` (SR1 part two) |
 | 7.2.2 | Access control decisions logged | met | every refused command writes a row (`audit-logs.test.ts`) |
 | 7.3.1 | Log injection prevented | met | JSON encoding of every field |
 | 7.3.4 | Synchronised time | met | managed UTC clocks of Vercel and Supabase; timestamps as `timestamptz` |
@@ -280,11 +281,11 @@
 | 13.1.1 | One set of encodings and parsers | met | UTF-8 JSON with Zod |
 | 13.1.3 | No secrets in API addresses | not met | SR1-L2 |
 | 13.1.4 | Authorisation at the route and the resource | met | each route checks its caller (session, bearer, signature or HMAC), then row security |
-| 13.1.5 | Unexpected content types refused | not met | SR1-L9 |
+| 13.1.5 | Unexpected content types refused | partly met | SR1 part two (SR1-L9): `refuseNonJson()` (`apps/web/src/request-body.ts`) answers 415 on `/api/v1/auth/mobile/*`, `/api/v1/sync/push` and `/api/v1/ingest/leads`; `/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/*`, `/realtime/token`, `/connector/tally/*` and `/admin/integrations/replay` are a follow-up |
 | 13.2.1 | Only valid HTTP methods enabled | met | each route exports only its methods |
 | 13.2.2 | JSON schema validation | met | Zod contracts for every body |
 | 13.2.3 | CSRF protection on cookie routes | met | as 4.2.2 |
-| 13.2.5 | The incoming content type checked | not met | SR1-L9: `/api/v1/sync/push`, `/api/v1/auth/mobile/*` and `/api/v1/ingest/leads` parse the body whatever its type |
+| 13.2.5 | The incoming content type checked | partly met | as 13.1.5: checked before the body is read on the routes SR1-L9 named (`apps/web/tests/mobile-auth.test.ts`, `sync.test.ts`, `lead-ingest.test.ts`), the other JSON routes a follow-up |
 | 13.2.6 | Messages protected in transit | met | the connector's HMAC, the providers' and QStash's signatures |
 | 13.3.1 | XML schema validation | n/a | no XML or SOAP service |
 | 13.3.2 | WS-Security | n/a | no SOAP service |
@@ -307,7 +308,7 @@
 | 14.3.2 | Debug modes off in production | met | `productionConfigProblems()` (`apps/web/src/auth/deps.ts:102`) |
 | 14.3.3 | No version headers | met | `poweredByHeader: false` (`next.config.ts:54`) |
 | 14.4.1 | A content type with its character set | met | Next.js and `Response.json` set it |
-| 14.4.2 | API answers with `Content-Disposition: attachment` | not met | SR1-L9 |
+| 14.4.2 | API answers with `Content-Disposition: attachment` | met | SR1 part two (SR1-L9): `apiJson()` (`apps/web/src/api-failure.ts`) sets it on every error envelope and on the JSON answers of the `/api/v1` routes (`apps/web/src/request-body.test.ts`) |
 | 14.4.3 | A Content-Security-Policy | met | per-request nonces (`proxy.ts`, `csp.ts`); JSON routes `default-src 'none'` |
 | 14.4.4 | `X-Content-Type-Options: nosniff` | met | `next.config.ts:13` |
 | 14.4.5 | HSTS | met | two years, sub-domains, preload |
@@ -328,7 +329,7 @@
 | §9 Upstash signing keys rotated; LiveKit credentials per environment | procedure in `docs/runbooks/deploy.md` §5; no rotation on record | the owner, every 6 months |
 | §9 The connector's PC: encrypted settings, least-privilege service account, signed updates | built (TC1, `apps/tally-connector`, DPAPI) | checked on the client's PC at go-live |
 | §11.4 Voice tokens act only as their person and expire | met in code and unit tests (`apps/web/src/auth/voice-principal.test.ts`, `packages/domain/tests/security/voice-cost.test.ts`) | none |
-| §11.5 Realtime tokens cannot open another person's or company's channel | the token route's tests run (`apps/web/tests/realtime-token.test.ts`); the channel policies are a hand-run SQL file, not a migration | SR1-L12 |
+| §11.5 Realtime tokens cannot open another person's or company's channel | met in code and tests: the token route's tests (`apps/web/tests/realtime-token.test.ts`); the channel policies are a migration since SR1 part two (SR1-L12, `*_sr1_realtime_policies.sql`), tested against stand-in schemas (`packages/db/tests/security/realtime-policies.test.ts`), with readiness down while the spike's send policy remains | the read-only check on dev before its first migrate run (SR1 part two's review, finding 6), then the spike on a hosted project (`docs/04-architecture-appendix/realtime.md` §7) |
 | §11.7 WhatsApp documents file only against the sending customer | the document vault is J3's (in the queue) | after the queue |
 | §11.8 Aadhaar digits never in storage, logs or model payloads | the runner's masking and its tests (`run-command-masking.test.ts`, `identity-in-text.test.ts`); the OCR worker's rules; the vault's masked copies are J3's | after the queue |
 | §11.10 Dialling blocked outside TRAI hours, for DND without consent and on the wrong series | met (`packages/domain/tests/commands/click-to-dial.test.ts`, `apps/web/tests/click-to-dial.test.ts`) | none |

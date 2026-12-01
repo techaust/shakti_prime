@@ -7,6 +7,7 @@ import {
   test,
 } from './support/fixtures';
 import { signInThroughScreens, waitForBotCheck } from './support/sign-in';
+import { standInForTurnstile } from './support/turnstile';
 import { E2E_PASSWORD, seededUsers } from './support/users';
 
 // SR1 hardening: "Where you are signed in" on Settings › Profile (L1), behind the current
@@ -72,6 +73,8 @@ test('a person signs out another browser and a phone, after typing their passwor
     storageState: { cookies: [], origins: [] },
     extraHTTPHeaders: { 'x-forwarded-for': address },
   });
+  // The fixture serves the bot check's stand-in to its own context only; this one is made here.
+  if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(elsewhere);
   const other = await elsewhere.newPage();
   await signInThroughScreens(other, email);
   await signInThroughScreens(page, email);
