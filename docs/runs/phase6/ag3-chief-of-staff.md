@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that writes to every Executive and General Manager each morning, reads across modules, and must keep cost, margin and rate out of its narrative; a new agent-only permission and a new table under row security |
 | Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC |
-| State | brief drafted |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; the Chief gains no `finance.read`, so checks 5 and 6 stay on the card only) |
 | Next step | the lead reads, edits and commits the brief; the build lane opens once AU1 and RP1a have merged and `main` is taken into this branch by a merge commit (point 1) |
 
 ## Brief
