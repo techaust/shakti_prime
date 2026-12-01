@@ -1379,9 +1379,16 @@ export const REPORT_KEYS = [
   'stock_valuation',
 ] as const satisfies readonly ReportKey[];
 /** How the funnel groups its leads (`FUNNEL_GROUPS`). */
-export const FUNNEL_GROUPS = ['source', 'campaign', 'caller'] as const satisfies readonly FunnelGroup[];
+export const FUNNEL_GROUPS = [
+  'source',
+  'campaign',
+  'caller',
+] as const satisfies readonly FunnelGroup[];
 /** How quote to order groups its quotes (`QUOTE_ORDER_GROUPS`). */
-export const QUOTE_ORDER_GROUPS = ['segment', 'caller'] as const satisfies readonly QuoteOrderGroup[];
+export const QUOTE_ORDER_GROUPS = [
+  'segment',
+  'caller',
+] as const satisfies readonly QuoteOrderGroup[];
 /** Every grouping a report offers, as the Activity log names them. */
 export const REPORT_GROUPS = ['source', 'campaign', 'caller', 'segment'] as const;
 /** The longest period a report reads, in days (`REPORT_PERIOD_DAYS_MAX`). */

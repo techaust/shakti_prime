@@ -489,7 +489,11 @@ export function agentsOverview(agents: readonly AgentHomeDto[]): AgentsOverviewD
   });
 }
 
-type SlaRow = { entity_id: number; n: number; at: Date | string | null };
+interface SlaRow {
+  entity_id: number;
+  n: number;
+  at: Date | string | null;
+}
 
 const slaOf = (rows: readonly SlaRow[] | null, entityId: number): SlaFigureDto | null => {
   if (rows === null) return null;

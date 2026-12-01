@@ -72,15 +72,22 @@ async function person(
   });
 }
 
-async function lead(owner: Principal, entityId: number): Promise<{ id: string; accountId: string }> {
+async function lead(
+  owner: Principal,
+  entityId: number,
+): Promise<{ id: string; accountId: string }> {
   const answer = (await asPrincipal(owner, (context) =>
-    runCommand(createLead, { context, audit, outbox }, {
-      entityId,
-      pipelineKey: 'farmer_pumps',
-      contact: { name: 'Report customer', phone: testPhone() },
-      account: { type: 'farm' },
-      site: { type: 'borewell', village: 'Phulera', pin: '303338' },
-    }),
+    runCommand(
+      createLead,
+      { context, audit, outbox },
+      {
+        entityId,
+        pipelineKey: 'farmer_pumps',
+        contact: { name: 'Report customer', phone: testPhone() },
+        account: { type: 'farm' },
+        site: { type: 'borewell', village: 'Phulera', pin: '303338' },
+      },
+    ),
   )) as { id: string; account: { id: string } };
   return { id: answer.id, accountId: answer.account.id };
 }
@@ -215,7 +222,12 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
       await order(O2, Q4, 3, 'cancelled', '9999.00');
       await order(O3, Q5, 3, 'confirmed', '2500.50');
 
-      const project = (id: string | undefined, orderId: string | undefined, leadIndex: number, state: string) => tx`
+      const project = (
+        id: string | undefined,
+        orderId: string | undefined,
+        leadIndex: number,
+        state: string,
+      ) => tx`
         insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme, flow,
                               state, cancel_reason, created_at, created_by, updated_by)
         values (${id ?? ''}, ${entityId}, ${`RPT/${newId()}`}, ${fy}, ${orderId ?? ''}, ${accountOf(leadIndex)},
@@ -246,7 +258,12 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
       // P3 is cancelled: its steps are left out.
       await step(P3, 1, 'site_survey', 'done', 16);
 
-      const loan = (id: string | undefined, orderId: string | undefined, leadIndex: number, state: string) => tx`
+      const loan = (
+        id: string | undefined,
+        orderId: string | undefined,
+        leadIndex: number,
+        state: string,
+      ) => tx`
         insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name, amount, state,
                                     state_changed_at, sanctioned_amount, sanctioned_at, rejected_reason,
                                     created_at, created_by, updated_by)

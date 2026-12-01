@@ -82,7 +82,9 @@ describe('homeSalesBySegment', () => {
   });
 
   it('is refused to a role that reads no company’s leads, and to an agent', async () => {
-    await expect(as(data.people.inventory_manager, (c) => homeSalesBySegment(c))).rejects.toMatchObject({
+    await expect(
+      as(data.people.inventory_manager, (c) => homeSalesBySegment(c)),
+    ).rejects.toMatchObject({
       code: 'forbidden',
     });
     await expect(

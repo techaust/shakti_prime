@@ -62,9 +62,17 @@ export async function readFunnel(
   const segment = input.segment ?? null;
   const group =
     input.groupBy === 'source'
-      ? { key: sql`l.source_id::text`, name: sql`s.name`, join: sql`left join lead_sources s on s.id = l.source_id` }
+      ? {
+          key: sql`l.source_id::text`,
+          name: sql`s.name`,
+          join: sql`left join lead_sources s on s.id = l.source_id`,
+        }
       : input.groupBy === 'caller'
-        ? { key: sql`l.owner_id::text`, name: sql`p.display_name`, join: sql`left join principals p on p.id = l.owner_id` }
+        ? {
+            key: sql`l.owner_id::text`,
+            name: sql`p.display_name`,
+            join: sql`left join principals p on p.id = l.owner_id`,
+          }
         : { key: sql`l.campaign`, name: sql`l.campaign`, join: sql`` };
   const figures = sql`
     count(*)::int as leads,
@@ -86,9 +94,9 @@ export async function readFunnel(
        limit ${REPORT_ROWS_MAX.funnel + 1}`) as unknown as Promise<
       (FiguresRow & { key: string | null; name: string | null })[]
     >,
-    ctx.tx.execute(sql`with l as materialized (${leads}) select ${figures} from l`) as unknown as Promise<
-      FiguresRow[]
-    >,
+    ctx.tx.execute(
+      sql`with l as materialized (${leads}) select ${figures} from l`,
+    ) as unknown as Promise<FiguresRow[]>,
   ]);
   const capped = capRows(rows, REPORT_ROWS_MAX.funnel);
   const total = totals[0] ?? { leads: 0, qualified: 0, quoted: 0, won: 0, lost: 0 };

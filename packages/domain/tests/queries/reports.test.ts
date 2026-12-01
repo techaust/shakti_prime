@@ -89,10 +89,14 @@ describe('every figure equals its list, for each role (point 8)', () => {
 
       // Funnel and ad ROI against the leads list.
       if (!mayRead(who, GRANT.funnel)) {
-        await expect(as(who, (c) => readFunnel(c, { entityId: E, ...period }))).rejects.toMatchObject({
+        await expect(
+          as(who, (c) => readFunnel(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({
           code: 'forbidden',
         });
-        await expect(as(who, (c) => readAdRoi(c, { entityId: E, ...period }))).rejects.toMatchObject({
+        await expect(
+          as(who, (c) => readAdRoi(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({
           code: 'forbidden',
         });
         await expect(
@@ -200,7 +204,14 @@ describe('the figures themselves', () => {
     );
     expect(byCaller.totals).toEqual({ leads: 5, qualified: 3, quoted: 4, won: 2, lost: 1 });
     const a = byCaller.rows.find((r) => r.key === data.people.tele_caller_cc.id);
-    expect(a).toMatchObject({ name: 'Report Caller A', leads: 3, qualified: 2, quoted: 3, won: 1, lost: 1 });
+    expect(a).toMatchObject({
+      name: 'Report Caller A',
+      leads: 3,
+      qualified: 2,
+      quoted: 3,
+      won: 1,
+      lost: 1,
+    });
     const b = byCaller.rows.find((r) => r.key === data.otherCaller.id);
     expect(b).toMatchObject({ leads: 2, qualified: 1, quoted: 1, won: 1, lost: 0 });
 
@@ -208,7 +219,15 @@ describe('the figures themselves', () => {
       readFunnel(c, { entityId: E, ...period, groupBy: 'campaign' }),
     );
     expect(byCampaign.rows).toEqual([
-      { key: 'rp1a-spring', name: 'rp1a-spring', leads: 2, qualified: 2, quoted: 2, won: 2, lost: 0 },
+      {
+        key: 'rp1a-spring',
+        name: 'rp1a-spring',
+        leads: 2,
+        qualified: 2,
+        quoted: 2,
+        won: 2,
+        lost: 0,
+      },
       { key: null, name: null, leads: 2, qualified: 0, quoted: 1, won: 0, lost: 1 },
       { key: 'c-77', name: 'c-77', leads: 1, qualified: 1, quoted: 1, won: 0, lost: 0 },
     ]);
@@ -273,14 +292,32 @@ describe('the figures themselves', () => {
     );
     expect(cycle.projects).toBe(2);
     expect(cycle.rows).toEqual([
-      { key: 'site_survey', title: null, position: 1, done: 2, skipped: 0, open: 0, medianDays: 1.5 },
-      { key: 'installation', title: null, position: 2, done: 1, skipped: 1, open: 0, medianDays: 4 },
+      {
+        key: 'site_survey',
+        title: null,
+        position: 1,
+        done: 2,
+        skipped: 0,
+        open: 0,
+        medianDays: 1.5,
+      },
+      {
+        key: 'installation',
+        title: null,
+        position: 2,
+        done: 1,
+        skipped: 1,
+        open: 0,
+        medianDays: 4,
+      },
       { key: 'handover', title: null, position: 3, done: 1, skipped: 0, open: 1, medianDays: 9 },
     ]);
   });
 
   it('counts the loans applied for in the period by state, with the oldest’s days in it', async () => {
-    const status = await as(data.people.accounts, (c) => readLoanStatus(c, { entityId: E, ...period }));
+    const status = await as(data.people.accounts, (c) =>
+      readLoanStatus(c, { entityId: E, ...period }),
+    );
     expect(status.rows).toEqual([
       { state: 'applied', loans: 1, oldestDays: 5 },
       { state: 'sanctioned', loans: 1, oldestDays: 5 },
@@ -295,10 +332,16 @@ describe('the figures themselves', () => {
     expect([month.from, month.to]).toEqual(['2026-12-01', '2026-12-15']);
     await expect(
       as(exec, (c) => readFunnel(c, { entityId: E, from: '2026-12-10', to: '2026-12-01' })),
-    ).rejects.toMatchObject({ code: 'validation_failed', details: { reason: 'report_period_backwards' } });
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'report_period_backwards' },
+    });
     await expect(
       as(exec, (c) => readFunnel(c, { entityId: E, from: '2025-01-01', to: '2026-01-02' })),
-    ).rejects.toMatchObject({ code: 'validation_failed', details: { reason: 'report_period_too_long' } });
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'report_period_too_long' },
+    });
     const leap = await as(exec, (c) =>
       readFunnel(c, { entityId: E, from: '2028-01-01', to: '2028-12-31' }),
     );
@@ -322,7 +365,10 @@ describe('the gates (point 3)', () => {
       permissions: executive.permissions.filter((g) => g.key !== 'reports.read'),
     };
     for (const [key, read] of Object.entries(reads)) {
-      await expect(as(without, (c) => read(c, E)), key).rejects.toMatchObject({
+      await expect(
+        as(without, (c) => read(c, E)),
+        key,
+      ).rejects.toMatchObject({
         code: 'forbidden',
         details: { permission: 'reports.read' },
       });
@@ -337,7 +383,10 @@ describe('the gates (point 3)', () => {
         ...executive,
         permissions: executive.permissions.filter((g) => g.key !== grant),
       };
-      await expect(as(without, (c) => read(c, E)), key).rejects.toMatchObject({
+      await expect(
+        as(without, (c) => read(c, E)),
+        key,
+      ).rejects.toMatchObject({
         code: 'forbidden',
         details: { permission: grant },
       });
@@ -346,7 +395,10 @@ describe('the gates (point 3)', () => {
 
   it('refuses each report for a company outside the request', async () => {
     for (const [key, read] of Object.entries(reads)) {
-      await expect(as(data.people.executive, (c) => read(c, 2)), key).rejects.toMatchObject({
+      await expect(
+        as(data.people.executive, (c) => read(c, 2)),
+        key,
+      ).rejects.toMatchObject({
         code: 'forbidden',
       });
     }

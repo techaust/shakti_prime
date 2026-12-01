@@ -69,7 +69,11 @@ export const FunnelGroupSchema = z.enum(FUNNEL_GROUPS);
 export type FunnelGroup = z.infer<typeof FunnelGroupSchema>;
 
 export const FunnelFilters = z
-  .object({ ...PeriodFilters, groupBy: FunnelGroupSchema.default('source'), segment: SegmentSchema.optional() })
+  .object({
+    ...PeriodFilters,
+    groupBy: FunnelGroupSchema.default('source'),
+    segment: SegmentSchema.optional(),
+  })
   .strict();
 export const FunnelInput = FunnelFilters.extend({ entityId: EntityIdSchema }).strict();
 export type FunnelInput = z.input<typeof FunnelInput>;
@@ -251,8 +255,12 @@ export type StockValuationReportDto = z.infer<typeof StockValuationReportDto>;
 
 /** `reports.report.export`: one report of one company, with the filters its screen sends. */
 export const ExportReportInput = z.discriminatedUnion('report', [
-  z.object({ report: z.literal('funnel'), entityId: EntityIdSchema, filters: FunnelFilters }).strict(),
-  z.object({ report: z.literal('ad_roi'), entityId: EntityIdSchema, filters: AdRoiFilters }).strict(),
+  z
+    .object({ report: z.literal('funnel'), entityId: EntityIdSchema, filters: FunnelFilters })
+    .strict(),
+  z
+    .object({ report: z.literal('ad_roi'), entityId: EntityIdSchema, filters: AdRoiFilters })
+    .strict(),
   z
     .object({
       report: z.literal('quote_to_order'),
@@ -268,7 +276,11 @@ export const ExportReportInput = z.discriminatedUnion('report', [
     })
     .strict(),
   z
-    .object({ report: z.literal('loan_status'), entityId: EntityIdSchema, filters: LoanStatusFilters })
+    .object({
+      report: z.literal('loan_status'),
+      entityId: EntityIdSchema,
+      filters: LoanStatusFilters,
+    })
     .strict(),
   z
     .object({

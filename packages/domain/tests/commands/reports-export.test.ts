@@ -19,9 +19,7 @@ let data: ReportData;
 let wide: { from: string; to: string; leads: string[] };
 
 function run(who: Principal, input: unknown): Promise<ReportDto> {
-  return asPrincipal(who, (context) =>
-    runCommand(exportReport, { context, audit, outbox }, input),
-  ) as Promise<ReportDto>;
+  return asPrincipal(who, (context) => runCommand(exportReport, { context, audit, outbox }, input));
 }
 
 async function failure(who: Principal, input: unknown) {

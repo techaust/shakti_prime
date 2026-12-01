@@ -50,11 +50,12 @@ async function explained(
     let n = 0;
     const execute = async (query: SQL) => {
       n += 1;
+      const statement = n;
       const rows = (await tx.execute(
         sql`explain (analyze, buffers, costs off) ${query}`,
       )) as unknown as Record<string, string>[];
       const plan = rows.map((r) => Object.values(r)[0]).join('\n');
-      process.stdout.write(`\n=== ${label}, statement ${String(n)} ===\n${plan}\n`);
+      process.stdout.write(`\n=== ${label}, statement ${String(statement)} ===\n${plan}\n`);
       return tx.execute(query);
     };
     const wrapped = new Proxy(tx, {
