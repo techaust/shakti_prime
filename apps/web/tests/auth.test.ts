@@ -1294,6 +1294,33 @@ describe('the audit trail of backup codes and forgotten passwords', () => {
   });
 });
 
+describe('the current password checked before a sign-out (SR1 hardening, ASVS 7.2.1)', () => {
+  it('records a wrong password as failed and a right one as done, never the password', async () => {
+    const ip = '10.0.7.9';
+    const user = await inviteAndSetPassword([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip });
+    const wrong = 'not my password at all';
+    await expect(
+      auth.api.verifyPassword({ body: { password: wrong }, headers: clientHeaders({ cookie, ip }) }),
+    ).rejects.toBeDefined();
+    await auth.api.verifyPassword({
+      body: { password: GOOD_PASSWORD },
+      headers: clientHeaders({ cookie, ip }),
+    });
+
+    const rows = await authEvents({ actor: user.id, ip });
+    expect(rows.map((r) => [r.command, r.outcome, r.input_json])).toEqual([
+      ['auth.sign_in', 'ok', { email: '********test', detail: 'complete' }],
+      ['auth.password.verify', 'failed', {}],
+      ['auth.password.verify', 'ok', {}],
+    ]);
+    expect(rows[1]).toMatchObject({ error_code: 'INVALID_PASSWORD', ip });
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain(wrong);
+    expect(text).not.toContain(GOOD_PASSWORD);
+  });
+});
+
 describe('a mail when sign-in details change (SR1-M2)', () => {
   const mailsTo = (email: string) => mailer.sent.filter((m) => m.to === email);
   /** The suite's clock as the mail says it, in India time (the unit test checks the zone). */
@@ -1396,21 +1423,28 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     expect(mailsTo(user.email)).toHaveLength(sent);
   });
 
-  it('answers without waiting past its bound for a mail that hangs', async () => {
+  it('answers without waiting past its bound for a mail that hangs, and keeps its send alive', async () => {
     const logger = memoryLogger();
+    let finishSend: () => void = () => undefined;
+    const held: Promise<unknown>[] = [];
     const hanging = createAuth(
       {
         keyValue,
         mailer: {
           send: (message) =>
             message.subject.includes('password was changed')
-              ? new Promise<void>(() => undefined)
+              ? new Promise<void>((resolve) => {
+                  finishSend = resolve;
+                })
               : mailer.send(message),
         },
         fetch: fetchStub,
         now: () => clock,
         turnstileSecretKey: 'secret',
         logger,
+        background: (task) => {
+          held.push(task);
+        },
       },
       {
         nextCookies: false,
@@ -1429,6 +1463,14 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
     expect(logger.entries).toContainEqual(
       expect.objectContaining({ level: 'error', event: 'auth.mail_failed' }),
+    );
+    // The send is handed to the host to finish after the answer, and its end is logged.
+    expect(held).toHaveLength(1);
+    expect(logger.entries.map((e) => e.event)).not.toContain('auth.mail_sent_late');
+    finishSend();
+    await Promise.all(held);
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({ level: 'info', event: 'auth.mail_sent_late' }),
     );
   });
 

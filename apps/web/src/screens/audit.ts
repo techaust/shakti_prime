@@ -288,6 +288,8 @@ const ACTIONS = {
   'auth.password.change': 'passwordChange',
   'auth.two_factor.enable': 'twoFactorEnable',
   'auth.backup_codes.regenerate': 'backupCodesRegenerate',
+  // SR1 hardening.
+  'auth.password.verify': 'passwordVerify',
   // F1 field app foundation.
   'auth.mobile.sign_in': 'mobileSignIn',
   'auth.mobile.sign_out': 'mobileSignOut',

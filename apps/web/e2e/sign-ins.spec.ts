@@ -48,6 +48,16 @@ test('the sign-in and password boxes show what is typed only on request', async 
   await expect(
     page.getByText('Long enough. It is also checked against leaked passwords'),
   ).toBeVisible();
+
+  // A refused change empties the form, and the line goes back to nothing typed with it.
+  const change = page.locator('form').filter({ has: next });
+  await change.getByLabel('Current password', { exact: true }).fill('not the password at all');
+  await change
+    .getByLabel('Type the new password again', { exact: true })
+    .fill('monsoon pump 2026 river');
+  await change.getByRole('button', { name: 'Change password', exact: true }).click();
+  await expect(next).toHaveValue('');
+  await expect(change.getByText('0 characters of the 12 needed.', { exact: true })).toBeVisible();
 });
 
 test('a person signs out another browser and a phone, after typing their password', async ({
@@ -85,10 +95,16 @@ test('a person signs out another browser and a phone, after typing their passwor
   await password.fill('not the password at all');
   await dialog.getByRole('button', { name: 'Show password' }).click();
   await expect(password).toHaveAttribute('type', 'text');
+  // What is typed lives in the box alone: the page's markup never carries it.
+  const markup = () => page.evaluate(() => document.documentElement.outerHTML);
+  expect(await markup()).not.toContain('not the password at all');
   await expectNoAxeViolations(page);
   await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(dialog.getByText('That password is not right. Please try again.')).toBeVisible();
   await expect(dialog).toBeVisible();
+  // The refused password is cleared from the box.
+  await expect(password).toHaveValue('');
+  expect(await markup()).not.toContain('not the password at all');
 
   // The right one does, and the other browser is sent to sign in at its next step.
   await password.fill(E2E_PASSWORD);

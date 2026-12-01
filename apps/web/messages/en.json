@@ -2055,6 +2055,7 @@
       "passwordChange": "Password changed",
       "twoFactorEnable": "Authenticator app set up",
       "backupCodesRegenerate": "New backup codes made",
+      "passwordVerify": "Password checked before a sign-out",
       "opportunityStageMove": "Lead moved to another stage",
       "opportunityAssign": "Lead handed to someone",
       "opportunityNurture": "Lead set to follow up later",

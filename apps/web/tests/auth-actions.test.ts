@@ -1,5 +1,5 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { closeDb, createTestUser } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
 import { memoryKeyValue, memoryMailer } from '@shakti/domain';
 import { createHmac } from 'node:crypto';
 import type * as NextServer from 'next/server';
@@ -78,6 +78,7 @@ const {
   verifyBackupCode,
   verifyTwoFactor,
 } = await import('../src/actions/auth');
+const { endOwnSession } = await import('../src/actions/sign-ins');
 
 const delivered = memoryMailer();
 /** A mail service the tests can hold up or fail, to prove the forgot-password answer waits for neither. */
@@ -382,6 +383,28 @@ describe('changePassword', () => {
         form({ currentPassword: GOOD_PASSWORD, newPassword: next, confirm: next }),
       ),
     ).resolves.toEqual({ done: true });
+  });
+});
+
+describe('endOwnSession (SR1-L1)', () => {
+  it('refuses the browser in use, before its password, and leaves its session live', async () => {
+    const user = await personWithPassword('tele_caller_cc');
+    const cookie = await sessionCookie(user.email);
+    const own = await auth.api.getSession({ headers: new Headers({ cookie }) });
+    const sessionId = own?.session.id ?? '';
+    expect(sessionId).not.toBe('');
+    for (const currentPassword of [GOOD_PASSWORD, 'not the password']) {
+      setRequest(cookie);
+      await expect(endOwnSession({ sessionId, currentPassword })).resolves.toMatchObject({
+        ok: false,
+        error: 'session_is_current',
+      });
+    }
+    const [row] = await asMigrator(
+      (m) => m<{ revoked_at: Date | null }[]>`select revoked_at from sessions where id = ${sessionId}`,
+    );
+    expect(row).toEqual({ revoked_at: null });
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull();
   });
 });
 

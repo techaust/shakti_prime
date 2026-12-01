@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import type postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { checkRealtimePoliciesReady } from '../../src/ready';
+import { checkRealtimePoliciesReady, spikePolicyCount } from '../../src/ready';
 import { asMigrator, closeDb } from '../../src/testing/index';
 
 // SR1-L12: the Realtime channel policies are a migration, a no-op where Supabase's Realtime schema
@@ -92,13 +93,19 @@ async function mayListen(
   return (row?.n ?? 0) > 0;
 }
 
-/** Readiness's own question (`SPIKE_POLICY_COUNT`), asked of the stand-in schema. */
+/** Readiness's own question (`spikePolicyCount`), asked of the stand-in schema in `tx`. */
 async function spikePolicies(tx: postgres.TransactionSql): Promise<number> {
-  const [row] = await tx<{ found: number }[]>`
-    select count(*)::int as found from pg_catalog.pg_policies
-     where schemaname = 'sr1_rt' and tablename = 'messages' and policyname = 'bos_spike_self_send'`;
-  return row?.found ?? 0;
+  const question = new PgDialect().sqlToQuery(spikePolicyCount('sr1_rt'));
+  const rows = await tx.unsafe<{ found: number }[]>(
+    question.sql,
+    question.params as postgres.ParameterOrJSON<never>[],
+  );
+  return rows[0]?.found ?? 0;
 }
+
+/** Readiness's verdict on the stand-in schema in `tx`. */
+const standInReadiness = (tx: postgres.TransactionSql) =>
+  checkRealtimePoliciesReady(3_000, () => spikePolicies(tx));
 
 describe('the Realtime channel policies migration (SR1-L12)', () => {
   it('did nothing on this database, which has no realtime.messages', async () => {
@@ -118,8 +125,11 @@ describe('the Realtime channel policies migration (SR1-L12)', () => {
         create policy bos_spike_self_send on sr1_rt.messages for insert to authenticated
           with check (true)`);
       expect(await spikePolicies(tx)).toBe(1);
+      // Readiness is down while it is there, and ok once the migration has dropped it.
+      expect(await standInReadiness(tx)).toBe('down');
       await tx.unsafe(STAND_IN);
       expect(await spikePolicies(tx)).toBe(0);
+      expect(await standInReadiness(tx)).toBe('ok');
 
       const policies = await tx<{ policyname: string; cmd: string; roles: string[] }[]>`
         select policyname, cmd, roles::text[] as roles from pg_policies
@@ -167,10 +177,11 @@ describe('readiness of the Realtime channel policies (SR1-L12)', () => {
     expect(await checkRealtimePoliciesReady()).toBe('ok');
   });
 
-  it("finds the spike's send policy by the name readiness looks for", () => {
-    const ready = readFileSync(resolve(migrations, '..', 'src', 'ready.ts'), 'utf8');
-    expect(ready).toContain("schemaname = 'realtime' and tablename = 'messages'");
-    expect(ready).toContain("policyname = 'bos_spike_self_send'");
+  it("asks Supabase's own schema for the policy the spike makes, by its name", () => {
+    const question = new PgDialect().sqlToQuery(spikePolicyCount());
+    expect(question.params).toEqual(['realtime']);
+    expect(question.sql).toContain("tablename = 'messages'");
+    expect(question.sql).toContain("policyname = 'bos_spike_self_send'");
     const spike = readFileSync(
       resolve(
         migrations,

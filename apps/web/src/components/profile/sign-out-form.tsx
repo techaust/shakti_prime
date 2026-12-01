@@ -14,7 +14,7 @@ import {
   toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { endOwnSession, signOutOwnPhone } from '../../actions/sign-ins';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -56,7 +56,11 @@ export function SignOutDialog({
   );
 }
 
-/** Asks for the current password, then signs the browser or phone out. */
+/**
+ * Asks for the current password, then signs the browser or phone out. The box is uncontrolled and
+ * read only when the form is sent: a controlled box writes what is typed into its `value`
+ * attribute, where the page's markup would carry the password. A refused try empties it.
+ */
 function SignOutForm({
   ending,
   onCancel,
@@ -72,12 +76,18 @@ function SignOutForm({
   const session = useCommand(endOwnSession);
   const phone = useCommand(signOutOwnPhone);
   const { pending, failure } = ending.kind === 'session' ? session : phone;
-  const [password, setPassword] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  const refused = failure?.attempt;
+  useEffect(() => {
+    if (refused !== undefined && box.current) box.current.value = '';
+  }, [refused]);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         if (pending) return;
+        const typed = new FormData(e.currentTarget).get('currentPassword');
+        const password = typeof typed === 'string' ? typed : '';
         if (ending.kind === 'session') {
           session.run({ sessionId: ending.id, currentPassword: password }, onDone);
         } else {
@@ -95,10 +105,7 @@ function SignOutForm({
           name="currentPassword"
           autoComplete="current-password"
           required
-          value={password}
-          onChange={(e) => {
-            setPassword(e.currentTarget.value);
-          }}
+          ref={box}
           showLabel={fields('password.show')}
           inputClassName={controlClasses}
         />

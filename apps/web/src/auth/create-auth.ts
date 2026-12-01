@@ -50,6 +50,8 @@ const SIGN_OUT_PATH = '/sign-out';
 const VERIFY_TOTP_PATH = '/two-factor/verify-totp';
 const VERIFY_BACKUP_PATH = '/two-factor/verify-backup-code';
 const CHANGE_PASSWORD_PATH = '/change-password';
+/** The current password checked before a sign-in is signed out (Settings › Profile, SR1-L1). */
+const VERIFY_PASSWORD_PATH = '/verify-password';
 const ENABLE_TWO_FACTOR_PATH = '/two-factor/enable';
 const BACKUP_CODES_PATH = '/two-factor/generate-backup-codes';
 
@@ -61,6 +63,7 @@ const BACKUP_CODES_PATH = '/two-factor/generate-backup-codes';
 const SESSION_EVENTS: Readonly<Record<string, AuthEvent['event']>> = {
   [SIGN_OUT_PATH]: 'auth.sign_out',
   [CHANGE_PASSWORD_PATH]: 'auth.password.change',
+  [VERIFY_PASSWORD_PATH]: 'auth.password.verify',
   [ENABLE_TWO_FACTOR_PATH]: 'auth.two_factor.enable',
   [BACKUP_CODES_PATH]: 'auth.backup_codes.regenerate',
   [VERIFY_TOTP_PATH]: 'auth.two_factor.verify',
@@ -144,7 +147,7 @@ const RATE_LIMIT_RULES: Record<string, CapRule> = {
   [RESET_REQUEST_PATH]: { window: 15 * 60, max: 3 },
   [RESET_PATH]: { window: 15 * 60, max: 30 },
   [CHANGE_PASSWORD_PATH]: { window: 60, max: 5 },
-  '/verify-password': { window: 60, max: 5 },
+  [VERIFY_PASSWORD_PATH]: { window: 60, max: 5 },
   [ENABLE_TWO_FACTOR_PATH]: { window: 60, max: 5 },
   '/two-factor/disable': { window: 60, max: 5 },
 };
@@ -193,7 +196,8 @@ export interface CreateAuthOptions {
 /**
  * The longest an answer waits for the mail about a change to the person's sign-in details
  * (SR1-M2). The SES client sets no time limit of its own, so this bounds the wait: past it the
- * answer goes out, the send carries on, and the wait is logged as `auth.mail_failed`.
+ * answer goes out, the send carries on through `AuthDeps.background`, and the wait is logged as
+ * `auth.mail_failed`; the send's end is logged too (`auth.mail_sent_late` or `auth.mail_failed`).
  */
 export const ACCOUNT_MAIL_TIMEOUT_MS = 5_000;
 
@@ -393,10 +397,17 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             kind,
             error: new Error('the mail took too long'),
           });
-          // The send carries on after the answer; a later failure is still logged.
-          sent.catch((error: unknown) => {
-            log.log('error', 'auth.mail_failed', { kind, error });
-          });
+          // The send carries on after the answer, kept alive by the host (`after()` in a request,
+          // so a Vercel function is not frozen with it), and how it ends is logged.
+          const settled = sent.then(
+            () => {
+              log.log('info', 'auth.mail_sent_late', { kind });
+            },
+            (error: unknown) => {
+              log.log('error', 'auth.mail_failed', { kind, error });
+            },
+          );
+          deps.background?.(settled);
         }
       } finally {
         clearTimeout(timer);

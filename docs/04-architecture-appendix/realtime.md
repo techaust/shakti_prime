@@ -30,7 +30,7 @@ Tested locally: unit tests `apps/web/src/realtime/*.test.ts` (signing and verifi
 4. SQL editor: run `docs/04-architecture-appendix/realtime/realtime-policies.sql`, then `docs/04-architecture-appendix/realtime/spike-only-latency.sql`. Run the checks at the bottom of the first file.
 5. In Realtime settings, switch off "Allow public access" so every channel is private.
 6. Run `pnpm --filter web realtime-spike`. It prints PASS or FAIL per check on stderr and a JSON report on stdout; save the report under `docs/04-architecture-appendix/realtime/` with the date.
-7. Drop the spike-only policy: `drop policy bos_spike_self_send on realtime.messages;`. Readiness (`/api/v1/health/ready`) is down while it exists, and the next migration run drops it too.
+7. Drop the spike-only policy: `drop policy bos_spike_self_send on realtime.messages;`. Readiness (`/api/v1/health/ready`) answers 503 while it exists. The Realtime policies migration drops it only when it first runs on a project, and the migrator runs each migration once, so a spike policy made after that stays until it is dropped by hand here.
 8. Record the results in §7 and set the status line.
 
 ## 4. Pass criteria (design §2.5)

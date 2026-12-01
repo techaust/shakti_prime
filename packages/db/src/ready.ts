@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { rawDb, readerConfigured, readerDb } from './client';
 
 /**
@@ -40,19 +40,33 @@ export function checkReaderReady(timeoutMs = 3_000): Promise<'ok' | 'down'> {
 }
 
 /**
- * The spike-only Realtime policy that lets a token send on its own channel
+ * How many spike-only Realtime send policies `<schema>.messages` carries
  * (docs/04-architecture-appendix/realtime/spike-only-latency.sql). Broadcasts come only from the
  * notify worker after commit (ADR 0005), so its presence on any environment is drift (SR1-L12).
- * `pg_policies` is readable by every role, and answers nothing where `realtime` is absent.
+ * `pg_policies` is readable by every role, and answers nothing where the schema is absent. The
+ * schema is `realtime`, Supabase's own; the security suite asks it of a stand-in.
  */
-export const SPIKE_POLICY_COUNT = sql`
-  select count(*)::int as found from pg_catalog.pg_policies
-   where schemaname = 'realtime' and tablename = 'messages' and policyname = 'bos_spike_self_send'`;
+export function spikePolicyCount(schema = 'realtime'): SQL {
+  return sql`
+    select count(*)::int as found from pg_catalog.pg_policies
+     where schemaname = ${schema} and tablename = 'messages' and policyname = 'bos_spike_self_send'`;
+}
 
-/** Readiness of the Realtime channel policies: `down` while the spike-only send policy exists. */
-export function checkRealtimePoliciesReady(timeoutMs = 3_000): Promise<'ok' | 'down'> {
+/** The spike-only send policies on this database, read as `app_user`. */
+async function spikePoliciesHere(): Promise<number> {
+  const rows = (await rawDb().execute(spikePolicyCount())) as unknown as { found: number }[];
+  return rows[0]?.found ?? 0;
+}
+
+/**
+ * Readiness of the Realtime channel policies: `down` while the spike-only send policy exists. The
+ * count is this database's unless a caller (the security suite) gives its own.
+ */
+export function checkRealtimePoliciesReady(
+  timeoutMs = 3_000,
+  spikePolicies: () => Promise<number> = spikePoliciesHere,
+): Promise<'ok' | 'down'> {
   return probeReady(async () => {
-    const rows = (await rawDb().execute(SPIKE_POLICY_COUNT)) as unknown as { found: number }[];
-    if ((rows[0]?.found ?? 0) > 0) throw new Error('the spike-only Realtime send policy exists');
+    if ((await spikePolicies()) > 0) throw new Error('the spike-only Realtime send policy exists');
   }, timeoutMs);
 }

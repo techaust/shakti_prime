@@ -6,6 +6,7 @@ import {
   type Logger,
   type Mailer,
 } from '@shakti/domain';
+import { after } from 'next/server';
 import { AWS_DEFAULT_REGION } from '../aws-region';
 import { logger } from '../log';
 import { sesMailer } from '../mail/ses-mailer';
@@ -25,6 +26,11 @@ export interface AuthDeps {
   logger?: Logger;
   /** The hostname a Turnstile answer must come from; unchecked with Cloudflare's test keys. */
   turnstileHostname?: string | undefined;
+  /**
+   * Keeps work that outlives the answer running (a sign-in details mail past its bound): Next.js's
+   * `after()` in a request, so the function is not frozen with it. Unset, the work runs unheld.
+   */
+  background?: (task: Promise<unknown>) => void;
 }
 
 /** Variables a hosted deployment cannot run without (docs/07-security.md §2). */
@@ -225,6 +231,15 @@ function hostedMailer(hosted: boolean, env: NodeJS.ProcessEnv = process.env): Ma
   return recipientOnlyMailer();
 }
 
+/** `after()` for work begun in a request; outside one (a script) the process outlives it. */
+function keepAfterAnswer(task: Promise<unknown>): void {
+  try {
+    after(() => task);
+  } catch {
+    // Outside a request: nothing freezes the process before the task ends.
+  }
+}
+
 let deps: AuthDeps | undefined;
 
 export function defaultAuthDeps(): AuthDeps {
@@ -238,6 +253,7 @@ export function defaultAuthDeps(): AuthDeps {
     turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY ?? '',
     logger,
     turnstileHostname: hostnameOf(process.env.BETTER_AUTH_URL),
+    background: keepAfterAnswer,
   };
   return deps;
 }
