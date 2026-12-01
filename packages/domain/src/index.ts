@@ -242,6 +242,20 @@ export {
   readStockValuation,
 } from './queries/inventory/stock';
 export { existingSerialsOf } from './stock/serials';
+// H3 stock counts
+export {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from './commands/inventory/counts';
+export { postStockCount } from './commands/inventory/counts-post';
+export {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from './queries/inventory/counts';
 // H2 reservations and availability
 export {
   extendReservation,

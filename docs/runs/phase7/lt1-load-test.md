@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:35 UTC by the VM's clock; early check 07:50 UTC, Opus 5.5 at high; done 08:27 UTC, Opus 5.5 at high; fix round 11:05 UTC (slot 2), Opus 5.5 at high; last fix round (slot 2), Opus 5.5 at high; integration 30-11-2026 12:55 to 14:10 UTC (the lead's VM, an integration agent), Opus 5.5 at high |
-| State | integrated |
-| Next step | the lead: the pull request (the owner's checks-ok for the workflow) |
+| State | merged (#333, 30-11-2026) |
+| Next step | the k6 run on staging (the owner's go-ahead) |
 
 ## Brief
 Build [phase7 §4 LT1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail)'s harness with question 1 as decided (k6, a workflow started by hand against staging). The staging run itself is the owner's: it needs the owner's yes and staging's compute raised for its hours. Points settled here:

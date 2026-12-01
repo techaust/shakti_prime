@@ -288,6 +288,16 @@ const RULES: Record<MatrixTable, TableRule> = {
   },
   warranty_claim_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   stock_balances: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // H3: a company's counts with inventory.stock.read or inventory.count.record for the company;
+  // their lines only with inventory.stock.adjust (docs/03-roadmap-appendix/phase3.md §7.3).
+  stock_counts: {
+    read: {
+      kind: 'any',
+      rules: [grant('inventory.stock.read', 'entity'), grant('inventory.count.record', 'entity')],
+    },
+    leak: otherCompany,
+  },
+  stock_count_lines: { read: grant('inventory.stock.adjust', 'entity'), leak: otherCompany },
   // H2: a company's order needs and reservations with inventory.stock.read for the company.
   reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },

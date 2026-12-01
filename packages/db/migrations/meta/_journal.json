@@ -2115,6 +2115,27 @@
       "when": 1796078178417,
       "tag": "0301_fn4_stock_valuation_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1796078179417,
+      "tag": "0302_h3_stock_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1796078180417,
+      "tag": "0303_h3_stock_counts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1796078181417,
+      "tag": "0304_h3_count_availability",
+      "breakpoints": true
     }
   ]
 }

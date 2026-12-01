@@ -121,6 +121,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   stock_movements: 'x.id::text',
   stock_movement_costs: 'x.movement_id::text',
   stock_balances: 'x.id::text',
+  // H3 stock counts
+  stock_counts: 'x.id::text',
+  stock_count_lines: 'x.id::text',
   // J3 customer documents and requirements.
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
@@ -392,6 +395,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from vendor_contacts where id::text like ${like}`;
       await tx`delete from vendors where id::text like ${like}`;
       await tx`delete from item_costs where id::text like ${like}`;
+      // H3: a count's lines name its serial, bin and item.
+      await tx`delete from stock_count_lines where id::text like ${like}`;
+      await tx`delete from stock_counts where id::text like ${like}`;
       // R3: a claim names the serial, its costs the claim.
       await tx`delete from warranty_claim_costs where claim_id::text like ${like}`;
       await tx`delete from warranty_claims where id::text like ${like}`;
@@ -555,6 +561,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     stock_movements: [],
     stock_movement_costs: [],
     stock_balances: [],
+    // H3 stock counts
+    stock_counts: [],
+    stock_count_lines: [],
     // J3 customer documents and requirements.
     document_requirements: [],
     documents: [],
@@ -879,6 +888,16 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.stock_movements.push({ key: movement, entities: only });
         rows.stock_movement_costs.push({ key: movement, entities: only });
         rows.stock_balances.push({ key: balance, entities: only });
+        // H3: a cancelled count of the matrix hub, so it never holds the hub, with the serial's line.
+        const stockCount = per(e, 0x84);
+        const countLine = per(e, 0x85);
+        await tx`insert into stock_counts (id, entity_id, warehouse_id, scope, state, started_by,
+                                           cancelled_at, cancelled_by, cancel_reason)
+          values (${stockCount}, ${e}, ${hub}, 'hub', 'cancelled', ${ownerId}, now(), ${ownerId}, 'matrix count')`;
+        await tx`insert into stock_count_lines (id, entity_id, count_id, bin_id, item_id, serial_id, expected_qty)
+          values (${countLine}, ${e}, ${stockCount}, ${bin}, ${item}, ${serial}, 1)`;
+        rows.stock_counts.push({ key: stockCount, entities: only });
+        rows.stock_count_lines.push({ key: countLine, entities: only });
         // R3: a claim on the company's customer for that serial, with its costs.
         const claim = per(e, 0x83);
         await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id, reported_fault, state, created_by)
