@@ -5,9 +5,9 @@
 | Branch | `feat/d2-dispatch` on GitHub, from `main` `7986a133` (H2, Q1 and U2 merged) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, the e-way bill gate (NFR-07), a customer message, values behind `finance.cost.read` |
-| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high |
-| State | prepped after 339 (merge of `06d9c373e`, migrations 0300 to 0311, all four integrate parts, journeys and Linux baselines on all three projects) |
-| Next step | the lead reads the prep entry after 339 (one checks change: `/catalogue` 251 in `js-budget.json`) and opens the pull request; a light re-take first if FN4 #337 merges before it |
+| Usage | briefed at lead 5h 15 %, 29-11-2026 11:55 UTC; built on Opus 5.5 at high (lanes in the lead's cloud VM); ended on Opus 5.5 at high, 29-11-2026; fix round (lane 178) and fix round 2 (lane 184) on Opus 5.5 at high; integration prep after FN4 and H3 (01-12-2026) on Opus 5.5 at high, a subagent of the lead's cloud session |
+| State | prepped after FN4 and H3 (merge of `31e56c066`, migrations 0305 to 0316, all four integrate parts, journeys and Linux baselines on all three projects) |
+| Next step | the lead reads the prep entry after FN4 and H3 (two checks changes in `js-budget.json`: `/price-master` 253 and the `/leads` document 48) and opens the pull request |
 
 ## Brief
 Build [phase3 §8.1](../../03-roadmap-appendix/phase3.md#81-d2-dispatch-challans-and-the-e-way-bill-gate) as written, with question 7 (a) (arrival recorded by holders of `inventory.dispatch.write`, photo required) and question 8 (a) (U2's scan field). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The `dispatch` machine is specified (`docs/state-machines/dispatch.md`) and comes into use (`MACHINES_IN_USE`). Points the design leaves to you, settled here:
@@ -566,6 +566,109 @@ No journey failed. No picture is new: D2's three own pictures (`dispatch-picking
 - One checks change: `/catalogue` 251.
 - If FN4 #337 merges first, a light re-take moves D2's migrations by two, to 0302 to 0313.
 - The phone layout note from the last prep still stands: the `dispatch-list` and `dispatch-sheet` tables are squeezed at 400 px.
+
+### 01-12-2026, integration prep after FN4 and H3: prepped (subagent of the lead's cloud session, worktree `d2-dispatch`, Postgres 54341)
+Opus 5.5 at high. `main` at `31e56c066` (#346; FN4 #337, H3 #343, #340, #341 and the documents since #339) was taken into `3477912d1` by the merge commit `1b44cd676`, which is pushed. Every `integrate.sh` part ends INTEGRATION PARTIAL; part 4 did so after one budget raise. The journeys pass on all three projects, and the Linux baselines are made and verified on fresh databases.
+
+**The merge** (slice-integration §5):
+- The pictures, the migration metadata and `docs/data` were taken from `main`, then made again.
+- `merge-union.py` resolved `contract-values.ts` (D2's `DispatchKind`, `DispatchState` beside H3's and FN4's types) and `enum-sync.test.ts` (D2's four lists beside H3's two); I read both hunks.
+- `merge-json.py` resolved `en.json`, with no key changed by both sides. The one key of `main`'s it leaves out, `errors.eway_bill_missing`, is the one D2 replaced with `errors.eway_bill_required` on purpose; nothing reads it. `merge-copylint.py` resolved the copy-lint config (D2's and H3's button keys both kept).
+- Resolved by hand:
+  - `07-security.md` §4: the side-table list is main's (FN4's `stock_valuation_checks`) with D2's `dispatch_costs` and its sentence.
+  - `docs/runs/phase3/readme.md` and `docs/state-machines/readme.md`: main's, the second then made again by `machines:docs` (Serial 8, 19, 15 with D2's pick; Stock count as main has it).
+  - `js-budget.json`: main's side (`/catalogue` 251, FN4's and H3's raise); D2's own raise of `/catalogue` is dropped (below).
+- The automatically merged files both sides changed were read: `nav.ts` (H3's `anyOf`, FN4's entry beside D2's), `audit.ts` (no field name twice), `seed.ts`, `users.ts`, the permission seeds, the command and machine registries, `client-namespaces.ts`.
+- `pnpm install --offline --frozen-lockfile` passed; the lockfile is main's. `.env` is unchanged, every database URL on 54341.
+- A typecheck right after the merge passed: 12 of 12 tasks.
+
+**Migrations** moved after main's 0304 (`0304_h3_count_availability`), with journal times after main's last (1796078181417); D2's twelve run from 1796078182417 to 1796078193417:
+
+| Was | Now |
+|---|---|
+| 0300_d2_dispatch | 0305 |
+| 0301_d2_dispatch_rls | 0306 |
+| 0302_d2_dispatch_value | 0307 |
+| 0303_d2_dispatch_order_from | 0308 |
+| 0304_d2_dispatch_notices | 0309 |
+| 0305_d2_dispatch_watch | 0310 |
+| 0306_d2_dispatch_order_facts | 0311 |
+| 0307_d2_dispatch_eway_no | 0312 |
+| 0308_d2_dispatch_transfer_cost | 0313 |
+| 0309_d2_dispatch_files_people | 0314 |
+| 0310_d2_dispatch_costs | 0315 |
+| 0311_d2_dispatch_costs_rls | 0316 |
+
+- `pnpm db:generate`: "No schema changes, nothing to migrate".
+- D2's 22 lines in `05-database.md` cite the new numbers; main's lines that cite 0300 to 0304 (FN4, H3) and J3's 0292 on the `files` row are untouched. `pnpm db:docs` and `machines:docs` ran after.
+
+**Redefinitions checked against main's latest.** FN4's 0300 and 0301 and H3's 0302 to 0304 redefine none of the functions or checks D2 redefines, so each of D2's still carries every line of main's latest:
+- `app.platform_only_permissions()` (D2's 0310): main's latest is FN3's 0296; D2's is it plus `inventory.eway.watch`, and nothing else differs.
+- `app.file_purpose_grant()` (D2's 0306): main's latest is J3's 0293; D2's is it plus `arrival_photo` and `challan_pdf` on both sides, and nothing else differs.
+- `app.whatsapp_milestone_subject()` and `app.whatsapp_queue_milestone()` (D2's 0310): main's latest is still 0201 and 0227; D2's are each of them plus the `dispatch` branch, `detail_ref` and `dispatched`. J9 is still not on main.
+- Check constraints, by their quoted values: `files_purpose_check` (main 0279), `notifications_type_check` and `notification_preferences_type_check` (main 0277), `notifications_subject_type_check` (main 0274) and `whatsapp_milestone_sends_subject_kind_check` (main 0200) each lose nothing of main's and add only D2's values.
+- Not redefined by D2: `app.next_document_no()`, `document_sequences_doc_type_check`, `app.stock_move()`, `app.role_may_hold()`, the `activities` type check. H3 redefines `app.line_availability()` and `app.free_availability()`, which D2 does not touch.
+- H3's restrictive `*_count_blind` policies on `stock_balances`, `stock_movements`, `serials` and `reservations` sit beside D2's picking: the security and domain suites and the dispatch journeys pass with them.
+- Foreign keys: D2 has none on `accounts`, and none on H3's or FN4's tables.
+- Shared lists: the matrix fixture's H3 rows use `0x84` and `0x85`, which D2 does not use; no table repeats an offset. The journey users, `CLIENT_SCOPES`, the audit `ACTIONS` and `FIELD_KINDS` have no key twice.
+
+**Parts** (`integrate.sh` through the lock, fresh Postgres 54340):
+1. `install lint format copylint generated typecheck`: **INTEGRATION PARTIAL**, every step rc=0.
+2. `unit`: **INTEGRATION PARTIAL**.
+
+   | Package | Tests |
+   |---|---|
+   | db | 190 (16 files) |
+   | domain | 3352 (132 files) |
+   | web | 1382, 1 skipped (185 files) |
+   | contracts | 349 (27 files) |
+   | tokens | 146 |
+   | ui | 107 |
+   | tally-connector | 68, 1 skipped |
+   | field | 52 (13 suites) |
+   | voice | 49 |
+   | voice-agent | 23 |
+   | copy-lint | 17 |
+3. `security dbverify`: **INTEGRATION PARTIAL**.
+   - Security suite: db 2492 passed (80 files), domain 1910 passed (134 files), web 569 passed and 2 skipped (49 files).
+   - `db:verify`: "every migration is applied as it is on disk".
+4. `audit build jsbudget gitleaks`: the first run FAILED on jsbudget alone: "/price-master loads 252.0 kB of JavaScript (gzip), over its budget of 252 kB". After `95f123d2a` the part again: **INTEGRATION PARTIAL**:
+   - audit rc=0: "All found vulnerabilities were already reviewed and decided to be ignored", 4 ignored, 4 moderate (#340 answered glob);
+   - build rc=0;
+   - jsbudget: "Every page is within its budget (97 pages)";
+   - gitleaks: 52 commits scanned, no leaks found.
+
+**Budgets (owner, 01-12-2026, D8): one raise dropped, two kept, each by 1 kB, both checks changes for the lead.**
+- Dropped: D2's raise of `/catalogue` (250 to 251). Main's 251 (FN4's and H3's) holds: measured 250.4 kB with D2's menu entry.
+- Kept, `95f123d2a`: `/price-master` 252 to 253, measured 252.0 kB, for D2's Dispatch menu entry beside H3's Stock counts and FN4's month-end stock check.
+- Kept, `920430170`: the `/leads` document 47 to 48, measured 47.5 kB (`leads.spec.ts:66`, WEB-1, failed on desktop-light's update run, the only journey that did), for D2's error sentences and its Dispatch entry beside H3's and FN4's.
+- Close to their budgets with D2, not raised: `/inventory/stock/[entityId]/[itemId]` 250.8 of 251, `/catalogue` 250.4 of 251.
+
+**Journeys and baselines.** The app was built once (`heavy.sh pnpm build`, on its own). Each run was `fresh-db.sh shakti-pg-d2-dispatch 54341`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, with `--update-snapshots=changed` for the update run and nothing for the verify run:
+
+| Project | Update | Verify | Pictures changed | Commit |
+|---|---|---|---|---|
+| desktop-light | 289 passed, 1 failed (WEB-1, the `/leads` document budget, fixed in `920430170`), 1 skipped | 290 passed, 1 skipped, nothing changed | 23 | `c1e0d3594` |
+| desktop-dark | 275 passed, 16 skipped | 275 passed, 16 skipped, nothing changed | 23 | `765f2fb4b` |
+| phone | 275 passed, 16 skipped | 275 passed, 16 skipped, nothing changed | 7 | `ac5da2222` |
+
+No picture is new. I compared each changed one with main's version (the area that differs, a crop of it opened); the same pictures changed in light and dark, for the same reasons. Each is a picture main brought from H3's or FN4's run without D2's part, or one of D2's own that lacked H3's and FN4's menu entries:
+- **The menu, on desktop only** (the masked menu block one row, 34 px, taller; nothing else changes): `design`, `admin-agents`, `integration-health`, `settings-pipelines`, `imports-identity-left-out`, `imports-job`, `procurement-vendors`, `project-page`, `schedule-board-day`, `leads-walk-in`, `warranty-list` and H3's `count-to-count` gain D2's Dispatch entry; D2's own `dispatch-list`, `dispatch-picking` and `dispatch-sheet` gain H3's Stock counts entry.
+- **D2's journey items in the item lists:** `catalogue-items`, `catalogue-read-only` and `price-master-executive` show D2's seeded Journey dispatch panel (`JRN-DSP-PNL`) and Journey dispatch pump (`JRN-DSP-PMP`) among the items; on the phone each page is two cards (512 px) longer.
+- **D2's second hub:** `stock-hubs` shows D2's seeded Journey second godown (`JRN-HUB2`) with its three bins.
+- **The home pages' cards:** `home-executive`, `home-general-manager` and `home-accounts` gain the Dispatch card ("Pick, pack and send orders, record e-way bills and confirm arrival.") beside H3's Stock counts and FN4's Stock valuation and Month-end stock check; the cards after it move along one place.
+- **The order page's Dispatch section:** `finance-order-payments-accounts` gains "Dispatch" ("No dispatch is made for this order yet.") above Loan, on desktop.
+
+**Commits of this prep:**
+- `1b44cd676` the merge;
+- `95f123d2a` `/price-master` 253 and `920430170` the `/leads` document 48;
+- `c1e0d3594`, `765f2fb4b` and `ac5da2222` the baselines;
+- and this report.
+
+**For the lead:**
+- Two checks changes in `js-budget.json`: `/price-master` 253 and the `/leads` document 48. D2's `/catalogue` raise is gone.
+- `/inventory/stock/[entityId]/[itemId]` (250.8 of 251) and `/catalogue` (250.4 of 251) are close; FN4's note says CI measures slightly more, so a CI run over either by 0.1 kB needs one more 1 kB raise.
+- The phone layout note still stands: the `dispatch-list` and `dispatch-sheet` tables are squeezed at 400 px.
 
 ## Review
 
