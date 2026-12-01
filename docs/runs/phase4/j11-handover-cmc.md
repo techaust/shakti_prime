@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): two tables written only by definers, a column on `serials`, a new machine and rendered file purpose, and a WhatsApp milestone that carries the customer's certificates |
 | Usage | brief drafted 01-12-2026 14:35 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads the brief and confirms or edits each point marked lead to confirm, point 1 first (it moves an effect of a governing machine); the build lane opens once D2, J9 and J4 have merged |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once D2 and J4 have merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase4 §9.1](../../03-roadmap-appendix/phase4.md#91-j11-handover-warranty-and-the-cmc-register) as written, with question 11 (a): a CMC record at the handover of a PM Surya Ghar project, for 5 years by default, with a reminder to the General Manager each year and a status report. The requirements are PRD PRJ-06 (the kit on WhatsApp at handover, and each installed serial's warranty start date), PRJ-07 (a CMC start and end for each PM Surya Ghar installation, the yearly reminder, and the report by CMC state) and WA-01's `installed` and `handover_kit` milestones; BLUEPRINT §8.5 (Handover, CMC register) and §8.6. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and the render worker's pattern in `apps/web/src/print/documents.ts` (ADR 0009). Points the design leaves to you, settled here:
