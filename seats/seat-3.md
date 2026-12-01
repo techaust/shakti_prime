@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:55 UTC
+updated: 01-12-2026 15:20 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12 13:44 UTC.
 
 lane: 276
@@ -26,3 +26,11 @@ run_file: docs/runs/phase6/rp1a-reports.md
 wait_for: none
 done_when: brief: rp1a-reports drafted
 note: RP1a (DECISIONS 01-12-2026, D7: RP1 split): the report library of BLUEPRINT §8.10 as queries under the viewer's permissions, each export a command with reports.export audited with its filters and row count, and the Executive home (sales, pipeline, cash and collections from FN3, agent performance and AI spend, the GM's SLAs) WITHOUT project margins, job-cost variance or incentive statements (those are RP1b, after FN6 and HR3). Phase 6 design §2 question 9 and §3 RP1. Tier A.
+
+lane: 286
+role: prep
+branch: feat/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: none
+done_when: report: au1-autonomy prepped
+note: AU1's prep against main (FN4 and H3 merged since its prep after #339). Start it after lane 276 (one prep at a time). Its workflow edits (agent-evals.yml, automerge.yml, checks-ok-lapse.yml) stay exactly as reviewed; take main's side of any workflow line main changed and say so. Drop its js-budget.json raises wherever the page passes without them.
