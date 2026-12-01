@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 01-12-2026 15:52 UTC
+updated: 01-12-2026 16:29 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -66,6 +66,14 @@ run_file: docs/runs/phase4/g4-phase4-exit.md
 wait_for: none
 done_when: brief: g4-phase4-exit drafted
 note: Phase 4 design §9.3, G4 (the Phase 4 exit pack's engineering items; the pilot with engineers and the EAS rollout are people's and the final phase's). Tier A. Built last, once every Phase 4 slice has merged. Name what goes to the owner (Sentry alerts, EAS, Google Play) as numbered steps.
+
+lane: 311
+role: ahead
+branch: prep/f4-attendance-expenses
+run_file: docs/runs/phase4/f4-attendance-expenses.md
+wait_for: none
+done_when: report: f4-attendance-expenses ahead-prepped
+note: F4 merges right after D2 (#347, head 60a5c8fc5; use exactly that commit). Take main, then origin/feat/d2-dispatch at 60a5c8fc5, then renumber F4's migrations after D2's 0316. D2 redefines app.platform_only_permissions() (0310), app.file_purpose_grant() and files_purpose_check (0306, 0314) and the notice checks (0309): carry every line of D2's versions in each of F4's redefinitions. Drop F4's js-budget.json raises wherever the page passes without them. Run before lane 304.
 
 lane: 304
 role: prep
