@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the cost and rate isolation sweep (the exit gate's second item), the ledger check, a definer fix in R3's import undo |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `g3-phase3-exit`, Postgres 54333), Opus 5.5 at high, 01-12-2026 14:45 UTC |
-| State | brief drafted |
-| Next step | the lead reads the brief and confirms the points marked "lead to confirm"; the build lane opens once D2, H4 and R2 have merged and the cap allows |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once D2, H4 and R2 have merged; the staging rehearsal waits for the owner's yes |
 
 ## Brief
 Build [phase3 §9.2](../../03-roadmap-appendix/phase3.md#92-g3-phase-3-exit-pack) as written, with [§11](../../03-roadmap-appendix/phase3.md#11-final-phase-verification)'s closing paragraph: ROADMAP §5's exit gate reads in two parts. Supplier-rate isolation verified in the security suite and the count tool proven on the rehearsal close with G3. The physical audit at both sites closes in the final phase. Also §4's last paragraph (cost and rate isolation), §13's G3 row (the sweep over every Phase 3 table and route; the ledger check alert on a synthetic difference) and BLUEPRINT §12 (the runbooks). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) for the migration. Points the design leaves to you, settled here:
