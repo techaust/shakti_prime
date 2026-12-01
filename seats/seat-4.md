@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 01-12-2026 19:53 UTC
+updated: 01-12-2026 21:19 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -90,3 +90,11 @@ run_file: docs/runs/phase3/shell-menu-budget.md
 wait_for: none
 done_when: report: shell-menu-budget fixes
 note: The one fix round, all four findings. Finding 1 (high), the lead's fix: the icons leave the HTML too. Serve one SVG sprite of the menu's icons from a route handler of the web app (for example apps/web/src/app/menu-icons.svg/route.ts, server only: it builds a <symbol id="<entry id>"> per NAV_ITEMS entry from the entry's lucide icon's own node data, answers image/svg+xml with a long immutable Cache-Control, and is addressed with a version, the build id or a hash of the table, so a new entry gives a new address). shellNav() then hands the shell only { id, href, group, label } and the shell draws each icon as <svg aria-hidden="true" class=…><use href="/menu-icons.svg?v=…#<id>"/></svg> with the same size, stroke and current colour as today. The route is public-safe (icons only, no grants), and the proxy must let it through for a signed-in page (check apps/web/src/proxy.ts). Measure and report: JavaScript per page as before (the saving must hold), each staff page's first-visit HTML gzip for an Executive and a tele-caller before and after (it must not grow beyond the labels), and run leads.spec.ts's document-weight journey up to what this VM can run. Findings 3 and 4 as the review says (the source check also refuses a client module importing menu-access or nav-entries). No checks file, no package.json, no js-budget.json edit. Commit "report: shell-menu-budget fixes".
+
+lane: 317
+role: ahead
+branch: prep/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: none
+done_when: report: tc3-reconciliation ahead-prepped
+note: TC3 merges right after AU1 (#351, head 9aa4a57d2; use exactly that commit). TC3 was prepped on 31e56c06, so D2, #350, F4 and AU1 are all new to it. Take origin/main (7e0c3bd8: D2, #350 and F4 merged), then origin/feat/au1-autonomy at 9aa4a57d2, then renumber TC3's migrations after AU1's 0323. Carry every line of the latest version in each of TC3's redefinitions: app.platform_only_permissions() (AU1's 0321), the notice checks (AU1's 0322), app.file_purpose_grant() (F4's 0318), and anything else TC3 redefines. Finding 8 (the owner's decision) stays as fixed. Drop TC3's js-budget.json raises wherever the page passes without them.
