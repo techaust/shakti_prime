@@ -6,10 +6,12 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's offline writes and their sync, a new transition on the dispatch machine, a new permission |
 | Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief, and answers points 3 and 13 (the owner's, where marked); the build lane waits for F4, J6 and D2 on `main` |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; points 3 and 13 settled below) |
+| Next step | once F4, J6 and D2 are on main: the lead takes main in and adds `expo-file-system` to `apps/field` (the owner's yes, 01-12-2026), then the build lane |
 
 ## Brief
+**The lead, 01-12-2026:** contacts, option (a): the job shows the customer's main phone as its last four digits and the Project Manager's name, and the engineer calls through the office; the full number is never on the phone (SECURITY §2 unchanged; the owner may choose (b) after the pilot). `expo-file-system` is added by the lead on this branch before the build lane opens, so build the copy-to-documents path of point 3. Point 13 stands as written.
+
 Build [phase4 §8.4](../../03-roadmap-appendix/phase4.md#84-f3-field-jobs-in-the-app) with question 7 (a) (ADR 0012: the Expo development build, WatermelonDB, 5 days offline) and the Phase 3 design's question 7 (a) (arrival by `inventory.dispatch.write` holders, with a photo; Phase 4 adds `inventory.dispatch.arrive` for a field engineer's own job). Read BLUEPRINT §8.4 (materials arrived in the app with a photo; leftovers into a zero-value surplus pool), §8.5, §8.7 and §16 (the field app offline for days), PRD FLD-01 and FLD-02, and ADR 0012. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and build on F2's engine as its comment in `packages/domain/src/sync/collections.ts` says: one entry per collection, its record in `@shakti/contracts` `sync-records.ts`.
 
 **What this slice needs before it starts.** The design lists F2, J5, J6 and D2. F2 and J5 are on `main`. The build lane waits for these three queued slices to merge:
