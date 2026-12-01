@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 01-12-2026 14:24 UTC
+updated: 01-12-2026 15:12 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -34,3 +34,19 @@ run_file: docs/runs/phase4/f5-uploads-push.md
 wait_for: none
 done_when: brief: f5-uploads-push drafted
 note: Phase 4 design, F5 (Uploads, push, navigation and the version gate; needs F3, being briefed on feat/f3-field-jobs). Tier B. The owner approved expo-file-system (DECISIONS 01-12-2026); @sentry/react-native still waits for the owner's yes, so leave it out. MOBILE_JWT_* required in productionConfigProblems() before F5's rollout (STATUS follow-up). Device builds cannot run in the cloud: say what CI's native build job covers and what goes to the owner's phone check.
+
+lane: 302
+role: fix
+branch: feat/sr1-hardening
+run_file: docs/runs/phase7/sr1-security-review.md
+wait_for: none
+done_when: report: sr1-security-review journey fixes
+note: The lead's answer to the prep's block (Integration prep entry in docs/runs/phase7/sr1-hardening.md). Fix the slice's two journey defects, then commit "report: sr1-security-review journey fixes" (not "fixes"): (1) sign-ins.spec.ts: the second browser from browser.newContext() gets standInForTurnstile() as the fixture's context does (unless E2E_REAL_TURNSTILE=1); (2) profile.spec.ts's picture: the "Where you are signed in" panel's changing values (signed-in and last-active times, the network address) are masked, by rendering the times as <time> elements (snap() masks them) and masking the address element through snap()'s mask option, so the picture is stable across runs. Drop the worktree's stashed pictures (git stash drop) and do not commit them. Also update docs/security/asvs-l2.md's rows for what this slice fixes (review findings 6 and 10: say met, with this slice named); finding 6's read-only check on dev is the lead's at the merge. Run the slice's own checks (typecheck, eslint on apps/web, the web unit tests, format:check).
+
+lane: 303
+role: prep
+branch: feat/sr1-hardening
+run_file: docs/runs/phase7/sr1-security-review.md
+wait_for: report: sr1-security-review journey fixes
+done_when: report: sr1-security-review prepped
+note: Resume the prep after lane 302: if main moved past 31e56c06, take it in again first (the steps of §5); otherwise go straight to the journeys and Linux baselines for desktop-light, desktop-dark and phone, update then verify on fresh databases, as the prep prompt says. Add to the existing Integration prep entry. No checks file changes.
