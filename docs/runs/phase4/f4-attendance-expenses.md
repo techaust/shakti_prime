@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026); fix round by Opus 5.5 at high on the seat's own account (29-11-2026) |
-| State | prepped for integration after #346: `main` `31e56c06` taken in, migrations 0305 to 0307, every check part and the three projects' baselines green (01-12-2026) |
+| State | ahead-prepped on `prep/f4-attendance-expenses` after D2 (#347): `main` `31e56c06` and D2's head `60a5c8fc5` taken in, migrations 0317 to 0319, every check part and the three projects' baselines green (01-12-2026) |
 | Next step | the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`); the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
 
 ## Brief
@@ -451,3 +451,126 @@ Each changed picture was measured against its committed one. I opened the home p
 - Committed per project as "test(e2e): f4-attendance-expenses's Linux baselines": desktop-light `50abd8b7`, desktop-dark `8d2baf69` and phone `16b0ee97`.
 
 **Not done here:** the pull request (`js-budget.json` is changed, so it waits for the owner's `checks-ok`). The phone's cached photo copy remains the named follow-up that waits on the owner's go-ahead for `expo-file-system`.
+
+### Integration prep after D2 (ahead-prep), 01-12-2026, prep lane (cloud VM, worktree `/home/user/shakti-wt/f4-ahead`, branch `prep/f4-attendance-expenses`, Postgres 54332, app 3032)
+
+Opus 5.5 at high. Ahead-prep (slice-integration §5) for F4 to merge right after D2 (#347).
+
+**The two merges**, from the pre-merge commit `0cdb2a10d`:
+- `main` `31e56c066` (#346): already in, by `f710c135` (the prep after 346). `git merge origin/main` said "Already up to date", so it made no commit.
+- D2's head `60a5c8fc5` (`origin/feat/d2-dispatch`, the commit the lead named): taken in by the merge commit `e6faa658e`. 40 files conflicted (19 pictures, the journal and three snapshots, 17 others):
+  - `merge-union.py` before `git add` on `contract-values.ts`, `contracts/src/api/files.ts`, `files/limits.ts`, `files/purposes.ts`, `files/purposes.test.ts`, the state-machine registry, the matrix fixture, `files.test.ts` and `role-entity-matrix.test.ts`. It reported 11 union hunks and left none; I read each. F4's lines sit beside D2's.
+  - `schema/files.ts`'s purpose check and DATABASE §6's `files` row by hand: D2's list, then F4's two purposes.
+  - `merge-json.py` on `en.json`: no key changed on both sides. D2's removal of `errors.eway_bill_missing` stands, since no code reads it.
+  - The copy-lint config: `merge-copylint.py`'s union, run from a copy whose marker reads `>>>>>>> 60a5c8fc5` in place of `origin/main`. Every button key from both sides is kept (358).
+  - `js-budget.json`: D2's file, with F4's own `/expenses` entry added. F4's earlier raises were dropped (`/inventory/stock/[entityId]/[itemId]` 252, `/imports/new` 206), and each page was measured again (below). D2 already holds `/price-master` 253 and the `/leads` document 48.
+  - `docs/data` came from D2 and was regenerated. The 19 conflicted pictures came from D2 and were remade below.
+  - Every other file both sides changed merged with no marker. A script checked that every line either side added is in the result: 85 files, none lost.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` ran first, then `renumber-migrations.mjs origin/feat/d2-dispatch 0cdb2a10d`:
+- 0305_f4_attendance_expenses → **0317**
+- 0306_f4_attendance_expenses_rls → **0318**
+- 0307_f4_selfie_retention → **0319**
+
+Their journal times are 1796078194417, 1796078195417 and 1796078196417, after D2's 0316 (1796078193417). `pnpm db:generate` reported "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were rerun. DATABASE §6's four F4 rows now cite 0317 and 0318.
+
+**Redefinitions checked against D2's latest**, each edited after the renumbering:
+- `files_purpose_check` (0317) against D2's 0305, the only other redefinition (D2's 0314 changes only the `files_dispatch_people` policy). It now holds all 24 of D2's purposes, `arrival_photo` and `challan_pdf` among them, then F4's `attendance_selfie` and `expense_receipt`: 26, none twice. The schema and the last snapshot hold the same list.
+- `app.file_purpose_grant()` (0318) against D2's 0306. D2's two lines are added in both lists (`arrival_photo` → `inventory.dispatch.write:entity` / `inventory.stock.read`, `challan_pdf` → `files.process:entity` / `inventory.stock.read`). A diff with D2's function now shows only F4's two purposes in each list.
+- The lead named three more:
+  - `app.platform_only_permissions()` (D2's 0310);
+  - the notification and milestone checks (D2's 0309);
+  - D2's `files_dispatch_people` policy (0311, 0314).
+  F4 redefines none of them, so D2's versions stand. F4 adds no platform-only key. D2's restrictive policy reads only `challan_pdf` and `arrival_photo` files, so it does not reach F4's selfie or receipt.
+- F4's own functions (`app.expense_claims_guard()`, `app.expense_draft_is_mine()`, `app.expense_line_refs_ok()`, `app.attendance_selfies_due()`, `app.drop_attendance_selfie()`) share no name with any of D2's.
+- Matrix fixture ids: no two `files` rows share an id. F4's files are 0xc0 to 0xc3 and D2's are 0xc8 and 0xc9. D2's dispatch rows also use 0xc0 to 0xc6, but each in its own table, and many existing ids are already shared across tables this way. The security suite's matrix passed.
+- I grepped the shared lists for a key used twice and found none:
+  - command names (324);
+  - `nav.ts` ids and hrefs (56);
+  - `MACHINES_IN_USE` (24);
+  - the purpose lists in contracts, `contract-values.ts`, the schema, 0317, `purposes.ts` and `limits.ts`;
+  - the testing lists (125 entity tables) and the journey users (18);
+  - `PERMISSION_KEYS`;
+  - `en.json` (parsed raw).
+- Typecheck right after the merge: 12 of 12 tasks.
+
+**Fixes the merge needed** (each its own commit):
+- `d558b79a4` raises five pages by 1 kB each. They were over without F4's dropped raises, measured beside D2's Dispatch menu entry:
+  - `/inventory/stock/[entityId]/[itemId]` 251 → 252 (251.4 kB);
+  - `/inventory/hubs` 248 → 249 (248.1);
+  - `/admin/integrations` 246 → 247 (246.1);
+  - `/inventory/serials/[id]` 244 → 245 (244.3);
+  - `/imports/new` 205 → 206 (205.2).
+  `/price-master` passes at D2's 253 (251.9 kB).
+- `39a391623`: the `/leads` document budget 48 → 49 kB. The desktop-light update run measured 48.1 kB (`leads.spec.ts:66`, WEB-1).
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340; logs `<worktree>.int.log`, `.int2.log`, `.int3.log`, `.int4.log` and `.int4b.log`):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`, with no task taken from the cache.
+
+  | Workspace | Files | Tests |
+  |---|---|---|
+  | domain | 134 | 3,363 |
+  | web | 186 | 1,384 (1 skipped) |
+  | contracts | 27 | 349 |
+  | db | 16 | 191 |
+  | tokens | 3 | 146 |
+  | ui | 11 | 107 |
+  | tally-connector | 11 | 68 (1 skipped) |
+  | voice | 5 | 49 |
+  | voice-agent | 5 | 23 |
+  | copy-lint | 1 | 17 |
+  | `@shakti/field` (jest) | 15 suites | 68 |
+
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db: 81 files, 2,523 tests.
+  - domain: 135 files, 1,937 tests.
+  - web: 50 files, 583 tests (2 skipped, J3's real-OCR cases, as on `main`).
+  - `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`:
+  - The first run (`.int4.log`) failed only at `jsbudget`, on the five pages above.
+  - After `d558b79a4`, `.int4b.log` gave `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: every page within its budget (98 pages), and gitleaks found no leaks in 93 commits.
+- The e2e step was not run; the three `e2e:snap` projects below ran every journey.
+
+**Journeys and Linux baselines.** Each project ran `e2e:snap -- --project=<project>` on its own fresh database, made by `fresh-db.sh shakti-pg-f4-ahead 54332` and then `db:migrate` and `db:seed`. The update run used `--update-snapshots=changed`; the verify run used a second fresh database.
+
+| Project | Update | Verify |
+|---|---|---|
+| desktop-light | 290 passed, 1 failed (the `/leads` document budget, fixed by `39a391623`), 1 skipped; 21 pictures changed | 291 passed, 1 skipped, nothing changed |
+| desktop-dark | 276 passed, 16 skipped; 21 changed | 276 passed, 16 skipped, nothing changed |
+| phone | 276 passed, 16 skipped; 3 changed | 276 passed, 16 skipped, nothing changed |
+
+The skipped case on desktop-light is J3's `documents.spec.ts:48` upload, skipped as on `main`.
+
+I measured each changed picture against its committed one. I opened the Accounts and Executive home pages (light), the Accounts home page (dark), the phone's Accounts home page and D2's dispatch list.
+- **The menu's mask is one entry (34 px) taller, for My expenses, and nothing else changed** (7,582 pixels in the menu column). This holds in 18 desktop pictures per theme:
+  - `admin` design;
+  - `agents` admin-agents;
+  - `catalogue` read-only;
+  - D2's three `dispatch` pictures (list, picking, sheet);
+  - `finance` order payments for Accounts;
+  - `imports` identity-left-out and job;
+  - `integrations` health;
+  - `inventory` stock-hubs;
+  - `notifications` settings;
+  - `pipelines` settings;
+  - `procurement` vendors;
+  - `projects` project page;
+  - `schedule` board day;
+  - `stock-counts` count-to-count;
+  - `warranty` list.
+  D2 made or changed these with its Dispatch entry, so the merge carried D2's picture without F4's entry.
+- Outside the menu, a few pixels change in four of them, by at most 4 in a pixel's colour sum. This is anti-aliasing, not content:
+  - light: 57 pixels on agents, 82 on the catalogue's category box and 104 on imports-job;
+  - dark: 44 on the catalogue;
+  - dark Accounts home page: 29 on the Open dealer credit button.
+- **The home pages' Where to go cards gain My expenses**, after Leave and before Activity log for Accounts, beside D2's Dispatch card. The cards after it move along:
+  - desktop: the Accounts page grows by 20 px and the Executive's by 108 px; the General Manager's stays the same height;
+  - phone: every home page grows by 110 px.
+  These are `targets.spec.ts`'s three home pictures in all three projects.
+- Nothing in any changed picture shows today's date, a notice or another value that changes from run to run, and the verify runs confirm it. `roles.png` and the walk-in form did not change: D2 left both pictures alone, so F4's versions stand.
+- Committed per project as "test(e2e): f4-attendance-expenses's Linux baselines": desktop-light `abad5b117`, desktop-dark `ac64d7d8f`, phone `2147685df`.
+
+**The checked tree:** `2ee37c634a46f01a6afa1b3af656bf9e10fbcd52` (`git rev-parse HEAD^{tree}` at `2147685df`, before this entry). Once D2 merges, `main` is merged into `feat/f4-attendance-expenses` and this branch's resolution is taken (`git checkout prep/f4-attendance-expenses -- .`). If that tree, with this run file left out, equals this one, the checks above stand.
+
+**Not done here:** the pull request. It waits for D2 to merge and, since `js-budget.json` changes, for the owner's `checks-ok`. The phone's cached photo copy remains the named follow-up, waiting on the owner's go-ahead for `expo-file-system`.
