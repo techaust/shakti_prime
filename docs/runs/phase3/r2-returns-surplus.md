@@ -6,10 +6,12 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief (every point marked "lead to confirm", and the three questions of point 12); the build lane opens once D2 (`feat/d2-dispatch`, queued) has merged and the push's cap of 8 slices built and unmerged allows it (DECISIONS, 01-12-2026) |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; the three questions of point 12 settled below) |
+| Next step | the build lane opens once D2 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
+**The lead, 01-12-2026, point 12:** (a) the body change of `app.stock_move()` is accepted as a cost rule (as H2's reservation rule was), from `main`'s latest body at the build, carrying every line of it. (b) The e-way bill gate applies to a supplier return now: R2 records the vehicle and the e-way bill number on the return, and `send` refuses above the threshold without one, through D2's `app.dispatch_eway_threshold()` (goods returned to a supplier travel by road; the gate fails safe). (c) No short-close of an order line in R2: the order stays partly dispatched until it is wholly returned and cancelled, and the question goes to the client's list (STATUS).
+
 Build [phase3 §9.1](../../03-roadmap-appendix/phase3.md#91-r2-returns-and-the-surplus-pool) as written, with question 11 (a) (leftovers into a surplus bin at zero value, apart from free stock, suggested for reuse; Phase 4 adds the project link) and question 2 (a) (the moving average). It answers PRD INV-06 and BLUEPRINT §16's "cancellation after dispatch (returns, surplus)". Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands) (the `add-table` and `add-command` skills). R2 needs D2: take `main` in by a merge commit once D2 has merged, before any code. Points the design leaves to you, settled here:
 
 1. **Tables**, each with `entity_id`, row security forced, read by company with `inventory.stock.read` (a supplier return also with `procurement.grn.write`), written only by R2's definers, `app_user` with select only (`NARROWER`), as D2's tables are (lead to confirm):
