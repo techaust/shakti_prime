@@ -215,3 +215,6 @@ The HTML is now smaller than `main`'s for every page of both roles but the tele-
 
   - **Pictures:** none new and none changed in any project, as expected: the menu is masked in every baseline (`e2e/support/snap.ts`) and the slice changes nothing else on a screen. So there is no baselines commit.
   - **The flaky journey:** `click-to-dial.spec.ts:140` (desktop-light verify only) once saw one "Outcome: Not reachable" in a lead's Recent activity where it waits for two (line 211, 15 s), and passed on its retry; it passed first time in the other five runs. It reads the activity timeline, not the menu, and neither the slice nor the merge touches it.
+
+### 01-12-2026, the lead's re-take after F4 (#349)
+`main` `7e0c3bd8` (#350 and F4 merged) taken in by `4c885640` with no conflict (F4's My expenses entry joins the sprite through `NAV_ITEMS`). `integrate.sh` in four parts through the lock, each `INTEGRATION PARTIAL`: unit domain 3363, web 1404 (1 skipped), field 68, contracts 349, db 191 and the rest; security domain 1937, web 583 (2 skipped), db passed, `db:verify`; audit (the five reviewed advisories), build, the JavaScript budget, gitleaks. Journeys on fresh databases, without updating: desktop-light 291 passed, desktop-dark 276, phone 276; no picture changed. The review's finding 5 (the sprite route answers any version) is a follow-up in STATUS.
