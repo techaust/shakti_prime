@@ -12,6 +12,7 @@ import {
   asMigrator,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
   withoutContext,
 } from '../../src/testing/index';
@@ -26,7 +27,7 @@ afterAll(closeDb);
  * app.stock_count_sheet() has no column for them; and every line is written by the definers alone.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = inLetters(newId().slice(-8)).toUpperCase();
 const hub = newId();
 const binA = newId();
 const binB = newId();
@@ -438,7 +439,7 @@ describe('a count’s state', () => {
 
 describe('blind counting (owner, question B)', () => {
   it('hides a counted bin’s stock from a counter who cannot adjust, while the count is live', async () => {
-    const t = newId().slice(-6).toUpperCase();
+    const t = inLetters(newId().slice(-6)).toUpperCase();
     const ids = {
       hub: newId(),
       counted: newId(),

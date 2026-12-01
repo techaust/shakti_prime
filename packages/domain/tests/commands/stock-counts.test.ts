@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -60,7 +61,7 @@ const hubsMade: string[] = [];
  * pair every new hub with each one in use, are not slowed by this file's hubs.
  */
 async function countFixture(): Promise<CountFixture> {
-  const tag = newId().slice(-8).toUpperCase();
+  const tag = inLetters(newId().slice(-8)).toUpperCase();
   const f: CountFixture = {
     tag,
     hub: newId(),
