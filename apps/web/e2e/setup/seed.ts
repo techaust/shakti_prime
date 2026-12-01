@@ -52,6 +52,8 @@ import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+// FN3 collections
+import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
@@ -63,6 +65,8 @@ import { ensurePurchaseOrderJourneys } from './purchase-orders';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// H3 stock counts
+import { ensureStockCountJourneys } from './stock-counts';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
@@ -931,6 +935,13 @@ const orders = await ensureOrderJourneys(ids.executive ?? '');
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
 const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
+// FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
+progress('the collections journeys');
+const collections = await ensureCollectionsJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -938,6 +949,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
+
+// H3 stock counts
+progress('the stock count journeys');
+await ensureStockCountJourneys(ids.executive ?? '');
 
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
@@ -1225,6 +1240,7 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   finance,
+  collections,
   uat,
   reservations,
   recordings,

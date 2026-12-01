@@ -360,7 +360,7 @@ export const whatsappTemplates = pgTable(
       'whatsapp_templates_status_check',
       sql`${t.status} in ('pending', 'approved', 'rejected', 'paused', 'disabled')`,
     ),
-    check('whatsapp_templates_header_check', sql`${t.header} in ('none', 'document')`),
+    check('whatsapp_templates_header_check', sql`${t.header} in ('none', 'document', 'image')`),
     check(
       'whatsapp_templates_purpose_check',
       sql`${t.purpose} is null or ${t.purpose} in ('welcome', 'opt_out_confirmation', 'acceptance_code', 'quote_expired', 'documents_requested')`,

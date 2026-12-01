@@ -262,6 +262,11 @@ export const paymentMilestones = pgTable(
       foreignColumns: [paymentMilestoneTemplates.id],
     }),
     index('payment_milestones_template_idx').on(t.templateId),
+    // FN3: the daily payment reminders read a company's milestones still waiting for money by their
+    // due day (app.payment_reminders_due()).
+    index('payment_milestones_open_due_idx')
+      .on(t.entityId, t.dueOn)
+      .where(sql`${t.state} in ('due', 'part_paid')`),
     check('payment_milestones_seq_check', sql`${t.seq} between 1 and 10`),
     check('payment_milestones_key_check', sql`${t.key} ~ '^[a-z][a-z0-9_]{0,39}$'`),
     check('payment_milestones_label_check', sql`length(btrim(${t.label})) between 2 and 60`),

@@ -121,6 +121,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   stock_movements: 'x.id::text',
   stock_movement_costs: 'x.movement_id::text',
   stock_balances: 'x.id::text',
+  // H3 stock counts
+  stock_counts: 'x.id::text',
+  stock_count_lines: 'x.id::text',
   // J3 customer documents and requirements.
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
@@ -160,6 +163,10 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // FN4 stock valuation reconciliation.
+  stock_valuation_checks: 'x.id::text',
+  // FN3 collections.
+  payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
   // J1 projects
@@ -246,7 +253,15 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // FN4: the companies' stock valuation checks, which are never changed or removed otherwise.
+      await tx`alter table stock_valuation_checks disable trigger stock_valuation_checks_append_only`;
+      await tx`delete from stock_valuation_checks where id::text like ${like}`;
+      await tx`alter table stock_valuation_checks enable trigger stock_valuation_checks_append_only`;
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
+      // FN3: a milestone's reminders, before the milestone; they never change otherwise.
+      await tx`alter table payment_reminders disable trigger payment_reminders_append_only`;
+      await tx`delete from payment_reminders where id::text like ${like}`;
+      await tx`alter table payment_reminders enable trigger payment_reminders_append_only`;
       await tx`alter table payment_milestones disable trigger payment_milestones_guard`;
       await tx`alter table proforma_lines disable trigger proforma_lines_append_only`;
       await tx`alter table proformas disable trigger proformas_guard`;
@@ -391,6 +406,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from vendor_contacts where id::text like ${like}`;
       await tx`delete from vendors where id::text like ${like}`;
       await tx`delete from item_costs where id::text like ${like}`;
+      // H3: a count's lines name its serial, bin and item.
+      await tx`delete from stock_count_lines where id::text like ${like}`;
+      await tx`delete from stock_counts where id::text like ${like}`;
       // R3: a claim names the serial, its costs the claim.
       await tx`delete from warranty_claim_costs where claim_id::text like ${like}`;
       await tx`delete from warranty_claims where id::text like ${like}`;
@@ -554,6 +572,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     stock_movements: [],
     stock_movement_costs: [],
     stock_balances: [],
+    // H3 stock counts
+    stock_counts: [],
+    stock_count_lines: [],
     // J3 customer documents and requirements.
     document_requirements: [],
     documents: [],
@@ -593,6 +614,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // FN4 stock valuation reconciliation.
+    stock_valuation_checks: [],
+    // FN3 collections.
+    payment_reminders: [],
     reservation_needs: [],
     reservations: [],
     // J1 projects
@@ -877,6 +902,16 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.stock_movements.push({ key: movement, entities: only });
         rows.stock_movement_costs.push({ key: movement, entities: only });
         rows.stock_balances.push({ key: balance, entities: only });
+        // H3: a cancelled count of the matrix hub, so it never holds the hub, with the serial's line.
+        const stockCount = per(e, 0x84);
+        const countLine = per(e, 0x85);
+        await tx`insert into stock_counts (id, entity_id, warehouse_id, scope, state, started_by,
+                                           cancelled_at, cancelled_by, cancel_reason)
+          values (${stockCount}, ${e}, ${hub}, 'hub', 'cancelled', ${ownerId}, now(), ${ownerId}, 'matrix count')`;
+        await tx`insert into stock_count_lines (id, entity_id, count_id, bin_id, item_id, serial_id, expected_qty)
+          values (${countLine}, ${e}, ${stockCount}, ${bin}, ${item}, ${serial}, 1)`;
+        rows.stock_counts.push({ key: stockCount, entities: only });
+        rows.stock_count_lines.push({ key: countLine, entities: only });
         // R3: a claim on the company's customer for that serial, with its costs.
         const claim = per(e, 0x83);
         await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id, reported_fault, state, created_by)
@@ -1081,6 +1116,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                    due_rule, state, created_by)
           values (${milestone}, ${e}, ${leadOrder}, 1, 'matrix', 'matrix milestone', 0, 'on_confirmation',
                   'pending', ${ownerId})`;
+        // FN3: a reminder of that milestone on the customer's chat, on a day no suite reaches.
+        await tx`insert into payment_reminders (id, entity_id, payment_milestone_id, sales_order_id, account_id,
+                   days_after_due, reminded_on, amount_due, with_upi, thread_id, message_id, created_by)
+          values (${per(e, 0xc0)}, ${e}, ${milestone}, ${leadOrder}, ${account}, 0, '2098-04-01', 1.00, false,
+                  ${thread}, ${message}, ${ownerId})`;
         // J1: the owner's project of the lead's order, with one step, a second person on it, and
         // a checklist of a version no suite publishes.
         const project = per(e, 0x90);
@@ -1182,6 +1222,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.proforma_lines.push({ key: proformaLine, entities: only });
         rows.payment_milestone_templates.push({ key: paymentTerms, entities: only });
         rows.payment_milestones.push({ key: milestone, entities: only });
+        rows.payment_reminders.push({ key: per(e, 0xc0), entities: only });
         rows.projects.push({ key: project, entities: only });
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });
@@ -1345,6 +1386,15 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_ledgers.push({ key: ledger, entities: only });
         rows.tally_snapshots.push({ key: snapshot, entities: only });
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
+      }
+
+      // FN4: per company a month's stock valuation check, of a month no suite records.
+      for (const e of ALL_ENTITY_IDS) {
+        const check = per(e, 0xe4);
+        await tx`insert into stock_valuation_checks (id, entity_id, month_end, version, bos_value, tally_value,
+            tally_source, created_by)
+          values (${check}, ${e}, '2090-01-31', 1, 100.00, 90.00, 'entered', ${ownerId})`;
+        rows.stock_valuation_checks.push({ key: check, entities: [e] });
       }
 
       // U2: per company a reorder rule, a sent purchase order with one line and its rate, and a

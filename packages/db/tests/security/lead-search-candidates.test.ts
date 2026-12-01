@@ -1,5 +1,5 @@
 import { SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -7,9 +7,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  principalFor,
   PIPELINE_SEED,
+  principalFor,
   stageId,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 import type { RequestTx } from '../../src/index';
@@ -174,7 +175,7 @@ describe('app.lead_search_ids(): only leads the caller may read', () => {
 });
 
 describe('app.lead_search_ids(): the cap', () => {
-  const tag = `cap${newId().slice(-12)}`;
+  const tag = `cap${testTag(12)}`;
   let owner: Principal;
 
   beforeAll(async () => {
@@ -281,6 +282,24 @@ describe('app.lead_search_ids(): served by the indexes', () => {
     for (const table of ['accounts', 'contacts', 'customer_sites', 'opportunities']) {
       expect(scans.seq(table), table).toBe(0);
     }
+  });
+
+  it('finds names and villages that start with the text through their lower-case indexes', async () => {
+    const scans = await scansDuring({ text: 'Fixture Account 1', bySpelling: true });
+    expect(scans.index('accounts_name_lower_idx')).toBeGreaterThan(0);
+    expect(scans.index('contacts_name_lower_idx')).toBeGreaterThan(0);
+    expect(scans.index('customer_sites_village_lower_idx')).toBeGreaterThan(0);
+  });
+
+  it('keeps no pending list on the trigram indexes, so an import never slows a search', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ name: string; options: string[] | null }[]>`
+        select c.relname as name, c.reloptions as options from pg_class c
+         where c.relname in ('accounts_name_trgm_idx', 'contacts_name_trgm_idx',
+                             'customer_sites_village_trgm_idx')`,
+    );
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.options, row.name).toContain('fastupdate=false');
   });
 
   it('finds the last digits of a phone through the index on the number backwards', async () => {

@@ -23,7 +23,7 @@ create trigger set_updated_at before update on document_settings
   for each row execute function app.set_updated_at();
 --> statement-breakpoint
 
--- 2. The platform-only permissions: main's latest list (TC2's, 0284) kept, documents.classify added.
+-- 2. The platform-only permissions: main's latest list (FN3's, fn3_collections_rls) kept, documents.classify added.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -39,6 +39,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'procurement.reorder.draft', 'procurement.po.print',
                -- TC2 a Tally connector's own calls
                'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
                -- J7 a customer's document from WhatsApp
                'documents.classify']::text[]
 $$;

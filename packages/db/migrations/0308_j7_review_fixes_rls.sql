@@ -1,8 +1,8 @@
 -- J7 review fixes (docs/runs/phase4/j7-whatsapp-documents.md, Review): the person's filing from
 -- the queue holds J3's filing rule exactly (M1), and the platform's filing checks the threshold
--- the command decided on again (L1). Both definers as 0296 and 0297 wrote them otherwise.
+-- the command decided on again (L1). Both definers as 0306 and 0307 wrote them otherwise.
 
--- 1. A person files a waiting document: as 0297, with documents.write at own scope only for the
+-- 1. A person files a waiting document: as 0307, with documents.write at own scope only for the
 --    customer's owner in the company, as documents_insert allows.
 create or replace function app.document_intake_file_by_person(
   p_intake uuid, p_kind text, p_requirement text, p_document uuid
@@ -111,7 +111,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 2. The classifier's answer recorded: as 0296, taking the threshold the command decided on and
+-- 2. The classifier's answer recorded: as 0306, taking the threshold the command decided on and
 --    refusing a platform filing below it. The six-argument form is dropped, so no caller files
 --    without the check.
 drop function if exists app.document_intake_classified(uuid, text, numeric, text, text, uuid);

@@ -86,6 +86,7 @@ Before starting any agent, the lead reads two numbers per account: the 5-hour wi
 | No cloud reading that day | Nothing new; the lead finishes, reviews and merges what is in flight, asks again, and never guesses a reading |
 | The weekly bar, each account (27-11-2026) | At or under its straight line to its reset (100 % × hours since the reset ÷ 168, plus 5 points); above it, one agent fewer (to one); more than 10 points under, up to five where the 5-hour bar and the VM allow |
 | Seats (each account read alone, from the owner's one line for all five; 27-11-2026) | Under two hours old: as above, up to the seat file's `max_agents`; two to five hours old: finished agents replaced, none added; older or none that day: at most two agents; a usage-limit stop pauses that account's lanes for five hours |
+| Asking for a reading (01-12-2026) | The lead asks the owner for a fresh line in every report when the last is older than four hours, and each IST morning; it never guesses one |
 
 The usage card also shows a Fable bar where the plan has one. It stays at 0 %; a higher reading means a conversation or an agent ran on Fable 5.1, and the lead tells the owner.
 

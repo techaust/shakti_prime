@@ -40,7 +40,9 @@ function toMilestoneDto(row: MilestoneRow): WhatsAppMilestoneDto {
  * header and buttons the platform sends with it (`WHATSAPP_MILESTONE_SHAPES`: a quote's PDF and
  * its two reply buttons; nothing for an order's confirmation): otherwise
  * `whatsapp_template_missing`, `whatsapp_milestone_template_unfit`, `whatsapp_milestone_values` or
- * `whatsapp_milestone_template_shape`. The template is read under a share lock, so it cannot be
+ * `whatsapp_milestone_template_shape`. A payment reminder's template with a QR code needs the
+ * company's UPI id (`whatsapp_milestone_needs_upi`), and a plain one takes the values before the
+ * UPI link. The template is read under a share lock, so it cannot be
  * registered again differently while it is mapped (`messaging.template.register` then refuses).
  * One map per company and milestone, updated in place. A template not yet approved may be mapped:
  * the milestone is then held, not sent, until Meta approves it (WA-01). People only;
@@ -100,6 +102,20 @@ export const setWhatsAppMilestone = defineCommand({
       throw new DomainError('validation_failed', 'the template has other buttons or header', {
         reason: 'whatsapp_milestone_template_shape',
       });
+    }
+    // FN3: a payment reminder's QR code pays the company's UPI id, so a template that carries one
+    // is mapped only for a company that has it (Settings › Companies).
+    if (input.milestone === 'payment_due' && template.header === 'image') {
+      const [entity] = await ctx.tx
+        .select({ upiId: schema.entities.upiId })
+        .from(schema.entities)
+        .where(eq(schema.entities.id, input.entityId))
+        .limit(1);
+      if ((entity?.upiId ?? null) === null) {
+        throw new DomainError('validation_failed', 'the company has no UPI id for the QR code', {
+          reason: 'whatsapp_milestone_needs_upi',
+        });
+      }
     }
 
     const m = schema.whatsappMilestones;

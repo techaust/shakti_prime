@@ -297,6 +297,8 @@ const eventCatalogue = {
       'inventory.stock.adjust',
       'inventory.stock.reverse',
       'imports.job.commit_batch',
+      // H3 stock counts
+      'inventory.count.post',
       // R3 warranty claims
       'inventory.warranty.replace',
       'inventory.warranty.rma_raise',
@@ -671,6 +673,8 @@ const eventCatalogue = {
       'messaging.template.request',
       // J7: a project's request for documents.
       'documents.request.deliver',
+      // FN3: a payment reminder queued on the customer's chat.
+      'finance.reminder.send',
     ],
     subscribed: true,
     payload: MessageRequested,

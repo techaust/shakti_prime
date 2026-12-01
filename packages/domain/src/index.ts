@@ -242,6 +242,20 @@ export {
   readStockValuation,
 } from './queries/inventory/stock';
 export { existingSerialsOf } from './stock/serials';
+// H3 stock counts
+export {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from './commands/inventory/counts';
+export { postStockCount } from './commands/inventory/counts-post';
+export {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from './queries/inventory/counts';
 // H2 reservations and availability
 export {
   extendReservation,
@@ -1149,6 +1163,12 @@ export type {
 } from './finance/plan-milestones';
 export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
 export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
+// FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+export { sendPaymentReminder } from './commands/finance/reminders';
+export { exportAgeing } from './commands/finance/ageing-export';
+export { readAgeing } from './queries/finance/ageing';
+export { upiIntentLink, type UpiPayment } from './finance/upi';
+export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {
@@ -1171,6 +1191,13 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
+export {
+  listStockValuationChecks,
+  monthEndOf,
+  readStockValuationHistory,
+} from './queries/finance/stock-valuation';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export {
   cancelSlot,

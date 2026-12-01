@@ -288,6 +288,38 @@ export interface ReservationJourneySeed {
 }
 
 /**
+ * H3's stock count journeys (stock-counts.spec.ts), written by the seed
+ * (`e2e/setup/stock-counts.ts`): per project a godown of company 1 with two storage bins, a cable
+ * with 40 metres in the first bin and 10 in the second, and a pump with three serials in the first,
+ * put back to that stock every run. Every quantity is a test value for these journeys alone.
+ */
+export const STOCK_COUNT_JOURNEY = {
+  entityId: 1,
+  bins: ['CA-01', 'CA-02'],
+  cableQty: [40, 10],
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JCT-DL', name: 'Back store, light' },
+      cable: { sku: 'JCT-CBL-DL', name: 'Count cable, light' },
+      pump: { sku: 'JCT-PMP-DL', name: 'Count pump, light' },
+      serials: ['JCTDL-S1', 'JCTDL-S2', 'JCTDL-S3'],
+    },
+    'desktop-dark': {
+      hub: { code: 'JCT-DD', name: 'Back store, dark' },
+      cable: { sku: 'JCT-CBL-DD', name: 'Count cable, dark' },
+      pump: { sku: 'JCT-PMP-DD', name: 'Count pump, dark' },
+      serials: ['JCTDD-S1', 'JCTDD-S2', 'JCTDD-S3'],
+    },
+    phone: {
+      hub: { code: 'JCT-PH', name: 'Back store, phone' },
+      cable: { sku: 'JCT-CBL-PH', name: 'Count cable, phone' },
+      pump: { sku: 'JCT-PMP-PH', name: 'Count pump, phone' },
+      serials: ['JCTPH-S1', 'JCTPH-S2', 'JCTPH-S3'],
+    },
+  },
+} as const;
+
+/**
  * The company kept for screenshots of lists: only the seed writes there, never a journey, so the
  * leads list and board, the team, the Activity log and the imports show the same rows every run
  * and only times are masked. A security suite run on the same database may add rows there; CI
@@ -599,6 +631,33 @@ export interface FinanceJourneySeed {
   >;
 }
 
+// FN3 collections
+/**
+ * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
+ * consent, held by the journeys' Lead Converter, and the number of the confirmed order whose
+ * advance the reminder job reminds (`e2e/setup/collections.ts`). The phones are the journeys' own.
+ */
+export const COLLECTIONS_CUSTOMERS: Record<
+  ProjectName,
+  { name: string; phone: string; soNo: string }
+> = {
+  'desktop-light': { name: 'Bhim Singh Rathore', phone: '9900001131', soNo: 'SS/SO/2026-27/9111' },
+  'desktop-dark': { name: 'Kesar Devi Choudhary', phone: '9900001132', soNo: 'SS/SO/2026-27/9112' },
+  phone: { name: 'Govind Ram Jat', phone: '9900001133', soNo: 'SS/SO/2026-27/9113' },
+};
+
+export interface CollectionsJourneySeed {
+  entityId: number;
+  /**
+   * Per project: the order, and how many reminders of its advance each of the two runs of the
+   * reminder job queued, on the seed's clock (one, then none).
+   */
+  orders: Record<
+    ProjectName,
+    { orderId: string; soNo: string; firstRun: number; secondRun: number }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
@@ -667,6 +726,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** FN3: the collections journeys' orders and reminder runs. */
+  collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
   /** H2: the reservation journeys' fixtures. */

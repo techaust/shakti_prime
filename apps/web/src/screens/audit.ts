@@ -143,6 +143,13 @@ const ACTIONS = {
   'inventory.stock.transfer': 'stockTransfer',
   'inventory.stock.adjust': 'stockAdjust',
   'inventory.stock.reverse': 'stockReverse',
+  // H3 stock counts
+  'inventory.count.start': 'countStart',
+  'inventory.count.record': 'countRecord',
+  'inventory.count.recount': 'countRecount',
+  'inventory.count.submit': 'countSubmit',
+  'inventory.count.post': 'countPost',
+  'inventory.count.cancel': 'countCancel',
   // R3 warranty claims
   'inventory.warranty.raise': 'warrantyRaise',
   'inventory.warranty.identify_serial': 'warrantyIdentifySerial',
@@ -351,6 +358,12 @@ const ACTIONS = {
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
   'finance.milestone.refresh': 'milestonesFellDue',
+  // FN4 stock valuation reconciliation.
+  'finance.stock_valuation.record': 'stockValuationRecord',
+  'finance.stock_valuation.revise': 'stockValuationRevise',
+  // FN3 collections.
+  'finance.reminder.send': 'paymentReminderSend',
+  'finance.ageing.export': 'ageingExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -701,6 +714,8 @@ const CODE_GROUPS = [
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // FN3: whose outstanding an ageing export covered.
+  'ageingKind',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -884,6 +899,10 @@ const FIELD_KINDS = [
   ['quantity', 'number'],
   ['serialNo', 'text'],
   ['adjustNote', 'text'],
+  // Stock counts (H3)
+  ['countScope', 'text'],
+  ['serialsCounted', 'number'],
+  ['countNote', 'text'],
   // Reservations (H2)
   ['reservationState', 'reservationState'],
   ['expiresAt', 'time'],
@@ -896,6 +915,9 @@ const FIELD_KINDS = [
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
   ['labelNote', 'text'],
+  // FN3: an ageing view exported.
+  ['ageingKind', 'ageingKind'],
+  ['rowCount', 'number'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1194,6 +1216,8 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // FN4 stock valuation reconciliation: the month checked, never a value.
+  ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

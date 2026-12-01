@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -22,7 +23,7 @@ afterAll(closeDb);
  */
 
 const E = 2;
-const tag = newId().slice(-6);
+const tag = testTag(6);
 
 let hr: Principal;
 let gm: Principal;
@@ -276,7 +277,7 @@ describe('HR1 writes', () => {
       asPrincipal(p, ({ tx }) =>
         tx.execute(sql`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min,
                                            grace_min, created_by)
-                       values (${newId()}, null, ${`Group security ${newId().slice(-6)}`}, '09:00',
+                       values (${newId()}, null, ${`Group security ${testTag(6)}`}, '09:00',
                                '17:00', 30, 10, ${p.id})`),
       );
     expect((await failure(insertShift(hr))).code).toBe('42501');
