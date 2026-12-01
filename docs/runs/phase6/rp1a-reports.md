@@ -5,9 +5,9 @@
 | Branch | `feat/rp1a-reports` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC) |
-| State | done reported (early check accepted by the lead 01-12-2026, decisions 1 to 4 standing) |
-| Next step | review, then integration (the lead: Linux baselines, the `checks-ok` label for `js-budget.json`) |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC) |
+| State | fixes reported (the review's nine findings, 01-12-2026) |
+| Next step | the lead reads the fix diff, then integration (Linux baselines, the `checks-ok` label for `js-budget.json`) |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
@@ -186,6 +186,49 @@ Shared registration points take one line or one block each, kept together under 
 - One dynamic page `/reports/[report]` serves the five period reports; the stock valuation and payments due by age stay on their own pages, listed in the library with their menu grants.
 - The home's new blocks render after the existing ones, each with its own failure message, so a missing grant on one does not hide the rest.
 - The totals of a report show as tiles under its table and as the file's last line ("All"); project cycle shows the number of projects started instead.
+
+### 01-12-2026, fixes (a `slice-builder` subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345, app 3045)
+The review's nine findings, each fixed as it proposes, at `b671a372e` (commits `1c2a7b4d3` to `b671a372e`); `main` had not moved.
+
+1. **Every figure against its list** (`packages/domain/tests/queries/reports.test.ts`): the per-role loop now also compares, for each role that reads the report:
+   - the funnel's `quoted`, in total and per caller, with the leads that have a quote in `listQuotes`;
+   - ad ROI's `orders` and `ordersValue` (in paise) with the confirmed, not cancelled orders of the listed leads in `listSalesOrders`;
+   - quote to order's rows by segment and by caller (quotes and orders per lead owner);
+   - project cycle's `done`, `skipped` and `open` per step with each project's steps on its page (`getProject`), and their sum with every step.
+2. **The GM's holds and purchase orders** (`packages/domain/tests/queries/home-reports.test.ts`):
+   - Seeds four reservations: active and ending in a day, active and ending a day past `remindBefore()`, active and already ended, and released. Only the first counts, and its `at` is checked.
+   - Seeds five purchase orders: approved one day past the limit, partly received five days past it, sent on the limit's last day, a draft long past, and one received in full. `purchaseOrderOverdue()` calls the first two overdue, the count rises by 2, and `at` is checked against the start of the day after the limit's last day in India.
+   - The rows are removed after the file.
+3. **The report's own grant in the guard:**
+   - New `alsoRequiresByInput` on `defineCommand`: `keys` lists every permission it can name, for the agent sweep, and `of(input)` gives the requirements. The runner's guard checks it with `alsoRequires`, before a key is claimed or a stored answer given back.
+   - `reports.report.export` names each report's grant from `REPORT_GRANT` (`packages/domain/src/queries/reports/shared.ts`, which the queries' `requireReport` now reads too): `finance.cost.read` at entity for the stock valuation; `crm.lead.read`, `projects.read` or `crm.account.read` at own for the rest.
+   - New test: the General Manager's stock valuation download is refused at the guard with `finance.cost.read`, and no `idempotency_keys` row is left for the key. Accounts downloads with a key (one row is stored); with `finance.cost.read` taken away, the same key and input are refused at the guard instead of answered from the stored call. The Inventory Manager's funnel download is now refused at the guard too.
+   - The sweep's `needs()` reads `alsoRequiresByInput.keys`, so the export counts as restricted, and its stock valuation input is in `INPUTS`.
+   - Files outside RP1a's list that this needed: `packages/domain/src/command/define-command.ts`, `packages/domain/src/command/run-command.ts` (three lines), `packages/domain/tests/security/agent-refusals.test.ts`.
+4. **The Executive's home:** `homeSalesBySegment`, `homeCash` and `homeAgents` (`apps/web/src/actions/home.ts`) run only in the companies where the person holds the block's grant. With none, they answer `null` and the page leaves the block out, as the GM's figures do. A real failure still shows its sentence.
+5. **Library entries that read nothing:** kept as the brief's role table sets them. The Inventory Manager's loan status shows only loans on orders they open (dealer orders without a lead). HR holds `reports.read` and no report's grant, so its library shows the "None of the reports covers the work your role sees" line. Recorded here for the lead to decide whether to take `reports.read` off HR or require an order read for loan status, in a follow-up.
+6. `errors.report_too_large` is now "This report has too many rows to download. Choose a shorter period, then try again."
+7. `tools/copy-lint/copy-lint.config.json`: `reportsLink` and `openAgeing` are added to the button keys (24 characters).
+8. `apps/web/js-budget.json`, `/inventory/valuation`: `maxKb` 258 with its reason updated (measured 245.6 kB with the download, plus 5 %).
+9. **Journeys** (`apps/web/e2e/reports.spec.ts`):
+   - The team lead's journey reads the last 31 days. It asserts the grid is visible with at least one row, and that every caller is one of the calling team or a seeded team leaver (`E2E team leaver <project>`, who are in that team). The old row locator matched nothing, so it had passed without checking.
+   - The Accounts journey asserts the Download button is there and that the file holds the seed's "Journey godown".
+   - The Executive now downloads the funnel grouped by source, which has a few rows on any database. On this slot's aged database the callers of company 1 this month pass the 500-row limit, and the download was correctly refused with `report_too_large`.
+   - `reports-funnel` now pictures the filters form only. With the figures masked, the page's height still grew as other journeys added leads.
+
+**Checks** (each through `heavy.sh`):
+- `pnpm typecheck`: passed after the source fixes. After the later test-only commits, `web` and `@shakti/domain` typechecks passed again.
+- ESLint on every folder touched: clean, `apps/web/e2e/reports.spec.ts` again after each edit.
+- Unit tests: domain 3321 passed (132 files); web 1389 passed, 1 skipped (185 files).
+- The changed domain suites first: `reports.test.ts`, `reports-export.test.ts`, `home-reports.test.ts` and `agent-refusals.test.ts`. 103 of 104 passed; the one failure was the seeded purchase orders missing their actors, fixed, and `home-reports.test.ts` then passed 9 of 9.
+- `pnpm test:security`:
+  - db: 2447 passed, 1 failed. `alert-counts.test.ts` inserts an `agent_configs` row for `agent:copilot` in company 3 and met `agent_configs_scope_unique`: the done stage's `e2e:seed` (`apps/web/e2e/setup/seed.ts` line 1123) had made that row at 16:17 on this slot's database. No db file changed in RP1a. The review's run on a database without the journeys' seed passed db 2448.
+  - Turbo stopped the other suites after that failure, so I ran them through `turbo run test:security --filter=@shakti/domain --filter=web --force`: domain 1919 passed (136 files), web 569 passed, 2 skipped (49 files), `Tasks: 3 successful`.
+  - The db suite needs a fresh database to run clean here; I did not run `fresh-db.sh`.
+- `pnpm copy-lint`: clean. `pnpm format:check`: all files use Prettier code style (run again at the end).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page within its budget (96 pages).
+- `reports.spec.ts` on `desktop-light`, after `e2e:seed`: 5 of 5 passed with axe on the last run (`b671a372e`). Earlier runs in this round failed on the vacuous team-lead check, the funnel picture's height and the 500-row refusal on the aged database, each fixed as above. `desktop-dark` and `phone` were not run.
+- The local, uncommitted `reports-funnel.png` from the done stage was moved aside (scratchpad) so the new element picture is written. No picture is committed.
 
 ## Review
 
