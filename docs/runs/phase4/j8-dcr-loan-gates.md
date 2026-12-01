@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the dispatch gate on a regulated subsidy (PRJ-02) and on a customer's loan (CRM-08), on every path, with definers redefined over D2's and J4's |
 | Usage | brief drafted 01-12-2026 14:30 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54333), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief; the build lane opens once D2 and J4 have merged, and the builder takes `main` in by a merge commit first |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once D2 and J4 have merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase4 §8.1](../../03-roadmap-appendix/phase4.md#81-j8-dcralmm-and-loan-gates-on-dispatch) as written, with question 5 (a): the item's DCR flag and ALMM reference (C5) say a model qualifies, the serial carries its DCR certificate number, typed or scanned at receipt, and a subsidy project's material is refused at dispatch and at `material.delivered` for a serial missing either. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The acceptance is PRD PRJ-02's first criterion ("a dispatch to a subsidy project with a serial that is not DCR-valid is refused") and CRM-08's first ("a gated dispatch … cannot be released until the loan reaches the configured state"), each by every path. Points the design leaves to you, settled here:
