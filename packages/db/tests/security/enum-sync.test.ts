@@ -464,7 +464,13 @@ const PAIRS: Record<string, readonly string[]> = {
   expense_claims_submitted_check: ['draft'],
   expense_lines_category_check: EXPENSE_CATEGORIES,
   // FN5: each step's stamp with the states that carry it; a cost entry's kind.
-  expense_claims_manager_step_check: ['manager_approved', 'approved', 'reimbursed', 'draft', 'submitted'],
+  expense_claims_manager_step_check: [
+    'manager_approved',
+    'approved',
+    'reimbursed',
+    'draft',
+    'submitted',
+  ],
   expense_claims_approved_check: ['approved', 'reimbursed'],
   expense_claims_rejected_check: ['rejected'],
   expense_claims_reimbursed_check: ['reimbursed'],

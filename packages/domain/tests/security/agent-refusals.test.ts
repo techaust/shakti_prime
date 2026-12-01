@@ -402,8 +402,7 @@ const INPUTS: Record<string, unknown> = {
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
   ...FN4_INPUTS,
   // FN5: Accounts' step of an expense claim needs finance.expense.verify (FIN-07).
-  'finance.expense.claim.accounts_approve':
-    FN5_INPUTS['finance.expense.claim.accounts_approve'],
+  'finance.expense.claim.accounts_approve': FN5_INPUTS['finance.expense.claim.accounts_approve'],
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */

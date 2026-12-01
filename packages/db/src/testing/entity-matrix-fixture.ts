@@ -1322,7 +1322,12 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         };
         for (const [purpose, fileId] of purposeFiles) {
           const hr = receiptOf[fileId];
-          rows.files.push({ key: fileId, entities: only, purpose, ...(hr === undefined ? {} : { hr }) });
+          rows.files.push({
+            key: fileId,
+            entities: only,
+            purpose,
+            ...(hr === undefined ? {} : { hr }),
+          });
         }
         rows.import_mapping_templates.push({ key: template, entities: only });
         rows.import_jobs.push({ key: job, entities: only });

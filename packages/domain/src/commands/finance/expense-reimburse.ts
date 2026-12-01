@@ -5,7 +5,6 @@ import {
   ExportExpenseReimbursementInput,
   newId,
   ReimburseExpensesInput,
-  type ExpenseClaimState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -77,7 +76,7 @@ export const reimburseExpenses = defineCommand({
       transition(
         expenseClaimMachine,
         {
-          state: 'approved' as ExpenseClaimState,
+          state: 'approved',
           claimantId: claim.createdBy,
           managerApproverId: claim.managerApprovedBy,
           lineCount: 0,

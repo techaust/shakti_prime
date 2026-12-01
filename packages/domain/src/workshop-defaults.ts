@@ -202,7 +202,10 @@ export interface WorkshopDefaults {
      */
     readonly roleLimits: Readonly<
       Partial<
-        Record<StaffRoleKey, Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>>
+        Record<
+          StaffRoleKey,
+          Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>
+        >
       >
     >;
   };

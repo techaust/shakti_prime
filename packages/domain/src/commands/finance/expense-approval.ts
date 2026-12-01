@@ -111,7 +111,12 @@ async function claimForDecision(
 }
 
 /** Fires `event` through the machine, with the claim's person as its claimant. */
-function fire(ctx: CommandContext, found: ClaimForDecision, event: ExpenseClaimEvent, reason?: string) {
+function fire(
+  ctx: CommandContext,
+  found: ClaimForDecision,
+  event: ExpenseClaimEvent,
+  reason?: string,
+) {
   return transition(
     expenseClaimMachine,
     {

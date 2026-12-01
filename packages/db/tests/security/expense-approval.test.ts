@@ -59,7 +59,10 @@ async function failure(promise: Promise<unknown>): Promise<{ code?: string; mess
   throw new Error('expected the statement to fail');
 }
 
-async function person(role: Parameters<typeof createTestPrincipal>[0], manager: string | null = null) {
+async function person(
+  role: Parameters<typeof createTestPrincipal>[0],
+  manager: string | null = null,
+) {
   const user = await createTestUser([{ entityId: E, roleKey: role }], { name: `fn5 ${role}` });
   const employee = newId();
   await asMigrator(
@@ -154,11 +157,19 @@ async function update(p: Principal, id: string, set: ReturnType<typeof sql>): Pr
 }
 
 const managerStep = (p: Principal, id: string) =>
-  update(p, id, sql`state = 'manager_approved', manager_approved_by = ${p.id}, manager_approved_at = now()`);
+  update(
+    p,
+    id,
+    sql`state = 'manager_approved', manager_approved_by = ${p.id}, manager_approved_at = now()`,
+  );
 const accountsStep = (p: Principal, id: string) =>
   update(p, id, sql`state = 'approved', approved_by = ${p.id}, approved_at = now()`);
 const rejectStep = (p: Principal, id: string, reason = 'Not a business spend') =>
-  update(p, id, sql`state = 'rejected', rejected_by = ${p.id}, rejected_at = now(), rejection_reason = ${reason}`);
+  update(
+    p,
+    id,
+    sql`state = 'rejected', rejected_by = ${p.id}, rejected_at = now(), rejection_reason = ${reason}`,
+  );
 
 async function stateOf(id: string): Promise<string | undefined> {
   const [row] = await asMigrator(
@@ -167,7 +178,12 @@ async function stateOf(id: string): Promise<string | undefined> {
   return row?.state;
 }
 
-async function visible(p: Principal, table: string, ids: string[], reader: boolean): Promise<string[]> {
+async function visible(
+  p: Principal,
+  table: string,
+  ids: string[],
+  reader: boolean,
+): Promise<string[]> {
   return withRequestContext(
     p,
     {},
@@ -291,7 +307,8 @@ describe('FN5 hand-written decisions as app_user', () => {
   it('a team approver who has left manages nobody', async () => {
     const claim = await claimOf(claimant);
     await asMigrator(
-      (m) => m`update employees set active = false, left_on = '2031-01-01' where id = ${lead.employee}`,
+      (m) =>
+        m`update employees set active = false, left_on = '2031-01-01' where id = ${lead.employee}`,
     );
     try {
       expect(await managerStep(lead.p, claim.id)).toEqual([]);
@@ -308,7 +325,11 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect((await failure(accountsStep(accounts.p, claim.id))).code).toBe('42501');
     // Stamps without their step, or another's stamp beside a step.
     expect(
-      (await failure(update(accounts.p, claim.id, sql`approved_by = ${accounts.p.id}, approved_at = now()`))).code,
+      (
+        await failure(
+          update(accounts.p, claim.id, sql`approved_by = ${accounts.p.id}, approved_at = now()`),
+        )
+      ).code,
     ).toBe('42501');
     expect(
       (
@@ -327,7 +348,11 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect(
       (
         await failure(
-          update(lead.p, claim.id, sql`state = 'manager_approved', manager_approved_by = ${gm.p.id}, manager_approved_at = now()`),
+          update(
+            lead.p,
+            claim.id,
+            sql`state = 'manager_approved', manager_approved_by = ${gm.p.id}, manager_approved_at = now()`,
+          ),
         )
       ).code,
     ).toBe('42501');
@@ -342,13 +367,17 @@ describe('FN5 hand-written decisions as app_user', () => {
     const claim = await claimOf(claimant);
     expect(await rejectStep(gm.p, claim.id)).toEqual([claim.id]);
     expect(await managerStep(gm.p, claim.id)).toEqual([]);
-    expect(await update(accounts.p, claim.id, sql`rejection_reason = 'Changed my mind'`)).toEqual([]);
+    expect(await update(accounts.p, claim.id, sql`rejection_reason = 'Changed my mind'`)).toEqual(
+      [],
+    );
     expect(
       (
         await failure(
-          asMigrator((m) => m`update expense_claims set state = 'submitted', rejected_by = null,
+          asMigrator(
+            (m) => m`update expense_claims set state = 'submitted', rejected_by = null,
                                  rejected_at = null, rejection_reason = null
-                               where id = ${claim.id}`),
+                               where id = ${claim.id}`,
+          ),
         )
       ).code,
     ).toBe('42501');
@@ -364,7 +393,11 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect(
       (
         await failure(
-          update(accounts.p, claim.id, sql`state = 'reimbursed', reimbursed_at = now(), reimbursement_id = ${newId()}`),
+          update(
+            accounts.p,
+            claim.id,
+            sql`state = 'reimbursed', reimbursed_at = now(), reimbursement_id = ${newId()}`,
+          ),
         )
       ).code,
     ).toBe('42501');
@@ -372,8 +405,10 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect(
       (
         await failure(
-          asMigrator((m) => m`update expense_claims set state = 'reimbursed', reimbursed_at = now()
-                               where id = ${claim.id}`),
+          asMigrator(
+            (m) => m`update expense_claims set state = 'reimbursed', reimbursed_at = now()
+                               where id = ${claim.id}`,
+          ),
         )
       ).code,
     ).toMatch(/^(42501|23514)$/);
@@ -468,7 +503,9 @@ describe('FN5 job cost entries and runs', () => {
         (
           await failure(
             asPrincipal(p, ({ tx }) =>
-              tx.execute(sql`select * from app.expense_reimburse_month(${E}::smallint, '1200-01-31'::date)`),
+              tx.execute(
+                sql`select * from app.expense_reimburse_month(${E}::smallint, '1200-01-31'::date)`,
+              ),
             ),
           )
         ).code,
@@ -479,7 +516,9 @@ describe('FN5 job cost entries and runs', () => {
       (
         await failure(
           asPrincipal(otherCompany, ({ tx }) =>
-            tx.execute(sql`select * from app.expense_reimburse_month(${E}::smallint, '1200-01-31'::date)`),
+            tx.execute(
+              sql`select * from app.expense_reimburse_month(${E}::smallint, '1200-01-31'::date)`,
+            ),
           ),
         )
       ).code,
@@ -490,7 +529,9 @@ describe('FN5 job cost entries and runs', () => {
         (
           await failure(
             asPrincipal(accounts.p, ({ tx }) =>
-              tx.execute(sql`select * from app.expense_reimburse_month(${E}::smallint, ${day}::date)`),
+              tx.execute(
+                sql`select * from app.expense_reimburse_month(${E}::smallint, ${day}::date)`,
+              ),
             ),
           )
         ).code,

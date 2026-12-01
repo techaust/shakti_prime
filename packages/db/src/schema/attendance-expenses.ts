@@ -291,6 +291,9 @@ export const expenseLines = pgTable(
       'expense_lines_over_limit_check',
       sql`${t.overLimit} = coalesce(${t.amount} > ${t.policyLimit}, false)`,
     ),
-    check('expense_lines_policy_limit_check', sql`${t.policyLimit} is null or ${t.policyLimit} >= 0`),
+    check(
+      'expense_lines_policy_limit_check',
+      sql`${t.policyLimit} is null or ${t.policyLimit} >= 0`,
+    ),
   ],
 );
