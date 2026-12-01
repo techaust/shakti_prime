@@ -1,0 +1,596 @@
+import {
+  newId,
+  type ExpenseClaimDecisionDto,
+  type ExpenseClaimDto,
+  type ExpenseReimbursementDto,
+  type ExpenseReimbursementExportDto,
+  type Principal,
+  type RoleKey,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestTeam,
+  createTestUser,
+  inLetters,
+  principalFor,
+  tierId,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { failureOf, runCommand } from '../../src/command/run-command';
+import {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from '../../src/commands/finance/expense-approval';
+import {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from '../../src/commands/finance/expense-reimburse';
+import { createExpenseClaim, submitExpenseClaim } from '../../src/commands/finance/expenses';
+import { istCalendarDate } from '../../src/numbering/financial-year';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+
+// FN5 (docs/03-roadmap-appendix/phase5.md §8.1, PRD FIN-07): a claim's manager step, Accounts'
+// step by someone else, a rejection with its reason, the policy limit kept on each line at submit,
+// the job cost entries of an approved claim's project lines, and the month's reimbursement with its
+// file, each claim once. The people, project and claims are this file's own, in company 2 (company
+// 1 is the wrong one). The reimbursed months are random months of a past century, so a run made
+// by an earlier pass of this file never meets this one's.
+
+const E = 2;
+const OTHER = 1;
+const SHA = 'c'.repeat(64);
+
+interface Person {
+  principal: Principal;
+  employeeId: string;
+}
+
+let lead: Person;
+let otherLead: Person;
+let claimant: Person;
+let engineer: Person;
+let gm: Person;
+let accounts: Person;
+let accounts2: Person;
+let otherCompany: Principal;
+let project: string;
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown, now?: Date): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
+  ) as Promise<T>;
+}
+
+async function failure(principal: Principal, command: AnyCommand, input: unknown, now?: Date) {
+  const error: unknown = await run(principal, command, input, now).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
+  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+}
+
+/** A person of `role` in company 2 on its staff list, managed by `managerId` when given. */
+async function person(role: RoleKey, name: string, managerId: string | null = null) {
+  const user = await createTestUser([{ entityId: E, roleKey: role }], { name });
+  const employeeId = newId();
+  await asMigrator(
+    (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, manager_id, created_by)
+             values (${employeeId}, ${E}, ${user.id}, ${name}, '2030-01-01', ${managerId},
+                     ${user.id})`,
+  );
+  return { principal: await createTestPrincipal(role, [E], { id: user.id }), employeeId };
+}
+
+async function upload(by: string): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                sha256, status, created_by)
+             values (${id}, ${E}, 'expense_receipt', 'test', ${`fn5/${id}`}, 'receipt.jpg',
+                     'image/jpeg', 1, ${SHA}, 'ready', ${by})`,
+  );
+  return id;
+}
+
+/** A confirmed order of a new customer and its project, in company 2, `assignee` on it. */
+async function newProject(by: string, assignee: string): Promise<string> {
+  const [account, site, order, id] = [newId(), newId(), newId(), newId()];
+  const team = await createTestTeam(E, 'fn5 team');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${account}, 'farm', 'fn5 suite customer', ${by})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${newId()}, ${account}, ${E}, ${by}, ${team}, ${by})`;
+      await tx`insert into customer_sites (id, account_id, type, village, created_by)
+        values (${site}, ${account}, 'borewell', 'fn5 suite village', ${by})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
+                 tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                 tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${order}, ${E}, ${`FN5/SO/2098-99/${inLetters(order.slice(-6))}`}, '2098-99', ${account},
+                'farm', ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0,
+                0, now(), ${by}, ${by})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                 segment, scheme, flow, created_by)
+        values (${id}, ${E}, ${`FN5/PRJ/2098-99/${inLetters(id.slice(-6))}`}, '2098-99', ${order},
+                ${account}, ${site}, 'farmer_pumps', 'none', 'standard', ${by})`;
+      await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${id}, ${assignee}, ${by})`;
+    }),
+  );
+  return id;
+}
+
+interface LineSpec {
+  category?: string;
+  amount?: string;
+  projectId?: string | null;
+}
+
+/** A claim of `who`, made and submitted through F4's commands (at `now` when given). */
+async function submitted(who: Person, specs: LineSpec[] = [{}], now?: Date): Promise<ExpenseClaimDto> {
+  const lines = [];
+  for (const spec of specs) {
+    lines.push({
+      id: newId(),
+      category: spec.category ?? 'fuel',
+      spentOn: '2031-03-02',
+      amount: spec.amount ?? '120.00',
+      description: 'Diesel for the site visit',
+      receiptFileId: await upload(who.principal.id),
+      projectId: spec.projectId ?? null,
+    });
+  }
+  const id = newId();
+  await run(who.principal, createExpenseClaim, { id, entityId: E, lines }, now);
+  return run<ExpenseClaimDto>(who.principal, submitExpenseClaim, { id, entityId: E }, now);
+}
+
+const decide = (claim: { id: string }) => ({ id: claim.id, entityId: E });
+
+async function managerApproved(who: Person, by: Person, now?: Date) {
+  const claim = await submitted(who, [{}], now);
+  await run(by.principal, managerApproveExpenseClaim, decide(claim), now);
+  return claim;
+}
+
+async function approved(who: Person, now?: Date) {
+  const claim = await managerApproved(who, gm, now);
+  await run(accounts.principal, accountsApproveExpenseClaim, decide(claim), now);
+  return claim;
+}
+
+async function stateOf(id: string) {
+  const [row] = await asMigrator(
+    (m) => m<{ state: string; reimbursement_id: string | null }[]>`
+      select state, reimbursement_id from expense_claims where id = ${id}`,
+  );
+  return row;
+}
+
+async function auditOf(aggregateId: string, command: string) {
+  return asMigrator(
+    (m) => m<{ outcome: string; before: unknown; after: unknown }[]>`
+      select outcome, before_json as before, after_json as after from audit_logs
+       where aggregate_id = ${aggregateId} and command = ${command} order by created_at`,
+  );
+}
+
+beforeAll(async () => {
+  gm = await person('general_manager', 'fn5 gm');
+  lead = await person('sales_team_lead', 'fn5 lead', gm.employeeId);
+  otherLead = await person('sales_team_lead', 'fn5 other lead');
+  claimant = await person('field_engineer', 'fn5 claimant', lead.employeeId);
+  engineer = await person('field_engineer', 'fn5 engineer', lead.employeeId);
+  accounts = await person('accounts', 'fn5 accounts');
+  accounts2 = await person('accounts', 'fn5 accounts two');
+  const elsewhere = await createTestUser([{ entityId: OTHER, roleKey: 'accounts' }]);
+  otherCompany = await createTestPrincipal('accounts', [OTHER], { id: elsewhere.id });
+  project = await newProject(gm.principal.id, claimant.principal.id);
+});
+
+afterAll(closeDb);
+
+describe('finance.expense.claim.manager_approve', () => {
+  it('is refused to an agent and to a principal without finance.expense.approve', async () => {
+    const claim = await submitted(claimant);
+    const agent = principalFor('agent:orchestrator', [E]);
+    for (const p of [agent, engineer.principal]) {
+      expect(await failure(p, managerApproveExpenseClaim, decide(claim))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+  });
+
+  it('is refused for a company outside the request, and to another company’s approver', async () => {
+    const claim = await submitted(claimant);
+    expect(
+      await failure(gm.principal, managerApproveExpenseClaim, { id: claim.id, entityId: OTHER }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+    expect(await failure(otherCompany, managerApproveExpenseClaim, decide(claim))).toMatchObject({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
+    expect(await stateOf(claim.id)).toMatchObject({ state: 'submitted' });
+  });
+
+  it('never lets a person approve their own claim', async () => {
+    const leads = await submitted(lead);
+    expect(await failure(lead.principal, managerApproveExpenseClaim, decide(leads))).toMatchObject(
+      { code: 'forbidden', reason: 'expense_self_approval' },
+    );
+    const gms = await submitted(gm);
+    expect(await failure(gm.principal, managerApproveExpenseClaim, decide(gms))).toMatchObject({
+      code: 'forbidden',
+      reason: 'expense_self_approval',
+    });
+  });
+
+  it('lets a team approver decide only for the people they manage', async () => {
+    const claim = await submitted(claimant);
+    // The other lead manages nobody here: the claim is not even theirs to read.
+    expect(
+      await failure(otherLead.principal, managerApproveExpenseClaim, decide(claim)),
+    ).toMatchObject({ code: 'not_found', reason: 'expense_claim_missing' });
+    const done = await run<ExpenseClaimDecisionDto>(
+      lead.principal,
+      managerApproveExpenseClaim,
+      decide(claim),
+    );
+    expect(done).toMatchObject({ state: 'manager_approved', approvedAt: null });
+    expect(done.managerApprovedAt).not.toBeNull();
+    const [row] = await auditOf(claim.id, 'finance.expense.claim.manager_approve');
+    expect(row).toMatchObject({
+      outcome: 'ok',
+      before: { state: 'submitted', claimTotal: '120.00', rejectionReason: null },
+      after: { state: 'manager_approved', claimTotal: '120.00', rejectionReason: null },
+    });
+  });
+
+  it('lets the GM decide for anyone in the company, once', async () => {
+    const claim = await submitted(otherLead);
+    await run(gm.principal, managerApproveExpenseClaim, decide(claim));
+    expect(await failure(gm.principal, managerApproveExpenseClaim, decide(claim))).toMatchObject({
+      code: 'conflict',
+      reason: 'expense_claim_transition_not_allowed',
+    });
+  });
+
+  it('reaches no draft', async () => {
+    const id = newId();
+    await run(claimant.principal, createExpenseClaim, { id, entityId: E, lines: [] });
+    for (const p of [lead, gm, accounts]) {
+      expect(await failure(p.principal, managerApproveExpenseClaim, decide({ id }))).toMatchObject({
+        code: 'not_found',
+        reason: 'expense_claim_missing',
+      });
+    }
+  });
+});
+
+describe('finance.expense.claim.accounts_approve', () => {
+  it('is refused at the guard without finance.expense.verify', async () => {
+    const claim = await managerApproved(claimant, lead);
+    for (const p of [lead.principal, gm.principal, principalFor('agent:orchestrator', [E])]) {
+      expect(await failure(p, accountsApproveExpenseClaim, decide(claim))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+    expect(await failure(otherCompany, accountsApproveExpenseClaim, decide(claim))).toMatchObject({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
+  });
+
+  it('is never taken by the manager approver, nor on one’s own claim', async () => {
+    const claim = await managerApproved(claimant, accounts);
+    expect(
+      await failure(accounts.principal, accountsApproveExpenseClaim, decide(claim)),
+    ).toMatchObject({ code: 'forbidden', reason: 'expense_accounts_step' });
+    const own = await managerApproved(accounts, gm);
+    expect(await failure(accounts.principal, accountsApproveExpenseClaim, decide(own))).toMatchObject(
+      { code: 'forbidden', reason: 'expense_self_approval' },
+    );
+    // Someone else in Accounts takes both.
+    await run(accounts2.principal, accountsApproveExpenseClaim, decide(claim));
+    await run(accounts2.principal, accountsApproveExpenseClaim, decide(own));
+    expect(await stateOf(claim.id)).toMatchObject({ state: 'approved' });
+    expect(await stateOf(own.id)).toMatchObject({ state: 'approved' });
+  });
+
+  it('is never taken before the manager step', async () => {
+    const claim = await submitted(claimant);
+    expect(
+      await failure(accounts.principal, accountsApproveExpenseClaim, decide(claim)),
+    ).toMatchObject({ code: 'conflict', reason: 'expense_claim_transition_not_allowed' });
+  });
+
+  it('writes one expense job cost entry per project line, none for overhead, once', async () => {
+    const claim = await submitted(claimant, [
+      { projectId: project, amount: '300.00', category: 'travel' },
+      { projectId: project, amount: '45.50', category: 'food' },
+      { projectId: null, amount: '80.00' },
+    ]);
+    await run(lead.principal, managerApproveExpenseClaim, decide(claim));
+    const done = await run<ExpenseClaimDecisionDto>(
+      accounts.principal,
+      accountsApproveExpenseClaim,
+      decide(claim),
+    );
+    expect(done).toMatchObject({ state: 'approved', total: '425.50' });
+    const entries = () =>
+      asMigrator(
+        (m) => m<{ project_id: string; type: string; amount: string; ref_type: string }[]>`
+          select j.project_id, j.type, j.amount::text as amount, j.ref_type
+            from job_cost_entries j join expense_lines l on l.id = j.ref_id
+           where l.claim_id = ${claim.id} order by j.amount`,
+      );
+    expect(await entries()).toEqual([
+      { project_id: project, type: 'expense', amount: '45.50', ref_type: 'expense_line' },
+      { project_id: project, type: 'expense', amount: '300.00', ref_type: 'expense_line' },
+    ]);
+    // A repeat, or two at once, write nothing twice.
+    const again = () =>
+      asPrincipal(accounts2.principal, async ({ tx }) => {
+        const rows = (await tx.execute(
+          sql`select app.expense_claim_cost_entries(${claim.id}::uuid) as n`,
+        )) as unknown as { n: number }[];
+        return rows[0]?.n;
+      });
+    expect(await Promise.all([again(), again()])).toEqual([0, 0]);
+    expect(await entries()).toHaveLength(2);
+    // No cost reaches the audit trail: the claim's state and total alone.
+    const [row] = await auditOf(claim.id, 'finance.expense.claim.accounts_approve');
+    expect(row?.after).toEqual({
+      state: 'approved',
+      claimTotal: '425.50',
+      rejectionReason: null,
+    });
+  });
+});
+
+describe('finance.expense.claim.reject', () => {
+  it('needs a reason, and is never the claimant’s', async () => {
+    const claim = await submitted(lead);
+    expect(
+      await failure(gm.principal, rejectExpenseClaim, { ...decide(claim), reason: ' x ' }),
+    ).toMatchObject({ code: 'validation_failed' });
+    expect(
+      await failure(lead.principal, rejectExpenseClaim, { ...decide(claim), reason: 'Wrong bill' }),
+    ).toMatchObject({ code: 'forbidden', reason: 'expense_self_approval' });
+    expect(
+      await failure(engineer.principal, rejectExpenseClaim, {
+        ...decide(claim),
+        reason: 'Wrong bill',
+      }),
+    ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    expect(
+      await failure(otherCompany, rejectExpenseClaim, { ...decide(claim), reason: 'Wrong bill' }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+  });
+
+  it('rejects at either step with the reason, and a rejected claim is final', async () => {
+    const first = await submitted(claimant);
+    const rejected = await run<ExpenseClaimDecisionDto>(lead.principal, rejectExpenseClaim, {
+      ...decide(first),
+      reason: '  The bill is for a personal trip  ',
+    });
+    expect(rejected).toMatchObject({
+      state: 'rejected',
+      rejectionReason: 'The bill is for a personal trip',
+    });
+    const second = await managerApproved(claimant, lead);
+    await run(accounts.principal, rejectExpenseClaim, {
+      ...decide(second),
+      reason: 'No receipt date',
+    });
+    for (const claim of [first, second]) {
+      for (const [p, command, input] of [
+        [gm, managerApproveExpenseClaim, decide(claim)],
+        [accounts2, accountsApproveExpenseClaim, decide(claim)],
+        [gm, rejectExpenseClaim, { ...decide(claim), reason: 'Once more' }],
+      ] as const) {
+        expect(await failure(p.principal, command, input)).toMatchObject({
+          code: 'conflict',
+          reason: 'expense_claim_transition_not_allowed',
+        });
+      }
+      expect(await stateOf(claim.id)).toMatchObject({ state: 'rejected' });
+    }
+    const [row] = await auditOf(first.id, 'finance.expense.claim.reject');
+    expect(row?.after).toEqual({
+      state: 'rejected',
+      claimTotal: '120.00',
+      rejectionReason: 'The bill is for a personal trip',
+    });
+  });
+});
+
+describe('policy limits at submit (HR-3)', () => {
+  type Limits = {
+    categoryLimits: Record<string, string | null>;
+    roleLimits: Record<string, Record<string, string>>;
+  };
+  const limits = WORKSHOP_DEFAULTS.expenses as unknown as Limits;
+
+  async function linesOf(id: string) {
+    return asMigrator(
+      (m) => m<{ category: string; amount: string; policy_limit: string | null; over_limit: boolean }[]>`
+        select category, amount::text as amount, policy_limit::text as policy_limit, over_limit
+          from expense_lines where claim_id = ${id} order by category, amount`,
+    );
+  }
+
+  it('flags a line over the limit its person had, keeps that limit, and never refuses it', async () => {
+    const [category, role] = [{ ...limits.categoryLimits }, { ...limits.roleLimits }];
+    let claim: ExpenseClaimDto;
+    try {
+      limits.categoryLimits = { ...category, fuel: '500.00', travel: '1000.00' };
+      limits.roleLimits = { field_engineer: { travel: '300.00' } };
+      claim = await submitted(claimant, [
+        { category: 'fuel', amount: '500.01' },
+        { category: 'fuel', amount: '500.00' },
+        { category: 'travel', amount: '300.50' },
+        { category: 'food', amount: '9999.00' },
+      ]);
+      expect(claim.state).toBe('submitted');
+      expect(claim.lines.filter((l) => l.overLimit)).toHaveLength(2);
+    } finally {
+      limits.categoryLimits = category;
+      limits.roleLimits = role;
+    }
+    // The limits are gone again; the line keeps the one it was submitted with.
+    expect(await linesOf(claim.id)).toEqual([
+      { category: 'food', amount: '9999.00', policy_limit: null, over_limit: false },
+      { category: 'fuel', amount: '500.00', policy_limit: '500.00', over_limit: false },
+      { category: 'fuel', amount: '500.01', policy_limit: '500.00', over_limit: true },
+      { category: 'travel', amount: '300.50', policy_limit: '300.00', over_limit: true },
+    ]);
+  });
+
+  it('flags nothing with no limit', async () => {
+    const claim = await submitted(claimant, [{ category: 'fuel', amount: '999999.00' }]);
+    expect(await linesOf(claim.id)).toEqual([
+      { category: 'fuel', amount: '999999.00', policy_limit: null, over_limit: false },
+    ]);
+  });
+});
+
+describe('finance.expense.reimburse and its file', () => {
+  /** A random month of a past century, and the one after it. */
+  const year = 1100 + Math.floor(Math.random() * 880);
+  const month = 1 + Math.floor(Math.random() * 11);
+  const label = (y: number, m: number) => `${String(y)}-${String(m).padStart(2, '0')}`;
+  const [first, second] = [label(year, month), label(year, month + 1)];
+  const inMonth = (m: string, day: number) => new Date(`${m}-${String(day).padStart(2, '0')}T06:00:00Z`);
+
+  it('is refused at the guard without finance.payment.write, and outside the request', async () => {
+    for (const p of [gm.principal, lead.principal, principalFor('agent:orchestrator', [E])]) {
+      expect(
+        await failure(p, reimburseExpenses, { entityId: E, month: first }),
+      ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    }
+    expect(
+      await failure(otherCompany, reimburseExpenses, { entityId: E, month: first }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+  });
+
+  it('refuses a month not yet over in India, and a month with nothing to pay records nothing', async () => {
+    const running = istCalendarDate(new Date()).slice(0, 7);
+    expect(
+      await failure(accounts.principal, reimburseExpenses, { entityId: E, month: running }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'expense_month_open' });
+    const empty = label(1000 + Math.floor(Math.random() * 90), 1 + Math.floor(Math.random() * 12));
+    expect(
+      await failure(accounts.principal, reimburseExpenses, { entityId: E, month: empty }),
+    ).toMatchObject({ code: 'conflict', reason: 'expense_reimburse_none' });
+    const runs = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from expense_reimbursements
+                                  where entity_id = ${E} and to_char(month_end, 'YYYY-MM') = ${empty}`,
+    );
+    expect(runs[0]?.n).toBe(0);
+  });
+
+  it('pays each approved claim once, a late one in the next month, never an undecided one', async () => {
+    const early = await approved(claimant, inMonth(first, 10));
+    const waiting = await submitted(claimant, [{}], inMonth(first, 11));
+    const halfway = await managerApproved(claimant, lead, inMonth(first, 12));
+    const refused = await submitted(claimant, [{}], inMonth(first, 13));
+    await run(gm.principal, rejectExpenseClaim, { ...decide(refused), reason: 'Not ours' }, inMonth(first, 14));
+
+    // Two runs of the first month at once give one.
+    const both = await Promise.allSettled([
+      run<ExpenseReimbursementDto>(accounts.principal, reimburseExpenses, { entityId: E, month: first }),
+      run<ExpenseReimbursementDto>(accounts2.principal, reimburseExpenses, { entityId: E, month: first }),
+    ]);
+    const made = both.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    expect(made).toHaveLength(1);
+    const lost = both.find((r) => r.status === 'rejected');
+    expect((lost as PromiseRejectedResult).reason).toMatchObject({
+      code: 'conflict',
+      details: { reason: 'expense_month_reimbursed' },
+    });
+    const run1 = made[0] as ExpenseReimbursementDto;
+    expect(run1.monthEnd.slice(0, 7)).toBe(first);
+    expect(await stateOf(early.id)).toEqual({ state: 'reimbursed', reimbursement_id: run1.id });
+    for (const claim of [waiting, halfway, refused]) {
+      expect((await stateOf(claim.id))?.reimbursement_id).toBeNull();
+    }
+
+    // Approved in the first month, after its run: it goes into the second month's.
+    const late = await approved(claimant, inMonth(first, 25));
+    expect(await failure(accounts.principal, reimburseExpenses, { entityId: E, month: first })).toMatchObject({
+      code: 'conflict',
+      reason: 'expense_month_reimbursed',
+    });
+    const run2 = await run<ExpenseReimbursementDto>(accounts2.principal, reimburseExpenses, {
+      entityId: E,
+      month: second,
+    });
+    expect(await stateOf(late.id)).toEqual({ state: 'reimbursed', reimbursement_id: run2.id });
+    expect(await stateOf(early.id)).toEqual({ state: 'reimbursed', reimbursement_id: run1.id });
+    for (const claim of [waiting, halfway, refused]) {
+      expect((await stateOf(claim.id))?.reimbursement_id).toBeNull();
+    }
+
+    // Each run's file lists each of its claims once.
+    for (const [r, claim] of [
+      [run1, early],
+      [run2, late],
+    ] as const) {
+      const file = await run<ExpenseReimbursementExportDto>(
+        accounts.principal,
+        exportExpenseReimbursement,
+        { id: r.id, entityId: E },
+      );
+      const ids = file.rows.map((row) => row.claimId);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toHaveLength(r.claimCount);
+      expect(file.rows.find((row) => row.claimId === claim.id)).toMatchObject({
+        person: 'fn5 claimant',
+        total: '120.00',
+        categories: ['fuel'],
+      });
+    }
+    // The download is audited with the company, the month and the row count, never an amount.
+    const rows = await asMigrator(
+      (m) => m<{ entity_id: number; after: unknown }[]>`
+        select entity_id, after_json as after from audit_logs
+         where command = 'finance.expense.reimbursement.export' and actor_principal_id = ${accounts.principal.id}
+         order by created_at`,
+    );
+    expect(rows.map((r) => r.after)).toEqual([
+      { monthEnd: run1.monthEnd, rowCount: run1.claimCount },
+      { monthEnd: run2.monthEnd, rowCount: run2.claimCount },
+    ]);
+    expect(rows.every((r) => r.entity_id === E)).toBe(true);
+  });
+
+  it('exports only with finance.payment.write, in the run’s company', async () => {
+    const [r] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from expense_reimbursements where entity_id = ${E} limit 1`,
+    );
+    const input = { id: r?.id, entityId: E };
+    for (const p of [gm.principal, lead.principal]) {
+      expect(await failure(p, exportExpenseReimbursement, input)).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+    expect(await failure(otherCompany, exportExpenseReimbursement, input)).toMatchObject({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
+  });
+});
