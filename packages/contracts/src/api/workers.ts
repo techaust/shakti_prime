@@ -127,6 +127,22 @@ export const ReorderWorkerResponse = z
   .strict();
 export type ReorderWorkerResponse = z.infer<typeof ReorderWorkerResponse>;
 
+// --- AU1: the nightly demotion check (docs/03-roadmap-appendix/phase6.md §5) --------------------
+/**
+ * The nightly demotion check (`agents.autonomy.demote_check`, AU1), called by the QStash schedule
+ * `agent-demotion-<environment>` with an empty body: every company in turn, as `system:workers`,
+ * each Automatic action type whose last seven days fall under the rule back to Needs approval.
+ */
+export const AgentDemotionWorkerBody = z.object({}).strict();
+export type AgentDemotionWorkerBody = z.infer<typeof AgentDemotionWorkerBody>;
+
+/** What one run did: the companies and Automatic action types checked, those demoted. */
+export const AgentDemotionWorkerResponse = z
+  .object({ companies: Count, checked: Count, demoted: Count, done: z.boolean() })
+  .strict();
+export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
 /**
  * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
  * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company

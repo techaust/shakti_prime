@@ -224,6 +224,10 @@ const ACTIONS = {
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
   'agents.killswitch.set': 'agentKillSwitchSet',
+  // AU1 promotion, Automatic and demotion.
+  'agents.promotion.signoff': 'promotionSignoff',
+  'agents.autonomy.demote_check': 'demotionCheck',
+  'agents.reversal.note': 'reversalNote',
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
@@ -484,6 +488,9 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -665,6 +672,8 @@ const CODE_GROUPS = [
   'autonomy',
   'runOutcome',
   'agentFilterReason',
+  // AU1
+  'agentDemotionCause',
   'knowledgeState',
   'knowledgeSensitivity',
   'knowledgeSource',
@@ -1091,6 +1100,16 @@ const FIELD_KINDS = [
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
   ['enabled', 'yesNo'],
+  // AU1 promotion, Automatic and demotion
+  ['decided', 'number'],
+  ['unedited', 'number'],
+  ['editedCount', 'number'],
+  ['rejectedCount', 'number'],
+  ['uneditedPct', 'percent'],
+  ['windowDays', 'number'],
+  ['demotionCause', 'agentDemotionCause'],
+  ['reversedAt', 'time'],
+  ['refusalReason', 'errorCode'],
   // The Knowledge Vault
   ['sensitivity', 'knowledgeSensitivity'],
   ['sourceType', 'knowledgeSource'],

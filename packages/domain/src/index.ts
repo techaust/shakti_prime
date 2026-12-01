@@ -845,7 +845,7 @@ export {
 } from './ai/models';
 export {
   AGENT_ACTION_TYPES,
-  AUTOMATIC_AVAILABLE,
+  automaticAvailable,
   automaticEarned,
   isShadowOnly,
 } from './ai/action-types';
@@ -901,6 +901,10 @@ export type { ConciergeRunFacts } from './ai/concierge/facts';
 export type { ConciergeSkip } from './ai/concierge/read-facts';
 export { maskForModel, labelUntrusted } from './privacy/model-text';
 export { recordAgentRun } from './commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+export { signOffPromotion } from './commands/agents/promotion';
+export { checkDemotions, noteReversal } from './commands/agents/demotion';
+export { loadPromotionReport } from './queries/agents/promotion-report';
 export { recordCopilotNote } from './commands/agents/notes';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';

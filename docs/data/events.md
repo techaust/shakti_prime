@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [tally](#tally)
 - [Payloads](#payloads)
 
 ## Rules
@@ -54,7 +55,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-105 types, 38 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+110 types, 42 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -196,6 +197,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`agents.brief.requested`](#agentsbriefrequested) | A person asked the Caller Co-pilot for a brief on a lead; the brief worker writes one unless the lead had one within the hour. | `agents.brief.request` | `POST /api/v1/workers/outbox/agents.brief.requested` (QStash URL group `evt-agents.brief.requested`) |
+| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told. | `agents.run.record` | `POST /api/v1/workers/outbox/agents.action.executed` (QStash URL group `evt-agents.action.executed`) |
+| [`agents.autonomy.demoted`](#agentsautonomydemoted) | An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told. | `agents.autonomy.demote_check`, `agents.reversal.note` | `POST /api/v1/workers/outbox/agents.autonomy.demoted` (QStash URL group `evt-agents.autonomy.demoted`) |
 
 ### calls
 
@@ -249,6 +252,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`finance.milestones.plan_failed`](#financemilestonesplan_failed) | The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned. | `finance.milestone.plan_confirmed` | `POST /api/v1/workers/outbox/finance.milestones.plan_failed` (QStash URL group `evt-finance.milestones.plan_failed`) |
 | [`finance.milestone.waived`](#financemilestonewaived) | The Executive waived a payment milestone of an order, with a reason. | `finance.milestone.waive` | none |
 | [`finance.terms.published`](#financetermspublished) | An Executive published a new version of a company's payment terms for a segment. | `finance.terms.publish` | none |
+| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link` | none |
 
 ### projects
 
@@ -260,6 +264,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+
+### tally
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`tally.batch.ingested`](#tallybatchingested) | A Tally connector's batch stored new or changed sales, receipts or credit notes of a company (`vouchers` of them); the platform reconciles them. | `tally.batch.ingest` | `POST /api/v1/workers/outbox/tally.batch.ingested` (QStash URL group `evt-tally.batch.ingested`) |
+| [`tally.vouchers.tombstoned`](#tallyvoucherstombstoned) | Vouchers of a company gone from Tally's daily list became tombstones (`count` of them); the platform undoes what they did. | `tally.snapshot.record`, `tally.snapshot.confirm` | `POST /api/v1/workers/outbox/tally.vouchers.tombstoned` (QStash URL group `evt-tally.vouchers.tombstoned`) |
 
 ## Payloads
 
@@ -675,6 +686,24 @@ No fields apart from `v`.
 |---|---|
 | `requestedById` | id |
 
+### agents.action.executed
+
+| Field | Type |
+|---|---|
+| `agent` | text from 1 to 40 characters |
+| `actionType` | text from 1 to 40 characters |
+| `subjectType` | one of `opportunity`, `account` |
+| `subjectId` | id |
+| `assigneeId` | id or null |
+
+### agents.autonomy.demoted
+
+| Field | Type |
+|---|---|
+| `agent` | text from 1 to 40 characters |
+| `actionType` | text from 1 to 40 characters |
+| `cause` | one of `unedited_share_low`, `reversed` |
+
 ### calls.dial.completed
 
 | Field | Type |
@@ -1030,3 +1059,21 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### tally.batch.ingested
+
+| Field | Type |
+|---|---|
+| `vouchers` | whole number from 1 |
+
+### tally.vouchers.tombstoned
+
+| Field | Type |
+|---|---|
+| `count` | whole number from 1 |
+
+### finance.order.paid
+
+| Field | Type |
+|---|---|
+| `voucherId` | id |

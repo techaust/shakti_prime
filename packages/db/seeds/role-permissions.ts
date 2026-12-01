@@ -409,6 +409,10 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // TC3: the platform's matching of Tally records to their orders; no person's role holds it
   // (SECURITY §3.3).
   'finance.recon.match': {},
+  // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5), and the
+  // platform's nightly demotion check, which no person's role holds (SECURITY §3.3).
+  'agents.promotion.signoff': { ...EXEC },
+  'agents.autonomy.demote': {},
   // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
   'finance.reminders.process': {},
 };
