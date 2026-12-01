@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): offline sync of commands, with conflicts |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort, on the seat's own account (early check, done and the fix round) |
-| State | prepped for integration (main 055332d8 taken in, finding 9 fixed) |
-| Next step | the lead integrates and opens the pull request |
+| State | merged (#312, 29-11-2026) |
+| Next step | none |
 
 ## Brief
 Build [phase4 §7.4](../../03-roadmap-appendix/phase4.md#74-f2-sync-engine-and-conflict-review) as written, with ADR 0012 (accepted). Read `packages/contracts/src/api/sync.ts` first; it is the protocol. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
