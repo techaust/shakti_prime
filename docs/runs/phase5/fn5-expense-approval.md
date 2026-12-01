@@ -1,0 +1,211 @@
+# FN5 Expense approval and reimbursement (Phase 5, wave 3)
+
+| | |
+|---|---|
+| Branch | `feat/fn5-expense-approval` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
+| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money paid to staff, an approval chain that must never let a person approve their own claim, and job costs behind `finance.cost.read` |
+| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high) |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief; the build lane opens once F4 (`feat/f4-attendance-expenses`) has merged. FN5 is on the critical path (FN5 → FN6 → RP1b) |
+
+## Brief
+Build [phase5 §8.1](../../03-roadmap-appendix/phase5.md#81-fn5-expense-approval-and-reimbursement) as written, with PRD FIN-07's criteria: a line over its policy limit is flagged; a claim is paid only after the manager's and Accounts' approval; the monthly export lists every approved claim once. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
+
+**What this slice needs first.** F4 (queued on `feat/f4-attendance-expenses`, run file `f4-attendance-expenses.md` of Phase 4 on that branch) owns `expense_claims`, `expense_lines`, the `expense-claim` machine's `create` and `submit`, `app.expense_claims_guard()`, the `expense_receipt` file purpose, `lineOverLimit()` and `WORKSHOP_DEFAULTS.expenses`, and the web's My expenses. None of them is on `main` yet. Do not start before F4 has merged. Then take `main` into this branch by a merge commit (never a rebase) and build on F4's code as merged. HR1 (merged: `employees.manager_id`, `app.hr_manages()`, the leave approval's scope rule) is the precedent for the manager step.
+
+Points the design leaves open, settled here:
+
+1. **The manager step (`manager.approve`).**
+   - `submitted` → `manager_approved`, with `finance.expense.approve`, never on one's own claim (the machine's `notOwnClaim`).
+   - At team scope (the Sales Lead), the approver decides only for the people they manage: the claimant's `employees.manager_id` is the caller's own active employee record in the claim's company. This is HR1's leave rule (`assertApproverScope()` in `commands/hr/leave.ts`). Lift it into one shared helper beside HR1's rows and use it from both, with no change to leave's behaviour (lead to confirm).
+   - At entity scope (the GM, the Project Manager, Accounts) or all (the Executive), the approver decides for anyone in the company, as SECURITY §3.2 grants (lead to confirm).
+   - The machine record's `claimantId` is the claim's `employees.user_id`, read by the command itself. F4's review finding 8 left this for FN5: never take the acting principal.
+2. **The Accounts step (`accounts.approve`).**
+   - `manager_approved` → `approved`, with `finance.expense.verify` for the company.
+   - Never on one's own claim, and never by the person who gave the manager approval (the machine's `accountsStep`), so two different people always approve.
+   - Its effect `cost_entry` is in point 5.
+3. **Reject.**
+   - From `submitted` or `manager_approved`, with `finance.expense.approve` in the scope of point 1 (Accounts holds it for its company, so it rejects at its own step). A reason of 3 to 300 characters is required, and the approver is never the claimant.
+   - `rejected` is final. The person makes a new claim and photographs the receipts again, because `expense_lines_receipt_unique` keeps a receipt on one line for good (lead to confirm).
+   - Take `proposed` off `reject` in the machine; the design names it.
+   - Approval and rejection are of the whole claim, never of single lines (lead to confirm).
+4. **Policy limits (HR-3; none until given).**
+   - Extend `WORKSHOP_DEFAULTS.expenses` with `roleLimits`: per role key and category, `numeric(14,2)` text, empty. Keep F4's `categoryLimits` (all null) as the default for any role. Invent no value: both stay empty until HR-3 answers (phase5 §10).
+   - The limit that applies to a line is the highest that any of the claimant's roles in the claim's company has for the category; with none, the category's limit; with neither, no limit (lead to confirm).
+   - The flag is set at `submit` from the claimant's roles at that moment. Add `expense_lines.policy_limit` (`numeric(14,2)`, null for no limit) holding the limit that applied, so the approver sees the same limit later, whatever the defaults become. `over_limit` is `amount > policy_limit`, with a check constraint (lead to confirm). This is one change to F4's `finance.expense.claim.submit` and `lineOverLimit()`, kept under a comment naming FN5.
+   - A line over its limit is flagged and shown, never refused. The approver's list and the claim page show each such line, with its limit and by how much it is over.
+5. **Job cost entries (the `cost_entry` effect).**
+   - `job_cost_entries` does not exist yet. DATABASE §6.7 plans it, FN5 is its first writer, and FN6 adds the others. Create it with DATABASE's columns:
+     - `entity_id`, `project_id` or `so_id` (exactly one), `type` (`material`, `labour`, `expense`, `warranty`, `other`);
+     - `amount` `numeric(14,2)`, `incurred_on` (the spend's day), `ref_type`, `ref_id`;
+     - `created_at`, `created_by`.
+   - It is append-only, unique on `(ref_type, ref_id)` so a source is never costed twice, and has forced row security.
+   - It is read only with `finance.cost.read` for the company, on both pools. No request role inserts, changes or deletes a row.
+   - Rows are written by one definer, `app.expense_claim_cost_entries(claim)` (`search_path = ''`, checks `finance.expense.verify` for the claim's company and that the claim is `approved`). It writes one `expense` row per line with a project (`ref_type` `expense_line`), with `on conflict do nothing`, in the Accounts step's transaction.
+   - A line with no project is overhead and writes no job cost entry, because a job cost is a project's or an order's. Overhead is read from the approved lines themselves (lead to confirm).
+   - No cost figure goes into an event, an audit value or a DTO read without `finance.cost.read`.
+6. **The monthly reimbursement (`reimburse`).**
+   - New table `expense_reimbursements`, append-only:
+     - `entity_id`, `month_end` (the month's last day, as FN4 stores a month);
+     - `claim_count`, `total`, `created_at`, `created_by`;
+     - unique on `(entity_id, month_end)`.
+   - New column `expense_claims.reimbursement_id`: a composite foreign key with the company, set once and never changed.
+   - One definer, `app.expense_reimburse_month(entity, month_end)`, with `finance.payment.write` for the company, does the whole run in one transaction. It creates the run, locks in id order every claim in `approved` whose `approved_at` falls before the next month's first instant in India (IST), and moves each to `reimbursed` with the run's id and a stamp.
+   - A run for a month not yet over in India is refused. So is a run that would take no claim, which records nothing (lead to confirm).
+   - A claim approved after its month's run goes into the next month's run. Two runs of one month at once give one run (the unique key, mapped through `constraintReasons`).
+   - The command `finance.expense.reimburse` fires `reimburse` per claim through the machine. A reimbursement is the BOS's record that Accounts pays the claim; it is not a `payments` row (TC3's, customers' money).
+   - Take `system: true` off `reimburse` in the machine, because no platform job fires it (lead to confirm).
+7. **The export.**
+   - The command `finance.expense.reimbursement.export` (`reports.export` with `finance.payment.write`, people only) downloads one run as CSV through the existing `csvText()`, as FN3's ageing download does.
+   - It has one row per claim: the person, the company, the claim's submitted and approved days, its total and its lines' categories.
+   - It is audited with the company, the month and the row count, never an amount (RPT-02).
+   - HR4's sheet for the CA reads the same runs later; the `.xlsx` is HR4's (question 9) (lead to confirm).
+8. **Database rules.** All of these are in FN5's custom migration, under comments naming FN5.
+   - New columns on `expense_claims`:
+     - `manager_approved_at`, `approved_at`;
+     - `rejected_by`, `rejected_at`, `rejection_reason`;
+     - `reimbursed_at`, `reimbursement_id`;
+     - check constraints that tie each stamp to its state.
+   - A new index for the approvers' lists on `(entity_id, state, submitted_at, id)`.
+   - **Read.** Widen claim reads with a new permissive policy on `expense_claims`, beside F4's, and leave F4's own-claims policy as it is. A non-claimant reads a claim only once it is out of `draft`, and only as one of these:
+     - a holder of `finance.expense.approve`, `finance.expense.verify` or `finance.payment.write` for the company;
+     - a team-scope approver for the people they manage, through a new definer of FN5's own, `app.expense_manages(employee)`, which answers only to holders of `finance.expense.approve:team`.
+     - Lines are read with their claim (F4's policy already does).
+   - **Update.**
+     - A new update policy and column grants let the deciders write only the state, its stamps, the reason and `updated_by`.
+     - Redefine `app.expense_claims_guard()` from F4's latest text, keeping its draft → submitted rule word for word. It must also hold every FN5 move for any write: the permission and scope of each step, never one's own claim, the Accounts step never by the manager approver, a reason on reject, `reimbursed` only with a run's id, and each stamp only in its own step (H3's L2 lesson). Nothing changes once `rejected` or `reimbursed`.
+     - Do not redefine `app.hr_manages()` or `employees_read`, which carries the phone.
+   - **Names.** The approvers' lists read the claimant's name through a definer that answers only for a claim the caller reads (lead to confirm).
+   - **Receipts.**
+     - A new `files` policy, `files_expense_receipt_approver_read`, opens an `expense_receipt` to whoever reads the line that names it.
+     - Do not redefine `app.file_purpose_grant()`: F4, J6 and others redefine it.
+   - The testing lists (`ENTITY_TABLES`), the role × company fixture, `app_reader` grants, `NARROWER`, `enum-sync` and DATABASE §6.7 rows for the two new tables and the new columns.
+9. **Commands.** Every command is people only, audited with the claim's state, its total and the reason (never a line's amount or a cost), and in the agent refusal sweep. Each has its denied, wrong-company and happy-path tests.
+   - `finance.expense.claim.manager_approve`
+   - `finance.expense.claim.accounts_approve`
+   - `finance.expense.claim.reject`
+   - `finance.expense.reimburse`
+   - `finance.expense.reimbursement.export`
+
+   No event is emitted, since no worker consumes one: FN6 reads `job_cost_entries` and HR4 reads the runs. Add an ids-only event only if the lead wants an approver notified (lead to confirm). No new permission: every key exists in the catalogue and the seed.
+10. **Screens** (web only; the field app's claims show the new states through F4's sync as they are).
+    - **Finance › Expense claims, `/finance/expenses`.** A menu entry with `anyOf` `finance.expense.approve` (team), `finance.expense.verify` and `finance.payment.write` (entity).
+      - It lists claims by company and by state. "Waiting for me" holds the claims whose next step the caller may take, and never the caller's own.
+      - Each row shows the person, the submitted day, the total and the over-limit flag.
+    - **The claim, `/finance/expenses/[id]`.** Its lines, with category, day, amount, project or overhead and an over-limit flag with the limit; each receipt opens in place.
+      - It shows who approved each step and when.
+      - Approve (named for the step) and Reject (with a reason in the dialog's field) are shown only to someone who may take the step. Neither shows on one's own claim.
+    - **Reimbursements, `/finance/expenses/reimbursements`.**
+      - Each company's monthly runs.
+      - Pay a month: the approved claims and the total, then a confirmation.
+      - Each run's download.
+    - **F4's My expenses.** It shows a rejected claim's reason and each step's day: one addition, under a comment naming FN5.
+    - The page helpers go in `apps/web/src/screens/expense-approval.ts`. Copy in `en.json` (`finance.expenses.*`), with new button keys in `copy-lint.config.json`.
+    - The pages' budgets go in `js-budget.json` as measured. It is a checks file, so the pull request needs the owner's `checks-ok`. Drop any shared page's raise if the menu-rendering slice (DECISIONS 01-12-2026) has merged.
+11. **Journeys** (`apps/web/e2e/expense-approval.spec.ts`, with axe and snapshots, its seed in `e2e/setup/`). The seed gives F4's office person a manager on the staff list.
+    1. The person submits a claim with a project line over a test limit and an overhead line.
+    2. Their manager (a Sales Lead) sees it waiting, with the over-limit flag, and approves it. The manager's own claim shows no Approve.
+    3. Accounts approves it, and rejects another claim with a reason. The claimant sees that reason on My expenses.
+    4. Accounts pays the month and downloads the file.
+    5. A Field Engineer has no menu entry and gets not-found on `/finance/expenses`.
+
+    The test limit comes from the seed's own fixture, never from `WORKSHOP_DEFAULTS` (lead to confirm).
+12. **Measures.** Run `EXPLAIN (ANALYZE)` at volume (2,000 people and 40,000 claims per company, as F4's spike) on:
+    - the waiting list for Accounts, for the GM and for a team lead;
+    - the claim page;
+    - the run's selection of a month's approved claims;
+    - the export.
+
+    Extend F4's spike, `packages/domain/tests/spike/attendance-expenses-explain.ts`, or add an FN5 spike beside it.
+13. **Documents.**
+    - phase5 §8.1's "Built (FN5)" note.
+    - DATABASE §6.7.
+    - SECURITY: the FN5 line, with §3.2 unchanged.
+    - PRD FIN-07's test row.
+    - `docs/data` and `docs/state-machines`, regenerated.
+
+**Early check (Tier A):** once the tables, the columns, the policies, the guard, the definers, the machine's changes, the five commands and their tests are committed, write a short report and push `report: fn5-expense-approval early check`, then stop. The tests to commit first:
+- **The chain.** On real Postgres, a claim goes submitted → manager → Accounts → reimbursed. Each of these is refused, both by the command and by a hand-written update as `app_user`:
+  - one's own claim at each step;
+  - the Accounts step by the manager approver;
+  - a team approver for someone they do not manage;
+  - another company's approver.
+
+  A draft reaches no approver on either pool, and a rejected or reimbursed claim never changes.
+- **Over the limit.** With a test limit for a category and for a role, a line over it is flagged at submit and keeps its limit. A line at the limit is not flagged. With no limit, nothing is flagged.
+- **Cost entries.**
+  - Two project lines and one overhead line give two `expense` entries and none for overhead.
+  - A repeat or a race writes nothing twice.
+  - The rows are read only with `finance.cost.read`, on both pools, and are written by no request role.
+- **Each claim once.**
+  - Across two months, a claim approved after its month's run goes into the next.
+  - Two runs of one month at once give one.
+  - No claim in `submitted`, `manager_approved` or `rejected` is ever in a run.
+  - The export of a run lists each of its claims once.
+
+Files owned:
+- The migrations for `job_cost_entries`, `expense_reimbursements`, FN5's columns on `expense_claims` and `expense_lines`, the approvers' policies, the redefined `app.expense_claims_guard()`, `app.expense_manages()`, `app.expense_claim_cost_entries()`, `app.expense_reimburse_month()` and the receipt policy.
+- The approval transitions of `packages/domain/src/state-machines/machines/expense-claim.ts`.
+- `packages/domain/src/commands/finance/expense-approval*.ts` and `expense-reimburse*.ts`, and their queries in `packages/domain/src/queries/finance/`.
+- `packages/contracts/src/finance/expense-approval.ts`.
+- `apps/web/src/app/(bos)/finance/expenses` and its actions.
+
+Do not touch:
+- F4's capture (`create`, `update`, the two routes, the sync collection, `apps/field`), beyond the two changes named in points 4 and 10.
+- HR1's `employees` policies and `app.hr_manages()`.
+- `app.file_purpose_grant()` and `files_purpose_check`.
+- J6's `project_cost_lines`.
+- FN6's roll-up and the other job cost writers (material, labour, warranty, other).
+- HR4's sheet and `salary_sheets`.
+- TC3's `payments` and reconciliation.
+
+Review checklist:
+- Nobody approves or rejects their own claim on any path: the command, a hand-written update, either pool.
+- The Accounts step is never taken by the manager approver.
+- A team approver decides only for the people they manage.
+- Drafts reach no approver.
+- A line over its limit is flagged and shown, never refused, with the limit it had when submitted.
+- Each approved claim is in exactly one month's run, also when two runs race.
+- Job cost entries are written once per project line, and no cost reaches anyone without `finance.cost.read`: row security on both pools, DTOs, events, audit, the export, agents.
+- A receipt opens only for the readers of its claim.
+- `app.expense_claims_guard()` keeps F4's submit rule word for word.
+- No agent takes any step.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 5 design](../../03-roadmap-appendix/phase5.md) (§1, §2, §3, §4, §5, §10, §13, §14 and your slice's section) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`). Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Journeys cannot sign in on a seat. Write your journeys and run them up to the sign-in, then say in the report which were not run. The lead runs them and makes the Linux baselines at integration.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: fn5-expense-approval <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: fn5-expense-approval blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last at the time you take `main` in (0304 on 01-12-2026, before F4's three). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the queue of 01-12-2026, [STATUS](../../10-status.md#in-progress)):**
+- `f4-attendance-expenses`: **needed first.** It owns `expense_claims`, `expense_lines`, the machine's capture and My expenses. Wait for it to merge, then take `main` in.
+- `j6-qc-costs`: `project_cost_lines` and contractors, with cost isolation behind `finance.cost.read`. FN6, not FN5, turns its lines into `job_cost_entries`. J6 redefines `app.file_purpose_grant()`.
+- `tc3-reconciliation`: `payments` and `reconciliation_links` (`finance.payment.write`); a reimbursement is not a payment.
+- `d2-dispatch`, `tc4-connector-updates`, `j9-visit-booking`, `hp1-help`, `au1-autonomy` (the agent refusal sweep and autonomy), `dp1-privacy-rights`, `j4-subsidy`, `j7-whatsapp-documents` and `sr1-hardening`: no shared object with FN5 beyond the registration points below.
+- `chore/chromium-158`: no shared file.
+- Waiting on F4 beside you: `hr2-attendance-review` (not yet briefed), which also decides by the manager's team. Whichever of HR2 and FN5 merges second keeps the other's use of the shared team-scope helper.
+- After you: FN6 (job costing, which reads `job_cost_entries` and FN5's approved lines) and HR4 (the CA's sheet, which reads FN5's runs).
+
+Whichever of you merges second renumbers its migrations and keeps the other's lines in every function, check and list both redefine.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json`, `.env.example`, the WhatsApp milestone values and the import kinds.
+
+## Report
+
+## Review
