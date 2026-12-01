@@ -1,6 +1,14 @@
 # Lead handover (the lead writes this; seats ignore it)
 
-Updated 30-11-2026 04:25 UTC by the lead of day 3 (the owner asleep; the lead keeps working through the night on the owner's word: at least 3 to 5 agents per seat, and agents in the lead session too). Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main`.
+Updated 01-12-2026 15:25 UTC by the lead of the push of 01-12 to 07-12-2026 (plan approved by the owner with every recommended option; DECISIONS rows of 01-12 in #346). Read it with `docs/10-status.md` and `docs/11-decisions.md` on `main`.
+
+## Now (01-12 15:25 UTC)
+- Protocol v2.1 is live (brief and ahead lanes). Lanes 272 to 286 given out; the owner is starting seats 1 to 4.
+- The queue's preps against `main` `825793f6` (FN4 and H3 merged since the preps after #339, so each is a full prep): SR1-2 (273, seat 2), F4 (283, seat 4), J7 (276, seat 3), then D2 (285, seat 2) and AU1 (286, seat 3). The lead checks each merge and the redefinitions, then opens the PR. Merge order: SR1-2, F4, D2, AU1, J4, TC3, J6, J7, TC4, J9, DP1, HP1. Every slice drops its js-budget raise where the page passes without it.
+- Builds: the menu-budget slice (279, seat 4; `fix/shell-menu-budget`, brief by the lead). H4 is briefed (274) but built only when built-and-unmerged falls to 8 or fewer (now 13 with the menu slice).
+- Briefs drafted by seats (lead reads, edits, commits `brief: <slug> ready`, then a build lane): AG1 272, H4 274, HR2 275, FN5 277, RP1a 278, R2 280, J10 281, VC1 284.
+- Gate (reading 01-12 13:44 UTC): lead wk 42 (line 80); seat 1 wk 79, above its line, max 1 until Thu 10:00 UTC; seat 2 wk 16 (line 18.5), max 3; seat 3 resets Tue 16:00 UTC, max 3; seat 4 wk 52 (line 67), max 4.
+- The lead's monitor script: scratchpad `watch-seats.sh` (re-create from this description if the VM is new: report/brief/review subjects on every seat-file branch, and PR states from #346).
 
 ## Merged on 29-11 (all CI-green; hosted steps done)
 #312 F2 (0281, 0282), #313 the documents, #314 TC2 (0283, 0284), #316 the four-part lint, #315 J5 (0285 to 0287). Dev and staging migrated through 0287 from `main` `e09d6aa8` (29-11 ~20:10 UTC), `db:verify` passed in the workflow, health and ready 200 on both. Not yet in STATUS or CHANGELOG: the end-of-day documents pull request records them.
