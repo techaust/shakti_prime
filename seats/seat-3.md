@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 01-12-2026 20:56 UTC
+updated: 01-12-2026 21:51 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -122,3 +122,11 @@ run_file: docs/runs/phase5/fn5-expense-approval.md
 wait_for: none
 done_when: report: fn5-expense-approval early check
 note: Tier A; stop at the early check. F4 has merged (#349): take origin/main into the branch by a merge commit first (never a rebase), then build on F4's code as merged. The brief is final (the lead read it). On the critical path (FN5 → FN6 → RP1b).
+
+lane: 318
+role: build
+branch: feat/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: none
+done_when: report: fn5-expense-approval done
+note: continue. The lead read the early check (01-12 22:00 UTC): accepted, decisions 1 to 12 included. Go on to the screens (Finance › Expense claims, the claim page, Reimbursements, F4's My expenses addition), the journeys, the measures and the documents of the brief; then report: fn5-expense-approval done.
