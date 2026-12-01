@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-hardening` on GitHub, from `main` (after #325 and #327; last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): sign-in mails, a definer's check, a migration of channel policies |
-| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done |
-| State | done |
-| Next step | the lead: a fresh slot database and `pnpm test:security` (see the done report), then review and integration |
+| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done; the fix round from 01-12-2026 05:08 UTC to 06:35 UTC, Opus 5.5 at high |
+| State | fixes done |
+| Next step | the lead: read the fix round's diff, then integration (findings 6 and 10 are the lead's) |
 
 ## Brief
 Fix the engineering findings of SR1 part one that need no owner decision. The findings, with their evidence and the fix the reviewer proposes, are in `docs/runs/phase7/sr1-security-review.md` (Report, Findings), on `main` once #328 merges and on `origin/feat/sr1-security-review` until then. Read `docs/04-architecture-appendix/asvs-l2.md` for each one's requirement.
@@ -141,6 +141,49 @@ Continued from `6d7e4f1a0` after the lead read the early check. `main` was not t
 - The strength line counts characters and says the breach check runs on save; the breach check itself stays on the server.
 
 **Skills loaded:** `add-command` (in the first lane).
+
+### 01-12-2026, seat (cloud VM, worktree `sr1-hardening`, Postgres 54331, app 3031): fixes
+The fix round of the review, from `2bf6fe009`; `main` was not taken in. Every finding the lead marked to fix is fixed with its test; 6 and 10 are the lead's, 9 and the reused-code mail are follow-ups.
+
+**What was fixed**
+- **1 (medium), the password in the page's markup.** `apps/web/src/components/profile/sign-out-form.tsx`: the box is uncontrolled; `onSubmit` reads `currentPassword` from `new FormData(form)`, and a refusal (each new `failure.attempt`) empties the box through a ref. `PasswordInput` passes the caller's `ref` on to the box.
+- **2, the strength line after a reset.** `packages/ui/src/password-input.tsx`: a new-password box listens to its form's `reset` event (attached in the box's ref callback, removed with it) and sets the count to the box's starting value, so React's reset of a `<form action>` after a refused save takes the line back to "0 characters of the 12 needed."
+- **3, the toggle on phones.** `max-md:right-0 max-md:size-11` beside `size-8 right-1`: 44 px on phone layouts, 32 px wider.
+- **4, a wrong current password before a sign-out.** `/verify-password` is in `SESSION_EVENTS` (`create-auth.ts`) as the new auth event `auth.password.verify`, outcome `failed` with the error code for a wrong one, `ok` for a right one, with no field (`AUTH_EVENT_FIELDS` empty); registered in `AUTH_AUDIT_EVENTS`, the audit screen's labels and `audit.commands.passwordVerify` ("Password checked before a sign-out"). The rate rule now names the same constant.
+- **5, a late mail on Vercel.** `AuthDeps.background(task)`, wired in `defaultAuthDeps()` to `after()` (caught outside a request, as `error-reports.ts` does). A send past its bound is handed to it with its outcome attached: `auth.mail_sent_late` (info) when it completes, `auth.mail_failed` when it fails.
+- **7, the documents.** `realtime.md` §3 step 7 (the migration drops the spike policy only on its first run on a project; a later one is dropped by hand); INCIDENTS §1 step 2 and DEPLOY §1 step 8 name the Realtime check behind a 503 and its remedy `drop policy bos_spike_self_send on realtime.messages;`; DATABASE §4.4 gains "realtime.messages and bos_realtime (hosted projects only)": the schema, its two functions and the two policies. The migration is named by its file suffix, not its number.
+- **8, the two checks tested only by reading.** `packages/db/src/ready.ts`: `spikePolicyCount(schema = 'realtime')` (replaces `SPIKE_POLICY_COUNT`), and `checkRealtimePoliciesReady(timeoutMs, spikePolicies?)` takes the count from its caller, this database's as `app_user` by default. The security test runs readiness's own question (`PgDialect().sqlToQuery(spikePolicyCount('sr1_rt'))`) inside the rolled-back stand-in transaction: readiness is `down` with the spike policy there and `ok` once the migration has dropped it; the source-reading check is replaced by one on the question's parameters (`['realtime']`) and the policy name. The `session_is_current` refusal is tested in `apps/web/tests/auth-actions.test.ts`.
+
+**Tests added or changed**
+- `apps/web/tests/auth.test.ts`: 1 new (a wrong current password is audited `failed` with `INVALID_PASSWORD`, a right one `ok`, neither password in the rows); the hanging-mail case also checks the send is handed to `background` and logs `auth.mail_sent_late` when it completes.
+- `apps/web/tests/auth-actions.test.ts`: 1 new (`endOwnSession` on the caller's own session answers `session_is_current`, with the right password and a wrong one, before any password check; the row's `revoked_at` stays null and the session still resolves).
+- `packages/db/tests/security/realtime-policies.test.ts`: the stand-in case now runs readiness's probe for `down` and `ok`; the source-reading case is replaced by the question's own text and parameters.
+- `apps/web/e2e/sign-ins.spec.ts`: the first journey submits a change of password with a wrong current password and expects the new box empty and "0 characters of the 12 needed." (finding 2); the second checks `document.documentElement.outerHTML` never holds the typed password, before and after the refusal, and that the box is empty after it (finding 1).
+- No unit case for the strength line's reset or the toggle's size: `@shakti/ui` renders to static markup in Node (no DOM), and the toggle is drawn only in the browser; the journey covers the reset.
+
+**Checks run** (all through the lock)
+- `pnpm --filter <w> typecheck` for `@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `@shakti/ui` and `web`: each clean. Lint of every touched folder and file: clean. Whole-repository `pnpm lint`: exit 0.
+- Unit tests: `@shakti/ui` "Tests 110 passed (110)"; `@shakti/contracts` "Tests 347 passed (347)"; `@shakti/db` "Tests 171 passed (171)"; `@shakti/domain` "Tests 3253 passed (3253)"; `web` "Tests 1357 passed | 1 skipped (1358)".
+- Security suite on a fresh slot database (`fresh-db.sh shakti-pg-sr1-hardening 54331`), one suite at a time: db "Test Files 76 passed (76), Tests 2354 passed (2354)"; domain "Test Files 129 passed (129), Tests 1817 passed (1817)"; web "Test Files 47 passed (47), Tests 566 passed (566)".
+- `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: "catalogues and templates are clean".
+- `pnpm build`: "Tasks: 2 successful, 2 total"; `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)" (`/settings/profile` 197.4 kB of 200, `/sign-in` 168.2 of 175, `/set-password` 166.4 of 175).
+- Journey (after the build, `pnpm --filter web e2e:seed`, then `playwright test e2e/sign-ins.spec.ts --project=desktop-light --project=phone`): "23 passed" (the setup sign-ins and both journeys in each project, with their axe checks), no retry. No picture taken or committed.
+
+**For the lead**
+- `EXPLAIN (ANALYZE)`: no list or search changed in this round.
+- 6 (the read-only check on dev before migrating) and 10 (the ASVS rows at the merge) are yours. Row 7.2.1 can now cite `auth.password.verify` for finding 4.
+- The new auth event `auth.password.verify` needs no migration: the auth connection may write any `auth.` command (as the other auth events).
+
+**Follow-ups, not built**
+- 9: `refuseNonJson()` on `/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/session`, `/voice/token`, `/realtime/token`, `/connector/tally/*` and `/admin/integrations/replay`, a case per route; ASVS 13.1.5 and 13.2.5 partly met until then.
+- A mail for a reused authenticator code (ASVS 2.8.5).
+
+**Assumptions (decisions the brief did not settle)**
+- Finding 4 goes through `SESSION_EVENTS`, so every current-password check is audited, the right ones too (`ok`), not only the refusals: the trail then shows each sign-out's confirmation beside its command row.
+- A refused sign-out empties the box but does not move the focus to it, so the screen reader reads the alert first.
+- `auth.mail_sent_late` is logged at `info`: the mail went, so it is not an error; the earlier `auth.mail_failed` line for the wait stays.
+
+**Skills loaded:** none in this round (no new command or table).
 
 ## Review
 
