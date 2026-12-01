@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 1
-updated: 01-12-2026 14:32 UTC
+updated: 01-12-2026 15:52 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -34,3 +34,11 @@ run_file: docs/runs/phase3/shell-menu-budget.md
 wait_for: report: shell-menu-budget done
 done_when: review: shell-menu-budget done
 note: Tier B; built on seat 4. Check above all: no client module imports nav.ts's table or a per-entry icon (grep the build's client chunks), the same entries for every role, and no checks file changed.
+
+lane: 308
+role: review
+branch: fix/shell-menu-budget
+run_file: docs/runs/phase3/shell-menu-budget.md
+wait_for: report: shell-menu-budget fixes
+done_when: review: shell-menu-budget re-checked
+note: The re-check of the fix round (your finding 1 was high): read only the fix diff and its report. Check that no staff page's HTML carries icon path data, the sprite route is cached and versioned and leaks nothing, the JavaScript saving holds, the icons look the same, and findings 3 and 4 are fixed. Write a "Re-check" entry under the Review section and commit "review: shell-menu-budget re-checked".
