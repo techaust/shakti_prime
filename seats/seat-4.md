@@ -1,6 +1,6 @@
 seat: 4
-max_agents: 4
-updated: 01-12-2026 16:29 UTC
+max_agents: 2
+updated: 01-12-2026 19:53 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
