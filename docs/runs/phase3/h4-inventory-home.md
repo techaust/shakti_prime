@@ -6,10 +6,12 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the valuation report and every report's values behind `finance.cost.read` and `procurement.rate.read`, audited exports |
 | Usage | brief drafted in a brief lane (slot 2), Opus 5.5 at high, 01-12-2026 14:20 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief; then a build lane. The early check needs nothing unmerged; the screens lane waits for D2 (below) |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, except point 6's Export, below) |
+| Next step | a build lane once the push's cap allows (8 built and unmerged); the screens wait for D2 |
 
 ## Brief
+**The lead, 01-12-2026:** RP1a (`feat/rp1a-reports`, building) owns the Download on `/inventory/valuation` through its `reports.report.export` command. H4 does not add an Export to that page: point 6 is only the index's entry for holders of `finance.cost.read`. Every other point stands as written.
+
 Build [phase3 §8.2](../../03-roadmap-appendix/phase3.md#82-h4-inventory-home-and-stock-reports) as written: PRD RPT-01 (the Inventory home), RPT-02 (audited, permission-gated exports), RPT-03 (serials in ⌘K), BLUEPRINT §8.10 ("Inventory: stock health and open RMAs"; the report library's stock valuation). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). H4 owns `/inventory` (the home) and `/inventory/reports` (§3). Points the design leaves to you, settled here:
 
 **What it needs and waits for.** H2, U2, H3 and R3 are on `main`. The home's three dispatch figures (to pick, ready, e-way bills lapsing) read D2's tables and lists, and D2 is queued (`feat/d2-dispatch`, prepped after #339, fourth in the merge queue). Build everything else first; the early check needs no D2. Once D2 has merged, the lead takes `main` into this branch (a merge commit, migrations moved after D2's) before the `continue` lane, and the dispatch figures are built then. If D2 has not merged when the screens are done, ship the home without the three figures, say so in the `done` report, and the lead adds them in the fix round.
