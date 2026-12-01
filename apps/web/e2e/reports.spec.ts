@@ -26,7 +26,7 @@ const TEAM = /^(Neha Saini|Rakesh Choudhary|Kishan Verma|E2E team leaver [a-z-]+
 test.describe('as the Executive, the report library', () => {
   test.use(signedInAs('executive'));
 
-  test('runs the funnel by caller, downloads it, and finds the download on the Activity log', async ({
+  test('runs the funnel by source, downloads it, and finds the download on the Activity log', async ({
     page,
   }) => {
     await page.goto('/reports');
@@ -41,11 +41,13 @@ test.describe('as the Executive, the report library', () => {
     await (
       await hydrated(page.getByLabel('Company', { exact: true }))
     ).selectOption({ value: '1' });
-    await page.getByLabel('Group by', { exact: true }).selectOption({ label: 'Caller' });
+    // By source: a handful of rows on any database, where the callers of an aged one pass the
+    // download's 500-row limit (the suites add callers on every run).
+    await page.getByLabel('Group by', { exact: true }).selectOption({ label: 'Source' });
     await page.getByRole('button', { name: 'Show report', exact: true }).click();
     await expect(page).toHaveURL(/company=1/);
-    await expect(page).toHaveURL(/group=caller/);
-    await expect(page.getByLabel('Group by', { exact: true })).toHaveValue('caller');
+    await expect(page).toHaveURL(/group=source/);
+    await expect(page.getByLabel('Group by', { exact: true })).toHaveValue('source');
     const grid = dataGrid(page, 'Leads by group');
     await expect(grid.or(page.getByText('Nothing to show for this period.'))).toBeVisible();
     await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
@@ -64,7 +66,7 @@ test.describe('as the Executive, the report library', () => {
       new RegExp(`^${FUNNEL} \\d{2}-\\d{2}-\\d{4} to \\d{2}-\\d{2}-\\d{4}\\.csv$`),
     );
     const text = await readFile(await file.path(), 'utf8');
-    expect(text.split('\r\n')[0]).toBe('Caller,Leads,Qualified,Quoted,Won,Lost');
+    expect(text.split('\r\n')[0]).toBe('Source,Leads,Qualified,Quoted,Won,Lost');
     expect(text).toMatch(/\r\nAll,\d+,\d+,\d+,\d+,\d+\r\n$/);
     await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
 
@@ -81,7 +83,7 @@ test.describe('as the Executive, the report library', () => {
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByText(FUNNEL)).toBeVisible();
     await expect(sheet.getByText('Grouped by')).toBeVisible();
-    await expect(sheet.getByText('Caller', { exact: true })).toBeVisible();
+    await expect(sheet.getByText('Source', { exact: true })).toBeVisible();
     await expect(sheet.getByText('Rows in the file')).toBeVisible();
     await expectNoAxeViolations(page);
   });
