@@ -1,6 +1,7 @@
 'use client';
 
-import { PasswordInput } from '@shakti/ui';
+// The one module, not the package's index: the public pages load nothing else of the kit (WEB-1).
+import { PasswordInput } from '@shakti/ui/password-input';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';

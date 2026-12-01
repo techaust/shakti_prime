@@ -3,12 +3,15 @@
 import {
   Button,
   controlClasses,
+  Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   Field,
   PasswordInput,
+  toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -20,8 +23,41 @@ import { useCommand } from '../screens/use-command';
 export type Ending =
   { kind: 'session'; id: string; device: string } | { kind: 'phone'; id: string; device: string };
 
+/** The dialog around `SignOutForm`, open while it is shown; a done sign-out is said in a toast. */
+export function SignOutDialog({
+  ending,
+  onClose,
+  onDone,
+}: {
+  ending: Ending;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useTranslations('profile.signIns');
+  const common = useTranslations('common');
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <SignOutForm
+          ending={ending}
+          onCancel={onClose}
+          onDone={() => {
+            toast.success(t(ending.kind === 'session' ? 'doneSession' : 'donePhone'));
+            onDone();
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Asks for the current password, then signs the browser or phone out. */
-export function SignOutForm({
+function SignOutForm({
   ending,
   onCancel,
   onDone,

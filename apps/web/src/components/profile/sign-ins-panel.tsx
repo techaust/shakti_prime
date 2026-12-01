@@ -1,7 +1,7 @@
 'use client';
 
 import type { OwnPhoneDto, OwnSessionDto, OwnSignInsDto } from '@shakti/contracts';
-import { Button, Dialog, DialogContent, StatusBadge, toast } from '@shakti/ui';
+import { Button, StatusBadge } from '@shakti/ui';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -9,8 +9,11 @@ import { formatDateTime } from '../../screens/format';
 import { useDeviceName } from '../users/sessions-sheet';
 import type { Ending } from './sign-out-form';
 
-/** The password form loads on first use, so the profile carries none of its code until then. */
-const SignOutForm = dynamic(() => import('./sign-out-form').then((m) => m.SignOutForm));
+/**
+ * The dialog loads on first use: the profile carries none of its code, nor the dialog's and the
+ * toasts' libraries, until a Sign out is pressed (as the shell's menus and toasts load late).
+ */
+const SignOutDialog = dynamic(() => import('./sign-out-form').then((m) => m.SignOutDialog));
 
 /**
  * The person's own live sign-ins (SR1-L1): browsers newest first, this one marked and kept (the
@@ -19,7 +22,6 @@ const SignOutForm = dynamic(() => import('./sign-out-form').then((m) => m.SignOu
  */
 export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
   const t = useTranslations('profile.signIns');
-  const common = useTranslations('common');
   const deviceName = useDeviceName();
   const [sessions, setSessions] = useState(initial.sessions);
   const [phones, setPhones] = useState(initial.phones);
@@ -64,34 +66,23 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
           </ul>
         )}
       </div>
-      <Dialog
-        open={ending !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setEnding(undefined);
-        }}
-      >
-        {ending === undefined ? null : (
-          <DialogContent closeLabel={common('close')}>
-            <SignOutForm
-              key={`${ending.kind}:${ending.id}`}
-              ending={ending}
-              onCancel={() => {
-                setEnding(undefined);
-              }}
-              onDone={() => {
-                if (ending.kind === 'session') {
-                  setSessions((all) => all.filter((s) => s.id !== ending.id));
-                  toast.success(t('doneSession'));
-                } else {
-                  setPhones((all) => all.filter((p) => p.id !== ending.id));
-                  toast.success(t('donePhone'));
-                }
-                setEnding(undefined);
-              }}
-            />
-          </DialogContent>
-        )}
-      </Dialog>
+      {ending === undefined ? null : (
+        <SignOutDialog
+          key={`${ending.kind}:${ending.id}`}
+          ending={ending}
+          onClose={() => {
+            setEnding(undefined);
+          }}
+          onDone={() => {
+            if (ending.kind === 'session') {
+              setSessions((all) => all.filter((s) => s.id !== ending.id));
+            } else {
+              setPhones((all) => all.filter((p) => p.id !== ending.id));
+            }
+            setEnding(undefined);
+          }}
+        />
+      )}
     </>
   );
 }
