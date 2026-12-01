@@ -201,6 +201,15 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleQuoteSent(event, ctx);
     },
   },
+  // D2: a delivery that left its hub goes to the customer as the `dispatched` milestone, once per
+  // dispatch however often delivered.
+  'inventory.dispatch.departed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleDispatchDeparted } = await import('../messaging/milestones');
+      await handleDispatchDeparted(event, ctx);
+    },
+  },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
@@ -268,6 +277,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.lead.attached': { ordering: 'every', handle: notify },
   // U2: a reorder draft tells the company's order writers.
   'procurement.po.drafted': { ordering: 'every', handle: notify },
+  // D2: an e-way bill on the road lapsing or lapsed, told to the dispatch's maker and the company's
+  // Inventory Managers.
+  'inventory.eway.alert': { ordering: 'every', handle: notify },
   // U2: a purchase order sent (review R2). Hosted, the publisher sends this type to the render
   // route (`EVENT_JOB_ROUTES`); without a queue it is printed here. Its PDF as approved is printed
   // or found stored and, sent by email, mailed to the vendor's person, or its sender is told to

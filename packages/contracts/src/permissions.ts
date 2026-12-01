@@ -186,6 +186,10 @@ export const PERMISSION_KEYS = [
   // the reminder before (docs/03-roadmap-appendix/phase3.md §4, §7.1): held only by the platform's
   // worker principal, which reserves, lapses and reminds through narrow definers, nothing more.
   'inventory.reservations.process',
+  // D2: the hourly e-way bill watch (docs/03-roadmap-appendix/phase3.md §4, §8.1): held only by the
+  // platform's worker principal, which finds dispatches in transit whose e-way bill lapses within
+  // the warning hours or has lapsed through one narrow definer, nothing more.
+  'inventory.eway.watch',
   // J1: drafting a project from a confirmed order of an install segment
   // (docs/03-roadmap-appendix/phase4.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and makes the project with its copied checklist through two narrow
@@ -300,6 +304,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'procurement.po.print',
   // H2 reservations.
   'inventory.reservations.process',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch',
   // J1 projects.
   'projects.draft',
   // FN1 payment milestones.
@@ -494,6 +500,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'procurement.po.print': ['all'],
   // H2 reservations.
   'inventory.reservations.process': ['all'],
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': ['all'],
   // J1 projects.
   'projects.draft': ['all'],
   // FN1 payment milestones.

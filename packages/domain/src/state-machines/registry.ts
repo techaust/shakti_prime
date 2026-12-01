@@ -107,6 +107,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'project_standard',
   // J2 customer loans
   'customer_loan',
+  // D2 dispatch
+  'dispatch',
   // J5 scheduling board
   'schedule_slot',
   // J7 document collection on WhatsApp

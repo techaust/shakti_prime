@@ -63,6 +63,9 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // FN1: a proforma's PDF, as the render worker prints it.
   proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // D2: a phone's photo of the material at the site, and a challan as the render worker prints it.
+  arrival_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  challan_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */

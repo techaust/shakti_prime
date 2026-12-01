@@ -306,6 +306,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
   },
+  // D2: Inventory › Dispatch, beside U2's Procurement (docs/03-roadmap-appendix/phase3.md §8.1).
+  {
+    id: 'inventory-dispatch',
+    href: '/inventory/dispatch',
+    label: 'inventoryDispatch',
+    // An icon the menu already ships, so the shell every page loads grows by no icon.
+    icon: Boxes,
+    group: 'work',
+    // listDispatches reads a company's dispatches with inventory.stock.read or
+    // inventory.dispatch.write for the company; every dispatcher reads stock too.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
   {
     id: 'inventory-stock',
