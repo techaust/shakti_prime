@@ -51,6 +51,8 @@ export const BOS_PREFIXES = [
   '/hr',
   // F4: My expenses.
   '/expenses',
+  // FN3 collections
+  '/finance',
   // J1 projects
   '/projects',
 ] as const;

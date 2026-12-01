@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   Calculator,
+  // J5's Visit schedule and FN3's Payments due by age
   CalendarClock,
   Building2,
   // HR1 people and leave
@@ -16,6 +17,7 @@ import {
   Cable,
   Combine,
   Contact,
+  FileCheck,
   FileText,
   FileUp,
   Handshake,
@@ -345,6 +347,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { key: 'finance.cost.read', scope: 'entity' },
     ],
   },
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2): a company's payments due by age;
+  // readAgeing reads under finance.read, a caller's own orders at the narrowest.
+  {
+    id: 'finance-ageing',
+    href: '/finance/ageing',
+    label: 'financeAgeing',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'finance.read', scope: 'own' }],
+  },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
     id: 'inventory-warranty',
@@ -506,6 +518,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     // messaging.milestone.set (docs/03-roadmap-appendix/phase2.md §7.1)
     requires: [{ key: 'messaging.templates.write', scope: 'all' }],
+  },
+  // J3: documents.requirement.set (docs/03-roadmap-appendix/phase4.md §6.3), an Executive's.
+  {
+    id: 'settings-document-requirements',
+    href: '/settings/document-requirements',
+    label: 'settingsDocumentRequirements',
+    icon: FileCheck,
+    group: 'admin',
+    requires: [{ key: 'documents.write', scope: 'all' }],
   },
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): the connectors, an Executive's;
   // the daily checks held for a person, Accounts'.

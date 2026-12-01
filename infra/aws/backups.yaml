@@ -397,7 +397,7 @@
             {
               "Name": "SCHEMAS",
               "Type": "PLAINTEXT",
-              "Value": "public app audit_archive audit_partitions crm_partitions drizzle"
+              "Value": "public app audit_archive audit_partitions crm_partitions messaging_partitions drizzle"
             },
             {
               "Name": "DATABASE_URL_BACKUP",

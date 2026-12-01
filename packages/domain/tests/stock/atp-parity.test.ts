@@ -1,5 +1,11 @@
 import { newId, type LineAvailabilityDto, type Principal } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  inLetters,
+} from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
@@ -139,7 +145,7 @@ async function writeCase(r: SeededGenerator): Promise<Case> {
       }
       for (const [kitId, parts] of kits) {
         await tx`insert into kits (id, sku, name)
-          values (${kitId}, ${`APK-${kitId.slice(-12)}`}, ${`Parity kit ${kitId.slice(-12)}`})`;
+          values (${kitId}, ${`APK-${inLetters(kitId.slice(-12))}`}, ${`Parity kit ${inLetters(kitId.slice(-12))}`})`;
         for (const p of parts) {
           await tx`insert into kit_components (id, kit_id, item_id, qty)
             values (${newId()}, ${kitId}, ${p.itemId}, ${fromThousandths(p.perKit)})`;

@@ -16,6 +16,7 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  inLetters,
   principalFor,
   tierId,
 } from '@shakti/db/testing';
@@ -237,13 +238,13 @@ async function makeProject(options: {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                  price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                  tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`F2/SO/2098-99/${order.slice(-6)}`}, '2098-99', ${account}, 'farm',
+        values (${order}, ${entityId}, ${`F2/SO/2098-99/${inLetters(order.slice(-6))}`}, '2098-99', ${account}, 'farm',
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
                 now(), ${by}, ${by})`;
       const finished = options.state === 'completed';
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                  segment, scheme, flow, state, state_changed_at, owner_id, created_by)
-        values (${project}, ${entityId}, ${`F2/PRJ/2098-99/${project.slice(-6)}`}, '2098-99', ${order},
+        values (${project}, ${entityId}, ${`F2/PRJ/2098-99/${inLetters(project.slice(-6))}`}, '2098-99', ${order},
                 ${account}, ${site}, 'farmer_pumps', 'none', 'standard', ${finished ? 'completed' : 'active'},
                 now() - make_interval(days => ${options.finishedDaysAgo ?? 0}), ${options.owner ?? null}, ${by})`;
       for (const [i, step] of steps.entries()) {

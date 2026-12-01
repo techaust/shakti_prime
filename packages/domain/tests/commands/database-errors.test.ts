@@ -1,5 +1,5 @@
 import { newId } from '@shakti/contracts';
-import { asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asPrincipal, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { schema } from '@shakti/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -44,7 +44,7 @@ const insertItem = defineCommand({
       .insert(schema.items)
       .values({
         id: newId(),
-        sku: `T-${newId().slice(-8)}`,
+        sku: `T-${testTag(8)}`,
         name: 'x',
         category: 'other',
         hsn: input.hsn,

@@ -196,6 +196,10 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
+  // only by the platform's worker principal, which reads the due milestones and queues each
+  // reminder through narrow definers, nothing more.
+  'finance.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -296,6 +300,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // FN3 collections.
+  'finance.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -487,6 +493,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // FN3 collections.
+  'finance.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {
