@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
 | Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC) |
-| State | fixes reported (the review's nine findings, 01-12-2026) |
+| State | fixes reported (the review's nine findings and the lead's decision on item 5, 01-12-2026) |
 | Next step | the lead reads the fix diff, then integration (Linux baselines, the `checks-ok` label for `js-budget.json`) |
 
 ## Brief
@@ -229,6 +229,23 @@ The review's nine findings, each fixed as it proposes, at `b671a372e` (commits `
 - `pnpm build`: passed. `pnpm --filter web js-budget`: every page within its budget (96 pages).
 - `reports.spec.ts` on `desktop-light`, after `e2e:seed`: 5 of 5 passed with axe on the last run (`b671a372e`). Earlier runs in this round failed on the vacuous team-lead check, the funnel picture's height and the 500-row refusal on the aged database, each fixed as above. `desktop-dark` and `phone` were not run.
 - The local, uncommitted `reports-funnel.png` from the done stage was moved aside (scratchpad) so the new element picture is written. No picture is committed.
+
+**Second change (the lead's decision on item 5, 01-12-2026, on the owner's word for the recommended option), at `efce9ddbd`:**
+- HR keeps `reports.read`; RP1b adds HR's report, the incentive statements.
+- **Loan status now also needs `crm.lead.read` (own), beside `crm.account.read`.** The reason is the `sales_orders_read` policy: a customer's order (one with a lead) is readable only when its lead is readable (`exists (select 1 from opportunities o where o.id = sales_orders.opportunity_id)`), so the grant that opens it is `crm.lead.read`. The order's Loan tab reads the order first under that policy. The dealer's order without a lead, read through `account_entities`, is not a customer loan's order.
+- **One source for the grant.** `REPORT_GRANT` (`packages/domain/src/queries/reports/shared.ts`) now gives each report a list of grants. Loan status lists both. The query's `requireReport`, the export's guard (`alsoRequiresByInput`) and the library's `REPORT_LIBRARY` entry (`apps/web/src/screens/reports.ts`) all require them, so the Inventory Manager no longer sees the entry, and its page and download are refused. The SECURITY line on the report library says the same.
+- **Tests:**
+  - `reports.test.ts`: each report is refused without each of its grants. The Inventory Manager is refused loan status with `crm.lead.read`. The Executive, General Manager, Project Manager and Accounts still read its 3 loans. The per-role loop's grant check reads `REPORT_GRANT`, so the Inventory Manager's case there is now a refusal, and the other roles' figures still equal the Loan tabs.
+  - `reports-export.test.ts`: the Inventory Manager's loan status download is refused at the guard with `crm.lead.read`; Accounts' download answers the 3 loans.
+  - `reports.spec.ts`: the Inventory Manager's library lists no report (it now holds none of their grants) and shows its "None of the reports" line. `/reports/loan_status` opens no report for them. Accounts opens Customer loans by status from the library.
+- **Checks** (through `heavy.sh`):
+  - `bash tools/integration/fresh-db.sh shakti-pg-rp1a-reports 54345` first, as the lead allowed.
+  - `pnpm --filter @shakti/domain --filter web typecheck`: passed. ESLint on the touched folders: clean.
+  - Unit tests: domain 3321 passed, web 1389 passed and 1 skipped.
+  - `pnpm test:security` on the fresh database: db 2448 passed (79 files), domain 1921 passed (136 files), web 569 passed and 2 skipped (49 files); `Tasks: 4 successful, 4 total`.
+  - `pnpm format:check`: all files use Prettier code style.
+  - `pnpm build` and `js-budget`: passed, every page within its budget (96 pages).
+  - `reports.spec.ts` on `desktop-light`, after `e2e:seed`: 7 of 7 passed with axe. The first run of this round used the previous build, so the Inventory Manager still saw the entry; after `pnpm build` all passed.
 
 ## Review
 
