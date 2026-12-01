@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 01-12-2026 15:14 UTC
+updated: 01-12-2026 18:41 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -58,3 +58,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: none
 done_when: report: tc3-reconciliation prepped
 note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 303 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).
+
+lane: 312
+role: ahead
+branch: prep/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: none
+done_when: report: au1-autonomy ahead-prepped
+note: AU1 merges right after F4 (#349, head 268ed2d4f; use exactly that commit). Take main (c17dedb5, D2 merged), then origin/feat/f4-attendance-expenses at 268ed2d4f, then renumber AU1's migrations after F4's 0319. AU1 was prepped on 31e56c06, so D2 and F4 are both new to it: carry every line of D2's app.platform_only_permissions() (0310), the notice checks (0309) and app.file_purpose_grant() (F4's 0318) in each of AU1's redefinitions. Its workflow edits (agent-evals.yml, automerge.yml, checks-ok-lapse.yml) stay exactly as reviewed; take main's side of any workflow line main changed and say so. Drop AU1's js-budget.json raises wherever the page passes without them.
