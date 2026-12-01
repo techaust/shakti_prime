@@ -221,6 +221,40 @@ From the review at `0355b790`; `main` not taken in. Every finding of medium or w
 - invoicing an order whose sale was linked before it was dispatched, which falls to whichever of D2 and TC3 merges second.
 
 
+### 01-12-2026, finding 8 (cloud VM, worktree `/home/user/shakti-wt/tc3-reconciliation`, Postgres 54332, app 3032)
+Opus 5.5 at high. The owner's decision on review finding 8 (01-12-2026): a referral partner's commission is released, and `finance.order.paid` emitted, only when Tally receipts pay what the order owes after credit notes; a credit note alone never releases it. `main` was not taken in.
+
+**Built:**
+- `packages/db/migrations/0301_tc3_reconciliation_rls.sql` (TC3's own migration, edited as written since TC3 has not merged):
+  - `app.recon_link()` now answers `text`: after applying a receipt that leaves the order owing nothing with a milestone paid, it releases the order's accrued commission (`released_at`) and answers `released`; a credit note or a sale never releases.
+  - `app.recon_commission(order_id)` only withdraws a released accrual when the order owes again (after an undo), answering `withdrawn` or null. Called again by hand on an order a credit note settled, it releases nothing.
+  - The guard's comment (18) names both definers.
+- `packages/domain/src/commands/finance/reconciliation.ts`: `applyLink()` reads `recon_link()`'s answer; `settleOrder()` takes the link just made (`receipt`, `released`) or null after an undo, audits a release or a withdrawal, and answers the order for `finance.order.paid` only when a receipt left it owing nothing.
+- `packages/contracts/src/events/catalogue.ts`: `finance.order.paid`'s meaning names a receipt only; `docs/data/events.md` regenerated (`pnpm db:docs`).
+- DATABASE §4.1 (`recon_link`, `recon_commission`), SECURITY §3.3 (`finance.recon.match`), and the design §7.1 (Effects; the follow-up on the owner's call replaced by one for HR3: an accrual on an order a credit note settled stays accrued and unreleased, and HR3's brief must say what becomes of it).
+- This file: finding 8's status in the review and the re-check, and item 3 of the fix round's "For the owner".
+
+**Tests** (`packages/domain/tests/commands/reconciliation.test.ts`, 2 new; the commission's partner, accrual, release read and event count moved into shared helpers, and `order()` takes other milestone amounts):
+- The review's case: a ₹1,00,000 order (₹60,000 and ₹40,000), a ₹90,000 receipt, then a ₹10,000 credit note leaving nothing owed: nothing released, no `finance.order.paid`; `app.recon_commission()` called again by Accounts still releases nothing.
+- Receipts paying the rest after a credit note: ₹10,000 credit note, ₹50,000 receipt (nothing yet), ₹40,000 receipt: released once and the event once; the event delivered again adds nothing.
+- Receipts alone: the existing case (two receipts close the order, release the commission, one event; the tombstone withdraws it) passes unchanged.
+
+**Checks** (each through `tools/integration/heavy.sh`, on 54332, migrated and seeded fresh with the edited `0301` before the suites; `app.recon_link(jsonb)` answers `text` there):
+- Typecheck: contracts, db, domain and web, each `tsc --noEmit` clean.
+- Lint: `pnpm exec eslint packages/domain/src/commands/finance packages/domain/tests/commands packages/contracts/src/events --max-warnings 0`, clean.
+- Unit: contracts 27 files, 349 passed; db 16 files, 189 passed; domain 132 files, 3,331 passed.
+- `pnpm db:migrate` and `pnpm db:seed`: "migrations applied", "seeds applied".
+- Security, one package at a time: db 78 files, 2,478 passed; domain 132 files, 1,881 passed (1,879 at the last prep, plus the two new cases).
+- `pnpm format:check`: all files use Prettier code style.
+- Not run: the web security suite, the journeys and the whole-repository lint (the lane's checks were the brief's; no web file changed).
+
+**Decisions the brief did not settle:**
+- The release moved into `app.recon_link()`, the definer that applies the receipt, rather than a voucher argument to `app.recon_commission()`. The rule depends on which voucher left nothing owed, which the stored rows cannot tell apart (two links made in one matcher call share `created_at`), so only the link itself knows it; this also means no direct call can release on the caller's word.
+- A credit note linked again after a release was withdrawn (its link undone, then linked anew) does not release it again: the receipt rule applies to every link.
+- The event follows the same rule as the release and is emitted for an order with no commission too, as before.
+
+**For the lead:** `0301` was edited in place again (`recon_link`'s result type and both definers' bodies): a database that applied the earlier text must be made fresh. The owner's decision belongs in DECISIONS; that document is the lead's. HR3's brief must say what becomes of an accrual a credit note left unreleased.
+
 ## Review
 
 ### 29-11-2026, slice reviewer (Tier A, reviewed at `495c9601`, worktree `tc3-reconciliation`, Postgres 54331)
