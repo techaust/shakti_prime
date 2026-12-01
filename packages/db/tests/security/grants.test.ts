@@ -267,6 +267,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
     customer_loans: { i: true, u: false },
+    // FN4: a stock valuation check is never changed; a correction is its next version.
+    stock_valuation_checks: { i: true, u: false },
     // J5: a crew changes only its name, lead and archive, a visit only its people, times, state
     // and reasons (column grants); a crew's members and a person's time away are added and
     // removed, never edited (schedule.test.ts).

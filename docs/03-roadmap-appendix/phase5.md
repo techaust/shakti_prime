@@ -323,6 +323,13 @@ The owner decided all eleven on 27-11-2026, each the recommended option (a).
 - **Access:** `finance.cost.read` only.
 - **Acceptance:** FIN-06's criterion.
 
+**Built (FN4):**
+- Table `stock_valuation_checks` (DATABASE §6.7), row security forced: read with `finance.cost.read` for the company; written with `finance.recon.write` and `finance.cost.read` for it, in the writer's own name, for a month already over in India; never changed or removed; a correction is the next version, accepted only with the BOS value of the version before (`app.stock_valuation_check_follows()`); the reporting role holds no grant.
+- Commands `finance.stock_valuation.record` and `finance.stock_valuation.revise` (people only; `finance.recon.write`, with `finance.cost.read` and `inventory.stock.read`, which the valuation reads the company's movements with). `record` stores `readStockValuation`'s total at the close of the month's last day; `revise` takes the version corrected, with its reason, and carries that value over. No event is written, and the audit row records the company, the month and the version, never a value or the note.
+- Queries `listStockValuationChecks` (a company's months, newest first, at their current version) and `readStockValuationHistory` (a month's every version), both with `finance.cost.read`.
+- Screen: Finance › Month-end stock check (`/finance/stock-valuation`), whose guard asks `finance.recon.write` and `finance.cost.read`; recording and correcting are offered to holders of `inventory.stock.read`. The journeys are in `apps/web/e2e/stock-valuation.spec.ts`.
+- Decisions the design left open, taken by the builder: the month is named `YYYY-MM` and stored as its last day; Tally's figure is zero or more; the difference is the BOS value less Tally's; a correction carries the note given with it; the connector's stock summary (`tally_source` `connector`) waits for a definer of TC4's.
+
 ### 7.4 HR2 Attendance review and regularisation
 - **The review:** attendance from F4's `attendance_events` per day against the shift: present, late, half day or absent by HR-1's rules (named defaults). Check-ins outside the geofence wait for review.
 - **Regularisation:** a request with a reason, approved by the manager (`hr.attendance.manage` or the manager by team), changes the day only once approved (HR-01's criterion).

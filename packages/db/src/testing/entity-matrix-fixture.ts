@@ -160,6 +160,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // FN4 stock valuation reconciliation.
+  stock_valuation_checks: 'x.id::text',
   // FN3 collections.
   payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
@@ -243,6 +245,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // FN4: the companies' stock valuation checks, which are never changed or removed otherwise.
+      await tx`alter table stock_valuation_checks disable trigger stock_valuation_checks_append_only`;
+      await tx`delete from stock_valuation_checks where id::text like ${like}`;
+      await tx`alter table stock_valuation_checks enable trigger stock_valuation_checks_append_only`;
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
       // FN3: a milestone's reminders, before the milestone; they never change otherwise.
       await tx`alter table payment_reminders disable trigger payment_reminders_append_only`;
@@ -594,6 +600,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // FN4 stock valuation reconciliation.
+    stock_valuation_checks: [],
     // FN3 collections.
     payment_reminders: [],
     reservation_needs: [],
@@ -1335,6 +1343,15 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_ledgers.push({ key: ledger, entities: only });
         rows.tally_snapshots.push({ key: snapshot, entities: only });
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
+      }
+
+      // FN4: per company a month's stock valuation check, of a month no suite records.
+      for (const e of ALL_ENTITY_IDS) {
+        const check = per(e, 0xe4);
+        await tx`insert into stock_valuation_checks (id, entity_id, month_end, version, bos_value, tally_value,
+            tally_source, created_by)
+          values (${check}, ${e}, '2090-01-31', 1, 100.00, 90.00, 'entered', ${ownerId})`;
+        rows.stock_valuation_checks.push({ key: check, entities: [e] });
       }
 
       // U2: per company a reorder rule, a sent purchase order with one line and its rate, and a
