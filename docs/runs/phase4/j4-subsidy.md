@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): subsidy gates on a regulated scheme, the sanctioned load locked |
 | Usage | briefed 28-11-2026, started 30-11-2026 (Opus 5.5 at high, the seat's own account) |
-| State | fixes |
-| Next step | the lead: review, integration, the Linux baselines of `subsidy.spec.ts` |
+| State | prepped for integration after #341: `main` `96e9ad1a` taken in, migrations 0300 and 0301, every check part and the three projects' baselines green (01-12-2026); FN4 #337 merged since, so a light re-take moves the migrations to 0302 and 0303 |
+| Next step | the lead's light re-take of `main` for FN4 (#337), then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
 
 ## Brief
 Build [phase4 §7.1](../../03-roadmap-appendix/phase4.md#71-j4-pm-surya-ghar-and-subsidy-gates) as written, with question 3 (a) (portal and DISCOM steps entered by hand: no scraping, no portal API) and question 5 (a) (DCR serials are J8's; until then `material.delivered` checks the items' DCR flags). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -272,3 +272,69 @@ Reviewed `git diff origin/main...feat/j4-subsidy` at `2de54894` (branch point `1
 - The subsidy journey, `e2e:snap -- --project=<project> e2e/subsidy.spec.ts --ignore-snapshots`, each project on a fresh database from `fresh-db.sh`: `desktop-light`, `desktop-dark` and `phone` each 23 passed (the 19 sign-ins and the 4 steps), with axe clean. No pictures were written.
 
 **Not checked:** the layout of `subsidy-tab` and `subsidy-return-dialog`. No baseline is committed and this run wrote no pictures, so the lead's Linux baselines need the layout look of checklist item 7. `apps/web/js-budget.json` is a checks file and gains `/projects/subsidy`, so the pull request merges only after the owner adds `checks-ok`.
+
+## Integration
+
+### Integration prep after 341, 01-12-2026, seat (cloud VM, worktree `/home/user/shakti-wt/j4-subsidy`, Postgres 54331, app 3031; integrate.sh on 54340): prepped
+Opus 5.5 at high. `main` `96e9ad1a` (FN3 #335, #334, #331, #336, DR1 #338, #339, #340, #341) was taken in by the merge commit `84dba164`, from the pre-merge commit `b48cb389` (saved in `../j4-subsidy-premerge.sha`), as slice-integration §5 says. **`main` has since moved to `36608f4b` (FN4 #337, migrations 0300 and 0301)**. FN4 is not in this branch, and J4's two migrations now share its numbers, so the lead's light re-take moves them to 0302 and 0303.
+- **Conflicts:** seven. `en.json` went through `merge-json.py` (no key changed on both sides) and the copy-lint config through `merge-copylint.py`. The generated data documents and the migration meta took `main`'s side, then `db:docs`, `machines:docs` and `renumber-migrations.mjs` rewrote them. Every list merged with no marker, so each was checked below.
+- **`js-budget.json`:** no conflict, so J4's own `/projects/subsidy` entry stays (191.9 of 202 kB).
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` ran first; the lockfile is `main`'s, with #341's override. Then `renumber-migrations.mjs origin/main b48cb389`:
+- 0295_j4_subsidy → **0300**
+- 0296_j4_subsidy_rls → **0301**
+
+Their journal times are 1796078177417 and 1796078178417, after #339's 0299 (1796078176417). `pnpm db:generate` reported "No schema changes, nothing to migrate". DATABASE's six J4 lines now cite 0300 and 0301; only lines J4 added were renumbered.
+
+**Redefinitions checked against `main`'s latest:**
+- J4 defines five functions (`app.open_subsidy_flow`, `app.subsidy_module_lines`, `app.subsidy_applications_guard`, `app.subsidy_gates_guard`, `app.subsidy_gates_history`). None has a definition on `main`.
+- J4 redefines no shared definer or check: not `app.platform_only_permissions()`, `app.role_may_hold()`, `app.file_purpose_grant()`, `files_purpose_check`, `app.next_document_no()`, `document_sequences_doc_type_check`, J3's document requirement checks, or the notification, activity and WhatsApp checks. Its migrations alter no table but its own three, and add triggers only on those.
+- None of the definers J4 calls (`app.project_missing_documents()`, `app.project_is_mine()` and the rest) is redefined by `main`'s migrations after J4's branch point (0295 to 0299).
+- Matrix fixture: J4's rows 0xd0 to 0xd3 (its project, application, gate and event) are used nowhere on `main`. TC3, not yet merged, uses 0xd0 and 0xd1 in its own `reconciliation_links` and `payments`, which are other tables, so there is no clash either way. J4's fixture project `MX<e>/PRJ/2098-99/0002` points at the existing dealer order 0x32 and customer 0x02.
+- Shared lists grepped for a key used twice, and none found:
+  - `BOS_PREFIXES` (28), `CLIENT_SCOPES` (31 keys, and within each scope), `nav.ts` (53 ids and hrefs);
+  - both `en.json` files, the copy-lint config and `js-budget.json` (by raw parse);
+  - the audit labels in `screens/audit.ts` (470);
+  - the testing lists, the command registry (320), the machine registry, the permission catalogue and its seed, the role grants, the system matrix and the event catalogue (106);
+  - the fixture's row keys and the journey users (18).
+- Journey seed numbers: J4's projects `JRN/PRJ/2098-99/0141` to `0143` (orders `JRN/SO/…/0141` to `0143`) are its own. Its fixed-id prefix `01990000-0000-7000-8000-0000e2e4` is used by no other seed (J1's is `e2e0`, J5's `e2e5`).
+- Typecheck right after the merge: 12 of 12.
+
+**#334 and #336** (`50cfd3e8`): the db and domain `subsidy.test.ts` wrote UUID slices into item codes and quote and order numbers; they now pass through `inLetters()`. The fixed ids built with `toString(16)` are ids, not text, and stay. J4's tests make no phone number or GSTIN.
+
+**`.env`:** the four keys `.env.example` has and `.env` lacked (`FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`) were added empty. Every URL stays on 54331.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, all after `50cfd3e8`):
+- **`install lint format copylint generated typecheck`:** `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 188; domain 3,268; web 1,365 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 13 suites, 52 tests.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 78 files, 2,443 tests; domain 132 files, 1,867; web 49 files, 569 (2 skipped: J3's `customer-documents.test.ts` cases that need the real OCR). `db:verify`: every migration is applied as it is on disk.
+- **`audit build jsbudget gitleaks`:** `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit reports "All found vulnerabilities were already reviewed" (4 moderate ignored), with no new advisory. jsbudget: "Every page is within its budget (90 pages)", and no page within 0.1 kB of its budget. gitleaks: 24 commits, no leaks.
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, each run on its own fresh database from `fresh-db.sh shakti-pg-j4-subsidy 54331`, then `db:migrate` and `db:seed`; the update run used `--update-snapshots=changed`, and the verify run used a second fresh database):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 284 passed, 1 skipped; 10 changed, 2 new | 284 passed, 1 skipped, nothing changed | `ea1d042f` |
+| desktop-dark | 269 passed, 16 skipped; 10 changed, 2 new | 269 passed, 16 skipped, nothing changed | `177986cb` |
+| phone | 268 passed, 1 flaky, 16 skipped; 2 changed, 2 new | 269 passed, 16 skipped, nothing changed | `4f853956` |
+
+- The skips are as on `main`: J3's `documents.spec.ts:48` upload on desktop-light, and the desktop-light-only journeys on the other two projects.
+- The phone's flaky case is `click-to-dial.spec.ts:140`, a recent-activity count that arrives late. It flaked the same way in F4's prep, passed on retry and in the verify run, and is not a J4 screen.
+
+Each picture was measured against its committed one (the comparison allows 300 pixels, so every menu change is rewritten), and I opened every new picture and crops of the changed home pages:
+- **New, J4's own screens in each project:**
+  - `subsidy.spec.ts/subsidy-tab.png`: the project's Subsidy tab at feasibility, with the portal registration's decision and history masked. Its one date is the seed's fixed 02-04-2026.
+  - `subsidy.spec.ts/subsidy-return-dialog.png`: the Record a return dialog with its reason.
+- **The menu's mask one entry (34 px) taller**, for Subsidy approvals, and nothing else (7,582 pixels in the 223 × 34 strip), in eight desktop pictures per theme. These are the pictures of the roles holding `projects.gate.approve`: `admin` design, `agents` admin-agents, `imports` identity-left-out and job, `integrations` health, `pipelines` settings, `projects` project page and `schedule` board.
+- **The home pages' Where to go cards gain Subsidy approvals** (after Projects for the GM, after Visit schedule for the Executive); the cards after it move along. The Executive's desktop page grows 108 px and the GM's keeps its length; on the phone both grow 110 px. These are `targets.spec.ts`'s Executive and General Manager home pictures in all three projects.
+- No picture shows today's date or a value that changes from run to run, and all three verify runs passed.
+
+**For the lead (J4's own pictures, the slice's call):**
+- **A stale error in the return dialog.** On desktop the picture shows "Write the reason, at least 3 characters." under a reason that is already valid. The journey sends an empty reason, types one, and takes the picture before sending again, so a stale error is recorded.
+- **The page's masks are drawn across the dialog**, as in TC3's find-order picture. Two bars cross its text in each project, and on the phone one covers the line where the error stands.
+- The pictures are stable, but the dialog is only partly checked. Masking only the dialog's own changing values, and taking the picture after the error clears, would fix both.
+
+**Not done here:**
+- The light re-take for FN4 (#337): J4's migrations then move to 0302 and 0303.
+- The pull request, which waits for the owner's `checks-ok` because `js-budget.json` gains `/projects/subsidy`.
+- A note for the order of merges: TC3's prep changed `main`'s `data-docs.test.ts` to use `subsidy_applications` as its planned example table, and J4 builds that table. Whichever of TC3 and J4 merges second must name another planned table there.
