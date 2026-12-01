@@ -1229,6 +1229,10 @@ const FIELD_KINDS = [
   ['distanceMetres', 'number'],
   ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
