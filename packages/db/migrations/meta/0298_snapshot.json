@@ -1,5 +1,5 @@
 {
-  "id": "98d3a035-79fb-4898-b4ca-6402f3f80520",
+  "id": "18c03b3e-1eaf-48cf-a954-919df2153043",
   "prevId": "97a9b2bb-88ea-4c6c-9b10-4cac5fc0f8d7",
   "version": "7",
   "dialect": "postgresql",
@@ -460,23 +460,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
-        },
-        "accounts_name_lower_idx": {
-          "name": "accounts_name_lower_idx",
-          "columns": [
-            {
-              "expression": "lower(\"name\") text_pattern_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
           "with": {}
         },
         "accounts_name_id_idx": {
@@ -4584,23 +4567,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
-        },
-        "contacts_name_lower_idx": {
-          "name": "contacts_name_lower_idx",
-          "columns": [
-            {
-              "expression": "lower(\"name\") text_pattern_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
           "with": {}
         },
         "contacts_name_key_idx": {
@@ -6059,23 +6025,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
-        },
-        "customer_sites_village_lower_idx": {
-          "name": "customer_sites_village_lower_idx",
-          "columns": [
-            {
-              "expression": "lower(\"village\") text_pattern_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
           "with": {}
         },
         "customer_sites_account_idx": {
