@@ -364,6 +364,8 @@ const ACTIONS = {
   // FN3 collections.
   'finance.reminder.send': 'paymentReminderSend',
   'finance.ageing.export': 'ageingExport',
+  // RP1a the report library.
+  'reports.report.export': 'reportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -701,6 +703,9 @@ const CODE_GROUPS = [
   'labelKind',
   // FN3: whose outstanding an ageing export covered.
   'ageingKind',
+  // RP1a: which report a download was, and how it was grouped.
+  'reportKey',
+  'reportGroup',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -900,6 +905,11 @@ const FIELD_KINDS = [
   // FN3: an ageing view exported.
   ['ageingKind', 'ageingKind'],
   ['rowCount', 'number'],
+  // RP1a: a report downloaded, with its period and grouping.
+  ['report', 'reportKey'],
+  ['from', 'date'],
+  ['to', 'date'],
+  ['groupBy', 'reportGroup'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],

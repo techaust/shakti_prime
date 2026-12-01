@@ -1,4 +1,8 @@
 import type {
+  // RP1a the report library
+  FunnelGroup,
+  QuoteOrderGroup,
+  ReportKey,
   // H3 stock counts
   StockCountLineState,
   StockCountScope,
@@ -1363,3 +1367,31 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+
+// RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+/** The library's reports, in the order the library lists them (`REPORT_KEYS`). */
+export const REPORT_KEYS = [
+  'funnel',
+  'ad_roi',
+  'quote_to_order',
+  'project_cycle',
+  'loan_status',
+  'stock_valuation',
+] as const satisfies readonly ReportKey[];
+/** How the funnel groups its leads (`FUNNEL_GROUPS`). */
+export const FUNNEL_GROUPS = ['source', 'campaign', 'caller'] as const satisfies readonly FunnelGroup[];
+/** How quote to order groups its quotes (`QUOTE_ORDER_GROUPS`). */
+export const QUOTE_ORDER_GROUPS = ['segment', 'caller'] as const satisfies readonly QuoteOrderGroup[];
+/** Every grouping a report offers, as the Activity log names them. */
+export const REPORT_GROUPS = ['source', 'campaign', 'caller', 'segment'] as const;
+/** The longest period a report reads, in days (`REPORT_PERIOD_DAYS_MAX`). */
+export const REPORT_PERIOD_DAYS_MAX = 366;
+/** The most rows each report keeps (`REPORT_ROWS_MAX`). */
+export const REPORT_ROWS_MAX = {
+  funnel: 500,
+  ad_roi: 500,
+  quote_to_order: 500,
+  project_cycle: 200,
+  loan_status: 20,
+  stock_valuation: 2000,
+} as const satisfies Record<ReportKey, number>;

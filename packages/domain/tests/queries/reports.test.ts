@@ -1,0 +1,426 @@
+import {
+  AdRoiDto,
+  AgentHomeDto,
+  CashHomeDto,
+  FunnelDto,
+  hasGrant,
+  LoanStatusDto,
+  ManagerSlaDto,
+  ProjectCycleDto,
+  QuoteToOrderDto,
+  SalesBySegmentHomeDto,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
+import { asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { getOrderLoans } from '../../src/queries/crm/loans';
+import { listLeads } from '../../src/queries/crm/list-leads';
+import { listProjects } from '../../src/queries/projects/list-projects';
+import {
+  readAdRoi,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readStockValuationReport,
+} from '../../src/queries/reports/index';
+import { listQuotes } from '../../src/queries/sales/list-quotes';
+import { listSalesOrders } from '../../src/queries/sales/list-orders';
+import { REPORT_ROLES, seedReportData, type ReportData } from '../fixtures/report-data';
+
+// RP1a the report library (docs/03-roadmap-appendix/phase6.md §5 and §7, docs/runs/phase6/
+// rp1a-reports.md points 3, 4 and 8): every report is read under the viewer's own grants, its
+// figures equal the rows the matching list answers the same viewer, a team lead's are their
+// team's, and each is refused without `reports.read`, without its own data grant, and for a
+// company outside the request. The fixture is one month of company 3 in a year no other run
+// uses (`fixtures/report-data.ts`).
+
+const E = 3;
+let data: ReportData;
+let period: { from: string; to: string };
+
+type Ctx = Parameters<typeof readFunnel>[0];
+const as = <T>(who: Principal, read: (ctx: Ctx) => Promise<T>) =>
+  asPrincipal(who, (context) => read(context));
+
+/** Every page of a list, as the viewer reads it. */
+async function everyPage<T>(
+  read: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 500; i += 1) {
+    const page = await read(cursor);
+    out.push(...page.items);
+    if (page.nextCursor === null) return out;
+    cursor = page.nextCursor;
+  }
+  throw new Error('the list did not end');
+}
+
+beforeAll(async () => {
+  data = await seedReportData(E);
+  period = { from: data.from, to: data.to };
+});
+
+afterAll(async () => {
+  await closeDb();
+});
+
+/** The grant each report reads with besides `reports.read`. */
+const GRANT = {
+  funnel: 'crm.lead.read',
+  ad_roi: 'crm.lead.read',
+  quote_to_order: 'crm.lead.read',
+  project_cycle: 'projects.read',
+  loan_status: 'crm.account.read',
+} as const satisfies Record<string, PermissionKey>;
+
+const mayRead = (who: Principal, grant: PermissionKey) =>
+  hasGrant(who.permissions, 'reports.read', 'team') && hasGrant(who.permissions, grant, 'own');
+
+describe('every figure equals its list, for each role (point 8)', () => {
+  for (const role of REPORT_ROLES) {
+    it(`${role}: the funnel, ad ROI, quote to order, project cycle and loan status`, async () => {
+      const who = data.people[role];
+      const fixtureLeads = new Set(data.leads.map((l) => l.id));
+
+      // Funnel and ad ROI against the leads list.
+      if (!mayRead(who, GRANT.funnel)) {
+        await expect(as(who, (c) => readFunnel(c, { entityId: E, ...period }))).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+        await expect(as(who, (c) => readAdRoi(c, { entityId: E, ...period }))).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+        await expect(
+          as(who, (c) => readQuoteToOrder(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        const listed = (
+          await everyPage((cursor) => as(who, (c) => listLeads(c, { limit: 200, cursor })))
+        ).filter((l) => fixtureLeads.has(l.id));
+        const byCaller = await as(who, (c) =>
+          readFunnel(c, { entityId: E, ...period, groupBy: 'caller' }),
+        );
+        expect(byCaller.totals.leads).toBe(listed.length);
+        expect(byCaller.totals.won).toBe(listed.filter((l) => l.state === 'won').length);
+        expect(byCaller.totals.lost).toBe(listed.filter((l) => l.state === 'lost').length);
+        for (const row of byCaller.rows) {
+          expect(row.leads, row.key ?? 'none').toBe(
+            listed.filter((l) => l.ownerId === row.key).length,
+          );
+        }
+        for (const groupBy of ['source', 'campaign'] as const) {
+          const grouped = await as(who, (c) => readFunnel(c, { entityId: E, ...period, groupBy }));
+          expect(grouped.totals).toEqual(byCaller.totals);
+          expect(grouped.rows.reduce((n, r) => n + r.leads, 0)).toBe(listed.length);
+        }
+        const roi = await as(who, (c) => readAdRoi(c, { entityId: E, ...period }));
+        expect(roi.totals.leads).toBe(listed.length);
+        expect(roi.totals.won).toBe(byCaller.totals.won);
+
+        // Quote to order against the quotes and orders lists.
+        const quotes = (
+          await everyPage((cursor) =>
+            as(who, (c) => listQuotes(c, { entityId: E, limit: 100, cursor })),
+          )
+        ).filter((q) => data.quotes.includes(q.id) && !['draft', 'superseded'].includes(q.state));
+        const orders = (
+          await everyPage((cursor) =>
+            as(who, (c) =>
+              listSalesOrders(c, { entityId: E, limit: 100, cursor }).then((p) => ({
+                items: p.items,
+                nextCursor: p.nextCursor,
+              })),
+            ),
+          )
+        ).filter(
+          (o) =>
+            o.quoteId !== null &&
+            quotes.some((q) => q.id === o.quoteId) &&
+            !['draft', 'cancelled'].includes(o.state),
+        );
+        const toOrder = await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
+        expect(toOrder.totals.quotes).toBe(quotes.length);
+        expect(toOrder.totals.orders).toBe(orders.length);
+        expect(toOrder.totals.accepted).toBe(
+          quotes.filter((q) => q.state === 'accepted' || q.state === 'withdrawn').length,
+        );
+      }
+
+      // Project cycle against the projects list.
+      if (!mayRead(who, GRANT.project_cycle)) {
+        await expect(
+          as(who, (c) => readProjectCycle(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        const projects = (
+          await everyPage((cursor) =>
+            as(who, (c) => listProjects(c, { entityId: E, limit: 100, cursor })),
+          )
+        ).filter((p) => data.projects.includes(p.id) && p.state !== 'cancelled');
+        const cycle = await as(who, (c) => readProjectCycle(c, { entityId: E, ...period }));
+        expect(cycle.projects).toBe(projects.length);
+      }
+
+      // Loan status against each order's loans.
+      if (!mayRead(who, GRANT.loan_status)) {
+        await expect(
+          as(who, (c) => readLoanStatus(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        const loans = (
+          await Promise.all(
+            data.orders.map((orderId) =>
+              as(who, (c) => getOrderLoans(c, { entityId: E, orderId })).then(
+                (o) => o.loans,
+                () => [],
+              ),
+            ),
+          )
+        ).flat();
+        const status = await as(who, (c) => readLoanStatus(c, { entityId: E, ...period }));
+        expect(status.loans).toBe(loans.length);
+        for (const row of status.rows) {
+          expect(row.loans, row.state).toBe(loans.filter((l) => l.state === row.state).length);
+        }
+      }
+    });
+  }
+});
+
+describe('the figures themselves', () => {
+  it('counts the funnel by caller, source and campaign for the Executive', async () => {
+    const exec = data.people.executive;
+    const byCaller = await as(exec, (c) =>
+      readFunnel(c, { entityId: E, ...period, groupBy: 'caller' }),
+    );
+    expect(byCaller.totals).toEqual({ leads: 5, qualified: 3, quoted: 4, won: 2, lost: 1 });
+    const a = byCaller.rows.find((r) => r.key === data.people.tele_caller_cc.id);
+    expect(a).toMatchObject({ name: 'Report Caller A', leads: 3, qualified: 2, quoted: 3, won: 1, lost: 1 });
+    const b = byCaller.rows.find((r) => r.key === data.otherCaller.id);
+    expect(b).toMatchObject({ leads: 2, qualified: 1, quoted: 1, won: 1, lost: 0 });
+
+    const byCampaign = await as(exec, (c) =>
+      readFunnel(c, { entityId: E, ...period, groupBy: 'campaign' }),
+    );
+    expect(byCampaign.rows).toEqual([
+      { key: 'rp1a-spring', name: 'rp1a-spring', leads: 2, qualified: 2, quoted: 2, won: 2, lost: 0 },
+      { key: null, name: null, leads: 2, qualified: 0, quoted: 1, won: 0, lost: 1 },
+      { key: 'c-77', name: 'c-77', leads: 1, qualified: 1, quoted: 1, won: 0, lost: 0 },
+    ]);
+
+    const bySource = await as(exec, (c) => readFunnel(c, { entityId: E, ...period }));
+    expect(bySource.groupBy).toBe('source');
+    const [s1, s2] = data.sources;
+    expect(bySource.rows.find((r) => r.key === s1)?.leads).toBe(2);
+    expect(bySource.rows.find((r) => r.key === s2)?.leads).toBe(2);
+    expect(bySource.rows.find((r) => r.key === null)).toMatchObject({ name: null, leads: 1 });
+
+    // Another segment's leads are not this pipeline's.
+    const rooftop = await as(exec, (c) =>
+      readFunnel(c, { entityId: E, ...period, segment: 'residential_rooftop' }),
+    );
+    expect(rooftop.totals.leads).toBe(0);
+  });
+
+  it('gives a Sales Team Lead their team’s leads only', async () => {
+    const lead = data.people.sales_team_lead;
+    const funnel = await as(lead, (c) =>
+      readFunnel(c, { entityId: E, ...period, groupBy: 'caller' }),
+    );
+    expect(funnel.totals).toEqual({ leads: 3, qualified: 2, quoted: 3, won: 1, lost: 1 });
+    expect(funnel.rows.map((r) => r.key)).toEqual([data.people.tele_caller_cc.id]);
+    const toOrder = await as(lead, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
+    expect(toOrder.totals).toEqual({ quotes: 2, accepted: 1, orders: 1, ratePercent: 50 });
+    const roi = await as(lead, (c) => readAdRoi(c, { entityId: E, ...period }));
+    expect(roi.totals).toEqual({ leads: 3, won: 1, orders: 1, ordersValue: '1000.00' });
+  });
+
+  it('counts ad ROI as attribution: leads, won, and the orders confirmed from them', async () => {
+    const roi = await as(data.people.executive, (c) => readAdRoi(c, { entityId: E, ...period }));
+    expect(roi.totals).toEqual({ leads: 5, won: 2, orders: 2, ordersValue: '3500.50' });
+    const spring = roi.rows.filter((r) => r.campaign === 'rp1a-spring');
+    expect(spring.reduce((n, r) => n + r.orders, 0)).toBe(2);
+  });
+
+  it('counts quotes that went out, those accepted and the orders from them', async () => {
+    const exec = data.people.executive;
+    const bySegment = await as(exec, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
+    // Q1 accepted with its order, Q2 sent, Q4 accepted then withdrawn with its order cancelled,
+    // Q5 accepted with its order; the draft and the replaced quote are left out.
+    expect(bySegment.totals).toEqual({ quotes: 4, accepted: 3, orders: 2, ratePercent: 50 });
+    expect(bySegment.rows).toEqual([
+      { key: 'farmer_pumps', name: null, quotes: 4, accepted: 3, orders: 2, ratePercent: 50 },
+    ]);
+    const byCaller = await as(exec, (c) =>
+      readQuoteToOrder(c, { entityId: E, ...period, groupBy: 'caller' }),
+    );
+    expect(byCaller.rows.find((r) => r.key === data.otherCaller.id)).toMatchObject({
+      quotes: 2,
+      accepted: 2,
+      orders: 1,
+      ratePercent: 50,
+    });
+  });
+
+  it('times each project step from the one before, skipped steps counted apart', async () => {
+    const cycle = await as(data.people.project_manager, (c) =>
+      readProjectCycle(c, { entityId: E, ...period }),
+    );
+    expect(cycle.projects).toBe(2);
+    expect(cycle.rows).toEqual([
+      { key: 'site_survey', title: null, position: 1, done: 2, skipped: 0, open: 0, medianDays: 1.5 },
+      { key: 'installation', title: null, position: 2, done: 1, skipped: 1, open: 0, medianDays: 4 },
+      { key: 'handover', title: null, position: 3, done: 1, skipped: 0, open: 1, medianDays: 9 },
+    ]);
+  });
+
+  it('counts the loans applied for in the period by state, with the oldest’s days in it', async () => {
+    const status = await as(data.people.accounts, (c) => readLoanStatus(c, { entityId: E, ...period }));
+    expect(status.rows).toEqual([
+      { state: 'applied', loans: 1, oldestDays: 5 },
+      { state: 'sanctioned', loans: 1, oldestDays: 5 },
+      { state: 'rejected', loans: 1, oldestDays: 5 },
+    ]);
+  });
+
+  it('reads this month by default, and refuses a period backwards or over 366 days', async () => {
+    const exec = data.people.executive;
+    const now = new Date('2026-12-15T06:00:00Z');
+    const month = await as(exec, (c) => readFunnel(c, { entityId: E }, now));
+    expect([month.from, month.to]).toEqual(['2026-12-01', '2026-12-15']);
+    await expect(
+      as(exec, (c) => readFunnel(c, { entityId: E, from: '2026-12-10', to: '2026-12-01' })),
+    ).rejects.toMatchObject({ code: 'validation_failed', details: { reason: 'report_period_backwards' } });
+    await expect(
+      as(exec, (c) => readFunnel(c, { entityId: E, from: '2025-01-01', to: '2026-01-02' })),
+    ).rejects.toMatchObject({ code: 'validation_failed', details: { reason: 'report_period_too_long' } });
+    const leap = await as(exec, (c) =>
+      readFunnel(c, { entityId: E, from: '2028-01-01', to: '2028-12-31' }),
+    );
+    expect(leap.to).toBe('2028-12-31');
+  });
+});
+
+describe('the gates (point 3)', () => {
+  const reads = {
+    funnel: (c: Ctx, entityId: number) => readFunnel(c, { entityId, ...period }),
+    ad_roi: (c: Ctx, entityId: number) => readAdRoi(c, { entityId, ...period }),
+    quote_to_order: (c: Ctx, entityId: number) => readQuoteToOrder(c, { entityId, ...period }),
+    project_cycle: (c: Ctx, entityId: number) => readProjectCycle(c, { entityId, ...period }),
+    loan_status: (c: Ctx, entityId: number) => readLoanStatus(c, { entityId, ...period }),
+  };
+
+  it('refuses each report without reports.read, even to a holder of its own grant', async () => {
+    const executive = data.people.executive;
+    const without: Principal = {
+      ...executive,
+      permissions: executive.permissions.filter((g) => g.key !== 'reports.read'),
+    };
+    for (const [key, read] of Object.entries(reads)) {
+      await expect(as(without, (c) => read(c, E)), key).rejects.toMatchObject({
+        code: 'forbidden',
+        details: { permission: 'reports.read' },
+      });
+    }
+  });
+
+  it('refuses each report without its own grant', async () => {
+    for (const [key, read] of Object.entries(reads)) {
+      const grant = GRANT[key as keyof typeof GRANT];
+      const executive = data.people.executive;
+      const without: Principal = {
+        ...executive,
+        permissions: executive.permissions.filter((g) => g.key !== grant),
+      };
+      await expect(as(without, (c) => read(c, E)), key).rejects.toMatchObject({
+        code: 'forbidden',
+        details: { permission: grant },
+      });
+    }
+  });
+
+  it('refuses each report for a company outside the request', async () => {
+    for (const [key, read] of Object.entries(reads)) {
+      await expect(as(data.people.executive, (c) => read(c, 2)), key).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+  });
+
+  it('refuses the stock valuation without finance.cost.read, and without reports.read', async () => {
+    const asOf = data.to;
+    // The General Manager reads reports but no cost.
+    await expect(
+      as(data.people.general_manager, (c) => readStockValuationReport(c, { entityId: E, asOf })),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { permission: 'finance.cost.read' } });
+    const accounts = data.people.accounts;
+    const report = await as(accounts, (c) => readStockValuationReport(c, { entityId: E, asOf }));
+    expect(report.report).toBe('stock_valuation');
+    const without: Principal = {
+      ...accounts,
+      permissions: accounts.permissions.filter((g) => g.key !== 'reports.read'),
+    };
+    await expect(
+      as(without, (c) => readStockValuationReport(c, { entityId: E, asOf })),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { permission: 'reports.read' } });
+  });
+
+  it('refuses no principal by kind: an agent holding reports.read and the lead grant reads counts', async () => {
+    const chief = principalFor('agent:chief', [E]);
+    const granted: Principal = {
+      ...chief,
+      permissions: [
+        ...chief.permissions.filter((g) => g.key !== 'reports.read'),
+        { key: 'reports.read', scope: 'entity' },
+      ],
+    };
+    const funnel = await as(granted, (c) => readFunnel(c, { entityId: E, ...period }));
+    expect(funnel.totals.leads).toBe(5);
+  });
+});
+
+describe('no RP1a figure carries a cost, margin or rate (point 3)', () => {
+  /** Every key a schema can answer, nested objects and arrays included. */
+  function keysOf(schema: z.ZodType): string[] {
+    const def = (schema as unknown as { def: Record<string, unknown> }).def;
+    const type = def.type as string;
+    if (type === 'object') {
+      const shape = def.shape as Record<string, z.ZodType>;
+      return Object.entries(shape).flatMap(([k, v]) => [k, ...keysOf(v)]);
+    }
+    if (type === 'array') return keysOf(def.element as z.ZodType);
+    if (type === 'nullable' || type === 'optional' || type === 'default') {
+      return keysOf(def.innerType as z.ZodType);
+    }
+    if (type === 'union') return (def.options as z.ZodType[]).flatMap((o) => keysOf(o));
+    return [];
+  }
+  const RESTRICTED = /cost|margin|rate$|^rate|unitprice|purchase|valuation|profit/i;
+
+  it('finds no cost, margin or rate key in a report or home answer', () => {
+    for (const dto of [
+      FunnelDto,
+      AdRoiDto,
+      QuoteToOrderDto,
+      ProjectCycleDto,
+      LoanStatusDto,
+      SalesBySegmentHomeDto,
+      CashHomeDto,
+      AgentHomeDto,
+      ManagerSlaDto,
+    ]) {
+      const keys = keysOf(dto);
+      expect(keys.length).toBeGreaterThan(0);
+      for (const key of keys) {
+        // `ratePercent` is orders per quote, a share of counts, not a price.
+        if (key === 'ratePercent') continue;
+        expect(key, key).not.toMatch(RESTRICTED);
+      }
+    }
+  });
+});

@@ -1,4 +1,10 @@
 import {
+  // RP1a the report library
+  FUNNEL_GROUPS as CONTRACT_FUNNEL_GROUPS,
+  QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
+  REPORT_KEYS as CONTRACT_REPORT_KEYS,
+  REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
+  REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   DOCUMENT_FLOWS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
@@ -195,6 +201,13 @@ import {
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  // RP1a the report library
+  FUNNEL_GROUPS,
+  QUOTE_ORDER_GROUPS,
+  REPORT_GROUPS,
+  REPORT_KEYS,
+  REPORT_PERIOD_DAYS_MAX,
+  REPORT_ROWS_MAX,
   COMMISSION_BASES,
   CONTRASTS,
   FIRST_CONTACT_SLA_MAX,
@@ -629,6 +642,17 @@ describe('the contract values copied for the browser', () => {
       ScoreRuleInput.safeParse({ factor: 'age_days', match: { maxDays: 1 }, points }).success;
     expect([rule(SCORE_POINTS_LIMIT), rule(-SCORE_POINTS_LIMIT)]).toEqual([true, true]);
     expect([rule(SCORE_POINTS_LIMIT + 1), rule(-SCORE_POINTS_LIMIT - 1)]).toEqual([false, false]);
+  });
+
+  it('match the report library’s keys, groupings and limits (RP1a)', () => {
+    expect(REPORT_KEYS).toEqual(CONTRACT_REPORT_KEYS);
+    expect(FUNNEL_GROUPS).toEqual(CONTRACT_FUNNEL_GROUPS);
+    expect(QUOTE_ORDER_GROUPS).toEqual(CONTRACT_QUOTE_ORDER_GROUPS);
+    expect([...REPORT_GROUPS].sort()).toEqual(
+      [...new Set([...CONTRACT_FUNNEL_GROUPS, ...CONTRACT_QUOTE_ORDER_GROUPS])].sort(),
+    );
+    expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
+    expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
   });
 
   it('give each sizing measurement the range the contract accepts', () => {

@@ -11,8 +11,9 @@ import { capRows, inPeriod, reportPeriod, requireReport, type ReportCtx } from '
 /**
  * Loan status (RP1a point 4.6, BLUEPRINT §8.10): the customer loans (J2) applied for in the
  * period, by the state each is in now, with the count and the oldest's whole days in that state
- * (to now). `reports.read` and `crm.account.read`, the grant the order's loans are read with;
- * row security decides the loans.
+ * (to now), of the orders the viewer reads, as each order's Loan tab lists them. `reports.read`
+ * and `crm.account.read`, the grant the loans are read with; row security decides the loans and
+ * the orders.
  */
 export async function readLoanStatus(
   ctx: ReportCtx,
@@ -28,6 +29,9 @@ export async function readLoanStatus(
       from customer_loans l
      where l.entity_id = ${input.entityId}
        and ${inPeriod(sql`l.created_at`, period)}
+       -- Only the loans of orders the viewer opens, as each order's Loan tab lists them.
+       and exists (select 1 from sales_orders so
+                    where so.id = l.sales_order_id and so.entity_id = l.entity_id)
      group by l.state
      order by array_position(${`{${CUSTOMER_LOAN_STATES.join(',')}}`}::text[], l.state)
      limit ${REPORT_ROWS_MAX.loan_status + 1}`)) as unknown as {

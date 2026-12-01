@@ -168,6 +168,14 @@ export {
   homeResponseTimes,
   homeSales,
   salesGroupTotal,
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  agentsOverview,
+  cashGroupTotal,
+  homeAgents,
+  homeCash,
+  homeSalesBySegment,
+  homeSlas,
+  salesBySegmentGroupTotal,
 } from './queries/home/home';
 export {
   isPeriodStart,

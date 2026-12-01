@@ -763,6 +763,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
+  // RP1a: a report's audited download.
+  'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',

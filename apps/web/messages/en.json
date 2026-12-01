@@ -560,6 +560,9 @@
     "stock_count_serial_unknown": "We don't know this serial number for this item. Check the number, or ask the Inventory Manager to add it to stock.",
     "stock_count_serial_counted_elsewhere": "This serial number has already been counted in another bin. Check the label and the bin.",
     "stock_count_serial_pattern": "This serial number doesn't look like one of this item's. Check that you scanned the right label.",
+    "report_period_backwards": "The end date is before the start date. Choose an end date on or after the start date.",
+    "report_period_too_long": "A report covers at most one year. Choose a shorter period.",
+    "report_too_large": "This report has too many rows to download. Choose a shorter period or another grouping, then try again.",
     "stock_count_uncounted": "Some items haven't been counted yet. Count every item in every bin, then try again.",
     "stock_count_recount_open": "Some items are waiting to be counted again. Count them, then try again.",
     "stock_count_missing": "We couldn't find that stock count. Refresh the page to see the current list.",
@@ -2344,6 +2347,7 @@
       "warrantyRmaRaise": "Faulty item sent to the supplier",
       "paymentReminderSend": "Payment reminder sent on WhatsApp",
       "ageingExport": "Payments due by age downloaded",
+      "reportExport": "Report downloaded",
       "documentFile": "Filed a customer document",
       "documentUnfile": "Unfiled a customer document",
       "documentView": "Opened an identity or bank paper",
@@ -2907,6 +2911,10 @@
       "supplierRmaRef": "Supplier's return reference",
       "ageingKind": "Whose payments",
       "rowCount": "Rows in the file",
+      "report": "Report",
+      "from": "From",
+      "to": "To",
+      "groupBy": "Grouped by",
       "documentKind": "Kind of document",
       "requirementKey": "Requirement",
       "sensitive": "Identity or bank paper",
@@ -3211,6 +3219,20 @@
         "all": "Customers and dealers",
         "customer": "Customers",
         "dealer": "Dealers"
+      },
+      "reportKey": {
+        "funnel": "Leads by source, campaign and caller",
+        "ad_roi": "Results by source and campaign",
+        "quote_to_order": "Quotes to orders",
+        "project_cycle": "Days per project step",
+        "loan_status": "Customer loans by status",
+        "stock_valuation": "Stock value"
+      },
+      "reportGroup": {
+        "source": "Source",
+        "campaign": "Campaign",
+        "caller": "Caller",
+        "segment": "Business line"
       }
     }
   },
