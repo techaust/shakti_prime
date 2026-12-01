@@ -74,6 +74,8 @@ import { ensureWarrantyJourneys } from './warranty';
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
+// FN5 expense approval and reimbursement
+import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -996,6 +998,14 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
+// the projects.
+progress('the expense approval journeys');
+await ensureExpenseApprovalJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
 });
 // J5 scheduling board
 progress('the scheduling journeys');

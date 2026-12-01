@@ -9358,8 +9358,8 @@
     "progress": {
       "managerApproved": "Manager approved on {date}",
       "approved": "Accounts approved on {date}",
-      "rejected": "Rejected on {date}: {reason}",
-      "reimbursed": "Paid on {date}",
+      "rejected": "Turned down on {date}: {reason}",
+      "reimbursed": "Paid back on {date}",
       "column": "Progress"
     }
   },
