@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 01-12-2026 19:53 UTC
+updated: 01-12-2026 20:03 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -74,3 +74,11 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: none
 done_when: report: au1-autonomy ahead-prepped
 note: The lead's answer to lane 312's audit block: the fix is #350 (fix/minimatch-advisory, head ead0efb7f, use exactly that commit; it was 9737d4e53 before a second reviewed advisory), which merges first; then F4 (#349); then AU1. Continue your ahead-prep from the branch as pushed: take origin/fix/minimatch-advisory at ead0efb7f in by a merge commit (it changes only pnpm-workspace.yaml and pnpm-lock.yaml), pnpm install --frozen-lockfile, then integrate.sh's first part and the part "audit build jsbudget gitleaks" again, which must end INTEGRATION PARTIAL. Then the journeys and Linux baselines as the prep prompt says, the entry, and "report: au1-autonomy ahead-prepped" with the final tree.
+
+lane: 314
+role: ahead
+branch: prep/au1-autonomy
+run_file: docs/runs/phase6/au1-autonomy.md
+wait_for: none
+done_when: report: au1-autonomy ahead-prepped
+note: The lead's answer to the second audit block: #350's head is now ead0efb7f (it adds GHSA-c859-jr93-m5j4 to auditConfig.ignoreGhsas, reviewed: build and test tools only). Take origin/fix/minimatch-advisory at ead0efb7f in by a merge commit (pnpm-workspace.yaml only), pnpm install --frozen-lockfile, then integrate.sh's part "audit build jsbudget gitleaks" again, which must end INTEGRATION PARTIAL. Then the journeys and Linux baselines as the prep prompt says, the entry, and "report: au1-autonomy ahead-prepped" with the final tree.
