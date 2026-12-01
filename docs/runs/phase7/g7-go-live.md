@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): one counts-only definer and its page, a script that makes anonymised copies of the client's files, the cutover and go-live documents |
 | Usage | brief drafted by seat 3 (brief lane 301), Opus 5.5 at high, 01-12-2026 15:10 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits `brief: g7-go-live ready`; the build lane opens once every slice of point 0 has merged |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens last, once every other slice of the push has merged |
 
 ## Brief
 Build G7 of [phase7 §3](../../03-roadmap-appendix/phase7.md#3-slices) and the G7 line of [§4](../../03-roadmap-appendix/phase7.md#4-slices-in-detail): a cutover rehearsal from the client's export, the count reconciliation, the go/no-go checklist with each live item of Phases 1 to 6, and `currentPhase` closed. It closes the engineering items of [ROADMAP §9](../../03-roadmap.md#9-phase-7--hardening--rollout-45-weeks)'s exit gate ("go-live sign-off by the Executives; open findings closed or accepted in writing"). It also prepares the three Phase 1 gate items the owner moved to Phase 7 on 13-11-2026 ([ROADMAP §3](../../03-roadmap.md#3-phase-1--mvp-1214-weeks)): the two-week parallel run, the migration counts reconciled and UAT sign-off per role.
