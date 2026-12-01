@@ -670,6 +670,8 @@ const eventCatalogue = {
       'messaging.template.request',
       // J9: a visit's reminder the day before.
       'projects.visit.remind',
+      // FN3: a payment reminder queued on the customer's chat.
+      'finance.reminder.send',
     ],
     subscribed: true,
     payload: MessageRequested,

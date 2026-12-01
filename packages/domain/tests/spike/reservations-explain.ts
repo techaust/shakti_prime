@@ -17,6 +17,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   prepareDatabase,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
@@ -64,19 +65,21 @@ async function main(): Promise<void> {
   const owner = await createTestPrincipal('executive');
   const manager = await createTestPrincipal('inventory_manager', [E]);
   const hub = newId();
+  /** The hub's own mark on its items and orders, in letters (no digit for the masking to read). */
+  const hubTag = inLetters(hub.slice(-6));
   const account = newId();
   const started = Date.now();
   await asMigrator(async (m) => {
     const [tier] = await m<{ id: string }[]>`select id from price_tiers order by code limit 1`;
     await m.begin(async (tx) => {
       await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
-               values (${hub}, ${`${PREFIX}${hub.slice(-6)}`}, 'Reservation volume hub', 'godown',
+               values (${hub}, ${`${PREFIX}${hubTag}`}, 'Reservation volume hub', 'godown',
                        '08', '302001', ${owner.id})`;
       await tx`insert into bins (id, warehouse_id, code, kind, created_by)
                select app.uuid_v7(), ${hub}, 'RX-' || g, 'storage', ${owner.id}
                  from generate_series(1, ${BINS}) g`;
       await tx`insert into items (id, sku, name, category, hsn, unit)
-               select app.uuid_v7(), ${PREFIX} || ${hub.slice(-6)} || '-' || g,
+               select app.uuid_v7(), ${PREFIX} || ${hubTag} || '-' || g,
                       'Reservation volume item ' || g, 'pump', '8413', 'nos'
                  from generate_series(1, ${ITEMS}) g`;
       await tx`insert into accounts (id, type, name, created_by)
@@ -85,7 +88,7 @@ async function main(): Promise<void> {
                values (app.uuid_v7(), ${account}, ${E}, ${owner.id}, ${owner.id})`;
       await tx`create temp table rsx_items on commit drop as
                select id, row_number() over (order by id) as n from items
-                where sku like ${`${PREFIX}${hub.slice(-6)}-%`}`;
+                where sku like ${`${PREFIX}${hubTag}-%`}`;
       // One spike item's own rate, which every line names: no other item's tax changes.
       const [rate] = await tx<{ id: string }[]>`
         insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
@@ -97,7 +100,7 @@ async function main(): Promise<void> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, state, confirmed_at, confirmed_by, created_by)
-               select app.uuid_v7(), ${E}, ${PREFIX} || ${hub.slice(-6)} || '/' || g, '2026-27',
+               select app.uuid_v7(), ${E}, ${PREFIX} || ${hubTag} || '/' || g, '2026-27',
                       ${account}, 'farm', ${tier?.id ?? ''}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0,
                       'confirmed', now() - (g || ' seconds')::interval, ${owner.id}, ${owner.id}
                  from generate_series(1, ${ORDERS}) g`;
@@ -106,7 +109,7 @@ async function main(): Promise<void> {
                  from (select so.id as order_id, p.position, so.confirmed_at,
                               row_number() over (order by so.id, p.position) as k
                          from sales_orders so cross join (values (1), (2)) as p(position)
-                        where so.so_no like ${`${PREFIX}${hub.slice(-6)}/%`}) x
+                        where so.so_no like ${`${PREFIX}${hubTag}/%`}) x
                  join rsx_items i on i.n = 1 + ((x.k + x.position) % ${ITEMS})`;
       await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,
                  description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value,
@@ -206,7 +209,7 @@ async function main(): Promise<void> {
     m
       .begin(async (tx) => {
         await tx`with i as (select id, row_number() over (order by id) as n from items
-                             where sku like ${`${PREFIX}${hub.slice(-6)}-%`}),
+                             where sku like ${`${PREFIX}${hubTag}-%`}),
                       b as (select id, row_number() over (order by id) as n from bins
                              where warehouse_id = ${hub})
                  insert into stock_movements (id, entity_id, item_id, to_bin_id, qty, reason, batch_id,
@@ -247,7 +250,7 @@ async function main(): Promise<void> {
   );
   const items = await asMigrator(
     (m) => m<{ id: string }[]>`
-      select id from items where sku like ${`${PREFIX}${hub.slice(-6)}-%`} order by id limit 200`,
+      select id from items where sku like ${`${PREFIX}${hubTag}-%`} order by id limit 200`,
   );
   const lines = JSON.stringify(
     items.map((it, i) => ({
@@ -270,15 +273,15 @@ async function main(): Promise<void> {
   await asMigrator(async (m) => {
     await m.begin(async (tx) => {
       await tx`set local session_replication_role = origin`;
-      const orders = tx`select id from sales_orders where so_no like ${`${PREFIX}${hub.slice(-6)}/%`}`;
+      const orders = tx`select id from sales_orders where so_no like ${`${PREFIX}${hubTag}/%`}`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
       await tx`delete from sales_order_lines where sales_order_id in (${orders})`;
-      await tx`delete from sales_orders where so_no like ${`${PREFIX}${hub.slice(-6)}/%`}`;
+      await tx`delete from sales_orders where so_no like ${`${PREFIX}${hubTag}/%`}`;
       await tx`alter table sales_order_lines enable trigger sales_order_lines_append_only`;
       await tx`delete from tax_rates where source_ref = ${`${PREFIX}spike`}`;
       await tx`delete from account_entities where account_id = ${account}`;
       await tx`delete from accounts where id = ${account}`;
-      await tx`delete from items where sku like ${`${PREFIX}${hub.slice(-6)}-%`}`;
+      await tx`delete from items where sku like ${`${PREFIX}${hubTag}-%`}`;
       await tx`delete from bins where warehouse_id = ${hub}`;
       await tx`delete from warehouses where id = ${hub}`;
     });

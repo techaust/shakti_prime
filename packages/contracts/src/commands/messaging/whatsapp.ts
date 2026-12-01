@@ -26,6 +26,7 @@ import {
   WhatsAppMilestoneSubjectSchema,
   WHATSAPP_LIVE_MILESTONES,
   WHATSAPP_VISIT_MILESTONES,
+  WHATSAPP_SUBJECT_MILESTONES,
 } from '../../whatsapp';
 
 /**
@@ -373,7 +374,7 @@ export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput
 export const SendWhatsAppMilestoneInput = z
   .object({
     entityId: EntityIdSchema,
-    milestone: z.enum(WHATSAPP_LIVE_MILESTONES),
+    milestone: z.enum(WHATSAPP_SUBJECT_MILESTONES),
     subjectKind: WhatsAppMilestoneSubjectSchema,
     subjectId: IdSchema,
     threadId: IdSchema.nullable().default(null),

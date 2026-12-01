@@ -202,6 +202,10 @@ export const PERMISSION_KEYS = [
   // nudges): held only by the platform's worker principal, which finds the visits due a reminder
   // through one narrow definer and queues the company's template, nothing more.
   'projects.reminders.process',
+  // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
+  // only by the platform's worker principal, which reads the due milestones and queues each
+  // reminder through narrow definers, nothing more.
+  'finance.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -304,6 +308,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.milestones.process',
   // J9 visit reminders.
   'projects.reminders.process',
+  // FN3 collections.
+  'finance.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -499,6 +505,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.visit.propose': ['own'],
   // J9 visit reminders.
   'projects.reminders.process': ['all'],
+  // FN3 collections.
+  'finance.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

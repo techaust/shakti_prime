@@ -6,6 +6,7 @@ import {
   asPrincipal,
   closeDb,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -16,7 +17,7 @@ import {
 
 afterAll(closeDb);
 
-const key = `test.flag_${newId().slice(-8).replaceAll('-', '')}`;
+const key = `test.flag_${testTag(8)}`;
 const ids = { group: newId(), one: newId(), two: newId() };
 
 beforeAll(async () => {

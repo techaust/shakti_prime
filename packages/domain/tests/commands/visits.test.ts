@@ -22,6 +22,7 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  testTag,
   tierId,
   whatsappChannel,
   whatsappCustomer,
@@ -76,7 +77,7 @@ const fixed = (n: number) => `${P}${n.toString(16).padStart(4, '0')}`;
 const PRICE_LIST = fixed(0x0001);
 let serial = 0x0100;
 const nextId = () => fixed((serial += 1));
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const madeConfigs: string[] = [];
 
 let manager: Principal;

@@ -93,9 +93,10 @@ export type WhatsAppTemplateStatus = z.infer<typeof WhatsAppTemplateStatusSchema
 
 /**
  * What a template's header takes when it is sent (`whatsapp_templates.header`): nothing (no header,
- * or a fixed text), or a document the platform attaches (a quote's PDF).
+ * or a fixed text), a document the platform attaches (a quote's PDF), or a picture it attaches
+ * (FN3: the QR code of a payment reminder's UPI link).
  */
-export const WHATSAPP_TEMPLATE_HEADERS = ['none', 'document'] as const;
+export const WHATSAPP_TEMPLATE_HEADERS = ['none', 'document', 'image'] as const;
 export const WhatsAppTemplateHeaderSchema = z.enum(WHATSAPP_TEMPLATE_HEADERS);
 export type WhatsAppTemplateHeader = z.infer<typeof WhatsAppTemplateHeaderSchema>;
 
@@ -191,7 +192,9 @@ export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly strin
   visit_booked: ['engineer_name', 'visit_date'],
   visit_reminder: ['engineer_name', 'visit_date'],
   installed: [],
-  payment_due: [],
+  // FN3: a template with a QR code takes the UPI link last; one without takes the first four
+  // (`WHATSAPP_MILESTONE_PLAIN_SHAPES`).
+  payment_due: ['order_no', 'payment', 'amount_due', 'due_on', 'upi_link'],
   handover_kit: [],
 };
 
@@ -202,13 +205,29 @@ export const WHATSAPP_LIVE_MILESTONES = [
   // J9 visit booking
   'visit_booked',
   'visit_reminder',
+  // FN3 collections: a payment milestone due, then 3 and 7 days after (phase5.md §7.2).
+  'payment_due',
 ] as const satisfies readonly WhatsAppMilestone[];
+
+/**
+ * The live milestones sent once per quote, order or visit (`messaging.milestone.send`); a payment's
+ * reminders go through `finance.reminder.send`.
+ */
+export const WHATSAPP_SUBJECT_MILESTONES = [
+  'quote_sent',
+  'order_confirmed',
+  // J9: once per visit and confirmed time, and once per visit and day.
+  'visit_booked',
+  'visit_reminder',
+] as const satisfies readonly (typeof WHATSAPP_LIVE_MILESTONES)[number][];
 
 /**
  * What each live milestone sends with its template beyond the body values: a quote goes with its
  * PDF as the header document and its Accept and Talk to us buttons (two quick replies, in that
- * order); an order's confirmation with its words alone. A template mapped to the milestone has
- * exactly this header and these buttons, and is not an authentication template.
+ * order); an order's confirmation with its words alone; a payment reminder with the QR code of the
+ * company's UPI link as its header picture. A template mapped to the milestone has exactly this
+ * header and these buttons, or a plain shape of `WHATSAPP_MILESTONE_PLAIN_SHAPES`, and is not an
+ * authentication template.
  */
 export const WHATSAPP_MILESTONE_SHAPES: Record<
   (typeof WHATSAPP_LIVE_MILESTONES)[number],
@@ -219,11 +238,24 @@ export const WHATSAPP_MILESTONE_SHAPES: Record<
   // J9: a visit's confirmation and its reminder, words alone.
   visit_booked: { header: 'none', buttons: [] },
   visit_reminder: { header: 'none', buttons: [] },
+  payment_due: { header: 'image', buttons: [] },
 };
+
+/**
+ * FN3: a payment reminder may also go plain, without the UPI link and its QR code, for a company
+ * that takes no UPI payments: a template with no header and no buttons taking the values before
+ * the link.
+ */
+export const WHATSAPP_MILESTONE_PLAIN_SHAPES: Partial<
+  Record<
+    (typeof WHATSAPP_LIVE_MILESTONES)[number],
+    { values: number; header: WhatsAppTemplateHeader; buttons: readonly [] }
+  >
+> = { payment_due: { values: 4, header: 'none', buttons: [] } };
 
 /** What one milestone of one subject is about (`whatsapp_milestone_sends.subject_kind`). */
 export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
-  (typeof WHATSAPP_LIVE_MILESTONES)[number],
+  (typeof WHATSAPP_SUBJECT_MILESTONES)[number],
   WhatsAppMilestoneSubject
 > = {
   quote_sent: 'quote',

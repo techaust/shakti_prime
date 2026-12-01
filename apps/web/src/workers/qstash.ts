@@ -30,6 +30,8 @@ export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
 
 /** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
 export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
+/** Where the daily schedule calls the payment reminders (FN3, docs/03-roadmap-appendix/phase5.md §7.2). */
+export const PAYMENT_REMINDERS_PATH = '/api/v1/workers/finance/reminders';
 
 /** J9: where the daily schedule calls the visit reminders (docs/03-roadmap-appendix/phase4.md §8.2). */
 export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';

@@ -12,7 +12,7 @@
 -- from then on, so only a person confirms it.
 
 -- 1. projects.reminders.process is platform-only, like the other workers' grants: every key of the
---    latest definition (0284), kept, and this one.
+--    latest definition (FN3's 0296, finance.reminders.process included), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -28,6 +28,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'procurement.reorder.draft', 'procurement.po.print',
                -- TC2 a Tally connector's own calls
                'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
                -- J9 visit reminders
                'projects.reminders.process']::text[]
 $$;

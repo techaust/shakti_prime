@@ -18,6 +18,9 @@ export const JOB_SCHEDULES = {
   'quote-expire': '35 18 * * *',
   // H2: a quarter of an hour after the quote expiry, still before the working day in India.
   'reservation-scan': '50 18 * * *',
+  // FN3: 04:00 UTC, half past nine in the morning in India, so a customer reads it in working
+  // hours (docs/03-roadmap-appendix/phase5.md §7.2).
+  'payment-reminders': '0 4 * * *',
   'notification-scan': '*/5 * * * *',
   // Away from the top of the hour and from the sweep.
   'jobs-check': '41 * * * *',

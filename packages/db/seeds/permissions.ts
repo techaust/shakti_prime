@@ -121,6 +121,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // J9 visit booking.
   'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
   'projects.reminders.process': 'Remind customers of their site visit the day before',
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({
