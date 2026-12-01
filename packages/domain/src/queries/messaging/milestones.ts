@@ -17,16 +17,21 @@ type Ctx = Pick<RequestContext, 'tx'>;
 /** What a milestone of one subject carries, as the platform reads it to make the template's values. */
 export interface MilestoneSubject {
   accountId: string;
-  /** The quote's or the order's number. */
+  /** The quote's or the order's number (a dispatch's order's, D2). */
   ref: string;
-  /** The grand total as stored (`numeric(14,2)`), for the worker to format, never to compute. */
-  grandTotal: string;
+  /**
+   * The grand total as stored (`numeric(14,2)`), for the worker to format, never to compute; null
+   * for a dispatch (D2), whose message carries no amount.
+   */
+  grandTotal: string | null;
   /** The end of a quote's validity; null for an order. */
   validUntil: Date | null;
   state: string;
   /** The customer's chat the milestone would go to; null when they have none with a number. */
   threadId: string | null;
   alreadySent: boolean;
+  /** D2: a dispatch's delivery challan number; null for a quote or an order. */
+  detailRef: string | null;
 }
 
 /**
@@ -45,17 +50,19 @@ export async function readMilestoneSubject(
   },
 ): Promise<MilestoneSubject | null> {
   const [r] = (await ctx.tx.execute(sql`
-    select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent
+    select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent,
+           detail_ref
       from app.whatsapp_milestone_subject(${input.entityId}::smallint, ${input.milestone},
                                           ${input.subjectKind}, ${input.subjectId}::uuid,
                                           ${input.threadId}::uuid)`)) as unknown as {
     account_id: string;
     ref: string;
-    grand_total: string;
+    grand_total: string | null;
     valid_until: Date | string | null;
     subject_state: string;
     thread_id: string | null;
     already_sent: boolean;
+    detail_ref: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -66,6 +73,7 @@ export async function readMilestoneSubject(
     state: r.subject_state,
     threadId: r.thread_id,
     alreadySent: r.already_sent,
+    detailRef: r.detail_ref,
   };
 }
 
