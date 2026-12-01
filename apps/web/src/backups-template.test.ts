@@ -256,15 +256,22 @@ describe('the production backup template', () => {
   it('copies exactly the schemas the backup login is granted', () => {
     const schemas = String(variable('SCHEMAS')?.Value).split(' ');
     expect(schemas.length).toBeGreaterThan(3);
-    // Found by its name, not its number, which moves when main gains migrations first.
-    const migration = readdirSync(`${root}packages/db/migrations`).find((f) =>
-      f.endsWith('_backup_role.sql'),
+    // Every migration that grants app_backup anything, found by what it says, not its number,
+    // which moves when main gains migrations first. Each names its schemas on the line of its
+    // grant; packages/db/src/backup-schemas.test.ts checks each schema has all five grants.
+    const grants = readdirSync(`${root}packages/db/migrations`)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => read(`packages/db/migrations/${f}`))
+      .filter((sql) => sql.includes('to app_backup'))
+      .flatMap((sql) => sql.split('\n').filter((l) => /^[a-z].* (?:in|on) schema /.test(l)));
+    expect(grants.length).toBeGreaterThan(5);
+    const granted = grants.flatMap((line) =>
+      line
+        .replace(/^.* (?:in|on) schema /, '')
+        .replace(/\s+(?:to app_backup|grant select).*$/, '')
+        .split(', '),
     );
-    const grants = read(`packages/db/migrations/${migration ?? 'none'}`)
-      .split('\n')
-      .filter((l) => / in schema | on schema /.test(l));
-    expect(grants.length).toBeGreaterThan(0);
-    for (const line of grants) expect(line).toContain(schemas.join(', '));
+    expect([...new Set(granted)].sort()).toEqual([...schemas].sort());
   });
 
   it("lets the app list the copies' names and times, and the read-only user never read one", () => {
@@ -323,7 +330,8 @@ describe('the copy script', { timeout: 30_000 }, () => {
         ENVIRONMENT_NAME: 'production',
         PROJECT_REF: PRODUCTION_REF,
         BACKUP_BUCKET: 'shakti-prime-production-backups',
-        SCHEMAS: 'public app audit_archive audit_partitions crm_partitions drizzle',
+        SCHEMAS:
+          'public app audit_archive audit_partitions crm_partitions messaging_partitions drizzle',
         CODEBUILD_BUILD_NUMBER: '17',
         DATABASE_URL_BACKUP: url,
         DATABASE_CA_CERT: 'certificate',

@@ -1,6 +1,6 @@
 {
-  "id": "0e5fb017-24a5-434f-ac0e-f3fdd863c3c8",
-  "prevId": "19bc48de-4ac0-4096-8f2f-9bcb55a6e3d1",
+  "id": "1c140d56-9162-454e-a68c-656eed4590bb",
+  "prevId": "d1e845c4-fa9e-4254-bd99-97fe7bd0477f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3493,131 +3493,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.checklists": {
-      "name": "checklists",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "segment": {
-          "name": "segment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step_key": {
-          "name": "step_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "items_json": {
-          "name": "items_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "published_by": {
-          "name": "published_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "checklists_entity_id_entities_id_fk": {
-          "name": "checklists_entity_id_entities_id_fk",
-          "tableFrom": "checklists",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "checklists_published_by_principals_id_fk": {
-          "name": "checklists_published_by_principals_id_fk",
-          "tableFrom": "checklists",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "published_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "checklists_version_unique": {
-          "name": "checklists_version_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "segment",
-            "step_key",
-            "version"
-          ]
-        },
-        "checklists_id_entity_unique": {
-          "name": "checklists_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "checklists_segment_check": {
-          "name": "checklists_segment_check",
-          "value": "\"checklists\".\"segment\" in ('farmer_pumps', 'residential_rooftop', 'commercial_epc')"
-        },
-        "checklists_step_key_check": {
-          "name": "checklists_step_key_check",
-          "value": "\"checklists\".\"step_key\" ~ '^[a-z][a-z0-9_]{0,39}$'"
-        },
-        "checklists_version_check": {
-          "name": "checklists_version_check",
-          "value": "\"checklists\".\"version\" >= 1"
-        },
-        "checklists_items_check": {
-          "name": "checklists_items_check",
-          "value": "jsonb_typeof(\"checklists\".\"items_json\") = 'array' and jsonb_array_length(\"checklists\".\"items_json\") <= 40"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.commission_accruals": {
       "name": "commission_accruals",
       "schema": "",
@@ -6594,6 +6469,172 @@
       },
       "isRLSEnabled": false
     },
+    "public.document_requirements": {
+      "name": "document_requirements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flow": {
+          "name": "flow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step_key": {
+          "name": "step_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requirement_key": {
+          "name": "requirement_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mandatory": {
+          "name": "mandatory",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_kinds": {
+          "name": "accepted_kinds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_requirements_entity_id_entities_id_fk": {
+          "name": "document_requirements_entity_id_entities_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_requirements_created_by_principals_id_fk": {
+          "name": "document_requirements_created_by_principals_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_requirements_updated_by_principals_id_fk": {
+          "name": "document_requirements_updated_by_principals_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_requirements_step_key_unique": {
+          "name": "document_requirements_step_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "flow",
+            "step_key",
+            "requirement_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_requirements_flow_check": {
+          "name": "document_requirements_flow_check",
+          "value": "\"document_requirements\".\"flow\" in ('standard', 'surya_ghar')"
+        },
+        "document_requirements_step_key_check": {
+          "name": "document_requirements_step_key_check",
+          "value": "\"document_requirements\".\"step_key\" ~ '^[a-z][a-z0-9_]{1,39}$'"
+        },
+        "document_requirements_requirement_key_check": {
+          "name": "document_requirements_requirement_key_check",
+          "value": "\"document_requirements\".\"requirement_key\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "document_requirements_accepted_kinds_check": {
+          "name": "document_requirements_accepted_kinds_check",
+          "value": "cardinality(\"document_requirements\".\"accepted_kinds\") between 1 and 9\n          and \"document_requirements\".\"accepted_kinds\" <@ array['electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof']::text[]"
+        },
+        "document_requirements_position_check": {
+          "name": "document_requirements_position_check",
+          "value": "\"document_requirements\".\"position\" between 1 and 99"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.document_sequences": {
       "name": "document_sequences",
       "schema": "",
@@ -6687,6 +6728,321 @@
         "document_sequences_fy_check": {
           "name": "document_sequences_fy_check",
           "value": "\"document_sequences\".\"fy\" ~ '^[0-9]{4}-[0-9]{2}$' and right(\"document_sequences\".\"fy\", 2)::int = (left(\"document_sequences\".\"fy\", 4)::int + 1) % 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.documents": {
+      "name": "documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requirement_key": {
+          "name": "requirement_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sensitive": {
+          "name": "sensitive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filed_by_kind": {
+          "name": "filed_by_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filed_by": {
+          "name": "filed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "numeric(4, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_at": {
+          "name": "filed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "unfiled_at": {
+          "name": "unfiled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unfiled_by": {
+          "name": "unfiled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unfiled_reason": {
+          "name": "unfiled_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "documents_file_filed_unique": {
+          "name": "documents_file_filed_unique",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"documents\".\"unfiled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_account_filed_idx": {
+          "name": "documents_account_filed_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "filed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_project_idx": {
+          "name": "documents_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requirement_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"documents\".\"project_id\" is not null and \"documents\".\"unfiled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_account_idx": {
+          "name": "documents_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "documents_entity_id_entities_id_fk": {
+          "name": "documents_entity_id_entities_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_account_id_accounts_id_fk": {
+          "name": "documents_account_id_accounts_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_filed_by_principals_id_fk": {
+          "name": "documents_filed_by_principals_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "filed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_unfiled_by_principals_id_fk": {
+          "name": "documents_unfiled_by_principals_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "unfiled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_file_entity_fk": {
+          "name": "documents_file_entity_fk",
+          "tableFrom": "documents",
+          "tableTo": "files",
+          "columnsFrom": [
+            "file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_project_entity_fk": {
+          "name": "documents_project_entity_fk",
+          "tableFrom": "documents",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "documents_id_entity_unique": {
+          "name": "documents_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "documents_requirement_key_check": {
+          "name": "documents_requirement_key_check",
+          "value": "\"documents\".\"requirement_key\" is null or \"documents\".\"requirement_key\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "documents_kind_check": {
+          "name": "documents_kind_check",
+          "value": "\"documents\".\"kind\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "documents_sensitive_check": {
+          "name": "documents_sensitive_check",
+          "value": "\"documents\".\"sensitive\" or \"documents\".\"kind\" not in ('identity_proof', 'bank_proof')"
+        },
+        "documents_filed_by_kind_check": {
+          "name": "documents_filed_by_kind_check",
+          "value": "\"documents\".\"filed_by_kind\" in ('person', 'classifier')"
+        },
+        "documents_confidence_check": {
+          "name": "documents_confidence_check",
+          "value": "(\"documents\".\"filed_by_kind\" = 'person' and \"documents\".\"confidence\" is null)\n          or (\"documents\".\"filed_by_kind\" = 'classifier' and \"documents\".\"confidence\" between 0 and 1)"
+        },
+        "documents_unfiled_check": {
+          "name": "documents_unfiled_check",
+          "value": "(\"documents\".\"unfiled_at\" is null and \"documents\".\"unfiled_by\" is null and \"documents\".\"unfiled_reason\" is null)\n          or (\"documents\".\"unfiled_at\" is not null and \"documents\".\"unfiled_by\" is not null\n              and length(btrim(\"documents\".\"unfiled_reason\")) between 3 and 300)"
         }
       },
       "isRLSEnabled": false
@@ -7973,6 +8329,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8072,6 +8434,22 @@
           "method": "btree",
           "with": {}
         },
+        "files_account_idx": {
+          "name": "files_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"account_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "files_call_recording_kept_idx": {
           "name": "files_call_recording_kept_idx",
           "columns": [
@@ -8096,6 +8474,19 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "files_account_id_accounts_id_fk": {
+          "name": "files_account_id_accounts_id_fk",
+          "tableFrom": "files",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -8162,6 +8553,10 @@
         "files_size_check": {
           "name": "files_size_check",
           "value": "\"files\".\"size\" > 0"
+        },
+        "files_account_check": {
+          "name": "files_account_check",
+          "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
         },
         "files_sha256_check": {
           "name": "files_sha256_check",
@@ -9048,6 +9443,194 @@
         "idempotency_keys_input_hash_check": {
           "name": "idempotency_keys_input_hash_check",
           "value": "\"idempotency_keys\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.identity_documents": {
+      "name": "identity_documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last4": {
+          "name": "last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "masked_file_id": {
+          "name": "masked_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "identity_documents_account_idx": {
+          "name": "identity_documents_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "identity_documents_file_idx": {
+          "name": "identity_documents_file_idx",
+          "columns": [
+            {
+              "expression": "masked_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "identity_documents_entity_id_entities_id_fk": {
+          "name": "identity_documents_entity_id_entities_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_account_id_accounts_id_fk": {
+          "name": "identity_documents_account_id_accounts_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_created_by_principals_id_fk": {
+          "name": "identity_documents_created_by_principals_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_document_entity_fk": {
+          "name": "identity_documents_document_entity_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "documents",
+          "columnsFrom": [
+            "document_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_file_entity_fk": {
+          "name": "identity_documents_file_entity_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "files",
+          "columnsFrom": [
+            "masked_file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "identity_documents_document_number_unique": {
+          "name": "identity_documents_document_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id",
+            "kind",
+            "last4"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "identity_documents_kind_check": {
+          "name": "identity_documents_kind_check",
+          "value": "\"identity_documents\".\"kind\" in ('aadhaar', 'pan', 'bank_proof')"
+        },
+        "identity_documents_last4_check": {
+          "name": "identity_documents_last4_check",
+          "value": "\"identity_documents\".\"last4\" ~ '^[0-9]{4}$'"
         }
       },
       "isRLSEnabled": false
@@ -18000,246 +18583,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.project_cost_lines": {
-      "name": "project_cost_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor_id": {
-          "name": "vendor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rate": {
-          "name": "rate",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "project_cost_lines_project_idx": {
-          "name": "project_cost_lines_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "project_cost_lines_vendor_idx": {
-          "name": "project_cost_lines_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "project_cost_lines_entity_id_entities_id_fk": {
-          "name": "project_cost_lines_entity_id_entities_id_fk",
-          "tableFrom": "project_cost_lines",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_cost_lines_vendor_id_vendors_id_fk": {
-          "name": "project_cost_lines_vendor_id_vendors_id_fk",
-          "tableFrom": "project_cost_lines",
-          "tableTo": "vendors",
-          "columnsFrom": [
-            "vendor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_cost_lines_created_by_principals_id_fk": {
-          "name": "project_cost_lines_created_by_principals_id_fk",
-          "tableFrom": "project_cost_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_cost_lines_project_fk": {
-          "name": "project_cost_lines_project_fk",
-          "tableFrom": "project_cost_lines",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_cost_lines_reverses_fk": {
-          "name": "project_cost_lines_reverses_fk",
-          "tableFrom": "project_cost_lines",
-          "tableTo": "project_cost_lines",
-          "columnsFrom": [
-            "reverses_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "project_cost_lines_id_entity_unique": {
-          "name": "project_cost_lines_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        },
-        "project_cost_lines_reverses_unique": {
-          "name": "project_cost_lines_reverses_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "reverses_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "project_cost_lines_kind_check": {
-          "name": "project_cost_lines_kind_check",
-          "value": "\"project_cost_lines\".\"kind\" in ('labour', 'contractor', 'other_direct')"
-        },
-        "project_cost_lines_vendor_check": {
-          "name": "project_cost_lines_vendor_check",
-          "value": "(\"project_cost_lines\".\"kind\" = 'contractor') = (\"project_cost_lines\".\"vendor_id\" is not null)"
-        },
-        "project_cost_lines_rate_check": {
-          "name": "project_cost_lines_rate_check",
-          "value": "\"project_cost_lines\".\"rate\" > 0"
-        },
-        "project_cost_lines_quantity_check": {
-          "name": "project_cost_lines_quantity_check",
-          "value": "(\"project_cost_lines\".\"reverses_id\" is null) = (\"project_cost_lines\".\"quantity\" > 0) and \"project_cost_lines\".\"quantity\" <> 0"
-        },
-        "project_cost_lines_amount_check": {
-          "name": "project_cost_lines_amount_check",
-          "value": "\"project_cost_lines\".\"amount\" = round(\"project_cost_lines\".\"quantity\" * \"project_cost_lines\".\"rate\", 2)"
-        },
-        "project_cost_lines_note_check": {
-          "name": "project_cost_lines_note_check",
-          "value": "\"project_cost_lines\".\"note\" is null or length(\"project_cost_lines\".\"note\") between 1 and 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.project_flow_templates": {
       "name": "project_flow_templates",
       "schema": "",
@@ -19959,284 +20302,6 @@
         "push_subscriptions_user_agent_check": {
           "name": "push_subscriptions_user_agent_check",
           "value": "char_length(\"push_subscriptions\".\"user_agent\") <= 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.qc_inspections": {
-      "name": "qc_inspections",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "milestone_id": {
-          "name": "milestone_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checklist_id": {
-          "name": "checklist_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'submitted'"
-        },
-        "answers_json": {
-          "name": "answers_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "photo_file_ids": {
-          "name": "photo_file_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "submitted_at": {
-          "name": "submitted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "submitted_by": {
-          "name": "submitted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reject_reason": {
-          "name": "reject_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "qc_inspections_milestone_live_unique": {
-          "name": "qc_inspections_milestone_live_unique",
-          "columns": [
-            {
-              "expression": "milestone_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"qc_inspections\".\"state\" <> 'rejected'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "qc_inspections_project_idx": {
-          "name": "qc_inspections_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "submitted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "qc_inspections_checklist_idx": {
-          "name": "qc_inspections_checklist_idx",
-          "columns": [
-            {
-              "expression": "checklist_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "qc_inspections_entity_id_entities_id_fk": {
-          "name": "qc_inspections_entity_id_entities_id_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "qc_inspections_milestone_id_project_milestones_id_fk": {
-          "name": "qc_inspections_milestone_id_project_milestones_id_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "project_milestones",
-          "columnsFrom": [
-            "milestone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "qc_inspections_submitted_by_principals_id_fk": {
-          "name": "qc_inspections_submitted_by_principals_id_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "submitted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "qc_inspections_decided_by_principals_id_fk": {
-          "name": "qc_inspections_decided_by_principals_id_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "qc_inspections_project_fk": {
-          "name": "qc_inspections_project_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "qc_inspections_checklist_fk": {
-          "name": "qc_inspections_checklist_fk",
-          "tableFrom": "qc_inspections",
-          "tableTo": "checklists",
-          "columnsFrom": [
-            "checklist_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "qc_inspections_state_check": {
-          "name": "qc_inspections_state_check",
-          "value": "\"qc_inspections\".\"state\" in ('submitted', 'signed_off', 'rejected')"
-        },
-        "qc_inspections_answers_check": {
-          "name": "qc_inspections_answers_check",
-          "value": "jsonb_typeof(\"qc_inspections\".\"answers_json\") = 'array'"
-        },
-        "qc_inspections_photos_check": {
-          "name": "qc_inspections_photos_check",
-          "value": "cardinality(\"qc_inspections\".\"photo_file_ids\") <= 200 and array_position(\"qc_inspections\".\"photo_file_ids\", null) is null"
-        },
-        "qc_inspections_decided_check": {
-          "name": "qc_inspections_decided_check",
-          "value": "(\"qc_inspections\".\"state\" = 'submitted') = (\"qc_inspections\".\"decided_at\" is null and \"qc_inspections\".\"decided_by\" is null)"
-        },
-        "qc_inspections_reject_reason_check": {
-          "name": "qc_inspections_reject_reason_check",
-          "value": "(\"qc_inspections\".\"state\" = 'rejected') = (\"qc_inspections\".\"reject_reason\" is not null)"
-        },
-        "qc_inspections_reason_length_check": {
-          "name": "qc_inspections_reason_length_check",
-          "value": "\"qc_inspections\".\"reject_reason\" is null or length(\"qc_inspections\".\"reject_reason\") between 1 and 300"
-        },
-        "qc_inspections_signer_check": {
-          "name": "qc_inspections_signer_check",
-          "value": "\"qc_inspections\".\"decided_by\" is distinct from \"qc_inspections\".\"submitted_by\""
         }
       },
       "isRLSEnabled": false
@@ -29577,13 +29642,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'supplier'"
-        },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
@@ -29744,10 +29802,6 @@
         "vendors_lead_time_check": {
           "name": "vendors_lead_time_check",
           "value": "\"vendors\".\"lead_time_days\" is null or \"vendors\".\"lead_time_days\" between 0 and 365"
-        },
-        "vendors_kind_check": {
-          "name": "vendors_kind_check",
-          "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",

@@ -121,6 +121,10 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   stock_movements: 'x.id::text',
   stock_movement_costs: 'x.movement_id::text',
   stock_balances: 'x.id::text',
+  // J3 customer documents and requirements.
+  document_requirements: 'x.id::text',
+  documents: 'x.id::text',
+  identity_documents: 'x.id::text',
   // R3 warranty claims.
   warranty_claims: 'x.id::text',
   warranty_claim_costs: 'x.claim_id::text',
@@ -153,6 +157,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // FN3 collections.
+  payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
   // J1 projects
@@ -208,6 +214,8 @@ export interface MatrixRow {
    * `messaging.send` for the whole company (the table's `readRow`).
    */
   unmatched?: true;
+  /** J3: a sensitive customer document, or its file: read only with `documents.sensitive.read`. */
+  sensitive?: true;
   /**
    * HR1: whose an employee row (or a leave request or balance movement of one) is: the actor's
    * own, someone the actor manages, or someone nobody in the fixture manages.
@@ -237,6 +245,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
+      // FN3: a milestone's reminders, before the milestone; they never change otherwise.
+      await tx`alter table payment_reminders disable trigger payment_reminders_append_only`;
+      await tx`delete from payment_reminders where id::text like ${like}`;
+      await tx`alter table payment_reminders enable trigger payment_reminders_append_only`;
       await tx`alter table payment_milestones disable trigger payment_milestones_guard`;
       await tx`alter table proforma_lines disable trigger proforma_lines_append_only`;
       await tx`alter table proformas disable trigger proformas_guard`;
@@ -352,6 +364,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from import_mapping_templates where id::text like ${like}`;
       await tx`delete from playbook_conflict_checks where id::text like ${like}`;
       await tx`delete from playbook_directives where id::text like ${like}`;
+      // J3: an identity document names its document and file, a document its file.
+      await tx`delete from identity_documents where id::text like ${like}`;
+      await tx`delete from documents where id::text like ${like}`;
+      await tx`delete from document_requirements where id::text like ${like}`;
       await tx`delete from knowledge_chunks where id::text like ${like}`;
       await tx`delete from knowledge_files where id::text like ${like}`;
       await tx`delete from files where id::text like ${like}`;
@@ -548,6 +564,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     stock_movements: [],
     stock_movement_costs: [],
     stock_balances: [],
+    // J3 customer documents and requirements.
+    document_requirements: [],
+    documents: [],
+    identity_documents: [],
     // R3 warranty claims.
     warranty_claims: [],
     warranty_claim_costs: [],
@@ -580,6 +600,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // FN3 collections.
+    payment_reminders: [],
     reservation_needs: [],
     reservations: [],
     // J1 projects
@@ -922,6 +944,32 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
             values (${fileId}, ${e}, ${purpose}, 'matrix', ${`matrix/${fileId}`}, 'matrix file', ${type}, 1, ${sha}, 'ready', ${ownerId})`;
         }
+        // J3: the company's customer's bill and identity paper, each filed from its own customer
+        // document, the paper's last four digits, and a requirement of the company.
+        // Offsets of their own: Q1's label sheet holds the file at 0x90, U2's purchase order PDF
+        // at 0xa0 and FN1's proforma PDF at 0xa4.
+        const billFile = per(e, 0xa5);
+        const idFile = per(e, 0xa6);
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by) values
+          (${billFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${billFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId}),
+          (${idFile}, ${e}, 'customer_document', 'matrix', ${`matrix/${idFile}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${ownerId})`;
+        await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id, sensitive, filed_by_kind, filed_by) values
+          (${billFile}, ${e}, ${account}, 'electricity_bill', 'electricity_bill', ${billFile}, false, 'person', ${ownerId}),
+          (${idFile}, ${e}, ${account}, 'identity_proof', 'identity_proof', ${idFile}, true, 'person', ${ownerId})`;
+        await tx`insert into identity_documents (id, entity_id, account_id, document_id, kind, last4, masked_file_id, created_by)
+          values (${idFile}, ${e}, ${account}, ${idFile}, 'aadhaar', '0000', ${idFile}, ${ownerId})`;
+        await tx`insert into document_requirements (id, entity_id, flow, step_key, requirement_key, mandatory, accepted_kinds, position)
+          values (${billFile}, ${e}, 'surya_ghar', 'dbt_tracking', 'bank_proof', false, array['bank_proof'], 9)`;
+        rows.files.push(
+          { key: billFile, entities: only, purpose: 'customer_document' },
+          { key: idFile, entities: only, purpose: 'customer_document', sensitive: true },
+        );
+        rows.documents.push(
+          { key: billFile, entities: only },
+          { key: idFile, entities: only, sensitive: true },
+        );
+        rows.identity_documents.push({ key: idFile, entities: only, sensitive: true });
+        rows.document_requirements.push({ key: billFile, entities: only });
         await tx`insert into knowledge_files (id, entity_id, file_id, title, sensitivity, source_type, state, created_by)
           values (${vaultFile}, ${e}, ${per(e, 0x17)}, ${`matrix vault file ${e.toString()}`}, 'staff_ai_ok', 'pdf', 'indexed', ${ownerId})`;
         await tx`insert into knowledge_chunks (id, knowledge_file_id, entity_id, sensitivity, position, chunk_text, embedding)
@@ -1046,6 +1094,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                    due_rule, state, created_by)
           values (${milestone}, ${e}, ${leadOrder}, 1, 'matrix', 'matrix milestone', 0, 'on_confirmation',
                   'pending', ${ownerId})`;
+        // FN3: a reminder of that milestone on the customer's chat, on a day no suite reaches.
+        await tx`insert into payment_reminders (id, entity_id, payment_milestone_id, sales_order_id, account_id,
+                   days_after_due, reminded_on, amount_due, with_upi, thread_id, message_id, created_by)
+          values (${per(e, 0xc0)}, ${e}, ${milestone}, ${leadOrder}, ${account}, 0, '2098-04-01', 1.00, false,
+                  ${thread}, ${message}, ${ownerId})`;
         // J1: the owner's project of the lead's order, with one step, a second person on it, and
         // a checklist of a version no suite publishes.
         const project = per(e, 0x90);
@@ -1133,6 +1186,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.proforma_lines.push({ key: proformaLine, entities: only });
         rows.payment_milestone_templates.push({ key: paymentTerms, entities: only });
         rows.payment_milestones.push({ key: milestone, entities: only });
+        rows.payment_reminders.push({ key: per(e, 0xc0), entities: only });
         rows.projects.push({ key: project, entities: only });
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });

@@ -16,6 +16,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import {
   databaseAuditSink,
@@ -100,7 +101,7 @@ const OTHER = 3;
 let dir: string;
 let worker: Principal;
 let manager: Principal;
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const f = {
   hub: newId(),
   binA: newId(),

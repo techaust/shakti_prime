@@ -236,6 +236,13 @@ import { setTaxRate } from '../commands/tax/set-tax-rate';
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// J3 customer documents and requirements.
+import {
+  fileDocument,
+  setDocumentRequirement,
+  unfileDocument,
+  viewDocument,
+} from '../commands/documents/documents';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 import {
   confirmTallySnapshot,
@@ -297,6 +304,9 @@ import { createLender, updateLender } from '../commands/crm/loans-lenders';
 import { publishChecklist } from '../commands/projects/qc-checklist';
 import { rejectQc, signoffQc, submitQc } from '../commands/projects/qc-inspections';
 import { addCostLine, reverseCostLine } from '../commands/projects/cost-lines';
+// FN3 collections.
+import { sendPaymentReminder } from '../commands/finance/reminders';
+import { exportAgeing } from '../commands/finance/ageing-export';
 // J5 scheduling board.
 import {
   cancelSlot,
@@ -546,6 +556,11 @@ export const commands = Object.freeze({
   [setItemVendor.name]: setItemVendor,
   [recordVendorQuote.name]: recordVendorQuote,
   [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+  [fileDocument.name]: fileDocument,
+  [unfileDocument.name]: unfileDocument,
+  [viewDocument.name]: viewDocument,
+  [setDocumentRequirement.name]: setDocumentRequirement,
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
   [ingestTallyBatch.name]: ingestTallyBatch,
   [recordTallySnapshot.name]: recordTallySnapshot,
@@ -593,6 +608,9 @@ export const commands = Object.freeze({
   [attachProformaPdf.name]: attachProformaPdf,
   [settleCancelledOrder.name]: settleCancelledOrder,
   [refreshMilestones.name]: refreshMilestones,
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+  [sendPaymentReminder.name]: sendPaymentReminder,
+  [exportAgeing.name]: exportAgeing,
   // J1 projects
   [draftProject.name]: draftProject,
   [createProject.name]: createProject,

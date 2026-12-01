@@ -21,6 +21,7 @@ import {
   ENTITY_TABLES,
   principalFor,
   SHARED_TABLES,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -30,7 +31,7 @@ afterAll(async () => {
 });
 
 /** Every row this file writes carries its own aggregate type, so other suites' rows never count. */
-const TAG = `test_outbox_${newId().slice(-8)}`;
+const TAG = `test_outbox_${testTag(8)}`;
 
 /** The publisher's allowance of attempts (OUTBOX_MAX_ATTEMPTS in @shakti/domain). */
 const MAX_ATTEMPTS = 10;

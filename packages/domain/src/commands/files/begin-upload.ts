@@ -5,7 +5,23 @@ import { uploadKey, uploadLimitProblem } from '../../files/limits';
 import { maskIdentityText } from '../../imports/identity-columns';
 import { uploadPermission } from '../../files/purposes';
 import { assertEntityInScope } from '../imports/shared';
+import { findPersonalNumbers, lastFourOnly, replaceNumbers } from '../../privacy/number-shapes';
 import { fireUpload } from './shared';
+
+/** A run of nine digits or more standing on its own: a bank account number's length, or longer. */
+const LONG_DIGIT_RUN = /(?<!\p{Nd})\p{Nd}{9,}(?!\p{Nd})/gu;
+
+/**
+ * A customer document's name as kept (SECURITY §5): every Aadhaar- or phone-shaped number in it,
+ * whether or not its check digit holds, and every other run of nine digits or more (a bank
+ * account number is 9 to 18), keeps only its last four digits.
+ */
+export function customerDocumentName(name: string): string {
+  const shaped = replaceNumbers(name, findPersonalNumbers(name), (_, written) =>
+    lastFourOnly(written),
+  );
+  return shaped.replace(LONG_DIGIT_RUN, (run) => lastFourOnly(run));
+}
 
 /**
  * `files.upload.begin` (docs/04-architecture.md §9): checks the type and size against the purpose's
@@ -15,6 +31,11 @@ import { fireUpload } from './shared';
 export const beginUpload = defineCommand({
   name: 'files.upload.begin',
   permission: uploadPermission,
+  // Only people upload: an agent holding a purpose's permission (the Concierge's documents.write
+  // for J7) still never begins an upload (SECURITY §3.3). A person's own recorded Teach session
+  // uploads its recording as the person (SECURITY §3.4).
+  peopleOnly: true,
+  voiceSession: true,
   input: BeginUploadInput,
   output: UploadSlotDto,
   auditFields: ['fileStatus', 'purpose', 'contentType', 'size'],
@@ -54,8 +75,17 @@ export const beginUpload = defineCommand({
       bucket: input.bucket,
       key,
       // An import file's name is shown on its job and kept after its bytes go, so an Aadhaar
-      // number in it keeps only its last four digits (audit SEC-1).
-      name: input.purpose === 'import' ? maskIdentityText(input.name) : input.name,
+      // number in it keeps only its last four digits (audit SEC-1); a customer document's name is
+      // often the number it carries, so every such number in it keeps only its last four.
+      name:
+        input.purpose === 'import'
+          ? maskIdentityText(input.name)
+          : input.purpose === 'customer_document'
+            ? customerDocumentName(input.name)
+            : input.name,
+      // J3: the customer a customer document is for; the restrictive insert policy holds it to a
+      // customer of the company within the uploader's documents.write scope.
+      accountId: input.accountId ?? null,
       contentType: input.contentType,
       size: input.size,
       sha256: input.sha256,
