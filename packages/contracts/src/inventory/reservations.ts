@@ -114,13 +114,16 @@ export const ReservationScanDto = z
   .strict();
 export type ReservationScanDto = z.infer<typeof ReservationScanDto>;
 
-/** Availability of a quote's or an order's lines (`app.line_availability()`). */
-export const DOCUMENT_KINDS = ['quote', 'order'] as const;
-export const DocumentKindSchema = z.enum(DOCUMENT_KINDS);
-export type DocumentKind = z.infer<typeof DocumentKindSchema>;
+/**
+ * Availability of a quote's or an order's lines (`app.line_availability()`). Named apart from J3's
+ * customer `DOCUMENT_KINDS`, which the package also exports.
+ */
+export const LINE_AVAILABILITY_KINDS = ['quote', 'order'] as const;
+export const LineAvailabilityKindSchema = z.enum(LINE_AVAILABILITY_KINDS);
+export type LineAvailabilityKind = z.infer<typeof LineAvailabilityKindSchema>;
 
 export const ReadLineAvailabilityInput = z
-  .object({ entityId: EntityIdSchema, kind: DocumentKindSchema, id: IdSchema })
+  .object({ entityId: EntityIdSchema, kind: LineAvailabilityKindSchema, id: IdSchema })
   .strict();
 export type ReadLineAvailabilityInput = z.input<typeof ReadLineAvailabilityInput>;
 

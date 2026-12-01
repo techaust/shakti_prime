@@ -1,5 +1,5 @@
 import { COST_PERMISSIONS, hasGrant, newId, type Principal } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, inLetters } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
@@ -27,7 +27,7 @@ beforeAll(async () => {
   voice = built;
   await asMigrator(async (m) => {
     await m`insert into items (id, sku, name, category, hsn, unit)
-            values (${itemId}, ${`VC-${itemId.slice(-8)}`}, 'voice cost item', 'pump', '8413', 'nos')`;
+            values (${itemId}, ${`VC-${inLetters(itemId.slice(-8))}`}, 'voice cost item', 'pump', '8413', 'nos')`;
     await m`insert into item_costs (id, item_id, entity_id, moving_avg_cost, last_purchase_rate, as_of)
             values (${costId}, ${itemId}, 1, 4321.0000, 4567.0000, now())`;
   });

@@ -14,6 +14,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import {
   executeCommand,
@@ -337,7 +338,7 @@ describe('POST /auth/mobile/token', () => {
       code: 'unauthorized',
       reason: 'invalid_credentials',
     });
-    expect(await reasonOf(await signIn(`nobody-${newId().slice(-8)}@shakti.test`))).toMatchObject({
+    expect(await reasonOf(await signIn(`nobody-${testTag(8)}@shakti.test`))).toMatchObject({
       reason: 'invalid_credentials',
     });
   });
@@ -398,7 +399,7 @@ describe('POST /auth/mobile/token', () => {
     const shared = { 'x-forwarded-for': '10.8.8.8' };
     let fromHub: Response | undefined;
     for (let i = 0; i <= MOBILE_AUTH_CAPS.tokenPerAddress.max; i += 1) {
-      fromHub = await signIn(`nobody-${String(i)}-${newId().slice(-6)}@shakti.test`, {}, shared);
+      fromHub = await signIn(`nobody-${String(i)}-${testTag(6)}@shakti.test`, {}, shared);
     }
     expect(fromHub?.status).toBe(429);
   });
@@ -722,7 +723,7 @@ describe('GET /me', () => {
       { entityId: 3, roleKey: 'field_engineer' },
     ]);
     const exec = await createTestPrincipal('executive');
-    const key = `field.test_${newId().slice(-8).replaceAll('-', '')}`;
+    const key = `field.test_${testTag(8)}`;
     await executeCommand(exec, { entityIds: exec.entityIds }, setFeatureFlag, {
       key,
       entityId: 3,

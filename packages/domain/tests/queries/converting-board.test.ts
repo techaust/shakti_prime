@@ -7,6 +7,7 @@ import {
   createTestTeam,
   stageId,
   testPhone,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -50,7 +51,7 @@ afterAll(async () => {
 });
 
 const ENTITY = 4;
-const tag = newId().slice(-8);
+const tag = testTag(8);
 /** An archived list the fixture quotes and orders name, so it prices nothing anywhere. */
 const LIST = '01990000-0000-7000-8000-000000a70001';
 const NOW = new Date();

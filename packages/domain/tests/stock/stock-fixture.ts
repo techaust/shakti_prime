@@ -2,7 +2,7 @@
 // Every code carries the run's tag, since the suites never clean the shared tables. Values are
 // test data, never copy.
 import { newId } from '@shakti/contracts';
-import { asMigrator } from '@shakti/db/testing';
+import { asMigrator, testTag } from '@shakti/db/testing';
 
 export interface StockFixture {
   tag: string;
@@ -28,7 +28,7 @@ export interface StockFixture {
 
 /** A fresh set of hubs, bins and items for one test file. */
 export async function stockFixture(createdBy: string): Promise<StockFixture> {
-  const tag = newId().slice(-8).toUpperCase();
+  const tag = testTag(8).toUpperCase();
   const f: StockFixture = {
     tag,
     hub: newId(),

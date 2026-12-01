@@ -628,6 +628,42 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.vendor.archive': { vendorId: newId() },
   'procurement.vendor.contact.set': { vendorId: newId(), contacts: [] },
   'procurement.item_vendor.set': { vendorId: newId(), itemId: newId() },
+  // J3: a person files, unfiles and opens a customer's documents, and an Executive sets the
+  // requirements; the classifier's filing (J7) is the platform's own command.
+  'documents.document.file': {
+    entityId: 1,
+    accountId: newId(),
+    fileId: newId(),
+    kind: 'identity_proof',
+    requirementKey: 'identity_proof',
+  },
+  'documents.document.unfile': {
+    entityId: 1,
+    documentId: newId(),
+    reason: 'Filed against the wrong step',
+  },
+  'documents.document.view': { entityId: 1, documentId: newId() },
+  // Only people upload a file, whatever purpose an agent's grants would name (J3).
+  'files.upload.begin': {
+    entityId: 1,
+    purpose: 'customer_document',
+    name: 'Refused upload.pdf',
+    contentType: 'application/pdf',
+    size: 10,
+    sha256: 'a'.repeat(64),
+    bucket: 'local',
+    accountId: newId(),
+  },
+  'documents.requirement.set': {
+    entityId: 1,
+    flow: 'standard',
+    stepKey: 'survey',
+    requirementKey: 'electricity_bill',
+    mandatory: true,
+    acceptedKinds: ['electricity_bill'],
+    position: 1,
+    active: true,
+  },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {
@@ -704,6 +740,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
   'finance.milestone.plan': { entityId: 1, orderId: newId() },
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  // FN3: the ageing view's audited download.
+  'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -1125,6 +1163,8 @@ describe('agent principals cannot upload a file of any purpose', () => {
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
+              // J3: a customer document names its customer.
+              ...(purpose === 'customer_document' ? { accountId: newId() } : {}),
             },
           ),
         ).then(
@@ -1472,6 +1512,8 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.ask.record',
         // A Teach session the person let be recorded files its audio in the vault (§7.5).
         'knowledge.file.add',
+        // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
+        'files.upload.begin',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {

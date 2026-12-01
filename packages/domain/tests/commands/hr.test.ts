@@ -18,6 +18,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,7 +48,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 
 const E = 3;
 const OTHER = 4;
-const TAG = newId().slice(-6);
+const TAG = testTag(6);
 const NOW = new Date();
 
 let hr: Principal;

@@ -20,10 +20,11 @@ import {
   closeDb,
   CONNECTOR_TABLES,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY_1 = `TC2 ${RUN} one`;
 const COMPANY_2 = `TC2 ${RUN} two`;
 // Stand-ins for sealed keys: the database stores the envelope and never opens it.
