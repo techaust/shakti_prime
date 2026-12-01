@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity documents from customers, a model reading them, untrusted input |
 | Usage | briefed 30-11-2026; builder on Opus 5.5 at high effort (the seat's own account), at the early check and at done 30-11-2026 |
-| State | fixes |
-| Next step | the lead, to integrate (H2 and L6 at the merge, Linux baselines, QStash groups, `checks-ok` for `js-budget.json`) |
+| State | integration prep blocked (the `project-documents` journey races the filing journey) |
+| Next step | the lead: the spec fix for `document-collection.spec.ts` and its three `project-documents` pictures, then the pull request (QStash groups, `checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase4 §7.5](../../03-roadmap-appendix/phase4.md#75-j7-document-collection-on-whatsapp) as written, with question 9 (a): 0.85 as a named default, and every file waiting for a person during the first two weeks of live use behind one setting. J3's tables, purpose and masking path are on `main` (`documents`, `identity_documents`, `document_requirements`, `customer_document` in `MASKED_PURPOSES`, `documents.file`, `app.project_missing_documents()`). W1's WhatsApp media path and W2's retention are on `main`. Points settled here:
@@ -365,3 +365,57 @@ Verdict: **H1, M1, M2, L1 to L5 and L7 are fixed**; nothing in the fix round blo
 - No screenshot was written or committed.
 
 **Not re-run:** unit suites, `pnpm lint`, `typecheck`, `copy-lint`, `format:check` and `js-budget` (the builder's fix report lists them clean). The Linux baselines remain the lead's.
+
+## Integration
+
+### Integration prep, 01-12-2026, cloud agent (worktree `j7-whatsapp-documents`, Postgres 54331; integrate.sh on 54340): blocked at the phone journeys
+Took `main` `31e56c06` into the branch from `e20500d7` (saved in `../j7-whatsapp-documents-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `919ab612`, pushed. The lead named `825793f6` (H3 #344); `main` had moved by one documents-only pull request (#346, `bb499c1d`), which this merge includes.
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; no `package.json` or lockfile changed.
+- **Migrations:** `renumber-migrations.mjs origin/main e20500d7` moved `0295_j7_document_collection` to `0305`, `0296_j7_document_collection_rls` to `0306`, `0297_j7_document_queue_rls` to `0307` and `0298_j7_review_fixes_rls` to `0308`, with journal times after `main`'s 0304. `pnpm db:generate` printed "No schema changes, nothing to migrate". `pnpm db:docs` ran after the last edit of `05-database.md`, whose three J7 rows now say "Built (0305)". The comments of 0308 that named "0296" and "0297" now name 0306 and 0307.
+- **How the conflicts were settled:**
+  - Joined (`merge-union.py`, each hunk read): the event catalogue (H3's `inventory.count.post`, FN3's `finance.reminder.send` beside J7's `documents.request.deliver`), `permissions.ts` (H3's `inventory.count.record`; FN3's `finance.reminders.process` in the keys, `PLATFORM_ONLY_PERMISSIONS` and `PERMISSION_SCOPES`), `system-principal.ts`, the permission seed's descriptions and `STAFF_MATRIX`.
+  - `en.json` and the copy-lint config: their helpers; no key changed by both sides.
+  - By hand: `docs/07-security.md` (the platform-only list is `main`'s with `documents.classify` added; both matrix rows and both §3.3 rows kept) and `js-budget.json` (below).
+  - The migration journal and snapshots and the data documents: `main`'s, then renumbered and regenerated.
+- **Redefinitions checked against `main`'s latest:**
+  - **`app.platform_only_permissions()` (review H2): fixed.** 0306 was TC2's 0284 list plus `documents.classify`, so it dropped FN3's `finance.reminders.process` (`0296_fn3_collections_rls`, `main`'s latest). 0306 now has FN3's list line for line plus `documents.classify`: `diff` against FN3's function shows the one added key, and the 27 keys equal `PLATFORM_ONLY_PERMISSIONS` in the contracts. Its comment names FN3's migration. No other migration on `main` after 0284 redefines it (FN4's and H3's do not).
+  - `whatsapp_templates_purpose_check` (0305): `main`'s latest is still 0200 (`welcome`, `opt_out_confirmation`, `acceptance_code`, `quote_expired`); 0305 keeps all four and adds `documents_requested`.
+  - The new definers (`app.documents_request_*`, `app.document_intake_*`, the two guards) and the policy `files_document_intake_read` are defined nowhere on `main`.
+  - Foreign keys: J7's keys go to `entities`, `accounts`, `principals` and composite keys to `projects`, `whatsapp_threads`, `files`, `documents` and `document_requests`; no migration on `main` after the branch point redefines a customer merge or those tables' keys.
+  - No J7 migration redefines `app.next_document_no()`, `app.file_purpose_grant()`, `roles_key_check`, a `notifications` or `activities` check.
+- **Keys used twice:** none the merge made. Checked the e2e users (keys and emails), `ENTITY_TABLES` and `SHARED_TABLES`, the command registry, the machine registry, the menu's ids and links, the matrix fixture's offsets (the same repeats as `main`, none new), and the event catalogue (its four repeated entries, `crm.enquiry.take`, `crm.lead.create`, `crm.lead.ingest`, `imports.job.commit_batch`, are repeated on `main` too). The copy-lint button pattern has `openQueue`, `askButton` and `rejectSubmit` twice: the slice's own commit `e20500d7` already had them twice (J7 added names J3 and others had added); harmless in the pattern, and left as it is.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `919ab612`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. No Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 349 (27 files); db 190 (16 files); domain 3359 (135 files); web 1381 passed, 1 skipped (185 files);
+  - ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23; tally-connector 68 passed, 1 skipped; field 52 (13 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`:
+  - db 2469 passed (80 files); domain 1913 passed (134 files); web 569 passed, 2 skipped (49 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (4 moderate, already reviewed and ignored); build rc=0; gitleaks rc=0 (27 commits scanned, no leaks found); `.env` back in place after the build;
+  - jsbudget: "Every page is within its budget (95 pages)". **`/inventory/serials/[id]` (review L6) measures 243.9 kB with both menu entries** (J7's Documents to check and FN3's Payments due by age), 0.1 kB under the 244 both sides had set, each by one 1 kB raise from 243. Following the file's one-raise-per-entry pattern it is now 245 kB, with the measure in its reason (`6ac34752`). **`js-budget.json` is a checks file (`checks-ok`).**
+- **Journeys and Linux baselines.** Each project ran on a fresh database (`fresh-db.sh shakti-pg-j7-whatsapp-documents 54331`) with `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; a second fresh database then ran the same command without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 289 passed, 1 skipped (11.1m) | 289 passed, 1 skipped (11.3m), nothing changed |
+  | desktop-dark | 274 passed, 16 skipped (10.7m) | 274 passed, 16 skipped (10.1m), nothing changed |
+  | phone | 274 passed, 16 skipped (9.3m) | **273 passed, 1 failed**, 16 skipped (9.4m) |
+
+- **The pictures that changed** (each opened, and measured against its old one). The branch had no Linux pictures of J7's screens (built on a seat), so these are J7's own changes:
+  - Desktop (light and dark, 14 each): the masked menu one entry (34 px) longer with Documents to check, on `design`, `admin-agents`, `imports-identity-left-out`, `imports-job`, `integration-health`, `stock-hubs`, `settings-pipelines`, `projects-engineer` and `schedule-board-day`; `project-page` and `project-page-engineer` also show the project's new Documents tab; `home-executive` and `home-general-manager` gain the Documents to check card (the Executive's page 20 px shorter as the cards reflow, the GM's 108 px taller); `document-requirements` gains the "Documents sent on WhatsApp" trial card (252 px taller).
+  - Phone (3): `document-requirements` (the trial card, 408 px taller), `home-executive` and `home-general-manager` (the card, 110 px taller each). The phone has no side menu, and its project pictures did not change.
+  - New: `document-collection.spec.ts/documents-to-check` (each project's two seeded papers, "62% sure" not sure and "91% sure" not asked for, for all three journey projects) and `project-documents`, on each project.
+  - Committed: `b1f04f58` (desktop-light), `da17d786` (desktop-dark), `bccae922` (phone, without `project-documents`).
+- **Blocked: the phone verify failed on `document-collection.spec.ts:66` ("asks the customer on WhatsApp for a step's papers, once a day"), at its picture `project-documents`, on both tries:**
+  ```
+  Error: expect(locator).toHaveScreenshot(expected) failed
+  Locator: getByRole('region', { name: 'Documents asked for on WhatsApp' })
+    Expected an image 368px by 492px, received 368px by 514px. 9676 pixels (ratio 0.06 of all image pixels) are different.
+    Snapshot: project-documents.png
+  1 failed / 16 skipped / 273 passed (9.4m)
+  ```
+  - The cause is in the slice's spec, not the merge: the file's two Project Manager tests (`:22`, which files the Electricity bill and rejects the other paper of the same journey project, and `:66`, which photographs that project's Documents tab) run in parallel on the two workers (`fullyParallel`), and the tab shows "2 documents … wait" and "Still needed: Electricity bill, …" before `:22`, "1 document … waits" and "Identity proof and Site photos" between its filing and its rejection, and no waiting line after it. All three states were seen: before in the four desktop runs (`:66` finished first in each), between in the phone update, and before then after in the phone verify (its first try and its retry).
+  - The fix is the spec's, as slice-integration §10 says for a picture another journey edits: `test.describe.configure({ mode: 'serial' })` on the Project Manager's block, with `:66` first (or its picture taken of a project `:22` does not touch); then the three `project-documents` pictures remade (`--update-snapshots=all --grep "once a day"`, one project at a time, each on a fresh database) and verified. The desktop `project-documents` pictures committed here show the "before" state and pass only while `:66` keeps finishing first.
+  - The phone `project-documents.png` is not committed.
