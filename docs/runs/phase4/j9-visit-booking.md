@@ -324,3 +324,57 @@ Pictures committed (`c13b9b04f`, `53fd0655f`, `9377c95cb`), each opened and comp
 Pictures (each opened; committed per project, `a9eda302d`, `a9f16cbb6`, `8eb67598d`): `visit-book-from-free-times` (all three; every suggested time wraps inside the dialog, two lines for the longer names; on phone a date can break at its hyphen) and `visit-chat-offer-and-confirmation` (all three, new in desktop-dark; the offer's moment masked, the link underlined). No other picture changed. R3's `warranty-list` and `warranty-claim-closed-gm` passed against main's pictures in all six runs this time (`warranty.spec.ts` untouched; its order dependence, point 4 above, is with another lane).
 
 **Verdict: prepped.** Ready for the lead's integration; the light re-take after J3 follows.
+
+### 01-12-2026, Integration prep after 339 (an agent of the lead session, the lead's cloud VM): blocked by a new audit finding only
+**Verdict: everything passes except `pnpm audit`.** It now also fails on a critical advisory that #340 does not cover. The advisory comes from main's lockfile, which this branch leaves unchanged, so it is not from this merge. The merge, every other `integrate.sh` step and all three projects' journeys and baselines pass.
+
+**Merge.** `main` at `06d9c373e` (J3 #329, #331, LT1 #333, #334, FN3 #335, #336, DR1 #338, #339), taken by the merge commit `ff24fd18b`.
+- `merge-union.py` ran before `git add` on `check-ins.test.ts`, `contract-values.ts`, `api/workers.ts`, `commands/messaging/whatsapp.ts`, `system-principal.ts`, `whatsapp.ts`, `seeds/permissions.ts`, `seeds/role-permissions.ts`, `permissions.ts` and `events/catalogue.ts`. Every hunk was a union, and each was read.
+- `workers.ts` had its comment opener repeated before main's block. `check-ins.test.ts` had both sides change the same line: the schedules now count 13 (J9's `project-reminders` and FN3's `payment-reminders`).
+- By hand:
+  - `WHATSAPP_SUBJECT_MILESTONES` (FN3's, the milestones `messaging.milestone.send` takes) now holds `visit_booked` and `visit_reminder` beside the quote and order, as J9 sends them through that command. `WHATSAPP_MILESTONE_SUBJECT_OF` is keyed by it.
+  - `WHATSAPP_LIVE_MILESTONES`, `WHATSAPP_LIVE_MILESTONE_VALUES` and `WHATSAPP_MILESTONE_SHAPES` hold J9's visits and then FN3's `payment_due`.
+  - `05-database.md`: J9's `visit_offers` row with J3's built `documents` and `document_requirements` rows.
+  - `07-security.md`: the agent-only list with `projects.visit.propose`, the platform-only list with FN3's `finance.reminders.process` and J9's `projects.reminders.process`, and both rows of the matrix.
+- `merge-json.py`: no key changed on both sides. `merge-copylint.py`: every key of both sides kept.
+- `docs/data/*` and the three `whatsapp-templates` pictures: main's, then regenerated or remade.
+- `pnpm install --offline --frozen-lockfile`, then `renumber-migrations.mjs`. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` regenerated.
+- `.env`: main's four new keys added empty again. Every URL stays on 54331.
+
+**Migrations:** `0292_j9_visit_booking` → `0300`, `0293_j9_visit_booking_rls` → `0301`, `0294_j9_review_fixes` → `0302`, `0295_j9_review_fixes_rls` → `0303`, `0296_j9_recheck_fixes` → `0304`. Their journal times come after `0299_lead_search_scored`'s. The comments in 0303 and 0304, and the `Built` cells of `visit_offers` (0300 to 0303) and `whatsapp_milestone_sends` (… 0300, 0301, 0303, 0304) in `05-database.md`, cite the new numbers.
+
+**Redefinitions checked against main's latest**
+| Definition | Main's latest | Result |
+|---|---|---|
+| `app.platform_only_permissions()` (0301) | FN3's 0296 | **No conflict marker showed it, but 0301 had dropped `finance.reminders.process`.** Added after the renumbering: all 26 keys of 0296, plus `projects.reminders.process` |
+| `app.role_may_hold()` (0301) | 0223 | 0223's body, with only `projects.visit.propose` added for agent roles |
+| `app.whatsapp_milestone_subject()`, `app.whatsapp_queue_milestone()` (0301, 0303, 0304) | 0201, 0227 | Unchanged on main. FN3's `app.payment_reminder_queue()` and `app.whatsapp_send_extras()` are its own; J9's SQL calls neither |
+| `app.file_purpose_grant()`, `files_purpose_check` (J3 0293, 0292), `app.next_document_no()`, `document_sequences_doc_type_check` (R3 0289), the notification and activity checks | — | Not redefined by J9 |
+| Matrix fixture offsets | — | J9's `per(e, 0xa8)` is the only use of 0xa8. Main's new rows use 0xa5, 0xa6 and 0xc0 |
+| `BOS_PREFIXES`, `CLIENT_SCOPES`, journey seed numbers and phones | — | No key used twice. No project number, day or phone of J9's seed clashes with main's |
+| #334 and #336 | — | `visits.test.ts`'s run tag is now `testTag(8)`, in place of a slice of a UUID (it names templates through a command). J9's suites fix no phone or GSTIN of their own (they use the WhatsApp fixtures) |
+
+Typecheck right after the merge: 12 tasks successful.
+
+**After the merge:**
+- `/catalogue` measured 249.9 kB of 250, so it is raised 1 kB in `js-budget.json`, in the file's pattern (`254534c26`). No other page is within 0.1 kB of its budget, and main's entries are all kept (J9 has no page entry of its own).
+- The WhatsApp templates page's lead line now reads "… about their quote, order, site visit or payment" (`d21585117`), since FN3's payment update shows on it beside J9's two visit updates.
+
+**`integrate.sh`** (fresh Postgres on 54340, log `/tmp/claude-0/-home-user-shakti-prime/42cb0d08-b316-5427-9267-c43bfe9b5b9a/scratchpad/integrate-j9-visit-booking-2.log`):
+- `install lint format copylint generated typecheck`: INTEGRATION PARTIAL, every step rc=0.
+- `unit`: INTEGRATION PARTIAL (unit). db 16 files 190, contracts 27 files 349, domain 132 files 3283, web 183 files 1367 passed and 1 skipped, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 passed and 1 skipped.
+- `security dbverify`: INTEGRATION PARTIAL (security dbverify). db 77 files 2416, domain 132 files 1886, web 50 files 575 passed and 2 skipped; "db: every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`: INTEGRATION FAILED on `audit` alone (rc=1). Build, js-budget ("Every page is within its budget (89 pages)") and gitleaks ("no leaks found") all passed. The audit found "2 vulnerabilities found. Severity: 1 moderate | 1 critical":
+  - the moderate one is GHSA-qxr8-q827-836c (glob), which #340 answers;
+  - the critical one is **GHSA-ghv9-86vm-4v8m**, "cross-spawn: Command injection on Windows when spawning batch files" (vulnerable >=7.0.0 <7.1.0, patched >=7.1.0). Its path: `apps__field>nativewind>react-native-css-interop>react-native-reanimated>react-native>@react-native/community-cli-plugin>@react-native/dev-middleware>@react-native/debugger-shell>cross-spawn`. `pnpm-lock.yaml` is the same as main's, so this fails on main and on every branch. Neither #340 nor the lead's note covers it, so no package or checks file was changed.
+
+**Journeys and Linux baselines** (each run on a fresh 54331, `fresh-db.sh` before each; a fresh `pnpm build` after the lead-line change)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 1 skipped, 282 passed; 1 picture | 1 skipped, 282 passed |
+| desktop-dark | 16 skipped, 267 passed; 1 picture | 16 skipped, 267 passed |
+| phone | 16 skipped, 267 passed; 1 picture | 16 skipped, 267 passed |
+
+Pictures: `whatsapp-templates` in all three projects (`5614f74d5`, `aaab4cc38`, `df4f7ee60`), each opened. It shows "Site visit booked" and "Site visit reminder" beside FN3's "Payment due", and the lead line naming payments. Nothing else changed: J9's visit pictures, `schedule-visit-clash`, `project-page` and R3's warranty pictures all matched in every run.
+
+**Next:** the lead answers GHSA-ghv9-86vm-4v8m for main, as #340 does the glob advisory. Then this prep stands as it is. If FN4 #337 (0300, 0301) merges first, a light re-take moves J9's migrations by two.
