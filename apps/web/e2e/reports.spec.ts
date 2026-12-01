@@ -13,7 +13,7 @@ import {
 // runs/phase6/rp1a-reports.md point 9): the Executive runs the funnel and downloads it, and the
 // download is on the Activity log with its report, dates and rows; a Sales Team Lead's funnel is
 // their team's; the library lists the stock valuation only to a reader of costs; the General
-// Manager's home shows what waits on the team. Company 1's leads come from the seed and the
+// Manager's home shows what waits on the team, and (D2) opens the time to deliver orders. Company 1's leads come from the seed and the
 // other journeys, so the figures are read, never assumed.
 
 const FUNNEL = 'Leads by source, campaign and caller';
@@ -131,6 +131,21 @@ test.describe('as the General Manager', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('opens the time to deliver orders, by business line (D2)', async ({ page }) => {
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await library.getByRole('link', { name: /Time to deliver orders/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Time to deliver orders', level: 1 }),
+    ).toBeVisible();
+    const grid = dataGrid(page, 'Orders and days to deliver by business line');
+    await expect(grid.or(page.getByText('Nothing to show for this period.'))).toBeVisible();
+    // Grouped by business line, so no grouping or business line is offered.
+    await expect(page.getByLabel('Group by', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
   test('sees what waits on the team on the home page', async ({ page }) => {
     await page.goto('/home');
     const service = page.getByRole('region', { name: 'Waiting on the team' });
@@ -138,6 +153,7 @@ test.describe('as the General Manager', () => {
     await expect(service.getByText('Callbacks due now')).toBeVisible();
     await expect(service.getByText('Orders held for credit')).toBeVisible();
     await expect(service.getByText('Quotes running out within a day')).toBeVisible();
+    await expect(service.getByText('Dispatches ready but missing an e-way bill')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
