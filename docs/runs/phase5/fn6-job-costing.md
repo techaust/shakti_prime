@@ -1,0 +1,178 @@
+# FN6 Job costing and project profit (Phase 5, wave 3)
+
+| | |
+|---|---|
+| Branch | `feat/fn6-job-costing` on GitHub, from `main` `31e56c06` (the brief only); the build starts once FN5 (and with it F4), J6, TC3 and D2 have merged, with `main` taken in by a merge commit first |
+| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every cost and margin behind `finance.cost.read`, writers into a restricted table on other slices' write paths (the stock ledger, J6's charges, R3's claims), and revenue read from Tally |
+| Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high) |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief (every point marked "lead to confirm", and the four questions of point 14); the build lane opens once FN5 has merged with J6, TC3 and D2 already on `main`, within the push's cap of 8 slices built and unmerged (DECISIONS, 01-12-2026). FN6 is on the critical path: RP1b's margins and job-cost variance read its queries |
+
+## Brief
+Build [phase5 §8.2](../../03-roadmap-appendix/phase5.md#82-fn6-job-costing-and-project-profit) as written, with question 10 (a) as decided: revenue is the taxable value of the Tally sales vouchers linked to the order or project, without GST, and a credit note reduces it; margin shows only with `finance.cost.read`. It answers PRD FIN-05 (a project's cost is the sum of its material at moving-average cost, labour, approved expenses, warranty replacements and other direct costs, from a pure tested roll-up; no cost or margin reaches a person or agent without `finance.cost.read`), the margin part of RPT-01 as queries RP1b will call, and [BLUEPRINT §8.8](../../01-blueprint.md#88-finance--job-costing)'s "budget (quote BOM at cost) vs actual; margin by project, segment, entity and engineer". Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) (the `add-table` skill); FN6 adds no command unless point 9's choice changes, so [AGENTS §5](../../../AGENTS.md#5-domain-commands) applies to its queries' access rules only. Points the design leaves open, settled here:
+
+1. **What this slice needs first.** None of these is on `main` yet; each is queued or briefed on its branch, and the build does not start until all four have merged. Then take `main` into this branch by a merge commit (never a rebase, never a queued branch itself) and build on their code as merged.
+   - **FN5** (`feat/fn5-expense-approval`, run file `fn5-expense-approval.md` of Phase 5 on that branch, briefed, waiting for F4): creates `job_cost_entries` (DATABASE §6.7's columns: `entity_id`, `project_id` or `so_id` exactly one, `type` `material`, `labour`, `expense`, `warranty` or `other`, `amount`, `incurred_on`, `ref_type`, `ref_id`, `created_at`, `created_by`; append-only, unique on `(ref_type, ref_id)`, forced row security, read only with `finance.cost.read` on both pools, written by no request role) and writes its `expense` rows from `app.expense_claim_cost_entries()` at Accounts' approval. FN6 reads those rows and adds the other writers.
+   - **J6** (`feat/j6-qc-costs`, run file `j6-qc-costs.md` of Phase 4, prepped): `project_cost_lines` (`labour`, `contractor`, `other_direct`; signed, a reversal is a line of negative quantity and amount naming its line), `projects.cost.write`, and the project page's Costs tab (`costs-panel.tsx`, `getProjectCosts`).
+   - **TC3** (`feat/tc3-reconciliation`, run file `tc3-reconciliation.md` of Phase 5, prepped): `reconciliation_links` (each link names the order it resolves to in `sales_order_id`, whatever its `ref_type`; a link stands while no later row names it in `reverses_id`), with the vouchers' states after a tombstone or an alteration.
+   - **D2** (`feat/d2-dispatch`, run file `d2-dispatch.md` of Phase 3, prepped): the `issue` movements of a dispatch (`ref_type` `dispatch`, `ref_id` the dispatch, whose `sales_order_id` is null only for a transfer) and `dispatch_serials`, which tell which order a delivered serial left with. The lead's note names J6, TC3 and FN5; material at moving average has no source without D2's issues, so D2 is added here (lead to confirm).
+   - F4 comes in with FN5. R2 (returns), HR3, RP1a and RP1b are not needed: point 3 says what R2 adds and point 10 what RP1b takes.
+
+2. **A job is a sales order.** A project belongs to exactly one order (J1's `projects.sales_order_id`, one live project per order), so the job is the order with its projects (lead to confirm).
+   - Material and warranty entries carry the order (`so_id`), because their sources (a dispatch, a delivered serial) know the order and not always a project.
+   - Labour, contractor, other direct and expense entries carry the project (`project_id`), because J6's charges and FN5's expense lines name a project.
+   - A job's cost is its order's entries plus the entries of every project of that order, a cancelled project's included (its money was spent).
+   - The project page and the job sheet show the same figures, read by the same query.
+
+3. **The writers of `job_cost_entries`.** Each is written in its source's own transaction, by a trigger function (`security definer`, `search_path = ''`, owned like the other definers) on the source's table, so no path that makes a source can skip its entry and nobody writes one by hand (lead to confirm; the alternative is an event worker under a new platform-only key, which redefines `app.platform_only_permissions()` beside TC3, D2, AU1 and DP1 and leaves a window in which the costs lag). Every row is once per source: FN5's unique `(ref_type, ref_id)` with `on conflict do nothing`. `incurred_on` is the source's day in India (IST); `created_by` is the source's own actor. Amounts are signed and never zero.
+   - **Material** (`material`, `ref_type` `stock_movement`): after insert on `stock_movement_costs` (which `app.stock_move()` writes beside each movement), for an `issue` whose dispatch carries an order, `round(qty × unit_cost, 2)` on the order. A transfer's issue writes nothing. Do not redefine `app.stock_move()` or any D2 definer.
+   - **Returns** (R2, `feat/r2-returns-surplus`, briefed, waiting for D2): a customer return received back into quarantine at the cost its issue left with is a negative `material` row on the order, keyed by its own movement. Whichever of R2 and FN6 merges second adds it, from the other's latest text. Leftovers logged into the surplus pool are at zero value and change no job (R2's question 11 (a)). Until R2 merges, FN6 has no returns to subtract, and the report says so.
+   - **Labour and other direct costs** (J6): after insert on `project_cost_lines`, `labour` and `contractor` lines as `labour`, `other_direct` as `other`, at the line's signed amount on its project (`ref_type` `project_cost_line`). A reversal is its own negative row. These are the "other direct costs entered by Accounts" of phase5 §5: J6's charges are entered by holders of `projects.cost.write` (Executive, Accounts).
+   - **Warranty** (R3, on `main`): after insert or update of `warranty_claim_costs`, its `replacement_cost` once set is a `warranty` row (`ref_type` `warranty_replacement`, `ref_id` the claim), and its `supplier_credit_amount` once set a negative `warranty` row (`ref_type` `warranty_credit`), so the job bears the replacement less what the supplier credited (lead to confirm). The job is the order whose delivered dispatch carried the failed serial (D2's `dispatch_serials`). A serial entered through the installed-base import, or delivered before D2, has no order: its claim costs stay on the claim's sheet and write no entry (lead to confirm). Do not redefine R3's definers.
+   - **Expenses** stay FN5's writer, unchanged.
+   - **FN5's checks.** If FN5 built `amount > 0` or a `ref_type` check naming only `expense_line`, widen them from FN5's latest text to `amount <> 0` and FN5's values plus `stock_movement`, `project_cost_line`, `warranty_replacement` and `warranty_credit`, under a comment naming FN6 (lead to confirm; if FN5's build has not begun, the lead may tell FN5 to build them so). Add the indexes the job reads need, `(entity_id, so_id)` and `(entity_id, project_id)`, if FN5 has not.
+   - **Sources made before FN6:** the custom migration backfills an entry for every existing source by the same rules, with `on conflict do nothing`, so a rerun writes nothing twice.
+   - No new permission, no platform-only key, no event, and no request role gains a write grant on `job_cost_entries`.
+
+4. **The budget: the order's bill of materials at cost**, fixed when the order is confirmed (lead to confirm; the alternative of reading today's averages moves the budget after the sale, which is no budget).
+   - A new restricted table `job_budgets`: `entity_id`, `sales_order_id` (a composite foreign key with the company, unique), `amount` `numeric(14,2)`, `uncosted_items` (how many of its items had no cost), `taken_at`. Append-only, never changed; forced row security; read with `finance.cost.read` for the company on both pools; no request role writes it.
+   - Written by a trigger on `sales_orders` when an order first reaches `confirmed` (`on conflict do nothing`, so TC3's reopen and R2's return to `confirmed` take no second budget). The order's lines are the quote's snapshot; a kit line counts its components from `kit_components` as they stand at confirmation. Each item is costed at `item_costs.moving_avg_cost`, else `last_positive_avg_cost`; an item with neither counts in `uncosted_items`, and the budget shows as incomplete.
+   - Orders confirmed before FN6 are backfilled in the migration at the averages of that day, and `taken_at` says so (lead to confirm).
+   - The budget is material, so the variance is the actual material less the budget; the other costs show beside it with no budget of their own (lead to confirm).
+
+5. **Revenue (question 10 (a)).** A job's revenue is the sum of the taxable values of the sales vouchers whose links to its order stand, less the taxable values of its standing credit notes. A voucher tombstoned or reversed counts nothing (TC3 also undoes its link). A purchase or debit note is never revenue.
+   - The taxable value comes from a pure function, `voucherTaxableValue()`, beside the roll-up. Tally's voucher as TC2 stores it carries the total with GST (`amount`) and the ledger and inventory entries (`payload_json`); it carries no taxable value of its own and no ledger groups. The function's rule is point 14's question a; until the lead decides, build option (a): the voucher's amount less the absolute amounts of its GST ledger entries, a GST entry being one whose ledger name holds one of the words of a new named default, `WORKSHOP_DEFAULTS.finance.gstLedgerWords` (`CGST`, `SGST`, `UTGST`, `IGST`, `Cess`, matched as whole words in any case), never below zero. Add the confirmation of the GST ledgers' names to the workshop pack's FIN-1 line (lead to confirm).
+   - Read revenue under the viewer's own `finance.read` (TC3's policies over the order); nothing widens it.
+
+6. **The roll-up, `rollupJobCost()`**, pure, in `packages/domain/src/finance/job-cost.ts`, in paise as `bigint`:
+   - In: a job's entries by type, its budget (or none, with `uncosted_items`), its revenue vouchers' taxable values with their signs.
+   - Out: material, labour, expense, warranty and other; the total cost; the budget and the variance; revenue; margin (revenue less total cost); the margin as a share of revenue in basis points, null while revenue is zero or below; and the flags the screens show (no revenue yet, budget incomplete).
+   - `rollupJobCosts()` adds jobs into groups. A job counts once in its company's and its segment's row. Under engineers it counts in full in each engineer's row, so the engineers' rows do not add up to the company's, and the screen says so in one sentence (lead to confirm).
+   - Tests: a property test of both against hand sums over generated jobs, written with a seeded generator of the test's own (no new package).
+
+7. **The dimensions** (lead to confirm each):
+   - **Company:** the order's.
+   - **Segment:** RP1a's rule: the pipeline segment of the order's lead (through its quote or opportunity); a dealer's order with no lead is `dealer_wholesale`; else the project's segment; else "No segment". If RP1a has merged, call its helper; otherwise write one helper that RP1a then calls, and whichever merges second keeps a single helper.
+   - **Engineer:** the people who did the project's visits: J5's `schedule_slots` not cancelled, the slot's engineer or each member of its crew as the crew stands now (crews keep no history). An order with no project, or a project with no visit, is under "No engineer".
+
+8. **Access.** Queries in `packages/domain/src/queries/finance/job-costs.ts`, through `executeQuery()` on the reader pool where it is set up:
+   - `listJobCosts` (one company, orders confirmed in a period of IST dates, at most 366 days, this month by default; keyset on `(entity_id, confirmed_at, id)` newest first, 50 a page; filters segment, engineer and the order's state);
+   - `getJobCost` (one order: its entries by type with each source named, its budget, its revenue vouchers by number, day and taxable value, its roll-up);
+   - `readJobCostSummary` (the period's jobs added up by company, segment or engineer, for one company or every company the viewer reads at `all`; the query RP1b's Executive home and job-cost variance call).
+   - Each refuses before reading without `finance.cost.read` and `finance.read` for the company (the Executive and Accounts hold both), as J6's `getProjectCosts` refuses (lead to confirm). Row security decides every row; no definer widens a read.
+   - Whitelisted DTOs in `packages/contracts/src/finance/job-costs.ts`, amounts as strings. No cost or margin in an event, audit value, notification, log line or agent input. Every agent principal, `system:workers` and a voice session are refused (none holds `finance.cost.read`).
+   - `job_budgets` and FN6's columns go into the testing lists (`ENTITY_TABLES`), the role × company fixture, `app_reader` grants, `NARROWER`, `enum-sync` where a check pairs a contract enum, `cost-permissions.test.ts`'s restricted tables, and DATABASE §6.7.
+
+9. **No command and no export in FN6** (lead to confirm). The writers are triggers, and a job's figures change only through their sources' own commands (dispatch, J6's charges, FN5's approval, R3's claim, TC3's links). The download of job costs is RP1b's, as an entry of RP1a's `reports.report.export` list, audited with its filters and row count. If the lead wants Accounts to download from `/finance/job-costs` now, add `finance.job_costs.export` as FN3's `finance.ageing.export` is (`reports.export` with `finance.cost.read`, people only, audited with the company, period and row count, never an amount), with its denied, wrong-company and happy-path tests.
+
+10. **Screens** (web only).
+    - **Finance › Job costs, `/finance/job-costs`.** A menu entry requiring `finance.cost.read` and `finance.read` at `entity`; its page guard asks the same, and anyone else gets not-found.
+      - The company, the period and a view: jobs (the list) or totals by segment, by company (all companies, for the Executive) or by engineer.
+      - Each job row: order number, project number, customer, segment, budget, cost, revenue, margin and its share, and the flags "No revenue yet" and "Budget incomplete".
+    - **The job sheet, `/finance/job-costs/[orderId]`.** The roll-up; the entries by type, each naming its source (the dispatch number, the charge, the expense claim, the warranty claim); the budget with its day; the revenue vouchers.
+    - **The project page's Costs tab** (J6's, already shown only with `finance.cost.read`): a summary above J6's charges (cost by type, budget and variance, revenue, margin) with a link to the job sheet: one addition under a comment naming FN6. Revenue and margin show only to a viewer who also holds `finance.read`.
+    - The page helpers in `apps/web/src/screens/job-costs.ts`; copy in `en.json` (`finance.jobCosts.*`), plain words throughout ("margin", "budget", "cost"); stat tiles and tables from `packages/ui` only, no chart package; dates as `<time>`.
+    - Budgets in `js-budget.json` as measured (a checks file: the owner's `checks-ok`), or none once the menu-rendering slice has merged (DECISIONS, 01-12-2026). If HP1 has merged, each new route gets its help file under `apps/web/help/`.
+
+11. **Journeys** (`apps/web/e2e/job-costs.spec.ts`, its seed in `apps/web/e2e/setup/job-costs.ts`, made through the seed's existing paths). The seed gives one company a confirmed order with a project, a delivered dispatch, a J6 labour charge and its reversal, an approved FN5 expense line, a warranty replacement with a supplier credit, a linked sales voucher with GST and a credit note, and a visit by a seeded engineer.
+    1. Accounts opens Job costs, finds the job with its cost by type, budget, revenue and margin, opens its sheet and sees each source.
+    2. Accounts switches to totals by segment and by engineer.
+    3. The Executive sees the summary on the project's Costs tab.
+    4. The General Manager and the Inventory Manager have no menu entry and get not-found on `/finance/job-costs` and on the job sheet. The Project Manager sees no Costs tab.
+
+    With axe and snapshots; a run's numbers and times masked.
+
+12. **Measures.** Run `EXPLAIN (ANALYZE)` under row security as `app_user` and `app_reader`, at 4 companies of 1,000 jobs each, about 30 entries and 2 vouchers a job (G5's roll-up measure for 1,000 projects is the yardstick), for the job list, the job sheet and each summary view, and for each writer's lookup inside its trigger (the movement's dispatch, the serial's dispatch). Put the spike in `packages/domain/tests/spike/job-costs-explain.ts`.
+
+13. **Documents.**
+    - phase5 §8.2's "Built (FN6)" note.
+    - DATABASE §6.7: `job_budgets`, the writers of `job_cost_entries` and FN6's checks; §4.1 for the trigger functions.
+    - SECURITY: the FN6 line, with §3.2 unchanged.
+    - PRD FIN-05's test row; RPT-01's row names FN6's queries.
+    - `docs/data`, regenerated.
+
+14. **Questions the lead settles before the build lane** (any may be the owner's):
+    - a. **The taxable value of a Tally voucher.** (a) The default of point 5: the amount less the entries of ledgers named as GST, by a named default the Tally visit (FIN-1) confirms. Recommended: it needs nothing new from the connector and is exact while the ledgers are named as Tally's GST set-up names them. (b) The connector sends each ledger entry's group, so a GST entry is one under Duties & Taxes: exact, but a change to TC1's reader and the contract (TC4's branch, and the field names are confirmed only at the Tally visit). (c) The voucher's amount in proportion to the order's own taxable share of its total: needs nothing from Tally, but is only exact when one invoice covers the whole order at the order's rates.
+    - b. **The budget fixed at confirmation** (point 4) or read at today's averages.
+    - c. **A supplier's credit on a warranty claim** reduces the job's warranty cost (point 3), or stays off the job.
+    - d. **Margin by engineer** counts a job in full under each engineer who visited it (points 6 and 7), or under the project's owner (J1's `owner_id`, one per project, so the rows add up).
+
+**Early check (Tier A):** once `job_budgets`, the trigger functions, the backfill, the widened checks, `rollupJobCost()`, `voucherTaxableValue()`, the three queries and their tests are committed, write a short report and push `report: fn6-job-costing early check`, then stop. The tests to commit first:
+- **The roll-up.** The property test of `rollupJobCost()` and `rollupJobCosts()` against hand sums; the margin share null at zero revenue; the engineers' rows counting a job in each.
+- **The writers, on real Postgres.**
+  - A dispatch's issue writes one `material` entry at quantity × the movement's unit cost; a transfer writes none.
+  - A J6 charge and its reversal write a positive and a negative entry, which add to zero.
+  - A warranty replacement and its supplier credit write their two entries on the order that delivered the failed serial; an installed-base serial's claim writes none.
+  - Running the backfill again, or making a source twice, writes nothing twice.
+  - For every job, the entries equal their sources.
+- **The budget.** Taken once at confirmation, with a kit counted by its components and an item with no cost counted as uncosted; an order reopened or confirmed again takes no second budget.
+- **Revenue.** `voucherTaxableValue()` on fixtures: CGST with SGST, IGST, a credit note, a voucher with no GST entry. A sales voucher less a credit note gives the job's revenue; a tombstoned or unlinked voucher drops out.
+- **Isolation.**
+  - `job_cost_entries` and `job_budgets` read per role × company on both pools only with `finance.cost.read`; written by no request role.
+  - The three queries are refused for the General Manager, the Inventory Manager, the Project Manager, every agent principal, `system:workers` and a voice session, and for another company.
+
+Files owned:
+- `job_budgets` and its migrations; FN6's custom migration (the trigger functions and triggers, the backfill, the widened checks and indexes on `job_cost_entries`).
+- `packages/domain/src/finance/job-cost.ts` (`rollupJobCost()`, `rollupJobCosts()`, `voucherTaxableValue()`) and its tests.
+- `packages/domain/src/queries/finance/job-costs.ts`; `packages/contracts/src/finance/job-costs.ts`.
+- `apps/web/src/app/(bos)/finance/job-costs`, `apps/web/src/screens/job-costs.ts`, its actions; the FN6 summary block on J6's Costs tab.
+- `packages/domain/tests/spike/job-costs-explain.ts`; `apps/web/e2e/job-costs.spec.ts` and its seed.
+
+Do not touch:
+- `app.stock_move()`, X4's reason registry, D2's tables and definers (`app.dispatch_post()` and the rest).
+- J6's `project_cost_lines`, its policies, commands and queries, and its Costs tab beyond the summary block.
+- FN5's expense writer, `app.expense_claim_cost_entries()` and its definers; `job_cost_entries`' columns beyond point 3's checks and indexes.
+- TC3's `reconciliation_links`, `payments`, the matcher and the review queue; TC2's ingest and the `tally_*` tables; the connector (TC1, TC4).
+- R3's claims and definers; R2's returns (point 3 says who adds the return rows).
+- RP1a's report library, its export and the home; RP1b's margins on the home and its library entries.
+- `app.platform_only_permissions()`.
+
+Review checklist:
+- No cost, budget or margin reaches anyone without `finance.cost.read` on any path: row security on both pools, the DTOs, events, audit values, notifications, logs, agents, `system:workers`, a voice session.
+- Each source writes its entry once, in its own transaction, and a person writes none; the entries of every job equal their sources, the backfill included.
+- `rollupJobCost()` is pure, in paise, and its property test holds.
+- Revenue is taxable, without GST: standing links only, credit notes subtracted, tombstoned and reversed vouchers out, purchases never.
+- The budget is fixed once, at the first confirmation.
+- No redefinition of `app.stock_move()`, a D2, R3, J6, TC3 or FN5 definer, or `app.platform_only_permissions()`; FN5's checks widened from its latest text with every value kept.
+- `EXPLAIN (ANALYZE)` for the list, the sheet, each summary view and each trigger's lookup.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 5 design](../../03-roadmap-appendix/phase5.md) (§1, §2, §3, §4, §5, §10, §13, §14 and your slice's section) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`). Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Journeys cannot sign in on a seat. Write your journeys and run them up to the sign-in, then say in the report which were not run. The lead runs them and makes the Linux baselines at integration.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: fn6-job-costing <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: fn6-job-costing blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last at the time you take `main` in (0304 on 01-12-2026, before F4's, J6's, TC3's, D2's and FN5's). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the queue of 01-12-2026, [STATUS](../../10-status.md#in-progress)):**
+- `f4-attendance-expenses`: expense claims up to `submit`; needed through FN5.
+- `j6-qc-costs`: **needed first.** `project_cost_lines`, `projects.cost.write` and the Costs tab; FN6 turns its charges into `job_cost_entries` and adds a summary to its tab.
+- `tc3-reconciliation`: **needed first.** `reconciliation_links` and the vouchers' states, from which revenue is read.
+- `d2-dispatch`: **needed first.** The dispatch's `issue` movements (material) and `dispatch_serials` (the order of a failed serial).
+- `tc4-connector-updates`: the connector's updates; point 14's option (b) would change the connector's reading there.
+- `j9-visit-booking`, `hp1-help` (the help files of point 10), `au1-autonomy` (the agent refusal sweep), `dp1-privacy-rights`, `j4-subsidy`, `j7-whatsapp-documents` and `sr1-hardening`: no shared object with FN6 beyond the registration points below.
+- `chore/chromium-158`: no shared file.
+- Briefed beside you on 01-12-2026: `fn5-expense-approval` (**needed first**: `job_cost_entries` and its `expense` rows); `r2-returns-surplus` (customer returns, point 3; whichever of R2 and FN6 merges second adds the return rows); `hr3-incentives` (no shared object); `rp1a-reports` (the segment helper of point 7; its export list, which RP1b extends).
+- After you: RP1b (margins on the Executive home, job-cost variance), which calls `readJobCostSummary` and `listJobCosts`; G5's isolation sweep and its roll-up measure.
+
+Whichever of you merges second renumbers its migrations and keeps the other's lines in every function, check and list both redefine.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json`, `.env.example`, the WhatsApp milestone values and the import kinds.
+
+## Report
+
+## Review
