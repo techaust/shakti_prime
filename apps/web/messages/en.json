@@ -8796,7 +8796,7 @@
           "file": "File"
         },
         "download": "Download file",
-        "downloadLabel": "Download the file for {month}",
+        "downloadLabel": "Download file for {month}",
         "downloaded": "File downloaded",
         "fileName": "expense-payments-{month}.csv",
         "paid": "{month} paid",
@@ -8862,7 +8862,7 @@
       "noLimit": "No limit",
       "withinLimitOf": "Within the limit of {limit}",
       "openReceipt": "Open receipt",
-      "openReceiptLabel": "Open the receipt for {category} on {day}",
+      "openReceiptLabel": "Open receipt for {category} on {day}",
       "backToList": "Back to claims",
       "approveManager": "Approve as manager",
       "approveAccounts": "Approve for payment",

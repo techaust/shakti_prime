@@ -177,7 +177,7 @@ test.describe('the monthly payment', () => {
     await expect(row).toBeVisible();
     const download = page.waitForEvent('download');
     await (
-      await hydrated(row.getByRole('button', { name: `Download the file for ${monthName(paid)}` }))
+      await hydrated(row.getByRole('button', { name: `Download file for ${monthName(paid)}` }))
     ).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(`expense-payments-${paid}.csv`);
