@@ -77,6 +77,8 @@ function AppTabs() {
   return (
     <Tabs screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
+      <Tabs.Screen name="check-in" options={{ title: t('tabs.checkIn') }} />
+      <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
       <Tabs.Screen
         name="conflicts"
         options={{
