@@ -52,10 +52,12 @@ export const REPORT_LIBRARY: readonly LibraryEntry[] = [
   {
     key: 'fulfilment',
     href: '/reports/fulfilment',
-    // The orders, opened as loan status opens them; their dispatches open with them.
+    // The orders, opened as loan status opens them, and their dispatches as the Dispatch tab
+    // lists them.
     requires: [
       { key: 'crm.account.read', scope: 'own' },
       { key: 'crm.lead.read', scope: 'own' },
+      { key: 'inventory.stock.read', scope: 'own' },
     ],
   },
   {

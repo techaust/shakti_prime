@@ -27,8 +27,9 @@ interface FiguresRow {
  * (D2's `dispatches.delivered_at`), with the median and the 90th percentile in days; an order
  * still confirmed or partly delivered is open, with the oldest's whole days since it was
  * confirmed (to now). `reports.read` with `crm.account.read` and `crm.lead.read`, the grants the
- * orders are opened with (`REPORT_GRANT`); row security decides the orders, and an order's
- * dispatches are read with it (`dispatches_read`). Selling facts only: no value or cost.
+ * orders are opened with, and `inventory.stock.read`, D2's dispatch read (`REPORT_GRANT`); row
+ * security decides the orders and their dispatches (`dispatches_read`). Selling facts only: no
+ * value or cost.
  */
 export async function readFulfilment(
   ctx: ReportCtx,
