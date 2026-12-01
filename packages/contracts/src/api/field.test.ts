@@ -68,7 +68,7 @@ describe('attendance', () => {
 
 describe('expense claims', () => {
   it('needs a receipt on every line', () => {
-    const line = { ...expense.lines[0], receiptFileIds: [] };
+    const line = { ...expense.lines[0], receiptFileId: undefined };
     expect(CreateExpenseRequest.safeParse({ ...expense, lines: [line] }).success).toBe(false);
   });
 

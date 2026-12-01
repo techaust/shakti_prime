@@ -243,6 +243,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     leave_types: { i: true, u: false },
     leave_requests: { i: true, u: false },
     leave_balances: { i: true, u: false },
+    // F4: updates column by column, so a row keeps its company and person; a check-in is
+    // append-only; a draft's line is removed by its person.
+    attendance_sites: { i: true, u: false },
+    attendance_events: { i: true, u: false },
+    expense_claims: { i: true, u: false },
+    expense_lines: { i: true, u: false, d: true },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).

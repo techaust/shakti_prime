@@ -177,6 +177,26 @@ export interface WorkshopDefaults {
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
   };
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
+  readonly attendance: {
+    /**
+     * The geofence of an office or hub, and of a visit's site, in metres, when HR names no other
+     * radius for a site: a check-in farther than this, or with a fix less precise, is marked for
+     * review (HR-1).
+     */
+    readonly geofenceMetres: number;
+    /** Days a check-in's selfie is kept; then the files sweep removes its bytes (HR-1, DPDP). */
+    readonly selfieDays: number;
+  };
+  readonly expenses: {
+    /**
+     * The most one line of each category may claim before it is flagged `over_limit` for the
+     * approver, in rupees as `numeric(14,2)` text; null is no limit. None until HR-3 answers.
+     */
+    readonly categoryLimits: Readonly<
+      Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
+  };
   readonly retention: {
     /**
      * Months after its last activity when an unqualified lead with no transaction is anonymised
@@ -775,6 +795,15 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+  },
+  // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
+  // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
+  attendance: {
+    geofenceMetres: 200,
+    selfieDays: 90,
+  },
+  expenses: {
+    categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
   },
   retention: {
     unqualifiedLeadMonths: 24,

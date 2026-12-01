@@ -320,6 +320,13 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// F4 attendance and expense capture.
+import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
+import {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from '../commands/finance/expenses';
 // FN4 stock valuation reconciliation.
 import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 // FN3 collections.
@@ -674,6 +681,13 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+  [setAttendanceSite.name]: setAttendanceSite,
+  [checkIn.name]: checkIn,
+  [createExpenseClaim.name]: createExpenseClaim,
+  [updateExpenseClaim.name]: updateExpenseClaim,
+  [submitExpenseClaim.name]: submitExpenseClaim,
+  [expireAttendanceSelfie.name]: expireAttendanceSelfie,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,

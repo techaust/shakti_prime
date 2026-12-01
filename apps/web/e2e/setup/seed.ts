@@ -72,6 +72,8 @@ import { ensureStockCountJourneys } from './stock-counts';
 import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// F4 attendance and expense capture.
+import { ensureExpenseJourneys } from './expenses';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -981,6 +983,9 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+// F4: the office person on the staff list, for her own expense claims.
+progress('the expense journeys');
+await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.accounts ?? '' });
 
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
