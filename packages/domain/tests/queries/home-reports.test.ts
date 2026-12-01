@@ -240,10 +240,10 @@ describe('homeSlas', () => {
           const sent = ['sent', 'partially_received', 'received'].includes(state);
           await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
                                                 expected_at, drafted_by, approved_by, approved_at, sent_at, sent_via,
-                                                place_of_supply_state_code)
+                                                place_of_supply_state_code, created_by, updated_by)
             values (${newId()}, ${E}, ${`RPTH/${newId()}`}, ${newId()}, ${newId()}, ${state}, ${expectedAt}, ${by},
                     ${approved ? by : null}, ${approved ? NOW : null}, ${sent ? NOW : null},
-                    ${sent ? 'by_hand' : null}, '08')`;
+                    ${sent ? 'by_hand' : null}, '08', ${by}, ${by})`;
         }
       }),
     );
