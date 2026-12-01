@@ -1213,3 +1213,44 @@ Severity: 1 moderate
 3. **Still standing from the last prep:** R3's `app.installed_base_remove()` does not check `stock_count_lines` (its note 2).
 4. **Disclosure:** after the first restart I ran `docker ps` once to see whether the slot's database was up. It only lists containers and changed nothing.
 5. **What remains once the audit is settled:** the journeys and Linux baselines on the three projects, each on a fresh database (`fresh-db.sh shakti-pg-h3-stock-counts 54331`), then the "prepped" report. The branch's checks are otherwise green at `15c6c731`.
+
+### 01-12-2026, integration prep after #339, continued (cloud VM, slot 1, PC worktree rules, Opus 5.5 at high)
+**The audit step is answered** (the lead, lane 260): the `glob` advisory GHSA-qxr8-q827-836c is the same on `main` and every branch, not the merge's, and #340 lists it as reviewed. I did not take #340 in and changed no package or checks file. Everything above stands, and the rest of part 4 passed.
+- `main` is still `06d9c373` (checked again before this entry), so the migrations stay at 0300 to 0302.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each through `heavy.sh`):
+- Before each run `fresh-db.sh shakti-pg-h3-stock-counts 54331`; `e2e:seed` migrated and seeded it.
+- The build was the one part 4 forced at 04:13.
+
+| Project | Update run (`--update-snapshots=changed`) | Pictures changed / new | Verify run (fresh database, no updating) |
+|---|---|---|---|
+| desktop-light | 283 passed, 1 skipped | 11 changed, 0 new (`7eb1e5b2`) | 283 passed, 1 skipped, nothing changed |
+| desktop-dark | 268 passed, 16 skipped | 11 changed, 0 new (`c2b3b4dd`) | 268 passed, 16 skipped, nothing changed |
+| phone | 268 passed, 16 skipped | 3 changed, 0 new (`13ce9b10`) | 268 passed, 16 skipped, nothing changed |
+
+No journey failed and none was flaky.
+
+**The pictures.** I opened each changed one and compared it with the copy it replaced, pixel by pixel, with the changed part side by side. Every change is H3's Stock counts entry or card next to what `main` added.
+- **The menu's Stock counts entry next to J3's and FN3's entries, desktop only.** The masked menu is one entry (34 px) taller and the page is otherwise the same, in both themes:
+  - `design`, `admin-agents` and `finance-order-payments-accounts`;
+  - `integration-health` and `settings-pipelines`;
+  - `imports-identity-left-out` and `imports-job`.
+  - The first five are `main`'s copies, taken in the merge, which lack H3's entry.
+  - The two imports pictures were the same file on both sides before the merge: H3's entry next to R3's, and FN3's entry next to R3's, are the same height. They now hold both entries.
+- **`stock-hubs`, desktop: the menu is two entries (68 px) taller.**
+  - On `main` this page is 925 px tall, so the masked menu stops at the page's bottom edge.
+  - H3's three "Back store" seed hubs make the page 1,995 px tall, so the whole menu shows, now with J3's Document requirements and FN3's Payments due by age entries.
+- **The Stock counts card after "Hubs and bins"** on `home-accounts`, `home-general-manager` and `home-executive`, in all three projects:
+  - desktop: the Executive's page is 108 px taller (one more row of cards), and the Accounts and GM grids reflow at the same height;
+  - phone: each page is 110 px taller, and the cards below are `main`'s, moved down. Shifted by 110 px they match `main`'s rows except for 2 to 44 pixels of anti-aliasing, at most 9 colour levels.
+- **Rendering noise outside the menu,** at most 2 colour levels, and nothing anyone could see:
+  - light `settings-pipelines`: 27 px;
+  - dark `finance-order-payments-accounts`: 29 px;
+  - dark `imports-job`: 110 px.
+- No picture shows today's date, a passing notice or any other value that changes from run to run.
+- H3's other pictures (its own count screens, the catalogue, the price list) did not change, because neither side's merge touched them.
+
+**Notes for the lead:**
+1. **The pull request needs the owner's `checks-ok`** for `js-budget.json`'s `/catalogue` 250 → 251 (`15c6c731`).
+2. **Its audit step passes only once #340 is on `main`.**
+3. Notes 2 and 3 of the blocked entry above still stand: the tight budgets, and R3's `app.installed_base_remove()` versus `stock_count_lines`.
