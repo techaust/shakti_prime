@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): spoken words that become a command run as the person, a model given tools, a new route that takes the voice token, and a table only its speaker may read |
 | Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:30 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief; the build lane opens once AU1 has merged, and the builder takes `main` in by a merge commit first |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once AU1 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase6 §5 VC1](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) as written, with [question 8](../../03-roadmap-appendix/phase6.md#2-decisions-for-the-owner) decided as (a): for Executives and General Managers first, a spoken request becomes a proposed action of an existing action type, shown as a card the speaker confirms with a tap. Nothing runs from speech alone, and a confirmed action runs through the same command, permissions and audit as the screen. It is BLUEPRINT §9.2's Command mode and PRD AI-03's third mode. The voice path is V2's as built ([phase2 §7.5](../../03-roadmap-appendix/phase2.md#75-v2-live-voice-teach-and-ask), its latency budget [§9.3](../../03-roadmap-appendix/phase2.md#93-latency-budget-p50-from-mumbai), SECURITY §3.4). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) for the table and [AGENTS §5](../../../AGENTS.md#5-domain-commands) for each command. Points the design leaves open, settled here:
