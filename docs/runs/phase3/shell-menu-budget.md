@@ -88,6 +88,59 @@ Every staff page but `/design` fell 6.4 to 6.5 kB (87 pages; one chunk fewer eac
 - `screens/palette.ts` was made generic, the smallest change the type forced; the component gallery was left as it is (it keeps `NAV_ITEMS` on `/design` only), listed in the source check as the one exception.
 - The seeded-role test imports `grantsForRole` from `@shakti/db/testing` in a unit test (allowed for `*.test.ts`); it opens no connection.
 
+### 01-12-2026, fix round (builder, cloud VM worktree `/home/user/shakti-wt/shell-menu-budget`)
+
+All four review findings, as the lead's note for the round settled them.
+
+**Finding 1 (high), fixed: the icons leave the HTML too.** The menu's icons are now one SVG sprite, served by the web app and kept by the browser; the page carries only a reference per entry.
+- `apps/web/src/components/shell/menu-icons.ts` (new, server): `buildMenuSprite()` writes one `<symbol id="<entry id>" viewBox="0 0 24 24">` per `NAV_ITEMS` entry from the entry's lucide icon's own node data (read through the icon's render function, which returns lucide's `Icon` element with its data and draws nothing), wrapped in a `<g>` with lucide's own stroke (`fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`). `menuIconsHref()` gives `/menu-icons.svg?v=<first 12 hex of the sprite's SHA-256>`, so a new entry or a changed icon gives a new address; both are built once per server.
+- `apps/web/src/app/menu-icons.svg/route.ts` (new): `GET` answers the sprite as `image/svg+xml; charset=utf-8` with `Cache-Control: public, max-age=31536000, immutable`. Icons only, no grant, no session needed. The proxy already lets it through signed in or not (`/menu-icons.svg` is not a `(bos)` prefix, so it only gets the page CSP, which suits an SVG); `proxy.ts` is unchanged.
+- `apps/web/src/components/shell/menu-icon.tsx` (new, no imports): `MenuIcon` draws `<svg aria-hidden="true" width="24" height="24"><use href="<sprite>#<id>"/></svg>`; its size and colour come from where it is shown, as before (`[&_svg]:size-4`, the current item's accent, the palette's muted colour).
+- `nav-entries.tsx` became `nav-entries.ts`: `shellNav()` hands only `{ id, href, group, label }`. `nav-entry.ts`: `ShellNavEntry` lost `icon`. `app-shell.tsx`, `sidebar-nav.tsx`, `shell-palette.tsx`: take `iconSprite` (the versioned address) and draw each entry with `MenuIcon`. `(bos)/layout.tsx`: passes `iconSprite={menuIconsHref()}`. `nav.ts`: its comment names the sprite; no entry changed.
+
+**Finding 2 (low):** removed by finding 1's sprite: the HTML now shrinks for every role (measured below), so there is no trade left to record.
+
+**Finding 3 (low), fixed:** `apps/web/src/screens/menu-access.ts`'s comment now says the layout builds what the shell draws (`shellNav()`).
+
+**Finding 4 (low), fixed:** the source check in `nav-entries.test.ts` now refuses a `'use client'` module that value-imports `nav`, `menu-access`, `nav-entries` or `menu-icons`, by a relative path at any depth or the `@/` alias; a new case proves the pattern catches each of those and passes `nav-entry`, `menu-icon`, a look-alike name and a type-only import. The gallery stays the one exception.
+
+**Tests** (`nav-entries.test.ts` now 20, was 15; `app/menu-icons.svg/route.test.ts` new, 2):
+- The icon test now checks the sprite: a symbol for every entry, in menu order, named by its id, whose shapes are exactly the markup lucide draws inline for that icon, with the same `viewBox` and stroke attributes; the version follows the markup (a new entry or a changed icon gives a new address); `MenuIcon` renders the `<use>` reference hidden from screen readers; the entries carry only `group, href, id, label`.
+- The route answers the sprite with its type and immutable caching, sits at the address the shell draws from, and the proxy lets it through with and without a session cookie.
+
+**Checks** (all through `tools/integration/heavy.sh`):
+- `pnpm typecheck`: Tasks: 12 successful, 12 total.
+- Web unit tests: Test Files 186 passed (186); Tests 1399 passed, 1 skipped (1400).
+- `pnpm exec eslint --max-warnings 0` on every folder and file changed: clean. Final `pnpm lint` (whole repository): clean, exit 0.
+- `pnpm format:check`: All matched files use Prettier code style.
+- `pnpm build` then `pnpm --filter web js-budget`: Every page is within its budget (94 pages). The build lists `ƒ /menu-icons.svg` (served on demand, so its own `Cache-Control` stands). No checks file, `package.json`, `js-budget.json` or `en.json` changed.
+
+**JavaScript, gzip kB** (`main` `825793f6` measured again in this round; after = this round): the saving holds unchanged. `/home` 192.7 to 186.2, `/admin/integrations` 245.5 to 239.0, `/settings/profile` 195.7 to 189.3, `/leads` 248.5 to 242.1, `/inventory/stock` 243.6 to 237.1, `/orders` 232.5 to 226.1, `/customers` 236.7 to 230.3, `/design` 238.2 to 238.8. Client chunks: the icons unique to one entry (`landmark`, `book-check`, `hand-coins`) and the table (`group:"admin"`) sit in one chunk that only `(bos)/design`'s client manifest loads; the sprite's address is in no client chunk (it arrives as a prop).
+
+**First-visit HTML, gzip kB** (`expectDocumentWithinBudget`'s measure, `documentBytes()` of the response body, fetched with each role's journey session; three builds served in turn on the same seeded database with no journey between: `main`, the branch before this round (`72da8a63`), and after this round):
+
+| Role | Pages | Before the round, against `main` | After the round, against `main` |
+|---|---|---|---|
+| Executive (54 entries) | 55: every menu entry and `/settings/profile` | +1.5 to +6.2, mean +5.8 | -2.1 to -3.4, mean -2.4 |
+| Tele-caller (`tele_caller_cc`, 15 entries) | 16: its entries and `/settings/profile` | +0.5 to +2.1, mean +1.9 | -0.7 to -1.0 on 15; `/home` +0.2 |
+
+Tele-caller, page by page (`main` / before the round / after): `/home` 35.7 / 36.2 / 35.9; `/inbox` 58.7 / 60.8 / 58.0; `/leads` 41.9 / 43.8 / 40.9; `/calling` 66.0 / 68.0 / 65.0; `/messages` 35.9 / 37.9 / 34.9; `/customers` 54.1 / 56.0 / 53.1; `/quotes` 38.7 / 40.7 / 37.8; `/orders` 41.8 / 43.8 / 40.8; `/leads/new` 38.3 / 40.3 / 37.3; `/leads/walk-in` 37.4 / 39.4 / 36.5; `/knowledge` 37.1 / 39.1 / 36.2; `/price-master` 37.6 / 39.6 / 36.6; `/catalogue` 41.1 / 43.1 / 40.1; `/hr/leave` 37.4 / 39.4 / 36.4; `/design` 86.4 / 88.5 / 85.7; `/settings/profile` 60.6 / 62.5 / 59.7.
+Executive, a sample: `/home` 52.1 / 53.7 / 49.9; `/leads` 54.6 / 60.4 / 52.2; `/inventory/stock` 51.6 / 57.4 / 49.3; `/admin/integrations` 99.9 / 106.0 / 97.5; `/settings/profile` 64.5 / 70.6 / 62.0; `/design` 90.4 / 96.6 / 88.0.
+The HTML is now smaller than `main`'s for every page of both roles but the tele-caller's `/home`, because the inline drawings `main`'s server rendering put in the sidebar are gone and the labels and ids added to the payload weigh less. `/home`'s own figures moved between the runs (its rise against `main` before the round was +0.5 where every other page rose 2.0), so its +0.2 is that page's own content, not the menu. The finding's WEB-1 risk is gone: the tele-caller's `/leads` is 40.9 kB against its 47 kB document budget. The sprite itself is 20.5 kB raw, sent gzip, fetched once per version.
+
+**Journeys** (the VM's Playwright Chromium, `next start` on 3031, after `e2e:seed`):
+- `leads.spec.ts`, with `access`, `inventory`, `quotes`, `whatsapp-quotes` (matched by the filter) and `shadow-pack`, in all three projects: 82 passed, 33 failed. WEB-1 ("the leads list sends only the words its screen uses, within its weight") passed in desktop light, desktop dark and phone. The phone menu test (`inventory.spec.ts`, the menu does not offer Stock valuation) passed in all three. Every failure is a `toHaveScreenshot` comparison of a page body against the committed Linux baselines, and `main`'s build, run the same way on the same database, fails exactly the same 33 tests, so they are this VM's text rendering, not the slice; the lead's Linux image run is the one that counts.
+- Menu look: a local spec (never committed) photographed, as the Executive and the tele-caller, the sidebar (desktop light and dark), the palette (all three projects) and the phone menu sheet, on `main` and after this round, after the page and the sprite had loaded: all 12 pictures byte-identical to `main`'s, so the icons draw from the sprite at the same size, stroke and colour, the current entry's accent included. The same spec fetched the sprite at the address the page used: 200, `image/svg+xml`, `public, max-age=31536000, immutable`, signed in and signed out.
+- Not run: the rest of the journeys.
+
+**Assumptions** (decisions the round did not settle):
+- The version is a hash of the sprite's markup rather than the build id, so a deploy that leaves the menu alone keeps the browser's copy.
+- The route answers any `v` with the current sprite (an old page still finds its icons during a deploy); it is not static (`force-static` would let Next.js set its own caching), and costs one string from memory per first fetch.
+- Lucide's icon data is read through the icon component's render function, since lucide-react 1.81 exports no data for a named icon; the sprite test compares every symbol with lucide's own inline drawing, so a lucide change that breaks this fails the unit tests.
+- The stroke sits on a `<g>` in each symbol, not on the `<symbol>` itself, where browsers differ on applying it.
+- Skills loaded: none (the brief names none).
+
+
 ## Review
 
 ### 01-12-2026, reviewer (cloud VM worktree `/home/user/shakti-wt/shell-menu-budget`, branch at `72da8a63`)
