@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 01-12-2026 14:37 UTC
+updated: 01-12-2026 15:14 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -66,3 +66,11 @@ run_file: docs/runs/phase4/g4-phase4-exit.md
 wait_for: none
 done_when: brief: g4-phase4-exit drafted
 note: Phase 4 design §9.3, G4 (the Phase 4 exit pack's engineering items; the pilot with engineers and the EAS rollout are people's and the final phase's). Tier A. Built last, once every Phase 4 slice has merged. Name what goes to the owner (Sentry alerts, EAS, Google Play) as numbered steps.
+
+lane: 304
+role: prep
+branch: feat/j4-subsidy
+run_file: docs/runs/phase4/j4-subsidy.md
+wait_for: none
+done_when: report: j4-subsidy prepped
+note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 283 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).

@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:54 UTC
+updated: 01-12-2026 15:14 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -98,3 +98,11 @@ run_file: docs/runs/phase7/g7-go-live.md
 wait_for: none
 done_when: brief: g7-go-live drafted
 note: Phase 7 design, G7 (the go-live pack, ROADMAP §9's exit gate; tier B): the engineering items only, everything the client's people, the CA, vendor accounts and the owner's production steps must do listed as numbered steps against exit-gate-actions and client-actions. Built last.
+
+lane: 306
+role: prep
+branch: feat/j6-qc-costs
+run_file: docs/runs/phase4/j6-qc-costs.md
+wait_for: none
+done_when: report: j6-qc-costs prepped
+note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 286 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).

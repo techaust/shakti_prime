@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 01-12-2026 15:12 UTC
+updated: 01-12-2026 15:14 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -50,3 +50,11 @@ run_file: docs/runs/phase7/sr1-security-review.md
 wait_for: report: sr1-security-review journey fixes
 done_when: report: sr1-security-review prepped
 note: Resume the prep after lane 302: if main moved past 31e56c06, take it in again first (the steps of §5); otherwise go straight to the journeys and Linux baselines for desktop-light, desktop-dark and phone, update then verify on fresh databases, as the prep prompt says. Add to the existing Integration prep entry. No checks file changes.
+
+lane: 305
+role: prep
+branch: feat/tc3-reconciliation
+run_file: docs/runs/phase5/tc3-reconciliation.md
+wait_for: none
+done_when: report: tc3-reconciliation prepped
+note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 303 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).
