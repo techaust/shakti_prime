@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 01-12-2026 20:03 UTC
+updated: 01-12-2026 23:36 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -82,3 +82,11 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: none
 done_when: report: au1-autonomy ahead-prepped
 note: The lead's answer to the second audit block: #350's head is now ead0efb7f (it adds GHSA-c859-jr93-m5j4 to auditConfig.ignoreGhsas, reviewed: build and test tools only). Take origin/fix/minimatch-advisory at ead0efb7f in by a merge commit (pnpm-workspace.yaml only), pnpm install --frozen-lockfile, then integrate.sh's part "audit build jsbudget gitleaks" again, which must end INTEGRATION PARTIAL. Then the journeys and Linux baselines as the prep prompt says, the entry, and "report: au1-autonomy ahead-prepped" with the final tree.
+
+lane: 319
+role: ahead
+branch: prep/j9-visit-booking
+run_file: docs/runs/phase4/j9-visit-booking.md
+wait_for: none
+done_when: report: j9-visit-booking ahead-prepped after tc3
+note: J9 merges after AU1 (#351) and TC3 (from prep/tc3-reconciliation, head e078d2bb8; use exactly that commit, which already holds main 7e0c3bd8 and AU1's head). Continue on prep/j9-visit-booking as pushed (its ahead-prep on D2 fixed J9's redefinitions of the WhatsApp milestone functions, the subject check and platform-only permissions: keep those fixes). Take origin/main (7e0c3bd8: #350 and F4) and then origin/prep/tc3-reconciliation at e078d2bb8 by merge commits, then renumber J9's migrations after TC3's last; renumber-migrations.mjs leaves the earlier renumbering's files behind, so delete any stale 03xx_j9_* file by hand and check the journal. Carry every line of the latest version in each of J9's redefinitions: app.platform_only_permissions() and app.role_may_hold() (AU1's 0321, and TC3's if it redefines them), the notice checks (AU1's 0322), and the WhatsApp milestone functions (D2's 0310 plus J9's own). Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j9-visit-booking ahead-prepped after tc3".
