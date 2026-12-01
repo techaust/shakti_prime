@@ -32,7 +32,7 @@ describe('workshop defaults', () => {
       },
       pricing: { tierByAccountType: {}, kitPricing: 'fixed' },
       credit: { exposureCountsConfirmedOrders: true },
-      dispatch: { ewayBillThresholdPaise: 5_000_000n },
+      dispatch: { ewayBillThresholdPaise: 5_000_000n, ewayWarningHours: 6 },
       // H1 stock ledger
       stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
       // U2 purchase orders
@@ -373,6 +373,11 @@ describe('workshop defaults', () => {
         syncPageLimit: 500,
         syncCursorDays: 30,
         finishedProjectDays: 7,
+      },
+      // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
+      attendance: { geofenceMetres: 200, selfieDays: 90 },
+      expenses: {
+        categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
       },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {

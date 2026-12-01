@@ -10,6 +10,7 @@ import {
   Building2,
   // HR1 people and leave
   CalendarDays,
+  ReceiptText,
   CalendarRange,
   Clock,
   IdCard,
@@ -306,6 +307,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
   },
+  // D2: Inventory › Dispatch, beside U2's Procurement (docs/03-roadmap-appendix/phase3.md §8.1).
+  {
+    id: 'inventory-dispatch',
+    href: '/inventory/dispatch',
+    label: 'inventoryDispatch',
+    // An icon the menu already ships, so the shell every page loads grows by no icon.
+    icon: Boxes,
+    group: 'work',
+    // listDispatches reads a company's dispatches with inventory.stock.read or
+    // inventory.dispatch.write for the company; every dispatcher reads stock too.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
   {
     id: 'inventory-stock',
@@ -411,6 +424,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
+  // claims its own expenses.
+  {
+    id: 'my-expenses',
+    href: '/expenses',
+    label: 'myExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',

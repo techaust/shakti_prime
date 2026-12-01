@@ -175,6 +175,8 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// F4 expense capture
+import { getMyExpenses } from '../../src/queries/finance/expenses';
 // HR1 people and leave
 import {
   getEmployee,
@@ -228,6 +230,15 @@ import {
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
+// D2 dispatch
+import {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from '../../src/queries/inventory/dispatch';
+import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -482,6 +493,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // D2: the dispatch list, its lapsing e-way bills, the sheet, the order's tab and the challan's
+  // print loader.
+  listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
+  listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
+  readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
+  loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
@@ -550,6 +568,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
   listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // F4 expense capture
+  getMyExpenses: (ctx) => getMyExpenses(ctx),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
@@ -586,6 +606,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // D2: a code scanned on the picking screen, for a line no dispatch has.
+  resolveDispatchScan: (ctx) =>
+    resolveDispatchScan(ctx, {
+      entityId: 1,
+      dispatchId: newId(),
+      lineId: newId(),
+      code: labelPayload('serial', labelled.serialId),
+    }),
   // J3: the completeness check a step's guard asks (app.documents_missing()).
   missingDocuments: (ctx) =>
     missingDocuments(ctx.tx, {
