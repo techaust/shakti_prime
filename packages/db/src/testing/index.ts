@@ -513,6 +513,9 @@ export const ENTITY_TABLES = [
   // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
   'lenders',
   'customer_loans',
+  // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
+  // company (docs/03-roadmap-appendix/phase5.md §7.3)
+  'stock_valuation_checks',
   // J5: a company's crews, read by any holder of projects.read there; its visits, read with
   // projects.read for the company, by its schedulers, or by the person on one; time away, read by
   // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)

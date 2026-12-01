@@ -2101,6 +2101,20 @@
       "when": 1796078176417,
       "tag": "0299_lead_search_scored",
       "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1796078177417,
+      "tag": "0300_fn4_stock_valuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1796078178417,
+      "tag": "0301_fn4_stock_valuation_rls",
+      "breakpoints": true
     }
   ]
 }

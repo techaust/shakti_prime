@@ -214,6 +214,10 @@ import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-bu
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+import {
+  listStockValuationChecks,
+  readStockValuationHistory,
+} from '../../src/queries/finance/stock-valuation';
 // FN3 collections.
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
@@ -467,6 +471,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // FN1: an order's Payments tab, a company's payment terms and a proforma's print loader.
   readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
   listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
+  // FN4: a company's stock valuation checks, with finance.cost.read only.
+  listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
+  readStockValuationHistory: (ctx) =>
+    readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),

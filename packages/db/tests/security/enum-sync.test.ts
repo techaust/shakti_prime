@@ -149,6 +149,8 @@ import {
   LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_TALLY_SOURCES,
   // J2 customer loans
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
@@ -462,6 +464,8 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // FN4: where Tally's figure in a stock valuation check came from.
+  stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
   // cancelled one why; the kinds of time away.
   schedule_slots_state_check: ScheduleSlotStateSchema.options,

@@ -300,6 +300,8 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// FN4 stock valuation reconciliation.
+import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 // FN3 collections.
 import { sendPaymentReminder } from '../commands/finance/reminders';
 import { exportAgeing } from '../commands/finance/ageing-export';
@@ -629,6 +631,9 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+  [recordStockValuation.name]: recordStockValuation,
+  [reviseStockValuation.name]: reviseStockValuation,
   // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
   [proposeSlot.name]: proposeSlot,
   [confirmSlot.name]: confirmSlot,
