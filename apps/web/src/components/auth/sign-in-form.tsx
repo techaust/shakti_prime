@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { signIn, type FormState } from '../../actions/auth';
 import { TURNSTILE_SIGN_IN_ACTION } from '../../auth/turnstile';
-import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import {
+  blockWhilePending,
+  Button,
+  Field,
+  FormError,
+  PasswordTextInput,
+  TextInput,
+  useFormFeedback,
+} from '../form';
 import { TurnstileWidget } from './turnstile-widget';
 
 export function SignInForm({
@@ -49,10 +57,9 @@ export function SignInForm({
         />
       </Field>
       <Field label={t('password')} id="password">
-        <TextInput
+        <PasswordTextInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           invalid={invalid}
           errorId={errorId}

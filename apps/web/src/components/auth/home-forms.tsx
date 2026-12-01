@@ -4,7 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { changePassword, type SetPasswordState } from '../../actions/auth';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
-import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import {
+  blockWhilePending,
+  Button,
+  Field,
+  FormError,
+  PasswordTextInput,
+  useFormFeedback,
+} from '../form';
 
 export function ChangePasswordForm() {
   const t = useTranslations('auth.changePassword');
@@ -28,10 +35,9 @@ export function ChangePasswordForm() {
     >
       <h2 className="font-semibold">{t('title')}</h2>
       <Field label={t('current')} id="currentPassword">
-        <TextInput
+        <PasswordTextInput
           id="currentPassword"
           name="currentPassword"
-          type="password"
           autoComplete="current-password"
           invalid={wrong('currentPassword')}
           errorId={errorId}
@@ -39,10 +45,10 @@ export function ChangePasswordForm() {
         />
       </Field>
       <Field label={t('next')} id="newPassword">
-        <TextInput
+        <PasswordTextInput
           id="newPassword"
           name="newPassword"
-          type="password"
+          newPassword
           autoComplete="new-password"
           minLength={PASSWORD_MIN_LENGTH}
           invalid={wrong('newPassword')}
@@ -51,10 +57,9 @@ export function ChangePasswordForm() {
         />
       </Field>
       <Field label={t('confirm')} id="confirm">
-        <TextInput
+        <PasswordTextInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           invalid={wrong('confirm')}
           errorId={errorId}

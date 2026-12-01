@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SemverSchema } from '../../api/common';
+import { PASSWORD_MAX_LENGTH } from '../../auth/enums';
 import { IdSchema } from '../../ids';
 
 /**
@@ -50,3 +51,19 @@ export type SignOutOwnPhoneInput = z.infer<typeof SignOutOwnPhoneInput>;
 
 export const OwnSignInEndedDto = z.object({ id: IdSchema, revokedAt: z.iso.datetime() }).strict();
 export type OwnSignInEndedDto = z.infer<typeof OwnSignInEndedDto>;
+
+/**
+ * What the sign-out form sends: the sign-in to end and the person's current password, which the
+ * server action checks before it runs the command and never passes on or records.
+ */
+const CurrentPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+
+export const EndOwnSessionRequest = EndOwnSessionInput.extend({
+  currentPassword: CurrentPassword,
+}).strict();
+export type EndOwnSessionRequest = z.infer<typeof EndOwnSessionRequest>;
+
+export const SignOutOwnPhoneRequest = SignOutOwnPhoneInput.extend({
+  currentPassword: CurrentPassword,
+}).strict();
+export type SignOutOwnPhoneRequest = z.infer<typeof SignOutOwnPhoneRequest>;

@@ -5,7 +5,14 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { setPassword, type SetPasswordState } from '../../actions/auth';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
-import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import {
+  blockWhilePending,
+  Button,
+  Field,
+  FormError,
+  PasswordTextInput,
+  useFormFeedback,
+} from '../form';
 
 export function SetPasswordForm({ token }: { token: string }) {
   const t = useTranslations('auth.setPassword');
@@ -32,10 +39,10 @@ export function SetPasswordForm({ token }: { token: string }) {
     >
       <input type="hidden" name="token" value={token} />
       <Field label={t('password')} id="password">
-        <TextInput
+        <PasswordTextInput
           id="password"
           name="password"
-          type="password"
+          newPassword
           autoComplete="new-password"
           minLength={PASSWORD_MIN_LENGTH}
           invalid={wrong('password')}
@@ -44,10 +51,9 @@ export function SetPasswordForm({ token }: { token: string }) {
         />
       </Field>
       <Field label={t('confirm')} id="confirm">
-        <TextInput
+        <PasswordTextInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           invalid={wrong('confirm')}
           errorId={errorId}

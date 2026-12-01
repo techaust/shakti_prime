@@ -1,0 +1,90 @@
+'use client';
+
+import { Eye, EyeOff } from 'lucide-react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { cn } from './cn';
+import { controlClasses, useControlProps } from './input';
+
+export interface PasswordInputProps extends Omit<ComponentProps<'input'>, 'type'> {
+  /** Marks the control wrong; inside a `Field` it follows the field's error by default. */
+  invalid?: boolean | undefined;
+  /** The toggle's name, from the caller's catalogue ("Show password"); its state is `aria-pressed`. */
+  showLabel: string;
+  /**
+   * For a new password: the line under the box, from the caller's catalogue, for what has been
+   * typed so far (its length). Read out politely as it changes and named by the box's description.
+   */
+  strength?: ((length: number) => ReactNode) | undefined;
+  /** The box's own classes, for screens that draw controls their own way. */
+  inputClassName?: string | undefined;
+}
+
+/**
+ * A password box with a Show password toggle (SR1-L3, ASVS 2.1.12): the toggle sits inside the
+ * box on its right, centred on it, so it never leaves the box's line; pressing it shows the
+ * characters and pressing it again hides them. A new-password box can carry a plain strength line
+ * (`strength`, ASVS 2.1.8). Every word comes from the caller's catalogue.
+ */
+export function PasswordInput({
+  className,
+  inputClassName,
+  invalid,
+  showLabel,
+  strength,
+  onChange,
+  ...props
+}: PasswordInputProps) {
+  const control = useControlProps(props, invalid);
+  const [shown, setShown] = useState(false);
+  const [length, setLength] = useState(
+    typeof props.defaultValue === 'string' ? props.defaultValue.length : 0,
+  );
+  const lineId = useId();
+  const describedBy =
+    [control['aria-describedby'], strength === undefined ? undefined : lineId]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <span className={cn('flex w-full flex-col gap-1.5', className)}>
+      <span className="relative flex w-full">
+        <input
+          {...props}
+          {...control}
+          aria-describedby={describedBy}
+          type={shown ? 'text' : 'password'}
+          // A shown password is still a password: no spelling check sends it anywhere.
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          onChange={(e) => {
+            setLength(e.currentTarget.value.length);
+            onChange?.(e);
+          }}
+          className={cn(inputClassName ?? controlClasses, 'pr-11')}
+        />
+        <button
+          type="button"
+          aria-label={showLabel}
+          aria-pressed={shown}
+          aria-controls={control.id}
+          onClick={() => {
+            setShown((s) => !s);
+          }}
+          className={cn(
+            'text-text-muted hover:text-text absolute top-1/2 right-1 flex size-8 -translate-y-1/2',
+            'items-center justify-center rounded-sm',
+            'focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-1',
+          )}
+        >
+          <Icon aria-hidden className="size-4" />
+        </button>
+      </span>
+      {strength === undefined ? null : (
+        <span id={lineId} aria-live="polite" className="text-text-muted text-xs">
+          {strength(length)}
+        </span>
+      )}
+    </span>
+  );
+}

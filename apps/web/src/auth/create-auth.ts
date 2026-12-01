@@ -186,7 +186,16 @@ export interface CreateAuthOptions {
   secureCookies?: boolean;
   /** Defaults to production. Tests switch it on to prove the caps. */
   rateLimit?: boolean;
+  /** How long an answer waits for a sign-in details mail; tests shorten it. */
+  accountMailTimeoutMs?: number;
 }
+
+/**
+ * The longest an answer waits for the mail about a change to the person's sign-in details
+ * (SR1-M2). The SES client sets no time limit of its own, so this bounds the wait: past it the
+ * answer goes out, the send carries on, and the wait is logged as `auth.mail_failed`.
+ */
+export const ACCOUNT_MAIL_TIMEOUT_MS = 5_000;
 
 /**
  * The Better Auth instance (docs/03-roadmap-appendix/backend-weeks-3-5.md §2.2): email and password with
@@ -202,6 +211,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const production = process.env.NODE_ENV === 'production';
   const secure = options.secureCookies ?? production;
   const capsOn = options.rateLimit ?? production;
+  const mailTimeoutMs = options.accountMailTimeoutMs ?? ACCOUNT_MAIL_TIMEOUT_MS;
 
   const tooMany = (retryAfter: number | undefined) =>
     new APIError(
@@ -369,7 +379,28 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         .from(u)
         .where(eq(u.id, userId))
         .limit(1);
-      if (user) await deps.mailer.send(accountChangeMail(kind, user, deps.now()));
+      if (!user) return;
+      const sent = deps.mailer.send(accountChangeMail(kind, user, deps.now()));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, mailTimeoutMs);
+      });
+      try {
+        if ((await Promise.race([sent, late])) === 'late') {
+          log.log('error', 'auth.mail_failed', {
+            kind,
+            error: new Error('the mail took too long'),
+          });
+          // The send carries on after the answer; a later failure is still logged.
+          sent.catch((error: unknown) => {
+            log.log('error', 'auth.mail_failed', { kind, error });
+          });
+        }
+      } finally {
+        clearTimeout(timer);
+      }
     } catch (error) {
       log.log('error', 'auth.mail_failed', { kind, error });
     }

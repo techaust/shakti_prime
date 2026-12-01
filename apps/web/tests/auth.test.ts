@@ -1396,6 +1396,42 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     expect(mailsTo(user.email)).toHaveLength(sent);
   });
 
+  it('answers without waiting past its bound for a mail that hangs', async () => {
+    const logger = memoryLogger();
+    const hanging = createAuth(
+      {
+        keyValue,
+        mailer: {
+          send: (message) =>
+            message.subject.includes('password was changed')
+              ? new Promise<void>(() => undefined)
+              : mailer.send(message),
+        },
+        fetch: fetchStub,
+        now: () => clock,
+        turnstileSecretKey: 'secret',
+        logger,
+      },
+      {
+        nextCookies: false,
+        baseURL: 'http://localhost:3000',
+        secret: TEST_AUTH_SECRET,
+        accountMailTimeoutMs: 50,
+      },
+    );
+    const user = await inviteAndSetPassword([{ entityId: 2, roleKey: 'store_manager' }]);
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.4' });
+    const started = Date.now();
+    await hanging.api.changePassword({
+      body: { currentPassword: GOOD_PASSWORD, newPassword: `${GOOD_PASSWORD} quick` },
+      headers: clientHeaders({ cookie, ip: '10.0.8.4' }),
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({ level: 'error', event: 'auth.mail_failed' }),
+    );
+  });
+
   it('keeps the change when the mail cannot go out, and logs the failure', async () => {
     const logger = memoryLogger();
     const failing = createAuth(
