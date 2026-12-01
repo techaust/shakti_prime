@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high) |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief; the build lane opens once HR2, HR3 and FN5 have merged; the builder takes `main` in by a merge commit first |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once HR2, HR3 and FN5 have merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase5 §9.1](../../03-roadmap-appendix/phase5.md#91-hr4-the-monthly-export-for-the-ca) as written, with question 9 (a) of [§2](../../03-roadmap-appendix/phase5.md#2-decisions-for-the-owner): inputs only (days, leave, overtime, released incentives and approved reimbursements, per employee and month); PF, ESI, TDS and pay are the CA's; the export is an `.xlsx` through the audited export path. The requirement is PRD HR-04: "the export for a month lists each employee once with salary inputs, released incentives and approved reimbursements"; §13's tests are "each employee once; each claim and incentive once". BLUEPRINT §8.9's last line is the scope. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
