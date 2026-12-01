@@ -9,7 +9,6 @@ import {
   ProjectCycleDto,
   QuoteToOrderDto,
   SalesBySegmentHomeDto,
-  type PermissionKey,
   type Principal,
 } from '@shakti/contracts';
 import { asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
@@ -28,6 +27,7 @@ import {
 } from '../../src/queries/reports/index';
 import { listQuotes } from '../../src/queries/sales/list-quotes';
 import { listSalesOrders } from '../../src/queries/sales/list-orders';
+import { REPORT_GRANT } from '../../src/queries/reports/shared';
 import { REPORT_ROLES, seedReportData, type ReportData } from '../fixtures/report-data';
 
 // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5 and §7, docs/runs/phase6/
@@ -71,15 +71,16 @@ afterAll(async () => {
 
 /** The grant each report reads with besides `reports.read`. */
 const GRANT = {
-  funnel: 'crm.lead.read',
-  ad_roi: 'crm.lead.read',
-  quote_to_order: 'crm.lead.read',
-  project_cycle: 'projects.read',
-  loan_status: 'crm.account.read',
-} as const satisfies Record<string, PermissionKey>;
+  funnel: REPORT_GRANT.funnel,
+  ad_roi: REPORT_GRANT.ad_roi,
+  quote_to_order: REPORT_GRANT.quote_to_order,
+  project_cycle: REPORT_GRANT.project_cycle,
+  loan_status: REPORT_GRANT.loan_status,
+};
 
-const mayRead = (who: Principal, grant: PermissionKey) =>
-  hasGrant(who.permissions, 'reports.read', 'team') && hasGrant(who.permissions, grant, 'own');
+const mayRead = (who: Principal, grants: (typeof GRANT)[keyof typeof GRANT]) =>
+  hasGrant(who.permissions, 'reports.read', 'team') &&
+  grants.every((g) => hasGrant(who.permissions, g.permission, g.minScope));
 
 describe('every figure equals its list, for each role (point 8)', () => {
   for (const role of REPORT_ROLES) {
@@ -428,21 +429,39 @@ describe('the gates (point 3)', () => {
     }
   });
 
-  it('refuses each report without its own grant', async () => {
+  it('refuses each report without each of its own grants', async () => {
     for (const [key, read] of Object.entries(reads)) {
-      const grant = GRANT[key as keyof typeof GRANT];
-      const executive = data.people.executive;
-      const without: Principal = {
-        ...executive,
-        permissions: executive.permissions.filter((g) => g.key !== grant),
-      };
-      await expect(
-        as(without, (c) => read(c, E)),
-        key,
-      ).rejects.toMatchObject({
-        code: 'forbidden',
-        details: { permission: grant },
-      });
+      for (const { permission: grant } of GRANT[key as keyof typeof GRANT]) {
+        const executive = data.people.executive;
+        const without: Principal = {
+          ...executive,
+          permissions: executive.permissions.filter((g) => g.key !== grant),
+        };
+        await expect(
+          as(without, (c) => read(c, E)),
+          `${key} without ${grant}`,
+        ).rejects.toMatchObject({
+          code: 'forbidden',
+          details: { permission: grant },
+        });
+      }
+    }
+  });
+
+  it('refuses loan status to the Inventory Manager, who reads customers but no customer orders', async () => {
+    // `sales_orders_read` opens a customer's order with its lead: the Inventory Manager holds
+    // `crm.account.read` but no `crm.lead.read`, so the report would always be empty.
+    const inventory = data.people.inventory_manager;
+    expect(hasGrant(inventory.permissions, 'crm.account.read', 'own')).toBe(true);
+    await expect(
+      as(inventory, (c) => readLoanStatus(c, { entityId: E, ...period })),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { permission: 'crm.lead.read' } });
+    // The roles that read customer orders still read it.
+    for (const role of ['executive', 'general_manager', 'project_manager', 'accounts'] as const) {
+      const status = await as(data.people[role], (c) =>
+        readLoanStatus(c, { entityId: E, ...period }),
+      );
+      expect(status.loans, role).toBe(3);
     }
   });
 

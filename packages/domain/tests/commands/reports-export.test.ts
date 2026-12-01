@@ -193,6 +193,22 @@ describe('reports.report.export', () => {
     }
   });
 
+  it('refuses loan status at the guard to the Inventory Manager, who opens no customer order', async () => {
+    expect(
+      await failure(data.people.inventory_manager, {
+        report: 'loan_status',
+        entityId: E,
+        filters: { from: data.from, to: data.to },
+      }),
+    ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read', stage: 'guard' });
+    const status = await run(data.people.accounts, {
+      report: 'loan_status',
+      entityId: E,
+      filters: { from: data.from, to: data.to },
+    });
+    expect(status.report === 'loan_status' ? status.loans : -1).toBe(3);
+  });
+
   it('refuses a report whose own grant the caller lacks', async () => {
     // The Inventory Manager downloads reports but reads no leads.
     expect(

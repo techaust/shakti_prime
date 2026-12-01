@@ -12,8 +12,8 @@ import { capRows, inPeriod, reportPeriod, requireReport, type ReportCtx } from '
  * Loan status (RP1a point 4.6, BLUEPRINT §8.10): the customer loans (J2) applied for in the
  * period, by the state each is in now, with the count and the oldest's whole days in that state
  * (to now), of the orders the viewer reads, as each order's Loan tab lists them. `reports.read`
- * and `crm.account.read`, the grant the loans are read with; row security decides the loans and
- * the orders.
+ * with `crm.account.read`, the grant the loans are read with, and `crm.lead.read`, the grant a
+ * customer's order is opened with (`REPORT_GRANT`); row security decides the loans and the orders.
  */
 export async function readLoanStatus(
   ctx: ReportCtx,

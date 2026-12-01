@@ -142,6 +142,39 @@ test.describe('as the General Manager', () => {
   });
 });
 
+test.describe('as the Inventory Manager, the library', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('has no loan status, whose customer orders the role cannot open', async ({ page }) => {
+    await page.goto('/reports');
+    await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+    // No report of the library is the Inventory Manager's: loan status was the last one.
+    await expect(page.getByRole('link', { name: /Customer loans by status/ })).toHaveCount(0);
+    await expect(
+      page.getByText('None of the reports covers the work your role sees.', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.goto('/reports/loan_status?company=1');
+    await expect(
+      page.getByRole('heading', { name: 'Customer loans by status', level: 1 }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('as Accounts, the customer loans', () => {
+  test.use(signedInAs('accounts'));
+
+  test('are in the library, as for every role that reads customer orders', async ({ page }) => {
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await library.getByRole('link', { name: /Customer loans by status/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Customer loans by status', level: 1 }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
 test.describe('as Accounts, the stock valuation', () => {
   test.use(signedInAs('accounts'));
 

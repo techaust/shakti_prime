@@ -56,7 +56,11 @@ export const REPORT_LIBRARY: readonly LibraryEntry[] = [
   {
     key: 'loan_status',
     href: '/reports/loan_status',
-    requires: [{ key: 'crm.account.read', scope: 'own' }],
+    // The loans, and the customer orders they belong to, opened with their leads.
+    requires: [
+      { key: 'crm.account.read', scope: 'own' },
+      { key: 'crm.lead.read', scope: 'own' },
+    ],
   },
   {
     key: 'stock_valuation',

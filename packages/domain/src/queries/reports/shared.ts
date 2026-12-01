@@ -65,7 +65,9 @@ export function inPeriod(column: SQL, period: Pick<ReportPeriod, 'start' | 'end'
  */
 export function requireReport(ctx: ReportCtx, entityId: number, report: ReportKey): void {
   checkPermission(ctx.principal, 'reports.read', 'team');
-  checkPermission(ctx.principal, REPORT_GRANT[report].permission, REPORT_GRANT[report].minScope);
+  for (const need of REPORT_GRANT[report]) {
+    checkPermission(ctx.principal, need.permission, need.minScope);
+  }
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }
@@ -81,16 +83,24 @@ export const numberOrNull = (value: string | number | null): number | null =>
   value === null ? null : Number(value);
 
 /**
- * Each report's own data grant (RP1a point 3), at the narrowest scope its query takes: the query
- * checks it, and the download's guard checks it before a key is claimed or replayed.
+ * Each report's own data grants (RP1a point 3), at the narrowest scope its query takes: the query
+ * checks them, the library lists the report only to their holders, and the download's guard
+ * checks them before a key is claimed or replayed. Loan status reads the loans of the orders the
+ * viewer opens, and a customer's order is opened with its lead (`sales_orders_read`: the lead
+ * must be readable, so `crm.lead.read`), so it needs that grant beside the loans' own
+ * `crm.account.read`; a role that reads customers but no leads (the Inventory Manager) would
+ * see a report that is always empty (the lead's decision, 01-12-2026).
  */
 export const REPORT_GRANT: Readonly<
-  Record<ReportKey, { permission: PermissionKey; minScope: Scope }>
+  Record<ReportKey, readonly { permission: PermissionKey; minScope: Scope }[]>
 > = {
-  funnel: { permission: 'crm.lead.read', minScope: 'own' },
-  ad_roi: { permission: 'crm.lead.read', minScope: 'own' },
-  quote_to_order: { permission: 'crm.lead.read', minScope: 'own' },
-  project_cycle: { permission: 'projects.read', minScope: 'own' },
-  loan_status: { permission: 'crm.account.read', minScope: 'own' },
-  stock_valuation: { permission: 'finance.cost.read', minScope: 'entity' },
+  funnel: [{ permission: 'crm.lead.read', minScope: 'own' }],
+  ad_roi: [{ permission: 'crm.lead.read', minScope: 'own' }],
+  quote_to_order: [{ permission: 'crm.lead.read', minScope: 'own' }],
+  project_cycle: [{ permission: 'projects.read', minScope: 'own' }],
+  loan_status: [
+    { permission: 'crm.account.read', minScope: 'own' },
+    { permission: 'crm.lead.read', minScope: 'own' },
+  ],
+  stock_valuation: [{ permission: 'finance.cost.read', minScope: 'entity' }],
 };

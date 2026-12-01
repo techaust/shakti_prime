@@ -13,8 +13,8 @@ import { requireEntity } from '../crm/opportunity-shared';
  * trail with the report, its filters and its row count: dates, keys and counts only, never a
  * name, a phone number or an amount. A report with more rows than it keeps
  * (`REPORT_ROWS_MAX`) is refused rather than cut short. `reports.export` at team scope or wider,
- * `reports.read` and the report's own grant (`REPORT_GRANT`), all three in the guard; people only. No event is sent, and
- * nothing of the report is kept but the call's answer under its key, which only a caller who
+ * `reports.read` and the report's own grants (`REPORT_GRANT`), all in the guard; people only. No
+ * event is sent, and nothing of the report is kept but the call's answer under its key, which only a caller who
  * passes the same guard is given again.
  */
 export const exportReport = defineCommand({
@@ -25,8 +25,8 @@ export const exportReport = defineCommand({
   // The report's own grant, in the guard: `finance.cost.read` for the stock valuation, so no one
   // without it is answered costs, not even from a stored call made with the same key.
   alsoRequiresByInput: {
-    keys: [...new Set(REPORT_KEYS.map((key) => REPORT_GRANT[key].permission))],
-    of: (input) => [REPORT_GRANT[input.report]],
+    keys: [...new Set(REPORT_KEYS.flatMap((key) => REPORT_GRANT[key].map((g) => g.permission)))],
+    of: (input) => REPORT_GRANT[input.report],
   },
   peopleOnly: true,
   input: ExportReportInput,
