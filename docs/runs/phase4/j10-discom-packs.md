@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a worker, a machine effect, a new file purpose and definers over customer and site data |
 | Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief; the build lane opens once J4 (`feat/j4-subsidy`) has merged, with D2 (`feat/d2-dispatch`) ahead of it in the queue, and `main` is taken into this branch. J10 unblocks only G4, so at the cap of 8 it waits for room |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once D2 and J4 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase4 §8.3](../../03-roadmap-appendix/phase4.md#83-j10-discom-packs) as written, with question 4 (a): generic single-line diagram, earthing and structural-declaration templates, filled from the project's records with no field typed again (PRD PRJ-03's second criterion), until the client sends each DISCOM's format (§11, §12 question 7). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and the render worker's pattern in `apps/web/src/print/documents.ts` (ADR 0009). Points the design leaves to you, settled here:
