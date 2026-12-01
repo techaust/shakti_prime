@@ -125,7 +125,8 @@ interface OrderMade {
 
 /**
  * A dealer's order of company 3 for ₹10,000 with two milestones: an advance of ₹6,000 due since
- * 1 November and a balance of ₹4,000 waiting for the dispatch. The dealer's GSTIN when given.
+ * 1 November and a balance of ₹4,000 waiting for the dispatch. The dealer's GSTIN when given;
+ * other amounts for the two when given, the order's total their sum.
  */
 async function order(
   options: {
@@ -135,9 +136,12 @@ async function order(
     name?: string;
     /** The balance's due rule: before dispatch, or a number of days after the invoice. */
     balanceAfterInvoiceDays?: number;
+    amounts?: { advance: string; balance: string };
   } = {},
 ): Promise<OrderMade> {
   const id = newId();
+  const amounts = options.amounts ?? { advance: '6000.00', balance: '4000.00' };
+  const total = (Number(amounts.advance) + Number(amounts.balance)).toFixed(2);
   const accountId = options.accountId ?? newId();
   // Numbers are capitals, as every series writes them; a Buyer Order No. is read in capitals.
   const soNo = `TC3/SO/${RUN}/${inLetters(id.slice(-6))}`.toUpperCase();
@@ -157,12 +161,12 @@ async function order(
                  supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
                  confirmed_at, confirmed_by, created_by)
         values (${id}, ${E}, ${soNo}, '2026-27', ${accountId}, ${tierId('dealer')}, '08', 'intra',
-                ${options.state ?? 'confirmed'}, 10000.00, 0, 0, 0, 0, 0, 10000.00, now(), ${accounts.id},
+                ${options.state ?? 'confirmed'}, ${total}, 0, 0, 0, 0, 0, ${total}, now(), ${accounts.id},
                 ${accounts.id})`;
       await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, due_rule,
                  due_days, state, due_on, created_by) values
-        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', 6000.00, 'on_confirmation', null, 'due', '2026-11-01', ${accounts.id}),
-        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', 4000.00,
+        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', ${amounts.advance}, 'on_confirmation', null, 'due', '2026-11-01', ${accounts.id}),
+        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', ${amounts.balance},
          ${options.balanceAfterInvoiceDays === undefined ? 'before_dispatch' : 'days_after_invoice'},
          ${options.balanceAfterInvoiceDays ?? null}, 'pending', null, ${accounts.id})`;
     }),
@@ -305,6 +309,55 @@ async function linkOf(
   );
 }
 
+/**
+ * A referral partner's commission accrued on the order (written straight, as S2 does); `n` keeps
+ * each test's partner code apart. Answers the accrual's id.
+ */
+async function accrueCommission(o: OrderMade, n: number): Promise<string> {
+  const partner = newId();
+  const opportunity = newId();
+  const rule = newId();
+  const commission = newId();
+  const pipeline = PIPELINE_SEED[0];
+  if (!pipeline) throw new Error('pipeline seed missing');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${partner}, 'referral_partner', 'Reconciliation test partner', ${accounts.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${partner}, ${E}, ${accounts.id}, ${accounts.id})`;
+      await tx`insert into referral_partners (account_id, code, created_by)
+        values (${partner}, ${`TC3${n}${RUN.slice(-6)}`}, ${accounts.id})`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
+        values (${opportunity}, ${E}, ${o.accountId}, ${pipeline.id}, ${stageId(1, 1)}, ${accounts.id}, ${accounts.id})`;
+      await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
+        values (${rule}, ${partner}, 'fixed', 1.00, '2098-04-01', ${accounts.id})`;
+      await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
+                 commission_rule_id, basis, rate, measure, amount, created_by)
+        values (${commission}, ${E}, ${partner}, ${opportunity}, ${o.id}, ${rule}, 'fixed', 1.00, 1, 1.00,
+                ${accounts.id})`;
+    }),
+  );
+  return commission;
+}
+
+async function commissionReleased(commission: string): Promise<boolean> {
+  const [row] = await asMigrator(
+    (m) => m<{ released: boolean }[]>`
+      select released_at is not null as released from commission_accruals where id = ${commission}`,
+  );
+  return row?.released ?? false;
+}
+
+/** How many `finance.order.paid` events the order has emitted. */
+async function paidEvents(o: OrderMade): Promise<number> {
+  const events = await asOutboxPublisher(
+    (p) => p<{ type: string }[]>`
+      select type from outbox_events where aggregate_id = ${o.id} and type = 'finance.order.paid'`,
+  );
+  return events.length;
+}
+
 async function paymentsOf(n: number): Promise<{ count: number; sum: string | null }> {
   const [row] = await asMigrator(
     (m) => m<{ count: number; sum: string | null }[]>`
@@ -431,40 +484,10 @@ describe('a dispatched order invoiced, closed and its commission released; all u
 
   beforeAll(async () => {
     o = await order({ state: 'dispatched' });
-    // The order's referral partner earned a commission on it (written straight, as S2 does).
-    const partner = newId();
-    const opportunity = newId();
-    const rule = newId();
-    commission = newId();
-    const pipeline = PIPELINE_SEED[0];
-    if (!pipeline) throw new Error('pipeline seed missing');
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`insert into accounts (id, type, name, created_by)
-          values (${partner}, 'referral_partner', 'Reconciliation test partner', ${accounts.id})`;
-        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
-          values (${newId()}, ${partner}, ${E}, ${accounts.id}, ${accounts.id})`;
-        await tx`insert into referral_partners (account_id, code, created_by)
-          values (${partner}, ${`TC3${RUN.slice(-6)}`}, ${accounts.id})`;
-        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
-          values (${opportunity}, ${E}, ${o.accountId}, ${pipeline.id}, ${stageId(1, 1)}, ${accounts.id}, ${accounts.id})`;
-        await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
-          values (${rule}, ${partner}, 'fixed', 1.00, '2098-04-01', ${accounts.id})`;
-        await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
-                   commission_rule_id, basis, rate, measure, amount, created_by)
-          values (${commission}, ${E}, ${partner}, ${opportunity}, ${o.id}, ${rule}, 'fixed', 1.00, 1, 1.00,
-                  ${accounts.id})`;
-      }),
-    );
+    commission = await accrueCommission(o, 1);
   });
 
-  const released = async (): Promise<boolean> => {
-    const [row] = await asMigrator(
-      (m) => m<{ released: boolean }[]>`
-        select released_at is not null as released from commission_accruals where id = ${commission}`,
-    );
-    return row?.released ?? false;
-  };
+  const released = (): Promise<boolean> => commissionReleased(commission);
 
   it('a sale invoices it; the receipts that pay it in full close it and release the commission', async () => {
     await send(voucher(20, 'sales', '10000.00', { buyerOrderNo: o.soNo }));
@@ -478,11 +501,7 @@ describe('a dispatched order invoiced, closed and its commission released; all u
     expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'paid 4000.00' });
     expect(await orderState(o)).toBe('closed');
     expect(await released()).toBe(true);
-    const events = await asOutboxPublisher(
-      (p) => p<{ type: string }[]>`
-        select type from outbox_events where aggregate_id = ${o.id} and type = 'finance.order.paid'`,
-    );
-    expect(events).toHaveLength(1);
+    expect(await paidEvents(o)).toBe(1);
   });
 
   it('a receipt gone from Tally is undone: the order reopens and the commission is withdrawn', async () => {
@@ -514,6 +533,49 @@ describe('a dispatched order invoiced, closed and its commission released; all u
     await snapshotWithout(20, 22, 23);
     expect(await reconcile()).toMatchObject({ reversed: 1, undone: 0 });
     expect(await voucherState(23)).toMatchObject({ state: 'reversed' });
+  });
+});
+
+describe('a commission is released only by receipts paying what is owed after credit notes (finding 8)', () => {
+  // The owner's decision of 01-12-2026 on review finding 8: a credit note alone never releases a
+  // referral partner's commission, nor emits finance.order.paid, even when it leaves the order
+  // owing nothing; receipts that pay the rest after a credit note do, once.
+  const lakh = { advance: '60000.00', balance: '40000.00' };
+
+  it('a credit note leaving nothing owed after the receipts releases nothing and emits nothing', async () => {
+    const o = await order({ amounts: lakh });
+    const commission = await accrueCommission(o, 2);
+    await send(voucher(140, 'receipt', '90000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    await send(voucher(141, 'credit_note', '10000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'paid 60000.00', balance: 'paid 40000.00' });
+    expect(await commissionReleased(commission)).toBe(false);
+    expect(await paidEvents(o)).toBe(0);
+    // Nor does the withdrawing definer release it when Accounts call it again.
+    await asPrincipal(accounts, ({ tx }) =>
+      tx.execute(sql`select app.recon_commission(${o.id}::uuid)`),
+    );
+    expect(await commissionReleased(commission)).toBe(false);
+  });
+
+  it('receipts paying the rest after a credit note release it once and emit the event once', async () => {
+    const o = await order({ amounts: lakh });
+    const commission = await accrueCommission(o, 3);
+    await send(voucher(142, 'credit_note', '10000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    await send(voucher(143, 'receipt', '50000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await commissionReleased(commission)).toBe(false);
+    expect(await paidEvents(o)).toBe(0);
+    await send(voucher(144, 'receipt', '40000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'paid 60000.00', balance: 'paid 40000.00' });
+    expect(await commissionReleased(commission)).toBe(true);
+    expect(await paidEvents(o)).toBe(1);
+    // The event delivered again applies nothing and emits nothing more.
+    expect(await reconcile()).toEqual({ linked: 0, queued: 0, undone: 0, reversed: 0 });
+    expect(await paidEvents(o)).toBe(1);
   });
 });
 

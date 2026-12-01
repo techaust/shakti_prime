@@ -194,7 +194,7 @@ function checkChanges(changes: readonly MilestoneChange[], actor: Actor, now: Da
   }
 }
 
-/** An order a receipt or credit note left owing nothing, for `finance.order.paid`. */
+/** An order a receipt left owing nothing, for `finance.order.paid`. */
 interface PaidInFull {
   orderId: string;
   entityId: number;
@@ -203,15 +203,18 @@ interface PaidInFull {
 
 /**
  * After a link or its undoing: the order moved by the sales-order machine as its vouchers now say
- * (invoice, close, uninvoice, reopen) and its referral partner's commission released or withdrawn.
- * Answers the order when the voucher paid (`paidBy`) and it now owes nothing.
+ * (invoice, close, uninvoice, reopen), and its referral partner's commission withdrawn if it owes
+ * again. `link` is the link just made: whether its voucher is a receipt, and whether
+ * `app.recon_link()` released the commission (only a receipt leaving the order owing nothing does;
+ * a credit note never does, the owner's decision on question 8 (a)). Answers the order when a
+ * receipt left it owing nothing.
  */
 async function settleOrder(
   ctx: CommandContext,
   orderId: string,
   actor: Actor,
   voucherId: string,
-  paidBy: boolean,
+  link: { receipt: boolean; released: boolean } | null,
 ): Promise<PaidInFull | null> {
   const order = await readOrder(ctx, orderId);
   const owed = owedBy(order);
@@ -232,18 +235,20 @@ async function settleOrder(
       after: { state: move.to },
     });
   }
-  const changed = await one<string>(ctx, sql`select app.recon_commission(${orderId}::uuid) as v`);
-  if (changed !== null && order.commission !== null) {
+  const withdrawn =
+    (await one<string>(ctx, sql`select app.recon_commission(${orderId}::uuid) as v`)) !== null;
+  const released = link?.released === true;
+  if ((released || withdrawn) && order.commission !== null) {
     ctx.audit({
       aggregateType: 'commission_accrual',
       aggregateId: order.commission.id,
       entityId: order.entityId,
-      before: { released: changed !== 'released' },
-      after: { released: changed === 'released' },
+      before: { released: !released },
+      after: { released },
     });
   }
   await bringDue(ctx, orderId, actor);
-  return paidBy && order.milestones.length > 0 && owed === 0n
+  return link?.receipt === true && order.milestones.length > 0 && owed === 0n
     ? { orderId, entityId: order.entityId, voucherId }
     : null;
 }
@@ -346,7 +351,8 @@ async function applyLink(
   checkChanges(changes, actor, ctx.now);
   const linkId = newId();
   const applied = pays ? voucher.amount : '0.00';
-  await ctx.tx.execute(
+  const released = await one<string>(
+    ctx,
     sql`select app.recon_link(${JSON.stringify({
       id: linkId,
       voucherId: voucher.id,
@@ -357,7 +363,7 @@ async function applyLink(
       applied,
       payments: changes.map((c) => ({ id: newId(), milestoneId: c.milestoneId, amount: c.amount })),
       milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
-    })}::jsonb)`,
+    })}::jsonb) as v`,
   );
   ctx.audit({
     aggregateType: 'tally_voucher',
@@ -382,7 +388,10 @@ async function applyLink(
       after: { state: c.to, paidAmount: c.paidAfter },
     });
   }
-  const paid = await settleOrder(ctx, order.orderId, actor, voucher.id, pays);
+  const paid = await settleOrder(ctx, order.orderId, actor, voucher.id, {
+    receipt: voucher.type === 'receipt',
+    released: released === 'released',
+  });
   return { linkId, applied, paid };
 }
 
@@ -438,7 +447,7 @@ async function undoLink(
       after: { state: change.to, paidAmount: change.paidAfter },
     });
   }
-  await settleOrder(ctx, link.orderId, actor, voucher.id, false);
+  await settleOrder(ctx, link.orderId, actor, voucher.id, null);
 }
 
 /** The audit keys the reconciliation commands record. */

@@ -452,8 +452,11 @@ grant execute on function app.recon_milestones_fall_due(uuid, jsonb) to app_user
 --     order is open and of its company; what the link names is that order, its proforma or its
 --     project. A sale pays nothing. A receipt or credit note pays exactly its amount over open
 --     milestones of the order, each now part paid or paid, and never more than a milestone still
---     owes (payment_milestones_amounts_check).
-create or replace function app.recon_link(p_link jsonb) returns void
+--     owes (payment_milestones_amounts_check). A receipt that leaves the order owing nothing, with a
+--     milestone paid, releases its referral partner's accrual (question 8 (a), HR3's engine takes
+--     accruals over); a credit note never does, even when it is what leaves nothing owed (the
+--     owner's decision of 01-12-2026). Answers 'released' when it released one, else null.
+create or replace function app.recon_link(p_link jsonb) returns text
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v public.tally_vouchers;
@@ -577,6 +580,20 @@ begin
   update public.tally_vouchers t
      set state = 'linked', state_changed_at = pg_catalog.now(), updated_at = pg_catalog.now()
    where t.id = v.id;
+  if v.type = 'receipt'
+     and exists (select 1 from public.payment_milestones m
+                  where m.sales_order_id = v_order.id and m.state = 'paid')
+     and app.recon_order_balance(v_order.id) = 0 then
+    update public.commission_accruals c
+       set released_at = pg_catalog.now()
+     where c.sales_order_id = v_order.id and c.entity_id = v_order.entity_id
+       and c.state = 'accrued' and c.released_at is null;
+    get diagnostics v_n = row_count;
+    if v_n > 0 then
+      return 'released';
+    end if;
+  end if;
+  return null;
 end
 $$;
 --> statement-breakpoint
@@ -797,14 +814,13 @@ revoke execute on function app.recon_order_state(uuid, text, text) from public, 
 grant execute on function app.recon_order_state(uuid, text, text) to app_user;
 --> statement-breakpoint
 
--- 17. A referral partner's commission is released when its order is fully paid (question 8 (a);
---     HR3's engine takes accruals over), and withdrawn again when a payment that paid it in full is
---     undone. Answers what changed: 'released', 'withdrawn' or null.
+-- 17. A referral partner's released commission withdrawn when the order owes again, after a link
+--     is undone (its release is app.recon_link()'s, by the receipt that leaves the order owing
+--     nothing). Answers 'withdrawn' when it withdrew one, else null.
 create or replace function app.recon_commission(p_order uuid) returns text
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_entity smallint;
-  v_paid boolean;
   v_n integer;
 begin
   select so.entity_id into v_entity from public.sales_orders so
@@ -813,15 +829,17 @@ begin
     raise exception 'the order is not one of the request' using errcode = '42501';
   end if;
   perform app.recon_caller(v_entity);
-  v_paid := exists (select 1 from public.payment_milestones m
-                     where m.sales_order_id = p_order and m.state = 'paid')
-            and app.recon_order_balance(p_order) = 0;
+  if exists (select 1 from public.payment_milestones m
+              where m.sales_order_id = p_order and m.state = 'paid')
+     and app.recon_order_balance(p_order) = 0 then
+    return null;
+  end if;
   update public.commission_accruals c
-     set released_at = case when v_paid then pg_catalog.now() end
-   where c.sales_order_id = p_order and c.state = 'accrued'
-     and (c.released_at is null) = v_paid;
+     set released_at = null
+   where c.sales_order_id = p_order and c.entity_id = v_entity
+     and c.state = 'accrued' and c.released_at is not null;
   get diagnostics v_n = row_count;
-  return case when v_n = 0 then null when v_paid then 'released' else 'withdrawn' end;
+  return case when v_n = 0 then null else 'withdrawn' end;
 end
 $$;
 --> statement-breakpoint
@@ -830,9 +848,9 @@ revoke execute on function app.recon_commission(uuid) from public, readonly_repo
 grant execute on function app.recon_commission(uuid) to app_user;
 --> statement-breakpoint
 
--- 18. A commission accrual changes by its cancel (as 0117), or, while accrued, by its release on
---     full payment and the release withdrawn (TC3, through app.recon_commission() alone: no request
---     role may update the table).
+-- 18. A commission accrual changes by its cancel (as 0117), or, while accrued, by its release when
+--     a receipt leaves the order owing nothing and the release withdrawn (TC3, through
+--     app.recon_link() and app.recon_commission() alone: no request role may update the table).
 create or replace function app.guard_commission_accrual() returns trigger
   language plpgsql set search_path = '' as $$
 begin

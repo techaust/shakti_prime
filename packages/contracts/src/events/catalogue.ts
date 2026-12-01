@@ -1220,7 +1220,7 @@ const eventCatalogue = {
   },
   'finance.order.paid': {
     meaning:
-      "A reconciled Tally receipt or credit note left an order owing nothing; a referral partner's commission on it is released.",
+      "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
     emittedBy: ['finance.recon.match', 'finance.recon.link'],
     subscribed: false,
     payload: z.object({ voucherId: IdSchema }).strict(),
