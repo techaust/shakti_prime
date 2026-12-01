@@ -165,6 +165,12 @@ describe('reports.report.export', () => {
     ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read' });
   });
 
+  it('refuses another company', async () => {
+    await expect(
+      run(data.people.executive, { report: 'funnel', entityId: 2, filters: {} }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
   it('refuses an agent, whatever it holds, and another company', async () => {
     const chief = principalFor('agent:chief', [E]);
     const granted: Principal = {
