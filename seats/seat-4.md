@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 01-12-2026 15:14 UTC
+updated: 01-12-2026 15:52 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -74,3 +74,11 @@ run_file: docs/runs/phase4/j4-subsidy.md
 wait_for: none
 done_when: report: j4-subsidy prepped
 note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 283 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).
+
+lane: 307
+role: fix
+branch: fix/shell-menu-budget
+run_file: docs/runs/phase3/shell-menu-budget.md
+wait_for: none
+done_when: report: shell-menu-budget fixes
+note: The one fix round, all four findings. Finding 1 (high), the lead's fix: the icons leave the HTML too. Serve one SVG sprite of the menu's icons from a route handler of the web app (for example apps/web/src/app/menu-icons.svg/route.ts, server only: it builds a <symbol id="<entry id>"> per NAV_ITEMS entry from the entry's lucide icon's own node data, answers image/svg+xml with a long immutable Cache-Control, and is addressed with a version, the build id or a hash of the table, so a new entry gives a new address). shellNav() then hands the shell only { id, href, group, label } and the shell draws each icon as <svg aria-hidden="true" class=…><use href="/menu-icons.svg?v=…#<id>"/></svg> with the same size, stroke and current colour as today. The route is public-safe (icons only, no grants), and the proxy must let it through for a signed-in page (check apps/web/src/proxy.ts). Measure and report: JavaScript per page as before (the saving must hold), each staff page's first-visit HTML gzip for an Executive and a tele-caller before and after (it must not grow beyond the labels), and run leads.spec.ts's document-weight journey up to what this VM can run. Findings 3 and 4 as the review says (the source check also refuses a client module importing menu-access or nav-entries). No checks file, no package.json, no js-budget.json edit. Commit "report: shell-menu-budget fixes".
