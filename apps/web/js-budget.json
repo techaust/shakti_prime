@@ -258,8 +258,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the stock grid by hub, bin and item with its filters. Measured 238.1 kB on 23-11-2026, plus 5 %."
     },
     "/inventory/stock/[entityId]/[itemId]": {
-      "maxKb": 251,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and an item's stock card: what each hub holds and its movements, with Reverse; the Adjust, Move and Reverse forms load when one is opened. Measured 238.5 kB on 23-11-2026, plus 5 %."
+      "maxKb": 252,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and an item's stock card: what each hub holds and its movements, with Reverse; the Adjust, Move and Reverse forms load when one is opened. Measured 238.5 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 01-12-2026 for the shell's Reports menu entry (RP1a) beside D2's Dispatch entry: measured 251.0 kB."
     },
     "/finance/ageing": {
       "maxKb": 244,
@@ -278,8 +278,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and one report's grid with its company, date, grouping and business line choices and the download, whose file is made in the browser (RP1a). Measured 245.1 kB on 01-12-2026, plus 5 %."
     },
     "/inventory/valuation": {
-      "maxKb": 258,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), the valuation grid by hub and category with its company and date, and its download through the report library's audited export, whose file is made in the browser (RP1a). Measured 245.6 kB on 01-12-2026, plus 5 %."
+      "maxKb": 250,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the valuation grid by hub and category with its company and date. Measured 238.0 kB on 23-11-2026, plus 5 %."
     },
     "/inventory/warranty": {
       "maxKb": 250,
