@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's uploads and their resume, a new outside service (FCM) behind an adapter, phones as push targets, a production start-up check |
 | Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `f5-uploads-push`, Postgres 54332), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief; adds `expo-file-system` to `apps/field` here if F3 did not (point 3); puts point 10's production keys on the owner's list; the build lane waits for F3 and J9 on `main` |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; `expo-file-system` comes with F3, which the lead gives it first) |
+| Next step | the build lane opens once F3 and J9 have merged and the cap allows; the builder takes main in by a merge commit first; point 10's production keys go on the owner's list |
 
 ## Brief
 Build [phase4 §9.2](../../03-roadmap-appendix/phase4.md#92-f5-uploads-push-navigation-and-the-version-gate) with question 7 (a) (ADR 0012) and question 12 (a) (the approved package list). Read BLUEPRINT §8.7 (background S3 uploads with on-device compression, FCM push, maps navigation, the minimum-version gate), §8.11 (notifications) and §10 (FCM: device tokens, revoked on logout); PRD FLD-03 and RPT-04; ADR 0012; ARCHITECTURE §10; API §3.1 and §3.2a; SECURITY §2 and §5; the Phase 1 design's §8.1 (the notification centre, preferences and quiet hours). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
