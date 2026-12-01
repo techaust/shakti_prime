@@ -2,7 +2,9 @@
 // 11): `pnpm --filter @shakti/domain exec tsx tests/spike/reports-explain.ts`. Fills the local
 // database with made-up rows in company 2 at the `spike:lists` volume (50,000 leads over the last
 // year, 25 callers of one team, 15,000 quotes, 5,000 orders, 3,000 projects with 8 steps each,
-// 2,000 loans and 10,000 callbacks) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
+// 2,000 loans and 10,000 callbacks; D2's part: two in three confirmed orders delivered, in full or
+// in part, by a dispatch each, and 300 dispatches ready above the e-way bill threshold, half with a
+// bill) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
 // report and home figure runs, as the Executive, the General Manager and the team lead run them,
 // under the policies. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
@@ -23,6 +25,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { homeSalesBySegment, homeSlas } from '../../src/queries/home/home';
 import {
   readAdRoi,
+  readFulfilment,
   readFunnel,
   readLoanStatus,
   readProjectCycle,
@@ -33,6 +36,7 @@ const E = 2;
 const NOW = new Date();
 const MARK = 'EXPLR';
 const LEADS = 50_000;
+const HUB = `${MARK}-HUB`;
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -73,6 +77,10 @@ async function clean(): Promise<void> {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const accounts = tx`select id from accounts where name like ${`${MARK} %`}`;
+      const hubs = tx`select id from warehouses where code = ${HUB}`;
+      await tx`delete from eway_bills where dispatch_id in (select id from dispatches where from_warehouse_id in (${hubs}))`;
+      await tx`delete from dispatches where from_warehouse_id in (${hubs})`;
+      await tx`delete from warehouses where code = ${HUB}`;
       await tx`delete from tasks where account_id in (${accounts})`;
       await tx`delete from customer_loans where account_id in (${accounts})`;
       await tx`delete from project_milestones where project_id in (select id from projects where account_id in (${accounts}))`;
@@ -176,6 +184,43 @@ async function main(): Promise<void> {
                now() - (r % 72) * interval '1 hour' + interval '24 hours', ${exec.id}, ${exec.id}
           from (select o.*, row_number() over () as r from opportunities o join accounts a on a.id = o.account_id
                  where a.name like ${`${MARK} %`} and o.owner_id is not null limit 10000) o`;
+      // D2's part: a hub; one in three confirmed orders delivered in full and one in three in part,
+      // each by one dispatch 1 to 20 days after it was confirmed; 300 of the rest with a dispatch
+      // ready above the e-way bill threshold, every other one with its bill recorded.
+      const hub = (
+        await tx<
+          { id: string }[]
+        >`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+          values (gen_random_uuid(), ${HUB}, ${`${MARK} hub`}, 'godown', '08', '302001', ${exec.id}) returning id`
+      )[0]?.id;
+      if (hub === undefined) throw new Error('no hub');
+      await tx`with x as (select so.id, row_number() over (order by so.id) as r from sales_orders so
+                           where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed')
+               update sales_orders so
+                  set state = case when x.r % 3 = 0 then 'dispatched' else 'partially_dispatched' end
+                 from x where x.id = so.id and x.r % 3 <> 2`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
+                                       consignment_value, departed_at, delivered_at, arrival_photo_file_id,
+                                       created_by, updated_by, created_at)
+        select gen_random_uuid(), ${E}, (select coalesce(max(d.dispatch_no), 0) from dispatches d where d.entity_id = ${E}) + r,
+               'delivery', so.id, ${hub}, 'delivered', 1000,
+               so.confirmed_at + (r % 20) * interval '1 day', so.confirmed_at + (1 + r % 20) * interval '1 day',
+               gen_random_uuid(), ${exec.id}, ${exec.id}, so.confirmed_at
+          from (select so.*, row_number() over () as r from sales_orders so
+                 where so.so_no like ${`${MARK}/%`} and so.state in ('dispatched', 'partially_dispatched')) so`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
+                                       consignment_value, created_by, updated_by, created_at)
+        select gen_random_uuid(), ${E}, (select coalesce(max(d.dispatch_no), 0) from dispatches d where d.entity_id = ${E}) + r,
+               'delivery', so.id, ${hub}, 'ready', 60000, ${exec.id}, ${exec.id}, now() - (r % 10) * interval '1 day'
+          from (select so.*, row_number() over () as r from sales_orders so
+                 where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed' limit 300) so`;
+      await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
+                                       linked_ref_type, linked_ref, recorded_by)
+        select gen_random_uuid(), ${E}, d.id, lpad((100000000000 + r)::text, 12, '0'), now(), now() + interval '1 day',
+               'RJ14AB1234', 'challan', ${MARK}, ${exec.id}
+          from (select d.id, row_number() over (order by d.id) as r from dispatches d
+                 where d.from_warehouse_id = ${hub} and d.state = 'ready') d
+         where r % 2 = 0`;
     }),
   );
   await asMigrator((m) => m`analyze`);
@@ -199,6 +244,14 @@ async function main(): Promise<void> {
     );
     await explained(`quote to order by caller, a year, the ${name}`, who, (c) =>
       readQuoteToOrder(c, { entityId: E, ...year, groupBy: 'caller' }, NOW),
+    );
+  }
+  for (const [who, name] of [
+    [exec, 'Executive'],
+    [gm, 'General Manager'],
+  ] as const) {
+    await explained(`fulfilment, a year, the ${name}`, who, (c) =>
+      readFulfilment(c, { entityId: E, ...year }, NOW),
     );
   }
   await explained('project cycle, a year, the Project Manager', pm, (c) =>
