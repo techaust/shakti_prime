@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal data leaves the system as an export, and erasure |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 06:47 UTC; early check reported 09:55 UTC; done reported 12:50 UTC, on Opus 5.5 at high; fix round from 13:20 UTC, reported 14:58 UTC, on Opus 5.5 at high; second fix round from 15:10 UTC, reported 16:15 UTC, on Opus 5.5 at high |
-| State | fixes 2 done (re-check R1; R2 to R4 follow-ups, R2's journey wait taken) |
-| Next step | the lead, to check the fixes and integrate (Linux baselines, `checks-ok` for `js-budget.json`) |
+| State | prepped after #339 (main `e66c3a26`, migrations 0300 to 0306, every check and the Linux baselines of all three projects done) |
+| Next step | the lead, to integrate and open the pull request (`checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase7 §4 DP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) as written, with question 4 as decided. BLUEPRINT §7.5 and SECURITY §5 are its sources; DATABASE §7 plans the two tables. Points settled here:
@@ -288,3 +288,24 @@ Took `main` `e66c3a26` (#340 on top of the lane note's `06d9c373`: J3 #329, LT1 
   - The audit fails only on the answered advisory: `cross-spawn: Command injection on Windows when spawning batch files`, `GHSA-ghv9-86vm-4v8m`, "1 vulnerabilities found, Severity: 1 critical, 4 ignored: 4 moderate" (glob's advisory is answered by #340, taken in; cross-spawn's by #341, on `main` since). No package or checks file changed.
   - The budget: `/price-master loads 252.2 kB of JavaScript (gzip), over its budget of 252 kB` and `/calling loads 209.1 kB of JavaScript (gzip), over its budget of 209 kB`, the shell's Privacy entry beside J3's Document requirements and FN3's Payments due by age entries. Each is raised by 1 kB in the file's pattern, and so are the two pages within 0.1 kB of their budget, `/imports/new` (205.0 of 205) and `/inventory/stock/[entityId]/[itemId]` (250.9 of 251): commit `9cc668aa`. The lead adds `checks-ok` for `js-budget.json`.
   - Run again as `build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (build jsbudget gitleaks)`, each rc=0; no page over or within 0.1 kB of its budget; gitleaks "38 commits scanned", "no leaks found".
+- **Journeys and Linux baselines** (`e2e:snap` in the Playwright image, each run on a fresh slot database from `fresh-db.sh shakti-pg-dp1-privacy-rights 54331`, on the build of part 4):
+
+  | Project | Update (`--update-snapshots=changed`) | Verify |
+  |---|---|---|
+  | desktop-light | 286 passed, 1 skipped | 285 passed, 1 flaky, 1 skipped; nothing changed |
+  | desktop-dark | 270 passed, 1 flaky, 16 skipped | 270 passed, 1 flaky, 16 skipped; nothing changed |
+  | phone | 271 passed, 16 skipped | 271 passed, 16 skipped; nothing changed |
+
+  - The privacy journeys: `privacy.spec.ts` holds 6, all passed in each of the six runs (18 per round of the three projects).
+  - The one flaky case, in each desktop run but one, is `procurement.spec.ts:33` (adds a vendor … compares it): its first try fails the accessibility check (`label-content-name-mismatch` on a vendor link of the compare table, `td:nth-child(2)`), its retry passes. DP1 touches no procurement screen; not the merge's, not fixed here.
+  - Every new or changed picture was opened and measured against its old one. New: `privacy-case-copy-ready`, `privacy-erase-dialog` and `privacy-notice` in each project (the slice's own screens, no baseline before). Changed, each by the slice:
+    - The menu's mask one row taller for the Privacy entry, nothing else (desktop only): `design`, `admin-agents`, `imports-job`, `imports-identity-left-out`, `integration-health`, `settings-pipelines`.
+    - `sign-in` and `sign-in-wrong-password`: the Privacy notice link under Forgot your password.
+    - `landing`: the footer's Privacy notice link and RCREF's grievance officer line (56 px taller on desktop, 72 on phone).
+    - `roles`: the Executive's 79 permissions to 81 and the General Manager's 45 to 46 (`privacy.read`, `privacy.write`).
+    - `home-executive` and `home-general-manager`: the Privacy card before Design preview.
+  - The pictures went in by project, each pushed after its update run: `wip: dp1-privacy-rights's desktop-light Linux baselines`, `… desktop-dark …` and `… phone …`.
+- **For the lead, not changed here:**
+  - `privacy-case-copy-ready` shows the case's question with a six-digit tail from the clock (`privacy.spec.ts:53`, `String(Date.now()).slice(-6)`), unmasked; it differs on every run and passed each verify under the 1 % allowance. SLICE-INTEGRATION §7 asks for such text to be masked (`snap(page, name, { mask })`); a follow-up for the slice.
+  - The erasure and the export were written before J3 and FN3 merged and name none of their tables: J3's `documents`, `identity_documents` and the `customer_document` files (`files.account_id`), and FN3's `payment_reminders`. An erasure therefore leaves a person's customer documents, and the export does not list them. Whether they are erased, kept with a reason or exported is a decision for the lead or the owner, then a slice of its own.
+  - `.env` lacks `FIELD_LATEST_APP_VERSION`, `FIELD_MIN_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY` and `MOBILE_JWT_PUBLIC_KEY` of `.env.example`; `main` added no key since the branch was made, so none was copied, and no check needed them.
