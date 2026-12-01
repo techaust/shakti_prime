@@ -31,7 +31,7 @@ create trigger attendance_events_append_only before update or delete on attendan
   for each row execute function app.raise_append_only();
 --> statement-breakpoint
 
--- 3. The file purposes: the latest definition (U2's `purchase_order_pdf`) with the two added;
+-- 3. The file purposes: the latest definition (J3's `customer_document`) with the two added;
 --    packages/domain/src/files/purposes.ts mirrors it and a test compares the two.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
@@ -49,6 +49,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'label_sheet' then 'files.process:entity'
       when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
+      when 'customer_document' then 'documents.write:own'
       when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
     end
