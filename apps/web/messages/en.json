@@ -7040,7 +7040,7 @@
   },
   "whatsappTemplates": {
     "title": "WhatsApp templates",
-    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order or site visit.",
+    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order, site visit or payment.",
     "updatesHeading": "Customer updates",
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
