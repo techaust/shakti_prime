@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { NavGroup } from '../../nav';
+import { MenuIcon } from './menu-icon';
 import { activeNavId, type ShellNavEntry } from './nav-entry';
 
 const GROUPS: readonly NavGroup[] = ['work', 'admin', 'more'];
@@ -12,15 +13,18 @@ const GROUPS: readonly NavGroup[] = ['work', 'admin', 'more'];
 /**
  * The screens this person may open, grouped as in `nav.ts`. Shared by the desktop sidebar and the
  * phone menu. Collapsed, each item shows only its icon; its name stays for screen readers and
- * appears on hover. The icons come drawn from the server, so their size and the current item's
+ * appears on hover. Each icon is drawn from the menu's sprite, so its size and the current item's
  * colour are set here, on the link.
  */
 export function SidebarNav({
   items,
+  iconSprite,
   collapsed = false,
   onNavigate,
 }: {
   items: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   collapsed?: boolean;
   /** Called after a link is followed, so the phone menu can close. */
   onNavigate?: () => void;
@@ -64,7 +68,7 @@ export function SidebarNav({
                         collapsed && 'justify-center px-0',
                       )}
                     >
-                      {item.icon}
+                      <MenuIcon sprite={iconSprite} id={item.id} />
                       <span className={cn('truncate', collapsed && 'sr-only')}>
                         {t(item.label)}
                       </span>

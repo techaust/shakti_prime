@@ -3,11 +3,20 @@ import { grantsForRole } from '@shakti/db/testing';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createElement, isValidElement } from 'react';
+import { Rocket } from 'lucide-react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../../nav';
 import { visibleNav } from '../../screens/menu-access';
+import { MenuIcon } from './menu-icon';
+import {
+  buildMenuSprite,
+  MENU_ICONS_PATH,
+  menuIconSprite,
+  menuIconsHref,
+  menuSpriteHref,
+} from './menu-icons';
 import { shellNav } from './nav-entries';
 import { activeNavId } from './nav-entry';
 
@@ -31,23 +40,11 @@ describe('shellNav', () => {
     },
   );
 
-  it('hands the shell only what it draws, never the grants behind an entry', () => {
+  it('hands the shell only what it draws, never the grants or the icon behind an entry', () => {
     for (const entry of shellNav(EVERYTHING)) {
-      expect(Object.keys(entry).sort()).toEqual(['group', 'href', 'icon', 'id', 'label']);
+      expect(Object.keys(entry).sort()).toEqual(['group', 'href', 'id', 'label']);
     }
     expect(shellNav(EVERYTHING).map((e) => e.id)).toEqual(NAV_ITEMS.map((i) => i.id));
-  });
-
-  it("draws each entry's own icon as the menu drew it, hidden from screen readers", () => {
-    const entries = shellNav(EVERYTHING);
-    NAV_ITEMS.forEach((item, n) => {
-      const icon = entries[n]?.icon;
-      expect(isValidElement(icon) && icon.type === item.icon, item.id).toBe(true);
-      if (!isValidElement(icon)) return;
-      expect(renderToStaticMarkup(icon)).toBe(
-        renderToStaticMarkup(createElement(item.icon, { 'aria-hidden': true })),
-      );
-    });
   });
 
   it('marks the same current entry from the shell entries as from the table', () => {
@@ -63,6 +60,68 @@ describe('shellNav', () => {
   });
 });
 
+/** A lucide icon's markup as lucide draws it inline: its outer `<svg>` tag and its shapes. */
+function lucideMarkup(icon: (typeof NAV_ITEMS)[number]['icon']) {
+  const markup = renderToStaticMarkup(createElement(icon));
+  const open = /^<svg([^>]*)>/.exec(markup);
+  return {
+    attributes: open?.[1] ?? '',
+    shapes: markup.slice(open?.[0].length ?? 0, -'</svg>'.length),
+  };
+}
+
+/** The attribute `name` of an SVG tag's attribute text. */
+function attribute(attributes: string, name: string): string | undefined {
+  return new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes)?.[1];
+}
+
+describe('the menu icon sprite', () => {
+  const sprite = menuIconSprite();
+  const symbols = new Map(
+    [...sprite.matchAll(/<symbol id="([^"]+)"([^>]*)><g([^>]*)>(.*?)<\/g><\/symbol>/g)].map(
+      ([, id, symbol, group, shapes]) => [id, { symbol, group, shapes }],
+    ),
+  );
+
+  it("holds every menu entry's own icon, named by the entry's id, drawn as lucide draws it", () => {
+    expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
+    expect([...symbols.keys()]).toEqual(NAV_ITEMS.map((i) => i.id));
+    for (const item of NAV_ITEMS) {
+      const drawn = symbols.get(item.id);
+      const lucide = lucideMarkup(item.icon);
+      expect(drawn?.shapes, item.id).toBe(lucide.shapes);
+      expect(attribute(drawn?.symbol ?? '', 'viewBox'), item.id).toBe(
+        attribute(lucide.attributes, 'viewBox'),
+      );
+      for (const name of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) {
+        expect(attribute(drawn?.group ?? '', name), `${item.id} ${name}`).toBe(
+          attribute(lucide.attributes, name),
+        );
+      }
+    }
+  });
+
+  it('is addressed by a version of its own markup, so a new entry or icon gets a new address', () => {
+    expect(menuIconsHref()).toBe(menuSpriteHref(sprite));
+    expect(menuIconsHref()).toMatch(new RegExp(`^${MENU_ICONS_PATH}\\?v=[0-9a-f]{12}$`));
+    const withNewEntry = buildMenuSprite([...NAV_ITEMS, { id: 'new-screen', icon: Rocket }]);
+    expect(menuSpriteHref(withNewEntry)).not.toBe(menuIconsHref());
+    const otherIcon = buildMenuSprite(
+      NAV_ITEMS.map((item, n) => (n === 0 ? { ...item, icon: Rocket } : item)),
+    );
+    expect(menuSpriteHref(otherIcon)).not.toBe(menuIconsHref());
+  });
+
+  it("draws an entry's icon in the page as a reference to the sprite, hidden from screen readers", () => {
+    const markup = renderToStaticMarkup(
+      createElement(MenuIcon, { sprite: menuIconsHref(), id: 'leads' }),
+    );
+    expect(markup).toBe(
+      `<svg aria-hidden="true" width="24" height="24"><use href="${menuIconsHref()}#leads"></use></svg>`,
+    );
+  });
+});
+
 describe('the menu stays out of the browser', () => {
   const src = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const files = (dir: string): string[] =>
@@ -71,7 +130,29 @@ describe('the menu stays out of the browser', () => {
       if (statSync(path).isDirectory()) return files(path);
       return /\.tsx?$/.test(name) && !name.includes('.test.') ? [path] : [];
     });
-  const navImport = /^import\s+(?!type\s)[^;]*from '(?:\.\.?\/)+nav';/m;
+  // The table (`nav.ts`), the filter that reads it (`menu-access.ts`), and the server modules
+  // built on it (`nav-entries.ts`, `menu-icons.ts`), by a relative path or the `@/` alias.
+  const navImport =
+    /^import\s+(?!type\s)[^;]*from '(?:@\/|(?:\.\.?\/)+)(?:[\w-]+\/)*(?:nav|menu-access|nav-entries|menu-icons)';/m;
+
+  it('finds a client import of the table and of every server module built on it', () => {
+    for (const path of [
+      '../../nav',
+      '../nav',
+      '@/nav',
+      '../../screens/menu-access',
+      '@/screens/menu-access',
+      './nav-entries',
+      '../shell/nav-entries',
+      './menu-icons',
+    ]) {
+      expect(navImport.test(`import { x } from '${path}';`), path).toBe(true);
+    }
+    for (const path of ['./nav-entry', './menu-icon', '../../screens/navigation', 'lucide-react']) {
+      expect(navImport.test(`import { x } from '${path}';`), path).toBe(false);
+    }
+    expect(navImport.test(`import type { NavGroup } from '../../nav';`)).toBe(false);
+  });
 
   it("no client component imports the menu's table or its icons, except the design preview", () => {
     const offenders = files(src)

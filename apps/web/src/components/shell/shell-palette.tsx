@@ -25,6 +25,7 @@ import {
   type PaletteAction,
   type PaletteEntry,
 } from '../../screens/palette';
+import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
 
 const ACTION_ICONS: Record<PaletteAction['id'], typeof UserPlus> = {
@@ -45,13 +46,16 @@ export function ShellPalette({
   open,
   onOpenChange,
   nav,
+  iconSprite,
   actionIds,
   searchable,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The screens the caller may open, with their icons, from `shellNav()`. */
+  /** The screens the caller may open, from `shellNav()`. */
   nav: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   /** The ids of the actions the caller's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
   /** Whether the caller may search anything at all, from `canSearch()`. */
@@ -108,7 +112,7 @@ export function ShellPalette({
           id: entry.id,
           label: navLabel(entry.item.label),
           keywords: [entry.href],
-          icon: entry.item.icon,
+          icon: <MenuIcon sprite={iconSprite} id={entry.item.id} />,
           onSelect: go,
         };
       case 'lead':

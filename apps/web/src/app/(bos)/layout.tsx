@@ -9,6 +9,7 @@ import { vapidConfig } from '../../notifications/push';
 import { currentSession } from '../../auth/current-principal';
 import { screenPopSettings } from '../../calls/settings';
 import { AppShell } from '../../components/shell/app-shell';
+import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
 import { ContrastSync, ThemeSync } from '../../components/theme';
@@ -58,9 +59,10 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
           label: e.entityName,
         }))}
         activeCompany={principal.entityIds.length === 1 ? principal.entityIds[0] : undefined}
-        // The menu is built here, its icons drawn on the server, so its table stays out of the
-        // browser's JavaScript.
+        // The menu is built here, so its table stays out of the browser's JavaScript; the shell
+        // draws its icons from one sprite the browser keeps, so their drawings stay out of the HTML.
         nav={shellNav(principal.permissions)}
+        iconSprite={menuIconsHref()}
         actionIds={visibleActions(principal.permissions).map((action) => action.id)}
         searchable={canSearch(principal.permissions)}
         theme={theme}

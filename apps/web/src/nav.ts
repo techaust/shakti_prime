@@ -87,8 +87,8 @@ export interface NavItem {
  * the command palette's "Go to" group and the home shortcuts all read it. An item is shown when
  * the principal's own grants allow it, never by role name; the screen and the command behind it
  * check again, so hiding an item is a courtesy, not the guard. It is read on the server: the shell
- * receives only the entries a person may open, their icons drawn (`shellNav()`), so a new item
- * adds nothing to the JavaScript of every staff page.
+ * receives only the entries a person may open (`shellNav()`) and draws their icons from one sprite
+ * (`menu-icons.ts`), so a new item adds nothing to the JavaScript of every staff page.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', href: '/home', label: 'home', icon: House, group: 'work', requires: [] },
