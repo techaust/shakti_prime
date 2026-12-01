@@ -1216,8 +1216,8 @@ const FIELD_KINDS = [
   ['rejectedReason', 'text'],
   ['waiverReason', 'text'],
   // J6 QC checklists, inspections and cost lines: a cost line is named by its kind alone, never
-  // its quantity, rate or amount (PRD PRJ-05).
-  ['stepKey', 'text'],
+  // its quantity, rate or amount (PRD PRJ-05). A checklist's `stepKey` is J3's above: both name a
+  // step of a project's flow.
   ['items', 'listCount'],
   ['inspectionState', 'qcInspectionState'],
   ['checklistVersion', 'number'],
