@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:18 UTC
+updated: 01-12-2026 14:30 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -50,3 +50,19 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: brief: fn6-job-costing drafted
 note: Phase 5 design §8.2, FN6 (Job costing and project profit; needs J6, TC3 and FN5: J6 and TC3 queued on their branches, FN5 briefed on feat/fn5-expense-approval, which creates job_cost_entries; read those run files there). Tier A. Revenue from linked sales vouchers without GST (phase5 §2). On the critical path (FN6 → RP1b).
+
+lane: 292
+role: brief
+branch: feat/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: brief: hr4-ca-export drafted
+note: Phase 5 design, HR4 (The monthly export for the CA; needs HR2, HR3 and FN5, each briefed on feat/hr2-attendance-review, feat/hr3-incentives and feat/fn5-expense-approval: read those run files there). Tier A. The salary export inputs only (phase5 §2); the .xlsx sheet is HR4's (FN5's point 7).
+
+lane: 293
+role: brief
+branch: feat/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: brief: ag3-chief-of-staff drafted
+note: Phase 6 design, AG3 (Chief of Staff; needs AU1, queued on feat/au1-autonomy, and RP1a, building on feat/rp1a-reports: read both run files there; RP1 was split, DECISIONS 01-12-2026). Tier A. The 08:00 IST briefing with no cost in its narrative (phase6 §2 question 4); agent:chief gets reports.read (RP1a's point 2). The live eval script and workflow lines stay with G6.
