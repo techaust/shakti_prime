@@ -5,9 +5,9 @@
 | Branch | `feat/rp1a-reports` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC) |
-| State | fixes reported (the review's nine findings and the lead's decision on item 5, 01-12-2026) |
-| Next step | the lead reads the fix diff, then integration (Linux baselines, the `checks-ok` label for `js-budget.json`) |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC); integration prep by a subagent of the lead's cloud session, Opus 5.5 at high, 01-12-2026 18:55 to 19:50 UTC (blocked at the audit) |
+| State | integration prep blocked: `main` `c17dedb5` (D2) merged in and D2's parts added, every check green but `pnpm audit` (a new `minimatch` advisory, outside the merge); no Linux baselines made |
+| Next step | the lead settles the `minimatch` advisory on `main` (outside this slice), then the Linux baselines of the three projects and the pull request (`checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
@@ -279,3 +279,66 @@ No critical or high finding: nothing blocks the merge. Two medium findings and s
 - Journeys: none run in this session (no sign-in here). Not run: all five of `apps/web/e2e/reports.spec.ts`, and `targets.spec.ts`'s `home-executive` and `home-general-manager`. The builder ran `reports.spec.ts` on `desktop-light` only. `desktop-dark` and `phone` have not been run by anyone.
 - Layout: no new or changed screenshot is committed (`reports-library`, `reports-funnel`, and the changed `home-executive` and `home-general-manager` are the lead's to make in Linux), so check 7 is open until the baselines exist.
 - `pnpm build` and `js-budget` were not re-run; I relied on the builder's figures.
+
+## Integration
+
+### 01-12-2026, integration prep: blocked at the audit (a subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345, app 3045)
+**`main` taken in:** `c17dedb5` (D2 #347 merged) by the merge commit `c6396ce16`. RP1a has no migrations, so nothing moved.
+- Conflicts: `apps/web/messages/en.json` (`merge-json.py`, no key changed on both sides), `tools/copy-lint/copy-lint.config.json` (`merge-copylint.py`; 346 button keys, none twice, every one of `main`'s kept, RP1a's `reportsLink` and `openAgeing` added), `apps/web/src/screens/contract-values.ts` (`merge-union.py`, the import list: RP1a's report types beside D2's dispatch types).
+- Every other file both sides changed, read by hand: `js-budget.json`, `activity-details.tsx`, `client-namespaces.ts`, `nav.ts`, `audit.ts`, `contract-values.test.ts`, SECURITY, the contracts' and domain's indexes, the permission catalogue and seed, the command registry, `reader-parity.test.ts`, `agent-refusals.test.ts`. Each is the two sides' blocks side by side.
+- Shared lists checked for a key used twice, with none found: the Activity log's `ACTIONS` (330), `CODE_GROUPS` (110) and `FIELD_KINDS` (457, so `report`, `from`, `to` and `groupBy` still have one kind each), the copy lint's button keys, and the agent sweep's `INPUTS` and `PEOPLE_ONLY_INPUTS`.
+- `pnpm install --offline --frozen-lockfile`: lockfile up to date. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs`: regenerated, no change. `pnpm typecheck` right after the merge: 12 tasks successful.
+
+**D2's parts added (point 10), in `fb0f929f1`, `f0c61dc7f`, `879e61e15` and `97f4c747a`:**
+- **Order fulfilment time** (`fulfilment`, `/reports/fulfilment`, the library's fourth entry):
+  - Contracts: `REPORT_KEYS`, `REPORT_ROWS_MAX.fulfilment` (10: one row per business line), `FulfilmentFilters`, `FulfilmentInput`, `FulfilmentDto`, and the export and `ReportDto` unions.
+  - The query: `packages/domain/src/queries/reports/fulfilment.ts`, `readFulfilment`. The orders confirmed in the period (not cancelled), by business line (the lead's pipeline segment; `dealer_wholesale` for a dealer's order with no lead). For each line: the orders; those delivered in full (`dispatched`, `invoiced`, `closed`); the median and 90th-percentile days from `confirmed_at` to the last delivered dispatch (`dispatches.delivered_at`); those still open (`confirmed`, `partially_dispatched`); and the oldest open order's whole days since confirmed. It returns the same figures as totals, and no value or cost.
+  - Grants (`REPORT_GRANT`, the library's entry and the export's guard): `crm.account.read` and `crm.lead.read` at own (the orders, opened as loan status opens them), and `inventory.stock.read` at own. That last one is the brief's "D2's dispatch read": each order's Dispatch tab (`listOrderDispatches`) joins the hubs, which only `inventory.stock.read` reads (`warehouses_read`), so without it a Sales Team Lead would be timed on dispatches their own tab does not show. So the Executive, General Manager, Project Manager and Accounts read it. The Sales Team Lead and Inventory Manager do not. SECURITY's report-library line and phase6's `Built (RP1a)` record say so.
+  - The web side: the library entry, the table (business line, Orders confirmed, Delivered in full, Usual days (median), Days for 9 in 10 orders, Still open, Days the oldest open order has waited) and its file, the Activity log's name of the report, and the `en.json` lines.
+- **The e-way bill figure** (`homeSlas`' `ewayBillsMissing`, the General Manager's "Dispatches ready but missing an e-way bill"): dispatches `ready` with no `eway_bills` row for which `app.dispatch_needs_eway()` answers yes, so a transfer's value, a cost, is never read. It is counted with the oldest's `state_changed_at`, for holders of `inventory.stock.read` or `inventory.dispatch.write` at entity (the function's own gate), and null otherwise.
+- **Tests:**
+  - `reports.test.ts`: 24 to 25. The per-role loop compares fulfilment with the orders list, each order's page (`confirmedAt`) and its Dispatch tab, in total and per business line, for 9 roles, and refuses the roles without the grants. A fixed-figure case covers both business lines and the totals (median 4.5, 90th percentile 6.5). The gates refuse without each grant and for another company. The key scan covers `FulfilmentDto`.
+  - `reports-export.test.ts`: 10 to 11. The download equals the screen and is audited `{ report, from, to, rowCount }`; the Inventory Manager is refused at the guard with `crm.lead.read`.
+  - `home-reports.test.ts`: 9 to 10. Five seeded dispatches: ready above the threshold with no bill (counted), ready with a bill, ready at the threshold, a draft and one in transit. The count rises by 1 and `at` is checked. The team lead's figure is null.
+  - `reader-parity.test.ts`: `readFulfilment`. The web `reports.test.ts` (15 to 16): the fulfilment table and file, with an empty median for a line none delivered.
+  - `reports.spec.ts`, 7 to 8 journeys: the General Manager opens Time to deliver orders from the library (with axe) and sees the e-way bill figure on the home page. Not run here (the baselines below were not made).
+  - The fixture (`tests/fixtures/report-data.ts`) gains a dealer's order and four delivered dispatches, numbered as `app.dispatch_create()` numbers them. `removeReportData()` takes them away after each file, since D2's "delivered today" section would count a dispatch dated in the fixture's far-off year.
+- **`EXPLAIN (ANALYZE)` at volume** (`tests/spike/reports-explain.ts`, now with a hub, two in three of 4,920 confirmed orders delivered in full or in part by a dispatch each, and 300 dispatches ready above the threshold, half with a bill):
+  - Fulfilment over a year: 42 and 35 ms for the Executive (rows, then totals) and 34 and 62 ms for the General Manager. The orders come through the `confirmed_at` bitmap and each order's dispatches through `dispatches_order_idx`.
+  - The e-way bill figure: 5.7 ms through `dispatches_entity_state_idx`, with an anti-join on `eway_bills`; 150 counted.
+  - No index is needed.
+
+**Checks** (`integrate.sh` in parts through `heavy.sh`, on its fresh Postgres on 54340; the e2e step not run):
+| Step | Result |
+|---|---|
+| install, lint, format, copylint, generated, typecheck | all `rc=0` |
+| unit | `rc=0`: contracts 349, db 191, domain 3352 (132 files), web 1393 and 1 skipped (186 files), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 and 1 skipped, field 52; `Tasks: 12 successful` |
+| security | `rc=0`: db 2492 (80 files), domain 1956 (137 files), web 569 and 2 skipped (49 files); `Tasks: 4 successful` |
+| dbverify | `rc=0`: "every migration is applied as it is on disk" |
+| **audit** | **`rc=1`, outside the merge** (below) |
+| build | `rc=0` |
+| jsbudget | `rc=1` at first: `/inventory/stock/[entityId]/[itemId]` 251.0 kB over its 251. Fixed in `af60b2cec`; the rerun passed: "Every page is within its budget (99 pages)" |
+| gitleaks | `rc=0`: 26 commits scanned, no leaks found |
+
+**The block: `pnpm audit --audit-level=moderate`** fails on an advisory against `main`'s own dependency tree. RP1a changes no `package.json`, `pnpm-workspace.yaml` or `pnpm-lock.yaml`; each equals `main`'s, which holds `minimatch@11.0.5`. The failure lines:
+```
+high | minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`)
+Vulnerable versions >=11.0.0 <=11.0.6 | Patched versions >=11.0.7
+Paths apps__web>@sentry/nextjs>@sentry/bundler-plugins>glob>minimatch; .>typescript-eslint>@typescript-eslint/parser>@typescript-eslint/typescript-estree>minimatch; ... Found 20 paths
+More info https://github.com/advisories/GHSA-cf2h-pxjq-68xw
+1 vulnerabilities found. Severity: 1 high. 4 ignored: 4 moderate
+```
+The cure is a dependency bump or an `auditConfig.ignoreGhsas` line in `pnpm-workspace.yaml` on `main`. Both are a lockfile or checks-file change that a slice must not make, so the prep stops here.
+
+**`js-budget.json`** (a checks file: the pull request needs the owner's `checks-ok`):
+- Kept RP1a's two new entries, unchanged: `/reports` 202 kB (measured 192.1) and `/reports/[report]` 258 kB (measured 245.8).
+- Dropped RP1a's raise of `/inventory/valuation`: it measures 246.1 kB with its download, within `main`'s 250, so its entry is `main`'s again, reason included.
+- Raised `/inventory/stock/[entityId]/[itemId]` from 251 to 252 kB, with a reason line. It measured 251.0 kB with RP1a's Reports menu entry beside D2's Dispatch entry, the same menu growth D2's own `/price-master` raise on `main` names.
+
+**Not done:** the Linux baselines (desktop-light, desktop-dark, phone), stopped by the audit as the lead's instruction for a failure outside the merge says. Nothing of them is committed. The expected pictures are unchanged from the done report: `reports-library` and `reports-funnel` are new; `home-executive`, `home-general-manager` and the menu's change, and now also from the library's fourth entry and the General Manager's sixth service figure.
+
+**Decisions the brief did not settle:**
+1. Fulfilment needs `inventory.stock.read` beside the two order grants, so its figures equal what each order's Dispatch tab shows the same viewer; a Sales Team Lead does not read it (above).
+2. "The orders still open with their age" is a count per business line with the oldest's days since confirmed, as loan status shows its states, not a list of orders (no name or number leaves the report).
+3. An order is delivered in full when it is `dispatched`, `invoiced` or `closed` (D2 moves it there with its last line delivered). Its days run to its last delivered dispatch. A partly delivered order is open and is not timed.
+4. The e-way bill figure counts a dispatch with no bill recorded at all. One whose bill has lapsed or names another vehicle is D2's gate's to refuse at departure, and not counted here.
