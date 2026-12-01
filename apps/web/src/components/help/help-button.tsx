@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { helpScreenOf } from '../../help/registry';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { OPEN_HELP_EVENT } from './open-help';
 
 /** The panel is not part of a page's first load: it is fetched when Help is first opened. */
 const HelpPanel = dynamic(() => import('./help-panel').then((m) => m.HelpPanel));
@@ -20,7 +21,10 @@ function preloadPanel(): void {
  * Help in the top bar (HP1, docs/03-roadmap-appendix/phase7.md §4): the button and the `?` key open
  * the help of the screen the person is on, in a panel from the right, with the feedback form and
  * their role's one-page guide. The key is the screen's own where it uses it
- * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere.
+ * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere. Below the
+ * `md` breakpoint the button is hidden, since the top bar would no longer fit a phone's width, and
+ * the account menu's "Help for this screen" opens the panel (`openHelp`); the key works on every
+ * width.
  */
 export function HelpButton() {
   const t = useTranslations('help');
@@ -41,9 +45,15 @@ export function HelpButton() {
       setWanted(true);
       setOpen((current) => !current);
     }
+    function onOpen() {
+      setWanted(true);
+      setOpen(true);
+    }
     window.addEventListener('keydown', onKey);
+    window.addEventListener(OPEN_HELP_EVENT, onOpen);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_HELP_EVENT, onOpen);
     };
   }, []);
 
@@ -57,6 +67,7 @@ export function HelpButton() {
         aria-keyshortcuts="?"
         aria-haspopup="dialog"
         aria-expanded={open}
+        className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
         onClick={() => {

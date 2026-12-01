@@ -897,6 +897,7 @@
     "inboxMore": "99+",
     "inboxMoreLabel": "Agent Inbox, more than 99 waiting",
     "notificationSettings": "Notification settings",
+    "helpForScreen": "Help for this screen",
     "paletteOrder": "Order for {name}",
     "incomingCall": {
       "title": "Incoming call",

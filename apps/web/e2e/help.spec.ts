@@ -5,6 +5,7 @@ import {
   expect,
   expectNoAxeViolations,
   projectName,
+  showCompany,
   signedInAs,
   snap,
   test,
@@ -17,9 +18,17 @@ import { storageStatePath } from './support/users';
 // centre with its words; a person downloads their role's one-page guide; and every guide prints
 // light on one A4 page.
 
-/** The help panel, opened with the top bar's Help button. */
+/**
+ * The help panel, opened with the top bar's Help button, or on a phone, whose top bar has no room
+ * for it, with the account menu's "Help for this screen".
+ */
 async function openHelp(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  if (projectName() === 'phone') {
+    await page.getByRole('button', { name: 'Your account' }).click();
+    await page.getByRole('menuitem', { name: 'Help for this screen' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+  }
   const panel = page.getByRole('dialog', { name: title });
   await expect(panel).toBeVisible();
   // The help is read when the panel opens; its first heading shows once it has arrived.
@@ -93,6 +102,32 @@ test.describe('the help panel', () => {
     expect(pdf.headers()['content-type']).toBe('application/pdf');
     expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     await tab.close();
+  });
+});
+
+test.describe('the top bar on a phone', () => {
+  test.use(signedInAs('executive'));
+  test.beforeEach(() => {
+    test.skip(projectName() !== 'phone', 'the top bar keeps its Help button on md and wider');
+  });
+
+  test('fits the screen with every button of an Executive, and Help opens from the account menu', async ({
+    page,
+  }) => {
+    await page.goto('/home');
+    await showCompany(page, 'All companies');
+    // The company switcher, Search, the bell, Agent Inbox and the account menu: the page is no
+    // wider than the screen, so nothing scrolls sideways and a dialog opens in its middle.
+    await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeHidden();
+    const widths = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      screen: window.innerWidth,
+    }));
+    expect(widths.page).toBe(widths.screen);
+    const panel = await openHelp(page, 'Home');
+    await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
   });
 });
 
