@@ -625,6 +625,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
       // person behind each claim the caller reads (the approvers' lists).
       'app.expense_claimants(uuid[])',
+      'app.expense_managed_employees()',
       'app.expense_manages(uuid)',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).

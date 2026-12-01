@@ -247,6 +247,27 @@ export async function listExpenseClaims(
     total: c.total,
   };
   const notMine = own.length === 0 ? [] : [notInArray(c.employeeId, own)];
+  // A team approver alone reads the people they manage (and their own claims): the list names
+  // those people first, so the claims' employee index serves it rather than a check per claim.
+  const teamOnly =
+    !hasGrant(ctx.principal.permissions, 'finance.expense.approve', 'entity') &&
+    !hasGrant(ctx.principal.permissions, 'finance.expense.verify', 'entity') &&
+    !hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity');
+  const managedIds = teamOnly
+    ? (
+        (await ctx.tx.execute(
+          sql`select id::text as id from app.expense_managed_employees() as id`,
+        )) as unknown as { id: string }[]
+      ).map((r) => r.id)
+    : [];
+  // An empty list names nobody: `false`, so a team approver who manages no one sees only their own.
+  const managed = managedIds.length === 0 ? sql`false` : inArray(c.employeeId, managedIds);
+  const people = (withOwn: boolean): SQL[] =>
+    !teamOnly
+      ? []
+      : withOwn && own.length > 0
+        ? [sql`(${managed} or ${inArray(c.employeeId, own)})`]
+        : [managed];
   let rows: ClaimListRow[];
   if (input.view === 'waiting') {
     const can = deciderGrants(ctx);
@@ -259,6 +280,7 @@ export async function listExpenseClaims(
             eq(c.entityId, input.entityId),
             eq(c.state, state),
             ...notMine,
+            ...people(false),
             ...extra,
             ...(after === undefined
               ? []
@@ -292,6 +314,7 @@ export async function listExpenseClaims(
         and(
           eq(c.entityId, input.entityId),
           eq(c.state, input.view),
+          ...people(true),
           ...(after === undefined
             ? []
             : [
@@ -305,7 +328,7 @@ export async function listExpenseClaims(
   const more = rows.length > limit;
   const shown = rows.slice(0, limit);
   const ids = shown.map((r) => r.id);
-  const people = await readClaimants(ctx.tx, ids);
+  const names = await readClaimants(ctx.tx, ids);
   const l = schema.expenseLines;
   const over =
     ids.length === 0
@@ -323,7 +346,7 @@ export async function listExpenseClaims(
     items: shown.map((row) => ({
       id: row.id,
       entityId: row.entityId,
-      person: people.get(row.id)?.name ?? '',
+      person: names.get(row.id)?.name ?? '',
       state: row.state as ExpenseClaimState,
       submittedAt: (row.submittedAt ?? new Date(0)).toISOString(),
       total: row.total,

@@ -157,6 +157,14 @@ async function main(): Promise<void> {
   });
   const ids = await seed(accountsRow.id);
   const lead = principalFor('sales_team_lead', [1], { id: ids.lead });
+  // listExpenseClaims reads a team approver's people first, then names them in the list's read.
+  const managed = await asPrincipal(lead, async (ctx) =>
+    (
+      (await ctx.tx.execute(
+        sql`select id::text as id from app.expense_managed_employees() as id`,
+      )) as unknown as { id: string }[]
+    ).map((r) => r.id),
+  );
   const [counts] = await asMigrator(
     (m) => m<{ claims: number; lines: number; runs: number }[]>`
       select (select count(*)::int from expense_claims) as claims,
@@ -169,15 +177,19 @@ async function main(): Promise<void> {
   await explain(
     'Accounts waiting: approved by a manager, not by Accounts',
     accounts,
-    waiting('manager_approved', sql`and c.manager_approved_by is distinct from ${accounts.id}::uuid`),
+    waiting(
+      'manager_approved',
+      sql`and c.manager_approved_by is distinct from ${accounts.id}::uuid`,
+    ),
   );
   await explain('GM waiting: submitted', gm, waiting('submitted'));
   await explain(
-    'team lead waiting: submitted, the people he manages (row security)',
+    'team lead waiting: submitted, the people he manages (app.expense_managed_employees())',
     lead,
     waiting(
       'submitted',
-      sql`and c.employee_id not in (select e.id from employees e where e.user_id = ${ids.lead}::uuid)`,
+      sql`and c.employee_id not in (select e.id from employees e where e.user_id = ${ids.lead}::uuid)
+          and c.employee_id = any (string_to_array(${managed.join(',')}, ',')::uuid[])`,
     ),
   );
   await explain(
