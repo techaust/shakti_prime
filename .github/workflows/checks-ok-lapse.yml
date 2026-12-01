@@ -1,13 +1,16 @@
 name: Checks-ok lapses
 
 # The owner's `checks-ok` label approves a pull request's changes to the checks as they stood when
-# the owner read them (owner, 13-10-2026). A later push that changes the checks again takes the
-# label off, so the owner reads the pull request again before it can merge. Only the owner adds
-# the label (AGENTS.md §8).
+# the owner read them (owner, 13-10-2026). A later push takes the label off, so the owner reads the
+# pull request again before it can merge, unless it only took main into the branch, without a
+# conflict, for every checks file the pull request changes. Only the owner adds the label
+# (AGENTS.md §8).
 #
 # It runs from main (`pull_request_target`), checks out nothing and runs nothing from the pull
-# request; every value reaches the shell through `env`. A commit the merge workflow makes when it
-# takes main into a branch uses the workflow's token, which starts no workflow, so the label stays.
+# request: the files it judges are fetched as data into the runner's temp folder and only compared
+# and merged by path (`cmp`, `git merge-file`, outside any repository); every value reaches the
+# shell through `env`. A commit the merge workflow makes when it takes main into a branch uses the
+# workflow's token, which starts no workflow, so the label stays.
 on:
   pull_request_target:
     types: [synchronize]
@@ -21,19 +24,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # Reading the pushed files and the package.json files of a private repository.
+      # Reading the compared files and the package.json files of a private repository.
       contents: read
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
       BEFORE: ${{ github.event.before }}
       AFTER: ${{ github.event.after }}
-      # The paths that define the checks, kept equal to `checks_path` in automerge.yml
-      # (apps/web/src/merge-workflows.test.ts), the agents' prompts and live eval files among them
-      # (AU1); the `scripts` of a package.json are compared below.
-      CHECKS: |
+      # The pull request's own changes at a commit are GitHub's three-dot comparison of the base
+      # branch with it, which diffs from their merge base. The label stays only when, for every
+      # file either side's comparison lists (before the push and after it) that is a checks file,
+      # the file at the pushed commit is the clean three-way merge of the file before the push
+      # (ours), at the earlier merge base (base) and at the later one (theirs, main's side): the
+      # push only took main into the branch for it. An absent file is absent, not empty: when
+      # two sides are the same the merge is the third, absent or not, and otherwise a file added
+      # or deleted on one side and changed on another, or a conflict in `git merge-file`, takes
+      # the label off. A package.json's `scripts` are merged the same way key by key, so a script
+      # main changed is kept and one both sides changed differently takes the label off. So does
+      # a commit that cannot be compared, a comparison with no merge base or at GitHub's 300
+      # files, a file that cannot be read or is over the contents API's size limit.
+      # `judged` reads the two comparisons and prints `lapse<TAB><why>`, or a line
+      # `checks<TAB><path>` or `scripts<TAB><path>` per file to judge, each path's parts
+      # %-encoded, so a name prints on one line and goes into the address as it is. The paths
+      # that define the checks are kept equal to `checks_path` in automerge.yml
+      # (apps/web/src/merge-workflows.test.ts, which runs these definitions too), the agents'
+      # prompts and live eval files among them (AU1).
+      OWN_CHECKS: |
         def checks_path:
           test("^\\.github/")
           or test("(^|/)turbo\\.jsonc?$")
@@ -47,39 +66,150 @@ jobs:
           or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
           or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
           or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
-        [.[] | .filename, (.previous_filename // empty)] | map(select(checks_path)) | unique
+        def judged:
+          .[0] as $before
+          | .[1] as $after
+          | if $before.merge_base == null or $after.merge_base == null then
+              "lapse\tthe pull request's own changes could not be found"
+            elif ($before.files | length) >= 300 or ($after.files | length) >= 300 then
+              "lapse\tthe pull request changes more files than GitHub lists"
+            else
+              [$before, $after | .files[] | .filename, (.previous_filename // empty)]
+              | unique[]
+              | (if checks_path then "checks"
+                 elif test("(^|/)package\\.json$") then "scripts"
+                 else empty end) as $kind
+              | "\($kind)\t\(split("/") | map(@uri) | join("/"))"
+            end;
+        def scripts_merge:
+          if any(.[]; type != "object") then "the scripts are not a list of names and commands"
+          else
+            .[0] as $ours | .[1] as $base | .[2] as $theirs | .[3] as $pushed
+            | [[.[] | keys[]] | unique[]
+               | . as $key
+               | [$ours, $base, $theirs, $pushed | if has($key) then [.[$key]] else [] end]
+               | . as [$o, $b, $t, $p]
+               | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
+               | select($merged == null or $merged != $p)
+               | $key]
+            | if length == 0 then empty else "the scripts \(join(", "))" end
+          end;
     steps:
-      - name: Read the push, and take the label off when it changes the checks
+      - name: Judge whether the push only took main into the branch for the checks
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
           lapse() {
+            trap - ERR
             say "Pull request ${NUMBER}: $1; checks-ok taken off for the owner to read it again."
             gh pr edit "$NUMBER" --remove-label checks-ok
             exit 0
           }
-          # The `scripts` of a package.json at a commit, or null where the file is not.
-          scripts_at() {
-            gh api "repos/${GH_REPO}/contents/$1?ref=$2" --jq .content 2> /dev/null \
-              | base64 -d | jq -c '.scripts // {}' || echo null
+          # Anything else that fails on the way counts as a push that could not be judged. `set -E`
+          # hands the trap to command substitutions too: there it only fails the subshell, so the
+          # failure reaches the main shell, whose trap takes the label off once.
+          trap 'if [ "$BASHPID" != "$$" ]; then exit 1; fi; lapse "the push could not be judged"' ERR
+          # The pull request's own changes at a commit: the merge base with the base branch, and
+          # every file changed since (GitHub lists at most 300).
+          own_changes() {
+            gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" \
+              --jq '{merge_base: .merge_base_commit.sha,
+                     files: [.files[]? | {filename, previous_filename}]}'
           }
-          # Every file the push changed (GitHub lists at most 300; a longer push counts as changing
-          # the checks). A push that cannot be compared, a force push of lost commits for one,
-          # counts the same way.
-          if ! pushed=$(gh api "repos/${GH_REPO}/compare/${BEFORE}...${AFTER}" \
-            --jq '[.files[]? | {filename, previous_filename}]'); then
-            lapse "the push could not be compared with the commit before it"
-          fi
-          if [ "$(jq length <<< "$pushed")" -ge 300 ]; then
-            lapse "the push changed more files than GitHub lists"
-          fi
-          checks=$(jq -r "$CHECKS | join(\", \")" <<< "$pushed")
-          if [ -n "$checks" ]; then lapse "the push changed ${checks}"; fi
-          while IFS= read -r path; do
-            [ -n "$path" ] || continue
-            if [ "$(scripts_at "$path" "$BEFORE")" != "$(scripts_at "$path" "$AFTER")" ]; then
-              lapse "the push changed the scripts of ${path}"
+          work="${RUNNER_TEMP}/checks-ok"
+          rm -rf "$work"
+          mkdir -p "$work"
+          # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
+          # the commit has no such file; fails when it cannot be read whole.
+          fetch() {
+            rm -f "$3"
+            if gh api "repos/${GH_REPO}/contents/$1?ref=$2" > "$work/response" 2> "$work/error"; then
+              jq -e 'type == "object" and .type == "file" and .encoding == "base64"
+                     and (.content | type) == "string"' "$work/response" > /dev/null || return 1
+              jq -r .content "$work/response" | base64 -d > "$3"
+            elif grep -q 'HTTP 404' "$work/error"; then
+              return 0
+            else
+              return 1
             fi
-          done < <(jq -r '[.[] | .filename, (.previous_filename // empty)]
-                          | map(select(test("(^|/)package\\.json$"))) | unique[]' <<< "$pushed")
-          say "Pull request ${NUMBER}: the push changed no check; checks-ok stays."
+          }
+          # Whether two files are the same, an absent one the same only as another absent one.
+          same() {
+            if [ -e "$1" ] && [ -e "$2" ]; then
+              cmp -s "$1" "$2"
+            else
+              [ ! -e "$1" ] && [ ! -e "$2" ]
+            fi
+          }
+          copy() {
+            rm -f "$2"
+            if [ -e "$1" ]; then cp "$1" "$2"; fi
+          }
+          # The clean three-way merge of ours ($1), base ($2) and theirs ($3) into $4, absent where
+          # it deletes the file; fails on a conflict.
+          merge() {
+            if same "$1" "$2"; then
+              copy "$3" "$4"
+            elif same "$3" "$2" || same "$1" "$3"; then
+              copy "$1" "$4"
+            elif [ -e "$1" ] && [ -e "$2" ] && [ -e "$3" ]; then
+              git merge-file -p "$1" "$2" "$3" > "$4"
+            else
+              return 1
+            fi
+          }
+          # The `scripts` of a package.json as JSON, `{}` where the file is absent; fails unless the
+          # file holds one JSON object.
+          scripts_of() {
+            if [ -e "$1" ]; then
+              jq -sc 'if length == 1 and (.[0] | type) == "object" then .[0].scripts // {}
+                      else error("not one object") end' "$1"
+            else
+              echo '{}'
+            fi
+          }
+          if ! before=$(own_changes "$BEFORE"); then
+            lapse "the commit before the push could not be compared with ${BASE_REF}"
+          fi
+          if ! after=$(own_changes "$AFTER"); then
+            lapse "the pushed commit could not be compared with ${BASE_REF}"
+          fi
+          judged=$(printf '%s\n' "$before" "$after" | jq -rs "${OWN_CHECKS} judged")
+          base_before=$(jq -r '.merge_base // empty' <<< "$before")
+          base_after=$(jq -r '.merge_base // empty' <<< "$after")
+          n=0
+          while IFS=$'\t' read -r kind path; do
+            [ -n "$kind" ] || continue
+            if [ "$kind" = lapse ]; then lapse "$path"; fi
+            n=$((n + 1))
+            dir="$work/$n"
+            mkdir "$dir"
+            for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
+              if ! fetch "$path" "${side#* }" "$dir/${side%% *}"; then
+                lapse "${path} could not be read whole at ${side#* }"
+              fi
+            done
+            if [ "$kind" = checks ]; then
+              if ! merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged"; then
+                lapse "taking main into the branch conflicts in ${path}"
+              fi
+              if ! same "$dir/merged" "$dir/pushed"; then
+                lapse "the push changed ${path} beyond taking main into the branch"
+              fi
+            else
+              scripts=''
+              for side in ours base theirs pushed; do
+                if ! one=$(scripts_of "$dir/$side"); then
+                  lapse "the scripts of ${path} could not be read"
+                fi
+                scripts+="${one}"$'\n'
+              done
+              if ! changed=$(jq -rs "${OWN_CHECKS} scripts_merge" <<< "$scripts"); then
+                lapse "the scripts of ${path} could not be read"
+              fi
+              if [ -n "$changed" ]; then
+                lapse "the push changed ${changed} of ${path} beyond taking main into the branch"
+              fi
+            fi
+          done <<< "$judged"
+          say "Pull request ${NUMBER}: the push only took main into the branch for the checks; checks-ok stays."

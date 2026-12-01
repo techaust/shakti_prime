@@ -11,6 +11,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -135,7 +136,7 @@ async function freshItem(): Promise<string> {
   const id = newId();
   await asMigrator(
     (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
-      values (${id}, ${`RC-${id.slice(-12)}`}, ${`Race item ${id.slice(-12)}`}, 'pump', '8413', 'nos', false, true)`,
+      values (${id}, ${`RC-${inLetters(id.slice(-12))}`}, ${`Race item ${inLetters(id.slice(-12))}`}, 'pump', '8413', 'nos', false, true)`,
   );
   return id;
 }
@@ -152,7 +153,7 @@ async function freshKit(...itemIds: string[]): Promise<string> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into kits (id, sku, name)
-        values (${id}, ${`RCK-${id.slice(-12)}`}, ${`Race kit ${id.slice(-12)}`})`;
+        values (${id}, ${`RCK-${inLetters(id.slice(-12))}`}, ${`Race kit ${inLetters(id.slice(-12))}`})`;
       for (const itemId of itemIds) {
         await tx`insert into kit_components (id, kit_id, item_id, qty)
           values (${newId()}, ${id}, ${itemId}, 1)`;

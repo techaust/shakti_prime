@@ -1,6 +1,12 @@
 import { ErrorEnvelope, DuplicateScanWorkerResponse, newId } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, closeDb, createTestPrincipal, createTestTeam } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  createTestTeam,
+  testTag,
+} from '@shakti/db/testing';
 import type * as Domain from '@shakti/domain';
 import { createHash, createHmac, randomInt } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +118,7 @@ async function liveCompanies(): Promise<number[]> {
   return live;
 }
 
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 
 /**
  * A mobile number no contact holds yet: 8 random digits, drawn again while the number is taken.

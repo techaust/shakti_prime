@@ -1,5 +1,5 @@
 {
-  "id": "01dc518f-1b69-4eaf-b159-67fc805218b7",
+  "id": "c40e23a8-990f-4518-a11b-b60b96aaa21a",
   "prevId": "b2351eef-778f-4ba3-bccd-8c7d84d031a5",
   "version": "7",
   "dialect": "postgresql",
@@ -889,30 +889,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "result_id": {
-          "name": "result_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refusal_reason": {
-          "name": "refusal_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_at": {
-          "name": "reversed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reversed_by": {
-          "name": "reversed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -945,56 +921,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_actions_result_idx": {
-          "name": "agent_actions_result_idx",
-          "columns": [
-            {
-              "expression": "result_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_actions\".\"result_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_actions_executed_idx": {
-          "name": "agent_actions_executed_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "agent",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "action_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_actions\".\"state\" = 'executed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1149,19 +1075,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "agent_actions_reversed_by_principals_id_fk": {
-          "name": "agent_actions_reversed_by_principals_id_fk",
-          "tableFrom": "agent_actions",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "reversed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "agent_actions_created_by_principals_id_fk": {
           "name": "agent_actions_created_by_principals_id_fk",
           "tableFrom": "agent_actions",
@@ -1235,18 +1148,6 @@
         "agent_actions_input_size_check": {
           "name": "agent_actions_input_size_check",
           "value": "pg_column_size(\"agent_actions\".\"input_json\") <= 4000 and (\"agent_actions\".\"decided_input_json\" is null or pg_column_size(\"agent_actions\".\"decided_input_json\") <= 4000)"
-        },
-        "agent_actions_result_check": {
-          "name": "agent_actions_result_check",
-          "value": "\"agent_actions\".\"result_id\" is null or (\"agent_actions\".\"state\" <> 'proposed' and \"agent_actions\".\"state\" <> 'shadowed' and \"agent_actions\".\"state\" <> 'approved' and \"agent_actions\".\"state\" <> 'rejected' and \"agent_actions\".\"state\" <> 'dismissed')"
-        },
-        "agent_actions_reversed_check": {
-          "name": "agent_actions_reversed_check",
-          "value": "(\"agent_actions\".\"reversed_at\" is null) = (\"agent_actions\".\"reversed_by\" is null) and (\"agent_actions\".\"reversed_at\" is null or \"agent_actions\".\"result_id\" is not null)"
-        },
-        "agent_actions_refusal_check": {
-          "name": "agent_actions_refusal_check",
-          "value": "\"agent_actions\".\"refusal_reason\" is null or (\"agent_actions\".\"autonomy\" <> 'shadow' and \"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"autonomy\" <> 'automatic' and \"agent_actions\".\"refusal_reason\" ~ '^[a-z_]{1,64}$')"
         }
       },
       "isRLSEnabled": false
@@ -1297,18 +1198,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "demoted_at": {
-          "name": "demoted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "demotion_cause": {
-          "name": "demotion_cause",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1386,14 +1275,6 @@
         "agent_configs_agent_check": {
           "name": "agent_configs_agent_check",
           "value": "\"agent_configs\".\"agent\" like 'agent:%'"
-        },
-        "agent_configs_demotion_cause_check": {
-          "name": "agent_configs_demotion_cause_check",
-          "value": "\"agent_configs\".\"demotion_cause\" in ('unedited_share_low', 'reversed')"
-        },
-        "agent_configs_demoted_check": {
-          "name": "agent_configs_demoted_check",
-          "value": "(\"agent_configs\".\"demoted_at\" is null) = (\"agent_configs\".\"demotion_cause\" is null)"
         },
         "agent_configs_autonomy_check": {
           "name": "agent_configs_autonomy_check",

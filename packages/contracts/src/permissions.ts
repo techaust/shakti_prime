@@ -199,6 +199,10 @@ export const PERMISSION_KEYS = [
   // each Automatic action type's last seven days and demotes it through one narrow definer.
   'agents.promotion.signoff',
   'agents.autonomy.demote',
+  // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
+  // only by the platform's worker principal, which reads the due milestones and queues each
+  // reminder through narrow definers, nothing more.
+  'finance.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -303,6 +307,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.milestones.process',
   // AU1 the nightly demotion check.
   'agents.autonomy.demote',
+  // FN3 collections.
+  'finance.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -498,6 +504,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.milestones.process': ['all'],
   // AU1 the nightly demotion check.
   'agents.autonomy.demote': ['all'],
+  // FN3 collections.
+  'finance.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

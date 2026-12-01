@@ -8,6 +8,7 @@ import {
   createTestTeam,
   createTestUser,
   principalFor,
+  testPhone,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -400,10 +401,7 @@ describe('routed work (PRD RPT-04 criterion 2)', () => {
   });
 
   describe('the consent the form captured (app.record_routed_consent, N1 review L2)', () => {
-    const phone = `+9193${newId()
-      .replace(/[^0-9]/g, '')
-      .slice(-8)
-      .padStart(8, '7')}`;
+    const phone = `+91${testPhone()}`;
     let contactWithPhone: string;
     let ownerContact: string;
 

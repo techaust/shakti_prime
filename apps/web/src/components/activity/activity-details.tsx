@@ -125,7 +125,14 @@ import {
   LOAN_DISPATCH_GATES,
   // Q1 labels
   LABEL_KINDS,
+  AGEING_KINDS,
 } from '../../screens/contract-values';
+// J3 customer documents and requirements
+import {
+  DOCUMENT_KINDS,
+  DOCUMENT_REQUIREMENT_KEYS,
+  DOCUMENT_STEPS,
+} from '../../screens/document-values';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
 import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
@@ -451,6 +458,7 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
   const playbook = useTranslations('playbook');
   const targets = useTranslations('targets');
   const integrations = useTranslations('integrations');
+  const documents = useTranslations('documents');
   return (group, value) => {
     switch (group) {
       case 'state': {
@@ -646,6 +654,19 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(BIN_KINDS, value) ? t(`values.binKind.${value}`) : wordsOf(value);
       case 'stockReason':
         return oneOf(STOCK_REASONS, value) ? t(`values.stockReason.${value}`) : wordsOf(value);
+      // J3 customer documents and requirements
+      case 'documentKind':
+        return oneOf(DOCUMENT_KINDS, value) ? documents(`kind.${value}`) : wordsOf(value);
+      case 'documentRequirement':
+        return oneOf(DOCUMENT_REQUIREMENT_KEYS, value)
+          ? documents(`requirement.${value}`)
+          : wordsOf(value);
+      case 'documentStep':
+        return oneOf(DOCUMENT_STEPS, value) ? documents(`step.${value}`) : wordsOf(value);
+      case 'documentState':
+        return value === 'filed' || value === 'unfiled'
+          ? documents(`state.${value}`)
+          : wordsOf(value);
       case 'warrantyClaimState':
         return oneOf(WARRANTY_CLAIM_STATES, value)
           ? t(`values.warrantyClaimState.${value}`)
@@ -695,6 +716,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(LOAN_DISPATCH_GATES, value) ? loans(`dispatchGate.${value}`) : wordsOf(value);
       case 'labelKind':
         return oneOf(LABEL_KINDS, value) ? t(`values.labelKind.${value}`) : wordsOf(value);
+      case 'ageingKind':
+        return oneOf(AGEING_KINDS, value) ? t(`values.ageingKind.${value}`) : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

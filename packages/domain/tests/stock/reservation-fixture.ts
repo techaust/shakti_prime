@@ -2,7 +2,7 @@
 // beside H1's stock fixture. Every code carries the run's tag, since the suites never clean the
 // shared tables. Values are test data, never copy or client figures.
 import { newId } from '@shakti/contracts';
-import { asMigrator } from '@shakti/db/testing';
+import { asMigrator, testTag } from '@shakti/db/testing';
 
 export interface ReservationFixture {
   tag: string;
@@ -26,7 +26,7 @@ export async function reservationFixture(
   ownerId: string,
   sitePin: string,
 ): Promise<ReservationFixture> {
-  const tag = newId().slice(-8).toUpperCase();
+  const tag = testTag(8).toUpperCase();
   const f: ReservationFixture = {
     tag,
     entityId,

@@ -121,6 +121,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // AU1 (docs/03-roadmap-appendix/phase6.md §5).
   'agents.promotion.signoff': 'Let an agent act on its own',
   'agents.autonomy.demote': 'Return agents to approval when their record slips',
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

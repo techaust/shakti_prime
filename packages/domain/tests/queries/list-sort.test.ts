@@ -7,6 +7,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -27,7 +28,7 @@ afterAll(closeDb);
  * to sit together in each order (a random tag for names, a random range for counts and times),
  * and the reading starts from a position just before them, as a cursor would.
  */
-const tag = `srt${newId().slice(-12)}`;
+const tag = `srt${testTag(12)}`;
 const MIN_ID = '00000000-0000-7000-8000-000000000000';
 const MAX_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 /** A count range no other run uses. */

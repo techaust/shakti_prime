@@ -14,6 +14,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   principalFor,
+  testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -150,7 +151,7 @@ function run<T>(principal: Principal, command: AnyCommand, input: unknown): Prom
 /** A refusal's code and catalogue reason. */
 const refused = (code: string, reason: string) => ({ code, details: { reason } });
 
-const phone = () => `95${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+const phone = () => testPhone();
 
 /** A sized household rooftop lead owned by the LC, its customer on the test tier. */
 async function sizedLead(): Promise<{ id: string; accountId: string }> {

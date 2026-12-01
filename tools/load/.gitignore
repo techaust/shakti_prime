@@ -1,0 +1,4 @@
+# The seed's state and the file k6 reads hold keys, an authenticator secret and live sessions.
+.out/
+# k6's summaries of a run.
+results/

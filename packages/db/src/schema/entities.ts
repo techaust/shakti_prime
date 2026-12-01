@@ -41,5 +41,10 @@ export const entities = pgTable(
       sql`${t.gstin} is null or ${t.gstin} ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'`,
     ),
     check('entities_pin_check', sql`${t.pin} is null or ${t.pin} ~ '^[1-9][0-9]{5}$'`),
+    // FN3: the UPI id customers pay to (a VPA), as `UpiIdSchema` takes it.
+    check(
+      'entities_upi_id_check',
+      sql`${t.upiId} is null or ${t.upiId} ~ '^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}$'`,
+    ),
   ],
 );
