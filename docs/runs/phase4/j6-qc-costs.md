@@ -677,3 +677,39 @@ What the pictures show (I opened or measured each one against `main`'s):
 - **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along. On desktop, J3's card had filled the last row, so Design preview opens a new row and the page is 108 pixels taller (2638 → 2746); the phone page is 110 taller (6430 → 6540).
 
 `qc-costs.spec.ts` (its four journeys) passes on all three projects, as do J3's and FN3's journeys.
+
+### Integration prep after D2 (01-12-2026, cloud VM, seat worktree `j6-qc-costs`, Postgres 54331, app 3031; `integrate.sh` on 54340)
+`main` at c17dedb5 (#347 D2, with #340 and #341 (the audit advisories), FN4 #337, H3 #343 and the documents #344 to #346 since the prep after 339) taken in by the merge commit 1e5abcfd, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says, over the blocked prep (27dcd1ef). #340 answers that prep's block: `main`'s audit now ignores GHSA-qxr8-q827-836c, and the audit step passes.
+- **The merge:** nine code lists conflicted (`contract-values.ts`, `schema/index.ts`, `testing/index.ts`, `enum-sync.test.ts`, `grants.test.ts`, `command/registry.ts`, `domain/src/index.ts`, `state-machines/registry.ts`, `agent-refusals.test.ts`); `merge-union.py` joined each as a plain union (J6's block, then `main`'s) and I read every hunk. `merge-json.py` found no key changed on both sides of `en.json`; `merge-copylint.py` took the copy-lint config (351 button keys, none twice).
+- **From `main`:** the twelve pictures both sides changed, `docs/data/`, `docs/state-machines/readme.md`, the migration journal and snapshots, and `js-budget.json`, with J6's two lines put back: the project page at 242 kB (it measures 234.4, over `main`'s 233) and `/settings/checklists` at 219 kB (a page of J6's own). J6's earlier 1 kB raise of `/calling` is dropped: `main` has its own 210, and the page measures 209.1.
+- **Then:** `pnpm install --offline --frozen-lockfile`; `renumber-migrations.mjs origin/main 27dcd1ef`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs`. `.env` has every key of `.env.example`, each database URL on 54331.
+- A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** J6's three now come after D2's 0316, with journal times after it: 0300 → 0317 `j6_qc_costs`, 0301 → 0318 `j6_qc_costs_rls`, 0302 → 0319 `j6_cost_write`. Their SQL is as written, except the two lines below in 0318. In DATABASE, the J6 rows now cite the new numbers (8 lines; FN4's and H3's rows keep 0300 to 0302); the code cites none.
+
+**Every redefinition, against `main`'s latest** (with the watch list of `seats/lead-handover.md`):
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | D2's 0306 (adds `arrival_photo`, written with `inventory.dispatch.write:entity`, and `challan_pdf`, written with `files.process:entity`, both read with `inventory.stock.read`) | **Clash, fixed** (in the merge commit 1e5abcfd): J6's 0318 was written from J3's 0293, so, now after D2, it would have dropped both of D2's purposes. 0318 now carries D2's four lines; a diff against 0306 shows only J6's two `qc_photo` lines. `packages/domain/src/files/purposes.ts` holds all three purposes. |
+| `files_purpose_check` | D2's 0305 (has `qc_photo`, `arrival_photo` and `challan_pdf`) | J6 does not redefine it. |
+| `app.whatsapp_milestone_subject()`, `app.whatsapp_queue_milestone()` | D2's 0309 and 0310 | J6 redefines neither. |
+| `app.platform_only_permissions()`, `app.role_may_hold()` | D2's 0310; 0223 | J6 redefines neither. |
+| `app.next_document_no()`, `document_sequences_doc_type_check`, the notification and activity type checks, `app.stock_move()` | `main`'s | J6 redefines none of them. |
+| `vendors` | J6's `kind` column, `vendors_kind_check` and `grant update (kind)` | No migration of `main` after R3's 0288 touches `vendors`. |
+| `project_milestones`, `projects`, `project_cost_lines` | J1's, J5's; J6's | No migration of FN4, H3 or D2 touches them. J6's five functions (`qc_step_clear`, `project_qc_signed_off`, `project_milestones_qc_guard`, `qc_inspections_guard`, `project_cost_lines_guard`) share no name with `main`'s. |
+| The matrix fixture's offsets | FN4, H3 and D2 add rows on their own tables | J6's `0xa0` to `0xa2` are on its own three tables only; each table's ids stay distinct. |
+
+**The shared lists:** no key twice in `ENTITY_TABLES` and the other testing lists, `FILE_PURPOSES`, the state machines, `BOS_PREFIXES` (28), `CLIENT_SCOPES` (31 scopes), `nav.ts` (ids and links), the journey users (keys and emails) or the copy-lint button keys (351); the command registry, the event catalogue and the audit fields are checked by typecheck and the unit tests, which pass.
+
+**Fixed after a part ran, because the merge broke it:**
+- The first `unit` run failed one db test, `data-docs.test.ts` ("match the latest snapshot, the migrations and 05-database.md"): I had moved DATABASE's citations after `pnpm db:docs`. `db:docs` again (6df6fd01).
+- The first `audit build jsbudget gitleaks` run failed only `jsbudget`: `/inventory/stock/[entityId]/[itemId]` 251.2 of 251, `/inventory/serials/[id]` 244.2 of 244 and `/imports/new` 205.1 of 205. Each fits on `main`; with J6's Checklists entry beside H3's, FN4's and D2's entries, the shared shell goes over. I raised them by 1 kB each, and `/inventory/hubs` (248.0 of 248, at its budget) too, each with "Raised by 1 kB on 01-12-2026 for the shell's Checklists entry (J6) beside the menu entries of H3, FN4 and D2: measured …" (1ac61548). `js-budget.json` is a checks file; the owner's `checks-ok` was already due.
+
+**Two tests that failed at midnight in India (not the merge's):** the first `security dbverify` run failed two domain tests in `orders.test.ts`, "the referral commission (CRM-09)": "records a commission only for the rule in force …" (`expected the statement to fail`, line 990) and "uses no rule that is not in force on the confirmation date" (an accrual of 900.00 on the rule dated `tomorrow()`, line 1035). The suite reached them at about 18:30 UTC, 00:00 IST on 02-12-2026: the fixture's rule for tomorrow, made a few minutes before midnight IST, was in force by the time the order was confirmed. J6 touches neither the test nor commissions. The same part, run again from 18:40 UTC, passed.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` on 1e5abcfd. Prettier found nothing.
+- `unit`: `=== INTEGRATION FAILED` on 1e5abcfd (`data-docs.test.ts`, above), then `=== INTEGRATION PARTIAL (unit)` on 6df6fd01. contracts 349, db 191, domain 3399, web 1393 (1 skipped), field 52, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION FAILED` on 6df6fd01 (the midnight tests above; db had passed, 2594), then `=== INTEGRATION PARTIAL (security dbverify)` on 6df6fd01. db 81 files, 2594 passed; domain 135 files, 1927 passed; web 49 files, 569 passed (2 skipped). `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: `=== INTEGRATION FAILED` on 6df6fd01 (`jsbudget` only, above), then `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` on 1ac61548. The audit found nothing new (4 moderate, all ignored), the build passed, every page is within its budget (98 pages) and gitleaks found no leaks (52 commits). The project page measures 234.4 of 242 and `/settings/checklists` 211.7 of 219.
