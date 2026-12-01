@@ -3,7 +3,10 @@
 import { ChevronDown } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from './cn';
-import { useFieldControl } from './field';
+import { useControlProps } from './field';
+
+// Kept here too for the controls' callers; it lives beside `Field`, which it reads.
+export { useControlProps };
 
 /** Inputs, selects and date inputs share one look: 36 px, the strong border, label above. */
 export const controlClasses = cn(
@@ -12,24 +15,6 @@ export const controlClasses = cn(
   'disabled:bg-surface-2 disabled:text-text-muted disabled:cursor-not-allowed',
   'aria-invalid:border-danger max-md:h-control-phone',
 );
-
-/** The props a control takes from its `Field`, with the control's own props winning. */
-export function useControlProps(
-  props: { id?: string | undefined; 'aria-describedby'?: string | undefined },
-  invalid: boolean | undefined,
-): {
-  id: string | undefined;
-  'aria-invalid': true | undefined;
-  'aria-describedby': string | undefined;
-} {
-  const field = useFieldControl();
-  const isInvalid = invalid ?? field?.invalid ?? false;
-  return {
-    id: props.id ?? field?.id,
-    'aria-invalid': isInvalid || undefined,
-    'aria-describedby': props['aria-describedby'] ?? field?.describedBy,
-  };
-}
 
 export interface InputProps extends ComponentProps<'input'> {
   /** Marks the control wrong; inside a `Field` it follows the field's error by default. */

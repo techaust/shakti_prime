@@ -10,15 +10,8 @@ import {
   type FormState,
   type TwoFactorState,
 } from '../../actions/auth';
-import {
-  blockWhilePending,
-  Button,
-  Field,
-  FormError,
-  PasswordTextInput,
-  TextInput,
-  useFormFeedback,
-} from '../form';
+import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import { PasswordTextInput } from './password-text-input';
 
 const backLink =
   'text-accent-text inline-flex min-h-9 items-center self-start text-sm underline-offset-4 hover:underline max-md:min-h-11';

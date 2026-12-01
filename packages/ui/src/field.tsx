@@ -25,6 +25,24 @@ export function useFieldControl(): FieldControl | undefined {
   return useContext(FieldContext);
 }
 
+/** The props a control takes from its `Field`, with the control's own props winning. */
+export function useControlProps(
+  props: { id?: string | undefined; 'aria-describedby'?: string | undefined },
+  invalid: boolean | undefined,
+): {
+  id: string | undefined;
+  'aria-invalid': true | undefined;
+  'aria-describedby': string | undefined;
+} {
+  const field = useFieldControl();
+  const isInvalid = invalid ?? field?.invalid ?? false;
+  return {
+    id: props.id ?? field?.id,
+    'aria-invalid': isInvalid || undefined,
+    'aria-describedby': props['aria-describedby'] ?? field?.describedBy,
+  };
+}
+
 /**
  * A labelled control (docs/08-design-system.md §6): the label above, a helper line or an error below. The error
  * is in the danger colour with an icon, so it does not rely on colour alone. Buttons that act on the

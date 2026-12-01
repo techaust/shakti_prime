@@ -2,8 +2,7 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
-import { cn } from './cn';
-import { controlClasses, useControlProps } from './input';
+import { useControlProps } from './field';
 
 export interface PasswordInputProps extends Omit<ComponentProps<'input'>, 'type'> {
   /** Marks the control wrong; inside a `Field` it follows the field's error by default. */
@@ -15,8 +14,11 @@ export interface PasswordInputProps extends Omit<ComponentProps<'input'>, 'type'
    * typed so far (its length). Read out politely as it changes and named by the box's description.
    */
   strength?: ((length: number) => ReactNode) | undefined;
-  /** The box's own classes, for screens that draw controls their own way. */
-  inputClassName?: string | undefined;
+  /**
+   * The box's classes: `controlClasses` on the signed-in screens, the auth forms' own look on the
+   * public ones. Taken whole rather than merged, so the sign-in page loads no class-merging code.
+   */
+  inputClassName: string;
 }
 
 const noSubscription = () => () => undefined;
@@ -62,7 +64,7 @@ export function PasswordInput({
   const Icon = shown ? EyeOff : Eye;
   const inBrowser = useInBrowser();
   return (
-    <span className={cn('flex w-full flex-col gap-1.5', className)}>
+    <span className={['flex w-full flex-col gap-1.5', className].filter(Boolean).join(' ')}>
       <span className="relative flex w-full">
         <input
           {...props}
@@ -77,7 +79,7 @@ export function PasswordInput({
             setLength(e.currentTarget.value.length);
             onChange?.(e);
           }}
-          className={cn(inputClassName ?? controlClasses, 'pr-11')}
+          className={`${inputClassName} pr-11`}
         />
         {inBrowser ? (
           <button
@@ -88,11 +90,11 @@ export function PasswordInput({
             onClick={() => {
               setShown((s) => !s);
             }}
-            className={cn(
+            className={[
               'text-text-muted hover:text-text absolute top-1/2 right-1 flex size-8 -translate-y-1/2',
               'items-center justify-center rounded-sm',
               'focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-1',
-            )}
+            ].join(' ')}
           >
             <Icon aria-hidden className="size-4" />
           </button>

@@ -1,6 +1,5 @@
 'use client';
 
-import { PasswordInput } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
@@ -13,7 +12,6 @@ import {
   type RefObject,
 } from 'react';
 import type { ErrorKey } from '../i18n/types';
-import { PASSWORD_MIN_LENGTH } from '../screens/theme-values';
 
 // The button lives in a module of its own, so the root error screen takes it without the forms'
 // translated parts (WEB-1).
@@ -62,7 +60,7 @@ export function useFormFeedback(state: object): {
 }
 
 /** The catalogue sentence for a field the browser finds invalid (AUDIT L34). */
-function validityMessage(
+export function validityMessage(
   input: HTMLInputElement,
   t: ReturnType<typeof useTranslations<'fields'>>,
 ): string {
@@ -98,52 +96,6 @@ export function TextInput({
         onInput?.(e);
       }}
       className={`bg-surface border-border-strong text-text h-9 rounded-md border px-3 max-md:h-11 ${className}`}
-    />
-  );
-}
-
-/**
- * A password box for the sign-in, set-password, change-password and authenticator forms (SR1-L3):
- * `TextInput`'s look and messages, with the Show password toggle of `@shakti/ui`. A new password
- * (`newPassword`) carries the plain strength line under it: how many characters so far against
- * the minimum, and that the breach check runs when the form is saved.
- */
-export function PasswordTextInput({
-  invalid = false,
-  errorId,
-  newPassword = false,
-  onInvalid,
-  onInput,
-  ...props
-}: Omit<ComponentProps<'input'>, 'type'> & {
-  invalid?: boolean;
-  errorId?: string;
-  newPassword?: boolean;
-}) {
-  const t = useTranslations('fields');
-  return (
-    <PasswordInput
-      {...props}
-      invalid={invalid}
-      aria-describedby={invalid ? errorId : undefined}
-      showLabel={t('password.show')}
-      strength={
-        newPassword
-          ? (count) =>
-              count >= PASSWORD_MIN_LENGTH
-                ? t('password.longEnough')
-                : t('password.tooShort', { count, min: PASSWORD_MIN_LENGTH })
-          : undefined
-      }
-      onInvalid={(e) => {
-        e.currentTarget.setCustomValidity(validityMessage(e.currentTarget, t));
-        onInvalid?.(e);
-      }}
-      onInput={(e) => {
-        e.currentTarget.setCustomValidity('');
-        onInput?.(e);
-      }}
-      inputClassName="bg-surface border-border-strong text-text h-9 w-full rounded-md border px-3 max-md:h-11"
     />
   );
 }

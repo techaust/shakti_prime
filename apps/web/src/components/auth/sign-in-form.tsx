@@ -5,15 +5,8 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { signIn, type FormState } from '../../actions/auth';
 import { TURNSTILE_SIGN_IN_ACTION } from '../../auth/turnstile';
-import {
-  blockWhilePending,
-  Button,
-  Field,
-  FormError,
-  PasswordTextInput,
-  TextInput,
-  useFormFeedback,
-} from '../form';
+import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import { PasswordTextInput } from './password-text-input';
 import { TurnstileWidget } from './turnstile-widget';
 
 export function SignInForm({

@@ -6,7 +6,7 @@ import { PasswordInput } from './password-input';
 describe('PasswordInput (SR1-L3)', () => {
   it("starts hidden, and the server's HTML has no toggle, which needs script to work", () => {
     const html = renderToStaticMarkup(
-      <PasswordInput id="pw" name="password" showLabel="Show password" />,
+      <PasswordInput id="pw" name="password" showLabel="Show password" inputClassName="box" />,
     );
     expect(html).toContain('type="password"');
     expect(html).toContain('id="pw"');
@@ -22,6 +22,7 @@ describe('PasswordInput (SR1-L3)', () => {
         <PasswordInput
           name="newPassword"
           showLabel="Show password"
+          inputClassName="box"
           defaultValue="monsoon"
           strength={(length) => `${String(length)} characters so far`}
         />
@@ -35,7 +36,9 @@ describe('PasswordInput (SR1-L3)', () => {
   });
 
   it('has no strength line unless asked, for a current password', () => {
-    const html = renderToStaticMarkup(<PasswordInput name="password" showLabel="Show" />);
+    const html = renderToStaticMarkup(
+      <PasswordInput name="password" showLabel="Show" inputClassName="box" />,
+    );
     expect(html).not.toContain('aria-live');
     expect(html).not.toContain('aria-describedby');
   });
