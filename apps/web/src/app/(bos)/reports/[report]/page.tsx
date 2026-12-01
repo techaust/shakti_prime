@@ -1,4 +1,4 @@
-import { hasGrant, type ExportReportInput } from '@shakti/contracts';
+import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -63,13 +63,11 @@ export default async function ReportPage({
         canExport && report.ok && report.data.report !== 'stock_valuation' ? (
           <DownloadReport
             title={title}
-            input={
-              {
-                report: key,
-                entityId,
-                filters: { ...filters, from: report.data.from, to: report.data.to },
-              } as ExportReportInput
-            }
+            input={{
+              report: key,
+              entityId,
+              filters: { ...filters, from: report.data.from, to: report.data.to },
+            }}
           />
         ) : undefined
       }

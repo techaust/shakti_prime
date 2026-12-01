@@ -83,8 +83,9 @@ describe('reportFilters', () => {
 describe('periodProblem', () => {
   it('refuses an end before the start and a period over a year', () => {
     expect(periodProblem('2026-11-02', '2026-11-01')).toBe('backwards');
-    expect(periodProblem('2025-11-01', '2026-11-01')).toBe('tooLong');
-    expect(periodProblem('2025-11-02', '2026-11-01')).toBeUndefined();
+    // 1-11-2025 to 1-11-2026 is 366 days, both ends counted; a day more is too long.
+    expect(periodProblem('2025-10-31', '2026-11-01')).toBe('tooLong');
+    expect(periodProblem('2025-11-01', '2026-11-01')).toBeUndefined();
     expect(periodProblem('2026-11-01', '2026-11-01')).toBeUndefined();
   });
 });

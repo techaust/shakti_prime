@@ -402,8 +402,8 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | FIN-05 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
 | FIN-07 | 5 | — | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
 | HR-01 to HR-04 | 5 | — | — |
-| RPT-01 | 1, 5 | R1 | `packages/domain/tests/queries/home.test.ts`, `apps/web/src/screens/home.test.ts`, `apps/web/e2e/targets.spec.ts` |
-| RPT-02 | With each module's reports | — | — (no export exists) |
+| RPT-01 | 1, 5, 6 | R1, RP1a | `packages/domain/tests/queries/home.test.ts`, `packages/domain/tests/queries/home-reports.test.ts`, `apps/web/src/screens/home.test.ts`, `apps/web/e2e/targets.spec.ts`, `apps/web/e2e/reports.spec.ts` |
+| RPT-02 | 5, 6 | FN3, RP1a | `packages/domain/tests/queries/reports.test.ts`, `packages/domain/tests/commands/reports-export.test.ts`, `apps/web/src/screens/reports.test.ts`, `apps/web/e2e/reports.spec.ts`; the ageing export `packages/domain/tests/commands/collections.test.ts`; timing `packages/domain/tests/spike/reports-explain.ts` |
 | RPT-03 | 0, 1, 3 | S1, S2 | `packages/domain/tests/queries/search.test.ts`, `packages/domain/tests/queries/search-equivalence.test.ts`, `packages/db/tests/security/lead-search-candidates.test.ts`; quote numbers `packages/domain/tests/commands/quotes.test.ts`, `packages/db/tests/security/quotes.test.ts`, `apps/web/e2e/quotes.spec.ts`; order numbers `packages/domain/tests/commands/orders.test.ts`, `packages/db/tests/security/sales-orders.test.ts`, `apps/web/e2e/orders.spec.ts`; timing `pnpm spike:lists`, `pnpm --filter @shakti/domain spike:quotes` |
 | RPT-04 | 1, 4 | N1 | `packages/domain/tests/commands/notifications.test.ts`, `packages/db/tests/security/notifications.test.ts`, `apps/web/tests/notifications.test.ts`, `packages/domain/src/notifications/push-plan.test.ts`, `apps/web/src/notifications/push.test.ts`, `apps/web/e2e/notifications.spec.ts` |
 | RPT-05 | 0, 1 | — | `packages/domain/tests/queries/query-audit.test.ts`, `apps/web/e2e/admin.spec.ts` |

@@ -1093,7 +1093,6 @@
         "dealer_wholesale": "Dealers and wholesale"
       },
       "cashHeading": "Money to come in",
-      "cashCaption": "Money still to come in by company",
       "outstanding": "Still to come in",
       "beyond": "More than {days} days past due",
       "openAgeing": "Open payments due",

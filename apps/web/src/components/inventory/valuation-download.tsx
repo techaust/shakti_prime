@@ -6,8 +6,8 @@ import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
 import { valuationCsv } from '../../screens/reports';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { saveFile } from '../reports/download-report';
 import { FailureMessage } from '../screens/failure';
+import { saveFile } from '../screens/save-file';
 import { useCommand } from '../screens/use-command';
 
 /**

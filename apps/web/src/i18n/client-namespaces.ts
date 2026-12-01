@@ -119,7 +119,7 @@ export const CLIENT_SCOPES = {
   '/projects': ['common', 'projects', 'schedule'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   // RP1a the report library: a loan's state and a project step by their own names.
-  '/reports': ['common', 'loans', 'projects', 'reports'],
+  '/reports': ['loans', 'projects', 'reports'],
   '/settings': [
     'activity',
     'common',

@@ -6,7 +6,7 @@ import type {
   SegmentSalesDto,
   SlaFigureDto,
 } from '@shakti/contracts';
-import { Button, EmptyState } from '@shakti/ui';
+import { Button, CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
@@ -133,6 +133,8 @@ export async function AgentsBlock({
   const names = await getTranslations('agents.names');
   const number = 'px-3 py-2 text-right tabular-nums';
   const showCompany = new Set(agents.agents.map((a) => a.entityId)).size > 1;
+  const agentName = (a: AgentsOverviewDto['agents'][number]) =>
+    showCompany ? `${names(a.agent)}, ${companies[a.entityId] ?? ''}` : names(a.agent);
   return (
     <HomeBlock id="home-executive-agents" title={t('agentsHeading')}>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -142,41 +144,69 @@ export async function AgentsBlock({
       {agents.agents.length === 0 ? (
         <EmptyState message={t('agentsEmpty')} />
       ) : (
-        <ScrollTable label={t('agentsCaption')}>
-          <table className="w-full min-w-xl text-sm">
-            <caption className="sr-only">{t('agentsCaption')}</caption>
-            <thead className="bg-surface-2 text-text-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 text-left font-medium">
-                  {t('agent')}
-                </th>
-                <th scope="col" className={`${number} font-medium`}>
-                  {t('runs')}
-                </th>
-                <th scope="col" className={`${number} font-medium`}>
-                  {t('spendToday')}
-                </th>
-                <th scope="col" className={`${number} font-medium`}>
-                  {t('spendMonth')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {agents.agents.map((a) => (
-                <tr key={`${a.agent}/${String(a.entityId)}`} className="border-border border-t">
-                  <th scope="row" className="px-3 py-2 text-left font-medium">
-                    {showCompany
-                      ? `${names(a.agent)}, ${companies[a.entityId] ?? ''}`
-                      : names(a.agent)}
+        <>
+          {/* A card per agent on a phone (docs/08-design-system.md §5). */}
+          <CardList
+            label={t('agentsCaption')}
+            items={agents.agents.map((a) => ({
+              key: `${a.agent}/${String(a.entityId)}`,
+              title: agentName(a),
+              fields: [
+                {
+                  id: 'runs',
+                  label: t('runs'),
+                  value: formatCount(a.runsMonthToDate),
+                  numeric: true,
+                },
+                {
+                  id: 'today',
+                  label: t('spendToday'),
+                  value: formatRupees(a.spendToday),
+                  numeric: true,
+                },
+                {
+                  id: 'month',
+                  label: t('spendMonth'),
+                  value: formatRupees(a.spendMonthToDate),
+                  numeric: true,
+                },
+              ],
+            }))}
+          />
+          <ScrollTable label={t('agentsCaption')} className="hidden md:block">
+            <table className="w-full min-w-xl text-sm">
+              <caption className="sr-only">{t('agentsCaption')}</caption>
+              <thead className="bg-surface-2 text-text-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                    {t('agent')}
                   </th>
-                  <td className={number}>{formatCount(a.runsMonthToDate)}</td>
-                  <td className={number}>{formatRupees(a.spendToday)}</td>
-                  <td className={number}>{formatRupees(a.spendMonthToDate)}</td>
+                  <th scope="col" className={`${number} font-medium`}>
+                    {t('runs')}
+                  </th>
+                  <th scope="col" className={`${number} font-medium`}>
+                    {t('spendToday')}
+                  </th>
+                  <th scope="col" className={`${number} font-medium`}>
+                    {t('spendMonth')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
+              </thead>
+              <tbody>
+                {agents.agents.map((a) => (
+                  <tr key={`${a.agent}/${String(a.entityId)}`} className="border-border border-t">
+                    <th scope="row" className="px-3 py-2 text-left font-medium">
+                      {agentName(a)}
+                    </th>
+                    <td className={number}>{formatCount(a.runsMonthToDate)}</td>
+                    <td className={number}>{formatRupees(a.spendToday)}</td>
+                    <td className={number}>{formatRupees(a.spendMonthToDate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+        </>
       )}
     </HomeBlock>
   );

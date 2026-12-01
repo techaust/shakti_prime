@@ -62,10 +62,15 @@ export function ReportScreen({
 
   function apply(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (from === undefined) return setProblem('from');
-    if (to === undefined) return setProblem('to');
+    if (from === undefined || to === undefined) {
+      setProblem(from === undefined ? 'from' : 'to');
+      return;
+    }
     const wrong = periodProblem(from, to);
-    if (wrong !== undefined) return setProblem(wrong);
+    if (wrong !== undefined) {
+      setProblem(wrong);
+      return;
+    }
     setProblem(undefined);
     const form = new FormData(e.currentTarget);
     const query = new URLSearchParams({
@@ -192,7 +197,9 @@ export function ReportScreen({
                 key={column.id}
                 className="bg-surface border-border flex flex-col gap-1 rounded-lg border p-4"
               >
-                <dt className="text-text-muted text-sm">{t('totalOf', { column: column.heading })}</dt>
+                <dt className="text-text-muted text-sm">
+                  {t('totalOf', { column: column.heading })}
+                </dt>
                 <dd className="text-h3 tabular-nums">{shown(cell)}</dd>
               </div>
             );

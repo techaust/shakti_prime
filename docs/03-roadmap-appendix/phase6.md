@@ -46,6 +46,13 @@ Date: 27-11-2026. Status: approved by the owner on 27-11-2026, with every questi
 - **VC1:** `command` joins `VOICE_SESSION_MODES`; the worker maps a request to one of the speaker's permitted action types through a closed tool schema; the BOS files it as a proposal owned by the speaker; the card on screen confirms or discards; latency inside V2's budget for the spoken acknowledgement.
 - **G6:** the refusal sweep and injection sets for the three new agents; the promotion path end to end on synthetic decisions; runbooks (an agent misbehaving: kill switch; a bad promotion: demote); Sentry alerts on demotions and eval failures; the final-phase checklist.
 
+**Built (RP1a):**
+- `reports.read` (SECURITY §3.2, the same roles and scopes as `reports.export`); no agent holds it until AG3.
+- The report library `/reports` (menu Reports, `reports.read` at team scope), listing the reports whose grants the viewer holds: funnel by source, campaign and caller; ad ROI (attribution only, no ad spend); quote to order (quotes made in the period, no longer drafts and not replaced, since a quote keeps no time it was sent); project cycle time per step; customer loans by status; and the existing stock valuation (`finance.cost.read`) and payments due by age (FN3). Each report is a query in `packages/domain/src/queries/reports/` of one company over a period of IST dates (this month by default, at most 366 days), under the viewer's own grants and row security, with a row cap per report (`REPORT_ROWS_MAX`).
+- The download `reports.report.export` (`reports.export`, people only): the same query, audited with the report, its dates, grouping, business line and row count; a report over its cap is refused. The stock valuation's page gains its Download through it.
+- The Executive's home: sales by business line this month, money to come in (the ageing view's totals) and each agent's runs and AI spending; the General Manager's: callbacks due, orders held for credit, quotes running out within a day, stock holds ending within the reminder's days and purchase orders past their expected date, each where the manager's grants read it.
+- Left for the slices they read: order fulfilment time and the e-way bill figure (D2), cash received and the unlinked-voucher figure (TC3), subsidy status and the gates' cycle time (J4), the agents' decided proposals and unedited share (AU1).
+
 ## 6. Final-phase verification
 Each agent's shadow report reviewed with the Executive on two weeks of live data; each action type promoted only at ≥ 95 % unedited over ≥ 200 decided cases with the Executive's recorded sign-off (the exit gate); voice Command tried by the Executives on production.
 

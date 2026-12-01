@@ -1,0 +1,153 @@
+import { readFile } from 'node:fs/promises';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+
+// RP1a the report library (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01 and RPT-02, docs/
+// runs/phase6/rp1a-reports.md point 9): the Executive runs the funnel and downloads it, and the
+// download is on the Activity log with its report, dates and rows; a Sales Team Lead's funnel is
+// their team's; the library lists the stock valuation only to a reader of costs; the General
+// Manager's home shows what waits on the team. Company 1's leads come from the seed and the
+// other journeys, so the figures are read, never assumed.
+
+const FUNNEL = 'Leads by source, campaign and caller';
+/** The people of company 1's calling team (e2e/setup/seed.ts, the calling team). */
+const TEAM = ['Neha Saini', 'Rakesh Choudhary', 'Kishan Verma'];
+
+test.describe('as the Executive, the report library', () => {
+  test.use(signedInAs('executive'));
+
+  test('runs the funnel by caller, downloads it, and finds the download on the Activity log', async ({
+    page,
+  }) => {
+    await page.goto('/reports');
+    await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await expect(library.getByRole('link', { name: /Stock value/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'reports-library');
+
+    await library.getByRole('link', { name: new RegExp(FUNNEL) }).click();
+    await expect(page.getByRole('heading', { name: FUNNEL, level: 1 })).toBeVisible();
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ value: '1' });
+    await page.getByLabel('Group by', { exact: true }).selectOption({ label: 'Caller' });
+    await page.getByRole('button', { name: 'Show report', exact: true }).click();
+    await expect(page).toHaveURL(/company=1/);
+    await expect(page).toHaveURL(/group=caller/);
+    await expect(page.getByLabel('Group by', { exact: true })).toHaveValue('caller');
+    const grid = dataGrid(page, 'Leads by group');
+    await expect(grid.or(page.getByText('Nothing to show for this period.'))).toBeVisible();
+    await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await snap(page, 'reports-funnel', {
+      // The figures grow as other journeys add leads; the dates move with the clock.
+      mask: [page.locator('main table, main ul'), page.getByLabel('From'), page.getByLabel('To')],
+    });
+
+    const download = page.waitForEvent('download');
+    await (await hydrated(page.getByRole('button', { name: 'Download file' }))).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(
+      new RegExp(`^${FUNNEL} \\d{2}-\\d{2}-\\d{4} to \\d{2}-\\d{2}-\\d{4}\\.csv$`),
+    );
+    const text = await readFile(await file.path(), 'utf8');
+    expect(text.split('\r\n')[0]).toBe('Caller,Leads,Qualified,Quoted,Won,Lost');
+    expect(text).toMatch(/\r\nAll,\d+,\d+,\d+,\d+,\d+\r\n$/);
+    await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
+
+    await page.goto('/admin/activity');
+    await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
+    await (
+      await hydrated(page.getByLabel('What happened'))
+    ).selectOption({ label: 'Report downloaded' });
+    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    const log = dataGrid(page, 'Activity log');
+    const view = log.getByRole('button', { name: /Report downloaded/ }).first();
+    await expect(view).toBeVisible({ timeout: 30_000 });
+    await view.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByText(FUNNEL)).toBeVisible();
+    await expect(sheet.getByText('Grouped by')).toBeVisible();
+    await expect(sheet.getByText('Caller', { exact: true })).toBeVisible();
+    await expect(sheet.getByText('Rows in the file')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as a Sales Team Lead, the funnel', () => {
+  test.use(signedInAs('teamLead'));
+
+  test('counts only the team’s leads', async ({ page }) => {
+    await page.goto('/reports/funnel?company=1&group=caller');
+    await expect(page.getByRole('heading', { name: FUNNEL, level: 1 })).toBeVisible();
+    await expect(page.getByLabel('Group by', { exact: true })).toHaveValue('caller');
+    const grid = dataGrid(page, 'Leads by group');
+    const empty = page.getByText('Nothing to show for this period.');
+    await expect(grid.or(empty)).toBeVisible();
+    if (await grid.isVisible()) {
+      // Every caller of the rows is one of the team; nobody else's leads are counted.
+      const callers = await grid
+        .getByRole('rowheader')
+        .or(grid.locator('li > div:first-child'))
+        .allInnerTexts();
+      for (const caller of callers) expect(TEAM).toContain(caller.trim());
+    }
+    // A team lead reads no project steps, so the library does not list them.
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await expect(library.getByRole('link', { name: new RegExp(FUNNEL) })).toBeVisible();
+    await expect(library.getByRole('link', { name: /Days per project step/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as the General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('sees no stock valuation in the library without the cost grant', async ({ page }) => {
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await expect(library.getByRole('link', { name: /Quotes to orders/ })).toBeVisible();
+    await expect(library.getByRole('link', { name: /Stock value/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('sees what waits on the team on the home page', async ({ page }) => {
+    await page.goto('/home');
+    const service = page.getByRole('region', { name: 'Waiting on the team' });
+    await expect(service).toBeVisible();
+    await expect(service.getByText('Callbacks due now')).toBeVisible();
+    await expect(service.getByText('Orders held for credit')).toBeVisible();
+    await expect(service.getByText('Quotes running out within a day')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as Accounts, the stock valuation', () => {
+  test.use(signedInAs('accounts'));
+
+  test('is in the library and its page offers the download', async ({ page }) => {
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await library.getByRole('link', { name: /Stock value/ }).click();
+    await expect(page.getByRole('heading', { name: 'Stock valuation', level: 1 })).toBeVisible();
+    const button = page.getByRole('button', { name: 'Download file' });
+    const empty = page.getByText('The company held no stock at that date.');
+    await expect(button.or(empty)).toBeVisible();
+    if (await button.isVisible()) {
+      const download = page.waitForEvent('download');
+      await (await hydrated(button)).click();
+      const text = await readFile(await (await download).path(), 'utf8');
+      expect(text.split('\r\n')[0]).toBe('Hub,Category,Quantity,Average cost,Value');
+    }
+    await expectNoAxeViolations(page);
+  });
+});

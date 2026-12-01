@@ -7,18 +7,9 @@ import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
 import { reportCsv, reportTable } from '../../screens/reports';
 import { FailureMessage } from '../screens/failure';
+import { saveFile } from '../screens/save-file';
 import { useCommand } from '../screens/use-command';
 import { useReportWords } from './use-report-words';
-
-/** Saves text as a file in the person's downloads. */
-export function saveFile(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /**
  * Download file for a report of the library (`reports.report.export`): asks the server again for
