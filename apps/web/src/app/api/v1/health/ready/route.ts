@@ -6,6 +6,7 @@ import { checkReadiness, READY_CAP } from '../../../../../auth/readiness';
 import { addressKey, countRequest } from '../../../../../auth/request-cap';
 import { logger } from '../../../../../log';
 import { incomingRequestId } from '../../../../../request-id';
+import { apiJson } from '../../../../../api-failure';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ function failure(
   requestId: string,
 ): Response {
   const body = ErrorEnvelope.parse({ error: { code, message: en.errors[code], requestId } });
-  return Response.json(body, { status, headers });
+  return apiJson(body, { status, headers });
 }
 
 /**
@@ -50,7 +51,7 @@ export async function GET(request: Request): Promise<Response> {
   const checks = await checkReadiness();
   const time = new Date().toISOString();
   if (Object.values(checks).every((c) => c === 'ok')) {
-    return Response.json(ReadyResponse.parse({ status: 'ok', time }), { headers });
+    return apiJson(ReadyResponse.parse({ status: 'ok', time }), { headers });
   }
   logger.log('warn', 'health.not_ready', { requestId, checks });
   return failure('integration_unavailable', 503, headers, requestId);

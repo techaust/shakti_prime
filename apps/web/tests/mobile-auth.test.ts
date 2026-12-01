@@ -307,6 +307,60 @@ async function phoneRow(userId: string, deviceId: string) {
   return row;
 }
 
+describe('a body that does not say it is JSON (SR1-L9)', () => {
+  /** The 415 answer, and that it is an attachment like every API answer. */
+  async function notJson(response: Response) {
+    expect(response.headers.get('content-disposition')).toBe('attachment');
+    return reasonOf(response);
+  }
+  const NOT_JSON = { status: 415, code: 'validation_failed', reason: 'content_type_not_json' };
+
+  it('POST /auth/mobile/token answers 415 and signs nobody in', async () => {
+    const user = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const body = { email: user.email, password: PASSWORD, device: device() };
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'application/jsonx']) {
+      expect(
+        await notJson(
+          await mobileTokenRoute(
+            post('/auth/mobile/token', body, { 'content-type': type }),
+            deps(),
+          ),
+        ),
+      ).toEqual(NOT_JSON);
+    }
+    const bare = post('/auth/mobile/token', body);
+    bare.headers.delete('content-type');
+    expect(await notJson(await mobileTokenRoute(bare, deps()))).toEqual(NOT_JSON);
+    // The type with its parameters, in any case, is JSON.
+    const typed = post('/auth/mobile/token', body, {
+      'content-type': 'Application/JSON; charset=utf-8',
+    });
+    const signedIn = await mobileTokenRoute(typed, deps());
+    expect(signedIn.headers.get('content-disposition')).toBe('attachment');
+    await pair(signedIn);
+  });
+
+  it('POST /auth/mobile/refresh answers 415 and rotates nothing', async () => {
+    const { phone, tokens } = await engineerOnPhone();
+    expect(
+      await notJson(
+        await refresh(tokens.refreshToken, phone.deviceId, { 'content-type': 'text/plain' }),
+      ),
+    ).toEqual(NOT_JSON);
+    await pair(await refresh(tokens.refreshToken, phone.deviceId));
+  });
+
+  it('POST /auth/mobile/revoke answers 415 and leaves the phone signed in', async () => {
+    const { tokens } = await engineerOnPhone();
+    const refused = await mobileRevokeRoute(
+      post('/auth/mobile/revoke', {}, bearer(tokens.accessToken, { 'content-type': 'text/plain' })),
+      deps(),
+    );
+    expect(await notJson(refused)).toEqual(NOT_JSON);
+    expect((await me(tokens.accessToken)).status).toBe(200);
+  });
+});
+
 describe('POST /auth/mobile/token', () => {
   it('signs a field engineer in with the phone bound to the pair, and keeps only the hash', async () => {
     const { user, phone, tokens } = await engineerOnPhone();

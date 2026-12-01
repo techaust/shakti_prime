@@ -7,11 +7,11 @@ import {
 } from '@shakti/contracts';
 import { executeQuery, syncPull, syncPush, type ExecuteOptions } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { signingSetup } from '../auth/mobile-bearer';
 import { withCaller, type MobileRouteDeps } from '../auth/mobile-routes';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 
 /**
  * The field app's sync routes (docs/06-api.md §3.2, docs/03-roadmap-appendix/phase4.md §7.4):
@@ -35,7 +35,7 @@ export interface SyncRouteDeps extends MobileRouteDeps {
 const NO_STORE = { 'cache-control': 'no-store' };
 
 function answer(body: unknown, requestId: string): Response {
-  return Response.json(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
+  return apiJson(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
 }
 
 /**
@@ -83,6 +83,8 @@ export function syncPushRoute(request: Request, deps: SyncRouteDeps): Promise<Re
   return withCaller(request, deps, 'sync.push_failed', async ({ principal }, requestId) => {
     const key = IdempotencyKeySchema.safeParse(request.headers.get(API_HEADERS.idempotencyKey));
     if (!key.success) return apiFailure('validation_failed', requestId);
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
     if (declaredTooLarge(request.headers, SYNC_PUSH_BODY_MAX_BYTES)) {
       return apiFailure('validation_failed', requestId);
     }

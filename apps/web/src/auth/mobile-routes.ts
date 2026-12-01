@@ -12,11 +12,11 @@ import {
 import type { UserGrantRow } from '@shakti/db';
 import { loadUserGrants } from '@shakti/db/grants';
 import { executeQuery, fieldAppProfile, type KeyValue, type Logger } from '@shakti/domain';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { logger as appLogger } from '../log';
 import { tagSentryPrincipal } from '../observability/sentry-tag';
 import type { Env } from '../realtime/keys';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { recordAuthEvent } from './audit-events';
 import { auth as appAuth } from './auth';
@@ -103,7 +103,7 @@ export function defaultMobileDeps(): MobileRouteDeps {
 const NO_STORE = { 'cache-control': 'no-store' };
 
 function answer(body: unknown, requestId: string): Response {
-  return Response.json(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
+  return apiJson(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
 }
 
 function refused(r: Refusal, requestId: string): Response {
@@ -183,6 +183,8 @@ export async function mobileTokenRoute(request: Request, deps: MobileRouteDeps):
     );
     if (byAddress !== undefined) return refused(byAddress, requestId);
 
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
     const parsed = MobileTokenRequest.safeParse(await jsonWithin(request, TOKEN_BODY_MAX_BYTES));
     if (!parsed.success) return apiFailure('validation_failed', requestId);
     const body = parsed.data;
@@ -259,6 +261,8 @@ export async function mobileRefreshRoute(
     );
     if (byAddress !== undefined) return refused(byAddress, requestId);
 
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
     const parsed = MobileRefreshRequest.safeParse(
       await jsonWithin(request, REFRESH_BODY_MAX_BYTES),
     );
@@ -374,6 +378,8 @@ export async function withCaller(
 /** `POST /api/v1/auth/mobile/revoke`: signs this phone out. */
 export function mobileRevokeRoute(request: Request, deps: MobileRouteDeps): Promise<Response> {
   return withCaller(request, deps, 'mobile.revoke_failed', async (caller, requestId) => {
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
     if (!MobileRevokeRequest.safeParse(await jsonWithin(request, EMPTY_BODY_MAX_BYTES)).success) {
       return apiFailure('validation_failed', requestId);
     }

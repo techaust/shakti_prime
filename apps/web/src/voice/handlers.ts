@@ -14,7 +14,7 @@ import {
   type VoiceTokenGrant,
 } from '@shakti/contracts';
 import type { ClientMeta, KeyValue } from '@shakti/domain';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import {
@@ -284,7 +284,7 @@ export async function startVoiceSessionRoute(
       },
     });
     await deleting;
-    return Response.json(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
+    return apiJson(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
   } catch (error) {
     // The session is written but has no room: it ends now, with the minutes it used, so it
     // counts no more of the person's day.
@@ -382,7 +382,7 @@ export async function refreshVoiceTokenRoute(
       token: minted.token,
       expiresAt: minted.expiresAt.toISOString(),
     });
-    return Response.json(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
+    return apiJson(body, { headers: { ...NO_STORE, 'x-request-id': requestId } });
   } catch (error) {
     return refusal(error, requestId, 'voice.mint_failed');
   }

@@ -723,7 +723,8 @@
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
-    "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below."
+    "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
+    "content_type_not_json": "This app sent something we can't read. Update the app, then try again."
   },
   "auth": {
     "signIn": {
