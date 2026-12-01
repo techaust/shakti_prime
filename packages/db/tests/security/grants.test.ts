@@ -249,6 +249,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     attendance_events: { i: true, u: false },
     expense_claims: { i: true, u: false },
     expense_lines: { i: true, u: false, d: true },
+    // FN5: job costs and a month's reimbursements are written by their definers alone.
+    job_cost_entries: { i: false, u: false },
+    expense_reimbursements: { i: false, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -619,6 +622,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
+      // person behind each claim the caller reads (the approvers' lists).
+      'app.expense_claimants(uuid[])',
+      'app.expense_manages(uuid)',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',

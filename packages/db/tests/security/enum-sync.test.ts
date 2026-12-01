@@ -168,6 +168,8 @@ import {
   ATTENDANCE_SITE_KINDS,
   EXPENSE_CATEGORIES,
   EXPENSE_CLAIM_STATES,
+  // FN5 expense approval and reimbursement
+  JOB_COST_TYPES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -461,6 +463,12 @@ const PAIRS: Record<string, readonly string[]> = {
   expense_claims_state_check: EXPENSE_CLAIM_STATES,
   expense_claims_submitted_check: ['draft'],
   expense_lines_category_check: EXPENSE_CATEGORIES,
+  // FN5: each step's stamp with the states that carry it; a cost entry's kind.
+  expense_claims_manager_step_check: ['manager_approved', 'approved', 'reimbursed', 'draft', 'submitted'],
+  expense_claims_approved_check: ['approved', 'reimbursed'],
+  expense_claims_rejected_check: ['rejected'],
+  expense_claims_reimbursed_check: ['reimbursed'],
+  job_cost_entries_type_check: JOB_COST_TYPES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
