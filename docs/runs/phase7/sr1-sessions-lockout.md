@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
 | Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief; the build lane opens once SR1 part two (`feat/sr1-hardening`, last in the merge queue of 01-12-2026) has merged, and the builder takes `main` in by a merge commit first |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once SR1 part two has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
