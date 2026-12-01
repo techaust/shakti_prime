@@ -262,8 +262,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the stock grid by hub, bin and item with its filters. Measured 238.1 kB on 23-11-2026, plus 5 %."
     },
     "/inventory/stock/[entityId]/[itemId]": {
-      "maxKb": 251,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and an item's stock card: what each hub holds and its movements, with Reverse; the Adjust, Move and Reverse forms load when one is opened. Measured 238.5 kB on 23-11-2026, plus 5 %."
+      "maxKb": 252,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and an item's stock card: what each hub holds and its movements, with Reverse; the Adjust, Move and Reverse forms load when one is opened. Measured 238.5 kB on 23-11-2026, plus 5 %. Raised by 1 kB on 01-12-2026 for the shell's Subsidy approvals menu entry (J4) beside D2's Dispatch entry: measured 251.2 kB."
     },
     "/finance/ageing": {
       "maxKb": 244,
