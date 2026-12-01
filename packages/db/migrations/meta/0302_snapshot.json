@@ -1,6 +1,6 @@
 {
-  "id": "9b2e1cdd-b817-4c5e-b41f-bf6ca5d284c1",
-  "prevId": "9208deda-353d-4a7b-9632-bd2444a0e6ba",
+  "id": "1ab2dac2-cedd-45d8-b75e-24755004695f",
+  "prevId": "968d1cba-9be8-48a3-8fe3-f17ba3dceea7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26068,6 +26068,158 @@
         "stock_movements_note_check": {
           "name": "stock_movements_note_check",
           "value": "\"stock_movements\".\"note\" is null or char_length(\"stock_movements\".\"note\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_valuation_checks": {
+      "name": "stock_valuation_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_end": {
+          "name": "month_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bos_value": {
+          "name": "bos_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_value": {
+          "name": "tally_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_source": {
+          "name": "tally_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "difference": {
+          "name": "difference",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "bos_value - tally_value",
+            "type": "stored"
+          }
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revise_reason": {
+          "name": "revise_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stock_valuation_checks_entity_id_entities_id_fk": {
+          "name": "stock_valuation_checks_entity_id_entities_id_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_valuation_checks_created_by_fk": {
+          "name": "stock_valuation_checks_created_by_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stock_valuation_checks_version_unique": {
+          "name": "stock_valuation_checks_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "month_end",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stock_valuation_checks_version_check": {
+          "name": "stock_valuation_checks_version_check",
+          "value": "\"stock_valuation_checks\".\"version\" >= 1"
+        },
+        "stock_valuation_checks_month_end_check": {
+          "name": "stock_valuation_checks_month_end_check",
+          "value": "extract(day from \"stock_valuation_checks\".\"month_end\" + 1) = 1"
+        },
+        "stock_valuation_checks_values_check": {
+          "name": "stock_valuation_checks_values_check",
+          "value": "\"stock_valuation_checks\".\"bos_value\" >= 0 and \"stock_valuation_checks\".\"tally_value\" >= 0"
+        },
+        "stock_valuation_checks_tally_source_check": {
+          "name": "stock_valuation_checks_tally_source_check",
+          "value": "\"stock_valuation_checks\".\"tally_source\" in ('entered', 'connector')"
+        },
+        "stock_valuation_checks_note_check": {
+          "name": "stock_valuation_checks_note_check",
+          "value": "\"stock_valuation_checks\".\"note\" is null or length(btrim(\"stock_valuation_checks\".\"note\")) between 1 and 500"
+        },
+        "stock_valuation_checks_reason_check": {
+          "name": "stock_valuation_checks_reason_check",
+          "value": "(\"stock_valuation_checks\".\"version\" = 1) = (\"stock_valuation_checks\".\"revise_reason\" is null)\n       and (\"stock_valuation_checks\".\"revise_reason\" is null or length(btrim(\"stock_valuation_checks\".\"revise_reason\")) between 1 and 300)"
         }
       },
       "isRLSEnabled": false
