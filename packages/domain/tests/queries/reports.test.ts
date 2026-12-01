@@ -307,7 +307,7 @@ describe('the figures themselves', () => {
 });
 
 describe('the gates (point 3)', () => {
-  const reads = {
+  const reads: Record<keyof typeof GRANT, (c: Ctx, entityId: number) => Promise<unknown>> = {
     funnel: (c: Ctx, entityId: number) => readFunnel(c, { entityId, ...period }),
     ad_roi: (c: Ctx, entityId: number) => readAdRoi(c, { entityId, ...period }),
     quote_to_order: (c: Ctx, entityId: number) => readQuoteToOrder(c, { entityId, ...period }),
@@ -400,7 +400,9 @@ describe('no RP1a figure carries a cost, margin or rate (point 3)', () => {
     if (type === 'union') return (def.options as z.ZodType[]).flatMap((o) => keysOf(o));
     return [];
   }
-  const RESTRICTED = /cost|margin|rate$|^rate|unitprice|purchase|valuation|profit/i;
+  // A cost, a margin or profit, a stock value, or a price or rate (a purchase rate, a unit price).
+  // `ratePercent` (orders per quote) and `purchaseOrdersOverdue` (a count) are neither.
+  const RESTRICTED = /cost|margin|profit|valuation|price|rate$/i;
 
   it('finds no cost, margin or rate key in a report or home answer', () => {
     for (const dto of [
@@ -417,8 +419,6 @@ describe('no RP1a figure carries a cost, margin or rate (point 3)', () => {
       const keys = keysOf(dto);
       expect(keys.length).toBeGreaterThan(0);
       for (const key of keys) {
-        // `ratePercent` is orders per quote, a share of counts, not a price.
-        if (key === 'ratePercent') continue;
         expect(key, key).not.toMatch(RESTRICTED);
       }
     }

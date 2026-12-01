@@ -1,0 +1,223 @@
+// The report library's and the home figures' plans (RP1a, docs/runs/phase6/rp1a-reports.md point
+// 11): `pnpm --filter @shakti/domain exec tsx tests/spike/reports-explain.ts`. Fills the local
+// database with made-up rows in company 2 at the `spike:lists` volume (50,000 leads over the last
+// year, 25 callers of one team, 15,000 quotes, 5,000 orders, 3,000 projects with 8 steps each,
+// 2,000 loans and 10,000 callbacks) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
+// report and home figure runs, as the Executive, the General Manager and the team lead run them,
+// under the policies. Everything it made is removed at the end. Local database only
+// (prepareDatabase refuses any other host). Not part of CI.
+import type { Principal } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestTeam,
+  createTestUser,
+  prepareDatabase,
+  PIPELINE_SEED,
+  stageId,
+} from '@shakti/db/testing';
+import { sql, type SQL } from 'drizzle-orm';
+import { homeSalesBySegment, homeSlas } from '../../src/queries/home/home';
+import {
+  readAdRoi,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+} from '../../src/queries/reports/index';
+
+const E = 2;
+const NOW = new Date();
+const MARK = 'EXPLR';
+const LEADS = 50_000;
+
+type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+/**
+ * Runs a report as `principal` with its transaction's `execute` wrapped: every statement it sends
+ * is first run under `EXPLAIN (ANALYZE, BUFFERS)` in the same transaction, and the plan printed.
+ */
+async function explained(
+  label: string,
+  principal: Principal,
+  read: (ctx: Ctx) => Promise<unknown>,
+): Promise<void> {
+  await asPrincipal(principal, async (ctx) => {
+    const tx = ctx.tx;
+    let n = 0;
+    const execute = async (query: SQL) => {
+      n += 1;
+      const rows = (await tx.execute(
+        sql`explain (analyze, buffers, costs off) ${query}`,
+      )) as unknown as Record<string, string>[];
+      const plan = rows.map((r) => Object.values(r)[0]).join('\n');
+      process.stdout.write(`\n=== ${label}, statement ${String(n)} ===\n${plan}\n`);
+      return tx.execute(query);
+    };
+    const wrapped = new Proxy(tx, {
+      get(target, key, receiver) {
+        if (key === 'execute') return execute;
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    await read({ ...ctx, tx: wrapped });
+  });
+}
+
+async function clean(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const accounts = tx`select id from accounts where name like ${`${MARK} %`}`;
+      await tx`delete from tasks where account_id in (${accounts})`;
+      await tx`delete from customer_loans where account_id in (${accounts})`;
+      await tx`delete from project_milestones where project_id in (select id from projects where account_id in (${accounts}))`;
+      await tx`delete from projects where account_id in (${accounts})`;
+      await tx`delete from sales_orders where account_id in (${accounts})`;
+      await tx`delete from quotes where account_id in (${accounts})`;
+      await tx`delete from opportunities where account_id in (${accounts})`;
+      await tx`delete from account_entities where account_id in (${accounts})`;
+      await tx`delete from accounts where name like ${`${MARK} %`}`;
+    }),
+  );
+}
+
+async function main(): Promise<void> {
+  await prepareDatabase();
+  await clean();
+  const team = await createTestTeam(E, `${MARK} team`);
+  const callers: Principal[] = [];
+  for (let i = 0; i < 25; i += 1) {
+    const u = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc', teamId: team }], {
+      name: `${MARK} caller ${String(i)}`,
+    });
+    callers.push(await createTestPrincipal('tele_caller_cc', [E], { id: u.id, teamId: team }));
+  }
+  const leadUser = await createTestUser([
+    { entityId: E, roleKey: 'sales_team_lead', teamId: team },
+  ]);
+  const lead = await createTestPrincipal('sales_team_lead', [E], { id: leadUser.id, teamId: team });
+  const gm = await createTestPrincipal('general_manager', [E]);
+  const exec = await createTestPrincipal('executive', [E]);
+  const pm = await createTestPrincipal('project_manager', [E]);
+  const pipeline = PIPELINE_SEED[0];
+  if (!pipeline) throw new Error('no pipeline');
+  const ids = callers.map((c) => c.id);
+  const fy = '2098-99';
+
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into accounts (id, type, name, created_by)
+        select gen_random_uuid(), 'farm', ${`${MARK} account `} || g, ${exec.id}
+          from generate_series(1, ${LEADS}) g`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        select gen_random_uuid(), a.id, ${E}, ${ids[0] ?? ''}, ${team}, ${exec.id}
+          from accounts a where a.name like ${`${MARK} %`}`;
+      // Half the leads are the team's (25 callers); the rest are other callers' of the company.
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id,
+                                          source_id, campaign_json, state, qualified_at, created_by, created_at)
+        select gen_random_uuid(), ${E}, a.id, ${pipeline.id}, ${stageId(1, 1)},
+               case when r % 2 = 0 then (${ids}::uuid[])[1 + r % 25] else null end,
+               case when r % 2 = 0 then ${team}::uuid else null end,
+               (select id from lead_sources order by code offset (r % 5) limit 1),
+               jsonb_build_object('campaignId', 'c-' || (r % 200)),
+               case when r % 10 = 0 then 'won' when r % 7 = 0 then 'lost' else 'open' end,
+               case when r % 3 = 0 then now() else null end,
+               ${exec.id}, now() - (r % 365) * interval '1 day'
+          from (select a.id, row_number() over () as r from accounts a where a.name like ${`${MARK} %`}) a`;
+      await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id, scheme,
+                  place_of_supply_state, supply_kind, valid_until, state, accepted_via, subtotal, cgst, sgst, igst, tax_total,
+                  round_off, grand_total, created_by, created_at)
+        select gen_random_uuid(), ${E}, ${`${MARK}/`} || r, ${fy}, o.id, o.account_id, gen_random_uuid(), gen_random_uuid(),
+               'none', '08', 'intra', now() + (r % 48) * interval '1 hour',
+               case when r % 3 = 0 then 'accepted' when r % 3 = 1 then 'sent' else 'draft' end,
+               case when r % 3 = 0 then 'whatsapp_reply' else null end,
+               0, 0, 0, 0, 0, 0, 0, ${exec.id}, o.created_at + interval '1 day'
+          from (select o.id, o.account_id, o.created_at, row_number() over () as r
+                  from opportunities o join accounts a on a.id = o.account_id
+                 where a.name like ${`${MARK} %`} limit 15000) o`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type, tier_id,
+                  place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by, credit_held_at, credit_hold_reason,
+                  credit_hold_json, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by, created_at)
+        select gen_random_uuid(), ${E}, ${`${MARK}/`} || r, ${fy}, q.id, q.opportunity_id, q.account_id, 'farm', gen_random_uuid(),
+               '08', 'intra', case when r % 50 = 0 then 'draft' else 'confirmed' end,
+               case when r % 50 = 0 then null else q.created_at + interval '2 days' end,
+               case when r % 50 = 0 then null else ${exec.id}::uuid end,
+               case when r % 50 = 0 then now() - interval '3 days' else null end,
+               case when r % 50 = 0 then 'credit_limit_exceeded' else null end,
+               case when r % 50 = 0 then '{}'::jsonb else null end,
+               1000, 0, 0, 0, 0, 0, 1000, ${exec.id}, q.created_at + interval '2 days'
+          from (select q.*, row_number() over () as r from quotes q
+                 where q.quote_no like ${`${MARK}/%`} and q.state = 'accepted') q`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme, flow, state,
+                  created_by, created_at)
+        select gen_random_uuid(), ${E}, ${`${MARK}/`} || r, ${fy}, so.id, so.account_id, 'farmer_pumps', 'none', 'standard',
+               'active', ${exec.id}, so.created_at + interval '1 day'
+          from (select so.*, row_number() over () as r from sales_orders so
+                 where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed' limit 3000) so`;
+      await tx`insert into project_milestones (id, entity_id, project_id, position, key, state, skip_reason, done_at, done_by)
+        select gen_random_uuid(), ${E}, p.id, g, 'step_' || g,
+               case when g <= 4 then 'done' when g = 5 then 'skipped' else 'open' end,
+               case when g = 5 then 'not needed' else null end,
+               case when g <= 4 then p.created_at + g * interval '3 days' else null end,
+               case when g <= 4 then ${exec.id}::uuid else null end
+          from projects p cross join generate_series(1, 8) g
+         where p.project_no like ${`${MARK}/%`}`;
+      await tx`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name, amount, state, created_by, created_at)
+        select gen_random_uuid(), ${E}, so.account_id, so.id, 'Spike Bank', 50000, 'applied', ${exec.id}, so.created_at
+          from sales_orders so where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed' limit 2000`;
+      await tx`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id, kind, due_at, created_by, updated_by)
+        select gen_random_uuid(), ${E}, o.id, o.account_id, o.owner_id, o.team_id, 'callback',
+               now() - (r % 72) * interval '1 hour' + interval '24 hours', ${exec.id}, ${exec.id}
+          from (select o.*, row_number() over () as r from opportunities o join accounts a on a.id = o.account_id
+                 where a.name like ${`${MARK} %`} and o.owner_id is not null limit 10000) o`;
+    }),
+  );
+  await asMigrator((m) => m`analyze`);
+
+  const year = { from: '2025-12-02', to: '2026-12-01' };
+  const month = {};
+  for (const [who, name] of [
+    [exec, 'Executive'],
+    [lead, 'team lead'],
+  ] as const) {
+    for (const groupBy of ['source', 'campaign', 'caller'] as const) {
+      await explained(`funnel by ${groupBy}, a year, the ${name}`, who, (c) =>
+        readFunnel(c, { entityId: E, ...year, groupBy }, NOW),
+      );
+    }
+    await explained(`funnel by source, this month, the ${name}`, who, (c) =>
+      readFunnel(c, { entityId: E, ...month }, NOW),
+    );
+    await explained(`ad ROI, a year, the ${name}`, who, (c) =>
+      readAdRoi(c, { entityId: E, ...year }, NOW),
+    );
+    await explained(`quote to order by caller, a year, the ${name}`, who, (c) =>
+      readQuoteToOrder(c, { entityId: E, ...year, groupBy: 'caller' }, NOW),
+    );
+  }
+  await explained('project cycle, a year, the Project Manager', pm, (c) =>
+    readProjectCycle(c, { entityId: E, ...year }, NOW),
+  );
+  await explained('loan status, a year, the General Manager', gm, (c) =>
+    readLoanStatus(c, { entityId: E, ...year }, NOW),
+  );
+  await explained('sales by segment this month, the Executive', exec, (c) =>
+    homeSalesBySegment(c, NOW),
+  );
+  await explained('service figures, the General Manager', gm, (c) => homeSlas(c, NOW));
+
+  await clean();
+  await closeDb();
+}
+
+main().catch(async (e: unknown) => {
+  process.stderr.write(`${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`);
+  await clean().catch(() => undefined);
+  await closeDb();
+  process.exitCode = 1;
+});
