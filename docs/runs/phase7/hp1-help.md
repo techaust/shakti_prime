@@ -248,3 +248,42 @@ Each finding of the review, fixed as the lead triaged it:
 **Not checked:** the journeys (no sign-in here). That includes `?` on Converting and Leads, the guide's Get your guide, Open guide and PDF path through the in-process render worker, HR Admin without the button, and the print and panel snapshots. No screenshots are on the branch yet. `pnpm build`, `js-budget`, typecheck and the whole lint were not re-run here (the builder's fix report shows them clean).
 
 **Verdict:** the seven findings are fixed. Nothing blocks the merge. The one new Low is a follow-up.
+
+## Integration
+
+### Integration prep after #339, 01-12-2026, cloud seat (worktree `hp1-help`, Postgres 54331; integrate.sh on 54340): blocked at the journeys
+Took `main` `06d9c373` (J3 #329, #331, LT1 #333, #334, FN3 #335, #336, DR1 #338, #339) into the branch from `3b645038` (saved in `../hp1-help-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `ec298421`, pushed. `main` had not moved past `06d9c373` when the prep started.
+- **Install:** `pnpm install --offline --frozen-lockfile`: "Lockfile is up to date"; the lockfile is `main`'s.
+- **Migrations:** `renumber-migrations.mjs origin/main 3b645038` moved `0292_hp1_help_feedback` to `0300`, `0293_hp1_help_feedback_rls` to `0301`, `0294_hp1_role_guide_files` to `0302` and `0295_hp1_role_guide_files_rls` to `0303`, with journal times after `main`'s 0299. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` run after the last edit of `05-database.md`, whose HP1 citations now read 0300 to 0303.
+- **How the conflicts were settled:**
+  - `merge-union.py` (each hunk read): `activity-details.tsx` (HP1's `helpNavItem` import and `nav` translations beside J3's document imports and `documents`), `contract-values.test.ts` (HP1's import moved below J3's names, so its comment does not cover them), `workshop-defaults.ts` and its test (HP1's `help` beside J3's `documents`).
+  - `en.json`: `merge-json.py`, no key changed by both sides, no key twice. Copy-lint config: `merge-copylint.py`; the button keys are exactly `main`'s and HP1's, none twice.
+  - By hand: `05-database.md`'s `files` row is `main`'s (J3's `account_id`) with HP1's `role_guide` purpose; `js-budget.json` is `main`'s with HP1's raises put back (below).
+  - The data documents, the migration journal and snapshots: `main`'s, then regenerated.
+- **What the merge broke, and the fixes:**
+  - `app.file_purpose_grant()` (0303) was U2's 0280 plus `role_guide`, which dropped J3's `when 'customer_document' then 'documents.write:own'` (0293). It is now 0293's line for line plus HP1's two `role_guide` lines (checked with `diff`: two added lines), edited after the renumbering; its header comment names J3's as the base.
+  - The help registry's test (every menu item has a help file) failed on `main`'s two new menu items: commit `2ff15c9e` adds `apps/web/help/finance-ageing.md` (FN3's Payments due by age) and `settings-document-requirements.md` (J3's Document requirements), written from the screens' own copy; `copy-lint` and the 19 help unit tests pass.
+  - `js-budget.json` (commit `5d5c5dfb`): the four pages both sides raised take HP1's 1 kB on top of `main`'s (`/admin/activity` 243, measured 242.0; `/admin/integrations` 247, 246.1; `/inventory/hubs` 249, 248.0; `/inventory/serials/[id]` 245, 243.9), `/calling` 210 (209.5) and `/imports/new` 206 (205.5) keep HP1's raise, and three pages the merge put over are raised by 1 kB: `/price-master` 253 (252.3), `/inventory/stock/[entityId]/[itemId]` 252 (251.1), `/catalogue` 251 (250.2). No other page is within 0.1 kB of its budget (the closest, `/converting`, 212.7 of 213).
+- **Redefinitions checked against `main`'s latest:**
+  - `notifications_type_check`, `notification_preferences_type_check` (0300): `main`'s latest is U2's 0277; HP1's holds every value of it plus `feedback_received`, `NOT VALID`. J3 and FN3 add no notice type.
+  - `notifications_subject_type_check` (0300): `main`'s latest is U2's 0274; HP1's holds every value plus `feedback`.
+  - `files_purpose_check` (0302): `main`'s latest is U2's 0279 (J3's `customer_document` was already in it); HP1's holds every value plus `role_guide`.
+  - `app.file_purpose_grant()` (0303): fixed as above.
+  - `app.platform_only_permissions()`, `app.role_may_hold()`, `app.next_document_no()`, `document_sequences_doc_type_check`, the activity checks: HP1's migrations redefine none of them (grep over 0300 to 0303), so FN3's `finance.reminders.process` and J3's lines stand as on `main`. The lead's note expected HP1 to redefine the first two; it does not.
+  - Foreign keys: HP1's two are on its own table (`help_feedback.entity_id`, `author_id`, no update action).
+- **Keys used twice:** none in `BOS_PREFIXES` (28), `CLIENT_SCOPES` (31 scopes, no namespace twice in one scope), `en.json`, the copy-lint button keys, the audit labels (`ACTIONS` 314, `EVENT_NAMES` 102, `CODE_GROUPS` 107, `FIELD_KINDS` 442; HP1's `helpScreen` and `characters` once each), or the matrix fixture's offsets (HP1's `0xd0` and `0xd1` are used nowhere else). HP1's journey writes no digit run longer than six (`Date.now()`'s last six digits) and adds no seed row.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`: contracts 349 (27 files); db 189 (16); domain 3259 (131); web 1386 passed, 1 skipped (187); ui 107 (11); tokens 146 (3); copy-lint 20 (1); voice 49 (5); voice-agent 23 (5); tally-connector 68 passed, 1 skipped (11).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`: db 2422 passed (78 files), domain 1862 passed (132), web 569 passed, 2 skipped (49). `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION FAILED`, with audit rc=1 on the two answered advisories (glob GHSA-qxr8-q827-836c, cross-spawn GHSA-ghv9-86vm-4v8m: "2 vulnerabilities found, Severity: 1 moderate | 1 critical, 3 ignored") and jsbudget rc=1 on the three pages above; build rc=0, gitleaks rc=0. After the budget commit, `build jsbudget gitleaks` again: `=== INTEGRATION PARTIAL (build jsbudget gitleaks)`, every step rc=0. Per the lead's note the audit step is answered; no package or checks file other than `js-budget.json` changed.
+- **Journeys, desktop-light** (`fresh-db.sh shakti-pg-hp1-help 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed`): the seed passed ("18 roles and 3 projects ready"), then Playwright stopped while loading the specs, before any journey ran:
+  ```
+  TypeError: Module "file:///home/user/shakti-wt/hp1-help/packages/contracts/src/templates/customer-names.json" needs an import attribute of "type: json"
+      at eval (<anonymous>:1:1)
+  Listing tests:
+  Total: 0 tests in 0 files
+  ```
+  The same on the host: `playwright test --list --project=desktop-light help.spec.ts` fails with these lines, and `--list leads.spec.ts` lists 29 tests. The cause is the slice's own journey, not the merge: `e2e/help.spec.ts:4` imports the value `GUIDES` from `@shakti/contracts`, whose index loads `commands/crm/ingest.ts`, which imports `customer-names.json` with no import attribute (as on `3b645038` and long before); Playwright's loader rejects it, and one spec that fails to load stops the whole run. `help.spec.ts` is unchanged by the merge; no other journey imports a value from `@shakti/contracts` (`voice.spec.ts` imports only types). The fix is the slice's, for example reading the guide names from `apps/web/help/guides/` with `readdirSync`, as the spec already reads the guides' files.
+- **Not done:** no picture was written (the run loaded no spec), so desktop-dark, phone, the verification runs and the baselines' commit were not started. Once `help.spec.ts` loads, the journeys and baselines run again for each project on a fresh database.
+- **Heavy lock:** free at the end (no `~/.shakti-heavy.lock`); no app is left on 3031.
