@@ -5,9 +5,9 @@
 | Branch | `feat/rp1a-reports` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC) |
-| State | early check reported (the lead read the brief 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the lead reads the early check's diff, then the builder goes on to the screens |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC) |
+| State | done reported (early check accepted by the lead 01-12-2026, decisions 1 to 4 standing) |
+| Next step | review, then integration (the lead: Linux baselines, the `checks-ok` label for `js-budget.json`) |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
@@ -152,5 +152,39 @@ Shared registration points take one line or one block each, kept together under 
 7. Callbacks due (point 7) are the open callback tasks due now in the company, counted directly, with the oldest due time; the calling queue's own counts are per owner and count leads, not callbacks. Quotes lapsing use the expiry notice's 24-hour window (`QUOTE_EXPIRY_NOTICE_MS`). Each figure is null where the viewer lacks its grant: callbacks `calls.log` and `crm.lead.read`; held orders `crm.lead.read` or `crm.account.read`; quotes `crm.lead.read`; reservations `inventory.stock.read` at entity; purchase orders that or `procurement.po.write` at entity (the tables' policies).
 8. The agents' home figure is gated on `agents.autonomy.write` or `agents.killswitch` at company scope, the grants `agent_runs`' policy reads with, and refuses anyone else rather than showing nothing.
 9. The Activity log names a download "Report downloaded" with the report's name, its dates, its grouping and its rows; the report names in `activity.values.reportKey` are final copy the screens will reuse.
+
+### 01-12-2026, done (a `slice-builder` subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345, app 3045)
+`main` did not move while this stage was built (still `31e56c06`), so D2, TC3, J4, AU1 and HP1 are not in it; their parts are left out as listed in the early check.
+
+**Built in this stage:**
+- `apps/web/src/actions/reports.ts`: `readReport` (one report through `readReport`, `executeQuery`) and `exportReport` (`reports.report.export` through `executeCommand`); `apps/web/src/actions/home.ts`: `homeSalesBySegment`, `homeCash`, `homeAgents` (the Executive's companies) and `homeSlas` (the General Manager's).
+- `apps/web/src/screens/reports.ts`: the library (`REPORT_LIBRARY`, the five period reports at `/reports/<key>`, the stock valuation and payments due by age with their own menu grants), the address filters, the period check, and each report as one table (`reportTable`) that both the page and the file (`reportCsv`, `valuationCsv`, through `csvText()`) read, so the file equals the screen. Tests in `screens/reports.test.ts`.
+- Pages: `app/(bos)/reports/page.tsx` (the library, only the reports whose grants the viewer holds), `app/(bos)/reports/[report]/page.tsx` (`screenAccess(navRequires('reports'))`, then the report's own grant, else not found), with `layout.tsx` and `loading.tsx`. Components `components/reports/report-screen.tsx` (company, period, grouping and business line; the table and the totals), `download-report.tsx` (Download file in the page's actions), `use-report-words.ts`; `components/screens/save-file.ts`.
+- Menu entry Reports (`nav.ts`, `group: 'work'`, `reports.read` at team), `/reports` in `BOS_PREFIXES`, the client scope `/reports` (`loans`, `projects`, `reports`).
+- `/inventory/valuation` gains Download file in its actions (`components/inventory/valuation-download.tsx`, for holders of `reports.read` and `reports.export`, through `reports.report.export`).
+- Home: `components/home/report-sections.tsx` with the Executive's "Sales by business line this month", "Money to come in" and "Agents this month", and the General Manager's "Waiting on the team"; wired in `app/(bos)/home/page.tsx`, each block showing its own failure in its place.
+- Quote to order's one-line description says the quotes are those made in the period that went to the customer, drafts and replaced quotes left out (the lead's point 1). Ad ROI says on its page that advert spending is not kept.
+- `apps/web/messages/en.json`: `reports.*`, `nav.reports`, `home.hint.reports`, the new home lines, the valuation's download lines. `apps/web/js-budget.json`: `/reports` 202 kB and `/reports/[report]` 258 kB (measured 192.2 and 245.1 kB, plus 5 %). This is a checks file: the pull request needs the owner's `checks-ok`.
+- Documents: the `Built (RP1a)` record in `docs/03-roadmap-appendix/phase6.md`; PRD traceability rows RPT-01 and RPT-02.
+- `apps/web/e2e/reports.spec.ts`, 5 journeys: the Executive opens the library, runs the funnel by caller, downloads it (headings and totals line checked) and finds "Report downloaded" on the Activity log with the report's name, its grouping and "Rows in the file"; a Sales Team Lead's funnel lists only the team's callers and no project steps in the library; the General Manager's library has no stock valuation; the General Manager's home shows "Waiting on the team"; Accounts opens the stock valuation from the library and downloads it. Each with axe; snapshots `reports-library` and `reports-funnel`.
+
+**Checks** (each through `heavy.sh`, after the last code change unless said):
+- `pnpm typecheck`: 12 tasks successful. `pnpm lint` (whole repository, the final check): clean.
+- Unit: web 1389 passed, 1 skipped (185 files); domain 3321 passed (132 files), the refusal-coverage change and `home.ts`'s lint fix included.
+- `pnpm test:security`: not run again in this stage, which changed no domain, db or contracts file; the run after the early check stands (db 2448, domain 1917, web 569 passed, 2 skipped).
+- `pnpm copy-lint`: clean. `pnpm format:check`: all files use Prettier code style.
+- `pnpm build`: passed (2 m 37 s). `pnpm --filter web js-budget`: "Every page is within its budget (96 pages)" after the two entries were added; `/inventory/valuation` measures 245.6 kB against its 250.
+- Journeys, run fully in this VM (not only to the sign-in), after `pnpm --filter web e2e:seed` on the slot's database (which the suites had used): `reports.spec.ts` on `desktop-light`, 5 of 5 passed with axe. The `desktop-dark` and `phone` projects were not run.
+- `targets.spec.ts`'s `home-general-manager` and `home-executive` on `desktop-light`: both fail only on their screenshots (the pages are taller: 1795 to 2248 px and 2766 to 3483 px), as point 9 expects; their axe checks run before the snapshot and passed. Both baselines change in every project. The new `reports-library` and `reports-funnel` pictures were written locally as unreviewed first pictures and are not committed; the lead makes the Linux baselines.
+
+**Follow-ups (not in this slice):**
+- Quotes have no `sent_at`: set it in `sales.quote.send`, so quote to order can count the quotes sent in the period.
+- The owner's question for ad ROI: whether to record advert spending per source and month. Until then the report is attribution only.
+- The parts waiting for D2, TC3, J4 and AU1, and HP1's help files for `/reports` and `/reports/[report]`, as listed in the early check.
+
+**Decisions in this stage:**
+- One dynamic page `/reports/[report]` serves the five period reports; the stock valuation and payments due by age stay on their own pages, listed in the library with their menu grants.
+- The home's new blocks render after the existing ones, each with its own failure message, so a missing grant on one does not hide the rest.
+- The totals of a report show as tiles under its table and as the file's last line ("All"); project cycle shows the number of projects started instead.
 
 ## Review
