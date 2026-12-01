@@ -17,8 +17,11 @@ import {
 // other journeys, so the figures are read, never assumed.
 
 const FUNNEL = 'Leads by source, campaign and caller';
-/** The people of company 1's calling team (e2e/setup/seed.ts, the calling team). */
-const TEAM = ['Neha Saini', 'Rakesh Choudhary', 'Kishan Verma'];
+/**
+ * The people of company 1's calling team (e2e/setup/seed.ts, the calling team), with each
+ * project's team member who has left (`E2E team leaver <project>`), whose leads stay the team's.
+ */
+const TEAM = /^(Neha Saini|Rakesh Choudhary|Kishan Verma|E2E team leaver [a-z-]+)$/;
 
 test.describe('as the Executive, the report library', () => {
   test.use(signedInAs('executive'));
@@ -99,11 +102,11 @@ test.describe('as a Sales Team Lead, the funnel', () => {
     await expect(grid).toBeVisible();
     // Every caller of the rows is one of the team; nobody else's leads are counted.
     const callers = await grid
-      .getByRole('rowheader')
+      .locator('tbody tr td:first-child')
       .or(grid.locator('li > div:first-child'))
       .allInnerTexts();
     expect(callers.length).toBeGreaterThan(0);
-    for (const caller of callers) expect(TEAM).toContain(caller.trim());
+    for (const caller of callers) expect(caller.trim()).toMatch(TEAM);
     // A team lead reads no project steps, so the library does not list them.
     await page.goto('/reports');
     const library = page.getByRole('list', { name: 'Reports you can open' });
