@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:42 UTC
+updated: 01-12-2026 14:54 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -82,3 +82,19 @@ run_file: docs/runs/phase6/g6-phase6-exit.md
 wait_for: none
 done_when: brief: g6-phase6-exit drafted
 note: Phase 6 design, G6 (the Phase 6 exit pack's engineering items; at least 200 eval cases and the Executive's sign-off are people's). Tier A. Built last, once AU1, RP1a, RP1b, AG1, AG2, AG3 and VC1 have merged. It takes the live eval script lines and the agent-evals.yml entries that AG1, AG2 and AG3 left out (checks changes: the owner's checks-ok).
+
+lane: 300
+role: brief
+branch: feat/rp1b-margins
+run_file: docs/runs/phase6/rp1b-margins.md
+wait_for: none
+done_when: brief: rp1b-margins drafted
+note: RP1b (DECISIONS 01-12-2026, D7): the margins, job-cost variance and incentive statements on the Executive home and in RP1a's library, after FN6 and HR3 (briefed on feat/fn6-job-costing and feat/hr3-incentives) and RP1a (building on feat/rp1a-reports): read those run files there. Tier A. Margins only with finance.cost.read; no agent reads them; FN6's readJobCostSummary is the query to call.
+
+lane: 301
+role: brief
+branch: feat/g7-go-live
+run_file: docs/runs/phase7/g7-go-live.md
+wait_for: none
+done_when: brief: g7-go-live drafted
+note: Phase 7 design, G7 (the go-live pack, ROADMAP §9's exit gate; tier B): the engineering items only, everything the client's people, the CA, vendor accounts and the owner's production steps must do listed as numbered steps against exit-gate-actions and client-actions. Built last.

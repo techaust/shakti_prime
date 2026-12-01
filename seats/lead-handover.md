@@ -13,6 +13,7 @@ Updated 01-12-2026 14:07 UTC by the lead of the push of 01-12 to 07-12-2026 (pla
 - Briefs ready, waiting on their slices: AG1 (AU1), AG2 (AU1, J7), J10 (D2, J4), R2 (D2; point 12: stock_move cost rule yes, e-way gate on supplier returns yes, no short-close), H4 (the cap; RP1a owns the valuation Download). Lanes 289 (J8), 290 (J11) on seat 4 and 291 (F5) on seat 2.
 - Also ready: HR2 (F4), FN6 (FN5; point 14 a to d settled), F3 (F4, J6, D2; contacts last four digits; the lead adds expo-file-system on its branch first). Lanes 292 (HR4), 293 (AG3) on seat 3.
 - Also ready: VC1 (AU1), J8 (D2, J4), F5 (F3, J9). For STATUS's Waiting on the owner at end-session: F5's MOBILE_JWT_* pair on production before the release that carries F5; F3's contacts chosen as (a) last four digits until the pilot; R2's e-way gate on supplier returns; HR3's and AG2's client questions built as named defaults.
+- Every feature slice is briefed and ready; G3, G4, G5 (a: went-back detection and read-again), G6 (SENTRY_DSN and ANTHROPIC_API_KEY repository secrets, the owner's) ready; RP1b (300) and G7 (301) briefs on seat 3.
 - The lead's monitor script: scratchpad `watch-seats.sh` (re-create from this description if the VM is new: report/brief/review subjects on every seat-file branch, and PR states from #346).
 
 ## Merged on 29-11 (all CI-green; hosted steps done)
