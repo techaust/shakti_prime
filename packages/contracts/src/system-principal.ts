@@ -113,6 +113,14 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // through the milestones' own (`messaging.process`), and reads no visit or customer by a
     // person's rule.
     { key: 'projects.reminders.process', scope: 'all' },
+    // TC3: Tally vouchers reconciled (`finance.recon.match`): it reads the waiting vouchers and the
+    // orders they may belong to, links, applies and undoes through definers, and reads no voucher,
+    // order or customer by a person's rule.
+    { key: 'finance.recon.match', scope: 'all' },
+    // AU1: the nightly demotion check (`agents.autonomy.demote_check`): it reads each Automatic
+    // action type's last seven days and demotes one under the rule through one definer, and reads
+    // no agent action, run or setting by a person's rule.
+    { key: 'agents.autonomy.demote', scope: 'all' },
     // FN3: the daily payment reminders (`finance.reminder.send`): it reads the company's due
     // milestones and queues each reminder on the customer's chat through three definers, and reads
     // no order or customer by a person's rule. A loan-gated milestone's loan is read through

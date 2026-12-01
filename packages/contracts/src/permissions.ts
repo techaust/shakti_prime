@@ -211,6 +211,17 @@ export const PERMISSION_KEYS = [
   // nudges): held only by the platform's worker principal, which finds the visits due a reminder
   // through one narrow definer and queues the company's template, nothing more.
   'projects.reminders.process',
+  // TC3: reconciling Tally vouchers (docs/03-roadmap-appendix/phase5.md §7.1, question 5 (a)): held
+  // only by the platform's worker principal, which links a voucher to its order on a unique match,
+  // applies receipts and credit notes to the order's payments and undoes what a changed or removed
+  // voucher did, through narrow definers, nothing more.
+  'finance.recon.match',
+  // AU1: the Executive's recorded sign-off that moves one action type of one agent to Automatic
+  // in one company once its promotion report meets the rule (docs/03-roadmap-appendix/phase6.md
+  // §5); and the nightly demotion check, held only by the platform's worker principal, which reads
+  // each Automatic action type's last seven days and demotes it through one narrow definer.
+  'agents.promotion.signoff',
+  'agents.autonomy.demote',
   // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
   // only by the platform's worker principal, which reads the due milestones and queues each
   // reminder through narrow definers, nothing more.
@@ -252,6 +263,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'agents.inbox.act',
   'agents.autonomy.write',
   'agents.killswitch',
+  // AU1: the sign-off that lets an agent act on its own is a person's (phase6 §5).
+  'agents.promotion.signoff',
   // Drafting and approving Playbook directives are people's (docs/03-roadmap-appendix/phase2.md §4).
   'knowledge.playbook.draft',
   'knowledge.playbook.approve',
@@ -319,6 +332,10 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.milestones.process',
   // J9 visit reminders.
   'projects.reminders.process',
+  // TC3 reconciliation.
+  'finance.recon.match',
+  // AU1 the nightly demotion check.
+  'agents.autonomy.demote',
   // FN3 collections.
   'finance.reminders.process',
 ];
@@ -356,6 +373,8 @@ export const EXECUTIVE_ONLY_PERMISSIONS = [
   'admin.integrations.write',
   'admin.flags.write',
   'integrations.dlq.replay',
+  // AU1: the sign-off that moves an action type to Automatic (phase6 §5, the brief's point 2).
+  'agents.promotion.signoff',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -470,6 +489,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'agents.inbox.act': ['own', 'team', 'entity', 'all'],
   'agents.autonomy.write': ['all'],
   'agents.killswitch': ['all'],
+  // AU1: the sign-off, for every company, as the other agent controls.
+  'agents.promotion.signoff': ['all'],
   'voice.use': ['all'],
   'reports.export': ['team', 'entity', 'all'],
   'audit.read': ['entity', 'all'],
@@ -521,6 +542,10 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.visit.propose': ['own'],
   // J9 visit reminders.
   'projects.reminders.process': ['all'],
+  // TC3 reconciliation.
+  'finance.recon.match': ['all'],
+  // AU1 the nightly demotion check.
+  'agents.autonomy.demote': ['all'],
   // FN3 collections.
   'finance.reminders.process': ['all'],
 };

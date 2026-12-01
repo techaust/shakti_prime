@@ -126,6 +126,11 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // J9 visit booking.
   'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
   'projects.reminders.process': 'Remind customers of their site visit the day before',
+  // TC3 reconciliation.
+  'finance.recon.match': 'Match records from Tally to their orders',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };

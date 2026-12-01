@@ -242,6 +242,12 @@ export interface WorkshopDefaults {
      * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
      */
     readonly projectYears: number;
+    /**
+     * AU1: days an agent run's trace (its masked prompts and answers) is kept, then the
+     * database's daily sweep removes it (`agent-run-traces-purge`, whose days a security test
+     * keeps equal to this). At least 1.
+     */
+    readonly agentTraceDays: number;
   };
 }
 
@@ -838,5 +844,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * records and sales orders), a named default pending the CA (phase 4 design §5).
      */
     projectYears: 8,
+    /**
+     * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
+     */
+    agentTraceDays: 30,
   },
 };

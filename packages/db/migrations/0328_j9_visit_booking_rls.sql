@@ -12,7 +12,8 @@
 -- from then on, so only a person confirms it.
 
 -- 1. projects.reminders.process is platform-only, like the other workers' grants: every key of the
---    latest definition (D2's 0310: FN3's list and inventory.eway.watch), kept, and this one.
+--    latest definition (TC3's: D2's inventory.eway.watch, AU1's agents.autonomy.demote and TC3's
+--    finance.recon.match), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -32,6 +33,10 @@ create or replace function app.platform_only_permissions() returns text[]
                'finance.reminders.process',
                -- D2 the e-way bill watch
                'inventory.eway.watch',
+               -- AU1 the nightly demotion check
+               'agents.autonomy.demote',
+               -- TC3 reconciling Tally vouchers
+               'finance.recon.match',
                -- J9 visit reminders
                'projects.reminders.process']::text[]
 $$;
@@ -39,7 +44,7 @@ $$;
 
 -- 2. projects.visit.propose is agent-only, as agents.note.write is (0223): the role editor never
 --    offers it to a staff role and the holder guard refuses it to one. Every other clause is the
---    latest definition's (0223), unchanged.
+--    latest definition's (AU1's, with its Executive-only agents.promotion.signoff), unchanged.
 create or replace function app.role_may_hold(p_role_key text, p_permission_key text) returns boolean
   language sql immutable set search_path = '' as $$
   select case
@@ -47,6 +52,7 @@ create or replace function app.role_may_hold(p_role_key text, p_permission_key t
     when p_permission_key in ('agents.note.write', 'projects.visit.propose')
       then p_role_key like 'agent:%'
     when p_permission_key like 'admin.%' or p_permission_key = 'integrations.dlq.replay'
+      or p_permission_key = 'agents.promotion.signoff'
       then p_role_key = 'executive'
     when p_permission_key = 'finance.cost.read' then p_role_key in ('executive', 'accounts')
     when p_permission_key = 'procurement.rate.read'

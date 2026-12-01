@@ -7,6 +7,7 @@ import {
   NOTIFICATION_SCAN_PATH,
   OUTBOX_PUBLISH_PATH,
   QUOTE_EXPIRE_PATH,
+  AGENT_DEMOTION_PATH,
   RESERVATION_SCAN_PATH,
   PAYMENT_REMINDERS_PATH,
   WEBHOOK_SWEEP_PATH,
@@ -68,6 +69,8 @@ const ROUTES: Record<ScheduledRoute, { path: string; retries: number; timeout: n
   'procurement-reorder': { path: PROCUREMENT_REORDER_PATH, retries: 3, timeout: 60 },
   // J9 visit reminders.
   'project-reminders': { path: PROJECT_REMINDERS_PATH, retries: 3, timeout: 60 },
+  // AU1 the nightly demotion check.
+  'agent-demotion': { path: AGENT_DEMOTION_PATH, retries: 3, timeout: 60 },
   // D2: the hourly e-way bill watch; the next hour's call covers a missed one.
   'eway-watch': { path: EWAY_WATCH_PATH, retries: 0, timeout: 60 },
 };

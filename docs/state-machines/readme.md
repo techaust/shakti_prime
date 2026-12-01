@@ -12,7 +12,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Task | **yes** | 3 | 4 | 0 | [task.md](task.md) |
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
-| Sales order | **yes** | 7 | 9 | 1 | [sales-order.md](sales-order.md) |
+| Sales order | **yes** | 7 | 11 | 3 | [sales-order.md](sales-order.md) |
 | Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
@@ -23,7 +23,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
 | Expense claim | **yes** | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
-| Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
+| Tally voucher | **yes** | 5 | 8 | 7 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
@@ -33,7 +33,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
-| Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
+| Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
 
 ## Workshop defaults
@@ -155,3 +155,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.askDays` | 90 |
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
+| `retention.agentTraceDays` | 30 |

@@ -783,6 +783,46 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ requestedById: IdSchema }).strict(),
   },
+  // --- AU1: Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) ----------------------
+  /**
+   * An agent ran a proposal on its own under Automatic, through the action type's command as its
+   * own principal (`agents.run.record`); the aggregate is the agent action. The person the work
+   * was for, or the lead's owner, is told.
+   */
+  'agents.action.executed': {
+    meaning:
+      'An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told.',
+    emittedBy: ['agents.run.record'],
+    subscribed: true,
+    payload: z
+      .object({
+        agent: Code,
+        actionType: Code,
+        subjectType: z.enum(['opportunity', 'account']),
+        subjectId: IdSchema,
+        assigneeId: IdSchema.nullable(),
+      })
+      .strict(),
+  },
+  /**
+   * An action type left Automatic for Needs approval by itself: its unedited share over the last
+   * days fell under the rule, or a person reversed what it did. The aggregate is the setting; every
+   * Executive is told.
+   */
+  'agents.autonomy.demoted': {
+    meaning:
+      'An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told.',
+    emittedBy: ['agents.autonomy.demote_check', 'agents.reversal.note'],
+    subscribed: true,
+    payload: z
+      .object({
+        agent: Code,
+        actionType: Code,
+        cause: z.enum(['unedited_share_low', 'reversed']),
+      })
+      .strict(),
+  },
+  // --- End of AU1 ---------------------------------------------------------------------------------
   'calls.dial.completed': {
     meaning:
       'A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line.',
@@ -1271,6 +1311,28 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
+  'tally.batch.ingested': {
+    meaning:
+      "A Tally connector's batch stored new or changed sales, receipts or credit notes of a company (`vouchers` of them); the platform reconciles them.",
+    emittedBy: ['tally.batch.ingest'],
+    subscribed: true,
+    payload: z.object({ vouchers: z.number().int().min(1) }).strict(),
+  },
+  'tally.vouchers.tombstoned': {
+    meaning:
+      "Vouchers of a company gone from Tally's daily list became tombstones (`count` of them); the platform undoes what they did.",
+    emittedBy: ['tally.snapshot.record', 'tally.snapshot.confirm'],
+    subscribed: true,
+    payload: z.object({ count: z.number().int().min(1) }).strict(),
+  },
+  'finance.order.paid': {
+    meaning:
+      "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.link'],
+    subscribed: false,
+    payload: z.object({ voucherId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

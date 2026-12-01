@@ -69,6 +69,7 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     expect(checkInMarginMinutes('reservation-scan')).toBe(60);
     // J9: the daily visit reminders.
     expect(checkInMarginMinutes('project-reminders')).toBe(60);
+    expect(checkInMarginMinutes('agent-demotion')).toBe(60);
     // D2: the hourly e-way bill watch.
     expect(checkInMarginMinutes('eway-watch')).toBe(20);
     // FN3: the daily payment reminders.
