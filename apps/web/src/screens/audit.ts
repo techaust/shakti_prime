@@ -163,6 +163,16 @@ const ACTIONS = {
   'inventory.reservation.move': 'reservationMove',
   'inventory.reservation.fill': 'reservationFill',
   'inventory.reservation.scan': 'reservationScan',
+  // D2 dispatch
+  'inventory.dispatch.create': 'dispatchCreate',
+  'inventory.dispatch.pick': 'dispatchPick',
+  'inventory.dispatch.ready': 'dispatchReady',
+  'inventory.dispatch.eway_record': 'ewayBillRecord',
+  'inventory.dispatch.depart': 'dispatchDepart',
+  'inventory.dispatch.deliver': 'dispatchDeliver',
+  'inventory.dispatch.cancel': 'dispatchCancel',
+  'inventory.eway.watch': 'ewayWatch',
+  'inventory.challan.pdf.attach': 'challanPdfAttach',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -336,6 +346,13 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -511,6 +528,11 @@ const EVENT_NAMES = {
   'inventory.reservation.moved': 'reservationMoved',
   'inventory.reservation.lapsed': 'reservationLapsed',
   'inventory.reservation.expiring': 'reservationExpiring',
+  // D2 dispatch
+  'inventory.dispatch.departed': 'dispatchDeparted',
+  'inventory.eway.alert': 'ewayAlert',
+  'inventory.dispatch.delivered': 'dispatchDelivered',
+  'inventory.dispatch.cancelled': 'dispatchCancelled',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',
@@ -705,9 +727,16 @@ const CODE_GROUPS = [
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
   'weekday',
   // H2 reservations
   'reservationState',
+  // D2 dispatch
+  'dispatchState',
+  'dispatchKind',
   // J2 customer loans
   'loanState',
   'loanDispatchGate',
@@ -907,6 +936,16 @@ const FIELD_KINDS = [
   ['filled', 'number'],
   ['lapsed', 'number'],
   ['reminded', 'number'],
+  // Dispatches (D2)
+  ['dispatchState', 'dispatchState'],
+  ['dispatchKind', 'dispatchKind'],
+  ['dispatchNo', 'number'],
+  ['challanNo', 'text'],
+  ['vehicleNo', 'text'],
+  ['packageCount', 'number'],
+  ['ewayBillNo', 'text'],
+  ['ewayValidUntil', 'time'],
+  ['alerted', 'number'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
@@ -1194,6 +1233,15 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
   ['adjustReason', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
@@ -1279,6 +1327,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   // TC3 reconciliation
   ['tally_voucher', 'voucherState'],
   ['payment_milestone', 'paymentMilestoneState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

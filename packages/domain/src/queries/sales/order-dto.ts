@@ -14,7 +14,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, eq, getTableColumns } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { transition } from '../../state-machines/define-machine';
 import {
@@ -135,7 +135,8 @@ export function salesOrderRecordOf(
       row.creditReleaseBy === null || row.creditReleaseReason === null
         ? null
         : { by: row.creditReleaseBy, reason: row.creditReleaseReason },
-    // The dispatches, the Tally link and payments arrive in Phases 3 and 5.
+    // A dispatch is read by the order page itself (readSalesOrder); the Tally link and payments
+    // arrive in Phase 5.
     hasActiveDispatch: false,
     voucherLinked: false,
     balanceDue: row.grandTotal,
@@ -212,7 +213,17 @@ export async function readSalesOrder(
     .orderBy(asc(l.position));
   const accountType = AccountTypeSchema.parse(row.accountType);
   const state: SalesOrderState = SalesOrderStateSchema.parse(row.state);
-  const record = salesOrderRecordOf(row, accountType);
+  // D2: an order with a dispatch other than a cancelled one is not cancelled, as
+  // `sales.order.cancel` reads it; only an order past its draft can have one.
+  let hasActiveDispatch = false;
+  if (state === 'confirmed' || state === 'partially_dispatched' || state === 'dispatched') {
+    const [dispatched] = (await ctx.tx.execute(
+      sql`select exists (select 1 from dispatches d
+                          where d.sales_order_id = ${row.id} and d.state <> 'cancelled') as active`,
+    )) as unknown as { active: boolean }[];
+    hasActiveDispatch = dispatched?.active === true;
+  }
+  const record = { ...salesOrderRecordOf(row, accountType), hasActiveDispatch };
   return SalesOrderDto.parse({
     id: row.id,
     entityId: row.entityId,

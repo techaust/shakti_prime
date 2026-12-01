@@ -974,6 +974,64 @@ export const FIELD_PHONES = {
 export const fieldPhoneOwnerKey = (project: ProjectName) => `fieldPhoneOwner-${project}`;
 
 /**
+ * D2's dispatch journeys (`e2e/dispatch.spec.ts`), written by the seed (`e2e/setup/dispatch.ts`):
+ * per journey project, in company 1, a confirmed order of a pump tracked by serial and two panels
+ * held in the stock journey's godown, worth more than the e-way bill threshold, and a confirmed
+ * order of two panels held one in each of two godowns (the split). Every name and amount here is
+ * a test value for these journeys alone, never a client figure.
+ */
+export const DISPATCH_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey dispatch farm',
+  village: 'Chomu',
+  secondHub: { code: 'JRN-HUB2', name: 'Journey second godown', bin: 'JB-01' },
+  pump: { sku: 'JRN-DSP-PMP', name: 'Journey dispatch pump' },
+  panel: { sku: 'JRN-DSP-PNL', name: 'Journey dispatch panel' },
+  /** The pump's serial each project picks. */
+  serial: { 'desktop-light': 'JDP-0101', 'desktop-dark': 'JDP-0102', phone: 'JDP-0103' },
+  /** One e-way bill per consignment: a number is refused on a second dispatch of the company. */
+  ewayBillNo: {
+    'desktop-light': '281234567801',
+    'desktop-dark': '281234567802',
+    phone: '281234567803',
+  },
+  orderNo: {
+    'desktop-light': 'JRN/SO/2098-99/D001',
+    'desktop-dark': 'JRN/SO/2098-99/D002',
+    phone: 'JRN/SO/2098-99/D003',
+  },
+  splitNo: {
+    'desktop-light': 'JRN/SO/2098-99/D011',
+    'desktop-dark': 'JRN/SO/2098-99/D012',
+    phone: 'JRN/SO/2098-99/D013',
+  },
+} as const;
+
+const dispatchId = (n: number) =>
+  `0199e2e0-0000-7000-8000-00000000d${n.toString(16).padStart(3, '0')}`;
+
+/** The fixed ids of D2's journey fixtures. */
+export const DISPATCH_IDS = {
+  account: dispatchId(0x001),
+  link: dispatchId(0x002),
+  site: dispatchId(0x003),
+  pump: dispatchId(0x004),
+  panel: dispatchId(0x005),
+  pumpRate: dispatchId(0x006),
+  panelRate: dispatchId(0x007),
+  orders: {
+    'desktop-light': dispatchId(0x010),
+    'desktop-dark': dispatchId(0x011),
+    phone: dispatchId(0x012),
+  },
+  splits: {
+    'desktop-light': dispatchId(0x020),
+    'desktop-dark': dispatchId(0x021),
+    phone: dispatchId(0x022),
+  },
+} as const;
+
+/**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
  * and none has a visit (so it waits in the queue), and a second project with a visit booked for

@@ -2,6 +2,8 @@ export * from './milestones';
 export * from './proformas';
 // TC3 reconciliation
 export * from './reconciliation';
+// F4 expense capture.
+export * from './expenses';
 // FN4 stock valuation reconciliation.
 export * from './stock-valuation';
 // FN3 collections.

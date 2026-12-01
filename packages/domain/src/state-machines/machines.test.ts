@@ -179,9 +179,12 @@ const FIXTURES: Fixture[] = [
     machine: dispatchMachine,
     record: {
       consignmentValue: '75000.00',
+      ewayRequired: null,
       ewayBillNo: '281234567890',
+      ewayValidFrom: new Date(NOW.getTime() - DAY),
       ewayValidUntil: new Date(NOW.getTime() + DAY),
       vehicleNo: 'MH15AB1234',
+      paymentGateOpen: false,
       loanGateRequired: true,
       loanGateMet: true,
       dcrSerialsRequired: true,
@@ -761,7 +764,7 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { ewayBillNo: null },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'eway_bill_required',
   },
   {
     fixture: 'dispatch',
@@ -769,7 +772,15 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { vehicleNo: ' ' },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'vehicle_required',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { paymentGateOpen: true },
+    code: 'conflict',
+    reason: 'payment_milestone_open',
   },
   {
     fixture: 'dispatch',
@@ -778,6 +789,14 @@ const GUARDS: GuardCase[] = [
     record: { ewayValidUntil: NOW },
     code: 'conflict',
     reason: 'eway_bill_expired',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { ewayValidFrom: new Date(NOW.getTime() + 60_000) },
+    code: 'conflict',
+    reason: 'eway_bill_not_yet_valid',
   },
   {
     fixture: 'dispatch',
@@ -1302,7 +1321,7 @@ describe('guards that let some actors through', () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        details: expect.objectContaining({ reason: 'eway_bill_missing' }) as unknown,
+        details: expect.objectContaining({ reason: 'eway_bill_required' }) as unknown,
       }),
     );
   });

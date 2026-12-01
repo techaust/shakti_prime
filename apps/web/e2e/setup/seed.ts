@@ -62,6 +62,8 @@ import { ensureQuoteJourneys } from './quotes';
 import { ensureProcurementJourneys } from './procurement';
 // U2 purchase orders.
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
+// D2 dispatch.
+import { ensureDispatchJourneys } from './dispatch';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -71,6 +73,8 @@ import { ensureStockCountJourneys } from './stock-counts';
 import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// F4 attendance and expense capture.
+import { ensureExpenseJourneys } from './expenses';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -969,6 +973,10 @@ await ensureWarrantyJourneys(ids.executive ?? '');
 progress('the purchase orders');
 await ensurePurchaseOrderJourneys(ids.executive ?? '');
 
+// D2: the orders the dispatch journeys send, with their stock held, after the hubs.
+progress('the dispatches');
+await ensureDispatchJourneys(ids.executive ?? '');
+
 // HR1 people and leave
 progress('the staff and leave journeys');
 const hr = await ensureHrJourneys({
@@ -978,6 +986,9 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+// F4: the office person on the staff list, for her own expense claims.
+progress('the expense journeys');
+await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.accounts ?? '' });
 
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');

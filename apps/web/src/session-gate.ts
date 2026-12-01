@@ -49,6 +49,8 @@ export const BOS_PREFIXES = [
   '/inventory',
   // HR1 people and leave
   '/hr',
+  // F4: My expenses.
+  '/expenses',
   // FN3 collections, TC3 reconciliation and FN4 the month-end stock check
   '/finance',
   // J1 projects
