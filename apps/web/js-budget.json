@@ -388,8 +388,8 @@
       "reason": "A first visit to the public sign-in page: its HTML with the server's payload inline, the words of the sign-in forms and their own error sentences only (WEB-1). Measured 5.6 kB on 13-10-2026, plus 5 %; before the catalogue was cut per part of the app, about 50 kB of messages alone rode in it."
     },
     "/leads": {
-      "maxKb": 47,
-      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI."
+      "maxKb": 48,
+      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI. Raised by 1 kB on 01-12-2026 for J7's error sentences and its Documents to check entry beside FN3's and H3's: measured 47.0 kB in the journeys after the merge, the shell's words about 0.3 kB larger from J7 and 0.8 kB from main since they parted."
     }
   }
 }
