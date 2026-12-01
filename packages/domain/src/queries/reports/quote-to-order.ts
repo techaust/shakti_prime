@@ -27,7 +27,7 @@ export async function readQuoteToOrder(
   now: Date = new Date(),
 ): Promise<QuoteToOrderDto> {
   const input = parseQueryInput(QuoteToOrderInput, raw, 'reports.quote_to_order');
-  requireReport(ctx, input.entityId, 'crm.lead.read');
+  requireReport(ctx, input.entityId, 'quote_to_order');
   const period = reportPeriod(input, now);
   const segment = input.segment ?? null;
   const quotes = sql`

@@ -3,6 +3,10 @@ import { asMigrator, asPrincipal, closeDb, principalFor } from '@shakti/db/testi
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readAgeing } from '../../src/queries/finance/ageing';
+import { purchaseOrderOverdue } from '../../src/queries/procurement/order-queries';
+import { istCalendarDate } from '../../src/numbering/financial-year';
+import { remindBefore } from '../../src/stock/reserve';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import {
   agentsOverview,
   cashGroupTotal,
@@ -34,6 +38,14 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The holds and purchase orders this file made name no real stock or vendor: take them away.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from reservations where created_by = ${data.people.executive.id}`;
+      await tx`delete from purchase_orders where drafted_by = ${data.people.executive.id}`;
+    }),
+  );
   await closeDb();
 });
 
@@ -185,6 +197,69 @@ describe('homeSlas', () => {
     expect(Date.parse(after?.ordersHeld?.at ?? '')).toBeLessThanOrEqual(held.getTime());
     expect(after?.reservationsLapsing).not.toBeNull();
     expect(after?.purchaseOrdersOverdue).not.toBeNull();
+  });
+
+  it('counts stock holds ending within the reminder’s days and purchase orders past their limit', async () => {
+    const gm = data.people.general_manager;
+    const [before] = await as(gm, (c) => homeSlas(c, NOW));
+    const by = data.people.executive.id;
+    const hour = 3_600_000;
+    const day = 86_400_000;
+    // Inside the window (in a day), outside it (a day past it), already lapsed, and released.
+    const inside = new Date(NOW.getTime() + day);
+    const holds: [string, Date][] = [
+      ['active', inside],
+      ['active', new Date(remindBefore(NOW).getTime() + day)],
+      ['active', new Date(NOW.getTime() - hour)],
+      ['released', inside],
+    ];
+    const days = WORKSHOP_DEFAULTS.procurement.overdueAfterDays;
+    const today = istCalendarDate(NOW);
+    const minus = (n: number) =>
+      new Date(Date.parse(`${today}T00:00:00Z`) - n * day).toISOString().slice(0, 10);
+    // A day past the limit, well past it while partly received, on the limit's last day, a draft
+    // long past, and an order received in full.
+    const orders: [string, string][] = [
+      ['approved', minus(days + 1)],
+      ['partially_received', minus(days + 5)],
+      ['sent', minus(days)],
+      ['draft', minus(days + 30)],
+      ['received', minus(days + 30)],
+    ];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [state, expiresAt] of holds) {
+          await tx`insert into reservations (id, entity_id, sales_order_id, sales_order_line_id, item_id, warehouse_id,
+                                             bin_id, qty, state, expires_at, release_kind, created_by)
+            values (${newId()}, ${E}, ${newId()}, ${newId()}, ${newId()}, ${newId()}, ${newId()}, 1, ${state},
+                    ${expiresAt}, ${state === 'released' ? 'moved' : null}, ${by})`;
+        }
+        for (const [state, expectedAt] of orders) {
+          const approved = state !== 'draft';
+          const sent = ['sent', 'partially_received', 'received'].includes(state);
+          await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+                                                expected_at, drafted_by, approved_by, approved_at, sent_at, sent_via,
+                                                place_of_supply_state_code)
+            values (${newId()}, ${E}, ${`RPTH/${newId()}`}, ${newId()}, ${newId()}, ${state}, ${expectedAt}, ${by},
+                    ${approved ? by : null}, ${approved ? NOW : null}, ${sent ? NOW : null},
+                    ${sent ? 'by_hand' : null}, '08')`;
+        }
+      }),
+    );
+    const [after] = await as(gm, (c) => homeSlas(c, NOW));
+    const n = (f: { count: number } | null | undefined) => f?.count ?? 0;
+    expect(n(after?.reservationsLapsing) - n(before?.reservationsLapsing)).toBe(1);
+    expect(Date.parse(after?.reservationsLapsing?.at ?? '')).toBeLessThanOrEqual(inside.getTime());
+    // The same orders `purchaseOrderOverdue()` calls overdue, and no others.
+    const overdue = orders.filter(([state, expectedAt]) =>
+      purchaseOrderOverdue(state, expectedAt, NOW),
+    );
+    expect(overdue.map(([state]) => state)).toEqual(['approved', 'partially_received']);
+    expect(n(after?.purchaseOrdersOverdue) - n(before?.purchaseOrdersOverdue)).toBe(2);
+    // Overdue since the start of the day after the limit's last day, in India.
+    const since = Date.parse(`${minus(5 - 1)}T00:00:00+05:30`);
+    expect(Date.parse(after?.purchaseOrdersOverdue?.at ?? '')).toBeLessThanOrEqual(since);
   });
 
   it('leaves out what the viewer’s grants do not read', async () => {

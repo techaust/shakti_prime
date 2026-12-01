@@ -1,7 +1,8 @@
-import { REPORT_ROWS_MAX, type Principal, type ReportDto } from '@shakti/contracts';
+import { newId, REPORT_ROWS_MAX, type Principal, type ReportDto } from '@shakti/contracts';
 import { asMigrator, asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { exportReport } from '../../src/commands/reports/export-report';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -145,6 +146,46 @@ describe('reports.report.export', () => {
     ).toMatchObject({ code: 'forbidden', permission: 'finance.cost.read' });
   });
 
+  it('refuses the stock valuation at the guard without finance.cost.read, and keeps no answer', async () => {
+    const asOf = dayOf(data, 20).slice(0, 10);
+    const input = { report: 'stock_valuation', entityId: E, filters: { asOf } };
+    const stored = (who: Principal, key: string) =>
+      asMigrator(
+        (m) => m<{ n: number }[]>`select count(*)::int as n from idempotency_keys
+               where principal_id = ${who.id} and key = ${key}`,
+      );
+    const send = (who: Principal, key: string) =>
+      executeCommand(who, { entityIds: [E] }, exportReport, input, { idempotencyKey: key }).then(
+        () => undefined,
+        (e: unknown) => e as { code?: string; details?: { permission?: string } },
+      );
+
+    // The General Manager reads reports but no cost: refused before a key is claimed.
+    const gm = data.people.general_manager;
+    const gmKey = newId();
+    expect(await send(gm, gmKey)).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'finance.cost.read' },
+    });
+    expect(await stored(gm, gmKey)).toEqual([{ n: 0 }]);
+    expect(await failure(gm, input)).toMatchObject({ stage: 'guard' });
+
+    // Accounts downloads with a key; once the cost grant is gone, the same key and input are
+    // refused at the guard rather than answered from the stored call.
+    const accounts = data.people.accounts;
+    const key = newId();
+    expect(await send(accounts, key)).toBeUndefined();
+    expect(await stored(accounts, key)).toEqual([{ n: 1 }]);
+    const withdrawn: Principal = {
+      ...accounts,
+      permissions: accounts.permissions.filter((g) => g.key !== 'finance.cost.read'),
+    };
+    expect(await send(withdrawn, key)).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'finance.cost.read' },
+    });
+  });
+
   it('refuses a caller without reports.export at the guard', async () => {
     const input = { report: 'funnel', entityId: E, filters: {} };
     for (const who of [data.people.tele_caller_cc, data.people.store_manager]) {
@@ -160,7 +201,7 @@ describe('reports.report.export', () => {
         entityId: E,
         filters: { from: data.from, to: data.to },
       }),
-    ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read' });
+    ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read', stage: 'guard' });
   });
 
   it('refuses another company', async () => {

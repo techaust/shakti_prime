@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { getOrderLoans } from '../../src/queries/crm/loans';
 import { listLeads } from '../../src/queries/crm/list-leads';
-import { listProjects } from '../../src/queries/projects/list-projects';
+import { getProject, listProjects } from '../../src/queries/projects/list-projects';
 import {
   readAdRoi,
   readFunnel,
@@ -122,17 +122,13 @@ describe('every figure equals its list, for each role (point 8)', () => {
           expect(grouped.totals).toEqual(byCaller.totals);
           expect(grouped.rows.reduce((n, r) => n + r.leads, 0)).toBe(listed.length);
         }
-        const roi = await as(who, (c) => readAdRoi(c, { entityId: E, ...period }));
-        expect(roi.totals.leads).toBe(listed.length);
-        expect(roi.totals.won).toBe(byCaller.totals.won);
-
-        // Quote to order against the quotes and orders lists.
-        const quotes = (
+        // Every quote and order of the fixture the viewer's lists answer.
+        const allQuotes = (
           await everyPage((cursor) =>
             as(who, (c) => listQuotes(c, { entityId: E, limit: 100, cursor })),
           )
-        ).filter((q) => data.quotes.includes(q.id) && !['draft', 'superseded'].includes(q.state));
-        const orders = (
+        ).filter((q) => data.quotes.includes(q.id));
+        const allOrders = (
           await everyPage((cursor) =>
             as(who, (c) =>
               listSalesOrders(c, { entityId: E, limit: 100, cursor }).then((p) => ({
@@ -141,18 +137,56 @@ describe('every figure equals its list, for each role (point 8)', () => {
               })),
             ),
           )
-        ).filter(
-          (o) =>
-            o.quoteId !== null &&
-            quotes.some((q) => q.id === o.quoteId) &&
-            !['draft', 'cancelled'].includes(o.state),
+        ).filter((o) => data.orders.includes(o.id));
+        const confirmed = allOrders.filter((o) => !['draft', 'cancelled'].includes(o.state));
+        const paise = (amounts: readonly string[]) =>
+          amounts.reduce((n, a) => n + BigInt(a.replace('.', '')), 0n);
+
+        // The funnel's quoted leads: those with any quote in the quotes list.
+        const quotedLeads = new Set(allQuotes.map((q) => q.opportunityId));
+        expect(byCaller.totals.quoted).toBe(listed.filter((l) => quotedLeads.has(l.id)).length);
+        for (const row of byCaller.rows) {
+          expect(row.quoted, row.key ?? 'none').toBe(
+            listed.filter((l) => l.ownerId === row.key && quotedLeads.has(l.id)).length,
+          );
+        }
+
+        // Ad ROI's orders and their value: the orders list's confirmed orders of the leads.
+        const roi = await as(who, (c) => readAdRoi(c, { entityId: E, ...period }));
+        expect(roi.totals.leads).toBe(listed.length);
+        expect(roi.totals.won).toBe(byCaller.totals.won);
+        const leadOrders = confirmed.filter(
+          (o) => o.opportunityId !== null && listed.some((l) => l.id === o.opportunityId),
         );
+        expect(roi.totals.orders).toBe(leadOrders.length);
+        expect(paise([roi.totals.ordersValue])).toBe(paise(leadOrders.map((o) => o.grandTotal)));
+
+        // Quote to order against the quotes and orders lists, in total and per group.
+        const quotes = allQuotes.filter((q) => !['draft', 'superseded'].includes(q.state));
+        const ordered = (ids: readonly string[]) =>
+          confirmed.filter((o) => o.quoteId !== null && ids.includes(o.quoteId)).length;
         const toOrder = await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
         expect(toOrder.totals.quotes).toBe(quotes.length);
-        expect(toOrder.totals.orders).toBe(orders.length);
+        expect(toOrder.totals.orders).toBe(ordered(quotes.map((q) => q.id)));
         expect(toOrder.totals.accepted).toBe(
           quotes.filter((q) => q.state === 'accepted' || q.state === 'withdrawn').length,
         );
+        // Every fixture lead is on the farmer pumps pipeline.
+        expect(toOrder.rows.map((r) => [r.key, r.quotes, r.orders])).toEqual(
+          quotes.length === 0 ? [] : [['farmer_pumps', quotes.length, toOrder.totals.orders]],
+        );
+        const ownerOf = new Map(listed.map((l) => [l.id, l.ownerId]));
+        const perCaller = await as(who, (c) =>
+          readQuoteToOrder(c, { entityId: E, ...period, groupBy: 'caller' }),
+        );
+        expect(perCaller.rows.reduce((n, r) => n + r.quotes, 0)).toBe(quotes.length);
+        for (const row of perCaller.rows) {
+          const mine = quotes.filter((q) => ownerOf.get(q.opportunityId) === row.key);
+          expect([row.quotes, row.orders], row.key ?? 'none').toEqual([
+            mine.length,
+            ordered(mine.map((q) => q.id)),
+          ]);
+        }
       }
 
       // Project cycle against the projects list.
@@ -168,6 +202,25 @@ describe('every figure equals its list, for each role (point 8)', () => {
         ).filter((p) => data.projects.includes(p.id) && p.state !== 'cancelled');
         const cycle = await as(who, (c) => readProjectCycle(c, { entityId: E, ...period }));
         expect(cycle.projects).toBe(projects.length);
+        // Each step's counts against the projects' own steps on their pages.
+        const steps = (
+          await Promise.all(
+            projects.map((p) =>
+              as(who, (c) => getProject(c, { entityId: E, projectId: p.id })).then(
+                (view) => view.project.milestones,
+              ),
+            ),
+          )
+        ).flat();
+        for (const row of cycle.rows) {
+          const of = steps.filter((m) => m.key === row.key);
+          expect([row.done, row.skipped, row.open], row.key).toEqual([
+            of.filter((m) => m.state === 'done').length,
+            of.filter((m) => m.state === 'skipped').length,
+            of.filter((m) => m.state === 'open').length,
+          ]);
+        }
+        expect(cycle.rows.reduce((n, r) => n + r.done + r.skipped + r.open, 0)).toBe(steps.length);
       }
 
       // Loan status against each order's loans.

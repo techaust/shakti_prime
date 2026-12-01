@@ -30,7 +30,7 @@ export async function readProjectCycle(
   now: Date = new Date(),
 ): Promise<ProjectCycleDto> {
   const input = parseQueryInput(ProjectCycleInput, raw, 'reports.project_cycle');
-  requireReport(ctx, input.entityId, 'projects.read');
+  requireReport(ctx, input.entityId, 'project_cycle');
   const period = reportPeriod(input, now);
   const [rows, projects] = await Promise.all([
     ctx.tx.execute(sql`

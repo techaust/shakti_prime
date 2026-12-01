@@ -21,7 +21,7 @@ export async function readLoanStatus(
   now: Date = new Date(),
 ): Promise<LoanStatusDto> {
   const input = parseQueryInput(LoanStatusInput, raw, 'reports.loan_status');
-  requireReport(ctx, input.entityId, 'crm.account.read');
+  requireReport(ctx, input.entityId, 'loan_status');
   const period = reportPeriod(input, now);
   const rows = (await ctx.tx.execute(sql`
     select l.state, count(*)::int as loans,

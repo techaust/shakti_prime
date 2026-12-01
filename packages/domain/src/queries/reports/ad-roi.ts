@@ -24,7 +24,7 @@ export async function readAdRoi(
   now: Date = new Date(),
 ): Promise<AdRoiDto> {
   const input = parseQueryInput(AdRoiInput, raw, 'reports.ad_roi');
-  requireReport(ctx, input.entityId, 'crm.lead.read');
+  requireReport(ctx, input.entityId, 'ad_roi');
   const period = reportPeriod(input, now);
   const leads = sql`
     select x.source_id, x.campaign, x.state, so.orders, so.orders_value

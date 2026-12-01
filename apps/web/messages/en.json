@@ -562,7 +562,7 @@
     "stock_count_serial_pattern": "This serial number doesn't look like one of this item's. Check that you scanned the right label.",
     "report_period_backwards": "The end date is before the start date. Choose an end date on or after the start date.",
     "report_period_too_long": "A report covers at most one year. Choose a shorter period.",
-    "report_too_large": "This report has too many rows to download. Choose a shorter period or another grouping, then try again.",
+    "report_too_large": "This report has too many rows to download. Choose a shorter period, then try again.",
     "stock_count_uncounted": "Some items haven't been counted yet. Count every item in every bin, then try again.",
     "stock_count_recount_open": "Some items are waiting to be counted again. Count them, then try again.",
     "stock_count_missing": "We couldn't find that stock count. Refresh the page to see the current list.",

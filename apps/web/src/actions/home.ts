@@ -2,6 +2,9 @@
 
 import {
   DomainError,
+  hasGrant,
+  type PermissionKey,
+  type Scope,
   type AgentsOverviewDto,
   type CashOverviewDto,
   type ManagerSlaDto,
@@ -49,15 +52,34 @@ import { requestMeta, sessionSectionEntities, signedInIn } from './support';
 async function inEach<T>(
   section: HomeSection,
   run: (principal: Principal, scope: { entityIds: number[]; requestId: string }) => Promise<T[]>,
+  holds: (principal: Principal) => boolean = () => true,
 ): Promise<T[]> {
   const entityIds = await sessionSectionEntities(section);
   const { requestId } = await requestMeta();
   const parts = await Promise.all(
-    entityIds.map(async (entityId) =>
-      run(await signedInIn(entityId), { entityIds: [entityId], requestId }),
-    ),
+    entityIds.map(async (entityId) => {
+      const principal = await signedInIn(entityId);
+      return holds(principal) ? run(principal, { entityIds: [entityId], requestId }) : [];
+    }),
   );
   return parts.flat();
+}
+
+/**
+ * Whether the person holds what a block of RP1a's needs in a company: a block they cannot read
+ * anywhere is left out of the page, as the General Manager's figures are, rather than shown as a
+ * refusal (an Admin may have taken a grant off an Executive's role).
+ */
+const can =
+  (...grants: readonly [PermissionKey, Scope][]) =>
+  (principal: Principal) =>
+    grants.some(([key, scope]) => hasGrant(principal.permissions, key, scope));
+
+/** The companies of a section where the person holds a block's grant; none leaves it out. */
+async function anyHolds(section: HomeSection, holds: (p: Principal) => boolean) {
+  const entityIds = await sessionSectionEntities(section);
+  const principals = await Promise.all(entityIds.map((id) => signedInIn(id)));
+  return principals.some(holds);
 }
 
 /** The caller's queue summary and calls today, in the companies where the person is a caller. */
@@ -126,34 +148,51 @@ export async function homeCredit(): Promise<ActionResult<CreditHomeDto[]>> {
 // (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01).
 
 /** Orders confirmed this month by segment, per company of the Executive, and the group's total. */
-export async function homeSalesBySegment(): Promise<ActionResult<SalesBySegmentOverviewDto>> {
+export async function homeSalesBySegment(): Promise<
+  ActionResult<SalesBySegmentOverviewDto | null>
+> {
   return toResult('homeSalesBySegment', async () => {
-    const companies = await inEach('executive', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeSalesBySegmentQuery(context), {
-        name: 'homeSalesBySegment',
-      }),
+    const holds = can(['crm.lead.read', 'entity']);
+    if (!(await anyHolds('executive', holds))) return null;
+    const companies = await inEach(
+      'executive',
+      (principal, scope) =>
+        executeQuery(principal, scope, (context) => homeSalesBySegmentQuery(context), {
+          name: 'homeSalesBySegment',
+        }),
+      holds,
     );
     return { companies, total: salesBySegmentGroupTotal(companies) };
   });
 }
 
 /** What is still to come in, per company of the Executive (the ageing view's totals). */
-export async function homeCash(): Promise<ActionResult<CashOverviewDto>> {
+export async function homeCash(): Promise<ActionResult<CashOverviewDto | null>> {
   return toResult('homeCash', async () => {
-    const companies = await inEach('executive', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeCashQuery(context), { name: 'homeCash' }),
+    const holds = can(['finance.read', 'own']);
+    if (!(await anyHolds('executive', holds))) return null;
+    const companies = await inEach(
+      'executive',
+      (principal, scope) =>
+        executeQuery(principal, scope, (context) => homeCashQuery(context), { name: 'homeCash' }),
+      holds,
     );
     return { companies, total: cashGroupTotal(companies) };
   });
 }
 
 /** Each agent's runs and AI spend this month, per company of the Executive. */
-export async function homeAgents(): Promise<ActionResult<AgentsOverviewDto>> {
+export async function homeAgents(): Promise<ActionResult<AgentsOverviewDto | null>> {
   return toResult('homeAgents', async () => {
-    const agents = await inEach('executive', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeAgentsQuery(context), {
-        name: 'homeAgents',
-      }),
+    const holds = can(['agents.autonomy.write', 'entity'], ['agents.killswitch', 'entity']);
+    if (!(await anyHolds('executive', holds))) return null;
+    const agents = await inEach(
+      'executive',
+      (principal, scope) =>
+        executeQuery(principal, scope, (context) => homeAgentsQuery(context), {
+          name: 'homeAgents',
+        }),
+      holds,
     );
     return agentsOverview(agents);
   });

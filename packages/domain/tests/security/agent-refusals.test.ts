@@ -51,7 +51,11 @@ function isRestricted(key: PermissionKey): boolean {
 function needs(command: AnyCommand): PermissionKey[] {
   const own =
     typeof command.permission === 'string' ? [command.permission] : command.permission.keys;
-  return [...own, ...(command.alsoRequires ?? []).map((a) => a.permission)];
+  return [
+    ...own,
+    ...(command.alsoRequires ?? []).map((a) => a.permission),
+    ...(command.alsoRequiresByInput?.keys ?? []),
+  ];
 }
 
 const RESTRICTED: AnyCommand[] = Object.values(commands as Record<string, AnyCommand>)
@@ -132,6 +136,12 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
 };
 
 const INPUTS: Record<string, unknown> = {
+  // RP1a: the stock valuation's download names `finance.cost.read`.
+  'reports.report.export': {
+    report: 'stock_valuation',
+    entityId: 1,
+    filters: { asOf: '2031-01-31' },
+  },
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).

@@ -57,7 +57,7 @@ export async function readFunnel(
   now: Date = new Date(),
 ): Promise<FunnelDto> {
   const input = parseQueryInput(FunnelInput, raw, 'reports.funnel');
-  requireReport(ctx, input.entityId, 'crm.lead.read');
+  requireReport(ctx, input.entityId, 'funnel');
   const period = reportPeriod(input, now);
   const segment = input.segment ?? null;
   const group =

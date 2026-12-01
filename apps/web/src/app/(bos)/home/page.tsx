@@ -128,7 +128,8 @@ async function AccountsPart({ companies }: { companies: Companies }) {
 
 /**
  * The Executive's quotes, orders and pipeline, then sales by business line, money to come in and
- * the agents (RP1a); each of the last three shows its own failure in its place.
+ * the agents (RP1a); each of the last three shows its own failure in its place, and is left out
+ * where the person holds its grant in no company.
  */
 async function ExecutivePart({ companies }: { companies: Companies }) {
   const [sales, pipelines, segments, cash, agents] = await Promise.all([
@@ -144,20 +145,21 @@ async function ExecutivePart({ companies }: { companies: Companies }) {
   return (
     <>
       <ExecutiveSection sales={sales.data} pipelines={pipelines.data} companies={companies} />
-      {segments.ok ? (
-        <SalesBySegmentBlock sales={segments.data} companies={companies} />
-      ) : (
+      {/* A block whose grant the person holds in no company is left out (null). */}
+      {!segments.ok ? (
         <FailureMessage failure={firstFailure(segments)} />
+      ) : segments.data === null ? null : (
+        <SalesBySegmentBlock sales={segments.data} companies={companies} />
       )}
-      {cash.ok ? (
-        <CashBlock cash={cash.data} companies={companies} />
-      ) : (
+      {!cash.ok ? (
         <FailureMessage failure={firstFailure(cash)} />
+      ) : cash.data === null ? null : (
+        <CashBlock cash={cash.data} companies={companies} />
       )}
-      {agents.ok ? (
-        <AgentsBlock agents={agents.data} companies={companies} />
-      ) : (
+      {!agents.ok ? (
         <FailureMessage failure={firstFailure(agents)} />
+      ) : agents.data === null ? null : (
+        <AgentsBlock agents={agents.data} companies={companies} />
       )}
     </>
   );

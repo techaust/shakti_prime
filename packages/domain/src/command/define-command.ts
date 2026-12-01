@@ -33,6 +33,16 @@ export interface Command<I extends z.ZodType, O extends z.ZodType> {
   /** Further permissions the command needs, each at its own narrowest scope (AUDIT L9). */
   alsoRequires?: readonly Requirement[];
   /**
+   * Further permissions the input names, checked by the guard as `alsoRequires` is: a download of
+   * several kinds of report, each read with its own data grant. The guard runs before a key is
+   * claimed or its answer given back, so a caller without the grant is never answered from a
+   * stored call. `keys` lists every permission it can name, for the agent refusal sweep.
+   */
+  alsoRequiresByInput?: {
+    keys: readonly PermissionKey[];
+    of: (input: z.output<I>) => readonly Requirement[];
+  };
+  /**
    * Only people may run it: the guard refuses an agent, a voice session and the system principal
    * (`people_only`) before it checks the permission, whatever they hold (docs/07-security.md §3.3),
    * such as a customer note, a tag of the company or a sizing (ADR 0021).

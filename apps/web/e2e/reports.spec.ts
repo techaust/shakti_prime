@@ -86,20 +86,24 @@ test.describe('as a Sales Team Lead, the funnel', () => {
   test.use(signedInAs('teamLead'));
 
   test('counts only the team’s leads', async ({ page }) => {
-    await page.goto('/reports/funnel?company=1&group=caller');
+    // The last 31 days in India, which hold the seed's leads of the team (Kavita Saini, the
+    // tele-caller's, and Pooja Gurjar, the team lead's), made on the fresh database of the run.
+    const today = new Date(Date.now() + 330 * 60_000);
+    const from = new Date(today.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await page.goto(
+      `/reports/funnel?company=1&group=caller&from=${from}&to=${today.toISOString().slice(0, 10)}`,
+    );
     await expect(page.getByRole('heading', { name: FUNNEL, level: 1 })).toBeVisible();
     await expect(page.getByLabel('Group by', { exact: true })).toHaveValue('caller');
     const grid = dataGrid(page, 'Leads by group');
-    const empty = page.getByText('Nothing to show for this period.');
-    await expect(grid.or(empty)).toBeVisible();
-    if (await grid.isVisible()) {
-      // Every caller of the rows is one of the team; nobody else's leads are counted.
-      const callers = await grid
-        .getByRole('rowheader')
-        .or(grid.locator('li > div:first-child'))
-        .allInnerTexts();
-      for (const caller of callers) expect(TEAM).toContain(caller.trim());
-    }
+    await expect(grid).toBeVisible();
+    // Every caller of the rows is one of the team; nobody else's leads are counted.
+    const callers = await grid
+      .getByRole('rowheader')
+      .or(grid.locator('li > div:first-child'))
+      .allInnerTexts();
+    expect(callers.length).toBeGreaterThan(0);
+    for (const caller of callers) expect(TEAM).toContain(caller.trim());
     // A team lead reads no project steps, so the library does not list them.
     await page.goto('/reports');
     const library = page.getByRole('list', { name: 'Reports you can open' });
@@ -139,15 +143,14 @@ test.describe('as Accounts, the stock valuation', () => {
     const library = page.getByRole('list', { name: 'Reports you can open' });
     await library.getByRole('link', { name: /Stock value/ }).click();
     await expect(page.getByRole('heading', { name: 'Stock valuation', level: 1 })).toBeVisible();
+    // Company 1 holds the stock journeys' costed stock from the seed (e2e/setup/stock.ts).
     const button = page.getByRole('button', { name: 'Download file' });
-    const empty = page.getByText('The company held no stock at that date.');
-    await expect(button.or(empty)).toBeVisible();
-    if (await button.isVisible()) {
-      const download = page.waitForEvent('download');
-      await (await hydrated(button)).click();
-      const text = await readFile(await (await download).path(), 'utf8');
-      expect(text.split('\r\n')[0]).toBe('Hub,Category,Quantity,Average cost,Value');
-    }
+    await expect(button).toBeVisible();
+    const download = page.waitForEvent('download');
+    await (await hydrated(button)).click();
+    const text = await readFile(await (await download).path(), 'utf8');
+    expect(text.split('\r\n')[0]).toBe('Hub,Category,Quantity,Average cost,Value');
+    expect(text).toContain('Journey godown');
     await expectNoAxeViolations(page);
   });
 });
