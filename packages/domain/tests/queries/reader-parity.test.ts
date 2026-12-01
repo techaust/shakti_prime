@@ -177,6 +177,12 @@ import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/d
 import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
+import {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from '../../src/queries/finance/expense-approval';
 // HR1 people and leave
 import {
   getEmployee,
@@ -570,6 +576,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
   // F4 expense capture
   getMyExpenses: (ctx) => getMyExpenses(ctx),
+  // FN5 expense approval and reimbursement
+  listExpenseClaims: (ctx) =>
+    listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),
+  listExpenseReimbursements: (ctx) => listExpenseReimbursements(ctx, { entityId: 1 }),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
@@ -631,6 +642,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // FN5: what paying a month would take.
+  previewExpenseReimbursement: (ctx) =>
+    previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),
   // F1: what GET /me reads for the field app.
   fieldAppProfile: (ctx) => fieldAppProfile(ctx),
   // Ask's cited records' words and an item's cost side (B1), on real records.
