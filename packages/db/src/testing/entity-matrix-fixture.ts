@@ -167,6 +167,15 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
+  // D2 dispatch.
+  dispatches: 'x.id::text',
+  dispatch_lines: 'x.id::text',
+  dispatch_picks: 'x.id::text',
+  dispatch_serials: 'x.id::text',
+  dispatch_packages: 'x.id::text',
+  delivery_challans: 'x.id::text',
+  eway_bills: 'x.id::text',
+  dispatch_costs: 'x.dispatch_id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -302,6 +311,35 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
+      // D2: a dispatch names the order, the hub, the matrix movement, serial and reservation; its
+      // picks, serials, packages and e-way bills are append-only, so their triggers are set aside
+      // for the fixture's own rows.
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
+      }
+      await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
+      await tx`delete from eway_bills where id::text like ${like}`;
+      await tx`delete from delivery_challans where id::text like ${like}`;
+      await tx`delete from dispatch_packages where id::text like ${like}`;
+      await tx`delete from dispatch_serials where id::text like ${like}`;
+      await tx`delete from dispatch_picks where id::text like ${like}`;
+      await tx`delete from dispatch_lines where id::text like ${like}`;
+      await tx`delete from dispatches where id::text like ${like}`;
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} enable trigger ${table}_append_only`);
+      }
       // H2: a reservation and its need name the order, its line, the bin and the item.
       await tx`delete from reservations where id::text like ${like}`;
       await tx`delete from reservation_needs where id::text like ${like}`;
@@ -610,6 +648,15 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     payment_reminders: [],
     reservation_needs: [],
     reservations: [],
+    // D2 dispatch.
+    dispatches: [],
+    dispatch_lines: [],
+    dispatch_picks: [],
+    dispatch_serials: [],
+    dispatch_packages: [],
+    delivery_challans: [],
+    eway_bills: [],
+    dispatch_costs: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -780,6 +827,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
+          ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
+          ['challan_pdf', per(e, 0xc9), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -1085,6 +1135,46 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                   'released', now(), 'by_hand', 'matrix release', ${ownerId})`;
         rows.reservation_needs.push({ key: need, entities: only });
         rows.reservations.push({ key: reservation, entities: only });
+        // D2: a draft delivery of the lead's order from the group's hub, one line picked by the
+        // company's matrix serial (its gain stands in for the pick), a package, its challan and an
+        // e-way bill; read with the stock, the dispatch permission or the order.
+        const dispatch = per(e, 0xc0);
+        const dispatchLine = per(e, 0xc1);
+        const dispatchPick = per(e, 0xc2);
+        const dispatchSerial = per(e, 0xc3);
+        const dispatchPackage = per(e, 0xc4);
+        const challan = per(e, 0xc5);
+        const ewayBill = per(e, 0xc6);
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state, created_by)
+          values (${dispatch}, ${e}, 9001, 'delivery', ${leadOrder}, ${hub}, 'draft', ${ownerId})`;
+        await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, sales_order_line_id, item_id, qty, qty_picked, created_by)
+          values (${dispatchLine}, ${e}, ${dispatch}, 1, ${leadOrderLine}, ${item}, 1, 1, ${ownerId})`;
+        await tx`insert into dispatch_picks (id, entity_id, dispatch_id, dispatch_line_id, reservation_id, item_id, from_bin_id,
+                   serial_id, qty, movement_id, created_by)
+          values (${dispatchPick}, ${e}, ${dispatch}, ${dispatchLine}, ${reservation}, ${item}, ${bin},
+                  ${per(e, 0x80)}, 1, ${per(e, 0x81)}, ${ownerId})`;
+        await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
+          values (${dispatchSerial}, ${e}, ${dispatch}, ${dispatchLine}, ${per(e, 0x80)}, ${ownerId})`;
+        await tx`insert into dispatch_packages (id, entity_id, dispatch_id, package_no, weight_kg, lines, created_by)
+          values (${dispatchPackage}, ${e}, ${dispatch}, 1, 1.50,
+                  ${JSON.stringify([{ lineId: dispatchLine, qty: '1.000' }])}::text::jsonb, ${ownerId})`;
+        await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+          values (${challan}, ${e}, ${dispatch}, ${`MX${e.toString()}/DC/2098-99/0001`}, '2098-99', 1, ${ownerId})`;
+        await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
+                   linked_ref_type, linked_ref, recorded_by)
+          values (${ewayBill}, ${e}, ${dispatch}, '281234567890', now(), now() + interval '1 day', 'RJ14AB1234',
+                  'challan', 'matrix challan', ${ownerId})`;
+        rows.dispatches.push({ key: dispatch, entities: only });
+        rows.dispatch_lines.push({ key: dispatchLine, entities: only });
+        rows.dispatch_picks.push({ key: dispatchPick, entities: only });
+        rows.dispatch_serials.push({ key: dispatchSerial, entities: only });
+        rows.dispatch_packages.push({ key: dispatchPackage, entities: only });
+        rows.delivery_challans.push({ key: challan, entities: only });
+        rows.eway_bills.push({ key: ewayBill, entities: only });
+        // A consignment value kept apart as a transfer's is (a cost, finance.cost.read only).
+        await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+          values (${dispatch}, ${e}, 1.00)`;
+        rows.dispatch_costs.push({ key: dispatch, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)

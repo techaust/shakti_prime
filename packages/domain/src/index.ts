@@ -267,6 +267,29 @@ export {
   scanReservations,
   RESERVATION_BATCH,
 } from './commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+export {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from './commands/inventory/dispatch';
+export {
+  attachChallanPdf,
+  EWAY_WATCH_BATCH,
+  watchEwayBills,
+} from './commands/inventory/dispatch-jobs';
+export { loadChallanForPrint } from './queries/inventory/dispatch-print';
+export {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from './queries/inventory/dispatch';
 export {
   previewLineAvailability,
   readLineAvailability,

@@ -69,6 +69,15 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         nurtured: p.nurtured === true,
         attachedBy: typeof p.attachedBy === 'string' ? p.attachedBy : null,
       };
+    case 'inventory.eway.alert':
+      return {
+        ...base,
+        event: 'inventory.eway.alert',
+        dispatchId: event.aggregateId,
+        ewayBillId: String(p.ewayBillId),
+        createdBy: String(p.createdBy),
+        stage: p.stage === 'lapsed' ? 'lapsed' : 'lapsing',
+      };
     case 'inventory.reservation.expiring':
       return {
         ...base,

@@ -49,6 +49,10 @@ export const FILE_PURPOSES = [
   // FN1: a proforma's PDF, rendered by the platform and read with the proforma
   // (docs/03-roadmap-appendix/phase5.md §6.1).
   'proforma_pdf',
+  // D2: the photo of a dispatch's material at the site, taken by whoever records its arrival, and
+  // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
+  'arrival_photo',
+  'challan_pdf',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;

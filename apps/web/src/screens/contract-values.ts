@@ -1,4 +1,7 @@
 import type {
+  // D2 dispatch
+  DispatchKind,
+  DispatchState,
   // H3 stock counts
   StockCountLineState,
   StockCountScope,
@@ -368,6 +371,8 @@ export const WHATSAPP_MILESTONES = [
 export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   quote_sent: 3,
   order_confirmed: 2,
+  // D2: the order's number and the challan's.
+  dispatched: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
@@ -979,6 +984,9 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // D2: a dispatch's arrival photo and its challan's PDF.
+  'arrival_photo',
+  'challan_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1247,6 +1255,23 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// D2 dispatch, challans and the e-way bill gate
+/** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */
+export const DISPATCH_KINDS = [
+  'delivery',
+  'collect',
+  'transfer',
+] as const satisfies readonly DispatchKind[];
+
+/** A dispatch's states, in the order it moves through them. */
+export const DISPATCH_STATES = [
+  'draft',
+  'ready',
+  'in_transit',
+  'delivered',
+  'cancelled',
+] as const satisfies readonly DispatchState[];
 
 /** A line's availability: in stock, partly in stock, or on order. */
 export const AVAILABILITY_STATUSES = [

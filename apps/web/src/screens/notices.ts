@@ -50,6 +50,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
       return `/admin/agents?company=${String(notice.entityId)}` as Route;
+    // D2: the dispatch whose e-way bill lapses on the road.
+    case 'eway_bill_lapsing':
+    case 'eway_bill_lapsed':
+      return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     case 'quote_expiring':

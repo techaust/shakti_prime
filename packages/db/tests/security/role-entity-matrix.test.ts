@@ -41,6 +41,8 @@ type Rule =
   | { kind: 'context' }
   | { kind: 'grant'; key: PermissionKey; scope: Scope }
   | { kind: 'never' }
+  /** A person as themselves: never an agent, the system principal or a voice session. */
+  | { kind: 'person' }
   | { kind: 'any'; rules: readonly Rule[] }
   | { kind: 'all'; rules: readonly Rule[] };
 
@@ -103,6 +105,15 @@ const TALLY_SETUP_READ: Rule = {
 const ORDER_READ: Rule = {
   kind: 'any',
   rules: [grant('inventory.stock.read', 'entity'), grant('procurement.po.write', 'entity')],
+};
+/** A company's dispatches (D2): its stock readers and dispatchers, and the order's readers. */
+const DISPATCH_READ: Rule = {
+  kind: 'any',
+  rules: [
+    grant('inventory.stock.read', 'entity'),
+    grant('inventory.dispatch.write', 'entity'),
+    LEAD_READ,
+  ],
 };
 /** A company's goods receipts (U2): as its orders, and whoever posts them. */
 const RECEIPT_READ: Rule = {
@@ -178,6 +189,10 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
+  // D2: the arrival photo and the challan's PDF, with inventory.stock.read (the matrix owns them),
+  // by a person only (files_dispatch_people): the challan names the customer and the site.
+  arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -301,6 +316,19 @@ const RULES: Record<MatrixTable, TableRule> = {
   // H2: a company's order needs and reservations with inventory.stock.read for the company.
   reservation_needs: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   reservations: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  // D2: a company's dispatch with inventory.stock.read or inventory.dispatch.write for the
+  // company, or with its order (the fixture's is the lead's: read with the lead); its lines,
+  // picks, serials, packages, challan and e-way bills with it (docs/03-roadmap-appendix/phase3.md
+  // §8.1).
+  dispatches: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_lines: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_picks: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_serials: { read: DISPATCH_READ, leak: otherCompany },
+  dispatch_packages: { read: DISPATCH_READ, leak: otherCompany },
+  delivery_challans: { read: DISPATCH_READ, leak: otherCompany },
+  eway_bills: { read: DISPATCH_READ, leak: otherCompany },
+  // A transfer's value is a cost: finance.cost.read only, never through the order or the stock.
+  dispatch_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -540,6 +568,13 @@ function allows(principal: Principal, rule: Rule | undefined): boolean {
   if (rule === undefined || rule.kind === 'never') return false;
   if (rule.kind === 'any') return rule.rules.some((r) => allows(principal, r));
   if (rule.kind === 'all') return rule.rules.every((r) => allows(principal, r));
+  if (rule.kind === 'person') {
+    return (
+      principal.kind === 'user' &&
+      !principal.roleKey.startsWith('agent:') &&
+      !principal.roleKey.startsWith('system:')
+    );
+  }
   return rule.kind === 'context' || hasGrant(principal.permissions, rule.key, rule.scope);
 }
 
@@ -567,7 +602,15 @@ const THREAD_BOUND_FOR_AGENTS: ReadonlySet<MatrixTable> = new Set<MatrixTable>([
   'customer_loans',
   'dealer_outstanding',
   'dealer_terms',
+  // D2: a dispatch and its rows, read with its order by an agent without the stock grants.
+  'delivery_challans',
+  'dispatch_lines',
+  'dispatch_packages',
+  'dispatch_picks',
+  'dispatch_serials',
+  'dispatches',
   'duplicate_candidates',
+  'eway_bills',
   'lead_qualifications',
   'opportunities',
   'opportunity_tags',

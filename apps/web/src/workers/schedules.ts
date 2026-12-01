@@ -32,6 +32,9 @@ export const JOB_SCHEDULES = {
   // AU1: 22:15 UTC, a quarter to four in the morning in India, after the night's other CRM jobs,
   // so an action type that fell under the rule asks for approval before the working day.
   'agent-demotion': '15 22 * * *',
+  // D2: a quarter past each hour, away from the sweep and the check, for the e-way bills on the
+  // road.
+  'eway-watch': '15 * * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

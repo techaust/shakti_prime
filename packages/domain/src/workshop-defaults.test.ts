@@ -32,7 +32,7 @@ describe('workshop defaults', () => {
       },
       pricing: { tierByAccountType: {}, kitPricing: 'fixed' },
       credit: { exposureCountsConfirmedOrders: true },
-      dispatch: { ewayBillThresholdPaise: 5_000_000n },
+      dispatch: { ewayBillThresholdPaise: 5_000_000n, ewayWarningHours: 6 },
       // H1 stock ledger
       stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
       // U2 purchase orders

@@ -120,6 +120,9 @@ import {
   LEAVE_REQUEST_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -710,6 +713,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
           : wordsOf(value);
+      case 'dispatchState':
+        return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);
+      case 'dispatchKind':
+        return oneOf(DISPATCH_KINDS, value) ? t(`values.dispatchKind.${value}`) : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':

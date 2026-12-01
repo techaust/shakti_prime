@@ -97,7 +97,7 @@ export const whatsappMilestoneSends = pgTable(
     ),
     check(
       'whatsapp_milestone_sends_subject_kind_check',
-      sql`${t.subjectKind} in ('quote', 'sales_order')`,
+      sql`${t.subjectKind} in ('quote', 'sales_order', 'dispatch')`,
     ),
     check('whatsapp_milestone_sends_outcome_check', sql`${t.outcome} in ('queued', 'held')`),
     // A queued milestone names its chat and message; a held one neither.

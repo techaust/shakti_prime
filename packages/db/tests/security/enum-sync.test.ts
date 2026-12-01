@@ -125,6 +125,11 @@ import {
   RESERVATION_RELEASE_KINDS,
   RESERVATION_STATES,
   WAREHOUSE_KINDS,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
+  EWAY_ALERT_STAGES,
+  EWAY_LINKED_REF_TYPES,
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
@@ -453,6 +458,19 @@ const PAIRS: Record<string, readonly string[]> = {
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
+  // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
+  // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.
+  dispatches_kind_check: DISPATCH_KINDS,
+  dispatches_state_check: DISPATCH_STATES,
+  dispatches_transfer_check: ['transfer', 'transfer'],
+  // A transfer's value is never on the dispatch (a cost, in dispatch_costs).
+  dispatches_value_check: ['transfer', 'transfer', 'cancelled', 'ready', 'in_transit', 'delivered'],
+  dispatches_departed_check: ['in_transit', 'delivered'],
+  dispatches_delivered_check: ['delivered', 'delivered'],
+  dispatches_cancel_check: ['cancelled'],
+  dispatches_eway_alert_check: EWAY_ALERT_STAGES,
+  eway_bills_ref_type_check: EWAY_LINKED_REF_TYPES,
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,
