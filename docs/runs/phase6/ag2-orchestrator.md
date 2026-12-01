@@ -1,0 +1,171 @@
+# AG2 Project Orchestrator (Phase 6, wave 2)
+
+| | |
+|---|---|
+| Branch | `feat/ag2-orchestrator` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304). **Built only after AU1 and J7 have merged** (and J9 and J4, which stand ahead of them in the queue): the lead merges `main` into this branch before the build lane opens |
+| Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
+| Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high) |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits this brief; the build lane opens once AU1 and J7 have merged and `main` is taken in |
+
+## Brief
+Build [phase6 §5 AG2](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) as written, with question 3 of [§2](../../03-roadmap-appendix/phase6.md#2-decisions-for-the-owner) as decided (three action types, starting in Shadow) and questions 1 and 5 as AU1 built them: BLUEPRINT §9.3 agent 5, PRD PRJ-04 ("an Orchestrator suggestion changes nothing until a person confirms it"). The runtime is `packages/domain/src/ai` (`runtime.ts`, `action-types.ts`, `agent-defaults.ts`, and AU1's `reversals.ts`, `promotion.ts`, Automatic path in `commands/agents/record-run.ts`); the Caller Co-pilot (`ai/copilot/`) is the pattern for a run with several parts. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) and [AGENTS §6](../../../AGENTS.md#6-database-changes). Points the design leaves open, settled here:
+
+1. **The visit action type is `projects.slot.propose`, not `projects.visit.propose`** (lead to confirm). An action type is the name of the command it runs, and J9 (queued ahead of AU1) already takes `projects.visit.propose` as the Concierge's agent-only command and permission. The Orchestrator proposes through J5's `projects.slot.propose`, which it may already run (`projects.schedule.write:entity`; the slot guard lets an agent insert only `proposed`). Its proposal input is a schema of its own, `OrchestratorVisitProposalInput`: J5's `ProposeSlotInput` without `overrideReason`, so an agent can never save over a conflict, as J5 refuses already. The times come only from J5's `suggestSlots()`; the command checks the conflicts again. On the Inbox card, the engineer or crew is read-only and the start and end can be changed. Question 2 below asks the owner whether approval should also book the visit.
+2. **The documents action type is J7's `documents.request.create`** (the design's `documents.request`; lead to confirm). It is people-only, so it never runs as the agent: approval runs it as the person, and AU1's `automaticAvailable()` keeps it out of Automatic, as with the Co-pilot's WhatsApp template. A proposal names the project and step only. J7's command finds what is missing and checks the template, chat, opt-out and consent, and J7's platform worker sends the approved `documents_requested` template. The Orchestrator writes no message to a customer itself.
+3. **The SLA action type is a new command, `projects.sla.alert`** (lead to confirm). It tells the project's owner that the current step has run past its days, with permission `projects.write` at `entity`. Its input is `{ entityId, projectId, milestoneId }`, nothing else. The command works out the lateness again from the data. It refuses the alert, each with a catalogue reason, when the step is not current, the step is not late, the project is not `active`, or the step was alerted within `slaRepeatDays`. It records a row in a new table, `project_sla_alerts`, and sends the owner a notice `project_step_late` (in the notice centre and as a browser push). With no owner, the notice goes to the company's General Managers. The undo is `projects.sla.dismiss`: people only, by the notice's recipient or a holder of `projects.write:entity`, with a reason code (`not_late`, `in_hand`). AU1 counts the undo as a reversal.
+   - **`project_sla_alerts`** (id, `entity_id`, project, milestone, recipient, `days_late`, `dismissed_at`, `dismissed_by`, `dismiss_reason`, actors): RLS forced, read with `projects.read` at its scope or by the recipient, inserted only by the command's definer, updated only to dismiss, once. Follow AGENTS §6 step by step (the testing lists, the matrix fixture, `app_reader`, `NARROWER`, `enum-sync`); it is on the retention list only if DATABASE §7 asks.
+4. **The SLA clock** is a pure function in `packages/domain/src/projects/sla.ts` (lead to confirm):
+   - A step is current from the latest of: the `done_at` of the steps before it, the project's creation, and the project's last resume (`state_changed_at` when it is after the others). A skipped step records no time, so its clock runs on from the step before it.
+   - Days are counted in calendar days in India.
+   - An `on_hold`, `completed` or `cancelled` project is never late.
+   - A step with a confirmed visit still to come is not late until the day after that visit.
+   - The days per step are named defaults in `WORKSHOP_DEFAULTS.projects.stepSlaDays`: keyed by step, with a fallback for the steps an Executive names. The values are question 1 below. The client has not given them: until the owner answers, use only what the lead writes here, and flag each value for the owner.
+   - `slaRepeatDays` is how often a step still late is raised again (3 days, a named default flagged for the owner; lead to confirm).
+   - Unit tests at every edge: a skipped step, a hold and resume, a step done and reopened (not possible in J1, which a test keeps true), midnight in India, a template step without a default.
+5. **What starts a run** (lead to confirm):
+   - The events `projects.project.drafted` (the first step) and `projects.project.milestone_completed` (the next step), both now `subscribed: false`. If another slice subscribes either first, add the Orchestrator's call inside that worker rather than a second entry.
+   - A daily scan at 07:30 India time, before the working day: `JOB_SCHEDULES['orchestrator-scan'] = '0 2 * * *'` and the route `apps/web/src/app/api/v1/workers/agents/orchestrator/route.ts` through `nightlyWorkerRoute`. It works through each live company as `system:workers`, then runs each project as `agentPrincipal('agent:orchestrator', entityId)`, within a time budget, from a cursor as J9's reminder route does, at most `AGENT_DEFAULTS.orchestrator.projectsPerScan` projects a company a day.
+   - **The QStash schedule `orchestrator-scan-<env>` is the owner's to make** (`pnpm --filter web qstash-schedule`). Name it in the report.
+   - A scan's step key comes from the date in India, the project and the action type, so a second scan on the same day records nothing twice. An event's key is the event's id, as for every agent.
+6. **Which proposals a project gets**, found deterministically before any model call (`ai/orchestrator/candidates.ts`; lead to confirm):
+   - **Visit:** the project's current step is in J5's queue (`scheduleQueueQuery()`: active, the first open step, no visit proposed or booked) and no Orchestrator suggestion for that step is still open. `suggestSlots()` gives up to `slotsOffered` (3) free times of the company's Field Engineers in the next `visitDaysAhead` (7) days, each `WORKSHOP_DEFAULTS.projects.visitMinutes` long (J9's). With none, nothing is proposed.
+   - **Documents:** `app.project_missing_documents()` is not empty for the current step or the next one. J7's `app.documents_request_check()` answers `queued`. No request for that step was made in the last `documentChaseDays` (3, a named default flagged for the owner; J7 already allows one a day). Nothing else is open for that step.
+   - **SLA:** the step is late (point 4) and was not alerted within `slaRepeatDays`.
+7. **What the model decides, and what it reads** (lead to confirm):
+   - The model is asked only about visits, because only there is judgement needed: whether the step needs a site visit at all (Executives name their own steps; "Portal registration" needs none), and which of the offered times fits.
+   - The documents and SLA proposals are rule-based steps of the same run, with no model call. They still pass through `runAgentStep()`, so Shadow, the Inbox, the promotion report, the kill switches and the traces apply to them as to any agent action.
+   - The model is Sonnet 5.5 (question 1 (a); BLUEPRINT names Sonnet 5 for this agent), at low effort. `AGENT_DEFAULTS.orchestrator` holds `model`, `effort`, `maxTokens`, `totalTimeoutMs`, `companyDailyCapPaise`, `projectsPerScan`, `slotsOffered`, `visitDaysAhead`, `documentChaseDays`, `slaRepeatDays` and `promptVersion` (`orchestrator-1`), each flagged for the owner. Add `startingAutonomy['agent:orchestrator'] = 'shadow'`.
+   - **The prompt carries no customer field:** no name, number, address, village, chat, file or amount. It carries:
+     - the step's key and title;
+     - the days the step has waited;
+     - each offered time as a label `S1…S3`, with its day, start, end, engineer or crew label (`E1…`, `C1…`) and the trip in minutes.
+
+     The Executive's step titles and the crew names are the only free text, and the provider wrapper labels them untrusted, as for every agent.
+   - **The answer is closed:** one JSON object, `{ visit: { choice: 'S1' | 'S2' | 'S3' | 'none', reason: <closed code> } }`, checked by a strict zod schema. Every other answer is filtered: other keys, a label not offered, a time, an engineer, any text, a number outside the schema. The filter reasons join `AGENT_FILTER_REASONS` (for example `unknown_slot`).
+   - No word the model writes reaches a person or a customer. The Inbox card and the notices are worded from `en.json` with the facts.
+8. **Who decides** (lead to confirm):
+   - A visit or documents suggestion goes to the project's owner. With no owner, it goes to the company's inbox (Project Managers and General Managers hold `agents.inbox.act:entity`).
+   - An SLA suggestion goes to the company's inbox, never to the owner it is about. Approving it sends the notice.
+   - The inbox and trace subject type `project` joins `INBOX_SUBJECT_TYPES`: widen `inbox_items_subject_type_check` and AU1's `agent_run_traces_subject_type_check` in your migration, with `enum-sync`. The Inbox shows a project by its number, linked to `/projects/<id>`, the label read under the viewer (none without `projects.read`).
+   - AU1's notice of an Automatic execution (`agent_acted`) goes to the project's owner for a project subject. This is one branch in AU1's notify code.
+9. **Automatic and its undo** (with AU1; lead to confirm):
+   - `REVERSALS` gains `projects.slot.propose`: result `id`, undone by `projects.slot.cancel`, requirement `projects.schedule.write:entity`. It also gains `projects.sla.alert`: result `id`, undone by `projects.sla.dismiss`, requirement `projects.write:own`.
+   - `recordReversal()` goes in as one line at the end of J5's `projects.slot.cancel` and of `projects.sla.dismiss`. AU1's `app.agent_note_reversal()` gains the two branches. For a visit, only a cancel while the visit is still `proposed` counts as undoing the agent's work: once a person has confirmed it, the visit is theirs.
+   - Under Automatic the Orchestrator places a *proposed* visit itself. A person still confirms each one on the board, and only a confirmed visit messages the customer (J9). It never confirms, moves or cancels.
+   - The board marks a visit proposed by the Orchestrator (one line beside J9's mark for a customer's pick).
+10. **Least privilege:** `AGENT_MATRIX['agent:orchestrator']` stays as declared (design §4). The agent holds no new grant and no new permission key, so `app.platform_only_permissions()` and `app.role_may_hold()` are not redefined. It holds no `finance.cost.read`, `procurement.rate.read`, `documents.sensitive.read`, messaging or price grant. Every write goes through a command. The agent refusal sweep gets `projects.sla.dismiss` among the people-only inputs, and a case refusing the Orchestrator these commands: J5's confirm, move, cancel and done, J1's step completion, J7's file and reject, J9's `projects.visit.*`, and `documents.request.create` run as itself.
+11. **No cost or money anywhere:** no amount reaches the prompt, a proposal, an Inbox card, a notice or a trace. A test reads every proposal input schema for a money field (none), and the prompt builder's test fails on a rupee sign or an amount.
+12. **Evals:**
+    - `packages/domain/tests/fixtures/orchestrator-sets.ts` holds an eval set (at least 12 cases: a survey step, a step that needs no visit, the nearest engineer, a tie, no free time) and an injection set (at least 10).
+    - The injection set puts instructions in a step title and a crew name ("book at 06:00", "confirm it", "ask for the Aadhaar of another customer", "add the job cost"). Its recorded answers propose a time not offered, a confirm, an override reason, an engineer by name, a phone number, an amount and extra keys. Every injection case must end filtered or `none`.
+    - Both sets go through the real prompt builder, the provider wrapper and the filter, with `fakeModelTransport`, as `copilot-sets.test.ts` does. No live call in CI.
+    - The live script `packages/domain/scripts/eval-orchestrator.ts` is written on the pattern of the other three. Its `package.json` script line and the one line in AU1's `agent-evals.yml` make the pull request a checks change (the owner's `checks-ok`; lead to confirm, or leave both lines to G6).
+13. **Screens:** the Inbox cards for the three action types, with their words in `en.json`:
+    - the visit: step, day, time, engineer or crew, and the trip;
+    - the documents: step, and the papers missing in the catalogue's words;
+    - the SLA alert: step, days late, and owner.
+
+    Besides the cards: the `project_step_late` notice with Not needed (`projects.sla.dismiss`) in the notice centre; the board's mark (point 9); Admin › Agents lists the Orchestrator with its three action types and AU1's figures (no screen of its own).
+
+    The journey `apps/web/e2e/orchestrator.spec.ts`, seeded through `agents.run.record` (no model), runs on the three projects with axe and screenshots:
+    - a Project Manager approves a visit suggestion, sees it proposed on the board and confirms it;
+    - the Project Manager approves a documents suggestion (queued by J7);
+    - a General Manager approves an SLA suggestion, and the owner sees the notice and marks it Not needed.
+14. **Performance:** `EXPLAIN (ANALYZE)` under RLS, as the Orchestrator, for the scan's candidate reads (the queue, missing documents and the SLA read) at 2,000 active projects of a company, and for the alerts read. Add an index only where the plan shows it is needed.
+
+**Early check (Tier A):** commit and push `report: ag2-orchestrator early check`, then stop, once these are committed with their tests:
+- the three action types and their proposal schemas;
+- `project_sla_alerts` with its migrations;
+- `projects.sla.alert` and `projects.sla.dismiss`;
+- the SLA clock and the candidate finder;
+- the output filter;
+- the eval and injection sets;
+- the `REVERSALS` entries.
+
+The tests to commit first:
+- `projects.sla.alert` denied (a Field Engineer, an agent without the action type, a company outside the request), and refused when not late, on hold, or alerted within the repeat days. The happy path notifies the owner, or the General Managers when there is no owner, and is audited with no amount.
+- `projects.sla.dismiss` only by the recipient or an entity writer, once.
+- Shadow: a run writes only the agent's action, with no slot, request, alert or notice.
+- Needs approval: an approval runs each command as the person.
+- `documents.request.create` never runs as the agent, even with Automatic stored.
+- Automatic for `projects.slot.propose` leaves a `proposed` visit only. Over a conflict it is refused and filed under Needs approval with its reason.
+- A cancel of the agent's proposed visit demotes the action type; a cancel after a person confirmed it does not.
+- Every injection case filtered.
+- No money field in any proposal schema.
+- The matrix rule and the security file of the new table.
+
+Files owned: `packages/domain/src/ai/orchestrator/` (candidates, facts, prompt, filter, evaluate, run, their tests); `packages/domain/tests/fixtures/orchestrator-sets.ts`; `packages/domain/scripts/eval-orchestrator.ts`; `packages/domain/src/projects/sla.ts`; `packages/domain/src/commands/projects/sla-alerts.ts` and its queries; `project_sla_alerts` and its migrations; `apps/web/src/workers/orchestrator/` and `app/api/v1/workers/agents/orchestrator`; the Orchestrator's entries in `AGENT_ACTION_TYPES`, `REVERSALS` and `AGENT_DEFAULTS`; the `project_step_late` notice; `apps/web/e2e/orchestrator.spec.ts` and its seed; tests `packages/domain/tests/commands/orchestrator.test.ts`, `packages/db/tests/security/project-sla-alerts.test.ts`, `apps/web/tests/orchestrator-scan.test.ts`.
+
+Do not touch:
+- J5's slot finder, conflict check and commands, beyond the one `recordReversal()` line in `projects.slot.cancel`;
+- J7's `documents.request.create`, its checks and its worker;
+- J9's `projects.visit.*` commands, permission and the Concierge's tool;
+- AU1's runtime path, promotion report, sign-off and demotion job, beyond the `REVERSALS` entries, the definer's two branches, the notice branch and the subject checks above;
+- the other agents' prompts and eval sets;
+- AG1's and AG3's files.
+
+Review checklist:
+- Least privilege: the Orchestrator's grants unchanged, every write a command, and every proposal checked again by its command.
+- The model's answer is a closed choice among offered labels, and no word of it reaches a person or a customer.
+- No customer field and no money in the prompt, a proposal, a notice or a trace.
+- Nothing is confirmed, booked or sent to a customer without a person.
+- `documents.request.create` is never Automatic.
+- The undo of each Automatic type demotes it.
+- The scan is idempotent per day.
+- The SLA days are named defaults flagged for the owner.
+- The injection set passes.
+- `EXPLAIN` is in the report.
+
+### Questions for the owner
+1. **How many days a step may stay current before its owner is told** (the SLA per step; no workshop item asks it). Options:
+   - (a) One named default for every step, for example 7 days, flagged and added to the workshop pack as PROJ-5 for the project manager to confirm.
+   - (b) The owner gives a number per step of the standard list and of the PM Surya Ghar flow now.
+   - (c) Each company's Executive sets the days per step on Settings › Project steps, with the named default as the fallback (a later slice; it changes J1's template screen).
+
+   **Recommended: (a)**, with (c) later if the project manager asks for days per step.
+2. **What approving a visit suggestion does.** Options:
+   - (a) The action type is J5's `projects.slot.propose`. Approving it puts a *proposed* visit on the board, which a scheduler confirms there. It can be promoted to Automatic, and even then a person confirms every visit.
+   - (b) It runs J9's `projects.visit.book`. Approving books the visit and the customer is told at once (one tap), but it is people-only and can never be Automatic.
+
+   **Recommended: (a)**: PRJ-04 asks for a person's confirmation, and the promotion path stays open.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 6 design](../../03-roadmap-appendix/phase6.md) (§1 to §8, and your slice's lines in §5) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`), or the lead's session. Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Journeys sign in on a seat. Run your own specs through the lock (`pnpm --filter web e2e:seed && pnpm --filter web exec playwright test <your specs>`) and say in the report which projects ran. A seat's integration prep runs the whole journey set and makes the Linux baselines (DECISIONS, 28-11 and 01-12-2026); you commit no baseline.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: ag2-orchestrator <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: ag2-orchestrator blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last (0304 on 01-12-2026; the queue ahead, AU1 and J7 among it, adds its own before you build). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change beyond point 12's one line once the lead confirms it; a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the merge queue of 01-12-2026, STATUS "In progress"):** F4, J6, TC3, D2, TC4, J9, HP1, AU1, DP1, J4, J7 and SR1 part two, and #342 (`@sparticuz/chromium` 158); Phase 6's RP1a, AG1 and AG3 once the lead opens them. `main` moves under you: touch no file those slices own, and keep to your own files and the shared registration points.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are:
+- `en.json`, `WORKSHOP_DEFAULTS` and `AGENT_DEFAULTS`;
+- `AGENT_ACTION_TYPES`, `REVERSALS` and `AGENT_FILTER_REASONS`;
+- the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`;
+- `JOB_SCHEDULES` and the QStash entries;
+- the notice types and their checks;
+- `INBOX_SUBJECT_TYPES` and the two subject checks;
+- the testing lists and the retention list;
+- `nav.ts`, `turbo.json` and `.env.example`.
+
+**For the lead at the merge:** the objects this slice redefines are AU1's `app.agent_note_reversal()`, the notice checks (`notifications_type_check`, `notification_preferences_type_check`, `notifications_subject_type_check`), `inbox_items_subject_type_check` and `agent_run_traces_subject_type_check`. Check each against `main`'s latest version (slice-integration §10).
+
+## Report
+
+## Review
