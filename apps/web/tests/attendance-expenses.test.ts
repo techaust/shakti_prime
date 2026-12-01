@@ -10,7 +10,7 @@ import {
 } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { loadUserGrants } from '@shakti/db/grants';
-import { asMigrator, closeDb, createTestUser, principalFor } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestUser, principalFor, testTag } from '@shakti/db/testing';
 import {
   createExpenseClaim,
   executeCommand,
@@ -527,7 +527,7 @@ describe('the upload routes with the field app’s bearer', () => {
 
 describe('the selfies’ 90 days', () => {
   it('removes a selfie from the store once it is older than its days, and none sooner', async () => {
-    const store = memoryFileStore(`f4-selfies-${newId().slice(-8)}`);
+    const store = memoryFileStore(`f4-selfies-${testTag(8)}`);
     const id = newId();
     const key = `selfies/${id}`;
     await store.put(key, new Uint8Array([1, 2, 3]), 'image/jpeg');

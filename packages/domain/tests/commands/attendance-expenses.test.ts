@@ -14,7 +14,9 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  inLetters,
   principalFor,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -111,12 +113,12 @@ async function projectAt(place: { lat: number; lng: number } | null, assignee: s
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
                  tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                  tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`F4/SO/2098-99/${order.slice(-6)}`}, '2098-99', ${account}, 'farm',
+        values (${order}, ${E}, ${`F4/SO/2098-99/${inLetters(order.slice(-6))}`}, '2098-99', ${account}, 'farm',
                 ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
                 now(), ${hr.id}, ${hr.id})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                  segment, scheme, flow, created_by)
-        values (${project}, ${E}, ${`F4/PRJ/2098-99/${project.slice(-6)}`}, '2098-99', ${order},
+        values (${project}, ${E}, ${`F4/PRJ/2098-99/${inLetters(project.slice(-6))}`}, '2098-99', ${order},
                 ${account}, ${site}, 'farmer_pumps', 'none', 'standard', ${hr.id})`;
       await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
         values (${newId()}, ${E}, ${project}, ${assignee}, ${hr.id})`;
@@ -166,7 +168,7 @@ describe('hr.attendance.site.set', () => {
   it('is HR’s: anyone else is refused at the guard', async () => {
     const input = {
       entityId: E,
-      name: `f4 refused ${newId().slice(-6)}`,
+      name: `f4 refused ${testTag(6)}`,
       kind: 'office',
       ...OFFICE,
     };
@@ -187,7 +189,7 @@ describe('hr.attendance.site.set', () => {
   it('adds an office with the named radius, and archives it', async () => {
     const site = await run<AttendanceSiteDto>(hr, setAttendanceSite, {
       entityId: E,
-      name: `f4 scratch ${newId().slice(-6)}`,
+      name: `f4 scratch ${testTag(6)}`,
       kind: 'hub',
       lat: 27,
       lng: 76,
@@ -270,7 +272,7 @@ describe('hr.attendance.check_in', () => {
   it('measures against the nearest office: inside is clear, outside is recorded with its distance for review', async () => {
     await run(hr, setAttendanceSite, {
       entityId: E,
-      name: `f4 office ${newId().slice(-6)}`,
+      name: `f4 office ${testTag(6)}`,
       kind: 'office',
       ...OFFICE,
       radiusM: 200,
@@ -328,7 +330,7 @@ describe('hr.attendance.check_in', () => {
   it('marks for review a check-in dated ahead of the office’s clock, and keeps it', async () => {
     await run(hr, setAttendanceSite, {
       entityId: E,
-      name: `f4 office ${newId().slice(-6)}`,
+      name: `f4 office ${testTag(6)}`,
       kind: 'office',
       ...OFFICE,
       radiusM: 200,

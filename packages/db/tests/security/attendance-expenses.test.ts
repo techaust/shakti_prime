@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -275,7 +276,7 @@ describe('F4 check-in writes', () => {
       asPrincipal(p, ({ tx }) =>
         tx.execute(sql`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m,
                          created_by)
-                       values (${newId()}, ${E}, ${`security office ${newId().slice(-6)}`},
+                       values (${newId()}, ${E}, ${`security office ${testTag(6)}`},
                                'office', 28.0229, 73.3119, 200, ${p.id})`),
       );
     expect((await failure(add(gm))).code).toBe('42501');
