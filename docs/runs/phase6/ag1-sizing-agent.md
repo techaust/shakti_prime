@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent principal that may create quotes on its own once promoted, new read grants for it, and a filter that keeps every price and cost out of a model |
 | Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief; the build lane opens only once AU1 (`feat/au1-autonomy`) has merged and the lead has taken `main` into this branch |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, point 7 with edits in the Inbox counted as edited; the eval script line and the workflow line stay with G6, so this slice changes no checks file) |
+| Next step | the build lane opens once AU1 has merged; the builder takes main in by a merge commit first |
 
 ## Brief
 Build [phase6 §5 AG1](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) as written, with [question 2](../../03-roadmap-appendix/phase6.md#2-decisions-for-the-owner) decided as (a): the agent proposes a quote (action type `sales.quote.create`) for a lead whose sizing a person recorded ([ADR 0021](../../adr/0021-people-record-sizing.md) keeps sizing for people only), at tier prices with each line's availability (H2), starting in Suggest; it never sends a quote and never proposes or records a sizing (option (b) was not chosen). Question 1 (a) sets its model. It is BLUEPRINT §9.3's agent 4 ("Deterministic calculators + stock availability → quote at tier prices"). Follow the Triage agent's shape (`packages/domain/src/ai/triage`, `apps/web/src/workers/triage`), the runtime of `packages/domain/src/ai` as AU1 leaves it, and [AGENTS §5](../../../AGENTS.md#5-domain-commands) for each command you touch. Points the design leaves open, settled here:
