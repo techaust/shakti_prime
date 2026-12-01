@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 1
-updated: 01-12-2026 14:07 UTC
+updated: 01-12-2026 14:32 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -18,3 +18,19 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: brief: vc1-voice-command drafted
 note: Phase 6 design, VC1 (Voice Command mode; needs AU1, queued on feat/au1-autonomy). Tier A. Command for Executives and General Managers, confirmed by a tap; the speaker's permissions only. (Replaces lane 282 of seat 4, never started.)
+
+lane: 294
+role: brief
+branch: feat/sr1-sessions-lockout
+run_file: docs/runs/phase7/sr1-sessions-lockout.md
+wait_for: none
+done_when: brief: sr1-sessions-lockout drafted
+note: The slice after SR1 part two (queued on feat/sr1-hardening: read docs/runs/phase7/sr1-security-review.md there), from the owner's decisions of 01-12-2026 in docs/11-decisions.md: SR1-M1 (website sessions end 12 hours after sign-in, password and authenticator again; the field app keeps 30 days but asks for the authenticator code again every 12 hours for the three roles that use one) and SR1-M3 (an account-wide cap of 50 failed sign-ins an hour from any address, answered with the same locked wait; the owner's mail on a lock stays). Also SR1 review item 9 and the mail on a reused authenticator code (STATUS's follow-ups). Tier A. It builds after SR1 part two merges.
+
+lane: 295
+role: review
+branch: fix/shell-menu-budget
+run_file: docs/runs/phase3/shell-menu-budget.md
+wait_for: report: shell-menu-budget done
+done_when: review: shell-menu-budget done
+note: Tier B; built on seat 4. Check above all: no client module imports nav.ts's table or a per-entry icon (grep the build's client chunks), the same entries for every role, and no checks file changed.
