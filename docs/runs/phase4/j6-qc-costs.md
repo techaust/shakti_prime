@@ -663,3 +663,17 @@ What the pictures show (I opened or measured each one):
 **The outbox replay test:** with #327 and #330 on `main`, `outbox-replay.test.ts` passed in the first `security dbverify` run, 42nd of the 49 web files; it did not fail this time.
 
 **Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`, on the build of c7c9cb08):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 284 passed, 1 skipped; 5 pictures written | 284 passed, 1 skipped, nothing written; committed 0d9585e8 |
+| desktop-dark | 269 passed, 16 skipped; 5 pictures written | 269 passed, 16 skipped, nothing written; committed 350c4662 |
+| phone | 269 passed, 16 skipped; 1 picture written | 269 passed, 16 skipped, nothing written; committed dd0e3432 |
+
+An earlier desktop-light update run was stopped by the container's restart before it wrote anything; the table's runs all came after it, each on a fresh database.
+
+What the pictures show (I opened or measured each one against `main`'s):
+- **The menu (desktop, 4 a project):** `design`, `admin-agents`, `integration-health` and `settings-pipelines` change only because the Executive's menu mask grew by J6's Checklists entry (8,1870 to 231,1904, 34 pixels taller), on top of `main`'s pictures with J3's Document requirements and FN3's entries. Light `admin-agents` also carries 57 pixels of anti-aliasing on its three buttons' labels, alike to the eye. J6's own `qc-waiting` did not change.
+- **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along. On desktop, J3's card had filled the last row, so Design preview opens a new row and the page is 108 pixels taller (2638 → 2746); the phone page is 110 taller (6430 → 6540).
+
+`qc-costs.spec.ts` (its four journeys) passes on all three projects, as do J3's and FN3's journeys.
