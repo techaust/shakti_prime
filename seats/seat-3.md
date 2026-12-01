@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:30 UTC
+updated: 01-12-2026 14:42 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -66,3 +66,19 @@ run_file: docs/runs/phase6/ag3-chief-of-staff.md
 wait_for: none
 done_when: brief: ag3-chief-of-staff drafted
 note: Phase 6 design, AG3 (Chief of Staff; needs AU1, queued on feat/au1-autonomy, and RP1a, building on feat/rp1a-reports: read both run files there; RP1 was split, DECISIONS 01-12-2026). Tier A. The 08:00 IST briefing with no cost in its narrative (phase6 §2 question 4); agent:chief gets reports.read (RP1a's point 2). The live eval script and workflow lines stay with G6.
+
+lane: 298
+role: brief
+branch: feat/g5-phase5-exit
+run_file: docs/runs/phase5/g5-phase5-exit.md
+wait_for: none
+done_when: brief: g5-phase5-exit drafted
+note: Phase 5 design §9.3, G5 (the Phase 5 exit pack's engineering items: the isolation sweep, runbooks, Sentry alerts as steps for the owner, measures in finance.md; the month reconciled with Tally and the outage test on real Tally are people's and the final phase's). Tier A. Built last, once every Phase 5 slice has merged. Fold in Phase 5's small open follow-ups from STATUS (TC2's cap counted before the signature check; TC4's snapshot parts if TC4 left it).
+
+lane: 299
+role: brief
+branch: feat/g6-phase6-exit
+run_file: docs/runs/phase6/g6-phase6-exit.md
+wait_for: none
+done_when: brief: g6-phase6-exit drafted
+note: Phase 6 design, G6 (the Phase 6 exit pack's engineering items; at least 200 eval cases and the Executive's sign-off are people's). Tier A. Built last, once AU1, RP1a, RP1b, AG1, AG2, AG3 and VC1 have merged. It takes the live eval script lines and the agent-evals.yml entries that AG1, AG2 and AG3 left out (checks changes: the owner's checks-ok).
