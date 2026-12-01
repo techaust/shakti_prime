@@ -50,9 +50,11 @@ test.describe('as the Executive, the report library', () => {
     await expect(grid.or(page.getByText('Nothing to show for this period.'))).toBeVisible();
     await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
     await expectNoAxeViolations(page);
+    // The filters only: the rows grow as other journeys of the run add leads, which changes the
+    // page's height even with the figures masked; the dates move with the clock.
     await snap(page, 'reports-funnel', {
-      // The figures grow as other journeys add leads; the dates move with the clock.
-      mask: [page.locator('main table, main ul'), page.getByLabel('From'), page.getByLabel('To')],
+      element: page.getByRole('form', { name: 'Choose the company, dates and grouping' }),
+      mask: [page.getByLabel('From'), page.getByLabel('To')],
     });
 
     const download = page.waitForEvent('download');
