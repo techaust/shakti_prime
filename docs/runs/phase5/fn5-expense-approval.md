@@ -5,7 +5,7 @@
 | Branch | `feat/fn5-expense-approval` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money paid to staff, an approval chain that must never let a person approve their own claim, and job costs behind `finance.cost.read` |
-| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check |
+| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check; the screens, journeys, measures and documents lane on 01-12-2026 (Opus 5.5 at high) to its done report |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; no approver event) |
 | Next step | the build lane opens once F4 has merged; the builder takes main in by a merge commit first |
 
@@ -246,5 +246,49 @@ Shared registration points take one line or one block each, kept together under 
 
 **For the lead**
 - The schema, migrations, guard, definers and the five commands with their tests are on the branch (`report: fn5-expense-approval early check`). The suites passed on the slot's database; a fresh database was not needed.
+
+### 01-12-2026, cloud slot worktree (done)
+Continued from the early check (549737793) after the lead's go-ahead. Everything below is on the branch; the report is `report: fn5-expense-approval done`.
+
+**Built since the early check**
+- Queries (`packages/domain/src/queries/finance/expense-approval.ts`): `listExpenseClaims` (Waiting for me and each state, keyset pages of 50; a team approver alone reads the people managed first through a new definer `app.expense_managed_employees()`, migration `0322_fn5_expense_team_list.sql`), `readExpenseClaim` (lines with each limit and how much over, who took each step, and the steps the caller may take), `listExpenseReimbursements`, `previewExpenseReimbursement`. F4's `getMyExpenses` gives each claim's progress (one addition under an FN5 comment; `MyExpensesDto.progress`).
+- Contracts: the list, claim, runs and preview DTOs in `packages/contracts/src/finance/expense-approval.ts`; `ExpenseClaimProgressDto` beside F4's `MyExpensesDto`.
+- Web: actions `apps/web/src/actions/expense-approval.ts`; pages `apps/web/src/app/(bos)/finance/expenses` (the list), `[id]` (the claim) and `reimbursements` (Monthly payments, guarded with `finance.payment.write` beside the menu's grants); components `apps/web/src/components/finance/expense-claims-screen.tsx`, `expense-claim-screen.tsx`, `expense-reimbursements-screen.tsx`, `expense-dialogs.tsx` (reject with a reason, pay confirmation); helpers `apps/web/src/screens/expense-approval.ts`; My expenses' Progress column; the menu entry `finance-expenses` (`anyOf` approve team, verify and payment.write entity); copy under `finance.expenses.*`, `nav.financeExpenses`, `home.hint.financeExpenses`, `expenses.progress.*`, the error `list_cursor_invalid`; nine button keys in `copy-lint.config.json`; the `finance` namespace for `/finance`; `contract-values` for the views and the reason's length; budgets for the three pages in `js-budget.json` (a checks file: the pull request needs the owner's `checks-ok`). No shared page needed a raise.
+- Journeys `apps/web/e2e/expense-approval.spec.ts` with the seed `apps/web/e2e/setup/expense-approval.ts` and constants `apps/web/e2e/support/expense-approval.ts`, registered in `seed.ts` after J1's projects.
+- Measures: `packages/domain/tests/spike/expense-approval-explain.ts` (run with `pnpm --filter @shakti/domain exec tsx tests/spike/expense-approval-explain.ts`; no script added).
+- Documents: phase5 §8.1 "Built (FN5)", SECURITY's FN5 line (§3.2 unchanged), PRD FIN-07's test row, DATABASE's `app.expense_managed_employees()` row; `docs/data` regenerated.
+
+**Tests added since the early check**: 5 more cases in `packages/domain/tests/commands/expense-approval.test.ts` (23 in all: the waiting lists of a team lead and of Accounts never their own, paging each claim once, the claim page's limits and allowed steps, a draft never shown, the preview matching the run); 4 unit cases in `apps/web/src/screens/expense-approval.test.ts`; the contract-values pairs; the reader-parity entries of the four queries; the `app_reader` definer list.
+
+**Checks** (through `tools/integration/heavy.sh`)
+- `pnpm format:check`: all files in Prettier's style. `pnpm copy-lint`: clean. `pnpm typecheck`: 12 tasks successful. `pnpm lint` (whole repository): exit 0.
+- Unit tests: contracts 349, db 191, domain 3367, web 1388 passed (1 skipped).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page within its budget (101 pages): `/finance/expenses` 232.8 kB (budget 245), `/finance/expenses/[id]` 229.4 kB (241), `/finance/expenses/reimbursements` 229.8 kB (242).
+- Security suites: domain 136 files, 1960 passed after the reader-parity entries (rerun of that file: 8 passed); web 50 files, 583 passed, 2 skipped; db 82 files with one failure, `alert-counts.test.ts`, whose insert of an `agent:copilot` config for company 3 meets the row the journeys' seed left on this slot's database (`agent_configs_scope_unique`); it passed in the early check's full run before any journey seed, and FN5 touches no agent table. A fresh database for the lead's full run clears it.
+- Journeys: `e2e/expense-approval.spec.ts` on all three projects, 34 passed with the setup (a second run after a fresh seed also passed, so the seed's month reset works). Run beside `expenses.spec.ts` and `hr.spec.ts`: their behaviour passes; their full-page screenshots (`expenses-new-claim`, `hr-*`) differ by about 1 % because the menu now holds Expense claims for Accounts, HR's Executive and the snapshot company's people: Linux baselines for the lead to remake. The new `expense-claim-waiting` baseline is left for the lead to make in the Playwright image (the ones this machine wrote were removed).
+
+**EXPLAIN (ANALYZE) at volume** (40,081 claims, 80,087 lines, 13 runs on company 1; full plans from the spike)
+- Accounts waiting: submitted 0.26 ms; manager-approved, not by Accounts 0.30 ms (both `expense_claims_state_idx`, 51 rows).
+- GM waiting: 0.44 ms (`expense_claims_state_idx`).
+- Team lead waiting: 3.8 ms (bitmap on the people managed; it was 166 ms with row security alone, which led to `app.expense_managed_employees()`).
+- A state's view (approved, newest first): 0.16 ms (backward index scan).
+- Claim page: the claim 0.09 ms, its lines 0.24 ms, its person 0.87 ms.
+- The month's preview (8,000 approved): 6.6 ms; the run's selection with its locks (owner): 13.0 ms (bitmap on `expense_claims_state_idx`, sort by id).
+- Export of a 2,000-claim run: claims 2.2 ms (`expense_claims_reimbursement_idx`), their categories 32.3 ms.
+
+**Assumptions and decisions the brief did not settle (screens and journeys)**
+13. The journey's claimant is the HR journeys' asker, the tele-caller Neha, whose manager is the team lead: F4's office person is Accounts, who cannot approve her own claim at the Accounts step the journey takes.
+14. The seed writes the claims sent for approval directly, with the job line's test limit (`1000.00`) kept on the line, as the brief asks ("from the seed's own fixture"); a claim through the web form would take the empty defaults. The job is the seed's own customer, order and project (`JRN/PRJ/2098-99/0091`), made once and kept: J1's journey projects are replaced each seed and a claimed line or a job cost keeps its job.
+15. Paying a month runs on desktop-light alone (the three projects share company 1, and a month is paid once); the seed makes last month payable again on every seed (taking back its run as the table owner) and keeps a month paid before it for every project's download.
+16. A receipt "opens in place" through the existing `useOpenFile()` (a new tab at the click, the signed address filled in), as the other receipts and PDFs open; no viewer was added.
+17. The approvers' screens name the states in their own words ("Waiting for the manager", "Waiting for Accounts", "Approved, to be paid", "Rejected", "Paid"); My expenses keeps F4's ("Turned down", "Paid back") and its progress lines use them.
+18. The list of a team approver alone (no entity-wide grant) also shows their own claims in each state's view, marked "Your own claim", with nothing to decide on them.
+19. Monthly payments offer the twelve months before the current one.
+
+**Not done or for the lead**
+- Linux baselines: `expense-claim-waiting` (new) and the full-page pictures of the roles that now see Expense claims in the menu.
+- The db suite's `alert-counts` case on a fresh database.
+- `js-budget.json` and `copy-lint.config.json` are checks files: the owner's `checks-ok`.
+- Migrations 0320 to 0322 are renumbered at the merge (DATABASE §6.7 cites them).
 
 ## Review
