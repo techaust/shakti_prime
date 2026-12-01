@@ -9,14 +9,51 @@
 // on every seed (a run of it, and its claims' payment, are taken back); and, for the downloads of
 // every project, a month paid before it. Every figure is a test value for these journeys alone.
 import { newId } from '@shakti/contracts';
-import { asMigrator } from '@shakti/db/testing';
+import { asMigrator, tierId } from '@shakti/db/testing';
 import { EXPENSE_APPROVAL_JOURNEY as J } from '../support/expense-approval';
-import { PROJECT_JOURNEY, PROJECTS } from '../support/users';
+import { PROJECTS } from '../support/users';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
 
 const COMPANY = J.entityId;
 const SHA = 'e'.repeat(64);
+
+// The job the claims' job line is for: a customer, a site, a confirmed order and its project of
+// these journeys' own, made once and kept (J1's journey projects are made afresh each seed, and a
+// claimed line or a job cost keeps its job).
+const P = '01990000-0000-7000-8000-0000e2f5';
+const fixed = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
+const JOB = {
+  account: fixed(0x0001),
+  link: fixed(0x0002),
+  site: fixed(0x0003),
+  order: fixed(0x0004),
+  project: fixed(0x0005),
+};
+
+async function ensureJob(m: Sql, by: string): Promise<string> {
+  await m`insert into accounts (id, type, name, created_by)
+          values (${JOB.account}, 'farm', ${J.job.customer}, ${by}) on conflict (id) do nothing`;
+  await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${JOB.link}, ${JOB.account}, ${COMPANY}, ${by}, ${by}) on conflict (id) do nothing`;
+  await m`insert into customer_sites (id, account_id, type, village, district, created_by)
+          values (${JOB.site}, ${JOB.account}, 'borewell', ${J.job.village}, 'Jaipur', ${by})
+          on conflict (id) do nothing`;
+  await m`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
+                                    tier_id, place_of_supply_state, supply_kind, state, subtotal,
+                                    cgst, sgst, igst, tax_total, round_off, grand_total,
+                                    confirmed_at, confirmed_by, created_by)
+          values (${JOB.order}, ${COMPANY}, ${J.job.orderNo}, '2098-99', ${JOB.account}, 'farm',
+                  ${JOB.site}, ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0,
+                  0, now(), ${by}, ${by})
+          on conflict (id) do nothing`;
+  await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                                segment, scheme, flow, created_by)
+          values (${JOB.project}, ${COMPANY}, ${J.job.projectNo}, '2098-99', ${JOB.order},
+                  ${JOB.account}, ${JOB.site}, 'farmer_pumps', 'none', 'standard', ${by})
+          on conflict (id) do nothing`;
+  return JOB.project;
+}
 
 interface Line {
   category: string;
@@ -107,6 +144,7 @@ export async function ensureExpenseApprovalJourneys(ids: {
   await asMigrator(async (m) => {
     const person = await employeeOf(m, ids.teleCaller);
     const lead = await employeeOf(m, ids.teamLead);
+    const job = await ensureJob(m, ids.executive);
     const today = new Date(Date.now() + 330 * 60_000).toISOString();
     const day = today.slice(0, 10);
     for (const project of PROJECTS) {
@@ -122,7 +160,7 @@ export async function ensureExpenseApprovalJourneys(ids: {
             category: 'site_purchase',
             amount: J.jobLine,
             description: 'Pipe fittings bought at the site',
-            projectId: PROJECT_JOURNEY.ids.engineered[project],
+            projectId: job,
             limit: J.testLimit,
           },
           {

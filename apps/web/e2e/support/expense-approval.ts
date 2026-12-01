@@ -14,6 +14,13 @@ export const EXPENSE_APPROVAL_JOURNEY = {
   /** The person who claims (the HR journeys' asker) and her manager (the team lead). */
   claimant: 'Neha Saini',
   manager: 'Rakesh Choudhary',
+  /** The job the job line is for, the seed's own. */
+  job: {
+    customer: 'Journey expense customer',
+    village: 'Journey expense village',
+    orderNo: 'JRN/SO/2098-99/0091',
+    projectNo: 'JRN/PRJ/2098-99/0091',
+  },
   /** The job line's test limit and amount: 250 over it. */
   testLimit: '1000.00',
   jobLine: '1250.00',

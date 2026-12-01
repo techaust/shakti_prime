@@ -12,7 +12,6 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { PROJECT_JOURNEY } from './support/users';
 
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1, PRD FIN-07).
 // The seed (`e2e/setup/expense-approval.ts`) gives company 1's journey person, Neha, her claims
@@ -110,7 +109,9 @@ test.describe('the Accounts step', () => {
 
   test('Accounts approve the claim and reject another with a reason', async ({ page }) => {
     await openClaim(page, 'waiting', J.approve(projectName()).total);
-    await expect(page.getByText(`Job ${PROJECT_JOURNEY.engineered[projectName()]}`)).toBeVisible();
+    await expect(
+      dataGrid(page, 'Spends on this claim').getByText(`Job ${J.job.projectNo}`),
+    ).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Approve for payment' }))).click();
     await expect(page.getByText('Claim approved. It will be paid with its month.')).toBeVisible();
     await expect(page.getByText('Approved, to be paid').first()).toBeVisible();
