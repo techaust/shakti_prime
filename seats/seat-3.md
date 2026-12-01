@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 15:14 UTC
+updated: 01-12-2026 16:26 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -106,3 +106,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: none
 done_when: report: j6-qc-costs prepped
 note: Its prep against main as it is when the lane starts (FN4 and H3, and whatever has merged since, came in after its prep after #339). Start it after lane 286 (one prep at a time). Drop its js-budget.json raises wherever the page passes without them. Carry every line of main's latest in each redefinition (the watch list in seats/lead-handover.md).
+
+lane: 310
+role: review
+branch: feat/rp1a-reports
+run_file: docs/runs/phase6/rp1a-reports.md
+wait_for: none
+done_when: review: rp1a-reports done
+note: Tier A; built in the lead's session (early check read and accepted by the lead). Check above all: no cost, margin or rate field in any RP1a DTO, export or audit row; every figure equals its list for every role; reports.read granted exactly as reports.export, never to an agent; the export people-only and audited without amounts; the Download on /inventory/valuation still behind finance.cost.read; the home blocks under the viewer's own grants.
