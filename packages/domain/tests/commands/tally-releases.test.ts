@@ -1,11 +1,16 @@
 import {
-  newId,
   SYSTEM_MATRIX,
   tallyConnectorReleaseUrl,
   type Principal,
   type TallyConnectorDto,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -22,7 +27,7 @@ import { newConnectorKey } from '../../src/tally/connector-key';
 // heartbeat reports an update that failed, and a later heartbeat with none clears it.
 
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY = `TC4 ${RUN} Shakti Supreme`;
 const SHA = 'cd'.repeat(32);
 const SIGNATURE = Buffer.alloc(64, 3).toString('base64');

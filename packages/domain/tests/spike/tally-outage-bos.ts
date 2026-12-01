@@ -9,8 +9,13 @@
 //     compares the BOS's cursor and stored vouchers for that Tally company with the result the
 //     rehearsal wrote: the cursor at Tally's last AlterID, every voucher once at its latest version,
 //     none more; then turns the connector off.
-import { newId } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, prepareDatabase } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  prepareDatabase,
+  testTag,
+} from '@shakti/db/testing';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { executeCommand } from '../../src/command/execute';
 import {
@@ -49,10 +54,10 @@ async function setup(file: string, bosUrl: string): Promise<void> {
     exec,
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
-    { name: `Outage rehearsal ${newId().slice(-6)}`, key: made.key },
+    { name: `Outage rehearsal ${testTag(6)}`, key: made.key },
     { fieldCipher: cipher },
   );
-  const company = `Outage ${newId().slice(-8)} Shakti Supreme`;
+  const company = `Outage ${testTag(8)} Shakti Supreme`;
   await executeCommand(exec, { entityIds: [1] }, mapTallyCompany, {
     connectorId: connector.id,
     tallyCompany: company,
