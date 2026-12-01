@@ -141,6 +141,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'inventory.stock.move': { ...EXEC, inventory_manager: 'entity', field_engineer: 'own' },
   'inventory.stock.adjust': { ...EXEC, inventory_manager: 'entity' },
+  // H3: the counters (owner, 28-11-2026, question A).
+  'inventory.count.record': { ...EXEC, store_manager: 'entity', inventory_manager: 'entity' },
   'inventory.dispatch.write': {
     ...EXEC,
     general_manager: 'entity',
@@ -388,6 +390,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
+  'finance.reminders.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

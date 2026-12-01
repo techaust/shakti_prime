@@ -6,6 +6,8 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  inLetters,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -86,7 +88,7 @@ async function newOrder(entity = E, account = ACCOUNT, state = 'draft'): Promise
     (m) => m`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id,
                place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
                grand_total, state, cancel_reason, created_by)
-      values (${orderId}, ${entity}, ${`J2T/2098-99/${orderId.slice(-4)}`}, '2098-99',
+      values (${orderId}, ${entity}, ${`J2T/2098-99/${inLetters(orderId.slice(-4))}`}, '2098-99',
               ${account}, ${tierId('dealer')}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${state},
               ${state === 'cancelled' ? 'loan suite cancel' : null}, ${caller.id})`,
   );
@@ -139,7 +141,7 @@ beforeAll(async () => {
   );
   lender = (await run(exec, createLender, {
     entityId: E,
-    name: `Loan suite bank ${newId().slice(-6)}`,
+    name: `Loan suite bank ${testTag(6)}`,
   })) as LenderDto;
 });
 
@@ -217,7 +219,7 @@ describe('crm.loan.create', () => {
     const orderId = await newOrder();
     const closed = (await run(exec, createLender, {
       entityId: E,
-      name: `Loan suite closed ${newId().slice(-6)}`,
+      name: `Loan suite closed ${testTag(6)}`,
     })) as LenderDto;
     await run(exec, updateLender, { entityId: E, lenderId: closed.id, isActive: false });
     await expect(create(gm, orderId, { lenderId: closed.id })).rejects.toMatchObject(
@@ -500,7 +502,7 @@ describe('crm.lender.create and crm.lender.update', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     const made = (await run(exec, createLender, {
       entityId: E,
-      name: `Loan suite bank ${newId().slice(-6)}`,
+      name: `Loan suite bank ${testTag(6)}`,
     })) as LenderDto;
     expect(made).toMatchObject({ entityId: E, isActive: true });
     await expect(
@@ -565,7 +567,7 @@ describe('the loan reads', () => {
     expect(rows[0]).toMatchObject({
       id: loan.id,
       salesOrderId: orderId,
-      soNo: `J2T/2098-99/${orderId.slice(-4)}`,
+      soNo: `J2T/2098-99/${inLetters(orderId.slice(-4))}`,
       lenderName: lender.name,
       state: 'applied',
     });

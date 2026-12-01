@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import type { output, ZodType } from 'zod';
@@ -35,7 +36,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 afterAll(closeDb);
 
 /** A word no earlier run wrote, so this run's rows are told from earlier ones. */
-const RUN = `run${Date.now().toString(36)}`;
+const RUN = `run${testTag(10)}`;
 
 let executive: Principal;
 let gm: Principal;

@@ -106,6 +106,18 @@ const U2_APPROVE_INPUTS: Record<string, unknown> = {
   'procurement.po.pdf.request': { purchaseOrderId: newId() },
 };
 
+/** FN4: the monthly stock valuation check, people's only and behind finance.cost.read. */
+const FN4_INPUTS: Record<string, unknown> = {
+  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
+  'finance.stock_valuation.revise': {
+    entityId: 1,
+    month: '2026-01',
+    version: 1,
+    tallyValue: '1000.00',
+    reason: 'Tally figure retyped',
+  },
+};
+
 /** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
@@ -378,6 +390,8 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
+  ...FN4_INPUTS,
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
@@ -425,6 +439,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     note: 'Refused gain',
   },
   'inventory.stock.reverse': { entityId: 1, movementId: newId() },
+  // H3 stock counts: counting, asking again and posting are people's work.
+  'inventory.count.start': { entityId: 1, hubId: newId(), scope: 'hub' },
+  'inventory.count.record': { countId: newId(), binId: newId(), itemId: newId(), qty: '1' },
+  'inventory.count.recount': { countId: newId(), binId: newId(), itemId: newId() },
+  'inventory.count.submit': { countId: newId() },
+  'inventory.count.post': { countId: newId(), note: 'Refused count' },
+  'inventory.count.cancel': { countId: newId(), cancelReason: 'Refused count' },
   // R3 warranty claims
   'inventory.warranty.raise': {
     entityId: 1,
@@ -631,6 +652,42 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.vendor.archive': { vendorId: newId() },
   'procurement.vendor.contact.set': { vendorId: newId(), contacts: [] },
   'procurement.item_vendor.set': { vendorId: newId(), itemId: newId() },
+  // J3: a person files, unfiles and opens a customer's documents, and an Executive sets the
+  // requirements; the classifier's filing (J7) is the platform's own command.
+  'documents.document.file': {
+    entityId: 1,
+    accountId: newId(),
+    fileId: newId(),
+    kind: 'identity_proof',
+    requirementKey: 'identity_proof',
+  },
+  'documents.document.unfile': {
+    entityId: 1,
+    documentId: newId(),
+    reason: 'Filed against the wrong step',
+  },
+  'documents.document.view': { entityId: 1, documentId: newId() },
+  // Only people upload a file, whatever purpose an agent's grants would name (J3).
+  'files.upload.begin': {
+    entityId: 1,
+    purpose: 'customer_document',
+    name: 'Refused upload.pdf',
+    contentType: 'application/pdf',
+    size: 10,
+    sha256: 'a'.repeat(64),
+    bucket: 'local',
+    accountId: newId(),
+  },
+  'documents.requirement.set': {
+    entityId: 1,
+    flow: 'standard',
+    stepKey: 'survey',
+    requirementKey: 'electricity_bill',
+    mandatory: true,
+    acceptedKinds: ['electricity_bill'],
+    position: 1,
+    active: true,
+  },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {
@@ -707,6 +764,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
   'finance.milestone.plan': { entityId: 1, orderId: newId() },
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  // FN3: the ageing view's audited download.
+  'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -736,6 +795,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     segment: 'farmer_pumps',
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
+  // FN4: the monthly stock valuation check is Accounts'.
+  ...FN4_INPUTS,
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
@@ -1125,6 +1186,8 @@ describe('agent principals cannot upload a file of any purpose', () => {
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
+              // J3: a customer document names its customer.
+              ...(purpose === 'customer_document' ? { accountId: newId() } : {}),
             },
           ),
         ).then(
@@ -1472,6 +1535,8 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.ask.record',
         // A Teach session the person let be recorded files its audio in the vault (§7.5).
         'knowledge.file.add',
+        // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
+        'files.upload.begin',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {

@@ -1,4 +1,3 @@
-import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -6,6 +5,7 @@ import {
   createTestMobileDevice,
   createTestPrincipal,
   createTestUser,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -21,7 +21,7 @@ import { readFeatureFlags } from '../../src/queries/field/feature-flags';
 
 afterAll(closeDb);
 
-const flagKey = () => `test.flag_${newId().slice(-8).replaceAll('-', '')}`;
+const flagKey = () => `test.flag_${testTag(8)}`;
 
 async function auditRows(aggregateId: string): Promise<{ command: string; outcome: string }[]> {
   return asMigrator(

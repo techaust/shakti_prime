@@ -28,6 +28,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.stock.read': 'See stock',
   'inventory.stock.move': 'Move stock',
   'inventory.stock.adjust': 'Adjust stock with a reason',
+  'inventory.count.record': 'Count stock',
   'inventory.dispatch.write': 'Create and update dispatches',
   'inventory.eway.write': 'Enter e-way bill details',
   'inventory.warranty.write': 'Handle warranty claims',
@@ -118,6 +119,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

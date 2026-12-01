@@ -200,6 +200,16 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // H3: a count changes only its state and stamps (column grants); its lines are written only
+    // by the count's definers, and no request role selects their expected quantity
+    // (stock-counts.test.ts).
+    stock_counts: { i: true, u: false },
+    stock_count_lines: { i: false, u: false },
+    // J3: a requirement changes only its settings, a document only its unfiling (column grants);
+    // an identity document is written once with its document and never changed.
+    document_requirements: { i: true, u: false },
+    documents: { i: true, u: false },
+    identity_documents: { i: true, u: false },
     // R3: a claim changes only its step columns (column grants); its costs are written only by
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
@@ -240,6 +250,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     proforma_lines: { i: true, u: false },
     payment_milestone_templates: { i: true, u: false },
     payment_milestones: { i: false, u: false },
+    // FN3: reminders are queued only by app.payment_reminder_queue(), as the table owner.
+    payment_reminders: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table
     // owner (reservations.test.ts).
     reservation_needs: { i: false, u: false },
@@ -255,6 +267,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
     customer_loans: { i: true, u: false },
+    // FN4: a stock valuation check is never changed; a correction is its next version.
+    stock_valuation_checks: { i: true, u: false },
     // J5: a crew changes only its name, lead and archive, a visit only its people, times, state
     // and reasons (column grants); a crew's members and a person's time away are added and
     // removed, never edited (schedule.test.ts).
@@ -268,7 +282,13 @@ describe('app_user role (docs/05-database.md §3)', () => {
    * Tables selected column by column: `entities`, whose sealed bank account no request role may
    * select (the test below).
    */
-  const COLUMN_SELECT: ReadonlySet<string> = new Set(['entities', 'ingest_sources', 'ingest_keys']);
+  const COLUMN_SELECT: ReadonlySet<string> = new Set([
+    'entities',
+    'ingest_sources',
+    'ingest_keys',
+    // H3: every column of a count's line but its expected quantity.
+    'stock_count_lines',
+  ]);
 
   it.each(RLS_TABLES)('may select, insert and update %s but never delete', async (table) => {
     const [row] = await withoutContext<{ s: boolean; i: boolean; u: boolean; d: boolean }>(sql`
@@ -574,8 +594,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
+      'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // J3: a customer document is read by its uploader until it is filed
+      // (files_customer_document_read).
+      'app.file_is_filed(uuid)',
+      // J3: a file any document named as sensitive stays sensitive (files_customer_document_read,
+      // documents.document.file).
+      'app.file_is_sensitive(uuid)',
       // HR1: whether an employee's manager is the caller, for the employees policy.
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
@@ -601,6 +629,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
+      // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
+      // (finance.reminders.process, checked inside).
+      'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
@@ -631,6 +662,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
+      // Manager, each checking its grant (stock-counts.test.ts).
+      'app.stock_count_bins(uuid)',
+      // H3: the blind-counting policies on the stock tables (owner, question B).
+      'app.stock_count_hidden(smallint,uuid,uuid)',
+      'app.stock_count_hides(smallint,uuid)',
+      'app.stock_count_hub(uuid)',
+      'app.stock_count_progress(uuid)',
+      'app.stock_count_review(uuid)',
+      'app.stock_count_sheet(uuid)',
       // F2: the sites of the projects in the field app's working set, read by the pull.
       'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a
@@ -713,7 +754,8 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
                        or has_any_column_privilege('app_backup', c.oid, 'INSERT, UPDATE, REFERENCES') end
                as write
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname in ('public', 'app', 'audit_archive', 'audit_partitions', 'crm_partitions', 'drizzle')
+       where n.nspname in ('public', 'app', 'audit_archive', 'audit_partitions', 'crm_partitions',
+                           'messaging_partitions', 'drizzle')
          and c.relkind in ('r', 'p', 'S')
          and not exists (select 1 from pg_depend d
                           where d.objid = c.oid and d.deptype = 'e')
@@ -724,6 +766,7 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
     expect(rows.filter((r) => r.write).map((r) => r.name)).toEqual([]);
     // The monthly partitions are among them, and the migrations' own record.
     expect(rows.some((r) => r.name.startsWith('audit_partitions.'))).toBe(true);
+    expect(rows.map((r) => r.name)).toContain('messaging_partitions.whatsapp_messages_default');
     expect(rows.map((r) => r.name)).toContain('drizzle.__drizzle_migrations');
   });
 
@@ -734,8 +777,10 @@ describe('app_backup role (docs/05-database.md §3, §10)', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`create table audit_partitions.backup_probe (id int)`;
+        await tx`create table messaging_partitions.backup_probe (id int)`;
         const [row] = await tx<{ read: boolean }[]>`
-          select has_table_privilege('app_backup', 'audit_partitions.backup_probe', 'SELECT') as read`;
+          select has_table_privilege('app_backup', 'audit_partitions.backup_probe', 'SELECT')
+             and has_table_privilege('app_backup', 'messaging_partitions.backup_probe', 'SELECT') as read`;
         read = row?.read;
         throw rollBack;
       }),

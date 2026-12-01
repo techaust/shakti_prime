@@ -4,6 +4,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   principalFor,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -168,7 +169,7 @@ describe('concurrent writers', () => {
     async function emptiedBin(): Promise<{ hubId: string; binId: string }> {
       const hubId = newId();
       const binId = newId();
-      const hubCode = `AR${f.tag}${hubId.slice(-4).toUpperCase()}`;
+      const hubCode = `AR${f.tag}${inLetters(hubId.slice(-4)).toUpperCase()}`;
       await asMigrator((m) =>
         m.begin(async (tx) => {
           await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)

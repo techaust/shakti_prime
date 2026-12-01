@@ -15,6 +15,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   grantsForRole,
+  inLetters,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -549,7 +550,7 @@ describe('customers files after review', () => {
     const number = phone();
     // A name of this run's own: an earlier run's customer of the same name in Sikar would be
     // suggested by name and village.
-    const name = `Two Sites ${number.slice(-6).replace(/\d/g, (d) => 'abcdefghij'.charAt(Number(d)))}`;
+    const name = `Two Sites ${inLetters(number.slice(-6))}`;
     const job = await startedJob(
       gm1,
       'accounts',

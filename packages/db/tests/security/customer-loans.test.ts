@@ -11,7 +11,7 @@ import type { Principal, RoleKey } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
-import { asMigrator, closeDb, principalFor, tierId } from '../../src/testing/index';
+import { asMigrator, closeDb, inLetters, principalFor, tierId } from '../../src/testing/index';
 
 const P = '01990000-0000-7000-8000-000000d2';
 const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
@@ -139,7 +139,7 @@ beforeAll(async () => {
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id,
                    place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total,
                    round_off, grand_total, state, cancel_reason, created_by)
-          values (${orderId}, ${entity}, ${`J2S/2098-99/${orderId.slice(-4)}`}, '2098-99', ${account},
+          values (${orderId}, ${entity}, ${`J2S/2098-99/${inLetters(orderId.slice(-4))}`}, '2098-99', ${account},
                   ${tierId('dealer')}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${state},
                   ${state === 'cancelled' ? 'loans suite cancel' : null}, ${OWNER})`;
       }

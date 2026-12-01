@@ -28,6 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
 | Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
@@ -83,6 +84,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `labels.sizeByKind.bin` | 50x25 |
 | `labels.sizeByKind.package` | 100x50 |
 | `finance.milestoneSteps` | key: advance; label: Advance; percent: 50.00; amount: null; dueRule: on_confirmation; dueDays: null; loanGate: none<br>key: balance; label: Balance; percent: 50.00; amount: null; dueRule: before_dispatch; dueDays: null; loanGate: none |
+| `finance.reminderDays` | 0, 3, 7 |
+| `finance.ageingBucketDays` | 30, 60, 90 |
 | `crm.dispositions` | key: 1; code: interested; label: Interested; nextAction: callback<br>key: 2; code: call_back_later; label: Call back later; nextAction: callback<br>key: 3; code: not_reachable; label: Not reachable; nextAction: retry<br>key: 4; code: switched_off; label: Switched off; nextAction: retry<br>key: 5; code: wrong_number; label: Wrong number; nextAction: wrong_number<br>key: 6; code: not_interested; label: Not interested; nextAction: not_interested<br>key: 7; code: already_bought; label: Already bought; nextAction: not_interested<br>key: 8; code: qualified; label: Qualified; nextAction: qualified |
 | `crm.scoreBase` | 50 |
 | `crm.scoreRules` | none |
@@ -129,6 +132,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.maxPipeVelocityMps` | 2 |
 | `sizing.sanctionedLoadRatio` | 1 |
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
+| `documents.requirements` | flow: standard; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: standard; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: standard; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: standard; stepKey: survey; requirementKey: property_papers; mandatory: false; acceptedKinds: property_papers; position: 4<br>flow: standard; stepKey: commission; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: surya_ghar; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: surya_ghar; stepKey: survey; requirementKey: property_papers; mandatory: true; acceptedKinds: property_papers; position: 4<br>flow: surya_ghar; stepKey: feasibility; requirementKey: sanctioned_load_letter; mandatory: true; acceptedKinds: sanctioned_load_letter; position: 1<br>flow: surya_ghar; stepKey: agreement; requirementKey: agreement; mandatory: true; acceptedKinds: agreement; position: 1<br>flow: surya_ghar; stepKey: installation; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: net_metering; requirementKey: net_meter_certificate; mandatory: true; acceptedKinds: net_meter_certificate; position: 1 |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
 | `field.syncPageLimit` | 500 |

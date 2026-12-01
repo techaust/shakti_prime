@@ -5,9 +5,11 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  testPhone,
+  testTag,
   whatsappChannel,
-  whatsappCustomer,
   type WhatsAppChannelFixture,
+  whatsappCustomer,
 } from '@shakti/db/testing';
 import {
   claimWhatsAppMessage,
@@ -212,7 +214,7 @@ describe('the meta_whatsapp handler', () => {
   });
 
   it('records nothing for a number of no company, with a code on the delivery', async () => {
-    const waId = `91${String(9_000_000_000 + Math.floor(Math.random() * 99_999_999))}`;
+    const waId = `91${testPhone()}`;
     expect(
       await whatsappHandler(deps())(
         delivery('no-such-number', { messages: [text(waId, 'Hi')] }),
@@ -271,7 +273,7 @@ describe('the meta_whatsapp handler', () => {
   });
 
   it('gives a number no customer holds to the intake with I1’s input, and matches the chat to the customer it made', async () => {
-    const waId = `91${String(7_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
+    const waId = `91${testPhone()}`;
     let made: string | undefined;
     const d = deps({
       ingestLead: async (call) => {
@@ -321,7 +323,7 @@ describe('the meta_whatsapp handler', () => {
   });
 
   it('makes one WhatsApp lead through I1’s crm.lead.ingest for a number no customer holds, though the message comes twice', async () => {
-    const waId = `91${String(7_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
+    const waId = `91${testPhone()}`;
     const handle = whatsappHandler(deps({ ingestLead: ingestThroughCommand }));
     const payload = delivery(one.phoneNumberId, {
       messages: [text(waId, 'Solar pump ka rate batao')],
@@ -532,7 +534,7 @@ describe('the meta_whatsapp handler', () => {
   });
 
   it('finishes every step on the next try when one failed after the message was recorded', async () => {
-    const waId = `91${String(7_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
+    const waId = `91${testPhone()}`;
     let failing = true;
     const handle = whatsappHandler(
       deps({
@@ -561,7 +563,7 @@ describe('the meta_whatsapp handler', () => {
     ]);
 
     // The welcome too: missed on the first try, sent once on the next ones.
-    const other = `91${String(7_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
+    const other = `91${testPhone()}`;
     failing = true;
     const hello = text(other, 'Hello');
     await expect(
@@ -650,7 +652,7 @@ describe('the meta_whatsapp handler', () => {
 
   it('records a template’s status in each company that registered it, and a number’s quality', async () => {
     const exec = await createTestPrincipal('executive', [1, 2]);
-    const name = `w1_web_${newId().slice(-12).replaceAll('-', '')}`;
+    const name = `w1_web_${testTag(12)}`;
     await asMigrator(
       (
         m,
@@ -763,6 +765,7 @@ describe('the messaging worker', () => {
     hosted: false,
     buttonSecret: undefined,
     store: undefined,
+    siteUrl: undefined,
   });
 
   it('sends a queued message once and records Meta’s id; a repeat sends nothing', async () => {

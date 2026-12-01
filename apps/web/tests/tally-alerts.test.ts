@@ -1,5 +1,5 @@
 import { newId, type Principal } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import {
   envelopeCipher,
   executeCommand,
@@ -26,7 +26,7 @@ beforeAll(async () => {
     exec,
     { entityIds: [1] },
     registerTallyConnector,
-    { name: `TC2 alerts ${newId().slice(-8)}`, key: newConnectorKey().key },
+    { name: `TC2 alerts ${testTag(8)}`, key: newConnectorKey().key },
     { fieldCipher: cipher },
   );
   connectorId = made.id;

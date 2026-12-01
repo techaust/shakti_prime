@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getOrderReminders } from '../../../../../actions/collections';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
 import { listHubs } from '../../../../../actions/inventory';
@@ -11,6 +12,7 @@ import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
+import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
@@ -61,7 +63,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // caller who may not read the customer's loans sees the order without the Loan tab; a caller
   // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
   // shown in its place.
-  const [order, loans, availability, reservations, hubs, payments] = await Promise.all([
+  const [order, loans, availability, reservations, hubs, payments, reminders] = await Promise.all([
     getOrder({ entityId, orderId }),
     getOrderLoans({ entityId, orderId }),
     // H2: each line's availability, and the holds for a reader of stock.
@@ -69,6 +71,8 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     readsStock ? listReservations({ entityId, orderId }) : undefined,
     canAdjust ? listHubs({}) : undefined,
     getOrderPayments({ entityId, orderId }),
+    // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
+    getOrderReminders({ entityId, orderId }),
   ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   const t = await getTranslations('orders');
@@ -119,6 +123,11 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       ) : payments.error === 'forbidden' ? null : (
         // A reader without finance.read sees no tab; any other failure says so (review finding 11).
         <FailureMessage failure={firstFailure(payments)} />
+      )}
+      {!payments.ok ? null : reminders.ok ? (
+        <OrderRemindersPanel reminders={reminders.data} />
+      ) : (
+        <FailureMessage failure={firstFailure(reminders)} />
       )}
     </OrderScreen>
   ) : (

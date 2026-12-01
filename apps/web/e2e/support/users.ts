@@ -129,8 +129,10 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1, 2, 3, 4],
     twoFactor: false,
   },
-  // J1: the Project Manager of company 1, who runs the journeys' projects, and a Field Engineer
-  // there, who is on one project per journey project and on no other (projects.spec.ts).
+  // The Project Manager of company 1 and a Field Engineer there. J1 (projects.spec.ts): the Project
+  // Manager runs the journeys' projects, and the Field Engineer is on one project per journey
+  // project and on no other. J3 (documents.spec.ts): the Project Manager files a customer's bill
+  // and identity paper, and the Field Engineer looks after the customer and sees no identity paper.
   {
     key: 'projectManager',
     name: 'Deepak Bhardwaj',
@@ -241,8 +243,13 @@ export function warrantyJourneyOf(project: ProjectName) {
     village,
     sku: `JRN-WTY-${tag}`,
     pump: `Journey pump ${tag}`,
-    /** The in-warranty serials start with this; the seed adds one with a suffix of its own. */
+    /** The seeded closed claim's serials, in warranty: `-C1` failed, `-C2` replaced it. */
     validSerial: `JWS-${tag}-V`,
+    /**
+     * The serial in warranty no claim has named starts with this, then the seed's suffix. It shares
+     * no prefix with the closed claim's, whose replacement the walk must never pick.
+     */
+    freeSerial: `JWS-${tag}-F-`,
     expiredSerial: `JWS-${tag}-OLD`,
     closedClaimNo: `JRN/WC/${tag}/CLOSED`,
   };
@@ -279,6 +286,38 @@ export interface ReservationJourneySeed {
   /** A draft the Lead Converter reads. */
   viewOrders: Record<ProjectName, string>;
 }
+
+/**
+ * H3's stock count journeys (stock-counts.spec.ts), written by the seed
+ * (`e2e/setup/stock-counts.ts`): per project a godown of company 1 with two storage bins, a cable
+ * with 40 metres in the first bin and 10 in the second, and a pump with three serials in the first,
+ * put back to that stock every run. Every quantity is a test value for these journeys alone.
+ */
+export const STOCK_COUNT_JOURNEY = {
+  entityId: 1,
+  bins: ['CA-01', 'CA-02'],
+  cableQty: [40, 10],
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JCT-DL', name: 'Back store, light' },
+      cable: { sku: 'JCT-CBL-DL', name: 'Count cable, light' },
+      pump: { sku: 'JCT-PMP-DL', name: 'Count pump, light' },
+      serials: ['JCTDL-S1', 'JCTDL-S2', 'JCTDL-S3'],
+    },
+    'desktop-dark': {
+      hub: { code: 'JCT-DD', name: 'Back store, dark' },
+      cable: { sku: 'JCT-CBL-DD', name: 'Count cable, dark' },
+      pump: { sku: 'JCT-PMP-DD', name: 'Count pump, dark' },
+      serials: ['JCTDD-S1', 'JCTDD-S2', 'JCTDD-S3'],
+    },
+    phone: {
+      hub: { code: 'JCT-PH', name: 'Back store, phone' },
+      cable: { sku: 'JCT-CBL-PH', name: 'Count cable, phone' },
+      pump: { sku: 'JCT-PMP-PH', name: 'Count pump, phone' },
+      serials: ['JCTPH-S1', 'JCTPH-S2', 'JCTPH-S3'],
+    },
+  },
+} as const;
 
 /**
  * The company kept for screenshots of lists: only the seed writes there, never a journey, so the
@@ -592,6 +631,33 @@ export interface FinanceJourneySeed {
   >;
 }
 
+// FN3 collections
+/**
+ * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
+ * consent, held by the journeys' Lead Converter, and the number of the confirmed order whose
+ * advance the reminder job reminds (`e2e/setup/collections.ts`). The phones are the journeys' own.
+ */
+export const COLLECTIONS_CUSTOMERS: Record<
+  ProjectName,
+  { name: string; phone: string; soNo: string }
+> = {
+  'desktop-light': { name: 'Bhim Singh Rathore', phone: '9900001131', soNo: 'SS/SO/2026-27/9111' },
+  'desktop-dark': { name: 'Kesar Devi Choudhary', phone: '9900001132', soNo: 'SS/SO/2026-27/9112' },
+  phone: { name: 'Govind Ram Jat', phone: '9900001133', soNo: 'SS/SO/2026-27/9113' },
+};
+
+export interface CollectionsJourneySeed {
+  entityId: number;
+  /**
+   * Per project: the order, and how many reminders of its advance each of the two runs of the
+   * reminder job queued, on the seed's clock (one, then none).
+   */
+  orders: Record<
+    ProjectName,
+    { orderId: string; soNo: string; firstRun: number; secondRun: number }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
@@ -665,6 +731,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** FN3: the collections journeys' orders and reminder runs. */
+  collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
   /** H2: the reservation journeys' fixtures. */
@@ -727,6 +795,38 @@ export const SNAPSHOT_VENDORS = {
   search: 'Marudhar',
   cables: 'Marudhar Cables and Wires',
   solar: 'Marudhar Solar Traders',
+} as const;
+
+/**
+ * J3's document journeys (documents.spec.ts), written by the seed (`e2e/setup/documents.ts`): in
+ * company 1, customers the Field Engineer looks after. The first has a bill and an identity paper
+ * already filed, masked copies of test pictures, for the screenshots; each project has a customer
+ * of its own the Project Manager uploads to. The last four digits are a test value.
+ */
+export const DOCUMENTS_JOURNEY = {
+  entityId: 1,
+  filed: {
+    accountId: '0199e2e0-0000-7000-8000-0000000d0001',
+    name: 'Journey documents customer',
+    lastFour: '4821',
+  },
+  /**
+   * The made-up Aadhaar number on the identity paper the Project Manager uploads, with a valid
+   * check digit (`pdf.test.ts`), so the masking step finds and hides it; only its last four digits
+   * may show afterwards.
+   */
+  uploadedAadhaar: '2345 6789 0124',
+  uploads: {
+    'desktop-light': {
+      accountId: '0199e2e0-0000-7000-8000-0000000d0011',
+      name: 'Journey uploads, light',
+    },
+    'desktop-dark': {
+      accountId: '0199e2e0-0000-7000-8000-0000000d0012',
+      name: 'Journey uploads, dark',
+    },
+    phone: { accountId: '0199e2e0-0000-7000-8000-0000000d0013', name: 'Journey uploads, phone' },
+  },
 } as const;
 
 /**

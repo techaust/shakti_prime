@@ -309,11 +309,26 @@ The owner decided all eleven on 27-11-2026, each the recommended option (a).
 - **The ageing view:** `/finance/ageing`, outstanding per company bucketed 0–30, 31–60, 61–90 and 90+ days, per customer and dealer, with exports audited.
 - **Acceptance:** FIN-04's criteria.
 
+**Built (FN3):**
+- The table `payment_reminders` (DATABASE §6.7): append-only, unique per milestone and step, per milestone and day, and per customer and day across the companies; read with `finance.read` over the order. The partial index `payment_milestones_open_due_idx` on the open milestones' company and due day. `entities.upi_id` checked as a UPI id (`entities_upi_id_check`, `UpiIdSchema`); `whatsapp_templates.header` takes `image`.
+- The platform-only `finance.reminders.process` (SECURITY §3.3) and the definers `app.payment_reminders_due()`, `app.payment_reminder_facts()` and `app.payment_reminder_queue()`; `app.whatsapp_send_extras()` answers the template's header.
+- `payment_due` is live: values `order_no`, `payment`, `amount_due`, `due_on` and `upi_link` with the QR code as the header picture, or the first four plain for a company with no UPI id (`WHATSAPP_MILESTONE_PLAIN_SHAPES`); mapping a QR template needs the company's UPI id (`whatsapp_milestone_needs_upi`).
+- `upiIntentLink()` (`packages/domain/src/finance/upi.ts`); the command `finance.reminder.send` and the daily job `runPaymentReminders()` on the schedule `payment-reminders` (04:00 UTC, 09:30 IST), on the due date and after 3 and 7 days (`WORKSHOP_DEFAULTS.finance.reminderDays`); a missed step catches up later and an earlier step never follows a later one; a reminder refused by the WhatsApp rules or waiting for its template's approval records nothing and is tried again the next day; a loan-held milestone, or one with nothing left to pay, is not reminded; a milestone whose reminder fails is logged and the run goes on; a run out of time hands the rest to a fresh call the same day. The order page lists each reminder by the day it was queued. The QR code is drawn at a signed address (`GET /api/v1/pay/qr/<token>`, API §3.7). Nothing records a payment (question 4 (a)).
+- The ageing view `/finance/ageing` (`readAgeing`): one company's outstanding today (payments with something left to pay), per customer and dealer, in the buckets of `WORKSHOP_DEFAULTS.finance.ageingBucketDays` (0–30, 31–60, 61–90, over 90), under the viewer's own `finance.read`; its download through `finance.ageing.export` (`reports.export` and `finance.read`, people only), audited with whose payments, the day and the row count.
+- The order page's reminder history (`listOrderReminders`); the UPI id's help text in Settings › Companies.
+
 ### 7.3 FN4 Stock valuation reconciliation
 - **The monthly check:** Accounts enters Tally's closing stock value per company, or it is read from Tally's stock summary when the connector sends it. It is set beside `readStockValuation` at month end, with the difference and a note.
 - **Adjustments:** they are recorded in Tally, as BLUEPRINT §8.8 says. The BOS keeps the record.
 - **Access:** `finance.cost.read` only.
 - **Acceptance:** FIN-06's criterion.
+
+**Built (FN4):**
+- Table `stock_valuation_checks` (DATABASE §6.7), row security forced: read with `finance.cost.read` for the company; written with `finance.recon.write` and `finance.cost.read` for it, in the writer's own name, for a month already over in India; never changed or removed; a correction is the next version, accepted only with the BOS value of the version before (`app.stock_valuation_check_follows()`); the reporting role holds no grant.
+- Commands `finance.stock_valuation.record` and `finance.stock_valuation.revise` (people only; `finance.recon.write`, with `finance.cost.read` and `inventory.stock.read`, which the valuation reads the company's movements with). `record` stores `readStockValuation`'s total at the close of the month's last day; `revise` takes the version corrected, with its reason, and carries that value over. No event is written, and the audit row records the company, the month and the version, never a value or the note.
+- Queries `listStockValuationChecks` (a company's months, newest first, at their current version) and `readStockValuationHistory` (a month's every version), both with `finance.cost.read`.
+- Screen: Finance › Month-end stock check (`/finance/stock-valuation`), whose guard asks `finance.recon.write` and `finance.cost.read`; recording and correcting are offered to holders of `inventory.stock.read`. The journeys are in `apps/web/e2e/stock-valuation.spec.ts`.
+- Decisions the design left open, taken by the builder: the month is named `YYYY-MM` and stored as its last day; Tally's figure is zero or more; the difference is the BOS value less Tally's; a correction carries the note given with it; the connector's stock summary (`tally_source` `connector`) waits for a definer of TC4's.
 
 ### 7.4 HR2 Attendance review and regularisation
 - **The review:** attendance from F4's `attendance_events` per day against the shift: present, late, half day or absent by HR-1's rules (named defaults). Check-ins outside the geofence wait for review.
