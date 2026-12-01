@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
-| State | fixes |
-| Next step | the reviewer, then the lead's integration (QStash URL groups and `checks-ok` by the owner) |
+| State | prep after #339 blocked at the audit (01-12-2026): `main` `06d9c373` taken in, migrations 0300 to 0302, parts 1 to 3 green, part 4 fails only on `pnpm audit` (glob GHSA-qxr8-q827-836c, on `main` too); journeys and baselines not run |
+| Next step | the lead answers the glob advisory on `main` (a bump or an ignore, the owner's `checks-ok`), then part 4 again and the journeys and Linux baselines on the three projects; the pull request waits for the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Build [phase5 §7.1](../../03-roadmap-appendix/phase5.md#71-tc3-reconciliation) as written, with questions 4 (a), 5 (a) and 11 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -339,3 +339,69 @@ Took `main` `747b63db` (J5, R3 #317, #323 to #328: SR1, the outbox route flake, 
   - The Reconciliation home card (all three projects): `targets/home-accounts` (desktop 1214 to 1322 px tall, phone 2856 to 2966) and `targets/home-executive` (desktop 2618 to 2638, phone 6210 to 6320). The card sits after Tally checks for Accounts and after Tally connector for the Executive.
 - **For the lead (the slice's own pictures, not changed here):** in `reconciliation-find-order`, the masks of the queue row behind the dialog are drawn across the dialog. In each project they cover parts of its text and field. The pictures are stable (all three verify runs passed), but the dialog is only partly checked. Masking only the dialog's own changing values, or taking the picture after the row's masks are dropped, would fix it. That is the slice's call.
 - **Not changed:** finding 8 waits for the owner, as before. `js-budget.json` is in this branch's diff (its own `/finance/reconciliation` entry and the two raises), so the pull request waits for the owner's `checks-ok`.
+
+### Integration prep after 339, 01-12-2026, seat (cloud VM, worktree `/home/user/shakti-wt/tc3-reconciliation`, Postgres 54331, app 3031; integrate.sh on 54340): blocked at the audit
+Opus 5.5 at high. `main` `06d9c373` (J3 #329, LT1 #333, FN3 #335, #334, #331, #336, DR1 #338, #339) was taken in by the merge commit `8c4ef61b`, from the pre-merge commit `b7889ae1` (saved in `../tc3-reconciliation-premerge.sha`), as slice-integration §5 says.
+- **`merge-union.py`** ran before `git add` on 15 list files and left no hunk. I read each of its 21 union hunks against `main`, and each adds only TC3's lines. The files: the journey seed and users, the finance contracts, `permissions.ts`, `system-principal.ts`, the seeded permissions and role grants, the schema index, the matrix fixture, the testing lists, `grants` and `role-entity-matrix`, the finance commands' index, `reader-parity` and the agent refusal sweep.
+- **`merge-json.py`** on `en.json`: no key changed on both sides. **`merge-copylint.py`** on the copy-lint config.
+- **By hand:**
+  - `finance/layout.tsx` (both sides added it; `main`'s comment kept).
+  - PRD §8: TC3's FIN-02 and FIN-03 row, then FN3's FIN-04 and `main`'s FIN-05 to FIN-06.
+  - DATABASE: the definers of both TC3 and FN3; FN3's `payment_reminders` row; TC3's built `payments` row in place of `main`'s planned one.
+  - SECURITY: both sides' rows and paragraphs, and the platform-only list with FN3's and TC3's keys.
+- **`js-budget.json`:** `main`'s entries, plus TC3's own `/finance/reconciliation` entry put back, since `main`'s file lacks it.
+- **Generated files:** the 16 conflicted pictures and the generated data documents were taken from `main`'s side; the pictures were to be remade (not reached), and `db:docs` and `machines:docs` were rerun.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` ran first; the lockfile is `main`'s, unchanged. Then `renumber-migrations.mjs origin/main b7889ae1`:
+- 0292_tc3_reconciliation → **0300**
+- 0293_tc3_reconciliation_rls → **0301**
+- 0294_tc3_queue_outstanding → **0302**
+
+Their journal times are 1796078177417, 1796078178417 and 1796078179417, after #339's 0299 (1796078176417). `pnpm db:generate` reported "No schema changes, nothing to migrate". DATABASE's fourteen TC3 lines now cite 0300 to 0302; only lines TC3 added were renumbered, so J3's lines keep 0292 to 0294. If FN4 (#337, 0300 and 0301) merges first, a light re-take moves these three by two.
+
+**Clashes the merge made with no conflict marker** (each fixed):
+- **`CLIENT_SCOPES` and `BOS_PREFIXES` each held `/finance` twice:** FN3's ageing view and TC3's reconciliation each added it. The second `CLIENT_SCOPES` key would have replaced FN3's `['collections']`, dropping the ageing view's words. Each list now keeps one `/finance` (scopes `collections`, `common`, `reconciliation`, with one comment naming both). This was fixed in the merge commit `8c4ef61b`.
+- **`app.platform_only_permissions()` (0301)** was built on TC2's 0284 and dropped FN3's `finance.reminders.process` (`main`'s latest is FN3's 0296). `e9d1be70` puts it back after the renumber. The function now holds all 26 of `main`'s keys plus `finance.recon.match` (27), the same set as `PLATFORM_ONLY_PERMISSIONS` in the contracts. SECURITY §3.3's list names both.
+- **`data-docs.test.ts`:** `main`'s version uses `payments` as its example of a planned table pointing at a built one (`payments }o--|| accounts`), and TC3 builds `payments`, so the unit step failed. `18979d24` uses `subsidy_applications }o--|| projects` instead and asserts that `payments` is no longer drawn as planned.
+- **`js-budget.json`:** `/catalogue` measured 250.0 kB against 250 kB (TC3's Reconciliation entry beside J3's and FN3's). `832463ca` raises it to 251 kB. No other page is within 0.1 kB of its budget: `/finance/reconciliation` is 232.5 of 244 kB, and FN3's `/finance/ageing` 232.1 of 244 kB.
+
+**Other redefinitions checked against `main`'s latest:**
+- `app.dealer_credit_position()` (0302) and `app.guard_commission_accrual()` (0301): `main`'s only definitions are S2's 0117, so nothing later is lost.
+- Every other TC3 function (`app.recon_*`, `app.tally_company_synced`, `app.dealer_tally_ledger`, `app.dealer_outstanding_from_tally`) has no definition on `main`.
+- TC3 redefines none of `app.role_may_hold()`, `app.file_purpose_grant()`, `files_purpose_check`, `app.next_document_no()`, `document_sequences_doc_type_check`, or the notification and activity checks. Its migrations alter no table but its own two, and add triggers only on those (plus the view `unlinked_vouchers`).
+- Matrix fixture: TC3's rows 0xd0 and 0xd1 appear nowhere else. They point at TC2's sale (0xc1), the lead's order (0x31), the customer (0x02) and FN1's milestone (0xa2 in `payment_milestones`; J5's 0xa2 is in `schedule_slots`).
+- Shared lists grepped for a key used twice, apart from the `/finance` clash above:
+  - none in `BOS_PREFIXES` (28), `CLIENT_SCOPES` (31 keys, and within each scope), `nav.ts` (53), both `en.json` files, the copy-lint config or `js-budget.json`;
+  - none in the testing lists, the command registry (305), the sync collections, the journey users (18), the fixture's row keys, the event catalogue or the role grants;
+  - `finance.recon.match` sits in `PERMISSION_KEYS` and `PLATFORM_ONLY_PERMISSIONS`, as every platform-only key does.
+- Typecheck right after the merge: 12 of 12.
+
+**#334 and #336** (`1c45079c`): both suites' `RUN` is `testTag(8)`. The domain suite's order and proforma numbers use `inLetters()`, and its GSTINs come from `testGstin()` (one per number `n`, memoised). Tally GUIDs keep `newId()`, as #334 left TC2's. The journey seed's three GSTINs (`08TCRL…`) stay fixed: the seed runs on a fresh database each time, its pictures show its figures, and no other seed uses them.
+
+**`.env`:** the four keys `.env.example` has and `.env` lacked (`FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`) were added empty. Every URL stays on 54331.
+
+**`integrate.sh` in parts** (through `heavy.sh`):
+- **`install lint format copylint generated typecheck`:** `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. It ran before `18979d24` and `832463ca`, which touch one test line and the budget file; both were checked alone with Prettier, eslint and the db typecheck.
+- **`unit`:** the first run failed on `data-docs.test.ts` (above). After `18979d24`: `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 189; domain 3,331; web 1,362 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 13 suites, 52 tests.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 78 files, 2,478 tests; domain 132 files, 1,879; web 49 files, 569 (2 skipped: J3's `customer-documents.test.ts` cases that need the real OCR). `db:verify`: every migration is applied as it is on disk.
+- **`audit build jsbudget gitleaks`:** `=== INTEGRATION FAILED`, on `audit` alone after `832463ca`. build rc=0; jsbudget "Every page is within its budget (90 pages)"; gitleaks "28 commits scanned", "no leaks found".
+
+**Blocked:** `pnpm audit --audit-level=moderate` fails on an advisory published since the morning's preps:
+
+```
+│ moderate            │ Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`
+│ Package             │ glob
+│ Vulnerable versions │ >=13.0.5 <=14.0.5
+│ Patched versions    │ >=14.0.6
+│ Paths               │ apps__voice-agent>@livekit/agents>@livekit/throws-transformer>glob
+│                     │ packages__db>drizzle-orm>expo-sqlite>expo>@expo/cli>…>jest-runtime>glob
+│                     │ ... Found 102 paths
+│ More info           │ https://github.com/advisories/GHSA-qxr8-q827-836c
+1 vulnerabilities found
+Severity: 1 moderate
+3 ignored: 3 moderate
+```
+
+The merge did not cause it. TC3's lockfile is `main`'s, unchanged, and the same command fails in F4's worktree, which also holds `main`'s lockfile. It fails on `main` and on every branch until the advisory is answered. Answering it means either bumping `glob` past 14.0.5 (a package change) or adding the advisory to the audit's ignore list (a checks change that waits for the owner's `checks-ok`). Neither is a prep's to make, so the prep stops here.
+
+**Not done:** the journeys and the Linux baselines on the three projects. They need a fresh database each run (`fresh-db.sh shakti-pg-tc3-reconciliation 54331`), as the prep after R3 did. The 16 pictures the merge took from `main` are expected to change: the Reconciliation menu entry on desktop, and the Reconciliation home card beside J3's and FN3's cards. Finding 8 still waits for the owner. `js-budget.json` is in the branch's diff, so the pull request waits for `checks-ok`.
