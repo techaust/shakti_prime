@@ -6,10 +6,12 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money owed to people, released by Tally receipts, row security on pay figures, a platform-only key |
 | Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high) |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief; the build lane opens once TC3 (`feat/tc3-reconciliation`) has merged, and the builder takes `main` in before the first commit |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once TC3 has merged; the builder takes main in by a merge commit first |
 
 ## Brief
+**The lead, 01-12-2026:** the four questions for the owner are the client's (STATUS's list for the client pack). Build each as its recommended option, as a named default in `WORKSHOP_DEFAULTS` where it is a value, and name each in the report; the owner or the client may change them later in one place.
+
 Build [phase5 §8.3](../../03-roadmap-appendix/phase5.md#83-hr3-incentive-engine) as written, with question 8 (a) of [§2](../../03-roadmap-appendix/phase5.md#2-decisions-for-the-owner) and the owner's decision of 01-12-2026 on TC3's finding 8 ([DECISIONS](../../11-decisions.md): a referral partner's commission is released, and `finance.order.paid` emitted, only when Tally receipts pay what the order owes after credit notes; a credit note alone never releases it). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The requirement is HR-03: "an accrual is released only on its confirming event (such as a Tally receipt); the rules are the workshop value (HR-3)", and TEL-06's "the incentive engine reads the same targets".
 
 **What this slice needs, and waits for:**
