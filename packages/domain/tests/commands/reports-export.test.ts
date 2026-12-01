@@ -6,8 +6,8 @@ import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { exportReport } from '../../src/commands/reports/export-report';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { readFunnel } from '../../src/queries/reports/index';
-import { dayOf, seedReportData, type ReportData } from '../fixtures/report-data';
+import { readFulfilment, readFunnel } from '../../src/queries/reports/index';
+import { dayOf, removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
 
 // `reports.report.export` (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), PRD RPT-02,
 // docs/runs/phase6/rp1a-reports.md point 5): a download answers what the report's screen reads,
@@ -79,6 +79,7 @@ afterAll(async () => {
       await tx`delete from opportunities where id = any(${wide.leads}::uuid[])`;
     }),
   );
+  await removeReportData(data);
   await closeDb();
 });
 
@@ -207,6 +208,25 @@ describe('reports.report.export', () => {
       filters: { from: data.from, to: data.to },
     });
     expect(status.report === 'loan_status' ? status.loans : -1).toBe(3);
+  });
+
+  it('downloads order fulfilment time as its screen reads it (D2), refused to the Inventory Manager', async () => {
+    const exec = data.people.executive;
+    const filters = { from: data.from, to: data.to };
+    const answer = await run(exec, { report: 'fulfilment', entityId: E, filters });
+    const screen = await asPrincipal(exec, (c) => readFulfilment(c, { entityId: E, ...filters }));
+    expect(answer).toEqual(screen);
+    expect(answer.report === 'fulfilment' ? answer.totals.orders : -1).toBe(3);
+    expect((await lastExport(exec))?.after).toEqual({
+      report: 'fulfilment',
+      from: data.from,
+      to: data.to,
+      rowCount: answer.rows.length,
+    });
+    // The orders are opened with their leads: the Inventory Manager holds no crm.lead.read.
+    expect(
+      await failure(data.people.inventory_manager, { report: 'fulfilment', entityId: E, filters }),
+    ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read', stage: 'guard' });
   });
 
   it('refuses a report whose own grant the caller lacks', async () => {

@@ -21,6 +21,7 @@ export const PERIOD_REPORTS = [
   'funnel',
   'ad_roi',
   'quote_to_order',
+  'fulfilment',
   'project_cycle',
   'loan_status',
 ] as const satisfies readonly ReportKey[];
@@ -47,6 +48,15 @@ export const REPORT_LIBRARY: readonly LibraryEntry[] = [
     key: 'quote_to_order',
     href: '/reports/quote_to_order',
     requires: [{ key: 'crm.lead.read', scope: 'own' }],
+  },
+  {
+    key: 'fulfilment',
+    href: '/reports/fulfilment',
+    // The orders, opened as loan status opens them; their dispatches open with them.
+    requires: [
+      { key: 'crm.account.read', scope: 'own' },
+      { key: 'crm.lead.read', scope: 'own' },
+    ],
   },
   {
     key: 'project_cycle',
@@ -249,6 +259,30 @@ export function reportTable(report: PeriodReport, words: ReportWords): ReportTab
         rows: report.rows.map((r) => ({
           key: r.key ?? '',
           cells: [text(name(r.key, r.name)), ...figures(r)],
+        })),
+        totals: [text(words.totals), ...figures(report.totals)],
+      };
+    }
+    case 'fulfilment': {
+      const figures = (r: typeof report.totals) => [
+        count(r.orders),
+        count(r.delivered),
+        decimal(r.medianDays),
+        decimal(r.p90Days),
+        count(r.open),
+        decimal(r.oldestOpenDays),
+      ];
+      return {
+        columns: [
+          { id: 'segment', heading: words.groupName('segment'), numeric: false },
+          ...columns(
+            ['orders', 'delivered', 'medianDays', 'p90Days', 'openOrders', 'oldestOpenDays'],
+            0,
+          ),
+        ],
+        rows: report.rows.map((r) => ({
+          key: r.segment,
+          cells: [text(words.segment(r.segment)), ...figures(r)],
         })),
         totals: [text(words.totals), ...figures(report.totals)],
       };

@@ -19,6 +19,8 @@ export const REPORT_KEYS = [
   'funnel',
   'ad_roi',
   'quote_to_order',
+  // D2's part (point 10): order fulfilment time, read from the dispatches.
+  'fulfilment',
   'project_cycle',
   'loan_status',
   'stock_valuation',
@@ -37,6 +39,8 @@ export const REPORT_ROWS_MAX = {
   funnel: 500,
   ad_roi: 500,
   quote_to_order: 500,
+  // One row per business line.
+  fulfilment: 10,
   project_cycle: 200,
   loan_status: 20,
   stock_valuation: 2000,
@@ -183,6 +187,45 @@ export const QuoteToOrderDto = z
   .strict();
 export type QuoteToOrderDto = z.infer<typeof QuoteToOrderDto>;
 
+// Order fulfilment time (D2's part, point 10).
+
+export const FulfilmentFilters = z.object({ ...PeriodFilters }).strict();
+export const FulfilmentInput = FulfilmentFilters.extend({ entityId: EntityIdSchema }).strict();
+export type FulfilmentInput = z.input<typeof FulfilmentInput>;
+
+/**
+ * The orders confirmed in the period (not cancelled): how many, how many are delivered in full
+ * (dispatched, invoiced or closed) and how many are still open (confirmed, or partly delivered).
+ * `medianDays` and `p90Days` are the days from confirming a delivered order to its last delivered
+ * dispatch, to one decimal, null with none delivered; `oldestOpenDays` is the whole days the
+ * oldest open order has waited since it was confirmed, null with none open.
+ */
+export const FulfilmentFiguresDto = z
+  .object({
+    orders: count,
+    delivered: count,
+    open: count,
+    medianDays: z.number().min(0).nullable(),
+    p90Days: z.number().min(0).nullable(),
+    oldestOpenDays: count.nullable(),
+  })
+  .strict();
+export type FulfilmentFiguresDto = z.infer<typeof FulfilmentFiguresDto>;
+
+/** One business line: the segment of the order's lead, and dealers' orders without a lead. */
+export const FulfilmentRowDto = FulfilmentFiguresDto.extend({ segment: SegmentSchema }).strict();
+export type FulfilmentRowDto = z.infer<typeof FulfilmentRowDto>;
+
+export const FulfilmentDto = z
+  .object({
+    report: z.literal('fulfilment'),
+    ...PeriodAnswer,
+    rows: z.array(FulfilmentRowDto).max(REPORT_ROWS_MAX.fulfilment),
+    totals: FulfilmentFiguresDto,
+  })
+  .strict();
+export type FulfilmentDto = z.infer<typeof FulfilmentDto>;
+
 // Project cycle time per step.
 
 export const ProjectCycleFilters = z.object({ ...PeriodFilters }).strict();
@@ -270,6 +313,13 @@ export const ExportReportInput = z.discriminatedUnion('report', [
     .strict(),
   z
     .object({
+      report: z.literal('fulfilment'),
+      entityId: EntityIdSchema,
+      filters: FulfilmentFilters,
+    })
+    .strict(),
+  z
+    .object({
       report: z.literal('project_cycle'),
       entityId: EntityIdSchema,
       filters: ProjectCycleFilters,
@@ -297,6 +347,7 @@ export const ReportDto = z.discriminatedUnion('report', [
   FunnelDto,
   AdRoiDto,
   QuoteToOrderDto,
+  FulfilmentDto,
   ProjectCycleDto,
   LoanStatusDto,
   StockValuationReportDto,

@@ -248,6 +248,7 @@ export async function ServiceBlock({
           figure(t('quotesLapsing'), s.quotesLapsing, true),
           figure(t('reservationsLapsing', { days: reservationDays }), s.reservationsLapsing, true),
           figure(t('purchaseOrdersOverdue', { days: overdueDays }), s.purchaseOrdersOverdue),
+          figure(t('ewayBillsMissing'), s.ewayBillsMissing),
         ].flatMap((f) => (f === null ? [] : [f]));
         return (
           <div key={s.entityId} className="flex flex-col gap-2">

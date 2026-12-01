@@ -1,6 +1,7 @@
 import { REPORT_ROWS_MAX, type ExportReportInput, type ReportDto } from '@shakti/contracts';
 import type { z } from 'zod';
 import { readAdRoi } from './ad-roi';
+import { readFulfilment } from './fulfilment';
 import { readFunnel } from './funnel';
 import { readLoanStatus } from './loan-status';
 import { readProjectCycle } from './project-cycle';
@@ -9,6 +10,7 @@ import type { ReportCtx } from './shared';
 import { readStockValuationReport } from './stock-valuation';
 
 export { readAdRoi } from './ad-roi';
+export { readFulfilment } from './fulfilment';
 export { readFunnel } from './funnel';
 export { readLoanStatus } from './loan-status';
 export { readProjectCycle } from './project-cycle';
@@ -30,6 +32,8 @@ export function readReport(ctx: ReportCtx, input: ExportInput, now: Date): Promi
       return readAdRoi(ctx, { entityId, ...input.filters }, now);
     case 'quote_to_order':
       return readQuoteToOrder(ctx, { entityId, ...input.filters }, now);
+    case 'fulfilment':
+      return readFulfilment(ctx, { entityId, ...input.filters }, now);
     case 'project_cycle':
       return readProjectCycle(ctx, { entityId, ...input.filters }, now);
     case 'loan_status':

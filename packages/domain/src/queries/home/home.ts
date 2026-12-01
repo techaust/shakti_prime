@@ -512,7 +512,10 @@ const slaOf = (rows: readonly SlaRow[] | null, entityId: number): SlaFigureDto |
  * - orders held for credit (`heldOrdersSql`, with the lead's or customer's grant);
  * - quotes lapsing within the expiry notice's window (`QUOTE_EXPIRY_NOTICE_MS`);
  * - reservations lapsing within `WORKSHOP_DEFAULTS.stock.reservationReminderDays`;
- * - purchase orders past their expected date by `WORKSHOP_DEFAULTS.procurement.overdueAfterDays`.
+ * - purchase orders past their expected date by `WORKSHOP_DEFAULTS.procurement.overdueAfterDays`;
+ * - (D2) dispatches ready above the e-way bill threshold with no e-way bill recorded, the oldest by
+ *   when it became ready: `app.dispatch_needs_eway()` answers yes or no without the value (a
+ *   transfer's is a cost), for whoever reads the dispatches by their stock or dispatches them.
  */
 export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<ManagerSlaDto[]> {
   requirePerson(ctx);
@@ -571,6 +574,16 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
          and p.expected_at + ${WORKSHOP_DEFAULTS.procurement.overdueAfterDays}::int < ${istCalendarDate(now)}::date
        group by p.entity_id`,
   );
+  const eway = await run(
+    stock || hasGrant(perms, 'inventory.dispatch.write', 'entity'),
+    sql`
+      select d.entity_id, count(*)::int as n, min(d.state_changed_at) as at
+        from dispatches d
+       where d.entity_id = any(${ids}) and d.state = 'ready'
+         and not exists (select 1 from eway_bills e where e.dispatch_id = d.id)
+         and app.dispatch_needs_eway(d.id)
+       group by d.entity_id`,
+  );
   return ctx.entityIds.map((entityId) =>
     ManagerSlaDto.parse({
       entityId,
@@ -579,6 +592,7 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
       quotesLapsing: slaOf(quotes, entityId),
       reservationsLapsing: slaOf(reservations, entityId),
       purchaseOrdersOverdue: slaOf(orders, entityId),
+      ewayBillsMissing: slaOf(eway, entityId),
     }),
   );
 }

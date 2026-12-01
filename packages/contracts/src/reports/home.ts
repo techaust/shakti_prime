@@ -85,8 +85,9 @@ export type SlaFigureDto = z.infer<typeof SlaFigureDto>;
  * The General Manager's service limits in one company, each only where the viewer's grants read
  * it (null otherwise): callbacks due now, orders held for credit, quotes lapsing within the
  * expiry notice's window, reservations lapsing within the reminder's days, and purchase orders
- * past their expected date by the workshop's days. First calls past the pipeline's limit are the
- * response times beside them.
+ * past their expected date by the workshop's days, and (D2) dispatches ready above the e-way bill
+ * threshold with no e-way bill recorded, the oldest by when it became ready. First calls past the
+ * pipeline's limit are the response times beside them.
  */
 export const ManagerSlaDto = z
   .object({
@@ -96,6 +97,8 @@ export const ManagerSlaDto = z
     quotesLapsing: SlaFigureDto.nullable(),
     reservationsLapsing: SlaFigureDto.nullable(),
     purchaseOrdersOverdue: SlaFigureDto.nullable(),
+    // D2's part (point 10).
+    ewayBillsMissing: SlaFigureDto.nullable(),
   })
   .strict();
 export type ManagerSlaDto = z.infer<typeof ManagerSlaDto>;

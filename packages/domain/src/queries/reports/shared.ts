@@ -97,6 +97,12 @@ export const REPORT_GRANT: Readonly<
   funnel: [{ permission: 'crm.lead.read', minScope: 'own' }],
   ad_roi: [{ permission: 'crm.lead.read', minScope: 'own' }],
   quote_to_order: [{ permission: 'crm.lead.read', minScope: 'own' }],
+  // The orders, as loan status reads them; an order's dispatches open with it (D2's
+  // `dispatches_read`).
+  fulfilment: [
+    { permission: 'crm.account.read', minScope: 'own' },
+    { permission: 'crm.lead.read', minScope: 'own' },
+  ],
   project_cycle: [{ permission: 'projects.read', minScope: 'own' }],
   loan_status: [
     { permission: 'crm.account.read', minScope: 'own' },

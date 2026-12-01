@@ -46,6 +46,10 @@ export interface ReportData {
   leads: { id: string; owner: 'a' | 'b'; accountId: string }[];
   quotes: string[];
   orders: string[];
+  /** The fixture's delivered dispatches (D2's part), taken away by `removeReportData()`. */
+  dispatches: string[];
+  /** A hub the fixture made because none existed, taken away with the dispatches. */
+  hub: { id: string; made: boolean };
   projects: string[];
   loans: string[];
 }
@@ -93,9 +97,9 @@ async function lead(
 }
 
 /**
- * Five leads (three of team A's caller, two of team B's), six quotes, three orders (one
- * cancelled), three projects (one cancelled) with their steps, and three loans, as listed in
- * `reports.test.ts`.
+ * Five leads (three of team A's caller, two of team B's), six quotes, four orders (one cancelled,
+ * one a dealer's without a lead) with three delivered dispatches, three projects (one cancelled)
+ * with their steps, and three loans, as listed in `reports.test.ts`.
  */
 export async function seedReportData(entityId: number): Promise<ReportData> {
   const year = 2200 + Math.floor(Math.random() * 7000);
@@ -131,6 +135,12 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
   );
   const [s1, s2] = sourceRows.map((r) => r.id);
   if (s1 === undefined || s2 === undefined) throw new Error('no lead sources seeded');
+  // D2's dispatch lists name the hub a dispatch leaves from: any hub will do, since hubs are the
+  // group's; one is made only on a database with none.
+  const [existingHub] = await asMigrator(
+    (m) => m<{ id: string }[]>`select id from warehouses order by created_at, id limit 1`,
+  );
+  const hub = { id: existingHub?.id ?? newId(), made: existingHub === undefined };
   const data: ReportData = {
     entityId,
     from,
@@ -143,7 +153,9 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     sources: [s1, s2],
     leads,
     quotes: [newId(), newId(), newId(), newId(), newId(), newId()],
-    orders: [newId(), newId(), newId()],
+    orders: [newId(), newId(), newId(), newId()],
+    dispatches: [newId(), newId(), newId(), newId()],
+    hub,
     projects: [newId(), newId(), newId()],
     loans: [newId(), newId(), newId()],
   };
@@ -154,7 +166,8 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
   };
   const [L1, L2, L3, L4] = [0, 1, 2, 3].map((i) => at(leads, i).id);
   const [Q1, Q2, Q3, Q4, Q5, Q6] = data.quotes;
-  const [O1, O2, O3] = data.orders;
+  const [O1, O2, O3, O4] = data.orders;
+  const [D1, D2, D3, D4] = data.dispatches;
   const [P1, P2, P3] = data.projects;
   const [N1, N2, N3] = data.loans;
   const accountOf = (i: number) => at(leads, i).accountId;
@@ -214,13 +227,42 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
                                   tier_id, place_of_supply_state, supply_kind, state, cancel_reason,
                                   confirmed_at, confirmed_by, subtotal, cgst, sgst, igst, tax_total, round_off,
                                   grand_total, created_at, created_by, updated_by)
-        values (${id ?? ''}, ${entityId}, ${`RPT/${newId()}`}, ${fy}, ${quoteId ?? ''},
-                ${leadOf(leadIndex)}, ${accountOf(leadIndex)}, 'farm', ${newId()}, '08', 'intra',
+        values (${id ?? ''}, ${entityId}, ${`RPT/${newId()}`}, ${fy}, ${quoteId ?? null},
+                ${quoteId === undefined ? null : leadOf(leadIndex)}, ${accountOf(leadIndex)},
+                ${quoteId === undefined ? 'dealer' : 'farm'}, ${newId()}, '08', 'intra',
                 ${state}, ${state === 'cancelled' ? 'customer changed their mind' : null},
                 ${dayOf(data, 13)}, ${by}, ${total}, 0, 0, 0, 0, 0, ${total}, ${dayOf(data, 13)}, ${by}, ${by})`;
-      await order(O1, Q1, 0, 'confirmed', '1000.00');
+      // O1 is partly delivered (still open), O3 delivered in full, O4 a dealer's order (no lead)
+      // delivered and invoiced.
+      await order(O1, Q1, 0, 'partially_dispatched', '1000.00');
       await order(O2, Q4, 3, 'cancelled', '9999.00');
-      await order(O3, Q5, 3, 'confirmed', '2500.50');
+      await order(O3, Q5, 3, 'dispatched', '2500.50');
+      await order(O4, undefined, 0, 'invoiced', '700.00');
+
+      // D2's dispatches, numbered as app.dispatch_create() numbers them, each delivered the day
+      // after it left: O1's first part on day 14; O3 in two parts, the last on day 20 (7 days
+      // after it was confirmed); O4 on day 15 (2 days).
+      if (hub.made) {
+        await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+          values (${hub.id}, ${`RPT-${String(year)}${pad(month)}`}, 'Report hub', 'godown', '08', '302001', ${by})`;
+      }
+      await tx`select pg_advisory_xact_lock(hashtext('app.dispatch_no'), ${entityId})`;
+      const dispatch = (
+        id: string | undefined,
+        orderId: string | undefined,
+        deliveredDay: number,
+      ) => tx`
+        insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
+                                consignment_value, departed_at, delivered_at, arrival_photo_file_id,
+                                created_at, created_by, updated_by)
+        values (${id ?? ''}, ${entityId},
+                (select coalesce(max(d.dispatch_no), 0) + 1 from dispatches d where d.entity_id = ${entityId}),
+                'delivery', ${orderId ?? ''}, ${hub.id}, 'delivered', 0, ${dayOf(data, deliveredDay - 1)},
+                ${dayOf(data, deliveredDay)}, ${newId()}, ${dayOf(data, 13)}, ${by}, ${by})`;
+      await dispatch(D1, O1, 14);
+      await dispatch(D2, O3, 16);
+      await dispatch(D3, O3, 20);
+      await dispatch(D4, O4, 15);
 
       const project = (
         id: string | undefined,
@@ -277,4 +319,18 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     }),
   );
   return data;
+}
+
+/**
+ * Takes away what the fixture made that other suites' screens list by the day (D2's dispatches,
+ * which the dispatch list's delivered section would count) and the hub it made, if any.
+ */
+export async function removeReportData(data: ReportData): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from dispatches where id = any(${data.dispatches}::uuid[])`;
+      if (data.hub.made) await tx`delete from warehouses where id = ${data.hub.id}`;
+    }),
+  );
 }

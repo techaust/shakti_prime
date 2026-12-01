@@ -1081,6 +1081,7 @@
       "quotesLapsing": "Quotes running out within a day",
       "reservationsLapsing": "Stock holds ending within {days} days",
       "purchaseOrdersOverdue": "Purchase orders more than {days} days late",
+      "ewayBillsMissing": "Dispatches ready but missing an e-way bill",
       "oldestSince": "Oldest since {date}",
       "firstEnds": "First ends {date}",
       "noneWaiting": "None waiting"
@@ -1151,6 +1152,10 @@
         "title": "Quotes to orders",
         "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
       },
+      "fulfilment": {
+        "title": "Time to deliver orders",
+        "line": "Orders confirmed in the period, the days from confirming each to its last delivery, and how long the open ones have waited."
+      },
       "project_cycle": {
         "title": "Days per project step",
         "line": "For projects started in the period, how many days each step took after the step before it."
@@ -1192,6 +1197,7 @@
       "funnel": "Leads by group",
       "ad_roi": "Leads and orders by source and campaign",
       "quote_to_order": "Quotes and orders by group",
+      "fulfilment": "Orders and days to deliver by business line",
       "project_cycle": "Days per project step",
       "loan_status": "Customer loans by status"
     },
@@ -1221,6 +1227,7 @@
       "source": "Source",
       "campaign": "Campaign",
       "orders": "Orders confirmed",
+      "delivered": "Delivered in full",
       "ordersValue": "Value of orders",
       "quotes": "Quotes",
       "accepted": "Accepted",
@@ -1230,9 +1237,12 @@
       "skipped": "Skipped",
       "open": "Still open",
       "medianDays": "Usual days (median)",
+      "p90Days": "Days for 9 in 10 orders",
       "state": "Status",
       "loans": "Loans",
-      "oldestDays": "Days the oldest has waited"
+      "oldestDays": "Days the oldest has waited",
+      "openOrders": "Still open",
+      "oldestOpenDays": "Days the oldest open order has waited"
     }
   },
   "profile": {
@@ -3409,6 +3419,7 @@
         "funnel": "Leads by source, campaign and caller",
         "ad_roi": "Results by source and campaign",
         "quote_to_order": "Quotes to orders",
+        "fulfilment": "Time to deliver orders",
         "project_cycle": "Days per project step",
         "loan_status": "Customer loans by status",
         "stock_valuation": "Stock value"

@@ -253,6 +253,7 @@ import {
 // RP1a the report library.
 import {
   readAdRoi,
+  readFulfilment,
   readFunnel,
   readLoanStatus,
   readProjectCycle,
@@ -521,6 +522,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAdRoi: (ctx) => readAdRoi(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   readQuoteToOrder: (ctx) =>
     readQuoteToOrder(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01', groupBy: 'caller' }),
+  // D2's part: order fulfilment time.
+  readFulfilment: (ctx) =>
+    readFulfilment(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
   readProjectCycle: (ctx) =>
     readProjectCycle(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   readLoanStatus: (ctx) =>

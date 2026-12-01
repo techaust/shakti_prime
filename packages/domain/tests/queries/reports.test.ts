@@ -2,6 +2,7 @@ import {
   AdRoiDto,
   AgentHomeDto,
   CashHomeDto,
+  FulfilmentDto,
   FunnelDto,
   hasGrant,
   LoanStatusDto,
@@ -15,10 +16,12 @@ import { asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { getOrderLoans } from '../../src/queries/crm/loans';
+import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
 import { listLeads } from '../../src/queries/crm/list-leads';
 import { getProject, listProjects } from '../../src/queries/projects/list-projects';
 import {
   readAdRoi,
+  readFulfilment,
   readFunnel,
   readLoanStatus,
   readProjectCycle,
@@ -27,8 +30,15 @@ import {
 } from '../../src/queries/reports/index';
 import { listQuotes } from '../../src/queries/sales/list-quotes';
 import { listSalesOrders } from '../../src/queries/sales/list-orders';
+import { readSalesOrder } from '../../src/queries/sales/order-dto';
 import { REPORT_GRANT } from '../../src/queries/reports/shared';
-import { REPORT_ROLES, seedReportData, type ReportData } from '../fixtures/report-data';
+import {
+  dayOf,
+  removeReportData,
+  REPORT_ROLES,
+  seedReportData,
+  type ReportData,
+} from '../fixtures/report-data';
 
 // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5 and §7, docs/runs/phase6/
 // rp1a-reports.md points 3, 4 and 8): every report is read under the viewer's own grants, its
@@ -66,6 +76,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await removeReportData(data);
   await closeDb();
 });
 
@@ -74,6 +85,7 @@ const GRANT = {
   funnel: REPORT_GRANT.funnel,
   ad_roi: REPORT_GRANT.ad_roi,
   quote_to_order: REPORT_GRANT.quote_to_order,
+  fulfilment: REPORT_GRANT.fulfilment,
   project_cycle: REPORT_GRANT.project_cycle,
   loan_status: REPORT_GRANT.loan_status,
 };
@@ -81,6 +93,22 @@ const GRANT = {
 const mayRead = (who: Principal, grants: (typeof GRANT)[keyof typeof GRANT]) =>
   hasGrant(who.permissions, 'reports.read', 'team') &&
   grants.every((g) => hasGrant(who.permissions, g.permission, g.minScope));
+
+const DAY_MS = 86_400_000;
+
+/** A percentile as Postgres's `percentile_cont` takes it, to one decimal. */
+function percentile(values: readonly number[], p: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (sorted.length - 1) * p;
+  const low = Math.floor(at);
+  const lower = sorted[low] ?? 0;
+  const upper = sorted[Math.ceil(at)] ?? lower;
+  return Math.round((lower + (upper - lower) * (at - low)) * 10) / 10;
+}
+
+/** The clock fulfilment's open orders are aged to: the fixture month's 28th at noon in India. */
+const fulfilmentNow = () => new Date(dayOf(data, 28));
 
 describe('every figure equals its list, for each role (point 8)', () => {
   for (const role of REPORT_ROLES) {
@@ -222,6 +250,77 @@ describe('every figure equals its list, for each role (point 8)', () => {
           ]);
         }
         expect(cycle.rows.reduce((n, r) => n + r.done + r.skipped + r.open, 0)).toBe(steps.length);
+      }
+
+      // Order fulfilment time against the orders list, each order's page and its Dispatch tab.
+      if (!mayRead(who, GRANT.fulfilment)) {
+        await expect(
+          as(who, (c) => readFulfilment(c, { entityId: E, ...period }, fulfilmentNow())),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        const orders = (
+          await everyPage((cursor) =>
+            as(who, (c) =>
+              listSalesOrders(c, { entityId: E, limit: 100, cursor }).then((p) => ({
+                items: p.items,
+                nextCursor: p.nextCursor,
+              })),
+            ),
+          )
+        ).filter((o) => data.orders.includes(o.id) && !['draft', 'cancelled'].includes(o.state));
+        const timed = await Promise.all(
+          orders.map(async (o) => {
+            const page = await as(who, (c) =>
+              readSalesOrder({ ...c, now: fulfilmentNow() }, E, o.id),
+            );
+            const tab = await as(who, (c) =>
+              listOrderDispatches(c, { entityId: E, salesOrderId: o.id }),
+            );
+            const delivered = tab.dispatches.flatMap((d) =>
+              d.state === 'delivered' && d.deliveredAt !== null ? [Date.parse(d.deliveredAt)] : [],
+            );
+            const confirmedAt = Date.parse(page.confirmedAt ?? '');
+            const done = ['dispatched', 'invoiced', 'closed'].includes(o.state);
+            return {
+              segment: o.opportunityId === null ? 'dealer_wholesale' : 'farmer_pumps',
+              done,
+              open: ['confirmed', 'partially_dispatched'].includes(o.state),
+              days:
+                done && delivered.length > 0
+                  ? (Math.max(...delivered) - confirmedAt) / DAY_MS
+                  : null,
+              confirmedAt,
+            };
+          }),
+        );
+        const figures = (of: typeof timed) => {
+          const days = of.flatMap((o) => (o.days === null ? [] : [o.days]));
+          const open = of.filter((o) => o.open);
+          return {
+            orders: of.length,
+            delivered: of.filter((o) => o.done).length,
+            open: open.length,
+            medianDays: percentile(days, 0.5),
+            p90Days: percentile(days, 0.9),
+            oldestOpenDays:
+              open.length === 0
+                ? null
+                : Math.floor(
+                    (fulfilmentNow().getTime() - Math.min(...open.map((o) => o.confirmedAt))) /
+                      DAY_MS,
+                  ),
+          };
+        };
+        const fulfilment = await as(who, (c) =>
+          readFulfilment(c, { entityId: E, ...period }, fulfilmentNow()),
+        );
+        expect(fulfilment.totals).toEqual(figures(timed));
+        expect(fulfilment.rows).toEqual(
+          (['farmer_pumps', 'dealer_wholesale'] as const).flatMap((segment) => {
+            const of = timed.filter((o) => o.segment === segment);
+            return of.length === 0 ? [] : [{ segment, ...figures(of) }];
+          }),
+        );
       }
 
       // Loan status against each order's loans.
@@ -368,6 +467,43 @@ describe('the figures themselves', () => {
     ]);
   });
 
+  it('times the orders from confirmed to their last delivered dispatch, by business line', async () => {
+    const fulfilment = await as(data.people.executive, (c) =>
+      readFulfilment(c, { entityId: E, ...period }, fulfilmentNow()),
+    );
+    // O1 partly delivered and open since day 13; O3 delivered in two parts, the last 7 days after
+    // it was confirmed; O4, a dealer's order with no lead, delivered in 2 days; O2 cancelled.
+    expect(fulfilment.rows).toEqual([
+      {
+        segment: 'farmer_pumps',
+        orders: 2,
+        delivered: 1,
+        open: 1,
+        medianDays: 7,
+        p90Days: 7,
+        oldestOpenDays: 15,
+      },
+      {
+        segment: 'dealer_wholesale',
+        orders: 1,
+        delivered: 1,
+        open: 0,
+        medianDays: 2,
+        p90Days: 2,
+        oldestOpenDays: null,
+      },
+    ]);
+    expect(fulfilment.totals).toEqual({
+      orders: 3,
+      delivered: 2,
+      open: 1,
+      medianDays: 4.5,
+      p90Days: 6.5,
+      oldestOpenDays: 15,
+    });
+    expect(fulfilment.truncated).toBe(false);
+  });
+
   it('counts the loans applied for in the period by state, with the oldest’s days in it', async () => {
     const status = await as(data.people.accounts, (c) =>
       readLoanStatus(c, { entityId: E, ...period }),
@@ -408,6 +544,7 @@ describe('the gates (point 3)', () => {
     funnel: (c: Ctx, entityId: number) => readFunnel(c, { entityId, ...period }),
     ad_roi: (c: Ctx, entityId: number) => readAdRoi(c, { entityId, ...period }),
     quote_to_order: (c: Ctx, entityId: number) => readQuoteToOrder(c, { entityId, ...period }),
+    fulfilment: (c: Ctx, entityId: number) => readFulfilment(c, { entityId, ...period }),
     project_cycle: (c: Ctx, entityId: number) => readProjectCycle(c, { entityId, ...period }),
     loan_status: (c: Ctx, entityId: number) => readLoanStatus(c, { entityId, ...period }),
   };
@@ -533,6 +670,7 @@ describe('no RP1a figure carries a cost, margin or rate (point 3)', () => {
       FunnelDto,
       AdRoiDto,
       QuoteToOrderDto,
+      FulfilmentDto,
       ProjectCycleDto,
       LoanStatusDto,
       SalesBySegmentHomeDto,

@@ -17,7 +17,7 @@ import {
   homeSlas,
   salesBySegmentGroupTotal,
 } from '../../src/queries/home/home';
-import { seedReportData, type ReportData } from '../fixtures/report-data';
+import { removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
 
 // RP1a's home figures (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase6/rp1a-reports.md
 // points 6 to 8): the Executive's sales by segment, cash and collections and agents, and the
@@ -28,6 +28,8 @@ import { seedReportData, type ReportData } from '../fixtures/report-data';
 const E = 4;
 const NOW = new Date();
 let data: ReportData;
+/** The ready dispatches the e-way bill figure's test makes, taken away after the file. */
+const ewayDispatches: string[] = [];
 
 type Ctx = Parameters<typeof homeSlas>[0];
 const as = <T>(who: Principal, read: (ctx: Ctx) => Promise<T>) =>
@@ -44,8 +46,11 @@ afterAll(async () => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from reservations where created_by = ${data.people.executive.id}`;
       await tx`delete from purchase_orders where drafted_by = ${data.people.executive.id}`;
+      await tx`delete from eway_bills where dispatch_id = any(${ewayDispatches}::uuid[])`;
+      await tx`delete from dispatches where id = any(${ewayDispatches}::uuid[])`;
     }),
   );
+  await removeReportData(data);
   await closeDb();
 });
 
@@ -262,10 +267,58 @@ describe('homeSlas', () => {
     expect(Date.parse(after?.purchaseOrdersOverdue?.at ?? '')).toBeLessThanOrEqual(since);
   });
 
+  it('counts dispatches ready above the e-way bill threshold with no e-way bill (D2)', async () => {
+    const gm = data.people.general_manager;
+    const [before] = await as(gm, (c) => homeSlas(c, NOW));
+    const by = data.people.executive.id;
+    const [orderId] = data.orders;
+    if (orderId === undefined) throw new Error('no order');
+    const threshold = Number(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise / 100n);
+    const readyAt = new Date(NOW.getTime() - 2 * 86_400_000);
+    // Above the threshold with no bill (counted), above it with a bill, at the threshold, above it
+    // but still being picked, and above it on its way.
+    const dispatches: { state: string; value: number; bill: boolean }[] = [
+      { state: 'ready', value: threshold + 1, bill: false },
+      { state: 'ready', value: threshold + 1, bill: true },
+      { state: 'ready', value: threshold, bill: false },
+      { state: 'draft', value: threshold + 1, bill: false },
+      { state: 'in_transit', value: threshold + 1, bill: false },
+    ];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`select pg_advisory_xact_lock(hashtext('app.dispatch_no'), ${E})`;
+        for (const d of dispatches) {
+          const id = newId();
+          ewayDispatches.push(id);
+          await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+                                           state, state_changed_at, consignment_value, departed_at,
+                                           created_by, updated_by)
+            values (${id}, ${E},
+                    (select coalesce(max(x.dispatch_no), 0) + 1 from dispatches x where x.entity_id = ${E}),
+                    'delivery', ${orderId}, ${data.hub.id}, ${d.state}, ${readyAt},
+                    ${d.state === 'draft' ? null : d.value}, ${d.state === 'in_transit' ? readyAt : null},
+                    ${by}, ${by})`;
+          if (d.bill) {
+            await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until,
+                                             vehicle_no, linked_ref_type, linked_ref, recorded_by)
+              values (${newId()}, ${E}, ${id}, ${'1'.repeat(12)}, ${readyAt},
+                      ${new Date(NOW.getTime() + 86_400_000)}, 'RJ14AB1234', 'challan', 'RPT-1', ${by})`;
+          }
+        }
+      }),
+    );
+    const [after] = await as(gm, (c) => homeSlas(c, NOW));
+    const n = (f: { count: number } | null | undefined) => f?.count ?? 0;
+    expect(n(after?.ewayBillsMissing) - n(before?.ewayBillsMissing)).toBe(1);
+    expect(Date.parse(after?.ewayBillsMissing?.at ?? '')).toBeLessThanOrEqual(readyAt.getTime());
+  });
+
   it('leaves out what the viewer’s grants do not read', async () => {
     const [lead] = await as(data.people.sales_team_lead, (c) => homeSlas(c, NOW));
     expect(lead?.reservationsLapsing).toBeNull();
     expect(lead?.purchaseOrdersOverdue).toBeNull();
+    expect(lead?.ewayBillsMissing).toBeNull();
     expect(lead?.callbacksDue).not.toBeNull();
     const [store] = await as(data.people.inventory_manager, (c) => homeSlas(c, NOW));
     expect(store?.callbacksDue).toBeNull();

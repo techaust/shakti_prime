@@ -1,4 +1,4 @@
-import type { FunnelDto, LoanStatusDto, QuoteToOrderDto } from '@shakti/contracts';
+import type { FulfilmentDto, FunnelDto, LoanStatusDto, QuoteToOrderDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { navRequires } from '../nav';
@@ -129,6 +129,58 @@ describe('reportTable and reportCsv', () => {
     const csv = reportCsv(reportTable(report, words));
     expect(csv).toContain('segment farmer_pumps,4,3,2,50');
     expect(csv).toContain('All,0,0,0,\r\n');
+  });
+
+  it('writes fulfilment time per business line, an order none delivered leaving its days empty', () => {
+    const report: FulfilmentDto = {
+      report: 'fulfilment',
+      entityId: 1,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      truncated: false,
+      rows: [
+        {
+          segment: 'farmer_pumps',
+          orders: 3,
+          delivered: 2,
+          open: 1,
+          medianDays: 4.5,
+          p90Days: 6.5,
+          oldestOpenDays: 12,
+        },
+        {
+          segment: 'dealer_wholesale',
+          orders: 1,
+          delivered: 0,
+          open: 1,
+          medianDays: null,
+          p90Days: null,
+          oldestOpenDays: 3,
+        },
+      ],
+      totals: {
+        orders: 4,
+        delivered: 2,
+        open: 2,
+        medianDays: 4.5,
+        p90Days: 6.5,
+        oldestOpenDays: 12,
+      },
+    };
+    const table = reportTable(report, words);
+    expect(table.columns.map((c) => c.heading)).toEqual([
+      '<segment>',
+      '[orders]',
+      '[delivered]',
+      '[medianDays]',
+      '[p90Days]',
+      '[openOrders]',
+      '[oldestOpenDays]',
+    ]);
+    const csv = reportCsv(table);
+    expect(csv).toContain('segment farmer_pumps,3,2,4.5,6.5,1,12');
+    expect(csv).toContain('segment dealer_wholesale,1,0,,,1,3');
+    expect(csv).toContain('All,4,2,4.5,6.5,2,12');
   });
 
   it('totals the loans with the longest wait', () => {

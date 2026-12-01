@@ -1242,6 +1242,7 @@ export {
 export { exportReport } from './commands/reports/export-report';
 export {
   readAdRoi,
+  readFulfilment,
   readFunnel,
   readLoanStatus,
   readProjectCycle,
