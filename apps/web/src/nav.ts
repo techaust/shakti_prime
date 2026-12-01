@@ -86,7 +86,9 @@ export interface NavItem {
  * The single list of BOS screens (docs/08-design-system.md §5, BLUEPRINT §11.1): the sidebar, the phone menu,
  * the command palette's "Go to" group and the home shortcuts all read it. An item is shown when
  * the principal's own grants allow it, never by role name; the screen and the command behind it
- * check again, so hiding an item is a courtesy, not the guard.
+ * check again, so hiding an item is a courtesy, not the guard. It is read on the server: the shell
+ * receives only the entries a person may open, their icons drawn (`shellNav()`), so a new item
+ * adds nothing to the JavaScript of every staff page.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', href: '/home', label: 'home', icon: House, group: 'work', requires: [] },
@@ -622,14 +624,4 @@ export function navAnyOf(id: string): readonly PermissionGrant[] {
   const item = NAV_ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no menu item ${id}`);
   return item.anyOf ?? [];
-}
-
-/** The menu item a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */
-export function activeNavId(pathname: string, items: readonly NavItem[]): string | undefined {
-  let best: NavItem | undefined;
-  for (const item of items) {
-    const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
-    if (matches && (best === undefined || item.href.length > best.href.length)) best = item;
-  }
-  return best?.id;
 }

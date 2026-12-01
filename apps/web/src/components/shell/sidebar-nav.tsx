@@ -4,21 +4,23 @@ import { cn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { activeNavId, type NavGroup, type NavItem } from '../../nav';
+import type { NavGroup } from '../../nav';
+import { activeNavId, type ShellNavEntry } from './nav-entry';
 
 const GROUPS: readonly NavGroup[] = ['work', 'admin', 'more'];
 
 /**
  * The screens this person may open, grouped as in `nav.ts`. Shared by the desktop sidebar and the
  * phone menu. Collapsed, each item shows only its icon; its name stays for screen readers and
- * appears on hover.
+ * appears on hover. The icons come drawn from the server, so their size and the current item's
+ * colour are set here, on the link.
  */
 export function SidebarNav({
   items,
   collapsed = false,
   onNavigate,
 }: {
-  items: readonly NavItem[];
+  items: readonly ShellNavEntry[];
   collapsed?: boolean;
   /** Called after a link is followed, so the phone menu can close. */
   onNavigate?: () => void;
@@ -44,7 +46,6 @@ export function SidebarNav({
             ) : null}
             <ul className="flex flex-col gap-0.5">
               {inGroup.map((item) => {
-                const Icon = item.icon;
                 const current = item.id === active;
                 return (
                   <li key={item.id}>
@@ -59,13 +60,11 @@ export function SidebarNav({
                         'text-text-muted hover:bg-highlight hover:text-text flex h-8 items-center gap-2.5 rounded-md px-2 font-medium max-md:h-control-phone',
                         'transition-colors duration-(--motion-fast) ease-out',
                         'aria-[current=page]:bg-highlight aria-[current=page]:text-text',
+                        '[&_svg]:size-4 [&_svg]:shrink-0 aria-[current=page]:[&_svg]:text-accent',
                         collapsed && 'justify-center px-0',
                       )}
                     >
-                      <Icon
-                        aria-hidden
-                        className={cn('size-4 shrink-0', current && 'text-accent')}
-                      />
+                      {item.icon}
                       <span className={cn('truncate', collapsed && 'sr-only')}>
                         {t(item.label)}
                       </span>

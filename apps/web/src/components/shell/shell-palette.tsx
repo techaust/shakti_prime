@@ -15,7 +15,6 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { searchPalette } from '../../actions/search';
-import type { NavItem } from '../../nav';
 import { formatCount } from '../../screens/format';
 import {
   foundCount,
@@ -26,6 +25,7 @@ import {
   type PaletteAction,
   type PaletteEntry,
 } from '../../screens/palette';
+import type { ShellNavEntry } from './nav-entry';
 
 const ACTION_ICONS: Record<PaletteAction['id'], typeof UserPlus> = {
   'new-lead': UserPlus,
@@ -50,8 +50,8 @@ export function ShellPalette({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The screens the caller may open, from `visibleNav()`. */
-  nav: readonly NavItem[];
+  /** The screens the caller may open, with their icons, from `shellNav()`. */
+  nav: readonly ShellNavEntry[];
   /** The ids of the actions the caller's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
   /** Whether the caller may search anything at all, from `canSearch()`. */
@@ -98,21 +98,19 @@ export function ShellPalette({
     actions: t('paletteActions'),
   };
 
-  function toItem(entry: PaletteEntry): PaletteItem {
+  function toItem(entry: PaletteEntry<ShellNavEntry>): PaletteItem {
     const go = () => {
       router.push(entry.href);
     };
     switch (entry.kind) {
-      case 'page': {
-        const Icon = entry.item.icon;
+      case 'page':
         return {
           id: entry.id,
           label: navLabel(entry.item.label),
           keywords: [entry.href],
-          icon: <Icon aria-hidden />,
+          icon: entry.item.icon,
           onSelect: go,
         };
-      }
       case 'lead':
         return {
           id: entry.id,

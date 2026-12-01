@@ -9,11 +9,12 @@ import { vapidConfig } from '../../notifications/push';
 import { currentSession } from '../../auth/current-principal';
 import { screenPopSettings } from '../../calls/settings';
 import { AppShell } from '../../components/shell/app-shell';
+import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
 import { ContrastSync, ThemeSync } from '../../components/theme';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
-import { canSearch, visibleActions, visibleNav } from '../../screens/menu-access';
+import { canSearch, visibleActions } from '../../screens/menu-access';
 import { expiredSignInPath } from '../../session-gate';
 import { CONTRAST_COOKIE, isHighContrast } from '../../theme';
 
@@ -57,7 +58,9 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
           label: e.entityName,
         }))}
         activeCompany={principal.entityIds.length === 1 ? principal.entityIds[0] : undefined}
-        navIds={visibleNav(principal.permissions).map((item) => item.id)}
+        // The menu is built here, its icons drawn on the server, so its table stays out of the
+        // browser's JavaScript.
+        nav={shellNav(principal.permissions)}
         actionIds={visibleActions(principal.permissions).map((action) => action.id)}
         searchable={canSearch(principal.permissions)}
         theme={theme}

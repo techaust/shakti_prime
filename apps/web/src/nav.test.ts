@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
-import { activeNavId, NAV_ITEMS, navAnyOf, navRequires } from './nav';
+import { activeNavId } from './components/shell/nav-entry';
+import { NAV_ITEMS, navAnyOf, navRequires } from './nav';
 import { visibleNav } from './screens/menu-access';
 import { isBosPath } from './session-gate';
 
