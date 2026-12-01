@@ -1,5 +1,5 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
+import { asMigrator, asPrincipal, closeDb, principalFor, testTag } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
 import { encodeCursor } from '../../src/queries/parse-input';
@@ -7,7 +7,7 @@ import { encodeCursor } from '../../src/queries/parse-input';
 afterAll(closeDb);
 
 const itemId = newId();
-const tag = newId().slice(-12);
+const tag = testTag(12);
 /** This run's items sit together in name order: every name starts with the prefix. */
 const prefix = `list-items ${tag}`;
 const MIN_ID = '00000000-0000-7000-8000-000000000000';

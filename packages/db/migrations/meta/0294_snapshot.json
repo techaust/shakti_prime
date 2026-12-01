@@ -1,6 +1,6 @@
 {
-  "id": "0a6219d0-e785-43d4-9479-b52066bd0787",
-  "prevId": "046262cf-4c18-44f5-b50c-ca3428a81cc9",
+  "id": "1c140d56-9162-454e-a68c-656eed4590bb",
+  "prevId": "d1e845c4-fa9e-4254-bd99-97fe7bd0477f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6469,6 +6469,172 @@
       },
       "isRLSEnabled": false
     },
+    "public.document_requirements": {
+      "name": "document_requirements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flow": {
+          "name": "flow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step_key": {
+          "name": "step_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requirement_key": {
+          "name": "requirement_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mandatory": {
+          "name": "mandatory",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_kinds": {
+          "name": "accepted_kinds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_requirements_entity_id_entities_id_fk": {
+          "name": "document_requirements_entity_id_entities_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_requirements_created_by_principals_id_fk": {
+          "name": "document_requirements_created_by_principals_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_requirements_updated_by_principals_id_fk": {
+          "name": "document_requirements_updated_by_principals_id_fk",
+          "tableFrom": "document_requirements",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_requirements_step_key_unique": {
+          "name": "document_requirements_step_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "flow",
+            "step_key",
+            "requirement_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_requirements_flow_check": {
+          "name": "document_requirements_flow_check",
+          "value": "\"document_requirements\".\"flow\" in ('standard', 'surya_ghar')"
+        },
+        "document_requirements_step_key_check": {
+          "name": "document_requirements_step_key_check",
+          "value": "\"document_requirements\".\"step_key\" ~ '^[a-z][a-z0-9_]{1,39}$'"
+        },
+        "document_requirements_requirement_key_check": {
+          "name": "document_requirements_requirement_key_check",
+          "value": "\"document_requirements\".\"requirement_key\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "document_requirements_accepted_kinds_check": {
+          "name": "document_requirements_accepted_kinds_check",
+          "value": "cardinality(\"document_requirements\".\"accepted_kinds\") between 1 and 9\n          and \"document_requirements\".\"accepted_kinds\" <@ array['electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof']::text[]"
+        },
+        "document_requirements_position_check": {
+          "name": "document_requirements_position_check",
+          "value": "\"document_requirements\".\"position\" between 1 and 99"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.document_sequences": {
       "name": "document_sequences",
       "schema": "",
@@ -6562,6 +6728,321 @@
         "document_sequences_fy_check": {
           "name": "document_sequences_fy_check",
           "value": "\"document_sequences\".\"fy\" ~ '^[0-9]{4}-[0-9]{2}$' and right(\"document_sequences\".\"fy\", 2)::int = (left(\"document_sequences\".\"fy\", 4)::int + 1) % 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.documents": {
+      "name": "documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requirement_key": {
+          "name": "requirement_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sensitive": {
+          "name": "sensitive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filed_by_kind": {
+          "name": "filed_by_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filed_by": {
+          "name": "filed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "numeric(4, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_at": {
+          "name": "filed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "unfiled_at": {
+          "name": "unfiled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unfiled_by": {
+          "name": "unfiled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unfiled_reason": {
+          "name": "unfiled_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "documents_file_filed_unique": {
+          "name": "documents_file_filed_unique",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"documents\".\"unfiled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_account_filed_idx": {
+          "name": "documents_account_filed_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "filed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_project_idx": {
+          "name": "documents_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requirement_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"documents\".\"project_id\" is not null and \"documents\".\"unfiled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_account_idx": {
+          "name": "documents_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "documents_entity_id_entities_id_fk": {
+          "name": "documents_entity_id_entities_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_account_id_accounts_id_fk": {
+          "name": "documents_account_id_accounts_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_filed_by_principals_id_fk": {
+          "name": "documents_filed_by_principals_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "filed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_unfiled_by_principals_id_fk": {
+          "name": "documents_unfiled_by_principals_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "unfiled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_file_entity_fk": {
+          "name": "documents_file_entity_fk",
+          "tableFrom": "documents",
+          "tableTo": "files",
+          "columnsFrom": [
+            "file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_project_entity_fk": {
+          "name": "documents_project_entity_fk",
+          "tableFrom": "documents",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "documents_id_entity_unique": {
+          "name": "documents_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "documents_requirement_key_check": {
+          "name": "documents_requirement_key_check",
+          "value": "\"documents\".\"requirement_key\" is null or \"documents\".\"requirement_key\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photos', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "documents_kind_check": {
+          "name": "documents_kind_check",
+          "value": "\"documents\".\"kind\" in ('electricity_bill', 'identity_proof', 'property_papers', 'site_photo', 'sanctioned_load_letter', 'agreement', 'commissioning_report', 'net_meter_certificate', 'bank_proof')"
+        },
+        "documents_sensitive_check": {
+          "name": "documents_sensitive_check",
+          "value": "\"documents\".\"sensitive\" or \"documents\".\"kind\" not in ('identity_proof', 'bank_proof')"
+        },
+        "documents_filed_by_kind_check": {
+          "name": "documents_filed_by_kind_check",
+          "value": "\"documents\".\"filed_by_kind\" in ('person', 'classifier')"
+        },
+        "documents_confidence_check": {
+          "name": "documents_confidence_check",
+          "value": "(\"documents\".\"filed_by_kind\" = 'person' and \"documents\".\"confidence\" is null)\n          or (\"documents\".\"filed_by_kind\" = 'classifier' and \"documents\".\"confidence\" between 0 and 1)"
+        },
+        "documents_unfiled_check": {
+          "name": "documents_unfiled_check",
+          "value": "(\"documents\".\"unfiled_at\" is null and \"documents\".\"unfiled_by\" is null and \"documents\".\"unfiled_reason\" is null)\n          or (\"documents\".\"unfiled_at\" is not null and \"documents\".\"unfiled_by\" is not null\n              and length(btrim(\"documents\".\"unfiled_reason\")) between 3 and 300)"
         }
       },
       "isRLSEnabled": false
@@ -7848,6 +8329,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7947,6 +8434,22 @@
           "method": "btree",
           "with": {}
         },
+        "files_account_idx": {
+          "name": "files_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"account_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "files_call_recording_kept_idx": {
           "name": "files_call_recording_kept_idx",
           "columns": [
@@ -7971,6 +8474,19 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "files_account_id_accounts_id_fk": {
+          "name": "files_account_id_accounts_id_fk",
+          "tableFrom": "files",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -8037,6 +8553,10 @@
         "files_size_check": {
           "name": "files_size_check",
           "value": "\"files\".\"size\" > 0"
+        },
+        "files_account_check": {
+          "name": "files_account_check",
+          "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
         },
         "files_sha256_check": {
           "name": "files_sha256_check",
@@ -8923,6 +9443,194 @@
         "idempotency_keys_input_hash_check": {
           "name": "idempotency_keys_input_hash_check",
           "value": "\"idempotency_keys\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.identity_documents": {
+      "name": "identity_documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last4": {
+          "name": "last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "masked_file_id": {
+          "name": "masked_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "identity_documents_account_idx": {
+          "name": "identity_documents_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "identity_documents_file_idx": {
+          "name": "identity_documents_file_idx",
+          "columns": [
+            {
+              "expression": "masked_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "identity_documents_entity_id_entities_id_fk": {
+          "name": "identity_documents_entity_id_entities_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_account_id_accounts_id_fk": {
+          "name": "identity_documents_account_id_accounts_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_created_by_principals_id_fk": {
+          "name": "identity_documents_created_by_principals_id_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_document_entity_fk": {
+          "name": "identity_documents_document_entity_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "documents",
+          "columnsFrom": [
+            "document_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "identity_documents_file_entity_fk": {
+          "name": "identity_documents_file_entity_fk",
+          "tableFrom": "identity_documents",
+          "tableTo": "files",
+          "columnsFrom": [
+            "masked_file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "identity_documents_document_number_unique": {
+          "name": "identity_documents_document_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id",
+            "kind",
+            "last4"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "identity_documents_kind_check": {
+          "name": "identity_documents_kind_check",
+          "value": "\"identity_documents\".\"kind\" in ('aadhaar', 'pan', 'bank_proof')"
+        },
+        "identity_documents_last4_check": {
+          "name": "identity_documents_last4_check",
+          "value": "\"identity_documents\".\"last4\" ~ '^[0-9]{4}$'"
         }
       },
       "isRLSEnabled": false
@@ -24549,717 +25257,6 @@
         "stock_balances_reserved_on_hand_check": {
           "name": "stock_balances_reserved_on_hand_check",
           "value": "\"stock_balances\".\"qty_reserved\" <= \"stock_balances\".\"qty_on_hand\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.stock_count_lines": {
-      "name": "stock_count_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "count_id": {
-          "name": "count_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bin_id": {
-          "name": "bin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "serial_id": {
-          "name": "serial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expected_qty": {
-          "name": "expected_qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counted_qty": {
-          "name": "counted_qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counted_by": {
-          "name": "counted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counted_at": {
-          "name": "counted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recount_requested_at": {
-          "name": "recount_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recount_requested_by": {
-          "name": "recount_requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recount_qty": {
-          "name": "recount_qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recounted_by": {
-          "name": "recounted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recounted_at": {
-          "name": "recounted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "stock_count_lines_item_unique": {
-          "name": "stock_count_lines_item_unique",
-          "columns": [
-            {
-              "expression": "count_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "bin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"stock_count_lines\".\"serial_id\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_count_lines_serial_unique": {
-          "name": "stock_count_lines_serial_unique",
-          "columns": [
-            {
-              "expression": "count_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "bin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "serial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"stock_count_lines\".\"serial_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_count_lines_group_idx": {
-          "name": "stock_count_lines_group_idx",
-          "columns": [
-            {
-              "expression": "count_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "bin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_count_lines_serial_idx": {
-          "name": "stock_count_lines_serial_idx",
-          "columns": [
-            {
-              "expression": "count_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "serial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"stock_count_lines\".\"serial_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "stock_count_lines_entity_id_entities_id_fk": {
-          "name": "stock_count_lines_entity_id_entities_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_bin_id_bins_id_fk": {
-          "name": "stock_count_lines_bin_id_bins_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "bins",
-          "columnsFrom": [
-            "bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_item_id_items_id_fk": {
-          "name": "stock_count_lines_item_id_items_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_counted_by_principals_id_fk": {
-          "name": "stock_count_lines_counted_by_principals_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "counted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_recount_requested_by_principals_id_fk": {
-          "name": "stock_count_lines_recount_requested_by_principals_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "recount_requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_recounted_by_principals_id_fk": {
-          "name": "stock_count_lines_recounted_by_principals_id_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "recounted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_count_fk": {
-          "name": "stock_count_lines_count_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "stock_counts",
-          "columnsFrom": [
-            "count_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_count_lines_serial_fk": {
-          "name": "stock_count_lines_serial_fk",
-          "tableFrom": "stock_count_lines",
-          "tableTo": "serials",
-          "columnsFrom": [
-            "serial_id",
-            "entity_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id",
-            "item_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "stock_count_lines_qty_check": {
-          "name": "stock_count_lines_qty_check",
-          "value": "\"stock_count_lines\".\"expected_qty\" >= 0 and coalesce(\"stock_count_lines\".\"counted_qty\", 0) >= 0 and coalesce(\"stock_count_lines\".\"recount_qty\", 0) >= 0"
-        },
-        "stock_count_lines_serial_qty_check": {
-          "name": "stock_count_lines_serial_qty_check",
-          "value": "\"stock_count_lines\".\"serial_id\" is null\n          or (greatest(\"stock_count_lines\".\"expected_qty\", coalesce(\"stock_count_lines\".\"counted_qty\", 0), coalesce(\"stock_count_lines\".\"recount_qty\", 0)) <= 1\n              and \"stock_count_lines\".\"expected_qty\" = trunc(\"stock_count_lines\".\"expected_qty\")\n              and coalesce(\"stock_count_lines\".\"counted_qty\", 0) = trunc(coalesce(\"stock_count_lines\".\"counted_qty\", 0))\n              and coalesce(\"stock_count_lines\".\"recount_qty\", 0) = trunc(coalesce(\"stock_count_lines\".\"recount_qty\", 0)))"
-        },
-        "stock_count_lines_counted_check": {
-          "name": "stock_count_lines_counted_check",
-          "value": "(\"stock_count_lines\".\"counted_qty\" is null) = (\"stock_count_lines\".\"counted_at\" is null)\n          and (\"stock_count_lines\".\"counted_qty\" is null) = (\"stock_count_lines\".\"counted_by\" is null)"
-        },
-        "stock_count_lines_recount_check": {
-          "name": "stock_count_lines_recount_check",
-          "value": "(\"stock_count_lines\".\"recount_qty\" is null) = (\"stock_count_lines\".\"recounted_at\" is null)\n          and (\"stock_count_lines\".\"recount_qty\" is null) = (\"stock_count_lines\".\"recounted_by\" is null)\n          and (\"stock_count_lines\".\"recount_requested_at\" is null) = (\"stock_count_lines\".\"recount_requested_by\" is null)\n          and (\"stock_count_lines\".\"recount_qty\" is null or \"stock_count_lines\".\"recount_requested_at\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.stock_counts": {
-      "name": "stock_counts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_bin_ids": {
-          "name": "scope_bin_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "scope_item_ids": {
-          "name": "scope_item_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "started_by": {
-          "name": "started_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "submitted_at": {
-          "name": "submitted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "submitted_by": {
-          "name": "submitted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_at": {
-          "name": "posted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posted_by": {
-          "name": "posted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "post_note": {
-          "name": "post_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_by": {
-          "name": "cancelled_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "stock_counts_live_unique": {
-          "name": "stock_counts_live_unique",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"stock_counts\".\"state\" in ('open', 'counting', 'review')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_counts_list_idx": {
-          "name": "stock_counts_list_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "started_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_counts_state_idx": {
-          "name": "stock_counts_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "started_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_counts_warehouse_idx": {
-          "name": "stock_counts_warehouse_idx",
-          "columns": [
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "stock_counts_entity_id_entities_id_fk": {
-          "name": "stock_counts_entity_id_entities_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_warehouse_id_warehouses_id_fk": {
-          "name": "stock_counts_warehouse_id_warehouses_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_started_by_principals_id_fk": {
-          "name": "stock_counts_started_by_principals_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "started_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_submitted_by_principals_id_fk": {
-          "name": "stock_counts_submitted_by_principals_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "submitted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_posted_by_principals_id_fk": {
-          "name": "stock_counts_posted_by_principals_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "posted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_cancelled_by_principals_id_fk": {
-          "name": "stock_counts_cancelled_by_principals_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_counts_updated_by_principals_id_fk": {
-          "name": "stock_counts_updated_by_principals_id_fk",
-          "tableFrom": "stock_counts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "stock_counts_id_entity_unique": {
-          "name": "stock_counts_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "stock_counts_state_check": {
-          "name": "stock_counts_state_check",
-          "value": "\"stock_counts\".\"state\" in ('open', 'counting', 'review', 'posted', 'cancelled')"
-        },
-        "stock_counts_scope_check": {
-          "name": "stock_counts_scope_check",
-          "value": "\"stock_counts\".\"scope\" in ('hub', 'bins', 'items')"
-        },
-        "stock_counts_scope_lists_check": {
-          "name": "stock_counts_scope_lists_check",
-          "value": "(\"stock_counts\".\"scope\" = 'hub' and \"stock_counts\".\"scope_bin_ids\" is null and \"stock_counts\".\"scope_item_ids\" is null)\n          or (\"stock_counts\".\"scope\" = 'bins' and cardinality(\"stock_counts\".\"scope_bin_ids\") between 1 and 200 and \"stock_counts\".\"scope_item_ids\" is null)\n          or (\"stock_counts\".\"scope\" = 'items' and cardinality(\"stock_counts\".\"scope_item_ids\") between 1 and 200 and \"stock_counts\".\"scope_bin_ids\" is null)"
-        },
-        "stock_counts_posted_check": {
-          "name": "stock_counts_posted_check",
-          "value": "(\"stock_counts\".\"state\" = 'posted') = (\"stock_counts\".\"posted_at\" is not null and \"stock_counts\".\"posted_by\" is not null and \"stock_counts\".\"post_note\" is not null)"
-        },
-        "stock_counts_cancelled_check": {
-          "name": "stock_counts_cancelled_check",
-          "value": "(\"stock_counts\".\"state\" = 'cancelled') = (\"stock_counts\".\"cancelled_at\" is not null and \"stock_counts\".\"cancelled_by\" is not null and \"stock_counts\".\"cancel_reason\" is not null)"
-        },
-        "stock_counts_notes_check": {
-          "name": "stock_counts_notes_check",
-          "value": "(\"stock_counts\".\"post_note\" is null or char_length(\"stock_counts\".\"post_note\") between 3 and 300)\n          and (\"stock_counts\".\"cancel_reason\" is null or char_length(\"stock_counts\".\"cancel_reason\") between 3 and 300)"
         }
       },
       "isRLSEnabled": false

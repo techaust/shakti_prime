@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,7 +26,7 @@ const ids = {
   kit: newId(),
 };
 const version = () => Math.floor(Math.random() * 1_000_000_000);
-const tag = newId().slice(-12);
+const tag = testTag(12);
 const tier = { id: newId(), code: `t_${tag}` };
 
 beforeAll(async () => {

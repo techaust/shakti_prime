@@ -13,6 +13,7 @@ import {
   closeDb,
   createTestUser,
   principalFor,
+  testPhone,
   whatsappCustomer,
 } from '../../src/testing/index';
 import { crmFixture, type CrmFixture } from '../fixtures/crm';
@@ -278,7 +279,7 @@ describe('provider_calls for inbound calls', () => {
 
 describe("one person per dial phone in a company (the IVR's answerer)", () => {
   it('refuses a second holder of a phone in the company, and lets another company use it', async () => {
-    const phone = `+9198${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const phone = `+91${testPhone()}`;
     const [first, second] = [
       await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]),
       await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]),
@@ -299,7 +300,7 @@ describe("one person per dial phone in a company (the IVR's answerer)", () => {
   it('answers how many hold a phone when two do, and rings neither', async () => {
     // Only a bypass of the unique index makes two holders, so it is dropped in a rolled-back
     // transaction, where the platform's request is set as withRequestContext() sets it.
-    const phone = `+9197${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const phone = `+91${testPhone()}`;
     const people = [
       await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]),
       await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]),

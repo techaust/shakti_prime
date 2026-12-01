@@ -7,7 +7,13 @@ import {
   type TallyLedger,
   type TallyVoucher,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -46,7 +52,7 @@ const sealing = { fieldCipher: cipher };
 
 afterAll(closeDb);
 
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY = `TC2 ${RUN} Shakti Supreme`;
 const SPARE = `TC2 ${RUN} Agro Solar`;
 /** The same group company's next financial year, a Tally company of its own. */
