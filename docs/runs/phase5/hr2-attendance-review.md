@@ -1,0 +1,288 @@
+# HR2 Attendance review and regularisation (Phase 5, wave 2)
+
+| | |
+|---|---|
+| Branch | `feat/hr2-attendance-review` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
+| Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
+| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high) |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief; the build lane opens once F4 has merged, and the builder takes `main` in by a merge commit first |
+
+## Brief
+Build [phase5 §7.4](../../03-roadmap-appendix/phase5.md#74-hr2-attendance-review-and-regularisation) as written, with PRD HR-01's criteria: a check-in outside the geofence is recorded with its distance and marked for review (F4's side), and a regularisation request changes attendance only once approved (this slice's). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
+
+**What this slice needs first.**
+- **F4** is queued on `feat/f4-attendance-expenses` (run file `f4-attendance-expenses.md` of Phase 4 on that branch). None of these is on `main` yet:
+  - `attendance_sites` and `attendance_events` (append-only, `needs_review`, `distance_m`, `within_geofence`, the index `attendance_events_employee_idx`);
+  - the permission `hr.attendance.record` (own, every staff role);
+  - the commands `hr.attendance.site.set` and `hr.attendance.check_in`;
+  - the selfie's purpose `attendance_selfie` and `files_attendance_selfie_hr_read`;
+  - `ownEmployee()` (`packages/domain/src/hr/own-employee.ts`) and `measureCheckIn()` (`packages/domain/src/hr/geofence.ts`);
+  - `WORKSHOP_DEFAULTS.attendance`.
+- Do not start before F4 has merged. Then take `main` into this branch by a merge commit (never a rebase) and build on F4's code as merged.
+- **HR1** is merged and is the precedent for every decision rule here:
+  - `employees.manager_id`, `shift_id`, `joined_on` and `left_on`;
+  - `app.hr_manages()`, `assertApproverScope()` in `commands/hr/leave.ts`, and the `leave-request` machine;
+  - `holidaysBetween()`, `isoWeekday()` and `datesBetween()`;
+  - `WORKSHOP_DEFAULTS.hr` (`graceMinutes` 10, `halfDayUnderHours` 4).
+
+Points the design leaves open, settled here:
+
+1. **The permission `hr.attendance.read`** (phase5 §4: a team's attendance). It is new. Add it to:
+   - the catalogue, with scopes `team`, `entity` and `all`;
+   - the seed: Executive all, GM entity, HR all, Sales Lead team, Project Manager entity;
+   - its description, the role editor's label, the SECURITY §3.2 row, and the role × company oracle's case.
+
+   No agent holds it. The `roles` journey's pictures change with the new grants; the integration prep remakes them.
+2. **Who decides** a regularisation or a check-in under review (phase5 §7.4: "`hr.attendance.manage` or the manager by team").
+   - A holder of `hr.attendance.manage:all` (HR and the Executive) decides for anyone on the staff of a company in the request.
+   - Anyone else decides only for the people whose manager is their own active employee record in that company, and only while holding `hr.attendance.read` at any scope. Holding `hr.attendance.read` at entity scope (the GM, the Project Manager) lets a person read the whole company, but they decide only for their own team (lead to confirm).
+   - Nobody decides their own day or check-in, or a request they asked for themselves (the leave machine's `notOwnLeave` and `callerAsked`).
+   - The team rule is HR1's `assertApproverScope()`. FN5's brief lifts it into one shared helper beside HR1's code and uses it from both leave and expenses.
+     - If FN5 has merged first, use its helper.
+     - If not, lift it the same way, keeping leave's behaviour unchanged.
+     - Whichever of HR2 and FN5 merges second keeps one helper and the other's use of it (lead to confirm).
+3. **The day: one pure classifier.** `classifyAttendanceDay()` in `packages/domain/src/hr/attendance-day.ts`, tested with properties as `countLeaveDays()` is. It is the only place a day's attendance is decided: the screens and HR4's sheet for the CA read it, never a copy.
+   - **Inputs:**
+     - the calendar day;
+     - the person's shift: its start, end, lunch, grace and weekly days off;
+     - their joining and leaving days;
+     - whether the day is a holiday of their company or the group, or a day of approved leave;
+     - the day's check-ins, each with its review state;
+     - the day's approved regularisation, if any;
+     - the time now.
+   - **The day's window:** the shift's hours plus half its hours off on each side. For 09:30 to 18:00 that is 01:45 to 01:45 the next day (IST); a night shift's day ends the next afternoon. A check-in belongs to the day whose window holds it (lead to confirm).
+   - **Uses the person's current shift for every day.** No shift history is kept (HR1). Say so in the report.
+   - **Check-ins that count:**
+     - a check-in that never needed review;
+     - a check-in under review once it is accepted (point 4).
+
+     One waiting for review does not count yet, and one rejected never counts. Office and site check-ins both count (field staff check in at the job, HR-01) (lead to confirm).
+   - **Statuses, first that applies:**
+
+     | Status | When |
+     |---|---|
+     | `not_due` | before joining, after leaving, a future day, or today before its window ends |
+     | `on_leave` | a day of approved leave |
+     | `holiday` | a holiday of the person's company or of the group |
+     | `weekly_off` | one of the shift's weekly days off |
+     | `waiting_review` | nothing counts yet, but a check-in waits for review |
+     | `absent` | nothing counts |
+     | `half_day` | worked time under `WORKSHOP_DEFAULTS.hr.halfDayUnderHours` |
+     | `late` | the first check-in after the shift's start plus its grace (`shifts.grace_min`) |
+     | `present` | otherwise |
+
+     Today, with a counted check-in, takes the status its check-ins give so far (lead to confirm).
+   - **Worked time:** from the first check-in counted to the last check-out counted. Lunch is not taken off (the half-day rule is HR-1's "under 4 hours" of presence) (lead to confirm). The minutes worked are returned. Overtime is HR4's, with no rule until HR-1 gives one.
+   - **A check-in with no check-out:** add the named default `WORKSHOP_DEFAULTS.hr.missingCheckOut: 'half_day'` (HR-1's answer replaces it). Such a day is `half_day` with the mark `no_check_out` until a regularisation gives the time (lead to confirm).
+   - **A person with no shift:** a day with check-ins counted is classified against `WORKSHOP_DEFAULTS.hr`'s working day. A day without them is `not_due`, never `absent`, because no days off are known (lead to confirm).
+   - **Marks** beside the status: `late`, `no_check_out`, `regularised`, `outside_geofence`, `worked_on_day_off`.
+   - **Month totals** per person: present (with late), late, half days, absent, leave, holidays, weekly off and waiting for review. A half day counts 0.5 in the days present. HR4 reads these totals.
+4. **Check-ins under review.** F4 marks `needs_review` outside the geofence, with a fix less precise than the geofence, with no office set, or with the phone's clock ahead. HR2 records the decision beside the check-in, because `attendance_events` is append-only.
+   - New table `attendance_event_reviews`, append-only:
+     - `entity_id`;
+     - `event_id`: a composite foreign key with the company, unique, and only on a check-in with `needs_review`;
+     - `decision`: `accepted` or `rejected`;
+     - `note`: 3 to 300 characters, required on `rejected`;
+     - `decided_by` and `decided_at`.
+   - A decision is final. A wrong one is corrected by regularising the day (lead to confirm).
+   - The command takes up to 100 check-ins with one decision, so HR can accept a day's check-ins at once while no office is set (lead to confirm).
+   - **Who sees the selfie:** only F4's readers, the person and holders of `hr.attendance.manage:all` (HR and the Executive). The app tells staff exactly that. A team lead reviews by the office, the distance and the time, never the photo. No policy on `files` changes.
+5. **Regularisation.** New table `regularisations` (phase5 §5's name):
+   - `entity_id` and `employee_id` (a composite foreign key);
+   - `on_date`;
+   - `check_in_at` and `check_out_at` (`timestamptz`, at least one, each inside the day's window, the check-in before the check-out);
+   - `reason` (3 to 300 characters);
+   - `state` (`requested`, `approved`, `rejected`, `cancelled`), with `requested_by`, `decided_by`, `decided_at` and `decision_note`;
+   - the timestamps and actors.
+
+   New machine `regularisation` (`MACHINES_IN_USE`), modelled on `leave-request`:
+   - `request`, `approve`, `reject` (with a note) and `cancel` (the person who asked, while it waits).
+   - `approve` and `reject` carry `hr.attendance.read` at team scope, with the guard of point 2.
+
+   Rules:
+   - A person asks for their own day with `hr.attendance.record:own`. HR (`hr.attendance.manage:all`) may ask for anyone on the staff, as HR1 lets HR ask leave for anyone (lead to confirm).
+   - At most one waiting request per person and day (a partial unique index, mapped through `constraintReasons`). Each approved request replaces the times of the one before; the newest approved request counts.
+   - Refused for:
+     - a future day;
+     - a day before joining or after leaving;
+     - a day of approved leave, a holiday or a weekly day off, where there is nothing to correct (lead to confirm).
+   - No limit on how far back until HR-1 gives one. HR4 decides what happens once a month's sheet exists (lead to confirm).
+   - Once approved, the given times replace the day's first check-in or last check-out (or both) in point 3's classifier. The check-ins themselves are never changed.
+   - A day that would still have no check-in time is refused at the request ("give the check-in time too").
+6. **Database rules.** All of these are in HR2's custom migration, under comments naming HR2.
+   - **Readers of `attendance_events`.** Add a new permissive policy, `attendance_events_team_read`, beside F4's `attendance_events_read`, which stays as it is. It covers:
+     - holders of `hr.attendance.read:entity` for the company;
+     - team-scope holders, for the people they manage, through a new definer `app.attendance_manages(p_employee uuid)`.
+       - `search_path = ''`, and it answers only to holders of `hr.attendance.read:team`.
+       - It returns whether that employee's manager is the caller's own active record.
+       - Executable by `app_user` and `app_reader`.
+   - **Do not redefine:**
+     - `app.hr_manages()`, which answers only to `hr.leave.approve:team`;
+     - `employees_read`, which carries the phone;
+     - HR1's leave policies;
+     - F4's policies and its append-only trigger.
+   - **The roster.**
+     - The Project Manager reads no `employees` row and no leave. Team views read people through one definer, `app.attendance_roster(p_entity, p_after_name, p_after_id, p_limit)`. It answers only the people the caller's `hr.attendance.read` covers (or `hr.attendance.manage`): `id`, `name`, `shift_id`, `joined_on`, `left_on` and `active`, never the phone.
+     - A second definer, `app.attendance_leave_days(p_employee_ids uuid[], p_from date, p_to date)`, answers only the approved leave spans of those people: dates only, no type and no note (lead to confirm).
+   - **Regularisations and reviews.**
+     - Read by the person, `hr.attendance.read:entity`, team scope through `app.attendance_manages()`, and `hr.attendance.manage:all`, on both pools.
+     - Inserted by the person for themselves or by HR, as point 5 says; reviews by a decider of point 2 only.
+     - Updates are granted column by column (state, the decision's columns, `updated_*`).
+     - A guard trigger, `app.regularisations_guard()`, holds every move for any write: the decider's scope, never one's own, never one's own request, cancel only by the asker while waiting, nothing after a final state, and each stamp only in its own step.
+   - **Indexes:**
+     - `regularisations (entity_id, state, on_date, id)` for the waiting list;
+     - `regularisations (employee_id, on_date)`;
+     - a partial index `attendance_events (entity_id, occurred_at, id) where needs_review` for the review queue, an anti-join on `attendance_event_reviews (event_id)`.
+   - **The registration lists:** the testing lists (`ENTITY_TABLES`), the role × company fixture, `app_reader` grants, `NARROWER`, `enum-sync`, and DATABASE §6.8 rows for the two tables and the definers in §4.1.
+   - No retention rule until FIN-2 gives the CA's periods.
+7. **Commands.** Every command is people only and in the agent refusal sweep, with its denied, wrong-company and happy-path tests.
+   - `hr.regularisation.request`, `.approve`, `.reject` and `.cancel`, audited with the person, the day, the times, the reason and the state, as HR1 audits leave with its note.
+   - `hr.attendance.review` (accept or reject check-ins under review), audited with the check-ins' ids, the decision and the note, never a position or a distance.
+
+   No event is emitted, since no worker consumes one. Add an ids-only event only if the lead wants the person notified of a decision (lead to confirm).
+8. **Queries** in `packages/domain/src/queries/hr/` (new files only):
+   - `readMyAttendanceMonth` (one person's days, each with status, marks, first in, last out, minutes worked, check-ins and any regularisation);
+   - `readTeamAttendanceDay` and `readTeamAttendanceMonth` (a page of 50 people by name from the roster, each with the day's status, or the month's totals);
+   - `listCheckInsToReview` (the company's check-ins waiting, oldest first, with the office or site, the distance and the time);
+   - `listRegularisations` (waiting ones for a decider; one's own for the person).
+
+   Each runs under the viewer's own permissions and is in the reader-parity sweep. Export one function for the month's totals, which HR4 will call.
+9. **Screens** (web only; the field app is unchanged, and My attendance works on a phone's browser) (lead to confirm).
+   - **My attendance, `/hr/attendance`.** A menu entry for `hr.attendance.record` at own scope.
+     - The month by day: status, marks, first in, last out and time worked, with a month picker.
+     - "Ask to correct" on a past working day: a dialog with the times and a reason.
+     - The person's requests with their state, and Cancel while one waits.
+   - **Team attendance, `/hr/attendance/team`.** A menu entry for `hr.attendance.read` at team scope.
+     - A company picker and a day view: each person's status, first in, last out and marks.
+     - The month's totals per person.
+     - "To review": the check-ins waiting, with accept and reject.
+     - "Requests": the regularisations waiting, with Approve and Reject (with a note in the dialog's field).
+     - Every decision is shown only to someone who may take it, never on one's own row.
+     - The selfie opens only for holders of `hr.attendance.manage`.
+   - **HR › Offices, `/hr/offices`** (`hr.employee.write`, as HR1's settings). It lists, adds, edits and archives `attendance_sites` through F4's `hr.attendance.site.set`. Until an office is set, every office check-in waits for review, and F4 built no screen for it (lead to confirm; otherwise a follow-up).
+   - The page helpers go in `apps/web/src/screens/attendance.ts`. Copy goes in `en.json` (`hr.attendance.*`), with new button keys in `copy-lint.config.json`.
+   - The pages' budgets go in `js-budget.json` as measured. It is a checks file, so the pull request needs the owner's `checks-ok`. Drop any shared page's raise if the menu-rendering slice (`fix/shell-menu-budget`, DECISIONS 01-12-2026) has merged.
+10. **Journeys** (`apps/web/e2e/attendance.spec.ts`, with axe and snapshots).
+    - **The seed** is in `e2e/setup/attendance.ts`, written as the table owner. It extends HR1's `HR_JOURNEY` fixtures (the asker managed by the team lead), with past days of its own per project, so the three projects never decide the same row. It gives the asker, on recent past working days:
+      - a late check-in;
+      - an absent day;
+      - a check-in outside the geofence waiting for review, with a selfie file row.
+    - **The steps:**
+      1. The asker opens My attendance, sees the late day, the absent day and the day waiting for review, and asks to correct the absent day with times and a reason.
+      2. The team lead opens Team attendance, sees the request and approves it, and accepts the check-in under review. No selfie is offered. The lead's own row shows no decision.
+      3. The asker sees the corrected day as present, marked "Corrected".
+      4. HR rejects a second request with a note, and the asker sees the note.
+      5. A Field Engineer has no Team attendance entry and gets not-found on `/hr/attendance/team`.
+    - Mask every date in the snapshots.
+11. **Measures.** Run `EXPLAIN (ANALYZE)` at volume, on 2,000 people of one company with 31 days of four check-ins each, 5 % of them under review, and 500 regularisations:
+    - My attendance's month;
+    - the team day and the team month for a page of 50, as the GM and as a team lead;
+    - the review queue;
+    - the waiting requests;
+    - both roster definers.
+
+    Extend F4's spike, `packages/domain/tests/spike/attendance-expenses-explain.ts`, or add an HR2 spike beside it.
+12. **Documents.**
+    - phase5 §7.4's "Built (HR2)" note.
+    - DATABASE §6.8 and §4.1.
+    - SECURITY §3.2's new row, and §8 if anything about the selfie changes (it should not).
+    - PRD HR-01's test row.
+    - `docs/data` and `docs/state-machines`, regenerated.
+
+**Early check (Tier B):** once the permission, the two tables, the policies, the guard, the definers, the machine, `classifyAttendanceDay()` and the five commands are committed with their tests, write a short report and push `report: hr2-attendance-review early check`, then stop. The tests to commit first:
+- **The day.** Unit and property tests of `classifyAttendanceDay()`:
+  - on time, late by a minute past the grace, a half day, no check-out, absent;
+  - leave, a holiday and a weekly day off over check-ins;
+  - a night shift's day across midnight;
+  - before joining and after leaving;
+  - a waiting, an accepted and a rejected check-in;
+  - an approved regularisation replacing the times, and the newest of two counting.
+- **Only once approved.** On real Postgres, a waiting or rejected regularisation leaves the day as it was. An approved one changes it.
+- **Never one's own.** Each of these is refused, both by the command and by a hand-written insert or update as `app_user`:
+  - one's own request or check-in;
+  - a request one asked for;
+  - a team lead for someone they do not manage;
+  - a GM or Project Manager for someone outside their team;
+  - another company's decider.
+- **Readers.** A person reads only their own days, requests and reviews, on both pools. A team lead reads only their team. The GM and the Project Manager read their company, and the Project Manager never through `employees` (no phone). Neither roster definer answers anyone outside the caller's scope.
+- **The selfie.** It reaches no team lead, GM or Project Manager.
+
+Files owned:
+- The migrations for `regularisations`, `attendance_event_reviews`, the review-queue index, `attendance_events_team_read`, `app.attendance_manages()`, `app.attendance_roster()`, `app.attendance_leave_days()` and `app.regularisations_guard()`.
+- `packages/domain/src/state-machines/machines/regularisation.ts`.
+- `packages/domain/src/hr/attendance-day.ts`.
+- `packages/domain/src/commands/hr/regularisations.ts` and `check-in-reviews.ts`, and their queries in `packages/domain/src/queries/hr/`.
+- `packages/contracts/src/hr/attendance-review.ts`.
+- `apps/web/src/app/(bos)/hr/attendance` and `hr/offices`, and their actions.
+
+Do not touch:
+- F4's capture:
+  - `hr.attendance.check_in`, `hr.attendance.site.set`, `commands/hr/attendance.ts`, `queries/hr/attendance-selfies.ts`;
+  - the two routes, the sync collections and `apps/field`;
+  - `attendance_events`' existing policies, columns and trigger;
+  - the selfie's purpose and its sweep.
+- HR1's `employees` policies, `app.hr_manages()`, the leave policies and `app.leave_requests_guard()`.
+- `app.file_purpose_grant()` and `files_purpose_check` (no new purpose).
+- FN5's expense approval (only the shared team helper of point 2 is shared).
+- HR4's sheet and `salary_sheets`.
+- J5's `unavailability`.
+
+Review checklist:
+- A regularisation changes a day only once approved, on every path: the command, a hand-written write, either pool.
+- Nobody decides their own day, check-in or request.
+- A team lead decides only for the people they manage. The GM and the Project Manager read the company but decide only for their team.
+- Every reader reads only what `hr.attendance.read` covers, on both pools, with no phone through the roster.
+- The selfie reaches only the person, HR and the Executive.
+- `classifyAttendanceDay()` is the only place a day is decided, and HR4 can call its totals.
+- A check-in under review counts only once accepted.
+- F4's policies, columns and trigger, and HR1's policies and definers, are unchanged.
+- No agent takes any step.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 5 design](../../03-roadmap-appendix/phase5.md) (§1, §2, §3, §4, §5, §10, §13, §14 and your slice's section) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`), or the lead's session. Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Run your own journeys through the lock (`pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/attendance.spec.ts --ignore-snapshots`) and say in the report which ran. A seat's integration prep runs the whole journey set and makes the Linux baselines (DECISIONS, 28-11 and 01-12-2026), so make no baseline yourself.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>" (or "lead's session"). Commit it with the subject `report: hr2-attendance-review <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: hr2-attendance-review blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last at the time you take `main` in (0304 on 01-12-2026, before F4's three). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the queue of 01-12-2026, [STATUS](../../10-status.md#in-progress)):**
+- `f4-attendance-expenses`: **needed first.** It owns `attendance_events`, `attendance_sites`, the check-in, the selfie and its 90 days. Wait for it to merge, then take `main` in.
+- `j6-qc-costs`, `tc3-reconciliation`, `d2-dispatch`, `tc4-connector-updates`, `j9-visit-booking`, `hp1-help`, `au1-autonomy` (the agent refusal sweep and autonomy), `dp1-privacy-rights`, `j4-subsidy`, `j7-whatsapp-documents` and `sr1-hardening`: none shares an object with HR2 beyond the registration points below. AU1 and DP1 redefine `app.platform_only_permissions()` and `app.role_may_hold()`, which HR2 does not touch.
+- `chore/chromium-158`: no shared file.
+- Briefed and waiting beside you:
+  - `fn5-expense-approval` also waits for F4, and also decides by the manager's team (point 2's shared helper).
+  - `hr3-incentives` waits for TC3, and shares no object with HR2.
+  - `rp1a-reports`.
+  - `fix/shell-menu-budget`, the menu's budget.
+- After you: HR4 (the CA's monthly sheet), which reads this slice's month totals and FN5's and HR3's runs.
+
+Whichever of you merges second renumbers its migrations and keeps the other's lines in every function, check and list both redefine.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are:
+- `en.json`, `nav.ts` and `copy-lint.config.json`;
+- `WORKSHOP_DEFAULTS`;
+- the permission catalogue and seed;
+- the event catalogue and worker registry;
+- `MACHINES_IN_USE`;
+- the testing lists and the retention list;
+- `turbo.json` and `.env.example`.
+
+## Report
+
+## Review
