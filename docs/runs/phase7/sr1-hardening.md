@@ -270,3 +270,22 @@ The lead's answer to the integration prep's block, from `4cf39097f`. `main` was 
   - *Second finding, from the pictures:* the update run changed three desktop-light pictures. `schedule.spec.ts/schedule-board-day.png` gains three rows, "E2E sign-ins desktop-dark/desktop-light/phone" (the slice's seeded field engineers; expected). `public.spec.ts/set-password.png` gains the Show password eye on both boxes and the "0 characters of the 12 needed." line (the slice's L3; expected). `profile.spec.ts/profile.png` gains the "Where you are signed in" panel, which prints unmasked "Signed in 01-12-2026 20:35", "Last active …" and "Network address 10.101.5.189" (a random journey address): it changes on every run, so the verify pass cannot match. *Fix for the slice:* mask the sign-in rows' times and addresses in `profile.spec.ts`'s `snap` (`mask`, as `support/snap.ts` describes), or snap before the panel.
   - The three unverified pictures are kept in this worktree's `git stash` ("sr1 desktop-light update-run pictures (unverified, 01-12-2026)"), not committed. desktop-dark and phone were not run; no picture is committed.
 - **Left for the lead (not the merge's):** the two journey fixes above; the review's findings 6 and 10 (the ASVS rows on `main`'s `asvs-l2.md`, now on this branch through the merge, still say "not met" for what this slice fixes).
+
+### 01-12-2026, prep agent in the lead's cloud VM (worktree `sr1-security-review`, slot Postgres 54331, app 3031): journeys and Linux baselines, prepped
+- **`main`:** `git fetch` at the start and again at the end gave `31e56c06`, the commit merged at `c623e527`, so `main` was not taken in again. The migrations keep 0305 to 0308 and the redefinitions and the four `integrate.sh` parts above stand. The branch head before this round was `50b73e80` (the lead's journey fixes `796e9bc6` and their report). No checks file changed; nothing was fixed in this round.
+- **Build:** `pnpm build` through the lock: "Tasks: 2 successful, 2 total", every task a cache hit, so the build matches the tree at `50b73e80`.
+- **Journeys in the Linux image, each project on its own fresh database** (`fresh-db.sh shakti-pg-sr1-security-review 54331` before every run), through the lock, no retry and no flaky test in any log:
+
+  | Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+  |---|---|---|
+  | desktop-light | "1 skipped, 288 passed (10.8m)"; 3 pictures changed | "1 skipped, 288 passed (10.8m)"; nothing changed |
+  | desktop-dark | "16 skipped, 273 passed (10.2m)"; 3 pictures changed | "16 skipped, 273 passed (10.1m)"; nothing changed |
+  | phone | "16 skipped, 273 passed (9.0m)"; 3 pictures changed | "16 skipped, 273 passed (9.0m)"; nothing changed |
+
+- **Pictures changed, each opened, the same three in every project and all the slice's own:**
+  - `profile.spec.ts/profile.png`: the "Where you are signed in" panel (this browser, with its tag, and "A web browser on another device" with its Sign out button; "No phone is signed in to the field app."), every signed-in, last-active time and network address masked; the three password boxes gain the Show password eye and the new password the "0 characters of the 12 needed." line.
+  - `public.spec.ts/set-password.png`: the Show password eye on both boxes and the "0 characters of the 12 needed." line (L3).
+  - `schedule.spec.ts/schedule-board-day.png`: three more engineer rows, "E2E sign-ins desktop-dark", "desktop-light" and "phone" (the slice's seeded field engineers for its sign-ins journey), with no visits.
+  - No other picture changed; no menu entry changed.
+- **Commits:** `fc4e287b` (desktop-light), `08b689cd` (desktop-dark) and `71992f33` (phone), each "test(e2e): sr1-security-review's Linux baselines (<project>)", pushed.
+- **Left for the lead:** the review's finding 6 (the read-only check on dev before migrating) and the follow-ups 4, 5 and 9; the earlier stash "sr1 desktop-light update-run pictures (unverified, 01-12-2026)" was already dropped by the journey fixes round (`git stash list` empty).
