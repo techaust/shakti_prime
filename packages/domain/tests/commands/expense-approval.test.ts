@@ -645,12 +645,20 @@ describe('finance.expense.reimburse and its file', () => {
 });
 
 describe('the approvers’ screens', () => {
-  const ids = async (p: Principal, view: string) =>
-    (
-      await asPrincipal(p, (context) =>
-        listExpenseClaims(context, { entityId: E, view: view as 'waiting', cursor: null }),
-      )
-    ).items.map((r) => r.id);
+  /** Every claim of a view, page after page, as the screen pages it. */
+  const ids = async (p: Principal, view: string) => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 500; page++) {
+      const answer = await asPrincipal(p, (context) =>
+        listExpenseClaims(context, { entityId: E, view: view as 'waiting', cursor }),
+      );
+      seen.push(...answer.items.map((r) => r.id));
+      cursor = answer.nextCursor;
+      if (cursor === null) break;
+    }
+    return seen;
+  };
   const claimAs = (p: Principal, id: string) =>
     asPrincipal(p, (context) => readExpenseClaim(context, { id, entityId: E }));
 
@@ -679,16 +687,7 @@ describe('the approvers’ screens', () => {
 
   it('pages the waiting list by its cursor, each claim once', async () => {
     for (let i = 0; i < 3; i++) await submitted(claimant);
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    for (let page = 0; page < 200; page++) {
-      const answer = await asPrincipal(lead.principal, (context) =>
-        listExpenseClaims(context, { entityId: E, view: 'waiting', cursor }),
-      );
-      seen.push(...answer.items.map((r) => r.id));
-      cursor = answer.nextCursor;
-      if (cursor === null) break;
-    }
+    const seen = await ids(accounts.principal, 'waiting');
     expect(new Set(seen).size).toBe(seen.length);
   });
 
