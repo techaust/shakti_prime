@@ -292,10 +292,17 @@ describe('finance.expense.claim.accounts_approve', () => {
         stage: 'guard',
       });
     }
+    // Another company's Accounts, and a request outside the claim's company.
     expect(await failure(otherCompany, accountsApproveExpenseClaim, decide(claim))).toMatchObject({
       code: 'forbidden',
       reason: 'config_company_scope',
     });
+    expect(
+      await failure(accounts2.principal, accountsApproveExpenseClaim, {
+        id: claim.id,
+        entityId: OTHER,
+      }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
   });
 
   it('is never taken by the manager approver, nor on one’s own claim', async () => {
@@ -380,8 +387,16 @@ describe('finance.expense.claim.reject', () => {
         reason: 'Wrong bill',
       }),
     ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    // Another company's approver, and a request outside the claim's company.
     expect(
       await failure(otherCompany, rejectExpenseClaim, { ...decide(claim), reason: 'Wrong bill' }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+    expect(
+      await failure(gm.principal, rejectExpenseClaim, {
+        id: claim.id,
+        entityId: OTHER,
+        reason: 'Wrong bill',
+      }),
     ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
   });
 
@@ -613,9 +628,13 @@ describe('finance.expense.reimburse and its file', () => {
         stage: 'guard',
       });
     }
+    // Another company's payer, and a request outside the run's company.
     expect(await failure(otherCompany, exportExpenseReimbursement, input)).toMatchObject({
       code: 'forbidden',
       reason: 'config_company_scope',
     });
+    expect(
+      await failure(accounts.principal, exportExpenseReimbursement, { ...input, entityId: OTHER }),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
   });
 });
