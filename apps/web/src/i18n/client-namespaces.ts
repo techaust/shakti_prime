@@ -65,8 +65,18 @@ export const CLIENT_SCOPES = {
   // U1 vendors and supplier quotes.
   '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
+  // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
-  '/inventory': ['catalogue', 'common', 'holds', 'inventory', 'warranty'],
+  '/inventory': [
+    'catalogue',
+    'common',
+    'dispatch',
+    'files',
+    'holds',
+    'inventory',
+    'scan',
+    'warranty',
+  ],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -112,7 +122,7 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
+  '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   // J5: the scheduling board's words beside the project screens'.
