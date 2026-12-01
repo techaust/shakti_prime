@@ -33,9 +33,8 @@ export default async function ExpenseClaimPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId, can } = await screenAccess(
-    navRequires('finance-expenses'),
-  );
+  const guard = screenAccess(navRequires('finance-expenses'));
+  const { principal, access, activeEntityId, can } = await guard;
   if (!navAnyOf('finance-expenses').some((g) => can(g.key, g.scope))) notFound();
   const { id } = await params;
   const asked = companyParam((await searchParams).company);

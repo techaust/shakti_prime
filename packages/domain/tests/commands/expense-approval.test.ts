@@ -34,6 +34,11 @@ import {
 } from '../../src/commands/finance/expense-reimburse';
 import { createExpenseClaim, submitExpenseClaim } from '../../src/commands/finance/expenses';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import {
+  listExpenseClaims,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from '../../src/queries/finance/expense-approval';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -636,5 +641,119 @@ describe('finance.expense.reimburse and its file', () => {
     expect(
       await failure(accounts.principal, exportExpenseReimbursement, { ...input, entityId: OTHER }),
     ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+  });
+});
+
+describe('the approvers’ screens', () => {
+  const ids = async (p: Principal, view: string) =>
+    (
+      await asPrincipal(p, (context) =>
+        listExpenseClaims(context, { entityId: E, view: view as 'waiting', cursor: null }),
+      )
+    ).items.map((r) => r.id);
+  const claimAs = (p: Principal, id: string) =>
+    asPrincipal(p, (context) => readExpenseClaim(context, { id, entityId: E }));
+
+  it('waits on each approver for the claims they may decide, never their own', async () => {
+    const managed = await submitted(claimant);
+    const unmanaged = await submitted(otherLead);
+    const own = await submitted(lead);
+    const leadWaiting = await ids(lead.principal, 'waiting');
+    expect(leadWaiting).toContain(managed.id);
+    expect(leadWaiting).not.toContain(unmanaged.id);
+    expect(leadWaiting).not.toContain(own.id);
+    // Accounts' step waits for someone other than the manager approver.
+    const byGm = await managerApproved(claimant, gm);
+    const byAccounts = await managerApproved(claimant, accounts);
+    const ownAccounts = await submitted(accounts);
+    const accountsWaiting = await ids(accounts.principal, 'waiting');
+    expect(accountsWaiting).toEqual(expect.arrayContaining([byGm.id, managed.id, unmanaged.id]));
+    expect(accountsWaiting).not.toContain(byAccounts.id);
+    expect(accountsWaiting).not.toContain(ownAccounts.id);
+    expect(await ids(accounts2.principal, 'waiting')).toContain(byAccounts.id);
+    // A state's view lists the company's claims in it; a draft is never listed.
+    expect(await ids(gm.principal, 'manager_approved')).toEqual(
+      expect.arrayContaining([byGm.id, byAccounts.id]),
+    );
+  });
+
+  it('pages the waiting list by its cursor, each claim once', async () => {
+    for (let i = 0; i < 3; i++) await submitted(claimant);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 200; page++) {
+      const answer = await asPrincipal(lead.principal, (context) =>
+        listExpenseClaims(context, { entityId: E, view: 'waiting', cursor }),
+      );
+      seen.push(...answer.items.map((r) => r.id));
+      cursor = answer.nextCursor;
+      if (cursor === null) break;
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  it('shows the claim with each over-limit line, who decided, and the steps the caller may take', async () => {
+    const claim = await submitted(claimant, [{ amount: '120.00' }]);
+    await asMigrator(
+      (m) => m`update expense_lines set policy_limit = 100, over_limit = true
+                where claim_id = ${claim.id}`,
+    );
+    const asLead = await claimAs(lead.principal, claim.id);
+    expect(asLead).toMatchObject({
+      person: 'fn5 claimant',
+      mine: false,
+      can: { managerApprove: true, accountsApprove: false, reject: true },
+    });
+    expect(asLead.lines[0]).toMatchObject({
+      overLimit: true,
+      policyLimit: '100.00',
+      overBy: '20.00',
+      project: null,
+    });
+    await run(accounts.principal, managerApproveExpenseClaim, decide(claim));
+    expect((await claimAs(accounts.principal, claim.id)).can).toEqual({
+      managerApprove: false,
+      accountsApprove: false,
+      reject: true,
+    });
+    const asOther = await claimAs(accounts2.principal, claim.id);
+    expect(asOther.can.accountsApprove).toBe(true);
+    expect(asOther.managerApproval?.by).toBe('fn5 accounts');
+    // The person's own claim offers them nothing.
+    expect((await claimAs(claimant.principal, claim.id)).can).toEqual({
+      managerApprove: false,
+      accountsApprove: false,
+      reject: false,
+    });
+  });
+
+  it('never shows a draft to an approver', async () => {
+    const id = newId();
+    await run(claimant.principal, createExpenseClaim, { id, entityId: E, lines: [] });
+    await expect(claimAs(gm.principal, id)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'expense_claim_missing' },
+    });
+  });
+
+  it('previews a month as the run would take it', async () => {
+    const year = 1100 + Math.floor(Math.random() * 880);
+    const month = `${String(year)}-07`;
+    const claim = await approved(claimant, new Date(`${month}-20T06:00:00Z`));
+    const preview = await asPrincipal(accounts.principal, (context) =>
+      previewExpenseReimbursement(context, { entityId: E, month }, new Date()),
+    );
+    expect(preview).toMatchObject({ open: false, paid: false, monthEnd: `${month}-31` });
+    expect(preview.claims.map((c) => c.id)).toContain(claim.id);
+    const paid = await run<ExpenseReimbursementDto>(accounts.principal, reimburseExpenses, {
+      entityId: E,
+      month,
+    });
+    expect(paid.claimCount).toBe(preview.claimCount);
+    expect(paid.total).toBe(preview.total);
+    const after = await asPrincipal(accounts.principal, (context) =>
+      previewExpenseReimbursement(context, { entityId: E, month }, new Date()),
+    );
+    expect(after).toMatchObject({ paid: true, claimCount: 0 });
   });
 });
