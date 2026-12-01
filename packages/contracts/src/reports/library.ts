@@ -1,0 +1,292 @@
+import { z } from 'zod';
+import { MoneySchema } from '../catalogue/enums';
+import { SegmentSchema } from '../crm/enums';
+import { CustomerLoanStateSchema } from '../crm/loans';
+import { EntityIdSchema, IdSchema } from '../ids';
+import { StockValuationDto } from '../inventory/stock';
+
+/**
+ * RP1a the report library (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), §5, PRD RPT-01
+ * and RPT-02; BLUEPRINT §8.10): each report is a query of one company over a period of calendar
+ * dates in India, read under the viewer's own grants (`reports.read` and the report's own data
+ * grant) and row security. Its download is the command `reports.report.export`, audited with the
+ * report, its filters and its row count. Every figure is a count or a selling value: no cost,
+ * margin or rate leaves a report but the stock valuation's, which needs `finance.cost.read`.
+ */
+
+/** The library's reports, in the order the library lists them. */
+export const REPORT_KEYS = [
+  'funnel',
+  'ad_roi',
+  'quote_to_order',
+  'project_cycle',
+  'loan_status',
+  'stock_valuation',
+] as const;
+export const ReportKeySchema = z.enum(REPORT_KEYS);
+export type ReportKey = z.infer<typeof ReportKeySchema>;
+
+/** The longest period a report reads, in days, both ends counted. */
+export const REPORT_PERIOD_DAYS_MAX = 366;
+
+/**
+ * The most rows each report answers. The screen shows that many and says more were left out; a
+ * download over it is refused (`report_too_large`), never cut short.
+ */
+export const REPORT_ROWS_MAX = {
+  funnel: 500,
+  ad_roi: 500,
+  quote_to_order: 500,
+  project_cycle: 200,
+  loan_status: 20,
+  stock_valuation: 2000,
+} as const satisfies Record<ReportKey, number>;
+
+const count = z.number().int().min(0);
+const CalendarDate = z.iso.date();
+
+/**
+ * A period of calendar dates in India, both ends counted. Left out, a report reads this month so
+ * far; `to` may not come before `from`, nor the period run past `REPORT_PERIOD_DAYS_MAX` days.
+ */
+const PeriodFilters = {
+  from: CalendarDate.optional(),
+  to: CalendarDate.optional(),
+};
+
+const PeriodAnswer = {
+  entityId: EntityIdSchema,
+  from: CalendarDate,
+  to: CalendarDate,
+  /** More rows matched than `REPORT_ROWS_MAX` allows; the totals still count every one. */
+  truncated: z.boolean(),
+};
+
+// Funnel by source, campaign and caller.
+
+export const FUNNEL_GROUPS = ['source', 'campaign', 'caller'] as const;
+export const FunnelGroupSchema = z.enum(FUNNEL_GROUPS);
+export type FunnelGroup = z.infer<typeof FunnelGroupSchema>;
+
+export const FunnelFilters = z
+  .object({ ...PeriodFilters, groupBy: FunnelGroupSchema.default('source'), segment: SegmentSchema.optional() })
+  .strict();
+export const FunnelInput = FunnelFilters.extend({ entityId: EntityIdSchema }).strict();
+export type FunnelInput = z.input<typeof FunnelInput>;
+
+/** How far the leads of one group got: every figure counts leads made in the period. */
+export const FunnelFiguresDto = z
+  .object({ leads: count, qualified: count, quoted: count, won: count, lost: count })
+  .strict();
+export type FunnelFiguresDto = z.infer<typeof FunnelFiguresDto>;
+
+/**
+ * One group of the funnel: a source (`key` its id), a campaign (`key` its name as the lead
+ * carries it) or a caller (`key` the lead's owner). A null `key` is the leads with none: no
+ * source, no campaign, or no owner. `name` is the source's or caller's name; a campaign's is
+ * its key.
+ */
+export const FunnelRowDto = FunnelFiguresDto.extend({
+  key: z.string().nullable(),
+  name: z.string().nullable(),
+}).strict();
+export type FunnelRowDto = z.infer<typeof FunnelRowDto>;
+
+export const FunnelDto = z
+  .object({
+    report: z.literal('funnel'),
+    ...PeriodAnswer,
+    groupBy: FunnelGroupSchema,
+    segment: SegmentSchema.nullable(),
+    rows: z.array(FunnelRowDto).max(REPORT_ROWS_MAX.funnel),
+    totals: FunnelFiguresDto,
+  })
+  .strict();
+export type FunnelDto = z.infer<typeof FunnelDto>;
+
+// Ad ROI: attribution only, since the BOS holds no ad spend.
+
+export const AdRoiFilters = z.object({ ...PeriodFilters }).strict();
+export const AdRoiInput = AdRoiFilters.extend({ entityId: EntityIdSchema }).strict();
+export type AdRoiInput = z.input<typeof AdRoiInput>;
+
+/** The leads made in the period, those won, and the orders confirmed from them with their value. */
+export const AdRoiFiguresDto = z
+  .object({ leads: count, won: count, orders: count, ordersValue: MoneySchema })
+  .strict();
+export type AdRoiFiguresDto = z.infer<typeof AdRoiFiguresDto>;
+
+export const AdRoiRowDto = AdRoiFiguresDto.extend({
+  sourceId: IdSchema.nullable(),
+  sourceName: z.string().nullable(),
+  /** The campaign as the lead carries it; null for none. */
+  campaign: z.string().nullable(),
+}).strict();
+export type AdRoiRowDto = z.infer<typeof AdRoiRowDto>;
+
+export const AdRoiDto = z
+  .object({
+    report: z.literal('ad_roi'),
+    ...PeriodAnswer,
+    rows: z.array(AdRoiRowDto).max(REPORT_ROWS_MAX.ad_roi),
+    totals: AdRoiFiguresDto,
+  })
+  .strict();
+export type AdRoiDto = z.infer<typeof AdRoiDto>;
+
+// Quote to order.
+
+export const QUOTE_ORDER_GROUPS = ['segment', 'caller'] as const;
+export const QuoteOrderGroupSchema = z.enum(QUOTE_ORDER_GROUPS);
+export type QuoteOrderGroup = z.infer<typeof QuoteOrderGroupSchema>;
+
+export const QuoteToOrderFilters = z
+  .object({
+    ...PeriodFilters,
+    groupBy: QuoteOrderGroupSchema.default('segment'),
+    segment: SegmentSchema.optional(),
+  })
+  .strict();
+export const QuoteToOrderInput = QuoteToOrderFilters.extend({ entityId: EntityIdSchema }).strict();
+export type QuoteToOrderInput = z.input<typeof QuoteToOrderInput>;
+
+/**
+ * The quotes made in the period that went to the customer (not a draft still, and not replaced
+ * by a re-quote), those accepted, and the orders confirmed from them; `ratePercent` is orders
+ * per quote, to one decimal, null with no quote.
+ */
+export const QuoteToOrderFiguresDto = z
+  .object({ quotes: count, accepted: count, orders: count, ratePercent: z.number().nullable() })
+  .strict();
+export type QuoteToOrderFiguresDto = z.infer<typeof QuoteToOrderFiguresDto>;
+
+/** One segment (`key` the segment) or caller (`key` the lead's owner, null for none). */
+export const QuoteToOrderRowDto = QuoteToOrderFiguresDto.extend({
+  key: z.string().nullable(),
+  name: z.string().nullable(),
+}).strict();
+export type QuoteToOrderRowDto = z.infer<typeof QuoteToOrderRowDto>;
+
+export const QuoteToOrderDto = z
+  .object({
+    report: z.literal('quote_to_order'),
+    ...PeriodAnswer,
+    groupBy: QuoteOrderGroupSchema,
+    segment: SegmentSchema.nullable(),
+    rows: z.array(QuoteToOrderRowDto).max(REPORT_ROWS_MAX.quote_to_order),
+    totals: QuoteToOrderFiguresDto,
+  })
+  .strict();
+export type QuoteToOrderDto = z.infer<typeof QuoteToOrderDto>;
+
+// Project cycle time per step.
+
+export const ProjectCycleFilters = z.object({ ...PeriodFilters }).strict();
+export const ProjectCycleInput = ProjectCycleFilters.extend({ entityId: EntityIdSchema }).strict();
+export type ProjectCycleInput = z.input<typeof ProjectCycleInput>;
+
+/**
+ * One step of the projects started in the period: how many did it, skipped it or still have it
+ * open, and the median days from the step before it was done (or the project's start) to it
+ * being done, skipped steps left out; null when none did it.
+ */
+export const ProjectCycleRowDto = z
+  .object({
+    key: z.string(),
+    /** The step's own title where the project's checklist names one; else the key's name. */
+    title: z.string().nullable(),
+    position: z.number().int().min(1),
+    done: count,
+    skipped: count,
+    open: count,
+    medianDays: z.number().nullable(),
+  })
+  .strict();
+export type ProjectCycleRowDto = z.infer<typeof ProjectCycleRowDto>;
+
+export const ProjectCycleDto = z
+  .object({
+    report: z.literal('project_cycle'),
+    ...PeriodAnswer,
+    /** The projects started in the period, other than cancelled ones. */
+    projects: count,
+    rows: z.array(ProjectCycleRowDto).max(REPORT_ROWS_MAX.project_cycle),
+  })
+  .strict();
+export type ProjectCycleDto = z.infer<typeof ProjectCycleDto>;
+
+// Loan status.
+
+export const LoanStatusFilters = z.object({ ...PeriodFilters }).strict();
+export const LoanStatusInput = LoanStatusFilters.extend({ entityId: EntityIdSchema }).strict();
+export type LoanStatusInput = z.input<typeof LoanStatusInput>;
+
+/** The customer loans applied for in the period now in one state, and the oldest's days in it. */
+export const LoanStatusRowDto = z
+  .object({ state: CustomerLoanStateSchema, loans: count, oldestDays: count.nullable() })
+  .strict();
+export type LoanStatusRowDto = z.infer<typeof LoanStatusRowDto>;
+
+export const LoanStatusDto = z
+  .object({
+    report: z.literal('loan_status'),
+    ...PeriodAnswer,
+    rows: z.array(LoanStatusRowDto).max(REPORT_ROWS_MAX.loan_status),
+    loans: count,
+  })
+  .strict();
+export type LoanStatusDto = z.infer<typeof LoanStatusDto>;
+
+// Stock valuation: the existing view (`readStockValuation`, `finance.cost.read`), downloaded.
+
+export const StockValuationFilters = z.object({ asOf: CalendarDate }).strict();
+
+/** The stock valuation as its download answers it: the view's own answer, named. */
+export const StockValuationReportDto = StockValuationDto.extend({
+  report: z.literal('stock_valuation'),
+}).strict();
+export type StockValuationReportDto = z.infer<typeof StockValuationReportDto>;
+
+// The download.
+
+/** `reports.report.export`: one report of one company, with the filters its screen sends. */
+export const ExportReportInput = z.discriminatedUnion('report', [
+  z.object({ report: z.literal('funnel'), entityId: EntityIdSchema, filters: FunnelFilters }).strict(),
+  z.object({ report: z.literal('ad_roi'), entityId: EntityIdSchema, filters: AdRoiFilters }).strict(),
+  z
+    .object({
+      report: z.literal('quote_to_order'),
+      entityId: EntityIdSchema,
+      filters: QuoteToOrderFilters,
+    })
+    .strict(),
+  z
+    .object({
+      report: z.literal('project_cycle'),
+      entityId: EntityIdSchema,
+      filters: ProjectCycleFilters,
+    })
+    .strict(),
+  z
+    .object({ report: z.literal('loan_status'), entityId: EntityIdSchema, filters: LoanStatusFilters })
+    .strict(),
+  z
+    .object({
+      report: z.literal('stock_valuation'),
+      entityId: EntityIdSchema,
+      filters: StockValuationFilters,
+    })
+    .strict(),
+]);
+export type ExportReportInput = z.input<typeof ExportReportInput>;
+
+/** What a download answers: the report as its screen reads it. */
+export const ReportDto = z.discriminatedUnion('report', [
+  FunnelDto,
+  AdRoiDto,
+  QuoteToOrderDto,
+  ProjectCycleDto,
+  LoanStatusDto,
+  StockValuationReportDto,
+]);
+export type ReportDto = z.infer<typeof ReportDto>;

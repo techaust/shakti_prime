@@ -1,0 +1,101 @@
+import { z } from 'zod';
+import { AgentNameSchema } from '../api/worker-jobs';
+import { MoneySchema } from '../catalogue/enums';
+import { SegmentSchema } from '../crm/enums';
+import { EntityIdSchema } from '../ids';
+
+/**
+ * RP1a's parts of the home pages (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01, BLUEPRINT
+ * §8.10): the Executive's sales by segment, cash and collections, and agents' runs and AI spend;
+ * the General Manager's service limits. Counts and selling values only: no cost or margin (RP1b
+ * adds those under `finance.cost.read`).
+ */
+
+const count = z.number().int().min(0);
+
+/** Orders confirmed this month in one segment: how many, and their value. */
+export const SegmentSalesDto = z
+  .object({ segment: SegmentSchema, orders: count, ordersValue: MoneySchema })
+  .strict();
+export type SegmentSalesDto = z.infer<typeof SegmentSalesDto>;
+
+/** One company's orders confirmed this month by segment, segments with none left out. */
+export const SalesBySegmentHomeDto = z
+  .object({ entityId: EntityIdSchema, segments: z.array(SegmentSalesDto) })
+  .strict();
+export type SalesBySegmentHomeDto = z.infer<typeof SalesBySegmentHomeDto>;
+
+/** The Executive's sales by segment: per company, and the group's total per segment. */
+export const SalesBySegmentOverviewDto = z
+  .object({ companies: z.array(SalesBySegmentHomeDto), total: z.array(SegmentSalesDto) })
+  .strict();
+export type SalesBySegmentOverviewDto = z.infer<typeof SalesBySegmentOverviewDto>;
+
+/**
+ * One company's money still to come in today (the ageing view's totals): all of it, and the part
+ * more than `beyondDays` days past its due date.
+ */
+export const CashHomeDto = z
+  .object({
+    entityId: EntityIdSchema,
+    outstanding: MoneySchema,
+    beyond: MoneySchema,
+    beyondDays: z.number().int().min(1),
+  })
+  .strict();
+export type CashHomeDto = z.infer<typeof CashHomeDto>;
+
+export const CashTotalDto = CashHomeDto.omit({ entityId: true }).strict();
+export type CashTotalDto = z.infer<typeof CashTotalDto>;
+
+export const CashOverviewDto = z
+  .object({ companies: z.array(CashHomeDto), total: CashTotalDto })
+  .strict();
+export type CashOverviewDto = z.infer<typeof CashOverviewDto>;
+
+/** One agent in one company: its runs this month, and what its model calls came to today and this month. */
+export const AgentHomeDto = z
+  .object({
+    entityId: EntityIdSchema,
+    agent: AgentNameSchema,
+    runsMonthToDate: count,
+    spendToday: MoneySchema,
+    spendMonthToDate: MoneySchema,
+  })
+  .strict();
+export type AgentHomeDto = z.infer<typeof AgentHomeDto>;
+
+export const AgentsOverviewDto = z
+  .object({
+    agents: z.array(AgentHomeDto),
+    spendToday: MoneySchema,
+    spendMonthToDate: MoneySchema,
+  })
+  .strict();
+export type AgentsOverviewDto = z.infer<typeof AgentsOverviewDto>;
+
+/**
+ * One service figure: how many, and the time of the oldest (or, for what lapses soon, of the
+ * first to lapse); `at` is null when there are none.
+ */
+export const SlaFigureDto = z.object({ count, at: z.iso.datetime().nullable() }).strict();
+export type SlaFigureDto = z.infer<typeof SlaFigureDto>;
+
+/**
+ * The General Manager's service limits in one company, each only where the viewer's grants read
+ * it (null otherwise): callbacks due now, orders held for credit, quotes lapsing within the
+ * expiry notice's window, reservations lapsing within the reminder's days, and purchase orders
+ * past their expected date by the workshop's days. First calls past the pipeline's limit are the
+ * response times beside them.
+ */
+export const ManagerSlaDto = z
+  .object({
+    entityId: EntityIdSchema,
+    callbacksDue: SlaFigureDto.nullable(),
+    ordersHeld: SlaFigureDto.nullable(),
+    quotesLapsing: SlaFigureDto.nullable(),
+    reservationsLapsing: SlaFigureDto.nullable(),
+    purchaseOrdersOverdue: SlaFigureDto.nullable(),
+  })
+  .strict();
+export type ManagerSlaDto = z.infer<typeof ManagerSlaDto>;

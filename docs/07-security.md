@@ -178,7 +178,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `agents.autonomy.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `agents.killswitch` | all | all | – | – | – | – | – | – | – | – | – |
 | `voice.use` | all | all | – | – | – | – | – | – | – | – | – |
-| `reports.export` | all | entity | team | – | – | – | entity | entity | – | entity | all |
+| `reports.read` / `.export` | all | entity | team | – | – | – | entity | entity | – | entity | all |
 | `audit.read` | all | entity | – | – | – | – | – | – | – | entity | – |
 | `imports.write` | all | entity | – | – | – | – | – | – | – | – | – |
 | `profile.write` | own | own | own | own | own | own | own | own | own | own | own |

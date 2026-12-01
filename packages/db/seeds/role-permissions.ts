@@ -305,6 +305,16 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     store_manager: 'own',
   },
   'messaging.templates.write': { ...EXEC },
+  // RP1a: the report library, read by the roles that download reports (SECURITY §3.2).
+  'reports.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    accounts: 'entity',
+    hr_admin: 'all',
+  },
   'reports.export': {
     ...EXEC,
     general_manager: 'entity',

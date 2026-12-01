@@ -1,0 +1,75 @@
+import { DomainError, REPORT_PERIOD_DAYS_MAX, type PermissionKey } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
+import { sql, type SQL } from 'drizzle-orm';
+import { checkPermission } from '../../command/run-command';
+import { istCalendarDate } from '../../numbering/financial-year';
+
+export type ReportCtx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+const DAY_MS = 86_400_000;
+
+/** A report's period: its calendar dates in India and the instants that bound them. */
+export interface ReportPeriod {
+  from: string;
+  to: string;
+  /** The start of `from` in India, as an instant. */
+  start: string;
+  /** The start of the day after `to` in India: the period ends just before it. */
+  end: string;
+}
+
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+
+/**
+ * The period a report reads (docs/runs/phase6/rp1a-reports.md point 4): the dates asked for, or
+ * this month so far in India. A period that ends before it starts, or runs past
+ * `REPORT_PERIOD_DAYS_MAX` days, is refused with the reason the screen shows.
+ */
+export function reportPeriod(
+  input: { from?: string | undefined; to?: string | undefined },
+  now: Date,
+): ReportPeriod {
+  const today = istCalendarDate(now);
+  const from = input.from ?? `${today.slice(0, 8)}01`;
+  const to = input.to ?? (input.from === undefined || input.from <= today ? today : input.from);
+  if (to < from) {
+    throw new DomainError('validation_failed', 'the period ends before it starts', {
+      reason: 'report_period_backwards',
+    });
+  }
+  if (dayNumber(to) - dayNumber(from) + 1 > REPORT_PERIOD_DAYS_MAX) {
+    throw new DomainError('validation_failed', 'the period is too long', {
+      reason: 'report_period_too_long',
+    });
+  }
+  const next = new Date((dayNumber(to) + 1) * DAY_MS).toISOString().slice(0, 10);
+  return { from, to, start: `${from}T00:00:00+05:30`, end: `${next}T00:00:00+05:30` };
+}
+
+/** `column` falls in the period, as SQL. */
+export function inPeriod(column: SQL, period: Pick<ReportPeriod, 'start' | 'end'>): SQL {
+  return sql`${column} >= ${period.start}::timestamptz and ${column} < ${period.end}::timestamptz`;
+}
+
+/**
+ * The gate of every report (point 3): the library's `reports.read` at team scope or wider, the
+ * report's own data grant (row security then decides the rows, so a team lead's figures are
+ * their team's), and a company of the request. No principal is refused by its kind: an agent
+ * holding both grants reads the counts.
+ */
+export function requireReport(ctx: ReportCtx, entityId: number, grant: PermissionKey): void {
+  checkPermission(ctx.principal, 'reports.read', 'team');
+  checkPermission(ctx.principal, grant, 'own');
+  if (!ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
+  }
+}
+
+/** The rows a report keeps, and whether more matched. */
+export function capRows<T>(rows: readonly T[], max: number): { rows: T[]; truncated: boolean } {
+  return { rows: rows.slice(0, max), truncated: rows.length > max };
+}
+
+/** Postgres answers `count(*)` as a number here (`::int`); a numeric median comes as text. */
+export const numberOrNull = (value: string | number | null): number | null =>
+  value === null ? null : Number(value);

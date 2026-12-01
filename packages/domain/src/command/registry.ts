@@ -327,6 +327,8 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// RP1a the report library.
+import { exportReport } from '../commands/reports/export-report';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -659,6 +661,8 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+  [exportReport.name]: exportReport,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

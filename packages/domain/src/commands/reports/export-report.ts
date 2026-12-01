@@ -1,0 +1,50 @@
+import { DomainError, ExportReportInput, newId, ReportDto } from '@shakti/contracts';
+import { defineCommand } from '../../command/define-command';
+import { readReport, reportTooLarge } from '../../queries/reports/index';
+import { requireEntity } from '../crm/opportunity-shared';
+
+/**
+ * `reports.report.export` (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), PRD RPT-02): a
+ * person downloads one report of the library for one company. It runs the query the report's
+ * screen runs, under the caller's own grants (so `reports.read` and the report's own data grant
+ * are checked again, and row security decides the rows), and answers the same figures; the file
+ * is made in the browser from the answer. It is a command so that every download is on the audit
+ * trail with the report, its filters and its row count: dates, keys and counts only, never a
+ * name, a phone number or an amount. A report with more rows than it keeps
+ * (`REPORT_ROWS_MAX`) is refused rather than cut short. `reports.export` at team scope or wider;
+ * people only. Nothing is stored and no event is sent.
+ */
+export const exportReport = defineCommand({
+  name: 'reports.report.export',
+  permission: 'reports.export',
+  minScope: 'team',
+  alsoRequires: [{ permission: 'reports.read', minScope: 'team' }],
+  peopleOnly: true,
+  input: ExportReportInput,
+  output: ReportDto,
+  auditFields: ['report', 'from', 'to', 'groupBy', 'segment', 'asOf', 'rowCount'],
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const report = await readReport(ctx, input, ctx.now);
+    if (reportTooLarge(report)) {
+      throw new DomainError('validation_failed', 'the report has more rows than a download holds', {
+        reason: 'report_too_large',
+      });
+    }
+    const filters =
+      report.report === 'stock_valuation'
+        ? { asOf: report.asOf }
+        : {
+            from: report.from,
+            to: report.to,
+            ...('groupBy' in report ? { groupBy: report.groupBy, segment: report.segment } : {}),
+          };
+    ctx.audit({
+      aggregateType: 'report_export',
+      aggregateId: newId(),
+      entityId: input.entityId,
+      after: { report: report.report, ...filters, rowCount: report.rows.length },
+    });
+    return report;
+  },
+});

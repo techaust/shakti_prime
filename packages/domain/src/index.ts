@@ -1207,3 +1207,14 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export { exportReport } from './commands/reports/export-report';
+export {
+  readAdRoi,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+} from './queries/reports/index';

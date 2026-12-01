@@ -87,6 +87,8 @@ export const PERMISSION_KEYS = [
   'agents.autonomy.write',
   'agents.killswitch',
   'voice.use',
+  // RP1a: the report library (docs/03-roadmap-appendix/phase6.md §5, RPT-01, RPT-02).
+  'reports.read',
   'reports.export',
   'audit.read',
   'imports.write',
@@ -447,6 +449,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'agents.autonomy.write': ['all'],
   'agents.killswitch': ['all'],
   'voice.use': ['all'],
+  // RP1a: the report library.
+  'reports.read': ['team', 'entity', 'all'],
   'reports.export': ['team', 'entity', 'all'],
   'audit.read': ['entity', 'all'],
   'imports.write': ['entity', 'all'],

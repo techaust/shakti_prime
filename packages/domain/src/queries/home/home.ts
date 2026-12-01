@@ -1,22 +1,42 @@
 import {
+  AgentHomeDto,
+  AgentsOverviewDto,
   CallerHomeDto,
+  CashHomeDto,
+  CashTotalDto,
   CreditHomeDto,
   DomainError,
+  hasGrant,
+  ManagerSlaDto,
   PipelineStagesDto,
   ResponseTimeDto,
+  SalesBySegmentHomeDto,
   SalesHomeDto,
   SalesTotalDto,
+  SegmentSalesDto,
+  SegmentSchema,
+  type Segment,
+  type SlaFigureDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { moneyFromPaise, toPaise } from '../../money/paise';
+import { QUOTE_EXPIRY_NOTICE_MS } from '../../notifications/push-plan';
+import { istCalendarDate } from '../../numbering/financial-year';
+import { remindBefore } from '../../stock/reserve';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { readAgentSpend } from '../agents/spend';
+import { readAgeing } from '../finance/ageing';
 import { creditStanding } from '../../sales/credit-check';
 import { periodBounds, periodStartOn } from '../../sales/targets';
 import { teamQueueCountsSql } from '../calls/call-queue';
 import { targetActualsSql } from '../sales/targets';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+/** The segments in the pipelines' order. */
+const SEGMENTS = SegmentSchema.options;
 
 /** The home pages are for people; an agent has none. */
 function requirePerson(ctx: Ctx): void {
@@ -233,16 +253,19 @@ export function salesGroupTotal(companies: readonly SalesHomeDto[]): SalesTotalD
 }
 
 /**
- * Orders held for credit per company of the request (Accounts' home): drafts only, since a
- * cancelled order is not held (DOM-5).
+ * Orders held for credit per company of the request (Accounts' home, and the General Manager's
+ * service figures), with when the longest held was held: drafts only, since a cancelled order is
+ * not held (DOM-5).
  */
 export function heldOrdersSql(entityIds: readonly number[]) {
   return sql`
-    select e.id as entity_id,
-           (select count(*)::int from sales_orders so
-             where so.entity_id = e.id and so.state = 'draft'
-               and so.credit_held_at is not null) as held_orders
-      from unnest(${idList(entityIds)}) as e(id)`;
+    select e.id as entity_id, h.held_orders, h.oldest_held_at
+      from unnest(${idList(entityIds)}) as e(id)
+      cross join lateral (
+        select count(*)::int as held_orders, min(so.credit_held_at) as oldest_held_at
+          from sales_orders so
+         where so.entity_id = e.id and so.state = 'draft'
+           and so.credit_held_at is not null) h`;
 }
 
 /**
@@ -311,4 +334,247 @@ export async function homeCredit(ctx: Ctx, now: Date = new Date()): Promise<Cred
       overdueInvoices: overdue,
     });
   });
+}
+
+// RP1a: the Executive's sales by segment, cash and collections, and agents; the General
+// Manager's service figures (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01).
+
+/**
+ * Orders confirmed this month in IST per company and segment (the Executive's home): the segment
+ * of the order's lead's pipeline, and `dealer_wholesale` for a dealer's order with no lead. Never
+ * cancelled orders; sales figures only, no cost or margin. RLS decides the orders.
+ */
+export function salesBySegmentSql(entityIds: readonly number[], from: Date, to: Date) {
+  return sql`
+    select so.entity_id,
+           case when so.opportunity_id is null then 'dealer_wholesale' else pl.segment end as segment,
+           count(*)::int as orders,
+           coalesce(sum(so.grand_total), 0)::numeric(14, 2)::text as orders_value
+      from sales_orders so
+      left join opportunities o on o.id = so.opportunity_id and o.entity_id = so.entity_id
+      left join pipelines pl on pl.id = o.pipeline_id
+     where so.entity_id = any(${idList(entityIds)}) and so.state <> 'cancelled'
+       and so.confirmed_at >= ${from.toISOString()}::timestamptz
+       and so.confirmed_at < ${to.toISOString()}::timestamptz
+     group by 1, 2`;
+}
+
+/**
+ * Sales by company and segment this month (the Executive's home), read as `homeSales` reads the
+ * orders: `crm.lead.read` at company scope. One entry per company, its segments in the list's
+ * order; a segment with no order is left out.
+ */
+export async function homeSalesBySegment(
+  ctx: Ctx,
+  now: Date = new Date(),
+): Promise<SalesBySegmentHomeDto[]> {
+  requirePerson(ctx);
+  checkPermission(ctx.principal, 'crm.lead.read', 'entity');
+  const { from, to } = periodBounds('month', periodStartOn('month', now));
+  const rows = (await ctx.tx.execute(salesBySegmentSql(ctx.entityIds, from, to))) as unknown as {
+    entity_id: number;
+    segment: Segment | null;
+    orders: number;
+    orders_value: string;
+  }[];
+  return ctx.entityIds.map((entityId) =>
+    SalesBySegmentHomeDto.parse({
+      entityId,
+      segments: SEGMENTS.flatMap((segment) => {
+        const r = rows.find((x) => x.entity_id === entityId && x.segment === segment);
+        return r === undefined ? [] : [{ segment, orders: r.orders, ordersValue: r.orders_value }];
+      }),
+    }),
+  );
+}
+
+/** The group's sales per segment, the companies' values added in paise so the total is exact. */
+export function salesBySegmentGroupTotal(
+  companies: readonly SalesBySegmentHomeDto[],
+): SegmentSalesDto[] {
+  return SEGMENTS.flatMap((segment) => {
+    let orders = 0;
+    let value = 0n;
+    for (const c of companies) {
+      for (const s of c.segments) {
+        if (s.segment !== segment) continue;
+        orders += s.orders;
+        value += toPaise(s.ordersValue);
+      }
+    }
+    return orders === 0
+      ? []
+      : [SegmentSalesDto.parse({ segment, orders, ordersValue: moneyFromPaise(value) })];
+  });
+}
+
+/**
+ * Cash and collections per company (the Executive's home): what is still to come in today and
+ * the part past the ageing's last bucket, from the ageing view's own totals (`readAgeing`, FN3,
+ * under the viewer's `finance.read`), so the home and `/finance/ageing` never disagree.
+ */
+export async function homeCash(ctx: Ctx, now: Date = new Date()): Promise<CashHomeDto[]> {
+  requirePerson(ctx);
+  const out: CashHomeDto[] = [];
+  for (const entityId of ctx.entityIds) {
+    const ageing = await readAgeing(ctx, { entityId }, now);
+    out.push(
+      CashHomeDto.parse({
+        entityId,
+        outstanding: ageing.totals.total,
+        beyond: ageing.totals.beyond,
+        beyondDays: ageing.bucketDays[2],
+      }),
+    );
+  }
+  return out;
+}
+
+/** The group's cash figures, added in paise. */
+export function cashGroupTotal(companies: readonly CashHomeDto[]): CashTotalDto {
+  let outstanding = 0n;
+  let beyond = 0n;
+  for (const c of companies) {
+    outstanding += toPaise(c.outstanding);
+    beyond += toPaise(c.beyond);
+  }
+  return CashTotalDto.parse({
+    outstanding: moneyFromPaise(outstanding),
+    beyond: moneyFromPaise(beyond),
+    beyondDays: WORKSHOP_DEFAULTS.finance.ageingBucketDays[2],
+  });
+}
+
+/**
+ * Agents this month per company (the Executive's home): each agent's runs and its AI spend today
+ * and this month, as Integration health reads them (`readAgentSpend`), under the agent controls'
+ * row security: the viewer pauses agents or sets their autonomy for the company.
+ */
+export async function homeAgents(ctx: Ctx, now: Date = new Date()): Promise<AgentHomeDto[]> {
+  requirePerson(ctx);
+  const perms = ctx.principal.permissions;
+  if (
+    !hasGrant(perms, 'agents.autonomy.write', 'entity') &&
+    !hasGrant(perms, 'agents.killswitch', 'entity')
+  ) {
+    throw new DomainError('forbidden', 'the agent controls are required', {
+      permission: 'agents.killswitch',
+      scope: 'entity',
+    });
+  }
+  const spend = await readAgentSpend(ctx, now);
+  return spend.byAgent.map((a) =>
+    AgentHomeDto.parse({
+      entityId: a.entityId,
+      agent: a.agent,
+      runsMonthToDate: a.runsMonthToDate,
+      spendToday: a.today,
+      spendMonthToDate: a.monthToDate,
+    }),
+  );
+}
+
+/** Every company's agents and the group's spend today and this month, added in paise. */
+export function agentsOverview(agents: readonly AgentHomeDto[]): AgentsOverviewDto {
+  let today = 0n;
+  let month = 0n;
+  for (const a of agents) {
+    today += toPaise(a.spendToday);
+    month += toPaise(a.spendMonthToDate);
+  }
+  return AgentsOverviewDto.parse({
+    agents,
+    spendToday: moneyFromPaise(today),
+    spendMonthToDate: moneyFromPaise(month),
+  });
+}
+
+type SlaRow = { entity_id: number; n: number; at: Date | string | null };
+
+const slaOf = (rows: readonly SlaRow[] | null, entityId: number): SlaFigureDto | null => {
+  if (rows === null) return null;
+  const r = rows.find((x) => x.entity_id === entityId);
+  return {
+    count: r?.n ?? 0,
+    at: r?.at === null || r?.at === undefined ? null : new Date(r.at).toISOString(),
+  };
+};
+
+/**
+ * The General Manager's service figures per company (docs/runs/phase6/rp1a-reports.md point 7):
+ * only limits that already exist, each a count with the oldest (or the first to lapse), and each
+ * only where the viewer's grants read it (null otherwise). RLS decides the rows.
+ * - callbacks due now: open callbacks whose time has come (`calls.log`, the calling queue's);
+ * - orders held for credit (`heldOrdersSql`, with the lead's or customer's grant);
+ * - quotes lapsing within the expiry notice's window (`QUOTE_EXPIRY_NOTICE_MS`);
+ * - reservations lapsing within `WORKSHOP_DEFAULTS.stock.reservationReminderDays`;
+ * - purchase orders past their expected date by `WORKSHOP_DEFAULTS.procurement.overdueAfterDays`.
+ */
+export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<ManagerSlaDto[]> {
+  requirePerson(ctx);
+  const perms = ctx.principal.permissions;
+  const ids = idList(ctx.entityIds);
+  const at = now.toISOString();
+  const run = async (allowed: boolean, query: ReturnType<typeof sql>) =>
+    allowed ? ((await ctx.tx.execute(query)) as unknown as SlaRow[]) : null;
+  const leads = hasGrant(perms, 'crm.lead.read', 'own');
+  const stock = hasGrant(perms, 'inventory.stock.read', 'entity');
+  const purchasing = stock || hasGrant(perms, 'procurement.po.write', 'entity');
+  const callbacks = await run(
+    hasGrant(perms, 'calls.log', 'own') && leads,
+    sql`
+      select t.entity_id, count(*)::int as n, min(t.due_at) as at
+        from tasks t
+       where t.entity_id = any(${ids}) and t.state = 'open' and t.kind = 'callback'
+         and t.due_at <= ${at}::timestamptz
+       group by t.entity_id`,
+  );
+  const held = await run(
+    leads || hasGrant(perms, 'crm.account.read', 'own'),
+    sql`select h.entity_id, h.held_orders as n, h.oldest_held_at as at
+          from (${heldOrdersSql(ctx.entityIds)}) h`,
+  );
+  const quotes = await run(
+    leads,
+    sql`
+      select q.entity_id, count(*)::int as n, min(q.valid_until) as at
+        from quotes q
+       where q.entity_id = any(${ids}) and q.state in ('draft', 'sent')
+         and q.valid_until > ${at}::timestamptz
+         and q.valid_until <= ${new Date(now.getTime() + QUOTE_EXPIRY_NOTICE_MS).toISOString()}::timestamptz
+       group by q.entity_id`,
+  );
+  const reservations = await run(
+    stock,
+    sql`
+      select r.entity_id, count(*)::int as n, min(r.expires_at) as at
+        from reservations r
+       where r.entity_id = any(${ids}) and r.state = 'active'
+         and r.expires_at > ${at}::timestamptz
+         and r.expires_at <= ${remindBefore(now).toISOString()}::timestamptz
+       group by r.entity_id`,
+  );
+  // Overdue from the start of the day after the expected date plus the workshop's days, in India
+  // (`purchaseOrderOverdue()`).
+  const overdueSince = sql`((p.expected_at + ${WORKSHOP_DEFAULTS.procurement.overdueAfterDays}::int + 1)::timestamp at time zone 'Asia/Kolkata')`;
+  const orders = await run(
+    purchasing,
+    sql`
+      select p.entity_id, count(*)::int as n, min(${overdueSince}) as at
+        from purchase_orders p
+       where p.entity_id = any(${ids}) and p.state in ('approved', 'sent', 'partially_received')
+         and p.expected_at is not null
+         and p.expected_at + ${WORKSHOP_DEFAULTS.procurement.overdueAfterDays}::int < ${istCalendarDate(now)}::date
+       group by p.entity_id`,
+  );
+  return ctx.entityIds.map((entityId) =>
+    ManagerSlaDto.parse({
+      entityId,
+      callbacksDue: slaOf(callbacks, entityId),
+      ordersHeld: slaOf(held, entityId),
+      quotesLapsing: slaOf(quotes, entityId),
+      reservationsLapsing: slaOf(reservations, entityId),
+      purchaseOrdersOverdue: slaOf(orders, entityId),
+    }),
+  );
 }

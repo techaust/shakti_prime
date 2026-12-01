@@ -4847,6 +4847,7 @@
       "agents_autonomy_write": "Choose how freely agents act",
       "agents_killswitch": "Pause agents",
       "voice_use": "Talk to Shakti",
+      "reports_read": "See reports",
       "reports_export": "Download reports",
       "audit_read": "See the activity log",
       "imports_write": "Bring in leads, customers and items from files",

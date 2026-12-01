@@ -77,6 +77,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'agents.autonomy.write': 'Change agent autonomy',
   'agents.killswitch': 'Pause agents',
   'voice.use': 'Talk to Shakti',
+  // RP1a: the report library.
+  'reports.read': 'See reports',
   'reports.export': 'Export reports',
   'audit.read': 'See the audit trail',
   'imports.write': 'Import leads, customers and items from files',
