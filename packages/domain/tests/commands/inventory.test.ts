@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -34,7 +35,7 @@ afterAll(closeDb);
 let exec: Principal;
 let manager: Principal;
 let f: StockFixture;
-const tag = newId().slice(-6).toUpperCase();
+const tag = testTag(6).toUpperCase();
 let seq = 0;
 const code = (prefix: string) => `${prefix}${tag}${String((seq += 1))}`;
 

@@ -120,6 +120,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.milestones.process': 'Plan the payments of a confirmed order',
   // TC3 reconciliation.
   'finance.recon.match': 'Match records from Tally to their orders',
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

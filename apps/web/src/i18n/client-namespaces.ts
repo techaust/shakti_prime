@@ -25,6 +25,8 @@ export const CLIENT_SCOPES = {
     'catalogue',
     'common',
     'customers',
+    // J3: the Activity log names a customer document's kind, requirement and step.
+    'documents',
     'duplicates',
     'files',
     'imports',
@@ -84,6 +86,8 @@ export const CLIENT_SCOPES = {
   '/customers': [
     'common',
     'customers',
+    // J3: the Documents section.
+    'documents',
     'duplicates',
     'files',
     'leads',
@@ -98,6 +102,8 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
+  // FN3: the ageing view; TC3: the reconciliation review queue.
+  '/finance': ['collections', 'common', 'reconciliation'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
@@ -116,6 +122,8 @@ export const CLIENT_SCOPES = {
     'activity',
     'common',
     'companies',
+    // J3: Settings › Document requirements.
+    'documents',
     'files',
     'finance',
     'leadSources',
@@ -130,8 +138,6 @@ export const CLIENT_SCOPES = {
   '/targets': ['targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
-  // TC3 reconciliation.
-  '/finance': ['common', 'reconciliation'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

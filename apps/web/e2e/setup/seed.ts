@@ -48,9 +48,12 @@ import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
+import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+// FN3 collections
+import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
@@ -933,6 +936,13 @@ const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?
 // TC3: the reconciliation journeys' receipts waiting in the review queue.
 progress('the reconciliation journeys');
 const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
+// FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
+progress('the collections journeys');
+const collections = await ensureCollectionsJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -940,6 +950,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 // H1 stock ledger
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
+
+// J3: the customers and documents of the document journeys.
+progress('the customer documents');
+await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
 
 // R3 warranty claims
 progress('the warranty journeys');
@@ -958,6 +972,7 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
@@ -1216,6 +1231,7 @@ const seeded: SeededUsers = {
   orders,
   finance,
   reconciliation,
+  collections,
   uat,
   reservations,
   recordings,

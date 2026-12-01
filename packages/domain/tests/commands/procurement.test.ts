@@ -8,6 +8,8 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testGstin,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -24,18 +26,11 @@ import {
   listVendors,
 } from '../../src/queries/procurement/vendor-queries';
 
-const tag = newId().slice(-6).toUpperCase();
+const tag = testTag(6).toUpperCase();
 let seq = 0;
 const vendorName = (what: string) => `Procurement test ${tag} ${what} ${String((seq += 1))}`;
-/** A GSTIN of state 08 whose PAN carries a fresh number, so each run's are its own. */
-const gstin = () => {
-  const n = String(1000 + ((seq += 1) % 9000)).padStart(4, '0');
-  const letters = tag
-    .replace(/[^A-Z]/g, 'Q')
-    .padEnd(5, 'Q')
-    .slice(0, 5);
-  return { gstin: `08${letters}${n}F1Z5`, pan: `${letters}${n}F` };
-};
+/** A GSTIN of state 08 and its PAN, never one another test or an earlier run holds. */
+const gstin = () => testGstin('08');
 
 let manager: Principal; // Inventory Manager acting in every company
 let managerOne: Principal; // Inventory Manager of company 1 only

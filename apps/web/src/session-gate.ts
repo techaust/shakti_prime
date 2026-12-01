@@ -38,8 +38,6 @@ export const BOS_PREFIXES = [
   '/procurement',
   // TC2 Tally checks.
   '/tally-checks',
-  // TC3 reconciliation
-  '/finance',
   '/admin',
   '/settings',
   '/design',
@@ -51,6 +49,8 @@ export const BOS_PREFIXES = [
   '/inventory',
   // HR1 people and leave
   '/hr',
+  // FN3 collections; TC3 reconciliation
+  '/finance',
   // J1 projects
   '/projects',
 ] as const;

@@ -198,6 +198,10 @@ export const PERMISSION_KEYS = [
   // applies receipts and credit notes to the order's payments and undoes what a changed or removed
   // voucher did, through narrow definers, nothing more.
   'finance.recon.match',
+  // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
+  // only by the platform's worker principal, which reads the due milestones and queues each
+  // reminder through narrow definers, nothing more.
+  'finance.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -300,6 +304,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.milestones.process',
   // TC3 reconciliation.
   'finance.recon.match',
+  // FN3 collections.
+  'finance.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -491,6 +497,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.milestones.process': ['all'],
   // TC3 reconciliation.
   'finance.recon.match': ['all'],
+  // FN3 collections.
+  'finance.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

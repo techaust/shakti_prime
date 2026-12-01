@@ -398,7 +398,8 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | FLD-01 to FLD-03 | 4 | — | Contracts: `packages/contracts/src/api/sync.test.ts`, `packages/contracts/src/api/field.test.ts`, `packages/contracts/src/api/mobile-auth.test.ts` |
 | FIN-01 | 5 | — | Numbering: `packages/domain/tests/numbering/next-document-no.test.ts` |
 | FIN-02, FIN-03 | 5 | TC3 | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts`; reconciliation (TC3): the matching rules, the spread of a receipt or credit note and the payments brought due `packages/domain/src/finance/reconcile.test.ts`, every match path, the queue, a voucher applied once, a tombstone and an alteration undone and dealer outstanding from Tally `packages/domain/tests/commands/reconciliation.test.ts`, row security and the definers `packages/db/tests/security/reconciliation.test.ts`; journeys: `apps/web/e2e/reconciliation.spec.ts` |
-| FIN-04 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
+| FIN-04 | 5 | FN3 | Reminders: `packages/domain/tests/commands/collections.test.ts`, `packages/db/tests/security/payment-reminders.test.ts`, `apps/web/tests/payment-reminders.test.ts`; ageing and its export: `packages/domain/tests/commands/collections.test.ts`, `apps/web/src/screens/collections.test.ts`; journeys `apps/web/e2e/collections.spec.ts` |
+| FIN-05 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
 | FIN-07 | 5 | — | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
 | HR-01 to HR-04 | 5 | — | — |
 | RPT-01 | 1, 5 | R1 | `packages/domain/tests/queries/home.test.ts`, `apps/web/src/screens/home.test.ts`, `apps/web/e2e/targets.spec.ts` |
@@ -415,7 +416,7 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | AI-05 | 1, 2 | A1, A2 | `packages/domain/tests/security/agent-refusals.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts`, the Triage agent's filter, prompt and eval and injection sets: `packages/domain/src/ai/triage/filter.test.ts`, `prompt.test.ts`, `triage-sets.test.ts`; the Caller Co-pilot's filter, prompts, masking and eval and injection sets: `packages/domain/src/ai/copilot/filter.test.ts`, `prompt.test.ts`, `spoken-digits.test.ts`, `amounts.test.ts`, `copilot-sets.test.ts`, `packages/db/tests/security/copilot-notes.test.ts` |
 | AI-06 | 2 | — | — |
 | NFR-01 | 0, 1 | P3, P1, P2b | `apps/web/scripts/js-budget.test.ts` with `pnpm --filter web js-budget`; `packages/domain/tests/commands/run-probe.test.ts` (the delivery check); timings `pnpm spike:lists`, `pnpm --filter @shakti/domain spike:account360`, `pnpm spike:import` |
-| NFR-02 | 7 | — | — |
+| NFR-02 | 7 | LT1 | `tools/load/run.js` with k6 (on a developer machine, or `.github/workflows/load-test.yml` against staging by hand; `docs/04-architecture-appendix/load-test.md`); `tools/load/lib/*.test.mjs` and `tools/load/seed/*.test.mjs` with `node --test` |
 | NFR-03 | 0, 7 | G1 | `apps/web/tests/ready.test.ts` |
 | NFR-04 | 0, 1 | X1 | `packages/db/tests/security/role-entity-matrix.test.ts` and the rest of `packages/db/tests/security/`; `packages/db/tests/security/role-editor.test.ts`, `packages/domain/tests/commands/admin-roles.test.ts`, `apps/web/e2e/roles.spec.ts` |
 | NFR-05 | 0, 1 | P1 | `packages/contracts/src/masking/identity-numbers.test.ts`, `apps/web/src/observability/sentry-scrub.test.ts` |

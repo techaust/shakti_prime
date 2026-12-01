@@ -299,6 +299,11 @@ const ACTIONS = {
   'procurement.item_vendor.set': 'itemVendorSet',
   'procurement.quote.record': 'vendorQuoteRecord',
   'procurement.quote.withdraw': 'vendorQuoteWithdraw',
+  // J3 customer documents and requirements.
+  'documents.document.file': 'documentFile',
+  'documents.document.unfile': 'documentUnfile',
+  'documents.document.view': 'documentView',
+  'documents.requirement.set': 'documentRequirementSet',
   // TC2 Tally ingest.
   'tally.batch.ingest': 'tallyBatchIngest',
   'tally.snapshot.record': 'tallySnapshotRecord',
@@ -350,6 +355,9 @@ const ACTIONS = {
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
   'finance.milestone.refresh': 'milestonesFellDue',
+  // FN3 collections.
+  'finance.reminder.send': 'paymentReminderSend',
+  'finance.ageing.export': 'ageingExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -663,6 +671,11 @@ const CODE_GROUPS = [
   'hubKind',
   'binKind',
   'stockReason',
+  // J3 customer documents and requirements
+  'documentKind',
+  'documentRequirement',
+  'documentStep',
+  'documentState',
   // R3 warranty claims
   'warrantyClaimState',
   'warrantySettlement',
@@ -690,6 +703,8 @@ const CODE_GROUPS = [
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // FN3: whose outstanding an ageing export covered.
+  'ageingKind',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -882,6 +897,9 @@ const FIELD_KINDS = [
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
   ['labelNote', 'text'],
+  // FN3: an ageing view exported.
+  ['ageingKind', 'ageingKind'],
+  ['rowCount', 'number'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1093,6 +1111,16 @@ const FIELD_KINDS = [
   ['quoteValidFrom', 'date'],
   ['restored', 'number'],
   ['quoteValidUntil', 'date'],
+  // J3 customer documents and requirements (never a digit of an identity number).
+  ['documentKind', 'documentKind'],
+  ['requirementKey', 'documentRequirement'],
+  ['sensitive', 'yesNo'],
+  ['identityNumbers', 'number'],
+  ['documentState', 'documentState'],
+  ['unfiledReason', 'text'],
+  ['stepKey', 'documentStep'],
+  ['mandatory', 'yesNo'],
+  ['acceptedKinds', 'documentKinds'],
   // R3 warranty claims (never a cost).
   ['claimNo', 'text'],
   ['claimState', 'warrantyClaimState'],
@@ -1132,6 +1160,7 @@ const FIELD_KINDS = [
   ['phoneOnRecord', 'yesNo'],
   ['office', 'text'],
   ['joinedOn', 'date'],
+  // A J3 requirement's and an HR1 employee's state alike.
   ['active', 'yesNo'],
   ['leftOn', 'date'],
   ['shiftName', 'text'],
@@ -1173,6 +1202,7 @@ const FIELD_KINDS = [
   ['projectNo', 'text'],
   ['projectState', 'projectState'],
   ['scheme', 'subsidyScheme'],
+  // A project's flow, and the flow a document requirement belongs to (J3), the same two values.
   ['flow', 'projectFlow'],
   ['templateVersionId', 'recorded'],
   ['milestones', 'number'],
@@ -1374,6 +1404,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'sizingReasons' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'sizingReason', values };
+  }
+  if (kind === 'documentKinds' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentKind', values };
   }
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');

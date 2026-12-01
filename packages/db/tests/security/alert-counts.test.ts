@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestVoicePrincipal,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -135,7 +136,7 @@ describe('app.alert_counts() (G2 alerts)', () => {
   it('counts failed and waiting rows, caps and voice use, and answers no payload, number or name', async () => {
     // A payload and a display name that must never come back.
     const secretNumber = '919812345678';
-    const secretName = `Never Shown ${newId().slice(-6)}`;
+    const secretName = `Never Shown ${testTag(6)}`;
     const payload = { entry: [{ changes: [{ value: { from: secretNumber } }] }] };
     const sha = () => createHash('sha256').update(newId()).digest('hex');
     const person = newId();

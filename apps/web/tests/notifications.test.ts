@@ -15,6 +15,8 @@ import {
   createTestTeam,
   createTestUser,
   principalFor,
+  testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import {
   executeCommand,
@@ -136,13 +138,9 @@ function post(
   return handler(new Request(url, { method: 'POST', headers, body }));
 }
 
-const RUN = newId().slice(-6);
-let numbers = 0;
+const RUN = testTag(6);
 function phone(): string {
-  numbers += 1;
-  return `95${RUN.replace(/[^0-9]/g, '3')
-    .padEnd(6, '3')
-    .slice(0, 6)}${String(numbers).padStart(2, '0')}`;
+  return testPhone();
 }
 
 let owner: Principal;

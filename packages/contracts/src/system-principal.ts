@@ -108,6 +108,11 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // orders they may belong to, links, applies and undoes through definers, and reads no voucher,
     // order or customer by a person's rule.
     { key: 'finance.recon.match', scope: 'all' },
+    // FN3: the daily payment reminders (`finance.reminder.send`): it reads the company's due
+    // milestones and queues each reminder on the customer's chat through three definers, and reads
+    // no order or customer by a person's rule. A loan-gated milestone's loan is read through
+    // app.order_loan_gate() with finance.milestones.process above.
+    { key: 'finance.reminders.process', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

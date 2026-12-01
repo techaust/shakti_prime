@@ -5,3 +5,6 @@ export { attachProformaPdf } from './attach-proforma-pdf';
 export { refreshMilestones, settleCancelledOrder } from './order-followups';
 // TC3 reconciliation
 export { linkVoucher, reconcileVouchers, unlinkVoucher } from './reconciliation';
+// FN3 collections.
+export { sendPaymentReminder } from './reminders';
+export { exportAgeing } from './ageing-export';

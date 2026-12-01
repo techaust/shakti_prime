@@ -10,6 +10,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  inLetters,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -175,8 +176,8 @@ describe('shadowReport', () => {
 
   it('names a company pipeline by its own name, whatever its key', async () => {
     const id = newId();
-    const key = `own_pipeline_${id.slice(-8)}`;
-    const name = `Borewell service ${id.slice(-4)}`;
+    const key = `own_pipeline_${inLetters(id.slice(-8))}`;
+    const name = `Borewell service ${inLetters(id.slice(-4))}`;
     await asMigrator(
       (m) => m`insert into pipelines (id, entity_id, key, name, segment)
                values (${id}, ${ENTITY}, ${key}, ${name}, 'farmer_pumps')`,
