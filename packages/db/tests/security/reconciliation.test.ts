@@ -20,13 +20,14 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
   tierId,
   withoutContext,
 } from '../../src/testing/index';
 
 /** The company the vouchers are reconciled in, and another; TC2's suites use companies 1 to 3. */
 const E = 4;
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY = `TC3 ${RUN} one`;
 const connector = newId();
 const owner = newId();

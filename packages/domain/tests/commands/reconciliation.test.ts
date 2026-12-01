@@ -19,9 +19,12 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
+  testGstin,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -55,20 +58,23 @@ import { newConnectorKey } from '../../src/tally/connector-key';
 // every amount, number and GSTIN is a synthetic test value, never a client figure.
 
 const E = 3;
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const COMPANY = `TC3 ${RUN} Agro Solar Hub`;
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
 const guidBase = newId();
 const guid = (n: number): string => `${guidBase}-${n.toString(16)}`;
 /**
- * A synthetic GSTIN of this run (state 08, a PAN-shaped middle drawn from the run's id, then Z), so
- * no earlier run's customer shares it.
+ * The synthetic GSTIN numbered `n` in this file (state 08, from `testGstin()`), the same for each
+ * call with `n`, so no other file's or earlier run's customer shares it.
  */
-const letters = RUN.slice(0, 5).replace(/[0-9a-f]/g, (c) =>
-  String.fromCharCode(65 + parseInt(c, 16)),
-);
-const digits = (parseInt(RUN.slice(5), 16) % 10_000).toString().padStart(4, '0');
-const gstin = (n: number): string => `08${letters}${digits}F1Z${n.toString(36).toUpperCase()}`;
+const gstins = new Map<number, string>();
+const gstin = (n: number): string => {
+  const known = gstins.get(n);
+  if (known) return known;
+  const { gstin: made } = testGstin('08');
+  gstins.set(n, made);
+  return made;
+};
 
 let exec: Principal;
 let accounts: Principal;
@@ -134,7 +140,7 @@ async function order(
   const id = newId();
   const accountId = options.accountId ?? newId();
   // Numbers are capitals, as every series writes them; a Buyer Order No. is read in capitals.
-  const soNo = `TC3/SO/${RUN}/${id.slice(-6)}`.toUpperCase();
+  const soNo = `TC3/SO/${RUN}/${inLetters(id.slice(-6))}`.toUpperCase();
   const advance = newId();
   const balance = newId();
   await asMigrator((m) =>
@@ -348,7 +354,7 @@ describe('finance.recon.match: the platform links only a unique match (question 
   it("links by a proforma's number to the proforma", async () => {
     const o = await order();
     const proforma = newId();
-    const proformaNo = `TC3/PI/${RUN}/${proforma.slice(-6)}`.toUpperCase();
+    const proformaNo = `TC3/PI/${RUN}/${inLetters(proforma.slice(-6))}`.toUpperCase();
     await asMigrator(
       (
         m,
