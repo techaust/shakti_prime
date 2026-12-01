@@ -119,3 +119,149 @@ export const ExpenseReimbursementExportDto = z
   })
   .strict();
 export type ExpenseReimbursementExportDto = z.infer<typeof ExpenseReimbursementExportDto>;
+
+/**
+ * Finance › Expense claims (`/finance/expenses`): a company's claims past their draft, by view.
+ * `waiting` holds the claims whose next step the caller may take, never their own, oldest first;
+ * each state's view is newest first.
+ */
+export const EXPENSE_APPROVAL_VIEWS = [
+  'waiting',
+  'submitted',
+  'manager_approved',
+  'approved',
+  'rejected',
+  'reimbursed',
+] as const;
+export const ExpenseApprovalViewSchema = z.enum(EXPENSE_APPROVAL_VIEWS);
+export type ExpenseApprovalView = z.infer<typeof ExpenseApprovalViewSchema>;
+
+export const EXPENSE_APPROVAL_PAGE_LIMIT = 50;
+
+export const ListExpenseClaimsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    view: ExpenseApprovalViewSchema,
+    /** The last row of the page before, as `nextCursor` gave it. */
+    cursor: z.string().max(80).nullable().default(null),
+  })
+  .strict();
+export type ListExpenseClaimsInput = z.input<typeof ListExpenseClaimsInput>;
+
+/** One claim in the approvers' list: whose, when sent, its total and how many lines are over. */
+export const ExpenseApprovalRowDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    person: z.string(),
+    state: ExpenseClaimStateSchema,
+    submittedAt: z.iso.datetime(),
+    total: MoneySchema,
+    overLimitLines: z.number().int().nonnegative(),
+    /** The caller's own claim: never theirs to decide. */
+    mine: z.boolean(),
+  })
+  .strict();
+export type ExpenseApprovalRowDto = z.infer<typeof ExpenseApprovalRowDto>;
+
+export const ExpenseApprovalPageDto = z
+  .object({
+    items: z.array(ExpenseApprovalRowDto),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+export type ExpenseApprovalPageDto = z.infer<typeof ExpenseApprovalPageDto>;
+
+/** `/finance/expenses/[id]`: one claim as its approvers see it. */
+export const ReadExpenseClaimInput = z.object({ id: IdSchema, entityId: EntityIdSchema }).strict();
+export type ReadExpenseClaimInput = z.infer<typeof ReadExpenseClaimInput>;
+
+/** A step taken: by whom (their name) and when. */
+export const ExpenseStepDto = z.object({ by: z.string(), at: z.iso.datetime() }).strict();
+export type ExpenseStepDto = z.infer<typeof ExpenseStepDto>;
+
+export const ExpenseApprovalLineDto = z
+  .object({
+    id: IdSchema,
+    category: ExpenseCategorySchema,
+    spentOn: DateOnlySchema,
+    amount: MoneySchema,
+    description: z.string(),
+    receiptFileId: IdSchema.nullable(),
+    /** The job the spend is for, its number when the caller reads the job; null is overhead. */
+    project: z.object({ id: IdSchema, projectNo: z.string().nullable() }).strict().nullable(),
+    overLimit: z.boolean(),
+    /** The limit the line had when the claim was submitted; null for none. */
+    policyLimit: MoneySchema.nullable(),
+    /** By how much the line is over its limit; null when it is not. */
+    overBy: MoneySchema.nullable(),
+  })
+  .strict();
+export type ExpenseApprovalLineDto = z.infer<typeof ExpenseApprovalLineDto>;
+
+export const ExpenseApprovalClaimDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    person: z.string(),
+    state: ExpenseClaimStateSchema,
+    total: MoneySchema,
+    submittedAt: z.iso.datetime(),
+    managerApproval: ExpenseStepDto.nullable(),
+    accountsApproval: ExpenseStepDto.nullable(),
+    rejection: ExpenseStepDto.extend({ reason: z.string() }).strict().nullable(),
+    reimbursedAt: z.iso.datetime().nullable(),
+    mine: z.boolean(),
+    /** The steps the caller may take now. */
+    can: z
+      .object({ managerApprove: z.boolean(), accountsApprove: z.boolean(), reject: z.boolean() })
+      .strict(),
+    lines: z.array(ExpenseApprovalLineDto),
+  })
+  .strict();
+export type ExpenseApprovalClaimDto = z.infer<typeof ExpenseApprovalClaimDto>;
+
+/** `/finance/expenses/reimbursements`: a company's runs, newest first, at most 24. */
+export const ListExpenseReimbursementsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ListExpenseReimbursementsInput = z.infer<typeof ListExpenseReimbursementsInput>;
+
+export const EXPENSE_REIMBURSEMENT_LIST_LIMIT = 24;
+
+export const ExpenseReimbursementListDto = z
+  .object({ runs: z.array(ExpenseReimbursementDto) })
+  .strict();
+export type ExpenseReimbursementListDto = z.infer<typeof ExpenseReimbursementListDto>;
+
+/** What paying a month would take: the approved claims not yet paid, and their total. */
+export const PreviewExpenseReimbursementInput = z
+  .object({ entityId: EntityIdSchema, month: ExpenseMonthSchema })
+  .strict();
+export type PreviewExpenseReimbursementInput = z.infer<typeof PreviewExpenseReimbursementInput>;
+
+/** The most claims the preview lists; its count and total cover them all. */
+export const EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT = 200;
+
+export const ExpenseReimbursementPreviewDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: ExpenseMonthSchema,
+    monthEnd: DateOnlySchema,
+    /** The month is still running in India, so it cannot be paid yet. */
+    open: z.boolean(),
+    /** The month already has its run. */
+    paid: z.boolean(),
+    claimCount: z.number().int().nonnegative(),
+    total: MoneySchema,
+    claims: z.array(
+      z
+        .object({
+          id: IdSchema,
+          person: z.string(),
+          approvedAt: z.iso.datetime(),
+          total: MoneySchema,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ExpenseReimbursementPreviewDto = z.infer<typeof ExpenseReimbursementPreviewDto>;

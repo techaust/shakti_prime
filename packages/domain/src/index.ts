@@ -1151,6 +1151,12 @@ export {
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
+export {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from './queries/finance/expense-approval';
 export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,

@@ -1,13 +1,30 @@
 import {
   DomainError,
+  EXPENSE_APPROVAL_PAGE_LIMIT,
+  EXPENSE_REIMBURSEMENT_LIST_LIMIT,
+  EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT,
   ExpenseCategorySchema,
+  hasGrant,
+  IdSchema,
+  ListExpenseClaimsInput,
+  ReadExpenseClaimInput,
+  type ExpenseApprovalClaimDto,
+  type ExpenseApprovalPageDto,
   type ExpenseCategory,
+  type ExpenseClaimState,
   type ExpenseReimbursementDto,
   type ExpenseReimbursementExportDto,
+  type ExpenseReimbursementListDto,
+  type ExpenseReimbursementPreviewDto,
+  type ListExpenseReimbursementsInput,
+  type PreviewExpenseReimbursementInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import type { z } from 'zod';
+import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { monthEndOf } from './stock-valuation';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Tx = QueryContext['tx'];
@@ -153,5 +170,361 @@ export async function readReimbursementExport(
         categories: (categories.get(claim.id) ?? []).sort(),
       };
     }),
+  };
+}
+
+function requireCompany(ctx: QueryContext, entityId: number): void {
+  if (!ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'company outside the request scope', {
+      reason: 'config_company_scope',
+    });
+  }
+}
+
+/** The caller's own employee records in a company: their own claims are never theirs to decide. */
+async function ownEmployeeIds(ctx: QueryContext, entityId: number): Promise<string[]> {
+  const e = schema.employees;
+  const rows = await ctx.tx
+    .select({ id: e.id })
+    .from(e)
+    .where(and(eq(e.userId, ctx.principal.id), eq(e.entityId, entityId)));
+  return rows.map((r) => r.id);
+}
+
+/** What the caller may decide at all, by their grants (row security narrows a team approver). */
+function deciderGrants(ctx: QueryContext) {
+  return {
+    manager: hasGrant(ctx.principal.permissions, 'finance.expense.approve', 'team'),
+    verify: hasGrant(ctx.principal.permissions, 'finance.expense.verify', 'entity'),
+  };
+}
+
+type ClaimListRow = Pick<
+  typeof schema.expenseClaims.$inferSelect,
+  'id' | 'entityId' | 'employeeId' | 'state' | 'submittedAt' | 'total'
+>;
+
+function encodeCursor(row: ClaimListRow): string {
+  return `${row.submittedAt?.toISOString() ?? ''}|${row.id}`;
+}
+
+function decodeCursor(cursor: string | null): { at: Date; id: string } | undefined {
+  if (cursor === null) return undefined;
+  const [at, id] = cursor.split('|');
+  const when = new Date(at ?? '');
+  if (id === undefined || !IdSchema.safeParse(id).success || Number.isNaN(when.getTime())) {
+    throw new DomainError('validation_failed', 'not a page of this list', {
+      reason: 'list_cursor_invalid',
+    });
+  }
+  return { at: when, id };
+}
+
+/**
+ * Finance › Expense claims (FN5): a company's claims past their draft, a page at a time, under the
+ * caller's own row security. `waiting` holds the submitted claims when the caller decides the
+ * manager step and the manager-approved ones another person approved when they hold
+ * `finance.expense.verify`, never their own, oldest first; a state's view is newest first. The
+ * index `(entity_id, state, submitted_at, id)` serves each state, and the waiting list reads its
+ * two states apart and merges them.
+ */
+export async function listExpenseClaims(
+  ctx: QueryContext,
+  rawInput: z.input<typeof ListExpenseClaimsInput>,
+): Promise<ExpenseApprovalPageDto> {
+  const input = ListExpenseClaimsInput.parse(rawInput);
+  requireCompany(ctx, input.entityId);
+  const after = decodeCursor(input.cursor);
+  const limit = EXPENSE_APPROVAL_PAGE_LIMIT;
+  const own = await ownEmployeeIds(ctx, input.entityId);
+  const c = schema.expenseClaims;
+  const columns = {
+    id: c.id,
+    entityId: c.entityId,
+    employeeId: c.employeeId,
+    state: c.state,
+    submittedAt: c.submittedAt,
+    total: c.total,
+  };
+  const notMine = own.length === 0 ? [] : [notInArray(c.employeeId, own)];
+  let rows: ClaimListRow[];
+  if (input.view === 'waiting') {
+    const can = deciderGrants(ctx);
+    const page = (state: string, extra: SQL[]) =>
+      ctx.tx
+        .select(columns)
+        .from(c)
+        .where(
+          and(
+            eq(c.entityId, input.entityId),
+            eq(c.state, state),
+            ...notMine,
+            ...extra,
+            ...(after === undefined
+              ? []
+              : [
+                  sql`(${c.submittedAt}, ${c.id}) > (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
+                ]),
+          ),
+        )
+        .orderBy(asc(c.submittedAt), asc(c.id))
+        .limit(limit + 1);
+    const [submitted, managed] = await Promise.all([
+      can.manager ? page('submitted', []) : Promise.resolve([]),
+      can.verify
+        ? page('manager_approved', [
+            sql`${c.managerApprovedBy} is distinct from ${ctx.principal.id}::uuid`,
+          ])
+        : Promise.resolve([]),
+    ]);
+    rows = [...submitted, ...managed]
+      .sort(
+        (a, b) =>
+          (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0) ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      )
+      .slice(0, limit + 1);
+  } else {
+    rows = await ctx.tx
+      .select(columns)
+      .from(c)
+      .where(
+        and(
+          eq(c.entityId, input.entityId),
+          eq(c.state, input.view),
+          ...(after === undefined
+            ? []
+            : [
+                sql`(${c.submittedAt}, ${c.id}) < (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
+              ]),
+        ),
+      )
+      .orderBy(desc(c.submittedAt), desc(c.id))
+      .limit(limit + 1);
+  }
+  const more = rows.length > limit;
+  const shown = rows.slice(0, limit);
+  const ids = shown.map((r) => r.id);
+  const people = await readClaimants(ctx.tx, ids);
+  const l = schema.expenseLines;
+  const over =
+    ids.length === 0
+      ? []
+      : await ctx.tx
+          .select({ claimId: l.claimId, n: count() })
+          .from(l)
+          .where(
+            and(inArray(l.claimId, ids), eq(l.entityId, input.entityId), eq(l.overLimit, true)),
+          )
+          .groupBy(l.claimId);
+  const overBy = new Map(over.map((o) => [o.claimId, o.n]));
+  const last = shown[shown.length - 1];
+  return {
+    items: shown.map((row) => ({
+      id: row.id,
+      entityId: row.entityId,
+      person: people.get(row.id)?.name ?? '',
+      state: row.state as ExpenseClaimState,
+      submittedAt: (row.submittedAt ?? new Date(0)).toISOString(),
+      total: row.total,
+      overLimitLines: overBy.get(row.id) ?? 0,
+      mine: own.includes(row.employeeId),
+    })),
+    nextCursor: more && last !== undefined ? encodeCursor(last) : null,
+  };
+}
+
+async function principalNames(ctx: QueryContext, ids: readonly (string | null)[]) {
+  const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+  if (wanted.length === 0) return new Map<string, string>();
+  const p = schema.principals;
+  const rows = await ctx.tx
+    .select({ id: p.id, name: p.displayName })
+    .from(p)
+    .where(inArray(p.id, wanted));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/**
+ * `/finance/expenses/[id]` (FN5): one claim past its draft as the caller reads it, with its lines
+ * (each over-limit line with the limit it had and by how much it is over), who took each step and
+ * when, and the steps the caller may take now: never on their own claim, the manager step and a
+ * rejection in their scope, Accounts' step never by the manager approver.
+ */
+export async function readExpenseClaim(
+  ctx: QueryContext,
+  rawInput: ReadExpenseClaimInput,
+): Promise<ExpenseApprovalClaimDto> {
+  const input = ReadExpenseClaimInput.parse(rawInput);
+  requireCompany(ctx, input.entityId);
+  const c = schema.expenseClaims;
+  const [claim] = await ctx.tx
+    .select()
+    .from(c)
+    .where(and(eq(c.id, input.id), eq(c.entityId, input.entityId)))
+    .limit(1);
+  const claimant =
+    claim === undefined ? undefined : (await readClaimants(ctx.tx, [claim.id])).get(claim.id);
+  if (
+    claim === undefined ||
+    claim.state === 'draft' ||
+    claimant === undefined ||
+    claim.submittedAt === null
+  ) {
+    throw new DomainError('not_found', `claim ${input.id} is not readable`, {
+      reason: 'expense_claim_missing',
+    });
+  }
+  const l = schema.expenseLines;
+  const lines = await ctx.tx
+    .select()
+    .from(l)
+    .where(and(eq(l.claimId, claim.id), eq(l.entityId, claim.entityId)))
+    .orderBy(asc(l.spentOn), asc(l.id));
+  const projectIds = [
+    ...new Set(lines.flatMap((line) => (line.projectId === null ? [] : [line.projectId]))),
+  ];
+  const p = schema.projects;
+  const projects =
+    projectIds.length === 0
+      ? []
+      : await ctx.tx
+          .select({ id: p.id, projectNo: p.projectNo })
+          .from(p)
+          .where(and(inArray(p.id, projectIds), eq(p.entityId, claim.entityId)));
+  const projectNo = new Map(projects.map((row) => [row.id, row.projectNo]));
+  const names = await principalNames(ctx, [
+    claim.managerApprovedBy,
+    claim.approvedBy,
+    claim.rejectedBy,
+  ]);
+  const own = await ownEmployeeIds(ctx, claim.entityId);
+  const mine = own.includes(claim.employeeId);
+  const grants = deciderGrants(ctx);
+  const inScope =
+    hasGrant(ctx.principal.permissions, 'finance.expense.approve', 'entity') ||
+    (grants.manager && claimant.managerId !== null && own.includes(claimant.managerId));
+  const step = (by: string | null, at: Date | null) =>
+    by === null || at === null ? null : { by: names.get(by) ?? '', at: at.toISOString() };
+  const rejection = step(claim.rejectedBy, claim.rejectedAt);
+  return {
+    id: claim.id,
+    entityId: claim.entityId,
+    person: claimant.name,
+    state: claim.state as ExpenseClaimState,
+    total: claim.total,
+    submittedAt: claim.submittedAt.toISOString(),
+    managerApproval: step(claim.managerApprovedBy, claim.managerApprovedAt),
+    accountsApproval: step(claim.approvedBy, claim.approvedAt),
+    rejection: rejection === null ? null : { ...rejection, reason: claim.rejectionReason ?? '' },
+    reimbursedAt: claim.reimbursedAt?.toISOString() ?? null,
+    mine,
+    can: {
+      managerApprove: !mine && claim.state === 'submitted' && grants.manager && inScope,
+      accountsApprove:
+        !mine &&
+        claim.state === 'manager_approved' &&
+        grants.verify &&
+        claim.managerApprovedBy !== ctx.principal.id,
+      reject:
+        !mine &&
+        (claim.state === 'submitted' || claim.state === 'manager_approved') &&
+        grants.manager &&
+        inScope,
+    },
+    lines: lines.map((line) => {
+      const over =
+        line.overLimit && line.policyLimit !== null
+          ? moneyFromPaise(toPaise(line.amount) - toPaise(line.policyLimit))
+          : null;
+      return {
+        id: line.id,
+        category: ExpenseCategorySchema.parse(line.category),
+        spentOn: line.spentOn,
+        amount: line.amount,
+        description: line.description,
+        receiptFileId: line.receiptFileId,
+        project:
+          line.projectId === null
+            ? null
+            : { id: line.projectId, projectNo: projectNo.get(line.projectId) ?? null },
+        overLimit: line.overLimit,
+        policyLimit: line.policyLimit,
+        overBy: over,
+      };
+    }),
+  };
+}
+
+/** `/finance/expenses/reimbursements`: a company's runs, newest first. */
+export async function listExpenseReimbursements(
+  ctx: QueryContext,
+  input: ListExpenseReimbursementsInput,
+): Promise<ExpenseReimbursementListDto> {
+  requireCompany(ctx, input.entityId);
+  const r = schema.expenseReimbursements;
+  const rows = await ctx.tx
+    .select()
+    .from(r)
+    .where(eq(r.entityId, input.entityId))
+    .orderBy(desc(r.monthEnd))
+    .limit(EXPENSE_REIMBURSEMENT_LIST_LIMIT);
+  return { runs: rows.map(toReimbursementDto) };
+}
+
+/**
+ * What paying a company's month would take (FN5): the approved claims not yet paid that were
+ * approved before the next month began in India, with their count and total, as
+ * `app.expense_reimburse_month()` selects them; whether the month is still running or already
+ * paid. Read under the caller's own row security (`finance.payment.write` for the company).
+ */
+export async function previewExpenseReimbursement(
+  ctx: QueryContext,
+  input: PreviewExpenseReimbursementInput,
+  now: Date,
+): Promise<ExpenseReimbursementPreviewDto> {
+  requireCompany(ctx, input.entityId);
+  const monthEnd = monthEndOf(input.month);
+  const c = schema.expenseClaims;
+  const until = sql`((${monthEnd}::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
+  const where = and(
+    eq(c.entityId, input.entityId),
+    eq(c.state, 'approved'),
+    sql`${c.approvedAt} < ${until}`,
+  );
+  const [totals] = await ctx.tx
+    .select({ n: count(), total: sql<string>`coalesce(sum(${c.total}), 0)::numeric(14, 2)::text` })
+    .from(c)
+    .where(where);
+  const claims = await ctx.tx
+    .select({ id: c.id, approvedAt: c.approvedAt, total: c.total })
+    .from(c)
+    .where(where)
+    .orderBy(asc(c.approvedAt), asc(c.id))
+    .limit(EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT);
+  const people = await readClaimants(
+    ctx.tx,
+    claims.map((claim) => claim.id),
+  );
+  const r = schema.expenseReimbursements;
+  const [run] = await ctx.tx
+    .select({ id: r.id })
+    .from(r)
+    .where(and(eq(r.entityId, input.entityId), eq(r.monthEnd, monthEnd)))
+    .limit(1);
+  return {
+    entityId: input.entityId,
+    month: input.month,
+    monthEnd,
+    open: monthEnd >= istCalendarDate(now),
+    paid: run !== undefined,
+    claimCount: totals?.n ?? 0,
+    total: totals?.total ?? '0.00',
+    claims: claims.map((claim) => ({
+      id: claim.id,
+      person: people.get(claim.id)?.name ?? '',
+      approvedAt: (claim.approvedAt ?? new Date(0)).toISOString(),
+      total: claim.total,
+    })),
   };
 }

@@ -115,7 +115,8 @@ export const CLIENT_SCOPES = {
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
   // FN3: the ageing view; FN4: the month-end stock check.
-  '/finance': ['collections', 'common', 'stockValuation'],
+  // FN5: the expense claims, their payments and the months' names.
+  '/finance': ['collections', 'common', 'finance', 'stockValuation'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],

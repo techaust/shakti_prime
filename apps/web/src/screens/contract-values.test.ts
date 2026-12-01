@@ -191,6 +191,10 @@ import {
   EXPENSE_CLAIM_MAX_LINES,
   ExpenseCategorySchema,
   ExpenseClaimStateSchema,
+  // FN5 expense approval and reimbursement
+  ExpenseApprovalViewSchema,
+  EXPENSE_REJECTION_REASON_MAX,
+  EXPENSE_REJECTION_REASON_MIN,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
@@ -364,6 +368,10 @@ import {
   EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
   EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
   EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
+  // FN5 expense approval and reimbursement
+  EXPENSE_APPROVAL_VIEWS as EXPENSE_APPROVAL_VIEWS_WEB,
+  EXPENSE_REJECTION_REASON_MAX as EXPENSE_REJECTION_REASON_MAX_WEB,
+  EXPENSE_REJECTION_REASON_MIN as EXPENSE_REJECTION_REASON_MIN_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
@@ -561,6 +569,10 @@ describe('the contract values copied for the browser', () => {
     expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
     expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
     expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
+    // FN5 expense approval and reimbursement
+    expect(EXPENSE_APPROVAL_VIEWS_WEB).toEqual(ExpenseApprovalViewSchema.options);
+    expect(EXPENSE_REJECTION_REASON_MIN_WEB).toBe(EXPENSE_REJECTION_REASON_MIN);
+    expect(EXPENSE_REJECTION_REASON_MAX_WEB).toBe(EXPENSE_REJECTION_REASON_MAX);
     for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
     expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
       false,
