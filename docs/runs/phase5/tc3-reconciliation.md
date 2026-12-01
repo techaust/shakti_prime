@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
-| State | prep after #339 blocked at the audit (01-12-2026): `main` `06d9c373` taken in, migrations 0300 to 0302, parts 1 to 3 green, part 4 fails only on `pnpm audit` (glob GHSA-qxr8-q827-836c, on `main` too); journeys and baselines not run |
-| Next step | the lead answers the glob advisory on `main` (a bump or an ignore, the owner's `checks-ok`), then part 4 again and the journeys and Linux baselines on the three projects; the pull request waits for the owner's `checks-ok` (`js-budget.json`) |
+| State | prepped for integration after #339: `main` `06d9c373` taken in, migrations 0300 to 0302, parts 1 to 3 green, part 4 green but for the glob advisory the lead answered (#340), the three projects' baselines verified (01-12-2026) |
+| Next step | the lead's light re-take of `main` if FN4 (#337) merges first (TC3's migrations then move by two), then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
 
 ## Brief
 Build [phase5 §7.1](../../03-roadmap-appendix/phase5.md#71-tc3-reconciliation) as written, with questions 4 (a), 5 (a) and 11 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -340,7 +340,7 @@ Took `main` `747b63db` (J5, R3 #317, #323 to #328: SR1, the outbox route flake, 
 - **For the lead (the slice's own pictures, not changed here):** in `reconciliation-find-order`, the masks of the queue row behind the dialog are drawn across the dialog. In each project they cover parts of its text and field. The pictures are stable (all three verify runs passed), but the dialog is only partly checked. Masking only the dialog's own changing values, or taking the picture after the row's masks are dropped, would fix it. That is the slice's call.
 - **Not changed:** finding 8 waits for the owner, as before. `js-budget.json` is in this branch's diff (its own `/finance/reconciliation` entry and the two raises), so the pull request waits for the owner's `checks-ok`.
 
-### Integration prep after 339, 01-12-2026, seat (cloud VM, worktree `/home/user/shakti-wt/tc3-reconciliation`, Postgres 54331, app 3031; integrate.sh on 54340): blocked at the audit
+### Integration prep after 339, 01-12-2026, seat (cloud VM, worktree `/home/user/shakti-wt/tc3-reconciliation`, Postgres 54331, app 3031; integrate.sh on 54340): prepped
 Opus 5.5 at high. `main` `06d9c373` (J3 #329, LT1 #333, FN3 #335, #334, #331, #336, DR1 #338, #339) was taken in by the merge commit `8c4ef61b`, from the pre-merge commit `b7889ae1` (saved in `../tc3-reconciliation-premerge.sha`), as slice-integration §5 says.
 - **`merge-union.py`** ran before `git add` on 15 list files and left no hunk. I read each of its 21 union hunks against `main`, and each adds only TC3's lines. The files: the journey seed and users, the finance contracts, `permissions.ts`, `system-principal.ts`, the seeded permissions and role grants, the schema index, the matrix fixture, the testing lists, `grants` and `role-entity-matrix`, the finance commands' index, `reader-parity` and the agent refusal sweep.
 - **`merge-json.py`** on `en.json`: no key changed on both sides. **`merge-copylint.py`** on the copy-lint config.
@@ -386,7 +386,7 @@ Their journal times are 1796078177417, 1796078178417 and 1796078179417, after #3
 - **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 78 files, 2,478 tests; domain 132 files, 1,879; web 49 files, 569 (2 skipped: J3's `customer-documents.test.ts` cases that need the real OCR). `db:verify`: every migration is applied as it is on disk.
 - **`audit build jsbudget gitleaks`:** `=== INTEGRATION FAILED`, on `audit` alone after `832463ca`. build rc=0; jsbudget "Every page is within its budget (90 pages)"; gitleaks "28 commits scanned", "no leaks found".
 
-**Blocked:** `pnpm audit --audit-level=moderate` fails on an advisory published since the morning's preps:
+**The audit** (blocked, then answered by the lead): `pnpm audit --audit-level=moderate` fails on an advisory published since the morning's preps:
 
 ```
 │ moderate            │ Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`
@@ -404,4 +404,24 @@ Severity: 1 moderate
 
 The merge did not cause it. TC3's lockfile is `main`'s, unchanged, and the same command fails in F4's worktree, which also holds `main`'s lockfile. It fails on `main` and on every branch until the advisory is answered. Answering it means either bumping `glob` past 14.0.5 (a package change) or adding the advisory to the audit's ignore list (a checks change that waits for the owner's `checks-ok`). Neither is a prep's to make, so the prep stops here.
 
-**Not done:** the journeys and the Linux baselines on the three projects. They need a fresh database each run (`fresh-db.sh shakti-pg-tc3-reconciliation 54331`), as the prep after R3 did. The 16 pictures the merge took from `main` are expected to change: the Reconciliation menu entry on desktop, and the Reconciliation home card beside J3's and FN3's cards. Finding 8 still waits for the owner. `js-budget.json` is in the branch's diff, so the pull request waits for `checks-ok`.
+**After the lead's answer** (lane 257): the advisory is the same on `main` and every branch. The lead's #340 (`fix/audit-glob-advisory`) lists it as reviewed and waits for the owner's `checks-ok`. It is not taken in here, no package or checks file changed, and the lead counts the audit step as answered. Everything else in part 4 had passed.
+
+**One more clash with no conflict marker, found by the journeys:** TC3's journey seed (`e2e/setup/reconciliation.ts`) and FN3's collections seed both made company 1's orders `SS/SO/2026-27/9111` to `9113`. TC3's seed runs first, so FN3's `ensureConfirmedOrder()` found TC3's dealer orders by their numbers. Those orders were already planned and their dealers have no chat, so FN3's reminder job sent no reminder and its ageing view showed nothing due. The first desktop-light update run failed `collections.spec.ts:29` and `:81` (2 failed, 280 passed). `26c52350` moves TC3's three orders to 9121 to 9123, free across the journeys, with a comment naming FN3's 9111 to 9113 and FN1's 9101 to 9106. TC3's vouchers (`RCT/9111` to `9113`) and GSTINs clash with nothing, so they stay.
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, each run on its own fresh database from `fresh-db.sh shakti-pg-tc3-reconciliation 54331`, then `db:migrate` and `db:seed`; the update run used `--update-snapshots=changed`, and the verify run used a second fresh database):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 282 passed, 1 skipped; 7 pictures changed | 282 passed, 1 skipped, nothing changed | `9cb84b3a` |
+| desktop-dark | 267 passed, 16 skipped; 7 changed | 267 passed, 16 skipped, nothing changed | `65474cd6` |
+| phone | 267 passed, 16 skipped; 2 changed | 267 passed, 16 skipped, nothing changed | `ed4a6bfa` |
+
+The desktop-light skip is J3's `documents.spec.ts:48` upload, and the 16 skipped on the other two projects are the desktop-light-only journeys, both as on `main`.
+
+Each changed picture was measured against its committed one, and I opened crops of every home page changed and of a menu picture:
+- **The menu's mask one entry (34 px) taller**, for Reconciliation, and nothing else (7,582 pixels in the 223 × 34 strip of the menu column), in five desktop pictures per theme: `admin` design, `agents` admin-agents, `finance` order payments for Accounts, `integrations` health and `pipelines` settings. These are the pictures the merge took from `main` at the conflicts, which lacked TC3's entry.
+- **The home pages' Where to go cards gain the Reconciliation card**, after Tally checks for Accounts and after Tally connector for the Executive. The cards after it move along. The Executive's desktop page grows 108 px and Accounts' desktop page keeps its length. On the phone both pages grow 110 px. These are `targets.spec.ts`'s Accounts and Executive home pictures in all three projects.
+- TC3's own `reconciliation-find-order` and `reconciliation-waiting-receipt` did not change. The order number moved from 9111 to 9121, but its digits sit under the queue row's masks drawn across the dialog (the R3 prep's note: the field shows only "ss/"), and every verify passed.
+- No changed picture shows today's date, a notice or another value that changes from run to run.
+
+**Not done here:** the pull request. `js-budget.json` is in the branch's diff (its own `/finance/reconciliation` entry and `/catalogue`'s raise), so it waits for the owner's `checks-ok`, as does #340 for the audit. Finding 8 still waits for the owner. If FN4 (#337, 0300 and 0301) merges first, a light re-take moves TC3's migrations by two.
