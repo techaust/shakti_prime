@@ -8,6 +8,7 @@ Updated 01-12-2026 14:07 UTC by the lead of the push of 01-12 to 07-12-2026 (pla
 - Builds: the menu-budget slice (279, seat 4; `fix/shell-menu-budget`, brief by the lead). H4 is briefed (274) but built only when built-and-unmerged falls to 8 or fewer (now 13 with the menu slice).
 - Briefs drafted by seats (lead reads, edits, commits `brief: <slug> ready`, then a build lane): AG1 272, H4 274, HR2 275, FN5 277, RP1a 278, R2 280, J10 281, VC1 284.
 - Gate (reading 01-12 14:07 UTC, the same bars): lead wk 42 (line 80); seat 1 wk 79, above its line, max 1 until Thu 10:00 UTC; seat 2 wk 16 (line 18.5), max 3; seat 3 resets Tue 16:00 UTC, max 3; seat 4 wk 52 (line 67), max 4.
+- The owner (01-12 14:10 UTC): the lead's session takes work too when the seats bottleneck. Running in the lead's VM: D2's prep (lane 285 taken back; worktree /home/user/shakti-wt/d2-dispatch, db 54341), the HR3 and AG2 brief drafts (feat/hr3-incentives, feat/ag2-orchestrator). Seat 2 stays at 3 agents just over its weekly line (the owner's choice).
 - The lead's monitor script: scratchpad `watch-seats.sh` (re-create from this description if the VM is new: report/brief/review subjects on every seat-file branch, and PR states from #346).
 
 ## Merged on 29-11 (all CI-green; hosted steps done)
