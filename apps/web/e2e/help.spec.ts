@@ -40,7 +40,9 @@ test.describe('the help panel', () => {
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toBeVisible();
     // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    await snap(page, 'help-panel');
+    // The panel alone: a full-page picture showed the queue and the activity other journeys write,
+    // with its times, below the panel.
+    await snap(page, 'help-panel', { element: panel });
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
 
