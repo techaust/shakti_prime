@@ -2106,35 +2106,70 @@
       "idx": 300,
       "version": "7",
       "when": 1796078177417,
-      "tag": "0300_j9_visit_booking",
+      "tag": "0300_fn4_stock_valuation",
       "breakpoints": true
     },
     {
       "idx": 301,
       "version": "7",
       "when": 1796078178417,
-      "tag": "0301_j9_visit_booking_rls",
+      "tag": "0301_fn4_stock_valuation_rls",
       "breakpoints": true
     },
     {
       "idx": 302,
       "version": "7",
       "when": 1796078179417,
-      "tag": "0302_j9_review_fixes",
+      "tag": "0302_h3_stock_counts",
       "breakpoints": true
     },
     {
       "idx": 303,
       "version": "7",
       "when": 1796078180417,
-      "tag": "0303_j9_review_fixes_rls",
+      "tag": "0303_h3_stock_counts_rls",
       "breakpoints": true
     },
     {
       "idx": 304,
       "version": "7",
       "when": 1796078181417,
-      "tag": "0304_j9_recheck_fixes",
+      "tag": "0304_h3_count_availability",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1796078182417,
+      "tag": "0305_j9_visit_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1796078183417,
+      "tag": "0306_j9_visit_booking_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1796078184417,
+      "tag": "0307_j9_review_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1796078185417,
+      "tag": "0308_j9_review_fixes_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1796078186417,
+      "tag": "0309_j9_recheck_fixes",
       "breakpoints": true
     }
   ]

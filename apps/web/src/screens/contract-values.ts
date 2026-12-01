@@ -1,4 +1,10 @@
 import type {
+  // H3 stock counts
+  StockCountLineState,
+  StockCountScope,
+  StockCountState,
+  // FN4 stock valuation reconciliation
+  StockCheckTallySource,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest
@@ -1109,6 +1115,30 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// H3 stock counts
+/** A stock count's states (the `stock-count` machine), in the order a count moves. */
+export const STOCK_COUNT_STATES = [
+  'open',
+  'counting',
+  'review',
+  'posted',
+  'cancelled',
+] as const satisfies readonly StockCountState[];
+
+/** What a count covers. */
+export const STOCK_COUNT_SCOPES = [
+  'hub',
+  'bins',
+  'items',
+] as const satisfies readonly StockCountScope[];
+
+/** Where an item in a bin stands for its counter. */
+export const STOCK_COUNT_LINE_STATES = [
+  'to_count',
+  'counted',
+  'recount',
+] as const satisfies readonly StockCountLineState[];
+
 // R3 warranty claims
 /** The states of a warranty claim, in the order its steps run. */
 export const WARRANTY_CLAIM_STATES = [
@@ -1328,3 +1358,11 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
+// limits.
+export const STOCK_CHECK_TALLY_SOURCES = [
+  'entered',
+  'connector',
+] as const satisfies readonly StockCheckTallySource[];
+export const STOCK_CHECK_NOTE_MAX = 500;
+export const STOCK_CHECK_REASON_MAX = 300;
