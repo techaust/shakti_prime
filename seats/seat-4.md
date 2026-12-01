@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 01-12-2026 14:24 UTC
+updated: 01-12-2026 14:37 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -50,3 +50,19 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: brief: j11-handover-cmc drafted
 note: Phase 4 design, J11 (Handover, warranty and the CMC register; needs J1, merged, and J4 and D2, queued). Tier B. CMC for 5 years (phase4 §2). R3 (merged) owns warranty claims.
+
+lane: 296
+role: brief
+branch: feat/g3-phase3-exit
+run_file: docs/runs/phase3/g3-phase3-exit.md
+wait_for: none
+done_when: brief: g3-phase3-exit drafted
+note: Phase 3 design §9.2, G3 (the Phase 3 exit pack: the isolation sweep, the audit rehearsal on staging's seeded copy, runbooks, Sentry alerts as steps for the owner, measures in stock.md, the final-phase checklist, currentPhase). Tier A. Built last, once D2, H4 and R2 have merged (each briefed or queued on its branch). Also fold in Phase 3's open follow-ups that STATUS marks "3 / now" or "3 / any slice" where small (R3's app.installed_base_remove() and stock count lines; the hub pairing limit; H1's stock card cursor microseconds).
+
+lane: 297
+role: brief
+branch: feat/g4-phase4-exit
+run_file: docs/runs/phase4/g4-phase4-exit.md
+wait_for: none
+done_when: brief: g4-phase4-exit drafted
+note: Phase 4 design §9.3, G4 (the Phase 4 exit pack's engineering items; the pilot with engineers and the EAS rollout are people's and the final phase's). Tier A. Built last, once every Phase 4 slice has merged. Name what goes to the owner (Sentry alerts, EAS, Google Play) as numbered steps.
