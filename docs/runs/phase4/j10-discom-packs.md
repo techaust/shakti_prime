@@ -1,0 +1,168 @@
+# J10 DISCOM packs (Phase 4, wave 3)
+
+| | |
+|---|---|
+| Branch | `feat/j10-discom-packs` on GitHub, from `main` `31e56c06` (the brief only); the lead takes `main` into it once J4 has merged, before the build lane opens |
+| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a worker, a machine effect, a new file purpose and definers over customer and site data |
+| Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits this brief; the build lane opens once J4 (`feat/j4-subsidy`) has merged, with D2 (`feat/d2-dispatch`) ahead of it in the queue, and `main` is taken into this branch. J10 unblocks only G4, so at the cap of 8 it waits for room |
+
+## Brief
+Build [phase4 §8.3](../../03-roadmap-appendix/phase4.md#83-j10-discom-packs) as written, with question 4 (a): generic single-line diagram, earthing and structural-declaration templates, filled from the project's records with no field typed again (PRD PRJ-03's second criterion), until the client sends each DISCOM's format (§11, §12 question 7). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and the render worker's pattern in `apps/web/src/print/documents.ts` (ADR 0009). Points the design leaves to you, settled here:
+
+**What it needs on `main` before the build:** J3 (merged, #329); J4 (queued, `feat/j4-subsidy`: the subsidy tables, the `subsidy-gate` machine with its `build_pack` effect marked for J10, the Subsidy tab); D2 (queued ahead of J4, `feat/d2-dispatch`: `dispatch_serials`, the installed serials). J8 (the serial's DCR certificate number) is not needed: print it if J8 is on `main` when you build, else leave a named follow-up for J8.
+
+1. **Where a pack lives: a table of its own, `discom_packs`** (lead to confirm), not a J3 `documents` row. J3's documents are the customer's own papers through the masking path, with `filed_by_kind` person or classifier. Filing a generated PDF there would widen J3's kind and `filed_by_kind` checks, and put the company's own document among the customer's masked papers.
+   - Columns: `id`, `entity_id`, `project_id`, `gate_id`, `gate` (the gate's key), `reason` (`submitted`, `resubmitted` or `prepared`), `state` (`preparing` or `ready`), `file_id` (null until ready), `requested_by`, `requested_at`, `ready_at`.
+   - Keys: a composite foreign key to J4's gate with its project and company (`subsidy_gates`), and one to `files` with the company. An index on `(project_id, gate_id, requested_at desc)` serves the tab's list.
+   - Each request is a new row, and earlier packs stay. A row changes only once, from `preparing` to `ready` with its file.
+   - Row security forced. Read on `app_user` and `app_reader` exactly as J4's `subsidy_applications` is read (`projects.read` for the company, or `own` through `app.project_is_mine()`), so an engineer on the project opens the pack they sent.
+   - No request role inserts or updates. Two definers write it, each checking its permission in the body, with `search_path = ''`, revoked from `public` and `readonly_reporter`, and listed in DATABASE §4.1:
+     - `app.request_discom_pack(gate, reason)`: a person who writes the project (`projects.write`, `own` or wider), for a gate of a PM Surya Ghar flow that has not ended. It refuses an agent, the platform, a standard project, an ended flow (`discom_pack_flow_ended`) and another company.
+     - `app.attach_discom_pack(entity, pack, file)`: the worker (`files.process:entity`). It takes only a ready `discom_pack_pdf` file of the pack's company, once; the same file again changes nothing.
+   - The testing lists, a fixture row per company, a matrix rule, `NARROWER`, `enum-sync` for `reason` and `state`, and the retention list beside J1's projects (kept as the project is, `WORKSHOP_DEFAULTS.retention.projectYears`).
+2. **The file:** a new rendered purpose, `discom_pack_pdf`, in:
+   - `RENDERED_FILE_PURPOSES` and `files_purpose_check`;
+   - `app.file_purpose_grant()`: write `files.process:entity`, no generic read.
+
+   Both redefinitions carry every purpose of `main`'s latest when you build: D2, J6, F4 and HP1 each add or redefine one ahead of you in the queue. A policy `files_discom_pack_read` lets a caller read a ready file named by a pack they can read, so `openFile` (`apps/web/src/actions/files.ts`) opens it for the project's readers and nobody else (lead to confirm who reads).
+3. **When a pack is built** (the machine's `build_pack`):
+   - **On submit and resubmit:** `projects.subsidy.gate.submit` and `.resubmit` (J4's) each call J10's helper `requestDiscomPack(ctx, gate, reason)` in the same transaction, one line each in J4's `subsidy-gates.ts`. The helper calls the request definer and emits `print.document.requested` (`documentType` `discom_pack`, the pack's id, version 1).
+     - Mark `build_pack` in use in `subsidy-gate.ts`, and add it to `resubmit` (lead to confirm): a returned gate goes again with corrected records, so it gets a fresh pack.
+     - Run `machines:docs`. `print.document.requested` names the three commands in `emittedBy`.
+   - **By hand:** `projects.subsidy.pack.prepare` (`projects.write`, `minScope` own, people only, input `{ entityId, gateId }` and nothing else, strict) prepares a pack for a gate at its project's stage, in any gate state (lead to confirm). This covers three cases:
+     - a pack to send before the gate is recorded as sent;
+     - a render that failed;
+     - records corrected after the gate was sent.
+
+     Audited with the gate and the reason; no value.
+   - A failed render never undoes a gate's move: the gate's transaction only requests the pack.
+4. **The render** (`DOCUMENT_TYPES.discom_pack` in `apps/web/src/print/documents.ts`):
+   - `fileId` is the pack's id, so a repeated delivery records one file.
+   - `load` reads `loadDiscomPackForPrint()`, which calls a new definer, `app.discom_pack_for_print(pack)`. The definer requires `files.process:entity`, reads the pack's company only, and returns strict JSON parsed by its contract, as `app.proforma_for_print()` does. The letterhead comes from `loadCompanyLetterhead()` (U2), never the bank account.
+   - `attach` runs `projects.subsidy.pack.attach` (`files.process`, `minScope` entity, audited with no value), which calls the attach definer.
+   - Expand kits in the definer the way J4's `app.subsidy_module_lines()` does; do not call or redefine J4's definer, which is for the project's readers, not the worker.
+5. **What the pack prints, from records only.** Nothing comes from the command's input but ids.
+
+   | What | From |
+   |---|---|
+   | The installer | the company's legal name, address, GSTIN, letterhead and logo |
+   | The project | its number; the gate and when the pack was requested |
+   | The customer and site | `accounts.name`; the project's `customer_sites` row (address, village, tehsil, district, PIN, state, and the coordinates where recorded) |
+   | The connection | J4's application: DISCOM, consumer number, portal application number, sanctioned load (and whether it is locked) |
+   | The system supplied | the order's lines with kits expanded, by category and `specs_json`. Solar modules: count, Wp, total kWp, make (item name), DCR flag, ALMM reference. Inverters: kW, phase. Structure: material, kWp. Cables: cores, size, conductor. Batteries. |
+   | The system sized | the rooftop sizing the order's quote names (`quotes.sizing_id`): recommended kWp and module count, printed beside what was supplied (lead to confirm) |
+   | The installed serials | the serials of the order's delivered dispatches (D2's `dispatch_serials`), by item. Before any delivery, the section says none are delivered yet. J8's DCR certificate number per serial once J8 is on `main`. |
+   | The documents | the gate's stage's requirements (J3), each filed or missing, with the day it was filed |
+
+   - **A fact the records lack** prints "Not recorded yet", as the proof page does. The cover lists every missing fact, so the person corrects the record and prepares again. A pack is never refused for a missing fact; J4's documents rule decides the submission (lead to confirm).
+   - **Documents** are printed by their requirement's label only: never a document's content, image, number or last four digits, and a sensitive kind by label only. The pack is read by the project's readers, who may lack `documents.sensitive.read`. So no identity digit, not even the last four, appears on the pack, in its loader's output or in a log (lead to confirm).
+   - **No money:** no price, rate, cost or value of any kind.
+6. **The templates** (`apps/web/src/print/discom-pack-template.ts`, with a pure `apps/web/src/print/sld.ts`). One A4 PDF per pack, light, on the company's letterhead, in four parts, each starting a new page (lead to confirm one PDF rather than three):
+   1. **The cover:** the facts above, what is not recorded yet, and the stage's documents.
+   2. **The single-line diagram:** inline SVG drawn by a pure `singleLineDiagram(facts)`, unit-tested.
+      - It runs from the array through the DC side, the inverter and the AC side to the net meter and the DISCOM's grid, with the earthing marks.
+      - It draws only components and ratings the records name; no fuse, isolator or surge-protector rating is invented.
+      - Colours come from the light print tokens only.
+   3. **The earthing declaration:** the recorded facts, and no measured values, since none are recorded. A checklist item that records them comes with the client's format (§11).
+   4. **The structural declaration:** the structure's material and capacity, and the array it carries.
+
+   Every printed word is a `print.discomPack.*` key in `en.json` under the copy lint. The declarations state the recorded facts and one generic declaration sentence each; the lead reads their wording at review. The signatory block prints the company's name and "Authorised signatory" with lines for a signature, a name and a date in ink. No person is named, since who signs is the client's answer (§12 question 7).
+7. **The screen:** in J4's Subsidy tab, each gate's card lists its packs, newest first.
+   - Each pack shows when and why it was requested, by whom, and either Being prepared or Open the pack (`openFile`).
+   - Prepare the pack is offered to whoever writes the project, at the gate's stage.
+   - It is one line in J4's `subsidy-panel.tsx`, rendering J10's `components/projects/discom-packs.tsx`, loaded on demand so the project page stays within its JavaScript budget.
+   - A pack being prepared is waited for as Q1's labels dialog waits for its sheet, with a time limit. After it, the tab says the pack is taking longer than usual and offers Prepare again.
+   - No new page and no menu entry (lead to confirm).
+8. **The read:** `listDiscomPacks(entityId, projectId)`, a strict DTO with the pack's id, gate, reason, state, request time, requester's name, ready time and file id. It runs through `executeQuery()` on both pools, with its `reader-parity` entry. `EXPLAIN (ANALYZE)` evidence under the policies is in `packages/domain/tests/spike/discom-packs-explain.ts`.
+9. **Journeys:** `apps/web/e2e/discom-packs.spec.ts`, with J4's journey fixtures or its own projects (numbers no other seed uses), axe and snapshots, every time and date masked:
+   - a Project Manager prepares a pack before sending the gate, sends it (a second pack is requested) and opens the ready pack;
+   - a General Manager returns the gate and the Project Manager sends it again, which adds a third pack;
+   - an engineer on another project sees no pack.
+
+   A light pixel snapshot of the pack's four pages from a fixture joins `apps/web/e2e/print.spec.ts` (lead to confirm).
+10. **The print budget:** the budget is the render route's 60 s (`maxDuration`, ADR 0009), as Q1 measured its labels against it.
+    - With real Chromium, render a pack for a 10 kWp project with 25 modules, 25 serials and every document listed: three warm runs and one cold, with the page count and size.
+    - Record the numbers in the report and in `docs/04-architecture-appendix/print.md`'s Numbers (lead to confirm the document edit).
+    - Structure tests go in `templates.test.ts`: escaping, light only, the letterhead, "Not recorded yet", and no identity digits.
+11. **Acceptance:** PRJ-03's second criterion through every path: submit, resubmit and prepare from the screen, each command called directly, and the agent refusal sweep. §13's J10 row covers packs from records only and the print budget.
+
+**Early check (Tier B):** once the table, the definers, the file purpose, the three paths that request a pack, the attach and the loader are committed with their tests, write a short report and push `report: j10-discom-packs early check`, then stop. The tests to commit first:
+- `packages/db/tests/security/discom-packs.test.ts`:
+  - **Reads**, on both pools: the manager, the engineer on the project, an engineer on no project, a role without `projects.read`, another company's manager, and no context.
+  - **Writes:** no request role inserts or updates.
+  - **The request definer** refuses an agent, the platform, a standard project, an ended flow and another company.
+  - **The attach definer** takes only `files.process` with a ready `discom_pack_pdf` file of the same company, once.
+  - **The file** is read only through its pack.
+  - **The print definer** refuses without `files.process` and for another company. Its JSON carries no identity digit, for a customer whose identity document holds a last four, and no price, rate or cost.
+- `packages/domain/tests/commands/discom-packs.test.ts`:
+  - submit, resubmit and prepare each request one pack and emit `print.document.requested` of type `discom_pack`; the denied, wrong-company and happy-path cases for each;
+  - **No field typed again:** prepare's input with an extra key is refused. A changed consumer number and site village show in the next pack's loader output, while the earlier pack's file stays as it was.
+- `apps/web/tests/discom-pack-render.test.ts`, as `purchase-order-render.test.ts`: the worker renders a pack, records the file and attaches it; a repeated delivery records one file.
+
+Files owned: `discom_packs` and its migrations; `packages/contracts/src/projects/discom-packs.ts`; `packages/domain/src/commands/projects/discom-pack*.ts`, `packages/domain/src/queries/projects/discom-packs.ts` and `discom-pack-print.ts`; `apps/web/src/print/discom-pack-template.ts`, `sld.ts` and their tests; `apps/web/src/components/projects/discom-packs.tsx`; `apps/web/src/actions/discom-packs.ts`; `apps/web/e2e/discom-packs.spec.ts`. One line or block each, under a comment naming J10, in J4's `subsidy-gates.ts` (the two calls), `subsidy-gate.ts` (`build_pack` in use, and on `resubmit`) and `subsidy-panel.tsx` (the render line).
+
+Do not touch:
+- **J4's subsidy rules:** the guards, the gate rules, the sanctioned-load lock, `app.subsidy_module_lines()`, the queue page.
+- **J3's records:** the masking path, `documents`, `identity_documents` and their checks.
+- **Other slices' work:** the serial's DCR certificate number (J8); the `handover_kit` document type (J11); D2's dispatch tables and challan (read only); the quote, proforma, purchase order and challan templates.
+- **The shared print styles:** `apps/web/src/print/styles.ts` only by addition.
+
+Review checklist:
+- every printed value traces to a record, and no command input but ids;
+- no identity digit, price, rate or cost on the pack, in its loader's output or in a log;
+- the pack and its file are read only by the project's readers, on both pools;
+- the print definer refuses without `files.process` and for another company;
+- submit and resubmit each make one pack, and a repeated delivery makes one file;
+- a failed render leaves the gate's move intact;
+- light, A4 and the letterhead, inside the print budget;
+- `app.file_purpose_grant()` and `files_purpose_check` carry every purpose of `main`'s latest.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead.
+  - Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules.
+  - This file is your brief. [The Phase 4 design](../../03-roadmap-appendix/phase4.md) (§1, §3, §4, §5, §10, §13, §14 and your slice's section) is its source.
+  - `CLAUDE.md` calls every session the lead; that does not apply to you.
+  - Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`).
+  - Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there.
+  - Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Run your journeys after `pnpm --filter web e2e:seed`. If sign-in fails on your seat, run them up to the sign-in and say in the report which were not run. The seat's integration prep makes the Linux baselines.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: j10-discom-packs <stage>` and push.
+  - The stages are `early check`, `done`, `fixes` and `blocked`.
+  - The lead reads only the branch.
+- **Questions:** nobody answers in the session.
+  - For a minor gap, take the reasonable call, record it under "Assumptions" and continue.
+  - When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: j10-discom-packs blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last when your build lane opens (0304 on 01-12-2026; the slices queued ahead of J4 add more). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the queue of 01-12-2026, STATUS's In progress, in merge order):** F4 attendance and expenses, J6 QC and labour cost lines, TC3 payment reconciliation, D2 dispatch, TC4 connector updates, J9 visit booking, HP1 help and guides, AU1 agent autonomy, DP1 privacy rights, J4 subsidy, J7 WhatsApp documents and SR1 part two, with the `@sparticuz/chromium` 158 pull request.
+- They merge while you build, so `main` moves under you. J8 and F3 of wave 3 may be built beside you too.
+- Touch no file those slices own, and keep to your own files and the shared registration points.
+- D2, J6, F4 and HP1 each redefine `app.file_purpose_grant()` and `files_purpose_check`, and D2 and HP1 add to the print registry: build on `main`'s latest definitions.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are:
+- `en.json`, `WORKSHOP_DEFAULTS` and `nav.ts`;
+- the permission catalogue and seed;
+- the event catalogue and worker registry, and `MACHINES_IN_USE`;
+- the file purposes and the print registry;
+- the testing lists and the retention list;
+- `turbo.json` and `.env.example`.
+
+## Report
+
+## Review
