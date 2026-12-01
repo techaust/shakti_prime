@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-hardening` on GitHub, from `main` (after #325 and #327; last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): sign-in mails, a definer's check, a migration of channel policies |
-| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check |
-| State | early check |
-| Next step | the lead reads the early check's diff, then the builder continues to done (L9, the sessions panel and its journey, L3) |
+| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done |
+| State | done |
+| Next step | the lead: a fresh slot database and `pnpm test:security` (see the done report), then review and integration |
 
 ## Brief
 Fix the engineering findings of SR1 part one that need no owner decision. The findings, with their evidence and the fix the reviewer proposes, are in `docs/runs/phase7/sr1-security-review.md` (Report, Findings), on `main` once #328 merges and on `origin/feat/sr1-security-review` until then. Read `docs/04-architecture-appendix/asvs-l2.md` for each one's requirement.
@@ -98,4 +98,47 @@ Tier A, so this stops at the early check: the migrations, the commands and query
 **Unfinished or uncertain**
 - Not built yet (next lane): L9; L1's server actions, the panel on Settings › Profile and its journey with axe; L3.
 - The migrations are numbered 0292 to 0295 after `main`'s 0291; the lead renumbers them.
+
+### 01-12-2026, seat (cloud VM, worktree `sr1-hardening`, Postgres 54331, app 3031): done
+Continued from `6d7e4f1a0` after the lead read the early check. `main` was not taken in.
+
+**What was built**
+- **L9, JSON routes.** `refuseNonJson()` beside `readTextWithin` in `apps/web/src/request-body.ts` (with `saysJson()`): 415, `validation_failed` with the reason `content_type_not_json` (`notJsonFailure()` in `apps/web/src/api-failure.ts`, copy `errors.content_type_not_json`), for any type other than `application/json` (any parameters, any case) or none, asked before the body is read. Used by every route the reviewer lists: `/api/v1/auth/mobile/token`, `/refresh`, `/revoke`, `/api/v1/sync/push` and `/api/v1/ingest/leads`. `apiJson()` in `api-failure.ts` sets `Content-Disposition: attachment`; `apiFailure()` answers through it (every error envelope), and so do the JSON answers of the mobile, sync, ingest, files, Tally connector, voice, ringing, Realtime token, integration health and replay, and health routes.
+- **M2, follow-up from the review of the early check:** each account mail's wait is bounded: `ACCOUNT_MAIL_TIMEOUT_MS` = 5 seconds in `create-auth.ts` (the SES client sets no time limit of its own, so this is the bound); past it the answer goes out, the send carries on, and the wait is logged as `auth.mail_failed`, as is a later failure of that send.
+- **L1, "Where you are signed in".** Server actions `apps/web/src/actions/sign-ins.ts`: `listOwnSignIns` (the current session marked from the session itself), `endOwnSession` and `signOutOwnPhone`, each checking the current password first through Better Auth's `verifyPassword` (in-process; `/verify-password` is capped at 5 a minute per address by `RATE_LIMIT_RULES`; a wrong one answers `password_incorrect`), then the command; the password is never passed on or recorded (contracts `EndOwnSessionRequest`, `SignOutOwnPhoneRequest`). Ending the current browser is refused (`session_is_current`; the profile menu's Sign out does that). Screens: `components/profile/sign-ins-section.tsx` (server, on Settings › Profile under the password change), `sign-ins-panel.tsx` (browsers with this one marked, then phones, Sign out per row) and `sign-out-form.tsx` (the dialog asking for the password, loaded on first use with the dialog's and toasts' libraries). `useDeviceName` moved to `components/users/device-name.ts` (re-exported from the sessions sheet). Copy `profile.signIns.*`.
+- **L3, the password box.** `PasswordInput` in `packages/ui/src/password-input.tsx` (exported from the index and as `@shakti/ui/password-input`): a Show password toggle inside the box on its right, centred on its line, `aria-pressed`, naming the box it controls, drawn once the page runs in the browser; a plain strength line under a new password (characters typed against the minimum, then that the breach check runs on save), read out politely. The field hooks it needs moved to `packages/ui/src/field-control.ts` (re-exported from `field.tsx` and `input.tsx`), so the public pages load no other part of the kit. `apps/web/src/components/auth/password-text-input.tsx` gives the auth forms' look and messages; used on sign-in, set-password (password with the strength line, confirm), change password (current, new with the strength line, confirm) and the authenticator set-up's password; the sign-out dialog uses `PasswordInput` itself. Copy `fields.password.*`.
+- Journey `apps/web/e2e/sign-ins.spec.ts` (2 journeys, axe on the sign-in page, the profile with the panel and the open dialog); the seed gives each project a field engineer with one phone signed in (`signInsUsers`, `e2e/setup/seed.ts`, `e2e/support/users.ts`).
+- Documents: API §1 (content type), SECURITY §2 (passwords), design system §6 (password box).
+
+**Tests added or changed in this lane**
+- `apps/web/src/request-body.test.ts`, 2 new (unit): JSON in any case and with parameters passes; other types or none answer 415 with the envelope and the attachment header.
+- `apps/web/tests/mobile-auth.test.ts`, 3 new: token, refresh and revoke answer 415 and sign in, rotate or revoke nothing; a typed JSON body still works.
+- `apps/web/tests/sync.test.ts`, 1 new; `apps/web/tests/lead-ingest.test.ts`, 1 new: 415 and nothing applied or recorded; the success answers are attachments.
+- `apps/web/tests/auth.test.ts`, 1 new: a mail that hangs does not hold the answer past its bound, and is logged.
+- `packages/ui/src/password-input.test.tsx`, 3 new (unit): hidden at first with no toggle in the server's HTML; the field's id, error and description plus the strength line; no strength line unless asked.
+- `apps/web/e2e/sign-ins.spec.ts`, 2 journeys.
+
+**Checks run** (all through the lock)
+- `pnpm typecheck`: "Tasks: 12 successful, 12 total". `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: "catalogues and templates are clean". Whole-repository `pnpm lint`: exit 0.
+- Unit tests: `@shakti/db` "Tests 171 passed (171)"; `@shakti/domain` "Tests 3253 passed (3253)"; `@shakti/contracts` "Tests 347 passed (347)"; `@shakti/ui` "Tests 110 passed (110)"; `web` "Tests 1357 passed | 1 skipped (1358)".
+- `pnpm build` and `pnpm --filter web js-budget`: "Every page is within its budget (87 pages)"; `/settings/profile` 197.3 kB of 200, `/sign-in` 168.1 of 175, `/two-factor` 167.1, `/set-password` 166.2. The first build of this lane went over on many pages (a `'use client'` module keeps every export, and the kit's index and `field.tsx` brought `tailwind-merge` to the public pages); the password box's own module, the field hooks' module, the lazy dialog and the device name's module brought every page back under.
+- Security suite files of this slice, on the slot database: web `auth`, `ready`, `mobile-auth`, `lead-ingest` "Tests 96 passed (96)" (`sync.test.ts` "Tests 60 passed" with `mobile-auth` and `lead-ingest` earlier in the lane); domain `own-sign-ins`, `agent-refusals`, `reader-parity` "Tests 79 passed (79)"; db `identity-scope`, `realtime-policies`, `mobile-devices`, `user-company-scope`, `grants`, `enum-sync` "Tests 335 passed (335)".
+- **The whole `pnpm test:security` is not clean on the slot database now, and needs a fresh one.** First run of the lane (after the journeys' seed): db "1 failed | 2353 passed", `alert-counts.test.ts` refused by the e2e seed's own `agent_configs` row for `agent:copilot` in company 3 (the suite inserts the same scope); a database the seed has not touched does not have it. I then ran `turbo run test:security --continue` without `--concurrency=1`, so the three suites ran at once on one database; that left the domain suites' stock balances on the role × company fixture's bin, and since then `projects`, `schedule` and `role-entity-matrix` fail to clean the fixture (`stock_balances_bin_fk`), with knock-on failures in the domain and web `projects` tests. None of these touches this slice's files. The lead's run on a fresh slot database is the proof; the last whole clean run on a fresh database is the early check's (db 2354, domain 1817, web 558).
+- Journeys (`pnpm build`, `pnpm --filter web e2e:seed`, then `playwright test e2e/sign-ins.spec.ts e2e/public.spec.ts e2e/profile.spec.ts e2e/admin.spec.ts`): both sign-ins journeys pass in desktop-light, desktop-dark and phone, with axe; "the sign-in page sends only the words it uses, within its weight (WEB-1)" passes in all three. Every other failure is a screenshot against the baselines, expected on this VM and on pictures this slice changes (sign-in, set-password, two-factor, profile, which is now longer), plus the profile journey's retry, which cannot reuse its first try's authenticator code; no picture is committed. The lead makes the Linux baselines (`sign-ins.spec.ts` takes none).
+
+**For the lead**
+- A fresh slot database, then `pnpm test:security` (above).
+- L12: the hosted migration on dev is the proof that the migrating role can create the policies on `realtime.messages`.
+- `packages/ui/package.json` gains an `exports` entry (`./password-input`); no `scripts` key changed, so it is not a checks change.
+
+**Follow-up, not built:** a mail for a reused authenticator code (ASVS 2.8.5), as the lead decided.
+
+**Assumptions (decisions the brief did not settle)**
+- L9 covers the routes the reviewer lists, as the lead's note says. The other routes our own clients call with JSON (`/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/*`, `/realtime/token`, `/connector/tally/*`, `/admin/integrations/replay`) are not checked yet, though every one of their clients sends `application/json`; the QStash workers and the vendors' webhooks keep their own types (LiveKit sends `application/webhook+json`, Exotel a form). Their answers and every error envelope are attachments already.
+- 415 is answered with the code `validation_failed` and its own reason rather than a new error code, so `ERROR_CODES` and the published envelope stay as they are.
+- A failed password check before a sign-out is not written to the audit trail (it is capped, and the sign-out itself is audited by its command).
+- The toggle is drawn only once the page runs in the browser: it does nothing without script, and the public pages stay within their weight.
+- The strength line counts characters and says the breach check runs on save; the breach check itself stays on the server.
+
+**Skills loaded:** `add-command` (in the first lane).
 
