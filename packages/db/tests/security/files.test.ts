@@ -52,6 +52,9 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // F4: a check-in's selfie and an expense line's receipt, each by the person themselves.
   attendance_selfie: { key: 'hr.attendance.record', scope: 'own' },
   expense_receipt: { key: 'finance.expense.submit', scope: 'own' },
+  // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
+  arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
+  challan_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -77,7 +80,16 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   // F4: nobody holds either wider than their own; HR reads every selfie as well (below).
   attendance_selfie: 'hr.attendance.record',
   expense_receipt: 'finance.expense.submit',
+  // D2: the arrival photo and the challan's PDF, read with the stock.
+  arrival_photo: 'inventory.stock.read',
+  challan_pdf: 'inventory.stock.read',
 };
+
+/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
+const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
+  'arrival_photo',
+  'challan_pdf',
+]);
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
 
@@ -170,6 +182,8 @@ describe('a file is read by its purpose (0062)', () => {
         }
         const read = READ[purpose];
         if (read === undefined) return false;
+        // D2: the dispatch files are read by a person only (files_dispatch_people).
+        if (PEOPLE_ONLY.has(purpose) && role.startsWith('agent:')) return false;
         return read === 'company' || hasGrant(principal.permissions, read, 'entity');
       })
         .map((p) => `${p}@1`)

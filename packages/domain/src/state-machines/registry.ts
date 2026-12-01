@@ -109,6 +109,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'customer_loan',
   // F4 attendance and expense capture
   'expense_claim',
+  // D2 dispatch
+  'dispatch',
   // J5 scheduling board
   'schedule_slot',
 ]);

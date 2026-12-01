@@ -60,7 +60,12 @@ export interface WorkshopDefaults {
     readonly kitPricing: 'fixed';
   };
   readonly credit: { readonly exposureCountsConfirmedOrders: boolean };
-  readonly dispatch: { readonly ewayBillThresholdPaise: bigint };
+  readonly dispatch: {
+    readonly ewayBillThresholdPaise: bigint;
+    // D2 dispatch
+    /** Hours before an e-way bill's validity lapses that the watch warns of it (STOCK-3). */
+    readonly ewayWarningHours: number;
+  };
   // H1 stock ledger
   readonly stock: {
     /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
@@ -419,6 +424,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   dispatch: {
     /** BLUEPRINT §8.4: consignment value in paise above which a dispatch needs an e-way bill (₹50,000). */
     ewayBillThresholdPaise: 5_000_000n,
+    // D2 dispatch
+    /** Phase 3 design §8.1, §10: the watch warns six hours before a validity lapses. For STOCK-3. */
+    ewayWarningHours: 6,
   },
   // H1 stock ledger
   stock: {

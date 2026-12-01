@@ -186,7 +186,6 @@
     "order_voucher_missing": "The Tally invoice for this order hasn't arrived yet. Try again after the next update from Tally.",
     "order_payments_outstanding": "This order still has payments due. Close it once everything is paid.",
     "order_already_dispatched": "Part of this order is already on its way, so it can't be cancelled. Cancel the dispatch first.",
-    "eway_bill_missing": "This consignment needs an e-way bill. Record the e-way bill number, its validity and the vehicle before it leaves.",
     "eway_bill_expired": "The e-way bill for this consignment has lapsed. Extend it or make a new one before it leaves.",
     "loan_gate_pending": "This dispatch waits for the customer's loan. It can leave once the loan reaches the agreed stage.",
     "dcr_serials_unvalidated": "Some panel serial numbers are not checked yet. Check every serial before the material goes out.",
@@ -771,7 +770,33 @@
     "stock_count_transition_not_allowed": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
-    "stock_check_missing": "This month has no stock check yet. Record one first."
+    "stock_check_missing": "This month has no stock check yet. Record one first.",
+    "eway_bill_required": "This consignment needs an e-way bill. Record the e-way bill number and its validity before it leaves.",
+    "vehicle_required": "Record the vehicle on the e-way bill before the consignment leaves, and send it in that vehicle.",
+    "eway_bill_not_yet_valid": "This e-way bill is not valid yet. Wait until its validity starts, or correct the dates on a new entry.",
+    "eway_bill_taken": "This e-way bill number is already recorded on another dispatch. Check the number, or make a new e-way bill for this consignment.",
+    "dispatch_transfer_uncosted": "Some items in this transfer have no stock value in this company yet, so it can't be marked ready. Ask Accounts to record their value, then try again.",
+    "dispatch_missing": "This dispatch is not there any more. Refresh the page to see the dispatches.",
+    "dispatch_order_missing": "This order is not there any more. Refresh the page and choose the order again.",
+    "dispatch_order_not_open": "Only a confirmed order that is not yet fully dispatched can be sent.",
+    "dispatch_hub_missing": "That hub has no dispatch bin in use. Add one to the hub, or send from another hub.",
+    "dispatch_receiving_bin_missing": "The hub you are sending to has no receiving bin in use. Add one to that hub first.",
+    "dispatch_transit_bin_missing": "There is no transit bin for these two hubs. Add one to the transit hub first.",
+    "dispatch_transfer_same_hub": "Choose a different hub to send the stock to.",
+    "dispatch_already_open": "This order already has a dispatch from this hub that has not left. Finish or cancel that one first.",
+    "dispatch_nothing_reserved": "Nothing of this order is held at that hub. Choose the hub that holds its stock.",
+    "dispatch_line_invalid": "Check the items: each in use, kept in stock, listed once, with a quantity above zero.",
+    "dispatch_line_missing": "That line is not on this dispatch. Refresh the page and try again.",
+    "dispatch_pick_shape": "Scan each serial number for this item, or enter a quantity for an item without serial numbers.",
+    "dispatch_pick_exceeds": "That is more than is left to pick on this line. Enter a smaller quantity.",
+    "dispatch_pick_unreserved": "Less of this item is held for the order at this hub than you entered. Pick what is held.",
+    "dispatch_serial_repeated": "The same serial number is scanned twice. Scan each one once.",
+    "dispatch_serial_not_reserved": "This serial number is not held for this order at this hub. Pick one from the bin the order's stock is in.",
+    "dispatch_serial_not_in_hub": "This serial number is not free in a storage bin of this hub. Scan another one.",
+    "dispatch_nothing_picked": "Pick at least one item before marking the dispatch ready.",
+    "dispatch_package_lines": "Each package must hold items of this dispatch, never more than was picked.",
+    "stock_dispatch_only": "Stock is picked and sent only from its dispatch. Open the dispatch to do this.",
+    "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it."
   },
   "auth": {
     "signIn": {
@@ -896,7 +921,8 @@
     "financeAgeing": "Payments due by age",
     "settingsDocumentRequirements": "Document requirements",
     "inventoryCounts": "Stock counts",
-    "stockValuationChecks": "Month-end stock check"
+    "stockValuationChecks": "Month-end stock check",
+    "inventoryDispatch": "Dispatch"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1014,7 +1040,8 @@
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
-      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end."
+      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
+      "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival."
     },
     "progress": {
       "period": {
@@ -2370,7 +2397,16 @@
       "countPost": "Stock count posted",
       "countCancel": "Stock count cancelled",
       "stockValuationRecord": "Month-end stock check recorded",
-      "stockValuationRevise": "Month-end stock check corrected"
+      "stockValuationRevise": "Month-end stock check corrected",
+      "dispatchCreate": "Dispatch made",
+      "dispatchPick": "Dispatch picked",
+      "dispatchReady": "Dispatch ready to leave",
+      "ewayBillRecord": "E-way bill recorded",
+      "dispatchDepart": "Dispatch left the hub",
+      "dispatchDeliver": "Dispatch delivered",
+      "dispatchCancel": "Dispatch cancelled",
+      "ewayWatch": "E-way bills on the road checked",
+      "challanPdfAttach": "Delivery challan printed"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2473,7 +2509,11 @@
       "warrantyRejected": "Warranty claim rejected",
       "warrantyClosed": "Warranty claim closed",
       "warrantyReplaced": "Warranty replacement given",
-      "warrantyRmaRaised": "Faulty item sent to the supplier"
+      "warrantyRmaRaised": "Faulty item sent to the supplier",
+      "dispatchDeparted": "Dispatch left the hub",
+      "ewayAlert": "E-way bill on the road lapses soon or has lapsed",
+      "dispatchDelivered": "Dispatch delivered",
+      "dispatchCancelled": "Dispatch cancelled"
     },
     "sheet": {
       "title": "{action}",
@@ -2945,7 +2985,16 @@
       "countScope": "What the count covers",
       "serialsCounted": "Serial numbers counted",
       "countNote": "Note on the count",
-      "monthEnd": "Month ending"
+      "monthEnd": "Month ending",
+      "dispatchState": "Dispatch status",
+      "dispatchKind": "Kind of dispatch",
+      "dispatchNo": "Dispatch number",
+      "challanNo": "Challan number",
+      "vehicleNo": "Vehicle",
+      "packageCount": "Packages",
+      "ewayBillNo": "E-way bill number",
+      "ewayValidUntil": "E-way bill valid until",
+      "alerted": "Dispatches warned of"
     },
     "values": {
       "percent": "{value}%",
@@ -3258,6 +3307,18 @@
         "all": "Customers and dealers",
         "customer": "Customers",
         "dealer": "Dealers"
+      },
+      "dispatchState": {
+        "draft": "Being picked",
+        "ready": "Ready to leave",
+        "in_transit": "On the way",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled"
+      },
+      "dispatchKind": {
+        "delivery": "Delivery",
+        "collect": "Collected at the hub",
+        "transfer": "Transfer between hubs"
       }
     }
   },
@@ -3499,6 +3560,39 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print"
+    },
+    "challan": {
+      "title": "Delivery challan",
+      "titleTransfer": "Delivery challan for stock transfer",
+      "number": "Challan number",
+      "date": "Date",
+      "order": "Order number",
+      "dispatch": "Dispatch number",
+      "to": "Deliver to",
+      "collect": "Collected at",
+      "from": "Sent from",
+      "transferTo": "Sent to",
+      "gstin": "GSTIN",
+      "placeOfSupply": "Place of supply",
+      "state": "{state} ({code})",
+      "vehicle": "Vehicle",
+      "driver": "Driver",
+      "ewayBill": "E-way bill",
+      "packages": "Packages",
+      "columns": {
+        "position": "No.",
+        "item": "Item",
+        "hsn": "HSN",
+        "quantity": "Quantity",
+        "value": "Value with GST"
+      },
+      "kitPart": "Part of this kit",
+      "serials": "Serial numbers: {serials}",
+      "total": "Total value with GST",
+      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
+      "received": "Received in good condition",
+      "printed": "Printed on {date}",
+      "fileName": "Delivery challan {number}.pdf"
     }
   },
   "imports": {
@@ -4358,7 +4452,9 @@
       "purchase_order_pdf": "Purchase order PDF",
       "proforma_pdf": "Proforma",
       "attendance_selfie": "Check-in photo",
-      "expense_receipt": "Expense receipt"
+      "expense_receipt": "Expense receipt",
+      "arrival_photo": "Photo of the material at the site",
+      "challan_pdf": "Delivery challan"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -4942,7 +5038,8 @@
       "hr_attendance_record": "Check in and out for themselves",
       "tally_connector_sync": "Send records from Tally",
       "finance_reminders_process": "Remind customers on WhatsApp of payments due",
-      "inventory_count_record": "Count stock"
+      "inventory_count_record": "Count stock",
+      "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -6181,7 +6278,9 @@
       "loan_rejected": "A lender turned down a loan for your customer",
       "reservation_expiring": "Stock held for an order is released soon",
       "project_order_cancelled": "The order of your project was cancelled",
-      "payments_not_planned": "An order's payments could not be planned"
+      "payments_not_planned": "An order's payments could not be planned",
+      "eway_bill_lapsing": "An e-way bill on the road lapses soon",
+      "eway_bill_lapsed": "An e-way bill on the road has lapsed"
     },
     "settings": {
       "title": "Notification settings",
@@ -6384,6 +6483,14 @@
     "payments_not_planned": {
       "title": "Payments not planned",
       "body": "A confirmed order's payments could not be planned from its payment terms, so it cannot be dispatched yet. Tap to open the order and plan them."
+    },
+    "eway_bill_lapsing": {
+      "title": "E-way bill lapses soon",
+      "body": "The e-way bill of a dispatch still on the road lapses within a few hours. Ask Accounts to extend it. Tap to open the dispatch."
+    },
+    "eway_bill_lapsed": {
+      "title": "E-way bill lapsed",
+      "body": "The e-way bill of a dispatch still on the road has lapsed. Ask Accounts to extend it now. Tap to open the dispatch."
     }
   },
   "orders": {
@@ -7134,7 +7241,8 @@
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
       "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
-      "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link."
+      "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link.",
+      "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",
@@ -9698,6 +9806,170 @@
       "reasonMissing": "Say why the figures are being corrected.",
       "submit": "Save correction",
       "done": "The stock check for {month} is corrected."
+    }
+  },
+  "dispatch": {
+    "title": "Dispatch",
+    "intro": "Orders being picked, ready to leave, on the road and delivered today. Make a dispatch from its order's Dispatch tab.",
+    "companies": "Companies",
+    "sections": "Dispatches by status",
+    "views": {
+      "to_pick": "To pick",
+      "ready": "Ready",
+      "in_transit": "On the road",
+      "delivered_today": "Delivered today"
+    },
+    "empty": {
+      "to_pick": "Nothing waits to be picked.",
+      "ready": "Nothing is ready to leave.",
+      "in_transit": "Nothing is on the road.",
+      "delivered_today": "Nothing was delivered today."
+    },
+    "lapsing": {
+      "heading": "E-way bills lapsing on the road",
+      "intro": "These dispatches are on the road and their e-way bill lapses within a few hours or has lapsed. Ask Accounts to extend each one.",
+      "caption": "Dispatches whose e-way bill lapses soon"
+    },
+    "columns": {
+      "dispatch": "Dispatch",
+      "goesTo": "Goes to",
+      "state": "Status",
+      "challan": "Challan",
+      "ewayUntil": "E-way bill valid until"
+    },
+    "number": "Dispatch {number}",
+    "kinds": {
+      "delivery": "Delivery",
+      "collect": "Collected at the hub",
+      "transfer": "Transfer between hubs"
+    },
+    "transferTo": "{from} to {to}",
+    "orderHidden": "An order you cannot open",
+    "states": {
+      "draft": "Being picked",
+      "ready": "Ready to leave",
+      "in_transit": "On the road",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "noChallan": "Not yet",
+    "noEway": "None",
+    "sheet": {
+      "title": "Dispatch",
+      "heading": "Dispatch {number}",
+      "intro": "What this dispatch carries, its challan and e-way bill, and where it is.",
+      "back": "All dispatches",
+      "kind": "Kind",
+      "route": "Route",
+      "from": "Leaves from",
+      "order": "Order",
+      "goesTo": "Goes to",
+      "challan": "Challan number",
+      "vehicle": "Vehicle",
+      "noVehicle": "Not recorded",
+      "driver": "Driver",
+      "value": "Value with GST",
+      "ewayNeeded": "Needs an e-way bill",
+      "yes": "Yes",
+      "no": "No",
+      "created": "Made",
+      "departed": "Left the hub",
+      "delivered": "Delivered",
+      "cancelReason": "Why it was cancelled",
+      "linesCaption": "What this dispatch carries",
+      "item": "Item",
+      "hsn": "HSN",
+      "toSend": "To send",
+      "picked": "Picked",
+      "lineValue": "Value with GST",
+      "partOf": "Part of {kit} · {sku}",
+      "serials": "Serial numbers: {serials}",
+      "packages": "Packages",
+      "package": "Package {number}: {lines, plural, one {# line} other {# lines}}{hasWeight, select, yes {, {weight} kg} other {}}",
+      "ewayBills": "E-way bills",
+      "noEwayBills": "No e-way bill is recorded yet.",
+      "latest": "the one in use",
+      "validUntil": "Valid until"
+    },
+    "actions": {
+      "pick": "Pick",
+      "markReady": "Mark ready",
+      "eway": "Record e-way bill",
+      "depart": "Send off",
+      "deliver": "Record arrival",
+      "openChallan": "Open challan",
+      "openPhoto": "Open arrival photo",
+      "cancel": "Cancel dispatch",
+      "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "vehicle": "Vehicle number",
+      "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
+      "driverName": "Driver's name",
+      "driverPhone": "Driver's mobile number",
+      "readyTitle": "Mark dispatch {number} ready",
+      "readyIntro": "Everything picked goes in one package, and the delivery challan gets its number and is printed.",
+      "readyConfirm": "Mark ready",
+      "readied": "Ready to leave. Challan {number} is being printed.",
+      "weight": "Package weight in kg",
+      "weightHelper": "Leave it empty if you do not weigh packages.",
+      "ewayTitle": "Record the e-way bill of dispatch {number}",
+      "ewayIntro": "Enter the e-way bill made in Tally or on the portal. To extend one, record the new bill here.",
+      "ewayConfirm": "Record e-way bill",
+      "ewayRecorded": "E-way bill recorded.",
+      "ewbNo": "E-way bill number",
+      "ewbNoHelper": "Twelve digits.",
+      "validFrom": "Valid from",
+      "validUntil": "Valid until",
+      "ewayVehicleHelper": "The vehicle on the e-way bill. The dispatch leaves in this vehicle.",
+      "linkedRefType": "Made against",
+      "refTypes": {
+        "challan": "Delivery challan",
+        "invoice": "Tax invoice"
+      },
+      "linkedRef": "Challan or invoice number",
+      "departTitle": "Send off dispatch {number}",
+      "departIntro": "Confirm the vehicle and the driver. A consignment that needs an e-way bill leaves only with a valid one for this vehicle.",
+      "departConfirm": "Send off",
+      "departed": "Dispatch {number} is on the road.",
+      "photoCheckingLong": "The photo is still being checked. You can record the arrival once it is ready.",
+      "photoReady": "Photo ready.",
+      "deliverTitle": "Record the arrival of dispatch {number}",
+      "deliverIntro": "Add a photo of the material at the site. The customer's warranty starts today.",
+      "deliverConfirm": "Record arrival",
+      "delivered": "Dispatch {number} is delivered.",
+      "photo": "Photo of the material at the site",
+      "photoHelper": "Take it at the site with the material in view.",
+      "cancelTitle": "Cancel dispatch {number}",
+      "cancelIntro": "Everything picked goes back to the bins it came from, and stays held for the order.",
+      "cancelConfirm": "Cancel dispatch",
+      "cancelled": "Dispatch {number} is cancelled.",
+      "reason": "Why"
+    },
+    "picking": {
+      "title": "Pick a dispatch",
+      "heading": "Pick dispatch {number}",
+      "intro": "Choose a line, then scan each serial number or enter how many you picked.",
+      "picked": "Picked {qty} of {item}.",
+      "lines": "Lines to pick",
+      "progress": "{picked} of {qty}",
+      "done": "Picked",
+      "allPicked": "Everything is picked. Go back to the dispatch to mark it ready.",
+      "picking": "Picking {item}",
+      "scan": "Scan a serial number",
+      "scanHelper": "{left} left to pick. Scan the label or type the number.",
+      "qty": "How many you picked",
+      "qtyHelper": "{left} left to pick.",
+      "pickSerials": "Pick {count, plural, =0 {serials} one {# serial} other {# serials}}",
+      "pickQty": "Pick",
+      "back": "Back to the dispatch"
+    },
+    "order": {
+      "heading": "Dispatch",
+      "caption": "Dispatches of this order",
+      "none": "No dispatch is made for this order yet.",
+      "hub": "{hub}: {lines, plural, one {# line} other {# lines}} held for this order",
+      "made": "Dispatch {number} made. Pick it now.",
+      "makeDelivery": "Deliver from here",
+      "makeCollection": "Customer collects"
     }
   }
 }

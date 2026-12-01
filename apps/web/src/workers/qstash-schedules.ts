@@ -11,6 +11,7 @@ import {
   PAYMENT_REMINDERS_PATH,
   WEBHOOK_SWEEP_PATH,
   PROCUREMENT_REORDER_PATH,
+  EWAY_WATCH_PATH,
 } from './qstash';
 import { JOB_SCHEDULES, type ScheduledRoute } from './schedules';
 
@@ -64,6 +65,8 @@ const ROUTES: Record<ScheduledRoute, { path: string; retries: number; timeout: n
   'webhook-sweep': { path: WEBHOOK_SWEEP_PATH, retries: 0, timeout: 30 },
   // U2 reorder drafts.
   'procurement-reorder': { path: PROCUREMENT_REORDER_PATH, retries: 3, timeout: 60 },
+  // D2: the hourly e-way bill watch; the next hour's call covers a missed one.
+  'eway-watch': { path: EWAY_WATCH_PATH, retries: 0, timeout: 60 },
 };
 
 /**
