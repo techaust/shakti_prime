@@ -213,6 +213,7 @@ No critical or high finding: nothing blocks the merge. Two medium findings and s
 - **The figures.** I read each query end to end: IST period bounds, default this month, both period refusals, quotes lapsing equal to `app.notice_expiring_quotes()`'s states and window, held orders from `heldOrdersSql` (with `homeCredit` unchanged), cash equal to `readAgeing`'s totals, agents equal to `readAgentSpend`, and the group totals added in paise.
 - **Design and PRD.** Every point of the brief built on `main` as it is is present. The D2, TC3, J4 and AU1 parts and HP1's help files are left out with no placeholder, and none of RP1b appears. The documents (SECURITY §3.2 and the report-library paragraph, phase6's `Built (RP1a)`, PRD traceability) match the code. There is no schema change, so `db:docs` does not apply.
 - **Performance.** `EXPLAIN (ANALYZE)` at 50,000 leads is in the done report for every report and the new home queries. The year-long funnel's sequential scan (about 100 ms) is the right plan.
+- **Security suite, run by this review** at `2a8e194f3` on the slot's Postgres (54332), through `heavy.sh`: db 2448 passed (79 files), domain 1917 passed (136 files), web 569 passed and 2 skipped (49 files); `Tasks: 4 successful`.
 
 **Not run or not checked:**
 - Journeys: none run in this session (no sign-in here). Not run: all five of `apps/web/e2e/reports.spec.ts`, and `targets.spec.ts`'s `home-executive` and `home-general-manager`. The builder ran `reports.spec.ts` on `desktop-light` only. `desktop-dark` and `phone` have not been run by anyone.
