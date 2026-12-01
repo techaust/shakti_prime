@@ -72,3 +72,7 @@ overrides:
   # source-map-js before 1.2.2 (GHSA-68fv-2mgg-jv7q) reaches us through postcss, vite and
   # magicast; 1.2.2 is the patch release of the same API.
   source-map-js: ^1.2.2
+  # cross-spawn before 7.1.0 (GHSA-ghv9-86vm-4v8m, critical: command injection on Windows when
+  # spawning batch files) reaches us through the field app's Expo, Metro and jest tooling on 7.0.6;
+  # 7.1.x is a minor release of the same API, inside every caller's range.
+  cross-spawn: ^7.1.2
