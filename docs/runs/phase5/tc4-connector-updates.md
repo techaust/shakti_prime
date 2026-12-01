@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
 | Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, fixes 2 30-11-2026, on Opus 5.5 at high throughout |
-| State | integration prep blocked (after #339): a new critical `pnpm audit` advisory on `main`'s lockfile |
+| State | integration prep ready (after #339) |
 | Next step | the lead: read the fixes, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in); the owner's GitHub set-up under the fix round's "For the owner" |
 
 ## Brief
@@ -344,3 +344,16 @@ Fix it here, in its own commit: before `tally-releases.spec.ts:77` reads any box
   ```
   The lockfile resolves `cross-spawn@7.0.6` (one of its 100 paths: `packages__db>drizzle-orm>expo-sqlite>expo>@expo/cli>…>@react-native/debugger-shell>cross-spawn`). The slice's `pnpm-lock.yaml` and `pnpm-workspace.yaml` are `main`'s byte for byte, so `main` and every branch fail the same way; no package or checks file was changed here. The journeys and Linux baselines were not run (the prep stops at a failure outside the merge).
 - **For the lead:** answer GHSA-ghv9-86vm-4v8m (a bump of `cross-spawn` to 7.1.0 or a reviewed ignore beside #340's), then the journeys and Linux baselines of all three projects; the pull request needs the owner's `checks-ok` (the release workflow and `js-budget.json`).
+
+#### 01-12-2026, the lead: answer to the blocked prep
+Both audit advisories are `main`'s and every branch's, not the merge's: GHSA-qxr8-q827-836c is answered by #340, and GHSA-ghv9-86vm-4v8m (cross-spawn 7.0.6, reached only through the field app's Expo, Metro and jest tooling) waits for the owner's go-ahead on a `cross-spawn` `^7.1.2` override, which the lead adds to #340. Treat the audit step as answered, change no package or checks file; the merge is accepted. Go on with the journeys and the Linux baselines.
+
+#### 01-12-2026, the journeys and Linux baselines (cloud, the lead's VM, worktree `tc4-connector-updates`, Postgres 54331): prepped
+- Each run on its own fresh slot database (`fresh-db.sh shakti-pg-tc4-connector-updates 54331`), through the lock, `e2e:snap -- --project=<project>`, against the build of `fe04eba7` (the integrate run's, no `.env`); updates with `--update-snapshots=changed`, verifies with none:
+  - desktop-light: update 283 passed and 1 skipped, no picture written; verify 283 passed and 1 skipped, nothing flaky or failed, nothing changed.
+  - desktop-dark: update 266 passed and 18 skipped, no picture written; verify 266 passed and 18 skipped, nothing flaky or failed, nothing changed.
+  - phone: update 266 passed and 18 skipped, no picture written; verify 266 passed and 18 skipped, nothing flaky or failed, nothing changed.
+- **No picture changed** in any project, so there is no baselines commit: TC4 adds no menu entry, seed row or journey user, `main`'s baselines already hold J3's and FN3's menu entries, and the slice's own `tally-releases.spec.ts/tally-release-form.png` matched in each project as committed at the prep after R3.
+- **`tally-releases.spec.ts:77`** ("shows the form to publish a version in every layout") **holds**: it passed first time in all six runs (desktop-light 2.0 s and 2.0 s, desktop-dark 1.8 s and 2.0 s, phone 1.6 s and 1.7 s), with no retry.
+- The one skipped journey beyond the 17 desktop-only ones is `main`'s J3 `documents.spec.ts:48` (uploads a bill and an identity paper), which skips itself when the journeys' server has no `OCR_LANG_PATH`, as on `main`.
+- **For the lead:** ready to integrate. The audit step stands answered by #340 (glob) and the owner's pending `cross-spawn` override; the pull request needs the owner's `checks-ok` (the release workflow and `js-budget.json`); if FN4 (#337, 0300 and 0301) merges first, a light re-take moves TC4's migrations to 0302 to 0304.
