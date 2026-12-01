@@ -30,6 +30,8 @@ describe('file purposes', () => {
         'label_sheet',
         'qc_photo',
         'purchase_order_pdf',
+        'arrival_photo',
+        'challan_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
@@ -55,6 +57,7 @@ describe('file purposes', () => {
         'documents.write',
         'files.process',
         'imports.write',
+        'inventory.dispatch.write',
         'knowledge.vault.write',
         'procurement.rate.read',
         'projects.write',

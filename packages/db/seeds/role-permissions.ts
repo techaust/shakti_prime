@@ -141,6 +141,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'inventory.stock.move': { ...EXEC, inventory_manager: 'entity', field_engineer: 'own' },
   'inventory.stock.adjust': { ...EXEC, inventory_manager: 'entity' },
+  // H3: the counters (owner, 28-11-2026, question A).
+  'inventory.count.record': { ...EXEC, store_manager: 'entity', inventory_manager: 'entity' },
   'inventory.dispatch.write': {
     ...EXEC,
     general_manager: 'entity',
@@ -384,6 +386,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // H2: the platform's backorder fill and reservation scan; no person's role holds it (SECURITY
   // §3.3).
   'inventory.reservations.process': {},
+  // D2: the platform's e-way bill watch; no person's role holds it (SECURITY §3.3).
+  'inventory.eway.watch': {},
   // J1: the platform's drafting of a project from a confirmed order; no person's role holds it
   // (SECURITY §3.3).
   'projects.draft': {},

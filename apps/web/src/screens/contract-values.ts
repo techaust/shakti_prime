@@ -4,6 +4,15 @@ import type {
   CostLineKind,
   QcInspectionState,
   VendorKind,
+  // D2 dispatch
+  DispatchKind,
+  DispatchState,
+  // H3 stock counts
+  StockCountLineState,
+  StockCountScope,
+  StockCountState,
+  // FN4 stock valuation reconciliation
+  StockCheckTallySource,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest
@@ -366,6 +375,8 @@ export const WHATSAPP_MILESTONES = [
 export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   quote_sent: 3,
   order_confirmed: 2,
+  // D2: the order's number and the challan's.
+  dispatched: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
@@ -971,6 +982,9 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // D2: a dispatch's arrival photo and its challan's PDF.
+  'arrival_photo',
+  'challan_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1111,6 +1125,30 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// H3 stock counts
+/** A stock count's states (the `stock-count` machine), in the order a count moves. */
+export const STOCK_COUNT_STATES = [
+  'open',
+  'counting',
+  'review',
+  'posted',
+  'cancelled',
+] as const satisfies readonly StockCountState[];
+
+/** What a count covers. */
+export const STOCK_COUNT_SCOPES = [
+  'hub',
+  'bins',
+  'items',
+] as const satisfies readonly StockCountScope[];
+
+/** Where an item in a bin stands for its counter. */
+export const STOCK_COUNT_LINE_STATES = [
+  'to_count',
+  'counted',
+  'recount',
+] as const satisfies readonly StockCountLineState[];
+
 // R3 warranty claims
 /** The states of a warranty claim, in the order its steps run. */
 export const WARRANTY_CLAIM_STATES = [
@@ -1215,6 +1253,23 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// D2 dispatch, challans and the e-way bill gate
+/** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */
+export const DISPATCH_KINDS = [
+  'delivery',
+  'collect',
+  'transfer',
+] as const satisfies readonly DispatchKind[];
+
+/** A dispatch's states, in the order it moves through them. */
+export const DISPATCH_STATES = [
+  'draft',
+  'ready',
+  'in_transit',
+  'delivered',
+  'cancelled',
+] as const satisfies readonly DispatchState[];
 
 /** A line's availability: in stock, partly in stock, or on order. */
 export const AVAILABILITY_STATUSES = [
@@ -1358,3 +1413,11 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
+// limits.
+export const STOCK_CHECK_TALLY_SOURCES = [
+  'entered',
+  'connector',
+] as const satisfies readonly StockCheckTallySource[];
+export const STOCK_CHECK_NOTE_MAX = 500;
+export const STOCK_CHECK_REASON_MAX = 300;

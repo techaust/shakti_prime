@@ -121,6 +121,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   stock_movements: 'x.id::text',
   stock_movement_costs: 'x.movement_id::text',
   stock_balances: 'x.id::text',
+  // H3 stock counts
+  stock_counts: 'x.id::text',
+  stock_count_lines: 'x.id::text',
   // J3 customer documents and requirements.
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
@@ -157,10 +160,21 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // FN4 stock valuation reconciliation.
+  stock_valuation_checks: 'x.id::text',
   // FN3 collections.
   payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
+  // D2 dispatch.
+  dispatches: 'x.id::text',
+  dispatch_lines: 'x.id::text',
+  dispatch_picks: 'x.id::text',
+  dispatch_serials: 'x.id::text',
+  dispatch_packages: 'x.id::text',
+  delivery_challans: 'x.id::text',
+  eway_bills: 'x.id::text',
+  dispatch_costs: 'x.dispatch_id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -244,6 +258,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // FN4: the companies' stock valuation checks, which are never changed or removed otherwise.
+      await tx`alter table stock_valuation_checks disable trigger stock_valuation_checks_append_only`;
+      await tx`delete from stock_valuation_checks where id::text like ${like}`;
+      await tx`alter table stock_valuation_checks enable trigger stock_valuation_checks_append_only`;
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
       // FN3: a milestone's reminders, before the milestone; they never change otherwise.
       await tx`alter table payment_reminders disable trigger payment_reminders_append_only`;
@@ -307,6 +325,35 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
+      // D2: a dispatch names the order, the hub, the matrix movement, serial and reservation; its
+      // picks, serials, packages and e-way bills are append-only, so their triggers are set aside
+      // for the fixture's own rows.
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
+      }
+      await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
+      await tx`delete from eway_bills where id::text like ${like}`;
+      await tx`delete from delivery_challans where id::text like ${like}`;
+      await tx`delete from dispatch_packages where id::text like ${like}`;
+      await tx`delete from dispatch_serials where id::text like ${like}`;
+      await tx`delete from dispatch_picks where id::text like ${like}`;
+      await tx`delete from dispatch_lines where id::text like ${like}`;
+      await tx`delete from dispatches where id::text like ${like}`;
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} enable trigger ${table}_append_only`);
+      }
       // H2: a reservation and its need name the order, its line, the bin and the item.
       await tx`delete from reservations where id::text like ${like}`;
       await tx`delete from reservation_needs where id::text like ${like}`;
@@ -401,6 +448,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from vendor_contacts where id::text like ${like}`;
       await tx`delete from vendors where id::text like ${like}`;
       await tx`delete from item_costs where id::text like ${like}`;
+      // H3: a count's lines name its serial, bin and item.
+      await tx`delete from stock_count_lines where id::text like ${like}`;
+      await tx`delete from stock_counts where id::text like ${like}`;
       // R3: a claim names the serial, its costs the claim.
       await tx`delete from warranty_claim_costs where claim_id::text like ${like}`;
       await tx`delete from warranty_claims where id::text like ${like}`;
@@ -564,6 +614,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     stock_movements: [],
     stock_movement_costs: [],
     stock_balances: [],
+    // H3 stock counts
+    stock_counts: [],
+    stock_count_lines: [],
     // J3 customer documents and requirements.
     document_requirements: [],
     documents: [],
@@ -600,10 +653,21 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // FN4 stock valuation reconciliation.
+    stock_valuation_checks: [],
     // FN3 collections.
     payment_reminders: [],
     reservation_needs: [],
     reservations: [],
+    // D2 dispatch.
+    dispatches: [],
+    dispatch_lines: [],
+    dispatch_picks: [],
+    dispatch_serials: [],
+    dispatch_packages: [],
+    delivery_challans: [],
+    eway_bills: [],
+    dispatch_costs: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -776,6 +840,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
+          ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
+          ['challan_pdf', per(e, 0xc9), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -890,6 +957,16 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.stock_movements.push({ key: movement, entities: only });
         rows.stock_movement_costs.push({ key: movement, entities: only });
         rows.stock_balances.push({ key: balance, entities: only });
+        // H3: a cancelled count of the matrix hub, so it never holds the hub, with the serial's line.
+        const stockCount = per(e, 0x84);
+        const countLine = per(e, 0x85);
+        await tx`insert into stock_counts (id, entity_id, warehouse_id, scope, state, started_by,
+                                           cancelled_at, cancelled_by, cancel_reason)
+          values (${stockCount}, ${e}, ${hub}, 'hub', 'cancelled', ${ownerId}, now(), ${ownerId}, 'matrix count')`;
+        await tx`insert into stock_count_lines (id, entity_id, count_id, bin_id, item_id, serial_id, expected_qty)
+          values (${countLine}, ${e}, ${stockCount}, ${bin}, ${item}, ${serial}, 1)`;
+        rows.stock_counts.push({ key: stockCount, entities: only });
+        rows.stock_count_lines.push({ key: countLine, entities: only });
         // R3: a claim on the company's customer for that serial, with its costs.
         const claim = per(e, 0x83);
         await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id, reported_fault, state, created_by)
@@ -1068,6 +1145,46 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                   'released', now(), 'by_hand', 'matrix release', ${ownerId})`;
         rows.reservation_needs.push({ key: need, entities: only });
         rows.reservations.push({ key: reservation, entities: only });
+        // D2: a draft delivery of the lead's order from the group's hub, one line picked by the
+        // company's matrix serial (its gain stands in for the pick), a package, its challan and an
+        // e-way bill; read with the stock, the dispatch permission or the order.
+        const dispatch = per(e, 0xc0);
+        const dispatchLine = per(e, 0xc1);
+        const dispatchPick = per(e, 0xc2);
+        const dispatchSerial = per(e, 0xc3);
+        const dispatchPackage = per(e, 0xc4);
+        const challan = per(e, 0xc5);
+        const ewayBill = per(e, 0xc6);
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state, created_by)
+          values (${dispatch}, ${e}, 9001, 'delivery', ${leadOrder}, ${hub}, 'draft', ${ownerId})`;
+        await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, sales_order_line_id, item_id, qty, qty_picked, created_by)
+          values (${dispatchLine}, ${e}, ${dispatch}, 1, ${leadOrderLine}, ${item}, 1, 1, ${ownerId})`;
+        await tx`insert into dispatch_picks (id, entity_id, dispatch_id, dispatch_line_id, reservation_id, item_id, from_bin_id,
+                   serial_id, qty, movement_id, created_by)
+          values (${dispatchPick}, ${e}, ${dispatch}, ${dispatchLine}, ${reservation}, ${item}, ${bin},
+                  ${per(e, 0x80)}, 1, ${per(e, 0x81)}, ${ownerId})`;
+        await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
+          values (${dispatchSerial}, ${e}, ${dispatch}, ${dispatchLine}, ${per(e, 0x80)}, ${ownerId})`;
+        await tx`insert into dispatch_packages (id, entity_id, dispatch_id, package_no, weight_kg, lines, created_by)
+          values (${dispatchPackage}, ${e}, ${dispatch}, 1, 1.50,
+                  ${JSON.stringify([{ lineId: dispatchLine, qty: '1.000' }])}::text::jsonb, ${ownerId})`;
+        await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+          values (${challan}, ${e}, ${dispatch}, ${`MX${e.toString()}/DC/2098-99/0001`}, '2098-99', 1, ${ownerId})`;
+        await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
+                   linked_ref_type, linked_ref, recorded_by)
+          values (${ewayBill}, ${e}, ${dispatch}, '281234567890', now(), now() + interval '1 day', 'RJ14AB1234',
+                  'challan', 'matrix challan', ${ownerId})`;
+        rows.dispatches.push({ key: dispatch, entities: only });
+        rows.dispatch_lines.push({ key: dispatchLine, entities: only });
+        rows.dispatch_picks.push({ key: dispatchPick, entities: only });
+        rows.dispatch_serials.push({ key: dispatchSerial, entities: only });
+        rows.dispatch_packages.push({ key: dispatchPackage, entities: only });
+        rows.delivery_challans.push({ key: challan, entities: only });
+        rows.eway_bills.push({ key: ewayBill, entities: only });
+        // A consignment value kept apart as a transfer's is (a cost, finance.cost.read only).
+        await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+          values (${dispatch}, ${e}, 1.00)`;
+        rows.dispatch_costs.push({ key: dispatch, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
@@ -1353,6 +1470,15 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_ledgers.push({ key: ledger, entities: only });
         rows.tally_snapshots.push({ key: snapshot, entities: only });
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
+      }
+
+      // FN4: per company a month's stock valuation check, of a month no suite records.
+      for (const e of ALL_ENTITY_IDS) {
+        const check = per(e, 0xe4);
+        await tx`insert into stock_valuation_checks (id, entity_id, month_end, version, bos_value, tally_value,
+            tally_source, created_by)
+          values (${check}, ${e}, '2090-01-31', 1, 100.00, 90.00, 'entered', ${ownerId})`;
+        rows.stock_valuation_checks.push({ key: check, entities: [e] });
       }
 
       // U2: per company a reorder rule, a sent purchase order with one line and its rate, and a
