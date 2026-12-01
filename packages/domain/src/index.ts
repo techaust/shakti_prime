@@ -1134,6 +1134,17 @@ export {
   requestLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
+// F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/hr/attendance';
+export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
+export {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from './commands/finance/expenses';
+export { lineOverLimit } from './commands/finance/expense-limits';
+export { getMyExpenses } from './queries/finance/expenses';
+export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,
   getHrChoices,

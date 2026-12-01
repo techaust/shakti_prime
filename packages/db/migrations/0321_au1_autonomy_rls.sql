@@ -24,6 +24,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'tally.connector.sync',
                -- FN3 payment reminders
                'finance.reminders.process',
+               -- D2 the e-way bill watch
+               'inventory.eway.watch',
                -- AU1 the nightly demotion check
                'agents.autonomy.demote']::text[]
 $$;

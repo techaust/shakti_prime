@@ -21,7 +21,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
-| Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
+| Expense claim | **yes** | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
 | Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
@@ -139,6 +139,12 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `field.syncPageLimit` | 500 |
 | `field.syncCursorDays` | 30 |
 | `field.finishedProjectDays` | 7 |
+| `attendance.geofenceMetres` | 200 |
+| `attendance.selfieDays` | 90 |
+| `expenses.categoryLimits.travel` | null |
+| `expenses.categoryLimits.fuel` | null |
+| `expenses.categoryLimits.food` | null |
+| `expenses.categoryLimits.site_purchase` | null |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |

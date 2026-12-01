@@ -147,6 +147,15 @@ const HR_ROW = (row: MatrixRow): Rule =>
           rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'entity')],
         }
       : CONTEXT;
+/**
+ * F4: a check-in, and a claim with its lines: the person's own whatever their role; another's with
+ * hr.attendance.manage (HR, the Executive) or finance.expense.verify for every company (the
+ * Executive) (docs/03-roadmap-appendix/phase4.md §8.5).
+ */
+const OWN_OR =
+  (wider: Rule) =>
+  (row: MatrixRow): Rule =>
+    row.hr === 'own' ? CONTEXT : wider;
 /** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
 const FINANCE_READ = grant('finance.read', 'own');
 
@@ -189,6 +198,13 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
+  // F4: a selfie by the person who took it (the matrix owns the file) and by HR; a receipt by the
+  // person who claims.
+  attendance_selfie: {
+    kind: 'any',
+    rules: [grant('hr.attendance.record', 'own'), grant('hr.attendance.manage', 'all')],
+  },
+  expense_receipt: grant('finance.expense.submit', 'own'),
   // D2: the arrival photo and the challan's PDF, with inventory.stock.read (the matrix owns them),
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
@@ -355,6 +371,23 @@ const RULES: Record<MatrixTable, TableRule> = {
   shifts: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   holidays: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   leave_types: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
+  // F4: offices by every principal acting in the company; check-ins and claims by OWN_OR.
+  attendance_sites: { read: CONTEXT, leak: otherCompany },
+  attendance_events: {
+    read: CONTEXT,
+    readRow: OWN_OR(grant('hr.attendance.manage', 'all')),
+    leak: otherCompany,
+  },
+  expense_claims: {
+    read: CONTEXT,
+    readRow: OWN_OR(grant('finance.expense.verify', 'all')),
+    leak: otherCompany,
+  },
+  expense_lines: {
+    read: CONTEXT,
+    readRow: OWN_OR(grant('finance.expense.verify', 'all')),
+    leak: otherCompany,
+  },
   audit_logs: {
     read: grant('audit.read', 'entity'),
     group: grant('audit.read', 'all'),

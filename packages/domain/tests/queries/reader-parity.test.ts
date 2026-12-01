@@ -177,6 +177,8 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// F4 expense capture
+import { getMyExpenses } from '../../src/queries/finance/expenses';
 // HR1 people and leave
 import {
   getEmployee,
@@ -570,6 +572,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
   listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // F4 expense capture
+  getMyExpenses: (ctx) => getMyExpenses(ctx),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),

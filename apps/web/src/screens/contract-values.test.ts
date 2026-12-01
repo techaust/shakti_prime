@@ -186,6 +186,12 @@ import {
   IsoWeekdaySchema,
   LeaveMovementKindSchema,
   LeaveRequestStateSchema,
+  // F4 attendance and expense capture
+  AttendanceEventTypeSchema,
+  AttendanceSiteKindSchema,
+  EXPENSE_CLAIM_MAX_LINES,
+  ExpenseCategorySchema,
+  ExpenseClaimStateSchema,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
@@ -354,6 +360,12 @@ import {
   ISO_WEEKDAYS,
   LEAVE_MOVEMENT_KINDS as LEAVE_MOVEMENT_KINDS_WEB,
   LEAVE_REQUEST_STATES as LEAVE_REQUEST_STATES_WEB,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES as ATTENDANCE_EVENT_TYPES_WEB,
+  ATTENDANCE_SITE_KINDS as ATTENDANCE_SITE_KINDS_WEB,
+  EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
+  EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
+  EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
@@ -546,6 +558,12 @@ describe('the contract values copied for the browser', () => {
     // HR1 people and leave
     expect(LEAVE_REQUEST_STATES_WEB).toEqual(LeaveRequestStateSchema.options);
     expect(LEAVE_MOVEMENT_KINDS_WEB).toEqual(LeaveMovementKindSchema.options);
+    // F4 attendance and expense capture
+    expect(ATTENDANCE_EVENT_TYPES_WEB).toEqual(AttendanceEventTypeSchema.options);
+    expect(ATTENDANCE_SITE_KINDS_WEB).toEqual(AttendanceSiteKindSchema.options);
+    expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
+    expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
+    expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
     for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
     expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
       false,

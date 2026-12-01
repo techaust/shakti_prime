@@ -37,6 +37,8 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   sync_command_unknown: 'conflicts.refused.sync_command_unknown',
   site_edit_no_fields: 'conflicts.refused.site_edit_no_fields',
   documents_missing: 'conflicts.refused.documents_missing',
+  // F4: the phone no longer has the photo the change names.
+  photo_missing: 'conflicts.refused.photo_missing',
 };
 
 const STATES: Readonly<Record<string, MessageKey>> = {

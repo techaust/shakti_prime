@@ -495,6 +495,13 @@ export const ENTITY_TABLES = [
   'shifts',
   'holidays',
   'leave_types',
+  // F4: a company's offices and hubs, read acting in it; a person's check-ins and expense claims
+  // with their lines, read by the person, and by HR (check-ins) or the Executive (claims)
+  // (docs/03-roadmap-appendix/phase4.md §8.5)
+  'attendance_sites',
+  'attendance_events',
+  'expense_claims',
+  'expense_lines',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)
