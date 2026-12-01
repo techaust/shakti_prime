@@ -174,6 +174,15 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// H3 stock counts
+import {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from '../commands/inventory/counts';
+import { postStockCount } from '../commands/inventory/counts-post';
 // R3 warranty claims
 import {
   identifyWarrantySerial,
@@ -427,6 +436,13 @@ export const commands = Object.freeze({
   [transferStock.name]: transferStock,
   [adjustStock.name]: adjustStock,
   [reverseStock.name]: reverseStock,
+  // H3 stock counts
+  [startStockCount.name]: startStockCount,
+  [recordStockCount.name]: recordStockCount,
+  [recountStockCount.name]: recountStockCount,
+  [submitStockCount.name]: submitStockCount,
+  [postStockCount.name]: postStockCount,
+  [cancelStockCount.name]: cancelStockCount,
   // R3 warranty claims
   [raiseWarrantyClaim.name]: raiseWarrantyClaim,
   [identifyWarrantySerial.name]: identifyWarrantySerial,

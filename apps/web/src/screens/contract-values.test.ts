@@ -154,6 +154,10 @@ import {
   UserStatusSchema,
   COST_PERMISSIONS,
   SCOPES,
+  // H3 stock counts
+  StockCountLineStateSchema,
+  StockCountScopeSchema,
+  StockCountStateSchema,
   // H1 stock ledger
   BinKindSchema,
   EditableBinKindSchema,
@@ -309,6 +313,10 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // H3 stock counts
+  STOCK_COUNT_LINE_STATES,
+  STOCK_COUNT_SCOPES,
+  STOCK_COUNT_STATES,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
@@ -498,6 +506,10 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // H3 stock counts
+    expect(STOCK_COUNT_STATES).toEqual(StockCountStateSchema.options);
+    expect(STOCK_COUNT_SCOPES).toEqual(StockCountScopeSchema.options);
+    expect(STOCK_COUNT_LINE_STATES).toEqual(StockCountLineStateSchema.options);
     // J3 customer documents and requirements
     expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
     expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
