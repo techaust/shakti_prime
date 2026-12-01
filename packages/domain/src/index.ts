@@ -1128,6 +1128,12 @@ export type {
 } from './finance/plan-milestones';
 export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
 export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
+// FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+export { sendPaymentReminder } from './commands/finance/reminders';
+export { exportAgeing } from './commands/finance/ageing-export';
+export { readAgeing } from './queries/finance/ageing';
+export { upiIntentLink, type UpiPayment } from './finance/upi';
+export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {

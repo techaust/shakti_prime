@@ -745,7 +745,8 @@
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
     "warranty_quarantine_bin": "Choose a quarantine bin for the faulty item. Faulty and returned goods are kept there.",
     "warranty_vendor_missing": "We couldn't find this supplier in the vendor list. Choose the supplier again.",
-    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into."
+    "warranty_faulty_not_back": "The faulty item is still with the customer. Choose the quarantine bin it comes back into.",
+    "whatsapp_milestone_needs_upi": "This template sends a QR code to pay by UPI, and this company has no UPI ID. Add the UPI ID in Settings › Companies, or choose a template without the QR code."
   },
   "auth": {
     "signIn": {
@@ -867,7 +868,8 @@
     "projectsSubsidy": "Subsidy approvals",
     "adminTally": "Tally connector",
     "tallyChecks": "Tally checks",
-    "inventoryWarranty": "Warranty claims"
+    "inventoryWarranty": "Warranty claims",
+    "financeAgeing": "Payments due by age"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -982,7 +984,8 @@
       "projectsSubsidy": "PM Surya Ghar approvals waiting on the portal or the electricity company",
       "adminTally": "Set up the connector on the office computer that sends records from Tally, and its keys.",
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
-      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step."
+      "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
+      "financeAgeing": "What each customer still owes, by how long ago it fell due"
     },
     "progress": {
       "period": {
@@ -1405,7 +1408,7 @@
     "brandName": "Brand name",
     "brandNameHelper": "The name customers know the company by, 2 to 80 characters",
     "upiId": "UPI ID",
-    "upiHelper": "The ID customers pay to, with an @ in it. Leave it empty to remove it.",
+    "upiHelper": "The UPI ID customers pay to: letters or numbers, then @ and the bank's name. Payment reminders on WhatsApp carry it with a QR code. Leave it empty to remove it.",
     "gstin": "GSTIN",
     "gstinHelper": "15 letters and numbers, as on the GST certificate. It starts with the GST state code. Leave it empty to remove it.",
     "stateCode": "GST state code",
@@ -2340,7 +2343,9 @@
       "warrantyReject": "Warranty claim rejected",
       "warrantySettle": "Warranty claim settled",
       "warrantyReplace": "Warranty replacement given",
-      "warrantyRmaRaise": "Faulty item sent to the supplier"
+      "warrantyRmaRaise": "Faulty item sent to the supplier",
+      "paymentReminderSend": "Payment reminder sent on WhatsApp",
+      "ageingExport": "Payments due by age downloaded"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2921,7 +2926,9 @@
       "reportedFault": "Fault reported",
       "claimRejectedReason": "Why it was rejected",
       "settlement": "How the supplier settled",
-      "supplierRmaRef": "Supplier's return reference"
+      "supplierRmaRef": "Supplier's return reference",
+      "ageingKind": "Whose payments",
+      "rowCount": "Rows in the file"
     },
     "values": {
       "percent": "{value}%",
@@ -3236,6 +3243,11 @@
       "warrantySettlement": {
         "credit": "Credit from the supplier",
         "replacement": "Replacement from the supplier"
+      },
+      "ageingKind": {
+        "all": "Customers and dealers",
+        "customer": "Customers",
+        "dealer": "Dealers"
       }
     }
   },
@@ -4885,7 +4897,8 @@
       "procurement_po_approve": "Approve purchase orders",
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
       "procurement_po_print": "Print a purchase order for its vendor and email it",
-      "tally_connector_sync": "Send records from Tally"
+      "tally_connector_sync": "Send records from Tally",
+      "finance_reminders_process": "Remind customers on WhatsApp of payments due"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -7076,7 +7089,8 @@
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
-      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total."
+      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
+      "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",
@@ -9408,5 +9422,61 @@
     },
     "replace": "Give a replacement",
     "rma": "Send to the supplier"
+  },
+  "collections": {
+    "ageing": {
+      "title": "Payments due by age",
+      "intro": "What each customer and dealer still owes the company today, grouped by how long ago each payment fell due.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "kind": "Whose payments",
+      "kinds": {
+        "all": "Customers and dealers",
+        "customer": "Customers",
+        "dealer": "Dealers"
+      },
+      "apply": "Show",
+      "download": "Download file",
+      "downloaded": "The file is in your downloads.",
+      "fileName": "payments-due-{date}.csv",
+      "caption": "Payments due by customer and age",
+      "columns": {
+        "customer": "Customer",
+        "kind": "Kind",
+        "total": "Total due"
+      },
+      "bucket": {
+        "first": "0 to {to} days",
+        "middle": "{from} to {to} days",
+        "beyond": "Over {from} days"
+      },
+      "kindOf": {
+        "dealer": "Dealer",
+        "customer": "Customer"
+      },
+      "hidden": "Customer you cannot see",
+      "totals": "All customers",
+      "asOf": "Amounts still due on {date}, counted from the day each payment fell due.",
+      "truncated": "Only the {count} customers who owe the most are listed. The totals include everyone.",
+      "empty": "Nothing is due for this choice."
+    },
+    "reminders": {
+      "heading": "Payment reminders",
+      "intro": "Reminders queued for the customer on WhatsApp for payments still due. A reminder is recorded when it is queued, so one the customer has stopped messages for may not reach them.",
+      "caption": "Payment reminders queued on WhatsApp",
+      "empty": "No reminder has been sent for this order.",
+      "columns": {
+        "queuedOn": "Queued on",
+        "payment": "Payment",
+        "when": "Reminder",
+        "amount": "Amount due",
+        "upi": "UPI payment"
+      },
+      "when": "{days, plural, =0 {On the due date} one {# day after the due date} other {# days after the due date}}",
+      "upi": {
+        "yes": "Link and QR code",
+        "no": "Not included"
+      }
+    }
   }
 }

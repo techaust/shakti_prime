@@ -83,6 +83,8 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `labels.sizeByKind.bin` | 50x25 |
 | `labels.sizeByKind.package` | 100x50 |
 | `finance.milestoneSteps` | key: advance; label: Advance; percent: 50.00; amount: null; dueRule: on_confirmation; dueDays: null; loanGate: none<br>key: balance; label: Balance; percent: 50.00; amount: null; dueRule: before_dispatch; dueDays: null; loanGate: none |
+| `finance.reminderDays` | 0, 3, 7 |
+| `finance.ageingBucketDays` | 30, 60, 90 |
 | `crm.dispositions` | key: 1; code: interested; label: Interested; nextAction: callback<br>key: 2; code: call_back_later; label: Call back later; nextAction: callback<br>key: 3; code: not_reachable; label: Not reachable; nextAction: retry<br>key: 4; code: switched_off; label: Switched off; nextAction: retry<br>key: 5; code: wrong_number; label: Wrong number; nextAction: wrong_number<br>key: 6; code: not_interested; label: Not interested; nextAction: not_interested<br>key: 7; code: already_bought; label: Already bought; nextAction: not_interested<br>key: 8; code: qualified; label: Qualified; nextAction: qualified |
 | `crm.scoreBase` | 50 |
 | `crm.scoreRules` | none |

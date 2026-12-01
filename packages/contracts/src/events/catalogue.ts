@@ -670,6 +670,8 @@ const eventCatalogue = {
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // FN3: a payment reminder queued on the customer's chat.
+      'finance.reminder.send',
     ],
     subscribed: true,
     payload: MessageRequested,

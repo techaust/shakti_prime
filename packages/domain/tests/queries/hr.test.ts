@@ -1,5 +1,4 @@
 import {
-  newId,
   type EmployeeDto,
   type LeaveRequestDto,
   type LeaveTypeDto,
@@ -13,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -40,7 +40,7 @@ import {
 
 const E = 3;
 const OTHER = 4;
-const TAG = newId().slice(-6);
+const TAG = testTag(6);
 const NOW = new Date();
 
 let hr: Principal;

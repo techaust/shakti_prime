@@ -13,11 +13,23 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
+import { inLetters } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// FN3 collections.
+export {
+  dueMilestone,
+  paymentDueTemplate,
+  reminderCustomer,
+  type DueMilestone,
+  type ReminderCustomer,
+} from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
+// Phones with chosen last digits and GSTINs, unique in a run.
+export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
@@ -211,7 +223,7 @@ export async function createTestUser(
   options: { status?: string; twoFactorEnabled?: boolean; name?: string } = {},
 ): Promise<TestUser> {
   const id = newId();
-  const email = `user-${id.slice(-12)}@shakti.test`;
+  const email = `user-${inLetters(id.slice(-12))}@shakti.test`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into principals (id, kind, display_name) values (${id}, 'user', ${options.name ?? 'test user'})`;
@@ -483,6 +495,9 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // FN3: a milestone's payment reminders, read with finance.read over the order
+  // (docs/03-roadmap-appendix/phase5.md §7.2)
+  'payment_reminders',
   // H2: a company's order needs and reservations, read with inventory.stock.read for the company
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',

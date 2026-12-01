@@ -2,6 +2,7 @@
 
 > **Summary.** Target: 300 ms at the 95th percentile (BLUEPRINT §6.4), measured locally, in process, without the hosted stack.
 > - **Leads (29-09-2026, 50,000 leads):** the leads list, its later pages, the board and the Activity log meet the target for every caller. ⌘K search meets it apart from short bursts on a busy machine; a three-letter prefix of a very common surname does not (about 0.6 s for an Executive).
+> - **⌘K search at volume (30-11-2026, 70,141 leads):** the search and the callers' lead search answer under 200 ms at the 95th percentile, one after another and while a lead list imports, after the lookup's rework in the migrations `lead_search_indexes` and `lead_search_scored` ([Search at volume](#search-at-volume)).
 > - **Customers and Account 360 (slice C2, 04-10-2026, through `app_reader`):** under the target for every caller, on a shared machine; recorded in [account360.md](account360.md).
 > - **Still to measure:** the hosted stack (Vercel `bom1` to Supabase Mumbai), concurrent callers, a quiet machine at integration, and ⌘K and the customers search on the client's imported data ([STATUS, Open follow-ups](../10-status.md#open-follow-ups)).
 
@@ -26,9 +27,9 @@ Run it with `pnpm spike:lists` (options: `-- --leads 50000 --runs 50 --warmup 5 
 ## How ⌘K search finds its leads
 ⌘K search takes its candidates from `app.lead_search_ids()` (migration 0052), a security-definer lookup that uses the trigram indexes on `accounts.name`, `contacts.name` and `customer_sites.village` and the index on `contact_phones.e164_reversed` (0051), keeps to the leads and customers the caller may read by the same rules as the policies, and returns the ids of at most 200 leads in the search's own order.
 
-The search then reads those leads under the policies with all its own conditions (`search-leads.ts`); `tests/queries/search-equivalence.test.ts` holds it to a plain query over the policies with the same conditions, which must answer the same leads in the same order.
+The search then reads those leads under the policies in the lookup's order (`search-leads.ts`), without testing the match again, whose subqueries cost more to plan than the lookup takes to run; `tests/queries/search-equivalence.test.ts` holds the two together to a plain query over the policies with every condition of the search, which must answer the same leads in the same order.
 
-A spelling match on a common surname resembles thousands of names, so the lookup first asks the indexes for names and villages that start with the text or resemble it at 0.9, 0.7 and 0.55, and scores every match only when none of those narrow passes finds enough leads.
+A spelling match on a common surname resembles thousands of names, so the lookup first asks the indexes for names and villages that start with the text or resemble it at 0.9, 0.7 and 0.55, and scores every match only when none of those narrow passes finds enough leads. A narrow pass finds the names and villages that start with the text through btree indexes on their lower case (`lead_search_indexes`). Each pass scores only the texts that matched, each distinct text once, and scores a lead on all its texts only when a text that did not match could still lift it (`lead_search_scored`).
 
 ## Numbers
 Windows 11 laptop, 4 × Intel Core i3-1115G4, 8 GB, Node 24.19, Docker Postgres 17 on `127.0.0.1:54348`, one connection, in process. The search terms are the made-up customer `Kevok Kantarvi`, the village `Gondovan` and the digits `7919`. The database held 50,197 open leads (the spike's 50,000 and the test suites' own) and 710 audit rows from the last 30 days during the reads; the round trip (the median of fifty `select 1` in one transaction) was 1.48 ms, and 0.59 ms in the run before.
@@ -94,6 +95,35 @@ Timed with a copy of the spike script that seeds the same 50,000 leads and times
 | Tele-caller, own leads | 51.2 | 69.3 | 115.5 | 157.4 |
 
 `Ra` begins the first name of one in thirteen of these made-up customers, and `Kan` begins `Kantarvi`, the surname of one in seven. A short text that matches a large share of what the caller may read leaves the narrow passes too few leads, so the lookup scores every match it finds, and that is the slowest search: an Executive over four companies waits about 0.6 seconds for `Kan`. Real surnames are spread far wider than the seven the spike invents, so ⌘K search is measured again on the client's imported leads in Phase 1 ([STATUS, Open follow-ups](../10-status.md#open-follow-ups)).
+
+## Search at volume
+The load test's first run on 30-11-2026 ([load-test.md §6](load-test.md#6-a-run-on-this-machine)) timed ⌘K search at 1,006 ms and the callers' lead search at 874 ms at the 95th percentile, on about 57,000 leads with 8 searchers and 8 callers on 4 processors shared with the server and k6; the server's own times were 426 ms before an import, 1,080 ms while a 50,000-row list committed and 490 ms after it. Measured again on a cloud development VM of the same size (4 processors, 15 GB, Docker Postgres 17), with the load seed's data (`prepare --callers 8 --converters 2 --sized-leads 3`, `volume --leads 50000 --import-rows 0`, then lists of 10,000 rows), three causes:
+
+- **Planning under the policies.** The search re-tested the lookup's match with the contacts' and phones' subqueries, each expanded with its policies: about 35 ms of planning on every search (EXPLAIN: 31 to 42 ms of planning against 10 to 20 ms of execution for four digits). It now reads the lookup's leads in the lookup's order and plans in 7 to 9 ms.
+- **Scoring every match again.** A surname held by one customer in seven matched about 10,000 leads; the lookup read each of them again with its customer, site and contacts to score it (about 100 ms for an Executive), and looked for names that start with the text through the trigram index, which hands back every name holding its trigrams for a second check. It now scores the matched texts where it finds them and uses btree indexes for the start of a name.
+- **The trigram indexes' pending list.** An import's rows went into the GIN indexes' pending list (`fastupdate`), which every search reads in full until it is merged: the searches' 95th percentile doubled while a list committed. The three indexes now keep no list; the commit's batches took no longer (median 727 ms before, 779 ms after), and an enquiry's insert took 35.6 ms at the median before and 36.2 ms after.
+
+The server-side times, through `executeQuery` as the actions call them (without the session check), for the 50 texts of the k6 scenario (a quarter each of full names, surnames, villages and four digits), five untimed first, at 70,141 leads; p50 / p95 / max in ms:
+
+| Caller | Read | Before | After |
+|---|---|---|---|
+| Executive, 4 companies | ⌘K (`searchPalette`) | 147.3 / 276.7 / 305.3 | 63.4 / 163.7 / 175.8 |
+| | Lead search (`searchCallLeads`) | 135.3 / 277.0 / 295.4 | 50.6 / 160.1 / 173.7 |
+| Tele-caller, 8,750 own leads | ⌘K | 109.5 / 203.2 / 234.4 | 68.3 / 123.3 / 137.0 |
+| | Lead search | 109.3 / 182.6 / 191.1 | 59.9 / 119.0 / 119.5 |
+| 8 tele-callers at once, no pause, 400 searches | ⌘K | 247.2 / 515.3 / 663.9 | 138.9 / 312.1 / 421.9 |
+| | Lead search | 213.9 / 428.2 / 537.3 | 112.9 / 268.2 / 420.1 |
+
+While a 10,000-row list committed (20 batches), the same reads one after another; 95th percentile in ms, before at 50,000 to 60,000 leads and after at 70,000 to 80,000:
+
+| Caller | Read | Before | After |
+|---|---|---|---|
+| Executive | ⌘K | 443.5 | 198.9 |
+| | Lead search | 426.1 | 179.9 |
+| Tele-caller | ⌘K | 476.7 | 155.6 |
+| | Lead search | 424.6 | 131.9 |
+
+What still bounds it: the lookup checks every name and village that holds the text's trigrams, so the surnames of one customer in seven are the slowest reads (an Executive's ⌘K by surname, 150 ms at the median); a tele-caller whose own leads hold none of the matches goes through every pass (a village of the imported lists, 102 ms at the median); and with eight searches at once on four processors the 95th percentile of ⌘K is 312 ms. The quote and order searches of ⌘K add about 12 ms, nearly all of it planning.
 
 ## Not covered
 - The hosted stack: the round trip from a Vercel function in `bom1` to Supabase Mumbai, the connection pooler and a cold function.

@@ -5,7 +5,7 @@ import {
   type PlaybookDirectiveType,
   type Principal,
 } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, asPrincipal, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import type { output, ZodType } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -68,8 +68,7 @@ const run = <I extends ZodType, O extends ZodType>(
   asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
 
 /** Words no other test or run writes. */
-const words = (n = 6): string =>
-  Array.from({ length: n }, () => `w${Math.random().toString(36).slice(2, 10)}`).join(' ');
+const words = (n = 6): string => Array.from({ length: n }, () => `w${testTag(8)}`).join(' ');
 
 function provider(options: { claude?: boolean; voyage?: boolean; replies?: string[] } = {}): {
   ai: AiProvider;

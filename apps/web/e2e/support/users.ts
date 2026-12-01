@@ -599,6 +599,33 @@ export interface FinanceJourneySeed {
   >;
 }
 
+// FN3 collections
+/**
+ * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
+ * consent, held by the journeys' Lead Converter, and the number of the confirmed order whose
+ * advance the reminder job reminds (`e2e/setup/collections.ts`). The phones are the journeys' own.
+ */
+export const COLLECTIONS_CUSTOMERS: Record<
+  ProjectName,
+  { name: string; phone: string; soNo: string }
+> = {
+  'desktop-light': { name: 'Bhim Singh Rathore', phone: '9900001131', soNo: 'SS/SO/2026-27/9111' },
+  'desktop-dark': { name: 'Kesar Devi Choudhary', phone: '9900001132', soNo: 'SS/SO/2026-27/9112' },
+  phone: { name: 'Govind Ram Jat', phone: '9900001133', soNo: 'SS/SO/2026-27/9113' },
+};
+
+export interface CollectionsJourneySeed {
+  entityId: number;
+  /**
+   * Per project: the order, and how many reminders of its advance each of the two runs of the
+   * reminder job queued, on the seed's clock (one, then none).
+   */
+  orders: Record<
+    ProjectName,
+    { orderId: string; soNo: string; firstRun: number; secondRun: number }
+  >;
+}
+
 export function emailFor(key: string): string {
   return `e2e-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}@shakti.test`;
 }
@@ -667,6 +694,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** FN3: the collections journeys' orders and reminder runs. */
+  collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */
   uat: UatJourneySeed;
   /** H2: the reservation journeys' fixtures. */

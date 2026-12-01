@@ -157,6 +157,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // FN3 collections.
+  payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
   // J1 projects
@@ -243,6 +245,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // FN1: an order's proformas and milestones, and the companies' payment terms, before it.
+      // FN3: a milestone's reminders, before the milestone; they never change otherwise.
+      await tx`alter table payment_reminders disable trigger payment_reminders_append_only`;
+      await tx`delete from payment_reminders where id::text like ${like}`;
+      await tx`alter table payment_reminders enable trigger payment_reminders_append_only`;
       await tx`alter table payment_milestones disable trigger payment_milestones_guard`;
       await tx`alter table proforma_lines disable trigger proforma_lines_append_only`;
       await tx`alter table proformas disable trigger proformas_guard`;
@@ -589,6 +595,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // FN3 collections.
+    payment_reminders: [],
     reservation_needs: [],
     reservations: [],
     // J1 projects
@@ -1081,6 +1089,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                    due_rule, state, created_by)
           values (${milestone}, ${e}, ${leadOrder}, 1, 'matrix', 'matrix milestone', 0, 'on_confirmation',
                   'pending', ${ownerId})`;
+        // FN3: a reminder of that milestone on the customer's chat, on a day no suite reaches.
+        await tx`insert into payment_reminders (id, entity_id, payment_milestone_id, sales_order_id, account_id,
+                   days_after_due, reminded_on, amount_due, with_upi, thread_id, message_id, created_by)
+          values (${per(e, 0xc0)}, ${e}, ${milestone}, ${leadOrder}, ${account}, 0, '2098-04-01', 1.00, false,
+                  ${thread}, ${message}, ${ownerId})`;
         // J1: the owner's project of the lead's order, with one step, a second person on it, and
         // a checklist of a version no suite publishes.
         const project = per(e, 0x90);
@@ -1153,6 +1166,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.proforma_lines.push({ key: proformaLine, entities: only });
         rows.payment_milestone_templates.push({ key: paymentTerms, entities: only });
         rows.payment_milestones.push({ key: milestone, entities: only });
+        rows.payment_reminders.push({ key: per(e, 0xc0), entities: only });
         rows.projects.push({ key: project, entities: only });
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });

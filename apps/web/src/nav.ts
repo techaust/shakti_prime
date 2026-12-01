@@ -5,6 +5,7 @@ import {
   Bot,
   Boxes,
   Calculator,
+  // J5's Visit schedule and FN3's Payments due by age
   CalendarClock,
   Building2,
   // HR1 people and leave
@@ -353,6 +354,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { key: 'inventory.stock.read', scope: 'entity' },
       { key: 'finance.cost.read', scope: 'entity' },
     ],
+  },
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2): a company's payments due by age;
+  // readAgeing reads under finance.read, a caller's own orders at the narrowest.
+  {
+    id: 'finance-ageing',
+    href: '/finance/ageing',
+    label: 'financeAgeing',
+    icon: CalendarClock,
+    group: 'work',
+    requires: [{ key: 'finance.read', scope: 'own' }],
   },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
