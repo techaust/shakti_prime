@@ -72,9 +72,14 @@ export const cancelSalesOrder = defineCommand({
   auditFields: [...ORDER_AUDIT_FIELDS, 'state', 'withdrawnReason'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
+    // D2: an order with a dispatch other than a cancelled one is not cancelled.
+    const [dispatched] = (await ctx.tx.execute(
+      sql`select exists (select 1 from dispatches d
+                          where d.sales_order_id = ${row.id} and d.state <> 'cancelled') as active`,
+    )) as unknown as { active: boolean }[];
     const cancelled = transition(
       salesOrderMachine,
-      salesOrderRecordOf(row, accountType),
+      { ...salesOrderRecordOf(row, accountType), hasActiveDispatch: dispatched?.active === true },
       'cancel',
       {
         actor: { kind: 'principal', principal: ctx.principal },
