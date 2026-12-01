@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 01-12-2026 19:53 UTC
+updated: 01-12-2026 20:56 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -114,3 +114,11 @@ run_file: docs/runs/phase6/rp1a-reports.md
 wait_for: none
 done_when: review: rp1a-reports done
 note: Tier A; built in the lead's session (early check read and accepted by the lead). Check above all: no cost, margin or rate field in any RP1a DTO, export or audit row; every figure equals its list for every role; reports.read granted exactly as reports.export, never to an agent; the export people-only and audited without amounts; the Download on /inventory/valuation still behind finance.cost.read; the home blocks under the viewer's own grants.
+
+lane: 316
+role: build
+branch: feat/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: none
+done_when: report: fn5-expense-approval early check
+note: Tier A; stop at the early check. F4 has merged (#349): take origin/main into the branch by a merge commit first (never a rebase), then build on F4's code as merged. The brief is final (the lead read it). On the critical path (FN5 → FN6 → RP1b).
