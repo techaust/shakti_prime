@@ -205,3 +205,13 @@ The HTML is now smaller than `main`'s for every page of both roles but the tele-
   - `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0 (after `803f2a80b`; the second merge changes only minimatch, a build and lint tool). db 2492 tests passed (80 files), domain 1910 (134 files), web 569 passed and 2 skipped (49 files); `db:verify`: "every migration is applied as it is on disk".
   - `audit build jsbudget gitleaks`: first `=== INTEGRATION FAILED`, the audit alone (rc=1: 3 vulnerabilities, 1 high and 2 moderate, all minimatch, named above; build, jsbudget and gitleaks rc=0). After `03203e2d1`, with `install` first: `=== INTEGRATION PARTIAL (install audit build jsbudget gitleaks)`, every step rc=0. The audit: "All found vulnerabilities were already reviewed and decided to be ignored", 5 ignored, 5 moderate. The build ran its 2 tasks with 0 cached. Every page is within its budget (97 pages). gitleaks scanned 7 commits and found no leaks.
 - **Fixed:** nothing in the slice's code; the merge broke nothing. **Not run:** the e2e step, as instructed.
+- **Journeys and Linux baselines** (`e2e:snap` in the pinned Playwright image, through the lock, against the production build of `03203e2d1` made by the `build` step; each run on a fresh slot database from `fresh-db.sh shakti-pg-shell-menu-budget 54331`):
+
+  | Project | `--update-snapshots=changed` | Verify, without it |
+  |---|---|---|
+  | desktop-light | 290 passed, 1 skipped; no picture written | 289 passed, 1 flaky, 1 skipped; nothing changed |
+  | desktop-dark | 275 passed, 16 skipped; no picture written | 275 passed, 16 skipped; nothing changed |
+  | phone | 275 passed, 16 skipped; no picture written | 275 passed, 16 skipped; nothing changed |
+
+  - **Pictures:** none new and none changed in any project, as expected: the menu is masked in every baseline (`e2e/support/snap.ts`) and the slice changes nothing else on a screen. So there is no baselines commit.
+  - **The flaky journey:** `click-to-dial.spec.ts:140` (desktop-light verify only) once saw one "Outcome: Not reachable" in a lead's Recent activity where it waits for two (line 211, 15 s), and passed on its retry; it passed first time in the other five runs. It reads the activity timeline, not the menu, and neither the slice nor the merge touches it.
