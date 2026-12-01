@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
 | Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits this brief as its own (seats protocol v2.1), then a build lane; the build may start before the slices it reads from merge (Brief, point 10) |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | build (the lead's session), then a review on a seat |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
