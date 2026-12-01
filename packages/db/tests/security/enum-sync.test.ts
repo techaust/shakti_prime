@@ -163,6 +163,11 @@ import {
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CATEGORIES,
+  EXPENSE_CLAIM_STATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -448,6 +453,14 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
   leave_balances_source_check: ['use', 'use'],
+  // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
+  // submitted outside `draft`; a line's category.
+  attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,
+  attendance_events_type_check: ATTENDANCE_EVENT_TYPES,
+  attendance_events_place_check: ['site_in', 'site_out'],
+  expense_claims_state_check: EXPENSE_CLAIM_STATES,
+  expense_claims_submitted_check: ['draft'],
+  expense_lines_category_check: EXPENSE_CATEGORIES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
