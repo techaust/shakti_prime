@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-hardening` on GitHub, from `main` (after #325 and #327; last migration 0291) |
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): sign-in mails, a definer's check, a migration of channel policies |
-| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done; the fix round from 01-12-2026 05:08 UTC to 06:35 UTC, Opus 5.5 at high |
-| State | fixes done |
-| Next step | the lead: read the fix round's diff, then integration (findings 6 and 10 are the lead's) |
+| Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done; the fix round from 01-12-2026 05:08 UTC to 06:35 UTC, Opus 5.5 at high; the journey fixes in the lead's cloud VM on 01-12-2026, Opus 5.5 at high |
+| State | journey fixes done |
+| Next step | the lead: read the journey fixes' diff, then integration again from the journeys (finding 6's read-only check on dev at the merge) |
 
 ## Brief
 Fix the engineering findings of SR1 part one that need no owner decision. The findings, with their evidence and the fix the reviewer proposes, are in `docs/runs/phase7/sr1-security-review.md` (Report, Findings), on `main` once #328 merges and on `origin/feat/sr1-security-review` until then. Read `docs/04-architecture-appendix/asvs-l2.md` for each one's requirement.
@@ -184,6 +184,33 @@ The fix round of the review, from `2bf6fe009`; `main` was not taken in. Every fi
 - `auth.mail_sent_late` is logged at `info`: the mail went, so it is not an error; the earlier `auth.mail_failed` line for the wait stays.
 
 **Skills loaded:** none in this round (no new command or table).
+
+### 01-12-2026, cloud VM (the lead's, worktree `sr1-security-review`, Postgres 54331, app 3031): journey fixes
+The lead's answer to the integration prep's block, from `4cf39097f`. `main` was not taken in again; no checks file changed.
+
+**What was fixed**
+- **The second browser's bot check** (`apps/web/e2e/sign-ins.spec.ts`): the context from `browser.newContext()` gets `standInForTurnstile()` as the fixture's own context does, unless `E2E_REAL_TURNSTILE=1`, so it never loads Cloudflare's script.
+- **The profile picture's changing values:** "Where you are signed in" renders its signed-in, last-active and last-used times as `time` elements (`t.rich(..., momentValues(...))` in `apps/web/src/components/profile/sign-ins-panel.tsx`; copy `profile.signIns.started`, `lastSeen`, `lastUsed` now `... <time>{when}</time>`), which `snap()` masks; `apps/web/e2e/profile.spec.ts` masks each "Network address" line through `snap()`'s `mask`.
+- **Finding 10, the ASVS rows** (`docs/04-architecture-appendix/asvs-l2.md`): 2.1.8, 2.1.12, 2.2.3, 2.5.5, 3.3.4 and 14.4.2 met, naming SR1 part two and their evidence; 4.1.3 cites `app.user_grants()`'s refusal in place of SR1-L8; 7.2.1 cites `auth.password.verify`; 13.1.5 and 13.2.5 *partly met* (the routes L9 named; the other JSON routes are finding 9's follow-up), with *partly met* added to the verdicts; 2.8.5 stays not met (the reused-code mail, a follow-up); §11.5 met in code and tests, the policies a migration, with "Next" naming the read-only check on dev (finding 6) and the hosted spike; a "Fixed since" line in the summary.
+- The prep's stashed desktop-light pictures are dropped (`git stash drop`); no picture is committed.
+
+**Checks run** (through the lock)
+- `pnpm --filter web typecheck`: clean. `pnpm exec eslint apps/web --max-warnings 0`: exit 0.
+- `web` unit tests: "Test Files 184 passed (184), Tests 1382 passed | 1 skipped (1383)".
+- `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: "catalogues and templates are clean".
+- Journeys on this VM (not the Linux image): `pnpm build`, `pnpm --filter web e2e:seed`, then `playwright test e2e/sign-ins.spec.ts e2e/profile.spec.ts --project=desktop-light --update-snapshots=all --retries=0`: "22 passed"; the written `profile.png` shows every time and both addresses masked. Then `e2e:seed` again and the same run without updating: "22 passed", the profile picture matching the first run's. The VM's picture was restored to the committed one afterwards.
+- `tools/integration/check-doc-links.py`: one finding, not this round's: the Review's finding 7 cites INCIDENTS by file and line number in one code span, which the checker reads as a path. Left as the reviewer wrote it.
+
+**For the lead**
+- The Linux baselines from desktop-light: `profile.png` (the panel, masked), `set-password.png` and `schedule-board-day.png` change as the prep found; desktop-dark and phone not run here.
+- Finding 6's read-only check on dev before the migrate run is yours at the merge.
+- `EXPLAIN (ANALYZE)`: no list or search changed.
+
+**Assumptions (decisions the brief did not settle)**
+- 13.1.5 and 13.2.5 take the verdict *partly met*, as finding 9 words it, and the page's verdict line gains it, rather than staying "not met" with partial evidence.
+- The address is masked by its line's text in the region (`getByText(/^Network address /)`), so the panel's markup gains no attribute only the journeys read.
+
+**Skills loaded:** none (no new command or table).
 
 ## Review
 
