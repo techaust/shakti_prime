@@ -4,19 +4,16 @@ import { Field } from './field';
 import { PasswordInput } from './password-input';
 
 describe('PasswordInput (SR1-L3)', () => {
-  it('starts hidden, with a named toggle that is not pressed and names the box it controls', () => {
+  it("starts hidden, and the server's HTML has no toggle, which needs script to work", () => {
     const html = renderToStaticMarkup(
       <PasswordInput id="pw" name="password" showLabel="Show password" />,
     );
     expect(html).toContain('type="password"');
-    expect(html).toContain('aria-label="Show password"');
-    expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain('aria-controls="pw"');
-    expect(html).toContain('type="button"');
-    // The toggle sits inside the box, centred on its line.
-    expect(html).toContain('top-1/2');
-    expect(html).toContain('-translate-y-1/2');
+    expect(html).toContain('id="pw"');
     expect(html).toMatch(/spell[cC]heck="false"/);
+    // Drawn in the browser (the journeys press it): named, `aria-pressed`, inside the box.
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('Show password');
   });
 
   it('takes its id, error and description from its field, and adds its strength line', () => {

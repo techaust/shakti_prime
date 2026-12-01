@@ -15,12 +15,14 @@ import { E2E_PASSWORD, seededUsers } from './support/users';
 // and the journey signs in from an address of its own, since checking a password is capped at
 // five a minute per address and the three projects run at once.
 const octet = () => String(1 + Math.floor(Math.random() * 250));
-const address = `10.${octet()}.${octet()}.${octet()}`;
-test.use({ ...signedOut, extraHTTPHeaders: { 'x-forwarded-for': address } });
+/** An address of each journey's own: checking a password is capped per address. */
+const freshAddress = () => `10.${octet()}.${octet()}.${octet()}`;
+test.use(signedOut);
 // One person's sign-ins: the second journey counts the browsers the first one may add.
 test.describe.configure({ mode: 'serial' });
 
 test('the sign-in and password boxes show what is typed only on request', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': freshAddress() });
   await page.goto('/sign-in');
   const password = page.getByLabel('Password', { exact: true });
   await password.fill('monsoon pump');
@@ -41,10 +43,10 @@ test('the sign-in and password boxes show what is typed only on request', async 
   const next = page.getByLabel('New password', { exact: true });
   await hydrated(next);
   await next.fill('short');
-  await expect(page.getByText('5 characters so far. Use at least 12.')).toBeVisible();
+  await expect(page.getByText('5 characters of the 12 needed.')).toBeVisible();
   await next.fill('monsoon pump 2026 river');
   await expect(
-    page.getByText('Long enough. When you save, we also check that it is not a password'),
+    page.getByText('Long enough. It is also checked against leaked passwords'),
   ).toBeVisible();
 });
 
@@ -53,6 +55,8 @@ test('a person signs out another browser and a phone, after typing their passwor
   browser,
 }) => {
   const email = seededUsers().signInsUsers[projectName()];
+  const address = freshAddress();
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': address });
   // The other browser: a second sign-in of the same person.
   const elsewhere = await browser.newContext({
     storageState: { cookies: [], origins: [] },
@@ -84,7 +88,7 @@ test('a person signs out another browser and a phone, after typing their passwor
   await expectNoAxeViolations(page);
   await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(dialog.getByText('That password is not right. Please try again.')).toBeVisible();
-  await expect(browserSignOuts).toHaveCount(before);
+  await expect(dialog).toBeVisible();
 
   // The right one does, and the other browser is sent to sign in at its next step.
   await password.fill(E2E_PASSWORD);

@@ -17,7 +17,7 @@ Blueprint reference: §4, §10. The BOS has two entry surfaces: **server actions
 | Base URL | `https://shaktiprime.com/api/v1` |
 | Versioning | Path version. Breaking changes ship as `/api/v2` with `/api/v1` supported for 6 months; the field app's minimum-version gate enforces upgrades |
 | Contracts | Every request and response schema lives in `packages/contracts` as Zod; route handlers parse with them and never hand-roll validation |
-| Content type | `application/json; charset=utf-8`; file bytes never pass through the API (pre-signed S3 URLs) |
+| Content type | `application/json; charset=utf-8`; file bytes never pass through the API (pre-signed S3 URLs). The field app's routes (`/auth/mobile/*`, `/sync/push`) and `/ingest/leads` answer 415 (`validation_failed`, reason `content_type_not_json`) to a body that does not say it is `application/json`, before reading it (`refuseNonJson()`, `apps/web/src/request-body.ts`); every error envelope and every JSON answer of the routes a client of ours or a partner calls (not the QStash workers' and webhooks' acknowledgements, nor `/.well-known`) carries `Content-Disposition: attachment` (`apiJson()`, `apps/web/src/api-failure.ts`) (SR1-L9) |
 | IDs | UUIDv7 strings |
 | Time | ISO 8601 UTC in payloads; the client renders IST |
 | Money | Strings with two decimals (`"12345.50"`) to avoid float drift; currency always INR |

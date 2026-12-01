@@ -63,7 +63,7 @@ Each arrow into the BOS crosses a check: a session with its second factor, a pro
 **Boundaries enforced in code and in the database:** RLS per entity; two cost permissions; command-only mutations; webhook inbox; masked LLM inputs; DTO whitelists.
 
 ## 2. Identity and authentication
-- **Passwords:** Argon2id (m = 64 MiB, t = 3, p = 1); minimum 12 characters; breached-password check.
+- **Passwords:** Argon2id (m = 64 MiB, t = 3, p = 1); minimum 12 characters; breached-password check. Every password box can show what is typed on request, and a new password's box says how long it is against the minimum and that the breach check runs on save (SR1-L3).
 - **Bot and brute-force controls:**
   - Cloudflare Turnstile on login and public forms.
   - The exponential lockout in Redis applies to one account from one address, so a stranger who knows an email cannot keep its owner out and one office address is not locked for everyone behind it. The account-wide count only escalates, emailing the owner at every tenth failure.

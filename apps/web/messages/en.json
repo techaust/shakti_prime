@@ -1337,8 +1337,8 @@
     "invalid": "Please check this and try again.",
     "password": {
       "show": "Show password",
-      "tooShort": "{count, plural, =0 {Use at least {min} characters.} one {# character so far. Use at least {min}.} other {# characters so far. Use at least {min}.}}",
-      "longEnough": "Long enough. When you save, we also check that it is not a password that has been leaked online."
+      "tooShort": "{count, plural, one {# character} other {# characters}} of the {min} needed.",
+      "longEnough": "Long enough. It is also checked against leaked passwords when you save."
     }
   },
   "common": {

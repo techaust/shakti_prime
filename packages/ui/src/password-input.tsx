@@ -1,7 +1,7 @@
 'use client';
 
 import { Eye, EyeOff } from 'lucide-react';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { cn } from './cn';
 import { controlClasses, useControlProps } from './input';
 
@@ -19,11 +19,26 @@ export interface PasswordInputProps extends Omit<ComponentProps<'input'>, 'type'
   inputClassName?: string | undefined;
 }
 
+const noSubscription = () => () => undefined;
+
 /**
- * A password box with a Show password toggle (SR1-L3, ASVS 2.1.12): the toggle sits inside the
- * box on its right, centred on it, so it never leaves the box's line; pressing it shows the
- * characters and pressing it again hides them. A new-password box can carry a plain strength line
- * (`strength`, ASVS 2.1.8). Every word comes from the caller's catalogue.
+ * True once the page runs in the browser: the toggle works only with script, so the server's
+ * HTML leaves it out (a lighter sign-in page, WEB-1) and it appears with the first render after.
+ */
+function useInBrowser(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * A password box with a Show password toggle (SR1-L3, ASVS 2.1.12): the toggle, drawn once the
+ * page runs in the browser, sits inside the box on its right, centred on it, so it never leaves
+ * the box's line; pressing it shows the characters and pressing it again hides them. A
+ * new-password box can carry a plain strength line (`strength`, ASVS 2.1.8). Every word comes
+ * from the caller's catalogue.
  */
 export function PasswordInput({
   className,
@@ -45,6 +60,7 @@ export function PasswordInput({
       .filter(Boolean)
       .join(' ') || undefined;
   const Icon = shown ? EyeOff : Eye;
+  const inBrowser = useInBrowser();
   return (
     <span className={cn('flex w-full flex-col gap-1.5', className)}>
       <span className="relative flex w-full">
@@ -63,22 +79,24 @@ export function PasswordInput({
           }}
           className={cn(inputClassName ?? controlClasses, 'pr-11')}
         />
-        <button
-          type="button"
-          aria-label={showLabel}
-          aria-pressed={shown}
-          aria-controls={control.id}
-          onClick={() => {
-            setShown((s) => !s);
-          }}
-          className={cn(
-            'text-text-muted hover:text-text absolute top-1/2 right-1 flex size-8 -translate-y-1/2',
-            'items-center justify-center rounded-sm',
-            'focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-1',
-          )}
-        >
-          <Icon aria-hidden className="size-4" />
-        </button>
+        {inBrowser ? (
+          <button
+            type="button"
+            aria-label={showLabel}
+            aria-pressed={shown}
+            aria-controls={control.id}
+            onClick={() => {
+              setShown((s) => !s);
+            }}
+            className={cn(
+              'text-text-muted hover:text-text absolute top-1/2 right-1 flex size-8 -translate-y-1/2',
+              'items-center justify-center rounded-sm',
+              'focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-1',
+            )}
+          >
+            <Icon aria-hidden className="size-4" />
+          </button>
+        ) : null}
       </span>
       {strength === undefined ? null : (
         <span id={lineId} aria-live="polite" className="text-text-muted text-xs">
