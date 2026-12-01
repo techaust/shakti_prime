@@ -5,7 +5,7 @@
 | Branch | `feat/j9-visit-booking` on GitHub, from `main` `e09d6aa8` (J5 #315 merged) |
 | Runs on | the lead's cloud VM, as an agent of the lead session (owner, 29-11-2026: agents in the lead session as well as the seats overnight) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent tool that acts on customer chat, and messages to customers |
-| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, done 30-11-2026, the lead's cloud VM) |
+| Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, done 30-11-2026, the lead's cloud VM); ahead-prep after D2 on Opus 5.5 at high effort (01-12-2026, an agent of the lead's cloud session) |
 | State | fixes |
 | Next step | the lead: the fixes' review, the journeys and their Linux baselines, integration |
 
@@ -378,3 +378,69 @@ Typecheck right after the merge: 12 tasks successful.
 Pictures: `whatsapp-templates` in all three projects (`5614f74d5`, `aaab4cc38`, `df4f7ee60`), each opened. It shows "Site visit booked" and "Site visit reminder" beside FN3's "Payment due", and the lead line naming payments. Nothing else changed: J9's visit pictures, `schedule-visit-clash`, `project-page` and R3's warranty pictures all matched in every run.
 
 **Next:** the lead answers GHSA-ghv9-86vm-4v8m for main, as #340 does the glob advisory. Then this prep stands as it is. If FN4 #337 (0300, 0301) merges first, a light re-take moves J9's migrations by two.
+
+### 01-12-2026, Ahead-prep (after D2) (an agent of the lead session, the lead's cloud VM): prepped
+**Verdict: prepped on `prep/j9-visit-booking`** ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice), "Ahead-prep"). Every `integrate.sh` part ends INTEGRATION PARTIAL, and all three projects' journeys and baselines pass. Nothing was pushed to `feat/j9-visit-booking`.
+
+**Merges** (from `749737c2f`, the scratch branch's start):
+1. `main` at `31e56c066` (#340, #341, FN4 #337, #344, H3 #343, #345, #346), by `c68f4fb5f`.
+   - `merge-json.py`: no key changed on both sides. `merge-copylint.py`: every key of both sides kept.
+   - `js-budget.json`: main's entry kept. J9's `/catalogue` raise to 251 was the same as FN4's raise on main, so J9's raise and its reason are dropped.
+   - `project-page` (desktop-light and dark), `docs/data/*` and `docs/state-machines/readme.md`: main's, then remade or regenerated.
+   - Renumbered after main's 0304 to 0305 to 0309. `pnpm db:generate`: "No schema changes, nothing to migrate".
+2. D2's head `60a5c8fc5` (#347), by `5f75b7031`.
+   - Union (`merge-union.py`, every hunk read) in `check-ins.test.ts`, `contract-values.ts`, `answers.test.ts`, `qstash-schedules.ts` and `.test.ts`, and `schedules.ts`. `JOB_SCHEDULES` now counts 14 (J9's `project-reminders` and D2's `eway-watch`), so the check-ins count moves from 13 to 14.
+   - By hand:
+     - `packages/contracts/src/whatsapp.ts`: subjects `quote`, `sales_order`, `dispatch`, `project`. `dispatched` takes D2's values (`order_no`, `dispatch_no`), and the visit milestones take J9's. The live, subject and shape lists and `WHATSAPP_MILESTONE_SUBJECT_OF` hold `dispatched`, then J9's two visit milestones, in the order of `WHATSAPP_MILESTONES`. `WHATSAPP_VISIT_MILESTONES` is kept.
+     - The schema's `whatsapp_milestone_sends_subject_kind_check` takes all four subjects.
+     - `queries/messaging/milestones.ts`: `MilestoneSubject` has both D2's `detailRef` and J9's `visit`. `grandTotal` is `string | null` as on D2, so J9's `?? '0.00'` is gone (the worker already formats a null total as D2 does).
+     - `05-database.md`: `whatsapp_milestone_sends` takes both sides' subject kinds and `Built` cells. `07-security.md`: the agent-only list keeps `projects.visit.propose`, and the platform-only list holds D2's `inventory.eway.watch` and J9's `projects.reminders.process`.
+   - `merge-json.py`: no key changed on both sides. The WhatsApp templates page's lead line now reads "… about their quote, order, delivery, site visit or payment", since D2's Dispatched update shows on it.
+   - `merge-copylint.py` (its conflict label is `origin/main`, so D2's label was renamed first): every key of both sides kept, and no key is listed twice.
+   - The `whatsapp-templates` pictures and `docs/data/*`: D2's, then remade or regenerated.
+   - `pnpm install --offline --frozen-lockfile`, then `renumber-migrations.mjs 60a5c8fc5 749737c2f`. The first renumbering's `0305_j9_*` to `0309_j9_*` files were left behind, because the script removes only the branch commit's own file names, so they were deleted by hand. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` regenerated.
+   - `.env` has every key of `.env.example`, and every URL stays on 54346.
+
+**Migrations:** `0300_j9_visit_booking` → `0317`, `0301_j9_visit_booking_rls` → `0318`, `0302_j9_review_fixes` → `0319`, `0303_j9_review_fixes_rls` → `0320`, `0304_j9_recheck_fixes` → `0321`. Their journal times come after `0316_d2_dispatch_costs_rls`'s. The comments in 0320 and 0321 that cite an earlier J9 migration cite the new numbers. `05-database.md` cites them too: `visit_offers` is Built (0317, 0318, 0319, 0320), and `whatsapp_milestone_sends` is Built (0200, 0201, 0226, 0227, 0309, 0317, 0318, 0320, 0321).
+
+**Redefinitions checked against the latest (D2's head)**. Every edit was made after the renumbering.
+| Definition | Latest before J9 | Result |
+|---|---|---|
+| `app.whatsapp_milestone_subject()` (0318, 0320, 0321) | D2's 0310 | **No marker showed it, but J9's three versions lacked D2's dispatch subject and `detail_ref`, and 0318 drops D2's five-argument version.** Each version now carries D2's lines: `detail_ref text` in the answer, `v_detail`, the `dispatch` branch word for word, and `v_detail` returned. D2's error text and J9's are merged into "a quote, an order, a dispatch or a project". Diffed with 0310, the only lines of D2's that 0321 lacks are ones J9 extends: the signature, the occasion-aware `already_sent`, and the answer's last column |
+| `app.whatsapp_queue_milestone()` (0318, 0320, 0321) | D2's 0310 | **Same: 0318 drops D2's seven-argument version.** Each J9 version now carries D2's `dispatch` branch word for word, the `dispatched` due rule (`dispatch` subject, `in_transit` or `delivered`), and `dispatched` in the milestone list. Diffed with 0310, the only lines of D2's that 0321 lacks are ones J9 extends: the signature, the occasion in the inserts, and the occasion-aware `already` |
+| `whatsapp_milestone_sends_subject_kind_check` (0317) | D2's 0309 | **0317 had `('quote', 'sales_order', 'project')`**. Without `dispatch`, a database holding D2's dispatch rows would have refused J9's migration. It is now `('quote', 'sales_order', 'dispatch', 'project')`, `NOT VALID` as both sides wrote it. `_subject_unique` is J9's alone (D2 does not change it) |
+| `app.platform_only_permissions()` (0318) | D2's 0310 (FN3's 0296 and `inventory.eway.watch`) | **0318 had dropped `inventory.eway.watch`.** It now holds all 27 keys of 0310 and `projects.reminders.process`. Neither FN4 nor H3 redefines it |
+| `app.role_may_hold()` (0318) | 0223 | 0223's body, with only `projects.visit.propose` added for agent roles. Neither main nor D2 redefines it after 0223 |
+| `notifications_type_check`, `notification_preferences_type_check`, `notifications_subject_type_check` (D2's 0309), `app.file_purpose_grant()` (D2's 0311), `files_purpose_check` (D2's 0305), `app.next_document_no()`, the activity checks | — | Not redefined by J9 (grep of 0317 to 0321). Every other function J9 defines is J9's alone |
+| Matrix fixture offsets | — | J9's `per(e, 0xa8)` is its only use of 0xa8. D2 adds 0x80, 0x81 and 0xc0 to 0xc9 |
+| Shared lists | — | No key used twice in `testing/index.ts`, the registry, `en.json` (checked by parsing for duplicate keys), the permission seed, the event catalogue, the copy-lint button keys or `JOB_SCHEDULES`. Journey users: the only repeated phones are `SNAPSHOT_QUOTE_LEAD`'s, which D2's and J9's sides already repeat as they stand |
+
+Typecheck right after the D2 merge: 12 tasks successful.
+
+**`integrate.sh`** (fresh Postgres on 54340, through `heavy.sh`):
+- `install lint format copylint generated typecheck`: INTEGRATION PARTIAL, every step rc=0.
+- `unit`: INTEGRATION PARTIAL (unit). Results by package:
+  - db: 16 files, 192 passed. contracts: 27 files, 349 passed. domain: 133 files, 3376 passed.
+  - web: 186 files, 1387 passed and 1 skipped.
+  - tokens 146, ui 107, copy-lint 17, voice 49 and voice-agent 23 passed. tally-connector: 68 passed and 1 skipped.
+- `security dbverify`: INTEGRATION PARTIAL (security dbverify). db: 80 files, 2496 passed. domain: 135 files, 1943 passed. web: 50 files, 575 passed and 2 skipped. "db: every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`:
+  - First run: INTEGRATION FAILED on `jsbudget` alone: "/inventory/stock/[entityId]/[itemId] loads 251.0 kB of JavaScript (gzip), over its budget of 251 kB".
+  - That page was raised 1 kB in `js-budget.json`, in the file's pattern (`0eac159e2`).
+  - Second run: INTEGRATION PARTIAL (audit build jsbudget gitleaks). Audit: "4 ignored: 4 moderate". Build passed. "Every page is within its budget (97 pages)". gitleaks: 94 commits, no leaks.
+
+**Budget raises:** J9's own `/catalogue` raise was dropped, since main's FN4 raise already gives 251 and the page measures 250.0. One raise is kept: `/inventory/stock/[entityId]/[itemId]` to 252 (it measures 251.0). These pages have no raise but are close to their budgets, which CI can measure slightly over: `/inventory/serials/[id]` (244.0 of 244), `/inventory/hubs` (247.8 of 248) and `/catalogue` (250.0 of 251).
+
+**Journeys and Linux baselines** (`e2e:snap`; each run on a fresh 54346 from `fresh-db.sh`, after one `pnpm build`)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 1 skipped, 292 passed; 2 pictures | 1 skipped, 292 passed |
+| desktop-dark | 1 flaky, 16 skipped, 276 passed; 2 pictures | 16 skipped, 277 passed |
+| phone | 16 skipped, 277 passed; 1 picture | 16 skipped, 277 passed |
+
+Pictures (`0b68739d8`, `37af4a52c`, `b50973bf1`). Each was opened and compared with its old picture:
+- `projects.spec.ts` `project-page` (desktop-light and dark): main's picture lacked J9's "Book a visit for … on the visit schedule" link. The new picture has it, 44 px taller as before. Against J9's own last picture, only the menu's mask changed (its foot, 8,680 to 231,748), because main's and D2's menu entries make it longer. Phone's `project-page` matched J9's.
+- `whatsapp-quotes.spec.ts` `whatsapp-templates` (all three): D2's "Dispatched" update now sits beside J9's "Site visit booked" and "Site visit reminder" and FN3's "Payment due", in that order. The lead line names deliveries. On desktop the picture is 276 px taller than D2's.
+- The flaky case is not J9's. It is `click-to-dial.spec.ts:140` in desktop-dark's update run: "Recent activity … 'Outcome: Not reachable'" expected 2 and received 1 within 15 s, and it passed on retry. It passed in the verify run.
+
+**Next:** once D2 has merged, the lead merges `main` into `feat/j9-visit-booking`, takes this resolution (`git checkout prep/j9-visit-booking -- .`) and compares the trees. Before this entry, the scratch branch's tree was `be68a8fdfc307f6b20c02ea18d125e7352f7bb89` (`b50973bf1`). The tree with this entry is in the lead's report. `js-budget.json` is a checks file, so the pull request waits for the owner's `checks-ok`.
