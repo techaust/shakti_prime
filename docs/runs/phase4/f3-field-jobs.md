@@ -1,0 +1,208 @@
+# F3 Field jobs in the app (Phase 4, wave 3)
+
+| | |
+|---|---|
+| Branch | `feat/f3-field-jobs` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once F4, J6 and D2 have merged |
+| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's offline writes and their sync, a new transition on the dispatch machine, a new permission |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief, and answers points 3 and 13 (the owner's, where marked); the build lane waits for F4, J6 and D2 on `main` |
+
+## Brief
+Build [phase4 §8.4](../../03-roadmap-appendix/phase4.md#84-f3-field-jobs-in-the-app) with question 7 (a) (ADR 0012: the Expo development build, WatermelonDB, 5 days offline) and the Phase 3 design's question 7 (a) (arrival by `inventory.dispatch.write` holders, with a photo; Phase 4 adds `inventory.dispatch.arrive` for a field engineer's own job). Read BLUEPRINT §8.4 (materials arrived in the app with a photo; leftovers into a zero-value surplus pool), §8.5, §8.7 and §16 (the field app offline for days), PRD FLD-01 and FLD-02, and ADR 0012. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and build on F2's engine as its comment in `packages/domain/src/sync/collections.ts` says: one entry per collection, its record in `@shakti/contracts` `sync-records.ts`.
+
+**What this slice needs before it starts.** The design lists F2, J5, J6 and D2. F2 and J5 are on `main`. The build lane waits for these three queued slices to merge:
+- **J6** (`feat/j6-qc-costs`): `checklists`, `qc_inspections`, the `qc_photo` purpose and `projects.qc.submit`, which the app's QC screen calls. J6 added no sync collection; F3 adds them (point 6).
+- **D2** (`feat/d2-dispatch`): the `dispatch` machine in use, `app.dispatch_deliver()`, the `arrival_photo` purpose and the dispatch sheet. `arrive` is a new event beside D2's `deliver` (point 9).
+- **F4** (`feat/f4-attendance-expenses`): the phone's photo pipeline (`addPhoto()`; a command waits in the outbox until its photo has an office file id; the upload steps kept on the photo), the mobile bearer on `/files/presign` and `/complete` (`apps/web/src/auth/bearer-or-session.ts`), and the store's schema version 2. F3 reuses all of them and does not fork any (point 4). The design does not list F4 as a need, but F4 is first in the merge queue and F3's photos depend on its pipeline.
+
+Points the design leaves open, settled here:
+
+1. **Who is on a visit is on the project (lead to confirm).** F2's working set and the `own` scope read `project_assignments` through `app.project_is_mine()`. J5's `schedule_slots_read` also lets in a visit's engineer or crew member who is not on the project. Such a person sees the visit but not its project, its steps, its site or its dispatch. Recommended: J5's `projects.slot.confirm`, and `.move` to another engineer or crew, add the visit's engineer, or each member of its crew, to `project_assignments` in the same transaction when they are not on it already. Nobody is removed on a cancel; the Project Manager removes people as today. `app.project_is_mine()` stays the single `own` predicate, unchanged. If J9 has merged first, its effects on `.confirm` (the `visit_booked` message) stay as they are. The alternative is to widen `app.project_is_mine()` to "has a confirmed visit". That changes J1's predicate everywhere it is read, so it is not recommended.
+
+2. **Today and the visits:**
+   - Add the `schedule_slots` collection that the design gave J5 and that J5 did not build (lead to confirm). It holds the person's own visits (their engineer, their crew, or a project they are on, under `schedule_slots_read`), `confirmed` and `done` only. A `proposed` visit is not yet a booking (PRJ-04), so it never reaches the phone.
+   - The window runs from the end of the visit, at most `WORKSHOP_DEFAULTS.field.finishedProjectDays` back, to its start, at most `WORKSHOP_DEFAULTS.field.visitDaysAhead` ahead. `visitDaysAhead` is new: 14, a named default under PROJ-4, so that at least the 5 offline days are covered (lead to confirm).
+   - The record: `projectId`, `milestoneId`, `engineerId` or `crewId`, `startsAt`, `endsAt`, `travelMin`, `state` and `doneAt`. Conflict rule `state`. The phone may push `projects.slot.done` (J5's command, the person on the visit).
+   - The app's Today shows the day's visits in time order, each with its project, customer, village and step, then the person's other live jobs. It replaces F1's empty Today, keeps F1's offline notice, and leaves F4's tabs as they are.
+
+3. **The job:**
+   - The screen shows the project's number, state and steps (J1's `projects.milestone.complete` is already pushable), its visits, the site (village, tehsil, district, PIN and map point from F2's `customer_sites`) and the customer's name.
+   - **Contacts (lead to confirm; the full number is the owner's question):**
+     - F2's offline store holds no phone number or address line (SECURITY §2). A Field Engineer reads no customer row, only the name and place through `app.project_customers()`.
+     - Recommended: the job also shows the customer's main phone as its last four digits, the way the web's lists show it, through an extension of `app.project_customers()` (or a definer beside it) for a caller who reads the project. It also shows the Project Manager's name. The full number is never stored on the phone.
+     - Dialling the customer from the app needs the full number, which changes SECURITY §2's rule for the offline store. **For the owner:** (a) keep the last four digits, and the engineer calls through the office (recommended until the pilot); (b) a Call button that fetches the number online at the tap, audited, never stored, and does nothing offline; (c) the full number offline on the engineer's own jobs.
+   - **Navigation is F5's** (§9.2). F3 leaves a place for F5's button on the job screen and builds no link to the maps app (lead to confirm).
+
+4. **Photos, with their place and time (FLD-01):**
+   - Every photo F3 takes (survey, QC, arrival, signature) goes through F4's pipeline: it is kept on the phone, then uploaded in the foreground before the command that names it is sent. F4's substitution of a photo's local id must also reach a photo id inside a QC answer's list (`QcAnswerValueSchema`'s array). Extend F4's mechanism where it names only top-level fields.
+   - **Place and time (lead to confirm):** store them once, on the file. `files` gains nullable `captured_at`, `captured_lat`, `captured_lng` and `captured_accuracy_m`. They are set by `files.upload.begin` from optional upload fields (`UPLOAD_FIELDS`, API §3.2a), accepted only for the field photo purposes (`survey_photo`, `qc_photo`, `arrival_photo`, `signature`, and F4's two if F4's owner agrees), and they are the phone's own reading. Every DTO that shows such a photo carries them, and the web shows them beside each photo it opens: F3's own screens, plus one line each in J6's QC tab and D2's arrival photo.
+   - DATABASE's planned `survey_photos.geo` and `taken_at` become these file columns, and DATABASE is amended. A photo with no position (location off, no fix) is still kept, with its time and "no position" said plainly.
+   - **`expo-file-system`** (the owner's yes, 01-12-2026; STATUS's follow-up "after F4"): F3 quadruples the photos kept in the camera's cache. Recommended: the lead adds `expo-file-system` to `apps/field` on this branch before the build lane opens (the builder installs nothing). F3 then copies each photo into the app's document folder when it is taken, and deletes the copy once `complete` has answered, for F4's photos too. Without it, F3 uses F4's pipeline as it is and the follow-up stays open (lead to confirm).
+
+5. **Surveys** (`surveys`, `survey_photos`; DATABASE §6.6's planned rows):
+   - **The fields (lead to confirm):** the survey's answers are the sizing inputs of the project's kind, which the code already defines: `PumpSizingInputs` for `farmer_pumps`, and `RooftopSizingInputs` for `residential_rooftop` and `commercial_epc`. Each field is optional until the survey is submitted, and there is one free-text `remarks` (masked by the runner like any typed text). The client's own survey list (checklist answers, item 01: roof dimensions, roof type, condition, shade, feasibility, proposed capacity, remarks) is a Received answer. It is applied in a client-answers slice of its own (CL1), not here, so nothing is invented. Validate the answers with a strict contract per kind.
+   - **Table `surveys`:** `entity_id`, `project_id` (composite key; one survey per project, `surveys_project_unique`), `engineer_id` (who started it), `answers_json`, `field_changed_at` (per field, kept by a trigger as F2 does for `customer_sites`), `state`, `submitted_at`, `submitted_by`. Row security goes through the project: read with `projects.read`, written with `projects.write` at `own` scope through `app.project_is_mine()`, and never by an agent.
+   - **A small `survey` machine** (`open` → `submitted`; lead to confirm: no reopen in Phase 4) in `MACHINES_IN_USE`, with its spec in `docs/state-machines/`.
+   - **Commands:**
+     - `projects.survey.save` creates the survey on its client UUIDv7 id or edits it while it is open. It merges per field under the row's lock exactly as `crm.site.upsert` does: the phone names in `editedAt` each field the person changed, with the time, clamped to the server's time on receipt. A field the office changed later stays, and is named in `newerOnServer` and the conflict's `fields`.
+     - `projects.survey.submit` checks that every field of the kind is answered (`survey_incomplete`, naming the fields that are missing).
+     - `projects.survey.photo.add` and `.remove` (open only) attach the person's own ready `survey_photo` file, with an optional `requirement_code`.
+     - Each command is audited with no answer value, idempotent by its key, and has its denied, wrong-company and happy-path tests.
+   - **Site photos and J3's requirement (lead to confirm):** J3's standard and PM Surya Ghar `survey` steps need `site_photos` (mandatory). A Field Engineer cannot file a customer document, because J3's `own` scope for documents is the customer's owner. Recommended: a survey photo tagged `requirement_code = 'site_photos'` meets that requirement. `app.documents_missing()` is redefined from `main`'s latest with one clause, tested both ways, and the photos stay `survey_photo` files (a roof or a borewell is no identity paper, so it is not masked). A tag naming any other requirement is refused (`survey_photo_requirement`). The alternative is to leave `site_photos` to the Project Manager's upload on the web, as today.
+   - **Sync:** `surveys` (conflict rule `fields` for `save`, `state` for `submit`) and `survey_photos` (rule `state`; a photo of a submitted survey answers `state_changed`).
+
+6. **Checklists and QC (J6's tables and commands):** add the `checklists` and `qc_inspections` collections that the design gave J6 and that J6 left for F2's registry (lead to confirm).
+   - `checklists`: the newest version for each company, segment and step of the projects in the working set, under `checklists`' own read.
+   - `qc_inspections`: the inspections of the working set's projects, with their answers and photo ids.
+   - The app shows each step's checklist (yes/no, number with its bounds, text, and one to five photos per photo item) and pushes J6's `projects.qc.submit` as it stands. A newer checklist answers J6's `qc_checklist_changed`, which shows in Changes to check with a plain sentence. Sign-off stays on the web with `projects.qc.signoff`; the app shows the inspection's state and a turn-down's reason. No change to J6's tables, policies or commands.
+
+7. **The customer's signature at handover (lead to confirm):**
+   - **Table `project_signatures`:** `entity_id`, `project_id`, `milestone_id` (the project's `handover` step), `file_id` (purpose `signature`, a PNG, as `withUploadRules` already requires), `signer_name` (up to 120 characters, masked by the runner), `recorded_by` and `created_at`. It is append-only: a new signature replaces the old one for display, and both are kept. Read with the project; inserted with `projects.write` at `own` scope; no agent.
+   - **The command** is `projects.handover.sign`, pushed under the `project_milestones` collection.
+   - Whether the handover step then needs a signature to complete is J11's call (it owns handover). F3 adds no guard to J1's step.
+   - **Drawing it with no new package (lead to confirm):** strokes are drawn with plain React Native (a `PanResponder`, each segment a thin View), and kept as points. On Accept they are drawn into a greyscale bitmap and encoded as a PNG by a small pure encoder in `apps/field`: stored deflate blocks, CRC-32 and Adler-32, unit-tested by decoding its output with Node's `zlib` in jest. That takes nothing outside question 12's package list. The alternative is the owner's yes to `react-native-svg` and `react-native-view-shot` (question 12: any other package asks first).
+   - `UPLOAD_LIMITS` gains `signature` (PNG, 1 MB). The `signature` purpose gets its readers and writers in `FILE_PURPOSE_RULES` and `app.file_purpose_grant()`: write `projects.write:own`, read `projects.read`. `survey_photo` gets the same.
+
+8. **Material on the job: the `material_issues` collection**, as §14 says ("a view over the ledger's issues to the engineer's dispatches"):
+   - **The record:** one per delivery dispatch of an order whose project is in the working set, in `in_transit` or `delivered`. It carries the challan number, the state, `departedAt`, `deliveredAt`, the vehicle number and the driver's name (no driver phone), and the lines issued (item SKU, name, unit and quantity, summed from the ledger's `issue` movements for the dispatch) with their serial numbers. It never carries a value, a rate, a cost or a hub's stock.
+   - **The read:** a security-definer function (`app.job_dispatches(project ids)`), or a view over one, for a caller who holds `inventory.stock.read` or `inventory.dispatch.arrive` and reads the project through `app.project_is_mine()`. D2's `dispatches_read` and its children's policies stay unchanged, so an engineer still reads no dispatch row directly. This answers H1's open note: an engineer reads the stock of their own job's dispatch, never a hub's.
+   - The conflict rule is `state`.
+
+9. **Arrival: `inventory.dispatch.arrive`** (Phase 3 question 7; phase4 §4):
+   - **The permission:** catalogue, seed and SECURITY §3.2 row. Executive `all`; GM, Inventory Manager and Project Manager `entity`; Field Engineer `own`; Accounts and every agent none. `own` is a delivery whose order's project the caller reads through `app.project_is_mine()`.
+   - **The machine:** a new event `arrive` on `dispatch`, from `in_transit` to `delivered`, by `inventory.dispatch.arrive`. Its guard is the arrival photo, and it has `deliver`'s effects (`advance_order`) and emits `inventory.dispatch.delivered` (ids and state only).
+   - **The command:** `inventory.dispatch.arrive`, people only, takes the dispatch and the caller's own ready `arrival_photo`.
+   - **The definer:** `app.dispatch_arrive(dispatch, photo)` checks the grant and the own-scope rule, and refuses a transfer or a collection (`dispatch_arrive_delivery_only`) and a dispatch not in transit. It then runs the same body as `app.dispatch_deliver()`.
+   - **D2's deliver body:** move it into one private function both definers call, rebuilt from `main`'s latest `app.dispatch_deliver()`. The office's `deliver` must behave exactly as before; D2's suite passes unchanged.
+   - **The photo's upload rule:** `arrival_photo`'s write rule becomes `inventory.dispatch.arrive:own`. Every holder of `inventory.dispatch.write` also holds `arrive` at `entity` or wider (§4's table), so no one loses the upload. `app.file_purpose_grant()` and `files_purpose_check` carry every purpose of `main`'s latest: D2's `arrival_photo` and `challan_pdf`, J6's `qc_photo`, F4's `attendance_selfie` and `expense_receipt`, FN1's, U2's and J3's. D2's restrictive `files_dispatch_people` still keeps agents and voice sessions out.
+   - **Sync:** pushed under `material_issues`. If the office delivered first, the answer is `state_changed` with the server's record. A replay changes nothing and moves no order a second time.
+   - **Out of scope (lead to confirm):** the project's `dispatch` step is not completed automatically on arrival; the engineer or the office marks it.
+
+10. **Leftovers wait for R2 (lead to confirm):**
+    - The design records leftovers "into R2's surplus pool with `project_id`". R2 (Phase 3, wave 4) has not started, so `surplus_pool` does not exist.
+    - Recommended: F3 builds no leftovers, and no stand-in table that R2 would have to absorb.
+    - R2's brief takes `surplus_pool.project_id` (projects exist now) and the own-scope command the engineer holds. The app's Leftovers screen is a small follow-on slice after both R2 and F3 merge, with `stock_short` (F2's rule, which matches `stock_insufficient` and `reservation_stock_short`) as its conflict.
+    - If R2 has merged before this build lane opens, the lead adds leftovers here instead.
+
+11. **The web (lead to confirm):**
+    - The project page gains a Survey tab: the answers, the photos with their place and time, the submit time and who submitted. It is one line in J1's `PROJECT_TABS`, shown to whoever reads the project, and read-only on the web in Phase 4.
+    - The Steps tab shows the handover signature (who signed, when, the place, and Open signature) beside the handover step.
+    - D2's dispatch sheet names who recorded the arrival when it was recorded in the app.
+    - No new menu entry. The project page's budget in `js-budget.json` is raised only as measured, which is a checks change that needs the owner's `checks-ok`.
+
+12. **The app's store and screens:**
+    - WatermelonDB's schema version 3, with a migration from F4's version 2. It adds `schedule_slots`, `checklists`, `qc_inspections`, `surveys`, `survey_photos`, `material_issues` and `project_signatures` (the phone's own, until sent).
+    - The screens: Today; Job; Survey (answers per field, photos, Submit); Checklist (per step with a checklist); Material (each dispatch, Record arrival with the photo); Signature (the pad, the signer's name, Accept).
+    - Code under `apps/field/src/jobs/`, routes under `apps/field/app/`, copy in `apps/field/messages/en.json` under the copy lint. Each pushed refusal F3 adds gets its sentence under `conflicts.refused.*`, and F2's `describe.ts` gets the new commands' names.
+    - Nothing is discarded unseen: every refusal goes to Changes to check (F2's rule).
+
+13. **What the cloud runs, and what goes to the owner's phone check** (device builds cannot run in a seat):
+    - **CI's Field app native build** (`ci.yml` job `android`; not a required check; it runs when `apps/field` or the lockfile changes): `expo prebuild` and Gradle `assembleDebug` prove that the native modules compile and link (`expo-camera`, `expo-location`, and `expo-file-system` if added) and that the Android manifest is built from `app.json`. The APK is kept 7 days. The job does not run the app, and the debug APK loads its JavaScript from a development server.
+    - **The app's jest tests** (`pnpm --filter @shakti/field test`, in CI's unit job) cover:
+      - the screens with Testing Library and a stand-in camera and position (F4's `Capture` prop);
+      - the PNG encoder;
+      - F2's engine on LokiJS against `fake-office.ts`, taught every new collection and command;
+      - **FLD-01's offline day for F3's tasks** (§13's F3 row): with no network, the engineer opens today's visit, fills and submits a survey with two photos, submits a checklist with a photo, records an arrival with its photo, takes the signature and marks the visit done. Back online, each command reaches the office once, in order, after its photos, with a lost answer in between. A replay sends nothing again.
+      - two phones editing one survey, merging field by field.
+    - **The web security suite** (`apps/web/tests/`, the real routes on Postgres) covers:
+      - each new collection's pull: the person's own rows only, both pools, a cursor from another person refused;
+      - each new pushable command applied, replayed and refused;
+      - arrival by `own` scope only;
+      - place and time stored at upload.
+
+      Close F2's follow-up here (lead to confirm): the web suite checks that every record the routes answer for F3's collections parses against the contract records the app validates. This replaces the claim that "the app's engine against the real routes comes with F3", which a jest suite cannot reach.
+    - **The owner's phone check** (after integration, from CI's APK, on an Android phone):
+      - Sign in as a seeded Field Engineer with an assigned visit.
+      - Turn on airplane mode. Walk Today, the job, a survey with two photos, a checklist with a photo, an arrival with its photo and the signature pad, and mark the visit done.
+      - Turn the network back on. Check that Changes to check is empty, and that the web shows each record once, with each photo's place and time.
+      - Also check the camera and location permission prompts, the signature's feel, and a photo taken with location off.
+
+      The report lists these steps for the lead to hand to the owner. They are not a gate for the merge; they are recorded in §11's F1–F5 row.
+
+**Early check (Tier B):** once the tables, the migrations, the definers, the machine's `arrive` event, the commands, the new sync collections and their tests are committed, write a short report and push `report: f3-field-jobs early check`, then stop. The tests to commit first:
+- **Arrival:**
+  - An assigned engineer records the arrival of an in-transit delivery with their own photo, by the command and by a direct definer call. The order moves to partly or wholly dispatched, and the serials go to the customer with their warranty.
+  - The arrival is refused for: an engineer not on the project, another company, a transfer or a collection, a dispatch not in transit, someone else's photo, and every agent.
+  - The office's `deliver` gives the same result as before.
+- **The engineer's material:** the engineer reads their job's dispatches, lines and serials, with no value or cost and no hub's stock, and no other job's, on both pools.
+- **Assignment on confirm:** confirming a visit puts its engineer or crew on the project.
+- **Survey:**
+  - Per-field merge on two devices, keeping an office edit with `field_newer_on_server`.
+  - After submit, a save answers `state_changed`.
+  - `survey_incomplete` names the missing fields.
+  - The `site_photos` clause in `app.documents_missing()`, if point 5's recommendation stands.
+- **Pull:** each new collection's scope; a proposed or cancelled visit never pulled.
+- **Push:** each new command is applied once by its key, and a replay emits no second event.
+- **Place and time:** stored at upload, returned with the photo, and refused for a purpose that is not a field photo.
+
+Files owned: `surveys`, `survey_photos` and `project_signatures` and their migrations; the `files` capture columns; the `survey` machine and the `dispatch` machine's `arrive` event; `app.dispatch_arrive()`, `app.job_dispatches()` and the shared delivery body; the permission `inventory.dispatch.arrive`; `packages/domain/src/commands/projects/survey*.ts`, `handover-sign*.ts`, `packages/domain/src/commands/inventory/dispatch-arrive.ts` and their queries; the sync entries `schedule_slots`, `checklists`, `qc_inspections`, `surveys`, `survey_photos` and `material_issues`; the app's job screens (`apps/field/src/jobs/**`, Today, and their routes), the PNG encoder and the store's version 3; the project page's Survey tab and the signature line on its Steps tab.
+
+Do not touch:
+- D2's tables, its other definers and its screens, beyond the shared delivery body (point 9) and one line on the sheet;
+- J6's tables, policies, commands and tabs, beyond one line in the QC tab for a photo's place and time;
+- J5's board, conflict rules and finder, beyond the assignment on confirm (point 1);
+- J9's booking tool and messages;
+- F4's check-in and expense screens and its photo pipeline (extend it, do not fork it);
+- F2's engine core (add entries only);
+- R2's surplus pool and every leftover (point 10);
+- F5's background uploads, push, navigation and version gate;
+- J11's handover kit, warranty and any guard on the handover step;
+- J8's DCR and loan guards;
+- J3's documents, beyond the one clause of point 5.
+
+Review checklist:
+- Arrival only by `own` scope on every path: the command, a direct definer call, a push and an agent.
+- No value, rate or cost reaches an engineer on any path: the dispatch read, the sync records, events, audit values or notices.
+- The office's `deliver` is unchanged.
+- The per-field survey merge never drops an office edit.
+- Each pushed command runs once, so no order moves twice on a replay.
+- Every photo has its place and time, or "no position" said.
+- The phone's store holds no phone number beyond its last four digits and no address line.
+- `app.file_purpose_grant()`, `files_purpose_check` and `app.documents_missing()` carry everything on `main`'s latest.
+- Reader parity holds for every new read.
+- The new collections run under the person's own row security.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 4 design](../../03-roadmap-appendix/phase4.md) (§1, §3, §4, §5, §10, §13, §14 and your slice's section) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`). Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched (`@shakti/field`'s jest included);
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json` (the app's catalogue included);
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Journeys cannot sign in on a seat. Write your journeys and run them up to the sign-in, then say in the report which were not run. The lead runs them and makes the Linux baselines at integration. The app cannot be built or run on a seat either: point 13 says what CI and the owner's phone check cover.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: f3-field-jobs <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: f3-field-jobs blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last (0304 on 01-12-2026; F4's, J6's and D2's land before yours). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the merge queue of 01-12-2026, in order):**
+- `f4-attendance-expenses`: attendance and expenses, the phone's photo pipeline and the store's version 2. **F3 waits for its merge.**
+- `j6-qc-costs`: checklists, QC inspections, cost lines and the contractor vendor kind. **F3 waits for its merge.**
+- `tc3-reconciliation`: payment reconciliation (Phase 5).
+- `d2-dispatch`: dispatch, challans, the e-way bill gate, `app.dispatch_deliver()` and `arrival_photo`. **F3 waits for its merge.**
+- `tc4-connector-updates`: the Tally connector's updates (Phase 5).
+- `j9-visit-booking`: visit booking and the customer's messages. It builds on `projects.slot.confirm` as point 1 does, so carry its effect if it merges first.
+- `hp1-help`: help and guides (Phase 7).
+- `au1-autonomy`: agent autonomy (Phase 6), with the agent refusal sweep.
+- `dp1-privacy-rights`: privacy rights (Phase 7). If it merges first, its erasure covers the signer's name and the signature.
+- `j4-subsidy`: PM Surya Ghar and subsidy gates (the surya_ghar `survey` step reads the same `site_photos` clause).
+- `j7-whatsapp-documents`: document collection on WhatsApp (it touches J3's documents too).
+- `sr1-hardening`: SR1 part two (Phase 7).
+
+Not started, and named above: R2 (leftovers, point 10), F5 (navigation, background uploads and push, after F3), J11 (handover, after D2) and J8 (DCR and loan gates on dispatch).
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json` (the web's and the app's), `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the sync collections registry, the file purposes' readers and writers, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
+
+## Report
+
+## Review
