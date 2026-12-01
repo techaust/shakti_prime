@@ -25,11 +25,13 @@ import { deliverNoticeBatch } from '../notify/deliver-notices';
  * is held, not sent. Later phases add their event's handler here and nothing else.
  */
 
-type LiveMilestone = 'quote_sent' | 'order_confirmed';
+type LiveMilestone = 'quote_sent' | 'order_confirmed' | 'dispatched';
 
 /** The template's values of a milestone, in the order `WHATSAPP_MILESTONE_VALUES` names them. */
 export function milestoneValues(milestone: LiveMilestone, subject: MilestoneSubject): string[] {
-  const total = formatRupees(subject.grandTotal);
+  // D2: a dispatch's order number and its delivery challan number, never an amount.
+  if (milestone === 'dispatched') return [subject.ref, subject.detailRef ?? ''];
+  const total = formatRupees(subject.grandTotal ?? '0.00');
   if (milestone === 'order_confirmed') return [subject.ref, total];
   return [subject.ref, total, subject.validUntil === null ? '' : formatDate(subject.validUntil)];
 }
@@ -128,4 +130,19 @@ export async function handleOrderConfirmed(
   logger: Logger = appLogger,
 ): Promise<WhatsAppMilestoneOutcome | 'not_found'> {
   return sendMilestone(event, ctx, 'order_confirmed', 'sales_order', null, logger);
+}
+
+/**
+ * `inventory.dispatch.departed` (D2, docs/03-roadmap-appendix/phase3.md §8.1): a delivery that left
+ * its hub sends the `dispatched` milestone on its customer's chat, once for each dispatch (a repeat
+ * delivery of the event finds it already sent); a collection at the hub or a transfer sends
+ * nothing. Its values are the order's number and the challan's, never a cost or a rate.
+ */
+export async function handleDispatchDeparted(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  logger: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_delivery'> {
+  if (event.payload.kind !== 'delivery') return 'not_delivery';
+  return sendMilestone(event, ctx, 'dispatched', 'dispatch', null, logger);
 }

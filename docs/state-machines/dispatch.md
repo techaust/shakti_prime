@@ -20,32 +20,35 @@ Items marked *proposed* are not named in the governing documents; they were chos
 
 ## Transitions
 
-| Event | From → To | Permitted actor | Guard | Effects |
-|---|---|---|---|---|
-| `create` | (new) → `draft` | `inventory.dispatch.write` | – | – |
-| `eway.record` *(proposed)* | `draft` → `draft` | `inventory.eway.write` | – | `record_eway`: store the e-way bill number, validity and vehicle on the dispatch |
-| `eway.record` *(proposed)* | `ready` → `ready` | `inventory.eway.write` | – | `record_eway`: store the e-way bill number, validity and vehicle on the dispatch |
-| `eway.record` *(proposed)* | `in_transit` → `in_transit` | `inventory.eway.write` | – | `record_eway`: store the e-way bill number, validity and vehicle on the dispatch |
-| `ready` *(proposed)* | `draft` → `ready` | `inventory.dispatch.write` | – | – |
-| `depart` | `ready` → `in_transit` | `inventory.dispatch.write` | e-way bill gate: above ₹50000.00 consignment value, an e-way bill number, a validity not yet passed and the vehicle are recorded; a loan-gated dispatch waits until the loan reaches its configured state (CRM-08); DCR/ALMM serials are validated where the project needs them (PRJ-02) | `issue_stock`: stock movements out of the hub (append-only ledger); `watch_eway_validity`: alert when the e-way bill validity would lapse in transit; `emit`: event for the dispatched WhatsApp message |
-| `deliver` | `in_transit` → `delivered` | `inventory.dispatch.write` | the "materials arrived" photo is recorded | `advance_order`: fire `dispatch.partial` or `dispatch.complete` on the sales order |
-| `cancel` | `draft`, `ready` → `cancelled` | `inventory.dispatch.write` | a reason is given | `release_pick`: return picked stock to its bins |
+| Event | From → To | Permitted actor | Guard | Effects | Emits |
+|---|---|---|---|---|---|
+| `create` | (new) → `draft` | `inventory.dispatch.write` | – | – | – |
+| `pick` *(proposed)* | `draft` → `draft` | `inventory.dispatch.write` at entity scope or wider | – | `pick`: the order line's reservations become `picked` and their stock moves to the hub's dispatch bin (`pick`); a transfer picks the hub's free stock | – |
+| `eway.record` *(proposed)* | `draft` → `draft` | `inventory.eway.write` | – | `record_eway`: a new `eway_bills` row with the number, validity and vehicle (append-only: an extension is a new row, and the dispatch reads the latest); the bill's vehicle becomes the dispatch's | – |
+| `eway.record` *(proposed)* | `ready` → `ready` | `inventory.eway.write` | – | `record_eway`: a new `eway_bills` row with the number, validity and vehicle (append-only: an extension is a new row, and the dispatch reads the latest); the bill's vehicle becomes the dispatch's | – |
+| `eway.record` *(proposed)* | `in_transit` → `in_transit` | `inventory.eway.write` | – | `record_eway`: a new `eway_bills` row with the number, validity and vehicle (append-only: an extension is a new row, and the dispatch reads the latest); the bill's vehicle becomes the dispatch's | – |
+| `ready` *(proposed)* | `draft` → `ready` | `inventory.dispatch.write` | – | – | `print.document.requested` |
+| `depart` | `ready` → `in_transit` | `inventory.dispatch.write` | e-way bill gate: above ₹50000.00 consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity begun and not yet passed (`app.dispatch_gate()` checks it again); no payment due before dispatch is outstanding (FN1, `app.order_dispatch_payment_gate()`); a loan-gated dispatch waits until the loan reaches its configured state (CRM-08); DCR/ALMM serials are validated where the project needs them (PRJ-02) | `issue_stock`: stock movements out of the hub (append-only ledger); `watch_eway_validity`: alert when the e-way bill validity would lapse in transit; `emit`: event for the dispatched WhatsApp message | `inventory.dispatch.departed` |
+| `deliver` | `in_transit` → `delivered` | `inventory.dispatch.write` | the "materials arrived" photo is recorded | `advance_order`: fire `dispatch.partial` or `dispatch.complete` on the sales order | `inventory.dispatch.delivered` |
+| `cancel` | `draft`, `ready` → `cancelled` | `inventory.dispatch.write` | a reason is given | `release_pick`: return picked stock to its bins | `inventory.dispatch.cancelled` |
 
-Any other event, or an event from a state not listed for it, answers `conflict` with reason `dispatch_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. No command drives this machine yet; the commands of its phase follow it (ROADMAP §3 onwards).
+Any other event, or an event from a state not listed for it, answers `conflict` with reason `dispatch_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `dispatches.state` and the time to `dispatches.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
 
 ## Notes
 
-- `create`: Against a confirmed or partially dispatched sales order.
+- `create`: Against a confirmed or partially dispatched sales order, from its active reservations in one hub; or a transfer between two hubs, with no order.
+- `pick`: D2: picked by scan, a serial only from a reservation of its order line.
 - `eway.record`: Accounts generates the e-way bill in Tally or on the portal and enters it here.
 - `eway.record`: An extension when the validity would lapse in transit.
 - `ready`: Picked and packed; the challan can print.
-- `deliver`: Field engineers confirm arrival in the app, but SECURITY §3.2 gives them no dispatch permission: the workshop decides who records arrival.
+- `deliver`: Question 7 (a): whoever holds `inventory.dispatch.write` records the arrival with its photo until the field app (Phase 4). A transfer arrives in the receiving hub's receiving bin and fires nothing on an order.
 
 ## Diagram
 
 ```mermaid
 stateDiagram-v2
   [*] --> draft : create
+  draft --> draft : pick
   draft --> draft : eway.record
   ready --> ready : eway.record
   in_transit --> in_transit : eway.record

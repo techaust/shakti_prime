@@ -232,8 +232,8 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 
 **STOCK-3 · E-way bill practice and threshold** — Accounts
 - *Context:* a dispatch above the e-way bill threshold cannot leave "ready" until the e-way bill number, validity and vehicle are entered.
-- *Today:* the threshold is ₹50,000 and can be changed.
-- *Needed:* confirmation of the threshold, who generates e-way bills (in Tally or on the portal), and whether e-invoicing applies to any company.
+- *Today:* the threshold is ₹50,000 and can be changed; the people who sent a dispatch and the Inventory Managers are warned 6 hours before its e-way bill lapses on the road, and again once it has lapsed.
+- *Needed:* confirmation of the threshold, who generates e-way bills (in Tally or on the portal), whether e-invoicing applies to any company, and whether a stock transfer between the company's own godowns counts its value with GST for the threshold (today a transfer is counted at the stock's average cost, without GST).
 
 **STOCK-4 · How long stock is held for an order** — Accounts, Owner
 - *Context:* when a sales order is confirmed, stock is set aside for its lines. A hold on an order that is never dispatched should end, so the stock can be sold to someone else.
