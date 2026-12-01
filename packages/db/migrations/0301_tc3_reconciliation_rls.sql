@@ -11,11 +11,11 @@
 -- review queue is read under the reader's own rights on the Tally mirror, so a purchase voucher
 -- shows only with procurement.rate.read.
 
--- 1. finance.recon.match is platform-only, like the workers' grants: the twenty-five keys of the
---    TC2 Tally ingest migration (W2's nineteen, J1's projects.draft, H2's
+-- 1. finance.recon.match is platform-only, like the workers' grants: the twenty-six keys of the
+--    FN3 collections migration (W2's nineteen, J1's projects.draft, H2's
 --    inventory.reservations.process, FN1's finance.milestones.process, U2's
---    procurement.reorder.draft and procurement.po.print, and TC2's tally.connector.sync), kept,
---    and this one.
+--    procurement.reorder.draft and procurement.po.print, TC2's tally.connector.sync and FN3's
+--    finance.reminders.process), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -31,6 +31,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'procurement.reorder.draft', 'procurement.po.print',
                -- TC2 a Tally connector's own calls
                'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
                -- TC3 reconciling Tally vouchers
                'finance.recon.match']::text[]
 $$;
