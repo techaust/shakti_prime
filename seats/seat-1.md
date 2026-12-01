@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 1
-updated: 01-12-2026 15:52 UTC
+updated: 01-12-2026 16:04 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -34,6 +34,14 @@ run_file: docs/runs/phase3/shell-menu-budget.md
 wait_for: report: shell-menu-budget done
 done_when: review: shell-menu-budget done
 note: Tier B; built on seat 4. Check above all: no client module imports nav.ts's table or a per-entry icon (grep the build's client chunks), the same entries for every role, and no checks file changed.
+
+lane: 309
+role: prep
+branch: feat/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: none
+done_when: report: j7-whatsapp-documents prepped
+note: The lead's answer to J7's prep block (the Integration prep entry): the fix is the spec's, as the entry says. In apps/web/e2e/document-collection.spec.ts put the Project Manager's block in test.describe.configure({ mode: 'serial' }) with the "asks the customer on WhatsApp for a step's papers, once a day" test (:66) first, so its project-documents picture is taken before :22 files and rejects. Commit it. If main moved past 31e56c06, take it in first (the prep steps of §5). Then, one project at a time on a fresh database (fresh-db.sh on your own slot), remake the three project-documents pictures with --update-snapshots=all --grep "once a day", look at each, then run each project's whole journey set without updating on a fresh database: it must pass with nothing changed. Commit the pictures, add to the Integration prep entry, commit "report: j7-whatsapp-documents prepped" and push. Run before lane 308.
 
 lane: 308
 role: review
