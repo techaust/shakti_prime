@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
 | Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
 | State | prepped |
-| Next step | the lead reads the prep after 339 (and the audit advisory on `main`); a light re-take moves the migrations by two if FN4 merges first |
+| Next step | the lead reads the prep after D2 (c17dedb5): migrations 0317 to 0319, `app.file_purpose_grant()` with D2's purposes, four page budgets raised by 1 kB |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -713,3 +713,18 @@ What the pictures show (I opened or measured each one against `main`'s):
 - `unit`: `=== INTEGRATION FAILED` on 1e5abcfd (`data-docs.test.ts`, above), then `=== INTEGRATION PARTIAL (unit)` on 6df6fd01. contracts 349, db 191, domain 3399, web 1393 (1 skipped), field 52, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
 - `security dbverify`: `=== INTEGRATION FAILED` on 6df6fd01 (the midnight tests above; db had passed, 2594), then `=== INTEGRATION PARTIAL (security dbverify)` on 6df6fd01. db 81 files, 2594 passed; domain 135 files, 1927 passed; web 49 files, 569 passed (2 skipped). `db:verify`: every migration is applied as it is on disk.
 - `audit build jsbudget gitleaks`: `=== INTEGRATION FAILED` on 6df6fd01 (`jsbudget` only, above), then `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` on 1ac61548. The audit found nothing new (4 moderate, all ignored), the build passed, every page is within its budget (98 pages) and gitleaks found no leaks (52 commits). The project page measures 234.4 of 242 and `/settings/checklists` 211.7 of 219.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`, on the build of 1ac61548):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 294 passed, 1 skipped; 8 pictures written | 294 passed, 1 skipped, nothing written; committed 218763a2 |
+| desktop-dark | 279 passed, 16 skipped; 8 pictures written | 279 passed, 16 skipped, nothing written; committed a0ad1f85 |
+| phone | 279 passed, 16 skipped; 2 pictures written | 279 passed, 16 skipped, nothing written; committed 3c5fff45 |
+
+What the pictures show (I opened or measured each one against `main`'s):
+- **The menu (desktop, 6 a project):** `design`, `admin-agents`, `integration-health`, `stock-hubs` and `settings-pipelines` change only because the Executive's menu mask grew by J6's Checklists entry (8,1972 to 230,2005, 34 pixels taller), on top of `main`'s pictures with H3's, FN4's and D2's entries; J6's own `qc-waiting` changes only because the Project Manager's menu mask grew the same way (8,680 to 230,747), its tab and check as before. Light `admin-agents` also carries 57 pixels of anti-aliasing on its three buttons' labels, alike to the eye.
+- **Roles (all three projects):** `roles` counts 81 permissions for the Executive (80 on `main`) and 30 for Accounts (29): J6's `projects.cost.write`, which both hold.
+- **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along: Design preview opens a new row on desktop, and the page is 108 pixels taller (2746 → 2854); the phone page is 110 taller (6780 → 6890).
+
+`qc-costs.spec.ts` (its four journeys) passes on all three projects, as do D2's, H3's and FN4's journeys.
