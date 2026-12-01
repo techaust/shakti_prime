@@ -15,24 +15,26 @@ const TALLY_COMPANY = 'Shakti Supreme journeys';
 /** The journeys' own connector, a principal of its own, which sends nothing. */
 const CONNECTOR_ID = '01990000-0000-7000-8000-00000000c301';
 
+// Orders 9121 to 9123: FN3's collections journeys hold 9111 to 9113 in the same company
+// (`e2e/setup/collections.ts`), and FN1's finance journeys 9101 to 9106.
 const DEALERS: Record<ProjectName, { name: string; gstin: string; soNo: string; voucher: string }> =
   {
     'desktop-light': {
       name: 'Sambhar Solar Agency',
       gstin: '08TCRLA9111F1Z1',
-      soNo: 'SS/SO/2026-27/9111',
+      soNo: 'SS/SO/2026-27/9121',
       voucher: 'RCT/9111',
     },
     'desktop-dark': {
       name: 'Kuchaman Pump Traders',
       gstin: '08TCRLB9112F1Z2',
-      soNo: 'SS/SO/2026-27/9112',
+      soNo: 'SS/SO/2026-27/9122',
       voucher: 'RCT/9112',
     },
     phone: {
       name: 'Didwana Solar Store',
       gstin: '08TCRLC9113F1Z3',
-      soNo: 'SS/SO/2026-27/9113',
+      soNo: 'SS/SO/2026-27/9123',
       voucher: 'RCT/9113',
     },
   };
