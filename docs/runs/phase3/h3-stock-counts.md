@@ -1120,3 +1120,96 @@ I opened every changed picture and measured it against `main`'s copy (`main`'s R
 
    The next menu entry is likely to put several over.
 4. **`main` has moved since:** `747b63db` (#328 SR1, with #325 and #327) merged during the journeys. It adds no migration, budget or picture, so the re-take after J3 takes it in.
+
+### 01-12-2026, integration prep after #339 (cloud VM, slot 1, PC worktree rules, Opus 5.5 at high): blocked
+**Blocked by `pnpm audit`, for a reason outside the merge.** The second run of part 4 (04:11 UTC) failed its `audit` step on an advisory published after the first run passed it (02:15 UTC):
+```
+│ moderate            │ Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern` │
+│ Package             │ glob                                                                         │
+│ Vulnerable versions │ >=13.0.5 <=14.0.5                                                            │
+│ Patched versions    │ >=14.0.6                                                                     │
+│ Paths               │ packages__db>drizzle-orm>expo-sqlite>expo>@expo/cli>…>jest-config>glob (102 paths) │
+│ More info           │ https://github.com/advisories/GHSA-qxr8-q827-836c                            │
+1 vulnerabilities found
+Severity: 1 moderate
+3 ignored: 3 moderate
+=== audit rc=1
+=== INTEGRATION FAILED
+```
+- `pnpm-lock.yaml`, `package.json` and `pnpm-workspace.yaml` are exactly `main`'s, so `main` and every open pull request fail the same step until `glob` moves to 14.0.6 or the advisory joins `auditConfig.ignoreGhsas` with its reason. Either is a checks change (`pnpm-workspace.yaml`) and a decision for the lead, so I left it.
+- The rest of that part passed: the build was forced and passed, 93 pages within budget, gitleaks scanned 65 commits with no leaks.
+- The journeys and the Linux baselines are not run. The desktop-light update run started at 02:19 was cut off by the VM's reboot. I restored its uncommitted pictures (`git checkout -- apps/web/e2e/__screenshots__`) and committed none of them.
+
+**`main` taken in:** `06d9c373` (#339, after J3 #329, LT1 #333, FN3 #335, #331, #334, #336 and DR1 #338), by the merge commit `5ec5d486`, from the branch's `61d2d18e`, with [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice). `main` had not moved when I checked again at 02:27 UTC (FN4 not in).
+- **`merge-union.py`, run before `git add`,** on the seven conflicting list files: the e2e seed, `contract-values.test.ts`, the schema index, the matrix fixture (two hunks), the testing lists, `enum-sync` (two hunks) and `grants`.
+  - Every hunk was a plain union (the seed's with a blank line kept between the two sides), every file parsed, exit 0, with no warning. I read each hunk: H3's block, then J3's, R3's, TC2's and U2's, each whole.
+- **`merge-json.py`** on `en.json`: no key changed on both sides. **`merge-copylint.py`:** the union of both sides' button keys.
+- **`js-budget.json`:** both sides had raised `/leads` to 47 kB, and I kept `main`'s entry and reason (J3's). `main`'s `/inventory/hubs` 248 and `/inventory/serials/[id]` 244 came in unchanged.
+- **Taken from `main`, then regenerated or remade:** the 19 conflicting pictures, `docs/data/*`, and the migration journal and snapshots.
+- **Lost or doubled lines:** across the 26 text files both sides changed, I compared every line each side added with the merged file. None is lost and none is newly doubled. The only lines missing word for word are the expected ones:
+  - `en.json` lines that gained a comma;
+  - the `/leads` reason (`main`'s kept);
+  - the copy-lint pattern (the union);
+  - H3's `05-database.md` rows with their new numbers.
+- **`pnpm install --offline --frozen-lockfile`:** nothing changed.
+- **`renumber-migrations.mjs origin/main 61d2d18e`:** `main`'s last is 0299, so H3's migrations move:
+  - **0292 → 0300** (`h3_stock_counts`);
+  - **0293 → 0301** (`h3_stock_counts_rls`);
+  - **0294 → 0302** (`h3_count_availability`).
+  - The SQL is byte for byte the same. The journal times come after 0299's `1796078176417`: `…177417`, `…178417`, `…179417`.
+- **`pnpm db:generate`:** "No schema changes, nothing to migrate". `db:docs` and `machines:docs` regenerated.
+- **`05-database.md`'s H3 numbers corrected:**
+  - the two tables 0300;
+  - the six definer rows and the four `*_count_blind` notes 0301;
+  - `app.line_availability()` and `app.free_availability()` "0261, 0302".
+  - J3's own 0292 to 0294 citations stand.
+- I corrected the numbers after running `db:docs`, so the first unit run failed `data-docs.test.ts` on the stale dictionary. `944a602c` regenerates it.
+- **`pnpm typecheck` straight after the merge:** 12 successful.
+- **`.env`:** it again lacked F1's four keys, which I added empty. The database URLs stay on 54331.
+
+**#334 in H3's tests (`ccb31728`), per the lead's note:**
+- The db suite's `stock-counts.test.ts` built hub, item and serial codes from `newId().slice(-8)` and `.slice(-6)`; the domain suite's `stock-counts.test.ts` did the same from `.slice(-8)`.
+- All three now go through `inLetters()`, the pattern #334 used.
+- The slice's tests build no phone or GSTIN, so #336's helpers have no use there. `counts-plan.test.ts`'s random line id never reaches a command's text.
+
+**Redefinitions checked against `main`'s latest:**
+
+| What | Result |
+|---|---|
+| What 0300 to 0302 define or redefine | H3's own tables, checks and foreign keys (0300), and its own policies, guard and definers (0301). Beyond those, only `app.free_availability()` and `app.line_availability()` (0302) and the restrictive `*_count_blind` policies on H1's and H2's tables (0301). |
+| `app.free_availability()`, `app.line_availability()`, `app.preview_availability()` | Still defined only in H2's 0261 before 0302. None of 0292 to 0299 names them. |
+| `app.platform_only_permissions()` (FN3's 0296 adds `finance.reminders.process`), `app.file_purpose_grant()` (J3's 0293), `files_purpose_check`, `app.role_may_hold()`, `app.next_document_no()`, `document_sequences_doc_type_check`, the notification and activity checks, `app.stock_move()` and the reason registry | No statement in 0300 to 0302 names any of them, so `main`'s latest stands untouched. |
+| Policies and grants on `stock_balances`, `stock_movements`, `serials`, `reservations`, `bins` and `warehouses` | None of 0292 to 0299 adds or changes one. FN3's 0296 only names `inventory.reservations.process` in the platform list. H3's restrictive policies stand beside H1's and H2's. |
+| H3's foreign keys and checks (0300) | All on H3's own tables, and their targets are unchanged by `main`. |
+| Matrix fixture offsets | `main`'s new ones are `0xa5` and `0xa6` (J3's files) and `0xc0` (FN3's reminder). H3's `0x84` and `0x85` clash with none, and the fixture's repeated offsets are exactly `main`'s set. |
+| `BOS_PREFIXES`, `CLIENT_SCOPES` | No key or entry used twice (31 scopes). |
+
+**`integrate.sh` in four parts** (each through `heavy.sh`, in the background; its own Postgres on 54340):
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0; no Prettier finding |
+| unit | first run `=== INTEGRATION FAILED` (`data-docs.test.ts`, above); after `944a602c`, `=== INTEGRATION PARTIAL (unit)` | contracts 349, db 189, domain 3,321, web 1,374 (1 skipped), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped), field 52 (jest) |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)`, twice: at 02:14, and again at 04:07 after the reboot | db 2,434 (78 files), domain 1,869 (132 files), web 569 (2 skipped; 49 files), all passed both times; `db:verify`: "every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | at 02:18 `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`; at 04:13, after the reboot, `=== INTEGRATION FAILED` (audit, above) | build forced and passed; 93 pages within budget; gitleaks 64 and 65 commits, no leaks |
+
+**`js-budget.json`, a checks change (`15c6c731`):**
+- The first part 4 measured `/catalogue` at 249.9 kB against 250, within 0.1 kB of its budget.
+- I raised it by 1 kB to 251 in the file's pattern: "Raised by 1 kB on 01-12-2026 for the shell's Stock counts menu entry (H3) beside J3's and FN3's: measured 249.9 kB, within 0.1 kB of the budget."
+- No page was over. The second part 4 measured `/catalogue` at 249.9 against 251.
+- The pull request needs the owner's `checks-ok`.
+
+**Notes for the lead:**
+1. **The audit advisory** (above) blocks `main`'s CI too, not only this slice.
+2. **Budgets with 0.6 kB or less to spare** after the raise:
+
+| Page | Measured (kB) | Budget (kB) |
+|---|---|---|
+| `/price-master` | 251.6 | 252 |
+| `/inventory/stock/[entityId]/[itemId]` | 250.4 | 251 |
+| `/calling` | 208.8 | 209 |
+| `/imports/new` | 204.7 | 205 |
+
+3. **Still standing from the last prep:** R3's `app.installed_base_remove()` does not check `stock_count_lines` (its note 2).
+4. **Disclosure:** after the first restart I ran `docker ps` once to see whether the slot's database was up. It only lists containers and changed nothing.
+5. **What remains once the audit is settled:** the journeys and Linux baselines on the three projects, each on a fresh database (`fresh-db.sh shakti-pg-h3-stock-counts 54331`), then the "prepped" report. The branch's checks are otherwise green at `15c6c731`.
