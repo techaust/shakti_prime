@@ -1,0 +1,116 @@
+name: Load test
+
+# The load test of NFR-01 and NFR-02 against the staging site (docs/04-architecture-appendix/
+# load-test.md §4): started by hand only, on the owner's yes for each run, with staging's database
+# compute raised for the hours it runs (docs/03-roadmap-appendix/phase7.md §2, question 1). k6 runs
+# `tools/load/run.js` with the scenario and length chosen here; the thresholds are NFR-01's, and the
+# run's record goes to the job summary and an artifact.
+#
+# Where it may go is fixed: the staging site, written below, and nothing else. The scripts refuse
+# any other address before their first request (`tools/load/lib/target.js`), k6 refuses production's
+# domain by name, and no redirect is followed. No input names a site, and the workflow holds no
+# production secret. It runs from main only, so the scripts that run are the reviewed ones.
+#
+# The ingestion scenario is not offered: it runs on a developer's machine only (the owner's
+# decision of 30-11-2026), since staging checks every enquiry with a real Turnstile secret that no
+# load run can answer. `all` here is the other four together.
+#
+# The secret lives in the GitHub environment `load-test-staging`, which the owner creates with
+# the owner as its required reviewer (so each run waits for the owner's yes) and the one secret
+# inside it, LOAD_TEST_ACCOUNTS: the file `tools/load/seed/load-data.ts accounts` writes for staging
+# (the load accounts' sessions, good for 12 hours of idleness, and the fixtures), made again before
+# each run and cleared after it (docs/04-architecture-appendix/load-test.md §4).
+#
+# The interaction figures are held to NFR-01 net of the network baseline the run measures first:
+# the runner is GitHub-hosted, and GitHub chooses its region (usually the United States), while
+# staging runs in Mumbai (§1 of the page above).
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Which scenario
+        type: choice
+        options: [callers, search, sales, import, all]
+        required: true
+      duration:
+        description: How long the run lasts, in minutes (1 to 240)
+        type: number
+        default: 10
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: Load test (${{ inputs.scenario }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    # The owner's approval and the one secret (above); the owner creates it, never this workflow.
+    environment: load-test-staging
+    env:
+      LOAD_BASE_URL: https://shakti-prime-staging.vercel.app
+      LOAD_RUNNER: a GitHub-hosted runner (ubuntu-latest, in a region GitHub chooses, usually the United States)
+    steps:
+      - name: Only from main, and no ingestion on staging
+        env:
+          REF: ${{ github.ref }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          if [ "$REF" != 'refs/heads/main' ]; then
+            echo 'Run this from main, so only the reviewed load scripts reach staging.'
+            exit 1
+          fi
+          case ",$SCENARIO," in
+            *,ingestion,*)
+              echo 'The ingestion scenario runs on a developer machine only: staging checks every enquiry with a real Turnstile secret, which a load run cannot answer.'
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: '1.8.3'
+      - name: The accounts file
+        env:
+          ACCOUNTS: ${{ secrets.LOAD_TEST_ACCOUNTS }}
+        run: |
+          if [ -z "$ACCOUNTS" ]; then
+            echo 'The secret LOAD_TEST_ACCOUNTS of the environment load-test-staging is empty: make the file with load-data.ts accounts and add it.'
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/load" tools/load/results
+          printf '%s' "$ACCOUNTS" > "$RUNNER_TEMP/load/accounts.json"
+      - name: Run k6
+        env:
+          LOAD_ACCOUNTS_FILE: ${{ runner.temp }}/load/accounts.json
+          LOAD_SCENARIO: ${{ inputs.scenario }}
+          LOAD_DURATION: ${{ inputs.duration }}
+          LOAD_RESULTS_DIR: tools/load/results
+        run: k6 run --quiet tools/load/run.js
+      - name: Record in the job summary
+        if: always()
+        run: |
+          if ls tools/load/results/*.md >/dev/null 2>&1; then
+            cat tools/load/results/*.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'The run left no record: read the k6 step for why.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-test-${{ inputs.scenario }}-${{ github.run_id }}
+          path: tools/load/results/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Remove the accounts file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/load/accounts.json"

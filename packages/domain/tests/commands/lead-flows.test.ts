@@ -9,6 +9,7 @@ import {
   createTestUser,
   grantsForRole,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -156,7 +157,7 @@ describe('inviting someone again (AUDIT M26)', () => {
   it('answers the same invited user, so a fresh link can be sent; an active user is refused', async () => {
     const exec = await createTestPrincipal('executive');
     const invite = {
-      email: `reinvite-${newId().slice(-12)}@shakti.test`,
+      email: `reinvite-${testTag(12)}@shakti.test`,
       displayName: 'Re-invited',
       entityRoles: [{ entityId: 1, roleKey: 'accounts' as const }],
     };

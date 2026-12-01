@@ -1,10 +1,11 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -18,14 +19,11 @@ import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox
 // so every code and barcode this file writes carries the run's tag.
 afterAll(closeDb);
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let seq = 0;
 const next = () => String((seq += 1));
 const sku = () => `T-${tag}-C5-${next()}`;
-// A barcode with no digit run of its own: the audit redactor masks a ten-digit run that starts 6 to 9
-// as a phone, and an all-digit tag with the counter can make one.
-const barcodeTag = tag.replace(/\d/g, (digit) => 'GHIJKLMNOP'.charAt(Number(digit)));
-const barcode = () => `BC${barcodeTag}${next()}`;
+const barcode = () => `BC${tag}${next()}`;
 
 const cableInput = () => ({
   sku: sku(),

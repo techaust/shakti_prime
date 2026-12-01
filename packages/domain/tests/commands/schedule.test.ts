@@ -14,6 +14,7 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -96,6 +97,9 @@ async function removeRows(): Promise<void> {
       await tx`delete from quotes where price_list_id::text like ${`${P}%`}`;
       await tx`delete from opportunities where id::text like ${`${P}%`}`;
       await tx`delete from customer_sites where id::text like ${`${P}%`}`;
+      // J3: the papers filed for the customers whose survey step is completed (fileRequiredDocuments).
+      await tx`delete from documents where account_id::text like ${`${P}%`}`;
+      await tx`delete from files where account_id::text like ${`${P}%`}`;
       await tx`delete from account_entities where account_id::text like ${`${P}%`}`;
       await tx`delete from accounts where id::text like ${`${P}%`}`;
       await tx`delete from price_lists where id::text like ${`${P}%`}`;
@@ -174,13 +178,13 @@ async function makeProject(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${quote.slice(-4)}`}, '2097-98', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-4))}`}, '2097-98', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2097-98/${order.slice(-4)}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-4))}`}, '2097-98', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${priceList}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -197,6 +201,36 @@ async function makeProject(
   );
   if (!step) throw new Error('no step');
   return { projectId: drafted.projectId, stepId: step.id, entityId };
+}
+
+/**
+ * Files the papers J3's guard asks for before a step of the standard flow is done (every mandatory
+ * requirement of the company), as the project's customer's own documents.
+ */
+async function fileRequiredDocuments(project: ProjectFacts): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const [row] = await tx<{ account: string }[]>`
+        select account_id::text as account from projects where id = ${project.projectId}`;
+      if (!row) throw new Error('no project');
+      const required = await tx<{ key: string; kind: string }[]>`
+        select distinct requirement_key as key, accepted_kinds[1] as kind
+          from document_requirements
+         where entity_id = ${project.entityId} and flow = 'standard' and active and mandatory`;
+      for (const r of required) {
+        const file = nextId();
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                    sha256, status, account_id, created_by)
+          values (${file}, ${project.entityId}, 'customer_document', 'schedule', ${`schedule/${file}`},
+                  'schedule suite paper', 'image/png', 1, ${'f'.repeat(64)}, 'ready',
+                  ${row.account}, ${manager.id})`;
+        await tx`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
+                                        sensitive, filed_by_kind, filed_by)
+          values (${nextId()}, ${project.entityId}, ${row.account}, ${r.key}, ${r.kind}, ${file},
+                  ${r.kind === 'identity_proof' || r.kind === 'bank_proof'}, 'person', ${manager.id})`;
+      }
+    }),
+  );
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
@@ -401,6 +435,7 @@ describe('projects.slot.propose', () => {
         endsAt: '2020-01-01T05:00:00.000Z',
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'slot_in_past' });
+    await fileRequiredDocuments(project);
     await run(manager, completeMilestone, {
       entityId: E,
       projectId: project.projectId,
@@ -680,7 +715,7 @@ describe('projects.crew.save', () => {
     const helper = await person('field_engineer');
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });
@@ -724,7 +759,7 @@ describe('projects.crew.save', () => {
     const outsider = await person('field_engineer', [OTHER]);
     const input = {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     };
@@ -910,7 +945,7 @@ describe('the board, the queue and the slot finder', () => {
     }
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${engineer.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(engineer.id.slice(-4))}`,
       leadId: engineer.id,
       memberIds: [engineer.id],
     });
@@ -965,6 +1000,7 @@ describe('review fixes', () => {
       proposeSlot,
       visit(done, { engineerId: engineer.id }, '13:00', '14:00'),
     );
+    await fileRequiredDocuments(done);
     await run(manager, completeMilestone, {
       entityId: E,
       projectId: done.projectId,
@@ -990,7 +1026,7 @@ describe('review fixes', () => {
     const project = await makeProject();
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${lead.id.slice(-4)}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });

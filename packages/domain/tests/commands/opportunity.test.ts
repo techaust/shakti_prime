@@ -6,6 +6,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  inLetters,
   stageId,
   testPhone,
 } from '@shakti/db/testing';
@@ -258,7 +259,7 @@ describe('the opportunity commands (design §7.2)', () => {
 
     it('holds a lead in a stage until its exit rules are met', async () => {
       const pipelineId = newId();
-      const key = `rules-${pipelineId.slice(-8)}`;
+      const key = `rules-${inLetters(pipelineId.slice(-8))}`;
       const first = newId();
       const second = newId();
       await asMigrator(async (m) => {
@@ -317,7 +318,7 @@ describe('the opportunity commands (design §7.2)', () => {
 
     it('uses the lock hours of the lead pipeline', async () => {
       const pipelineId = newId();
-      const key = `lock-${pipelineId.slice(-8)}`;
+      const key = `lock-${inLetters(pipelineId.slice(-8))}`;
       await asMigrator(async (m) => {
         await m`insert into pipelines (id, entity_id, key, name, segment, lock_hours)
                 values (${pipelineId}, 1, ${key}, 'short lock pipeline', 'farmer_pumps', 6)`;
