@@ -10,6 +10,8 @@
 | Next step | the build lane opens once every Phase 5 slice has merged |
 
 ## Brief
+**The lead, 01-12-2026, the questions before the build lane:** (a) as recommended: detection on Integration health with `tally.connector.went_back`, and the people-only recovery `tally.company.read_again` with a new reading generation; (b) and (c) as written, each a named default the owner may change in one place.
+
 Build [phase5 §9.3](../../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack): the engineering items of the Phase 5 exit pack. ROADMAP §7's gate reads in two parts, as Phase 2's did ([exit-gate-actions §6](../../13-client-packs/exit-gate-actions.md#6-phase-2-exit-gate)):
 - The engineering part is this slice's: the isolation sweep, the runbooks, the alerts with the owner's Sentry steps, the measures in `finance.md`, and the final-phase checklist.
 - The month reconciled with Tally by Accounts for all four companies, and the outage test on the real Tally, are people's work and the final phase's (phase5 §11). They go into the checklist as rows; nothing here runs them.
