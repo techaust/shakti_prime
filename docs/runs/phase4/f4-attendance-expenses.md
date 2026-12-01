@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): capture only (approval, regularisation and the export are Phase 5's), a selfie kept 90 days |
 | Usage | briefed at lead 5h 15 %, 29-11-2026 12:40 UTC; built by Opus 5.5 at high on the seat's own account (early check and done 29-11-2026); fix round by Opus 5.5 at high on the seat's own account (29-11-2026) |
-| State | prepped for integration after R3: `main` `747b63db` taken in, migrations 0292 to 0294, every check part and the three projects' baselines green (30-11-2026) |
-| Next step | the lead's light re-take of `main` if J3 (#329) has merged, then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`); the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
+| State | prepped for integration after #339: `main` `06d9c373` taken in, migrations 0300 to 0302, every check part and the three projects' baselines green (01-12-2026) |
+| Next step | the lead's light re-take of `main` if FN4 (#337, 0300 and 0301) merges first (F4's migrations then move by two), then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`); the phone's cached photo copy is a follow-up waiting on the owner's go-ahead for `expo-file-system` |
 
 ## Brief
 Build [phase4 §8.5](../../03-roadmap-appendix/phase4.md#85-f4-attendance-and-expense-capture) as written, with question 8 (a) (capture in Phase 4 on the tables DATABASE plans; approval, regularisation and the export are Phase 5's HR2, FN5 and HR4). The contracts are [API §3.2](../../06-api.md)'s `POST /attendance/check-in` and `POST /expenses`. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -317,3 +317,70 @@ Each changed picture was measured against its old one and the larger ones opened
 - `roles.spec.ts/roles.png`: each role's permission count one higher (F4's `finance.expense.submit` and `hr.attendance.record` grants), in all three projects.
 
 **Not done here:** J3 (#329) is not taken in, and the e2e step of `integrate.sh` was not run (the three `e2e:snap` projects ran every journey instead). `js-budget.json` is changed, so the pull request waits for the owner's `checks-ok`.
+
+### Integration prep after 339, 01-12-2026, seat (cloud VM, worktree `/home/user/shakti-wt/f4-attendance-expenses`, Postgres 54331, app 3031)
+
+Opus 5.5 at high. `main` `06d9c373` (J3 #329, LT1 #333, FN3 #335, #334, #331, #336, DR1 #338, #339) was taken in by the merge commit `d5b08caf`, from the pre-merge commit `c7658bd2`, as slice-integration §5 says. The VM restarted after part 2, and the prep went on from the pushed branch.
+- `merge-union.py` ran before `git add` on the schema index, the command registry, `contracts/src/finance/index.ts`, `session-gate.ts` and the journey seed. It reported five union hunks and left none, and I read each one: F4's lines sit beside FN3's, J5's and J3's.
+- `merge-json.py` on `en.json`: no key changed on both sides. `merge-copylint.py` on the copy-lint config.
+- By hand: `js-budget.json` (`main`'s entries, then the fix below); DATABASE's `files` row (`main`'s row, with J3's `account_id`, plus F4's two purposes); SECURITY §8 (F4's paragraph and FN3's both kept).
+- The 25 conflicted pictures were taken from `main` and remade below. `docs/data` was regenerated.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` ran first (the lockfile is unchanged on `main`), then `renumber-migrations.mjs origin/main c7658bd2`:
+- 0292_f4_attendance_expenses → **0300**
+- 0293_f4_attendance_expenses_rls → **0301**
+- 0294_f4_selfie_retention → **0302**
+
+Their journal times are 1796078177417, 1796078178417 and 1796078179417, after #339's 0299 (1796078176417). `pnpm db:generate` reported "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were rerun, and DATABASE §6's four F4 rows now cite 0300 and 0301. If FN4 (#337, 0300 and 0301) merges first, a light re-take moves these three by two.
+
+**Redefinitions checked against `main`'s latest:**
+- `files_purpose_check` (0300) against U2's 0279, still the latest: all 22 of `main`'s purposes kept, `attendance_selfie` and `expense_receipt` added, none twice. J3 adds its own `files_account_check` and does not touch this one.
+- `app.file_purpose_grant()` (0301) against J3's 0293: **a clash with no marker.** F4's definition was built on U2's and dropped J3's `when 'customer_document' then 'documents.write:own'`. `fb61db54` puts the line back in the moved migration after the renumber. The function now differs from J3's only by F4's two purposes in each list, and the security suite's `purposes` and `files` tests pass with it.
+- Not redefined by F4, so `main`'s latest stands: `app.platform_only_permissions()` (FN3's `finance.reminders.process`), `app.role_may_hold()`, `app.next_document_no()`, `document_sequences_doc_type_check`, the notification and activity checks, and the retention list. No F4 migration names any of them.
+- F4's own functions (`app.expense_claims_guard()`, `app.expense_draft_is_mine()`, `app.expense_line_refs_ok()`, `app.attendance_selfies_due()`, `app.drop_attendance_selfie()`) share no name with a function on `main`.
+- Matrix fixture offsets:
+  - `files` ids on `main`: 0x0b, 0x13 to 0x19, 0x54, 0x7a, 0x82, 0x90, 0xa0, 0xa4 (FN1), 0xa5 and 0xa6 (J3). F4's 0xc0 to 0xc3 clash with none of them.
+  - FN3's 0xc0 is in `payment_reminders`, and TC2's 0xc0 to 0xc6 are in the Tally tables.
+  - F4's rows 0xc4 to 0xca are in its own four tables, and it reuses HR1's employees at 0xb3 and 0xb4 on purpose. No id is shared within a table.
+- Shared lists grepped for a key used twice, and none found:
+  - `BOS_PREFIXES` (29) and `CLIENT_SCOPES` (32 keys, and within each scope);
+  - the testing lists (`ENTITY_TABLES` 114);
+  - `nav.ts` ids and hrefs (53), the copy-lint lists, and both `en.json` files (by raw parse);
+  - the command registry (308);
+  - `MACHINES_IN_USE`, the sync collections (6) and the journey users (18);
+  - the permission catalogue, the role grants and the event catalogue (the same repeats as `main`'s, from their several lists).
+- Typecheck right after the merge: 12 of 12 tasks.
+
+**Fixes the merge needed** (each its own commit):
+- `fb61db54`: `app.file_purpose_grant()` keeps J3's `customer_document` line (above).
+- `0f551d17`: the lead asked that F4's suites use #334's `testTag()` and `inLetters()` in place of `newId().slice(-N)`, as #334 did across the repository. The changed cases are the site names given to `hr.attendance.site.set`, the security suite's office name, the domain suite's order and project numbers, and the web suite's file store name. F4's tests make no phone number or GSTIN, so #336's helpers have nothing to replace.
+- `791bf6c8`: `js-budget.json`. Taking `main`'s file whole had dropped F4's own `/expenses` entry, which the `jsbudget` step reported as "no budget". The entry is back from the slice's commit (248 kB; measured 237.0 kB). `/catalogue` is raised 250 → 251 kB (measured 250.2 kB, over). Three pages within 0.1 kB of their budgets are raised by 1 kB each: `/price-master` 252 → 253 (251.9), `/calling` 209 → 210 (209.0) and `/imports/new` 205 → 206 (204.9).
+- `.env` (not committed): the four keys `.env.example` has and `.env` lacked (`FIELD_MIN_APP_VERSION`, `FIELD_LATEST_APP_VERSION`, `MOBILE_JWT_PRIVATE_KEY`, `MOBILE_JWT_PUBLIC_KEY`) were added empty, again after the VM restart. Every URL stays on 54331.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340; every part ran after `0f551d17`):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: `=== INTEGRATION PARTIAL (unit)`. Domain 133 files, 3,270 tests; web 183 files, 1,364 (1 skipped); contracts 349; db 189; tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17. `@shakti/field` jest: 15 suites, 68 tests.
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 78 files, 2,443 tests; domain 132 files, 1,880; web 50 files, 583 (2 skipped: J3's `customer-documents.test.ts` cases that need the real OCR, `describe.skipIf(!realOcr)`). `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: the first run failed only at `jsbudget` (the two pages above). After `791bf6c8` it gave `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. gitleaks: 34 commits, no leaks.
+- The e2e step was not run; the three `e2e:snap` projects below ran every journey.
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, each run on its own fresh database from `fresh-db.sh shakti-pg-f4-attendance-expenses 54331`, then `db:migrate` and `db:seed`; the update run used `--update-snapshots=changed`, and the verify run used a second fresh database):
+
+| Project | Update | Verify |
+|---|---|---|
+| desktop-light | 280 passed, 1 flaky, 1 skipped; 16 pictures changed | 281 passed, 1 skipped, nothing changed |
+| desktop-dark | 266 passed, 16 skipped; 16 changed | 266 passed, 16 skipped, nothing changed |
+| phone | 266 passed, 16 skipped; 4 changed | 266 passed, 16 skipped, nothing changed |
+
+- The flaky case is `click-to-dial.spec.ts:140` (desktop-light update run). The recent activity showed one "Outcome: Not reachable" where it expects two within 15 s, and the case passed on retry and in the verify run. The merge did not cause it; it is a screen F4 does not touch.
+- The skipped case on desktop-light is J3's `documents.spec.ts:48` upload, which is skipped as on `main`.
+
+Each changed picture was measured against its committed one, and I opened crops of the home pages and the menu:
+- **The menu's mask one entry (34 px) taller**, for My expenses, and nothing else (7,582 pixels in the menu column on each), in the same 12 desktop pictures per theme: `admin` design, `agents` admin-agents, `converting` board and quote, `finance` order payments for Accounts and for the converter, `imports` identity-left-out and job, `integrations` health, `leads` new for the team lead, `pipelines` settings and `targets` targets. `main` changed each of these for J3's or FN3's menu entry, so the merge carried `main`'s picture without F4's entry, by a conflict I resolved to `main`'s side or with no conflict at all.
+- **The home pages' Where to go cards gain the My expenses card** beside J3's Document requirements and FN3's Payments due by age. The cards after it move along, and where the card starts a new row the page grows: 108 px on the Executive's and the team lead's desktop pages, the Accounts and General Manager pages the same length, and 110 px on every phone home. These are `targets.spec.ts`'s four home pictures in all three projects.
+- Nothing in any changed picture shows today's date, a notice or another value that changes from run to run. The verify runs confirm it.
+- Committed per project as "test(e2e): f4-attendance-expenses's Linux baselines": desktop-light `343cca1a`, desktop-dark `82a8caf0` and phone `c8788f33`.
+
+**The re-check's condition and the field app:** `checkIn.selfieIntro` still words the 90 days as the office's promise, as fix round 2 left it. The field workspace's jest ran in the unit part (15 suites, 68 tests).
+
+**Not done here:** the pull request (`js-budget.json` is changed, so it waits for the owner's `checks-ok`). The phone's cached photo copy remains the named follow-up that waits on the owner's go-ahead for `expo-file-system`.
