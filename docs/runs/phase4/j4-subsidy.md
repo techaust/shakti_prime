@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): subsidy gates on a regulated scheme, the sanctioned load locked |
 | Usage | briefed 28-11-2026, started 30-11-2026 (Opus 5.5 at high, the seat's own account) |
-| State | prepped for integration after #341: `main` `96e9ad1a` taken in, migrations 0300 and 0301, every check part and the three projects' baselines green (01-12-2026); FN4 #337 merged since, so a light re-take moves the migrations to 0302 and 0303 |
-| Next step | the lead's light re-take of `main` for FN4 (#337), then the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
+| State | prepped for integration against `main` `c17dedb5` (FN4 #337, H3 #343, D2 #347): migrations 0317 and 0318, every check part and the three projects' baselines green (01-12-2026) |
+| Next step | the lead checks the merge and opens the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
 
 ## Brief
 Build [phase4 §7.1](../../03-roadmap-appendix/phase4.md#71-j4-pm-surya-ghar-and-subsidy-gates) as written, with question 3 (a) (portal and DISCOM steps entered by hand: no scraping, no portal API) and question 5 (a) (DCR serials are J8's; until then `material.delivered` checks the items' DCR flags). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -338,3 +338,50 @@ Each picture was measured against its committed one (the comparison allows 300 p
 - The light re-take for FN4 (#337): J4's migrations then move to 0302 and 0303.
 - The pull request, which waits for the owner's `checks-ok` because `js-budget.json` gains `/projects/subsidy`.
 - A note for the order of merges: TC3's prep changed `main`'s `data-docs.test.ts` to use `subsidy_applications` as its planned example table, and J4 builds that table. Whichever of TC3 and J4 merges second must name another planned table there.
+
+### Integration prep against `main` `c17dedb5`, 01-12-2026, prep lane (cloud VM, worktree `/home/user/shakti-wt/j4-subsidy`, Postgres 54332, app 3032; integrate.sh on 54340): prepped
+Opus 5.5 at high. `main` `c17dedb5` (FN4 #337, H3 #343, D2 #347 and the documents #344, #345, #346) was taken in by the merge commit `5571519e`, from the pre-merge commit `2fd1ea07` (saved in `../j4-subsidy-premerge.sha`), as slice-integration §5 says.
+- **Conflicts:** `en.json` through `merge-json.py` (no key changed on both sides); the copy-lint config through `merge-copylint.py`; `unmasked-fields.test.ts` through `merge-union.py` (J4's `projects.subsidy.application.update` and D2's `inventory.dispatch.eway_record` exemptions both kept; one hunk, read). The generated data documents, the migration meta and the 22 conflicting pictures took `main`'s side; `db:docs`, `machines:docs`, `renumber-migrations.mjs` and the update runs below rewrote them.
+- **`.env`:** has every key of `main`'s `.env.example`; every URL stays on 54332.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` first, then `renumber-migrations.mjs origin/main 2fd1ea07`:
+- 0300_j4_subsidy → **0317**
+- 0301_j4_subsidy_rls → **0318**
+
+Their journal times are 1796078194417 and 1796078195417, after D2's 0316 (1796078193417). `pnpm db:generate` reported "No schema changes, nothing to migrate". DATABASE's eight J4 citations now name 0317 and 0318; FN4's own 0300 and 0301 citations are untouched.
+
+**Redefinitions checked against `main`'s latest:**
+- J4's migrations create five functions (`app.open_subsidy_flow`, `app.subsidy_module_lines`, `app.subsidy_applications_guard`, `app.subsidy_gates_guard`, `app.subsidy_gates_history`), three tables, their foreign keys, indexes, policies and triggers. No name among them appears in any of `main`'s migrations 0000 to 0316.
+- J4 redefines nothing on the lead's watch list: not `app.platform_only_permissions()`, `app.role_may_hold()`, `app.file_purpose_grant()` or `files_purpose_check`, `app.next_document_no()` or `document_sequences_doc_type_check`, the notification and activity checks, `roles_key_check`, `app.status_summary()`, `app.order_loan_gate()`, `app.stock_move()` or the WhatsApp milestone functions. It alters no table but its own three.
+- The definers J4 calls (`app.project_missing_documents()`, `app.project_is_mine()`, `app.has_perm()`, `app.request_is_person()`, `app.entity_ids()`, `app.user_id()`, `app.set_updated_at()`, `app.raise_append_only()`) are not redefined by `main`'s 0295 to 0316; FN4, H3 and D2 only attach the last two as triggers. Its foreign keys point at `entities`, `principals` and `projects (id, entity_id)`, which none of them alters.
+- Matrix fixture: J4's rows 0xd0 to 0xd3 are used nowhere on `main`; the fixture's other repeated `per(e, …)` constants and table names are the same set as on `main` (separate blocks).
+- Shared lists grepped for a key used twice, none found: both JSON files by raw parse (`en.json`, the copy-lint config, `js-budget.json`, the journal); the command names (336); `nav.ts` (56 ids and hrefs); the event catalogue (110); the journey users (18 signed-in keys); the journey numbers (J4's `JRN/PRJ/2098-99/0141` to `0143` and orders `JRN/SO/…/0141` to `0143` are its own; D2's are `D001` on); the fixed-id prefixes (J4's `0000e2e4` is its own). The object-literal lists (registry, audit labels, machine registry) are checked by TypeScript.
+- Typecheck right after the merge: 12 of 12.
+
+**What the merge broke, fixed:**
+- `ae867a34`: D2 made `data-docs.test.ts`'s planned-table example `subsidy_gates }o--|| subsidy_applications`, which J4 builds, so the unit step failed. The example is now `survey_photos }o--|| surveys` (F3's, after J4), and the test asserts that J4's two tables are no longer planned, as D2 did for its own.
+- `e1e7060f`: `/inventory/stock/[entityId]/[itemId]` measured 251.2 kB against 251 with J4's Subsidy approvals menu entry beside D2's Dispatch entry, so its budget is 252 kB (1 kB, the menu-share rule). J4 has no other raise: its `/projects/subsidy` entry is the new page's own budget, which every page needs (192.0 of 202 kB).
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340):
+- **`install lint format copylint generated typecheck`** (on `5571519e`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. The later two commits were linted and Prettier-checked by folder and file.
+- **`unit`** (on `ae867a34`; the first run on `5571519e` failed on `data-docs.test.ts` above): `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 190; domain 3,361; web 1,385 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 13 suites, 52 tests.
+- **`security dbverify`** (on `ae867a34`): `=== INTEGRATION PARTIAL (security dbverify)`. db 81 files, 2,523 tests; domain 135 files, 1,924; web 49 files, 569 (2 skipped: J3's `customer-documents.test.ts` cases that need the real OCR). `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`** (on `e1e7060f`; the first run failed on the budget above): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit: "All found vulnerabilities were already reviewed" (4 moderate ignored). jsbudget: "Every page is within its budget (98 pages)". gitleaks: 27 commits, no leaks.
+
+**Journeys and Linux baselines** (`pnpm build` of `e1e7060f`, then per project `fresh-db.sh shakti-pg-j4-subsidy 54332`, `db:migrate`, `db:seed` and `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; the update run with `--update-snapshots=changed`, the verify run without, each on its own fresh database):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 294 passed, 1 skipped; 12 changed | 294 passed, 1 skipped, nothing changed | `d3bc2daa` |
+| desktop-dark | 279 passed, 16 skipped; 12 changed | 279 passed, 16 skipped, nothing changed | `c348d801` |
+| phone | 279 passed, 16 skipped; 2 changed | 279 passed, 16 skipped, nothing changed | `b3a85b7e` |
+
+- No journey failed or flaked. The skips are as on `main`: J3's `documents.spec.ts:48` upload on desktop-light, and the desktop-light-only journeys on the other two projects.
+
+Each picture was measured against its committed one, and I opened crops of every kind of change:
+- **The menu's mask one entry (223 × 34 px, 7,582 pixels) taller**, for Subsidy approvals, in nine pictures per desktop theme, the roles holding `projects.gate.approve`: `admin` design, `agents` admin-agents, `imports` identity-left-out and job, `integrations` health, `inventory` stock-hubs (the Executive's; a full-page picture since H3), `pipelines` settings, `projects` project page and `schedule` board.
+- **J4's own `subsidy-tab.png` (desktop):** the Project Manager's menu mask two entries taller (15,164 pixels), for D2's Dispatch and H3's Stock counts, which `main` added since J4's pictures were made and the role sees through `inventory.stock.read`. The tab itself is unchanged. `subsidy-return-dialog.png` did not change in any project.
+- **The home pages' Where to go cards gain Subsidy approvals** (after Visit schedule for both); the cards after it move along. The Executive's desktop page grows 108 px and the GM's keeps its length (the card fills its last row); on the phone both grow 110 px. These are `targets.spec.ts`'s Executive and General Manager pictures in all three projects.
+- No picture shows today's date or a value that changes from run to run.
+
+**Carried from the earlier prep, still open for the lead:** the return dialog's picture records a stale reason error and the page's masks drawn across the dialog (J4's own picture, the slice's call); and whichever of TC3 and J4 merges second checks `data-docs.test.ts`'s planned example again (it still names `payments` as planned, a table TC3's fixture writes).
