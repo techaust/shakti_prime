@@ -1,7 +1,7 @@
 seat: 4
-max_agents: 4
-updated: 30-11-2026 15:00 UTC
-note: protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
+max_agents: 0
+updated: 01-12-2026 09:50 UTC
+note: END OF DAY 01-12-2026: start no new lane; the owner closes this session. protocol v2 (seats/readme.md); the seven-day push, 27-11 to 03-12-2026. Start lanes in the order listed.
 
 lane: 8
 role: build
