@@ -353,3 +353,18 @@ Took `main` `c17dedb51` (D2 #347 merged) and then F4's head `268ed2d4f` (`feat/f
   "Every page is within its budget (98 pages)" with F4's `js-budget.json`; closest: `/admin/agents` 237.9 against 238 (AU1's own page), `/admin/activity` 241.6 against 242, `/catalogue` 250.6 against 251, `/converting` 212.6 against 213, `/inventory/stock/[entityId]/[itemId]` 251.6 against 252. Gitleaks: 76 commits scanned, "no leaks found".
 - **Stopped here, as the prep prompt says for a failure outside the merge:** the journeys and the Linux baselines are not run. Still to do once the advisory is answered (an override to minimatch 11.0.7 or its acceptance, on `main`): the three projects' update and verify runs on fresh slot databases; the pictures that now hold `main`'s or F4's version and need AU1's again are `agents.spec.ts/admin-agents`, `integrations.spec.ts/integration-health` and `notifications.spec.ts/notification-settings` (desktop light and dark; phone's `notification-settings`) and `roles.spec.ts/roles` (all three projects, AU1's 81st Executive permission beside F4's).
 - **For the lead, checks files:** the three workflows only, as reviewed (`js-budget.json` is F4's); `/admin/agents` has 0.1 kB of headroom on the cloud VM, so CI may want 239.
+- **Continued on the lead's answer (lane 313): blocked again at `audit`.** Took the advisory fix #350 (`fix/minimatch-advisory`, `9737d4e53`, the commit itself; only `pnpm-workspace.yaml` and `pnpm-lock.yaml`) into the branch by a third merge commit, `448ab0b65` (no conflict), pushed; `pnpm install --frozen-lockfile`, done. Part 1 again: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0. Part 4 again: **`=== INTEGRATION FAILED`, at `audit` alone** (rc=1); build (0 of 2 cached), jsbudget ("Every page is within its budget (98 pages)", `/admin/agents` still 237.9 against 238) and gitleaks (78 commits scanned, "no leaks found") rc=0. The high advisory GHSA-cf2h-pxjq-68xw is gone; a moderate one on every minimatch from 7.4.0 to 11.0.7 is now reported, outside the merges (the installed minimatch versions are 3.1.5, 5.1.9, 9.0.9, 10.2.6 and 11.0.10):
+
+  ```
+  │ moderate            │ minimatch: minimatch.escape() output matches more or less than the literal input │
+  │ Vulnerable versions │ >=7.4.0 <=11.0.7          Patched versions >=11.0.8
+  │ Paths               │ apps__field>expo-image-manipulator>expo>@expo/fingerprint>minimatch
+  │                     │ apps__field>expo-image-manipulator>expo>@expo/cli>@expo/router-server>expo-router>@testing-library/react-native>jest>@jest/core>@jest/transform>babel-plugin-istanbul>test-exclude>minimatch
+  │                     │ ... Found 200 paths, run `pnpm why minimatch` for more information
+  │ More info           │ https://github.com/advisories/GHSA-c859-jr93-m5j4
+  1 vulnerabilities found
+  Severity: 1 moderate
+  4 ignored: 4 moderate
+  ```
+
+  The journeys and the Linux baselines are again not run; what is left for them is as listed above.
