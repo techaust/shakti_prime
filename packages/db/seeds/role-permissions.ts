@@ -394,6 +394,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'privacy.read': { ...EXEC, general_manager: 'entity' },
   'privacy.write': { ...EXEC },
   'privacy.export.build': {},
+  // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
+  'finance.reminders.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

@@ -6,6 +6,9 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  testGstin,
+  testPhone,
+  testTag,
   whatsappChannel,
   whatsappCustomer,
   whatsappMediaMessage,
@@ -41,9 +44,10 @@ afterAll(async () => {
   await closeOutboxDb();
 });
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const AADHAAR = `34567890123${verhoeffCheckDigit('34567890123')}`;
-const PHONE = `+9198${String(Date.now()).slice(-8)}`;
+const PHONE = `+91${testPhone()}`;
+const { gstin: GSTIN } = testGstin('08');
 const account = newId();
 const contact = newId();
 const request = newId();
@@ -99,7 +103,7 @@ beforeAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, gstin, created_by)
-        values (${account}, 'farm', ${`Export farm ${tag}`}, '08ABCDE1234F1Z5', ${exec.id})`;
+        values (${account}, 'farm', ${`Export farm ${tag}`}, ${GSTIN}, ${exec.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by)
         values (${newId()}, ${account}, 1, ${exec.id})`;
       await tx`insert into contacts (id, name, email, created_by)
@@ -139,7 +143,7 @@ describe('the privacy export worker', () => {
     const everything = [...files.values()].join('\n');
     expect(everything).not.toContain(AADHAAR);
     expect(everything).not.toContain(PHONE.slice(3));
-    expect(everything).not.toContain('08ABCDE1234F1Z5');
+    expect(everything).not.toContain(GSTIN);
     expect(files.get('Phone numbers.csv')).toContain(PHONE.slice(-4));
     expect(files.get('Read me.txt')).toContain('A copy of your records');
 

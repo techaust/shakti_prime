@@ -8,6 +8,9 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  testGstin,
+  testPhone,
+  testTag,
   tierId,
   whatsappChannel,
   whatsappCustomer,
@@ -53,7 +56,10 @@ afterAll(closeDb);
  * request's companies.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
+/** A number of this run for its price list's price, never part of a name. */
+const seed = Number.parseInt(newId().slice(-6), 16);
+const { gstin: GSTIN } = testGstin('08');
 const account = newId();
 const contact = newId();
 const lead = newId();
@@ -108,7 +114,7 @@ beforeAll(async () => {
       await tx`insert into employees (id, entity_id, name, joined_on, created_by)
         values (${employee}, 1, ${`Privacy staff ${tag}`}, '2025-04-01', ${exec.id})`;
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
-        values (${priceList}, ${tierId('dealer')}, 1, ${200000 + (parseInt(tag, 16) % 800000)},
+        values (${priceList}, ${tierId('dealer')}, 1, ${200000 + (seed % 800000)},
                 '2090-01-01', now())`;
     }),
   );
@@ -552,7 +558,7 @@ describe('privacy.request.erase', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into accounts (id, type, name, gstin, created_by)
-          values (${ids.account}, 'farm', ${`Erase farm ${tag}`}, '08ABCDE1234F1Z5', ${exec.id})`;
+          values (${ids.account}, 'farm', ${`Erase farm ${tag}`}, ${GSTIN}, ${exec.id})`;
         await tx`insert into account_entities (id, account_id, entity_id, created_by)
           values (${newId()}, ${ids.account}, 1, ${exec.id})`;
         await tx`insert into contacts (id, name, email, created_by)
@@ -560,7 +566,7 @@ describe('privacy.request.erase', () => {
         await tx`insert into account_contacts (account_id, contact_id, role, created_by)
           values (${ids.account}, ${ids.person}, 'owner', ${exec.id})`;
         await tx`insert into contact_phones (id, contact_id, e164, created_by)
-          values (${newId()}, ${ids.person}, ${`+9197${String(Date.now()).slice(-8)}`}, ${exec.id})`;
+          values (${newId()}, ${ids.person}, ${`+91${testPhone()}`}, ${exec.id})`;
         await tx`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
           values (${newId()}, ${ids.person}, 'call', 'service', 'walk_in_form', 'v1', now(), ${exec.id})`;
         await tx`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
@@ -655,7 +661,7 @@ describe('privacy.request.erase', () => {
         select a.name, a.gstin, c.name as person from accounts a, contacts c
          where a.id = ${ids.account} and c.id = ${ids.person}`,
     );
-    expect(row).toEqual({ name: `Erase farm ${tag}`, gstin: '08ABCDE1234F1Z5', person: '' });
+    expect(row).toEqual({ name: `Erase farm ${tag}`, gstin: GSTIN, person: '' });
   });
 
   it('erases one person of a customer with others, and blanks the audit and import rows holding them', async () => {

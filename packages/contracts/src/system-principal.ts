@@ -108,6 +108,11 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // it reads them through one definer, only for a request an Executive asked an export of, and
     // records the file on the request through another; it reads no customer by a person's rule.
     { key: 'privacy.export.build', scope: 'all' },
+    // FN3: the daily payment reminders (`finance.reminder.send`): it reads the company's due
+    // milestones and queues each reminder on the customer's chat through three definers, and reads
+    // no order or customer by a person's rule. A loan-gated milestone's loan is read through
+    // app.order_loan_gate() with finance.milestones.process above.
+    { key: 'finance.reminders.process', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

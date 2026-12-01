@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -8,6 +8,7 @@ import {
   createTestUser,
   stageId,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -24,7 +25,7 @@ import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 afterAll(closeDb);
 
 const ENTITY = 1;
-const tag = newId().slice(-8);
+const tag = testTag(8);
 // The assignee list is bounded and by name: names that sort before every earlier run's keep this
 // run's people on it however many people the suites have added.
 const first = `0 ${String(1e13 - Date.now()).padStart(13, '0')}`;

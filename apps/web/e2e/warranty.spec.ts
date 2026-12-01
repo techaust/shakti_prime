@@ -42,6 +42,35 @@ async function openClaim(page: Page, claimNo: string | RegExp): Promise<void> {
 
 test.describe('as the Inventory Manager, warranty claims', () => {
   test.use(signedInAs('inventoryManager'));
+  // In order, one at a time: the list is pictured with the seeded claims alone, so it runs before
+  // the walk closes a claim of its own. Run beside it, the list showed one more row whenever the
+  // walk finished first.
+  test.describe.configure({ mode: 'serial' });
+
+  test('lists the claims by state', async ({ page }) => {
+    await page.goto(`/inventory/warranty?company=${String(WARRANTY_JOURNEY.entityId)}`);
+    await expect(page.getByRole('heading', { name: 'Warranty claims', level: 1 })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Show claims' })).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Show claims' })
+      .getByRole('link', { name: /^Closed \(/ })
+      .click();
+    await expect(
+      rowOf(
+        dataGrid(page, 'Warranty claims, newest first'),
+        warrantyJourneyOf(projectName()).closedClaimNo,
+      ),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    // The counts move with every claim, and a database earlier runs used holds more rows, so only
+    // the page around them is pictured.
+    await snap(page, 'warranty-list', {
+      mask: [
+        dataGrid(page, 'Warranty claims, newest first'),
+        page.getByRole('navigation', { name: 'Show claims' }),
+      ],
+    });
+  });
 
   test('takes a claim from Account 360 through the replacement, the supplier return and the credit, refused a serial out of warranty with its date, and never sees a cost', async ({
     page,
@@ -97,8 +126,8 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     ).toBeVisible();
     await snap(page, 'warranty-identify-dialog', { element: identify });
     await expectNoAxeViolations(page);
-    // The one in warranty the seed left for this run.
-    const valid = serial.locator('option', { hasText: `${j.validSerial}-` }).first();
+    // The one in warranty the seed left for this run, never the closed claim's replacement.
+    const valid = serial.locator('option', { hasText: j.freeSerial }).first();
     await serial.selectOption((await valid.getAttribute('value')) ?? '');
     await identify.getByRole('button', { name: 'Identify' }).click();
     await expect(page.getByText('Serial identified.')).toBeVisible();
@@ -163,30 +192,6 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(page.getByText('Claim rejected.')).toBeVisible();
     await expect(page.getByText(`Damage, not a fault, walk ${run}`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reject the claim' })).toHaveCount(0);
-  });
-
-  test('lists the claims by state', async ({ page }) => {
-    await page.goto(`/inventory/warranty?company=${String(WARRANTY_JOURNEY.entityId)}`);
-    await expect(page.getByRole('heading', { name: 'Warranty claims', level: 1 })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Show claims' })).toBeVisible();
-    await page
-      .getByRole('navigation', { name: 'Show claims' })
-      .getByRole('link', { name: /^Closed \(/ })
-      .click();
-    await expect(
-      rowOf(
-        dataGrid(page, 'Warranty claims, newest first'),
-        warrantyJourneyOf(projectName()).closedClaimNo,
-      ),
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
-    // The rows and the counts grow with every walk, so only the page around them is pictured.
-    await snap(page, 'warranty-list', {
-      mask: [
-        dataGrid(page, 'Warranty claims, newest first'),
-        page.getByRole('navigation', { name: 'Show claims' }),
-      ],
-    });
   });
 });
 

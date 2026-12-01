@@ -200,6 +200,10 @@ export const PERMISSION_KEYS = [
   'privacy.read',
   'privacy.write',
   'privacy.export.build',
+  // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
+  // only by the platform's worker principal, which reads the due milestones and queues each
+  // reminder through narrow definers, nothing more.
+  'finance.reminders.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -305,6 +309,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.milestones.process',
   // DP1 the export of a person's records.
   'privacy.export.build',
+  // FN3 collections.
+  'finance.reminders.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -500,6 +506,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'privacy.read': ['entity', 'all'],
   'privacy.write': ['all'],
   'privacy.export.build': ['all'],
+  // FN3 collections.
+  'finance.reminders.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

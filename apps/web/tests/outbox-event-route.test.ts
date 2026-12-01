@@ -7,7 +7,8 @@ import {
   type DeliveredEvent,
 } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, asOutboxPublisher, closeDb } from '@shakti/db/testing';
+import { OUTBOX_BATCH_SIZE } from '@shakti/domain';
+import { asMigrator, asOutboxPublisher, closeDb, settleOutbox } from '@shakti/db/testing';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { POST } from '../src/app/api/v1/workers/outbox/[type]/route';
@@ -17,6 +18,7 @@ import { EVENT_WORKERS, type EventHandler, type EventWorker } from '../src/worke
 import { readDeliveryCheck } from '../src/workers/events/probe';
 import { publishOutbox } from '../src/workers/outbox';
 import { memoryAlertSink } from '../src/observability/alerts';
+import { leaveEventsWaiting } from './support/outbox-backlog';
 
 // Low-entropy phrases, so the secret scan never mistakes them for real keys (CLAUDE.md).
 const CURRENT_KEY = 'event-route-test-current-signing-key';
@@ -109,6 +111,17 @@ function call(
 async function envelope(response: Response) {
   return ErrorEnvelope.parse(await response.json()).error;
 }
+
+describe('the file’s start (tests/file-setup.ts)', () => {
+  it('finds no event an earlier file left waiting', async () => {
+    const [waiting] = await asOutboxPublisher(
+      (p) => p<{ count: number }[]>`
+        select count(*)::int as count from outbox_events
+         where published_at is null and dead_lettered_at is null`,
+    );
+    expect(waiting?.count).toBe(0);
+  });
+});
 
 describe('POST /api/v1/workers/outbox/:type (docs/03-roadmap-appendix/phase1.md §5.2)', () => {
   it('delivers a signed event to its worker, which records its arrival', async () => {
@@ -279,8 +292,14 @@ describe('POST /api/v1/workers/outbox/:type (docs/03-roadmap-appendix/phase1.md 
 });
 
 describe('in-process delivery without a queue (local development and CI)', () => {
-  it('the publisher delivers a subscribed event to its worker through the same path', async () => {
+  /**
+   * One publisher run claims the oldest hundred due events, so whatever is waiting is settled
+   * first (the file's setup does so for earlier files; the next test leaves its own): with more
+   * than a claim of it ahead, the run would never reach the probe.
+   */
+  async function deliverProbe(): Promise<void> {
     for (const name of QSTASH_ENV) Reflect.deleteProperty(process.env, name);
+    await settleOutbox();
     const id = newId();
     const probeId = newId();
     const requestedAt = new Date().toISOString();
@@ -300,6 +319,13 @@ describe('in-process delivery without a queue (local development and CI)', () =>
     expect(
       await readDeliveryCheck(defaultAuthDeps().keyValue, new Date(), { probeId, requestedAt }),
     ).toMatchObject({ state: 'arrived' });
+  }
+
+  it('the publisher delivers a subscribed event to its worker through the same path', deliverProbe);
+
+  it('delivers it whatever earlier files left waiting ahead of it', async () => {
+    await leaveEventsWaiting(OUTBOX_BATCH_SIZE + 1);
+    await deliverProbe();
   });
 });
 

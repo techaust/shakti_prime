@@ -10,7 +10,7 @@
 -- request through another; the file is read with privacy.read through its request until it
 -- expires.
 
--- 1. The platform-only permissions, the latest list (TC2's) with the export's.
+-- 1. The platform-only permissions, the latest list (FN3's) with the export's.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -26,6 +26,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'procurement.reorder.draft', 'procurement.po.print',
                -- TC2 a Tally connector's own calls
                'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
                -- DP1 the export of a person's records
                'privacy.export.build']::text[]
 $$;

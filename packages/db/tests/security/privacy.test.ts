@@ -10,7 +10,9 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  testGstin,
   testPhone,
+  testTag,
   tierId,
   whatsappChannel,
   whatsappCustomer,
@@ -32,7 +34,9 @@ afterAll(closeDb);
  * policies, grants, guards and definers themselves.
  */
 
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
+/** A number of this run for its price list's price, never part of a name. */
+const seed = Number.parseInt(newId().slice(-6), 16);
 const account = newId();
 const contact = newId();
 const otherContact = newId();
@@ -104,7 +108,7 @@ beforeAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, gstin, created_by) values
-        (${account}, 'farm', ${`Privacy customer ${tag}`}, '08ABCDE1234F1Z5', ${owner.id})`;
+        (${account}, 'farm', ${`Privacy customer ${tag}`}, ${testGstin('08').gstin}, ${owner.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by) values
         (${newId()}, ${account}, 1, ${owner.id})`;
       await tx`insert into contacts (id, name, email, created_by) values
@@ -113,9 +117,9 @@ beforeAll(async () => {
       await tx`insert into account_contacts (account_id, contact_id, role, created_by) values
         (${account}, ${contact}, 'owner', ${owner.id})`;
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by) values
-        (${newId()}, ${contact}, ${`+9198${String(Date.now()).slice(-8)}`}, true, ${owner.id})`;
+        (${newId()}, ${contact}, ${`+91${testPhone()}`}, true, ${owner.id})`;
       await tx`insert into employees (id, entity_id, name, phone, joined_on, created_by) values
-        (${employee}, 1, ${`Privacy staff ${tag}`}, '+919812300000', '2025-04-01', ${owner.id})`;
+        (${employee}, 1, ${`Privacy staff ${tag}`}, ${`+91${testPhone()}`}, '2025-04-01', ${owner.id})`;
       await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
                  received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id, created_by)
         values (${access}, 1, 'access', 'contact', ${contact}, 'Asked for a copy of their records',
@@ -143,7 +147,7 @@ beforeAll(async () => {
         values (${lead}, 1, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${owner.id})`;
       // An archived price list of this run's own, which only the quote and the order name.
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
-        values (${priceList}, ${tierId('dealer')}, 1, ${100000 + (parseInt(tag, 16) % 800000)},
+        values (${priceList}, ${tierId('dealer')}, 1, ${100000 + (seed % 800000)},
                 '2090-01-01', now())`;
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,

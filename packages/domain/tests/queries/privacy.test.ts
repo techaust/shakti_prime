@@ -5,6 +5,8 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -28,9 +30,9 @@ afterAll(closeDb);
  */
 
 const ENTITY = 3;
-const tag = newId().slice(-8).toUpperCase();
-/** Eight digits of this run's own, for a phone no other run holds. */
-const DIGITS = String(Date.now()).slice(-8);
+const tag = testTag(8).toUpperCase();
+/** A mobile number of this run's own, which no other test or run holds. */
+const PHONE = testPhone();
 const account = newId();
 const contact = newId();
 const employee = newId();
@@ -62,7 +64,7 @@ beforeAll(async () => {
       await tx`insert into account_contacts (account_id, contact_id, role, created_by)
         values (${account}, ${contact}, 'owner', ${exec.id})`;
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
-        values (${newId()}, ${contact}, ${`+9195${DIGITS}`}, true, ${exec.id})`;
+        values (${newId()}, ${contact}, ${`+91${PHONE}`}, true, ${exec.id})`;
       await tx`insert into employees (id, entity_id, name, joined_on, created_by)
         values (${employee}, ${ENTITY}, ${`Finder staff ${tag}`}, '2025-04-01', ${exec.id})`;
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
@@ -189,7 +191,7 @@ describe('findPrivacySubjects', () => {
     ]);
     const phone = byName.items[0]?.phoneLast4 ?? '';
     const byPhone = await read(exec, (ctx) =>
-      findPrivacySubjects(ctx, { entityId: ENTITY, kind: 'contact', q: `95${DIGITS}` }),
+      findPrivacySubjects(ctx, { entityId: ENTITY, kind: 'contact', q: PHONE }),
     );
     expect(byPhone.items.map((m) => m.id)).toContain(contact);
     expect(phone).toHaveLength(4);

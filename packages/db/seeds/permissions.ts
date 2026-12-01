@@ -123,6 +123,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'privacy.write':
     "Answer people's privacy cases, erase their records, and record privacy incidents",
   'privacy.export.build': "Prepare the copy of a person's records they asked to see",
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

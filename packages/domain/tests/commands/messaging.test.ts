@@ -16,10 +16,11 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
-  whatsappChannel,
-  whatsappCustomer,
+  testTag,
   type WhatsAppChannelFixture,
   type WhatsAppCustomerFixture,
+  whatsappChannel,
+  whatsappCustomer,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -303,7 +304,7 @@ describe('messaging.message.send', () => {
       templateName: UPDATE,
       templateParams: ['28-11-2026'],
     });
-    const pending = `w1_suite_pending_${newId().slice(-6).replaceAll('-', '')}`;
+    const pending = `w1_suite_pending_${testTag(6)}`;
     await run(exec, registerWhatsAppTemplate, {
       entityId: 1,
       name: pending,
@@ -396,7 +397,7 @@ describe('messaging.thread.hand_off and messaging.thread.return_to_assistant', (
 });
 
 describe('messaging.template.register', () => {
-  const name = () => `w1_suite_${newId().slice(-12).replaceAll('-', '')}`;
+  const name = () => `w1_suite_${testTag(12)}`;
 
   it('is forbidden to a General Manager and to every agent', async () => {
     for (const who of [gm, principalFor('agent:concierge', [1])]) {
@@ -663,7 +664,7 @@ describe('messaging.template.record_status', () => {
   });
 
   it('records the status of the company’s template, once', async () => {
-    const n = `w1_suite_${newId().slice(-12).replaceAll('-', '')}`;
+    const n = `w1_suite_${testTag(12)}`;
     await run(exec, registerWhatsAppTemplate, {
       entityId: 1,
       name: n,

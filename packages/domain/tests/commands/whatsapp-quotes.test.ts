@@ -22,8 +22,9 @@ import {
   createTestUser,
   principalFor,
   testPhone,
-  whatsappChannel,
+  testTag,
   type WhatsAppChannelFixture,
+  whatsappChannel,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -80,7 +81,7 @@ const ids = {
   rateModule: fixed(0x0004),
   priced: fixed(0x0005),
 };
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 /** What a quote's template carries: its PDF as the header and the Accept and Talk to us buttons. */
 const QUOTE_TEMPLATE_SHAPE = {
   header: 'document',
@@ -1044,7 +1045,12 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
       template_params: [],
     });
     const extras = await asPrincipal(workers(), (context) => readSendExtras(context, codeId));
-    expect(extras).toEqual({ milestone: null, templatePurpose: 'acceptance_code', file: null });
+    expect(extras).toEqual({
+      milestone: null,
+      templatePurpose: 'acceptance_code',
+      file: null,
+      templateHeader: 'none',
+    });
     const expired = await answer({ kind: 'quote_expired', quoteNo: quote.quoteNo });
     expect(await messageRow(expired.messageId ?? '')).toMatchObject({
       template_name: expiredTemplate,
@@ -1274,6 +1280,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         name: 'file',
         status: 'ready',
       },
+      templateHeader: 'document',
     });
   });
 });
