@@ -2,8 +2,8 @@
 -- behind the platform-only inventory.eway.watch, who its notices are for, the delivery challan's
 -- print loader and the attaching of its PDF, and the `dispatched` WhatsApp milestone of a delivery.
 
--- 1. The platform-only permissions: main's latest list (TC2's, with U2's, FN1's and H2's keys)
---    and D2's inventory.eway.watch.
+-- 1. The platform-only permissions: main's latest list (FN3's, with TC2's, U2's, FN1's and H2's
+--    keys) and D2's inventory.eway.watch.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -19,6 +19,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'procurement.reorder.draft', 'procurement.po.print',
                -- TC2 a Tally connector's own calls
                'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
                -- D2 the e-way bill watch
                'inventory.eway.watch']::text[]
 $$;

@@ -1,6 +1,6 @@
 import { newId, type Principal, type SavedViewSettings } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The saved-view actions outside a Next.js request, as in `actions.test.ts`: the request headers
@@ -58,7 +58,7 @@ describe('saved view actions answer a result, never a thrown error', () => {
 
   it('save, list, rename and delete a view of the caller, once per form key', async () => {
     request.principal = await createTestPrincipal('executive');
-    const name = `Pending invites ${newId().slice(-8)}`;
+    const name = `Pending invites ${testTag(8)}`;
     const key = newId();
     const input = { screen: 'team_members', name, settings };
     const view = ok(await saveView(input, key));

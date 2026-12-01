@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getOrderReminders } from '../../../../../actions/collections';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
 import { listOrderDispatches } from '../../../../../actions/dispatch';
@@ -13,6 +14,7 @@ import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
+import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
@@ -65,18 +67,21 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // shown in its place.
   // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
   const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
-  const [order, loans, availability, reservations, hubs, payments, dispatches] = await Promise.all([
-    getOrder({ entityId, orderId }),
-    getOrderLoans({ entityId, orderId }),
-    // H2: each line's availability, and the holds for a reader of stock.
-    getLineAvailability({ entityId, kind: 'order', id: orderId }),
-    readsStock ? listReservations({ entityId, orderId }) : undefined,
-    canAdjust ? listHubs({}) : undefined,
-    getOrderPayments({ entityId, orderId }),
-    readsStock || canDispatch
-      ? listOrderDispatches({ entityId, salesOrderId: orderId })
-      : undefined,
-  ]);
+  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches] =
+    await Promise.all([
+      getOrder({ entityId, orderId }),
+      getOrderLoans({ entityId, orderId }),
+      // H2: each line's availability, and the holds for a reader of stock.
+      getLineAvailability({ entityId, kind: 'order', id: orderId }),
+      readsStock ? listReservations({ entityId, orderId }) : undefined,
+      canAdjust ? listHubs({}) : undefined,
+      getOrderPayments({ entityId, orderId }),
+      // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
+      getOrderReminders({ entityId, orderId }),
+      readsStock || canDispatch
+        ? listOrderDispatches({ entityId, salesOrderId: orderId })
+        : undefined,
+    ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   const t = await getTranslations('orders');
   // J1: the order's project, or Start project for a manager when a confirmed order has none.
@@ -134,6 +139,11 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       ) : payments.error === 'forbidden' ? null : (
         // A reader without finance.read sees no tab; any other failure says so (review finding 11).
         <FailureMessage failure={firstFailure(payments)} />
+      )}
+      {!payments.ok ? null : reminders.ok ? (
+        <OrderRemindersPanel reminders={reminders.data} />
+      ) : (
+        <FailureMessage failure={firstFailure(reminders)} />
       )}
     </OrderScreen>
   ) : (

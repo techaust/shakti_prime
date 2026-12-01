@@ -212,8 +212,9 @@ create trigger stock_movements_dispatch_check before insert on stock_movements
   for each row execute function app.dispatch_movement_check();
 --> statement-breakpoint
 
--- 6. The file purposes, as U2's latest definition (Q1's `label_sheet`, FN1's `proforma_pdf`, U2's
---    `purchase_order_pdf`) with D2's two added: the arrival photo, uploaded by whoever records a
+-- 6. The file purposes, as J3's latest definition (Q1's `label_sheet`, FN1's `proforma_pdf`, U2's
+--    `purchase_order_pdf`, J3's `customer_document` write, whose read is J3's own policy) with
+--    D2's two added: the arrival photo, uploaded by whoever records a
 --    dispatch's arrival (inventory.dispatch.write for the company) and read with the stock
 --    (inventory.stock.read); the challan's PDF, stored only by the render worker and read with
 --    the stock. packages/domain/src/files/purposes.ts mirrors it and a test compares the two.
@@ -233,6 +234,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'label_sheet' then 'files.process:entity'
       when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
+      when 'customer_document' then 'documents.write:own'
       when 'arrival_photo' then 'inventory.dispatch.write:entity'
       when 'challan_pdf' then 'files.process:entity'
     end

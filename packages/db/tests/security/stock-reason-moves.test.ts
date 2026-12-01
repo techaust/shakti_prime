@@ -8,7 +8,13 @@ import {
 } from '@shakti/contracts';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMigrator, closeDb, createTestPrincipal, principalFor } from '../../src/testing/index';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '../../src/testing/index';
 
 afterAll(closeDb);
 
@@ -250,7 +256,7 @@ interface Fixture {
 }
 
 async function fixture(tx: Tx): Promise<Fixture> {
-  const tag = newId().slice(-8).toUpperCase();
+  const tag = testTag(8).toUpperCase();
   const f: Fixture = {
     tag,
     binA: newId(),

@@ -5,7 +5,7 @@
 // used it; and a closed claim with its costs, made once. Every date, amount and number is a test
 // value.
 import { newId } from '@shakti/contracts';
-import { asMigrator } from '@shakti/db/testing';
+import { asMigrator, testTag } from '@shakti/db/testing';
 import { PROJECTS, STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from '../support/users';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
@@ -87,15 +87,15 @@ export async function ensureWarrantyJourneys(executiveId: string): Promise<void>
       const [fresh] = await m<{ id: string }[]>`
         select s.id from serials s
          where s.item_id = ${itemId} and s.account_id = ${owner.id} and s.state = 'with_customer'
-           and s.serial_no like ${`${j.validSerial}-%`}
+           and s.serial_no like ${`${j.freeSerial}%`}
            and not exists (select 1 from warranty_claims c
                             where s.id in (c.serial_id, c.replacement_serial_id, c.supplier_serial_id))`;
       if (!fresh) {
-        const run = newId().slice(-6).toUpperCase();
+        const run = testTag(6).toUpperCase();
         await ensureSerial(
           m,
           itemId,
-          `${j.validSerial}-${run}`,
+          `${j.freeSerial}${run}`,
           owner,
           WARRANTY_JOURNEY.validUntil,
           executiveId,

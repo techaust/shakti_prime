@@ -2,8 +2,18 @@ import { ErrorEnvelope, newId, OutboxPublishResponse } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { asMigrator, asOutboxPublisher, closeDb, settleOutbox } from '@shakti/db/testing';
 import { OUTBOX_BATCH_SIZE } from '@shakti/domain';
+import type * as QStash from '@upstash/qstash';
 import { createHash, createHmac } from 'node:crypto';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { leaveEventsWaiting } from './support/outbox-backlog';
 
 // Sentry's cron check-in, recorded rather than sent.
@@ -12,6 +22,20 @@ vi.mock('../src/observability/check-ins', () => ({
   sendCheckIn: (job: string, status: string) => {
     checkIns.sent.push([job, status]);
     return Promise.resolve();
+  },
+}));
+
+// The QStash client as the publisher calls it, so no run leaves this machine: every batch is
+// kept and every message accepted. The signature check is the package's own.
+const queue = vi.hoisted(() => ({ batches: [] as { body: { id?: string } }[][] }));
+vi.mock('@upstash/qstash', async (importOriginal) => ({
+  ...(await importOriginal<typeof QStash>()),
+  Client: class {
+    batchJSON(messages: { body: { id?: string } }[]) {
+      queue.batches.push(messages);
+      return Promise.resolve(messages.map(() => ({ messageId: 'm', url: 'u' })));
+    }
+    urlGroups = { addEndpoints: () => Promise.resolve() };
   },
 }));
 
@@ -28,7 +52,10 @@ const QSTASH_ENV = [
 ] as const;
 const saved = new Map<string, string | undefined>();
 
+let outbound: MockInstance<typeof fetch>;
 beforeEach(() => {
+  queue.batches.length = 0;
+  outbound = vi.spyOn(globalThis, 'fetch');
   for (const name of [...QSTASH_ENV, 'BETTER_AUTH_URL']) saved.set(name, process.env[name]);
   process.env.QSTASH_TOKEN = 'outbox-route-test-token';
   process.env.QSTASH_CURRENT_SIGNING_KEY = CURRENT_KEY;
@@ -36,6 +63,12 @@ beforeEach(() => {
   process.env.BETTER_AUTH_URL = 'http://localhost:3000';
 });
 afterEach(() => {
+  // Nothing in this file reaches the network: the queue above stands in for QStash.
+  const called = outbound.mock.calls.map(([target]) =>
+    target instanceof Request ? target.url : String(target),
+  );
+  outbound.mockRestore();
+  expect(called).toEqual([]);
   for (const [name, value] of saved) {
     if (value === undefined) Reflect.deleteProperty(process.env, name);
     else process.env[name] = value;
@@ -81,13 +114,14 @@ function call(
   return POST(new Request(ROUTE_URL, { method: 'POST', headers, body }));
 }
 
-async function pendingRow(): Promise<string> {
+/** A due event; by default of a type nobody listens to yet. */
+async function pendingRow(type = 'admin.user.reactivated'): Promise<string> {
   const id = newId();
   await asMigrator(
     (
       m,
     ) => m`insert into outbox_events (id, entity_id, type, aggregate_type, aggregate_id, payload_json)
-             values (${id}, 1, 'admin.user.reactivated', 'user', ${newId()}, '{"v": 1}'::jsonb)`,
+             values (${id}, 1, ${type}, 'user', ${newId()}, '{"v": 1}'::jsonb)`,
   );
   return id;
 }
@@ -130,8 +164,7 @@ describe('POST /api/v1/workers/outbox/publish', () => {
   /**
    * A run signed with `key` reaches a fresh event nobody listens to. A run stops once a claim of
    * a hundred fails whole, so whatever is waiting is settled first (the file's setup does so for
-   * earlier files; the test below leaves its own): events for workers fail here, since the queue
-   * refuses this file's token.
+   * earlier files; the test below leaves its own).
    */
   async function runsPublisher(key: string): Promise<void> {
     await settleOutbox();
@@ -143,6 +176,7 @@ describe('POST /api/v1/workers/outbox/publish', () => {
     expect(counts.skipped).toBeGreaterThanOrEqual(1);
     // Nobody listens to this event yet: delivered without being sent.
     expect(await publishedAt(id)).toEqual(expect.any(Date));
+    expect(queue.batches.flat().map((m) => m.body.id)).not.toContain(id);
   }
 
   it.each([
@@ -154,6 +188,16 @@ describe('POST /api/v1/workers/outbox/publish', () => {
     // A claim's worth that cannot be delivered, so a run that met it first would stop there.
     await leaveEventsWaiting(OUTBOX_BATCH_SIZE, { v: 0 });
     await runsPublisher(CURRENT_KEY);
+  });
+
+  it('sends an event a worker listens to in the run’s batch, and records it delivered', async () => {
+    await settleOutbox();
+    const id = await pendingRow('crm.lead.created');
+    const response = await call('{}', sign('{}'));
+    expect(response.status).toBe(200);
+    expect(OutboxPublishResponse.parse(await response.json()).published).toBeGreaterThanOrEqual(1);
+    expect(queue.batches.flat().map((m) => m.body.id)).toContain(id);
+    expect(await publishedAt(id)).toEqual(expect.any(Date));
   });
 
   it('checks in to the minute monitor for the schedule’s call only, never for a nudge (review L4)', async () => {

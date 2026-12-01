@@ -72,7 +72,6 @@ describe('the ERD and data dictionary (docs/data)', () => {
     expect(planned).toContain('  subsidy_gates }o--|| subsidy_applications : "application_id"');
     // A planned table points at a built one too.
     expect(planned).toContain('  payments }o--|| accounts : "account_id"');
-    expect(planned).toContain('  identity_documents }o--|| accounts : "account_id"');
     expect(planned).not.toContain('  sales_orders {');
     expect(planned).not.toContain('  opportunities {');
     expect(planned).not.toContain('  quotes {');

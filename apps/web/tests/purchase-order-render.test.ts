@@ -15,6 +15,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import {
   approvePurchaseOrder,
@@ -140,7 +141,7 @@ let manager: Principal; // drafts
 let checker: Principal; // approves another's drafts
 let buyer: { id: string; email: string };
 let buyerAsPrincipal: Principal;
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const f = { hub: newId(), item: newId(), vendor: newId(), contact: newId() };
 
 beforeAll(async () => {

@@ -79,6 +79,8 @@ export {
   stockMovementCosts,
   stockBalances,
 } from './stock';
+// J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+export { documentRequirements, documents, identityDocuments } from './documents';
 // R3 warranty claims and supplier returns (docs/03-roadmap-appendix/phase3.md §7.5).
 export { warrantyClaims, warrantyClaimCosts } from './warranty';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §5, §6.3).
@@ -127,5 +129,7 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';

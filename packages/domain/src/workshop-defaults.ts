@@ -1,6 +1,7 @@
 import {
   type MilestoneStep,
   WORKSHOP_DISPOSITIONS,
+  WORKSHOP_DOCUMENT_REQUIREMENTS,
   WORKSHOP_LOCK_HOURS,
   type AccountType,
   type DispositionNextAction,
@@ -121,6 +122,14 @@ export interface WorkshopDefaults {
      * segment (Settings › Payment terms).
      */
     readonly milestoneSteps: readonly MilestoneStep[];
+    // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2, §10).
+    /**
+     * When a payment still unpaid is reminded on WhatsApp: days after its due date, the due date
+     * itself first. Each step is sent once; a step missed is not sent once a later one is.
+     */
+    readonly reminderDays: readonly number[];
+    /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
+    readonly ageingBucketDays: readonly [number, number, number];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -136,6 +145,15 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // J3 customer documents and requirements
+  readonly documents: {
+    /**
+     * The requirements per flow and step (PROJ-1, docs/03-roadmap-appendix/phase4.md §10): the seed
+     * writes them for every company once, and an Executive changes them in Settings › Document
+     * requirements.
+     */
+    readonly requirements: typeof WORKSHOP_DOCUMENT_REQUIREMENTS;
+  };
   // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §10).
   readonly field: {
     /** Days an engineer may work with no data connection before the app asks them to sync (PROJ-4). */
@@ -481,6 +499,10 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
         loanGate: 'none',
       },
     ],
+    // FN3: phase5.md §10, on the due date, after 3 days and after 7 days; buckets of 30, 60 and 90
+    // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
+    reminderDays: [0, 3, 7],
+    ageingBucketDays: [30, 60, 90],
   },
   crm: {
     /**
@@ -726,6 +748,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     /** Schemes whose subsidy requires DCR modules: PM Surya Ghar and PM-KUSUM. */
     dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
   },
+  // J3 customer documents and requirements: the workshop's lists until the client answers PROJ-1.
+  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS },
   /**
    * BLUEPRINT §7.9: unqualified leads with no transaction are anonymised 24 months after their
    * last activity. Retention periods are confirmed with the CA (docs/13-client-packs/workshop-pack.md).

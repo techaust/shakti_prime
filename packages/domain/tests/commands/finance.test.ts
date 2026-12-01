@@ -16,6 +16,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  inLetters,
   principalFor,
   tierId,
 } from '@shakti/db/testing';
@@ -166,7 +167,7 @@ async function order(
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                  round_off, grand_total, confirmed_at, confirmed_by, cancel_reason, created_by)
-        values (${id}, ${E}, ${`FN/SO/2026-27/${id.slice(-8)}`}, '2026-27', ${account}, 'dealer',
+        values (${id}, ${E}, ${`FN/SO/2026-27/${inLetters(id.slice(-8))}`}, '2026-27', ${account}, 'dealer',
                 ${tierId('dealer')}, '08', 'intra', ${state}, 60855.00, 3676.95, 3676.95, 0, 7353.90,
                 0.10, 68209.00, ${confirmed}, ${confirmed === null ? null : owner.id},
                 ${state === 'cancelled' ? 'finance test' : null}, ${owner.id})`;
