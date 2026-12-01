@@ -1,0 +1,279 @@
+# F5 Uploads, push, navigation and the version gate (Phase 4, wave 4)
+
+| | |
+|---|---|
+| Branch | `feat/f5-uploads-push` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once F3 (and with it F4, J6 and D2) and J9 have merged |
+| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's uploads and their resume, a new outside service (FCM) behind an adapter, phones as push targets, a production start-up check |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `f5-uploads-push`, Postgres 54332), Opus 5.5 at high |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief; adds `expo-file-system` to `apps/field` here if F3 did not (point 3); puts point 10's production keys on the owner's list; the build lane waits for F3 and J9 on `main` |
+
+## Brief
+Build [phase4 §9.2](../../03-roadmap-appendix/phase4.md#92-f5-uploads-push-navigation-and-the-version-gate) with question 7 (a) (ADR 0012) and question 12 (a) (the approved package list). Read BLUEPRINT §8.7 (background S3 uploads with on-device compression, FCM push, maps navigation, the minimum-version gate), §8.11 (notifications) and §10 (FCM: device tokens, revoked on logout); PRD FLD-03 and RPT-04; ADR 0012; ARCHITECTURE §10; API §3.1 and §3.2a; SECURITY §2 and §5; the Phase 1 design's §8.1 (the notification centre, preferences and quiet hours). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
+
+**What this slice needs before it starts.** The design lists F3 only. The build lane waits for:
+- **F3** (`feat/f3-field-jobs`; its brief was drafted on 01-12-2026 at `bcdc80e9` and is not yet the lead's): the job and Today screens, the store's schema version 3, every field photo purpose going through F4's pipeline, the photos' place and time on `files` (its point 4), the visit's engineer put on the project at confirm (its point 1), and the place it leaves on the job screen for F5's Directions button (its point 3). F3 itself waits for F4, J6 and D2, so they are on `main` before F5 starts:
+  - **F4** (`feat/f4-attendance-expenses`): the phone's photo pipeline this slice turns into background uploads (`addPhoto()`, the `photos` table with `upload_file_id`, `sent`, `complete_key` and `file_id`; a command held in the outbox until its photos have office ids), and the mobile bearer on `/files/presign` and `/complete`.
+  - **J6** (`feat/j6-qc-costs`): `projects.qc.rejected`, the source of one notice kind (point 6).
+  - **D2** (`feat/d2-dispatch`): `inventory.dispatch.departed`, the source of another (point 6).
+- **J9** (`feat/j9-visit-booking`): `projects.visit.booked`, emitted when a person confirms a visit or moves a confirmed one, the source of the visit notice (point 6). J9 is ahead of F3 in the queue.
+
+**What this brief assumes of F3,** since F3's brief is a draft: the points named above stand as drafted. If the lead changes any of them, the matching point here changes with it: point 3 (who copies photos out of the camera's cache), point 5 (the photo state line on F3's screens), point 8 (the Directions place) and point 9 (the store's version).
+
+Points the design leaves open, settled here:
+
+1. **No new package from the builder.** Everything below uses what `apps/field` and `web` already declare: `expo-image-manipulator`, `expo-notifications` and `expo-linking` are in `apps/field/package.json` since F1, and `jose` and `fetch` serve the FCM adapter on the server. The only addition is `expo-file-system` (point 3), which the lead adds. Not added (lead to confirm):
+   - `expo-background-task` and `expo-task-manager`: they are not on question 12's list, so nothing runs while the app is closed (point 4);
+   - Expo's push service: it would put a third party between the BOS and Google and needs the Expo account of the final phase;
+   - **`@sentry/react-native`:** it is in the app's manifest since F1, but it still waits for the owner's yes (STATUS). F5 adds no Sentry call, breadcrumb or setting. G4's alert for uploads waiting over 24 hours is server-side.
+
+2. **Compression on the phone (`expo-image-manipulator`):**
+   - Each photo is compressed as it is taken, before it is kept: JPEG, the longest edge at most 1,600 pixels, quality 0.7. These are named constants in `apps/field/src/uploads/compress.ts`. They are technical values, not client data (lead to confirm the numbers).
+   - The size and SHA-256 that `/files/presign` declares are those of the compressed bytes.
+   - No EXIF is carried. The place and time stay on the photo's row and on F3's file columns.
+   - A signature (PNG) is not compressed again.
+   - The server's upload limits stay as F4 set them (lead to confirm): the web's uploaders share the purposes, and a compressed photo is far under them.
+
+3. **The phone's copy of each photo (`expo-file-system`, the owner's yes of 01-12-2026):**
+   - **If F3 took its point 4's recommendation,** F5 keeps F3's copy-and-delete as it is.
+   - **Otherwise** the lead adds `expo-file-system` at the SDK's version (`58.0.15`, already in the tree under `expo`) to `apps/field/package.json` on this branch before the build lane opens, as a commit of its own. F5 then:
+     - writes the compressed photo into the app's document folder (`photos/<photo id>.jpg`);
+     - deletes the camera's cache copy;
+     - deletes its own copy once `complete` has answered and the photo has its office file id.
+   - Either way, the STATUS follow-up "`expo-file-system` … after F4" closes with this slice or F3.
+   - A photo that cannot be written (the phone is full) is not kept. The screen says so plainly, and no command is queued.
+
+4. **Background uploads:**
+   - **An uploader beside the sync engine.** F4's push round uploads a command's photos itself, in the foreground. F5 moves that into an uploader of its own (`apps/field/src/uploads/`). The push round only holds a command until each of its photos has a file id (F4's rule, unchanged) and never waits on an upload. The uploader drives the same three steps F4 wrote (`presign`, `send`, `complete`); it does not fork them.
+   - **When it runs:**
+     - as soon as a photo is kept;
+     - when the session is ready after a start or an unlock;
+     - when the app comes back to the screen;
+     - every 30 seconds while photos wait, as F2's loop does, since the app has no network listener.
+
+     After a failure it backs off from 30 seconds, doubling to 5 minutes, as F2 does.
+   - **Order:** one upload at a time, the signed-in person's photos only (the row's `owner`), oldest first, so a command's photo is never starved by later ones. When a photo lands, the uploader nudges a sync so its waiting command goes.
+   - **The bytes:** they go from the file on disk through `File#createUploadTask` (`expo-file-system`, binary). They are never read whole into JavaScript, as F4's `fetch(uri)` does today. The PUT carries exactly the headers the presign answered, and never the bearer or the app's own headers. Progress is shown (point 5).
+   - **Resume after a restart:** the queue is the `photos` table, so it survives the app being closed or killed. F5 adds the columns it needs in the store's next version (point 9): the presign's `expiresAt`, the number of tries, the next try's time and the last reason.
+     - An interrupted PUT starts again from the first byte. A pre-signed PUT has no partial resume.
+     - A URL past its `expiresAt`, or one the store refuses (403), is presigned again. That makes a new file id; the old pending file is refused by the files sweep after a day (`sweep-uploads.ts`).
+     - Bytes sent but `complete`'s answer lost: `complete` again with the photo's own key (F4's rule).
+     - `complete` refused because the sweep refused the file (the phone was away more than a day between the PUT and `complete`): start again with a new presign.
+     - No command is ever sent naming a file that did not complete.
+     - A photo gone from the phone keeps F4's rule: its command goes to Changes to check (`photo_missing`).
+   - **What "background" means on Android (lead to confirm):** an upload continues while the app is open or in the background and Android keeps it running. After the app is closed or killed, the queue resumes at the next open, once the person has unlocked.
+     - The lock after 5 minutes in the background (F1) lets an upload already in flight finish. The next step waits for the unlock.
+     - If the owner's phone check shows photos waiting too long, the lead asks the owner about `expo-background-task` (point 1).
+   - **Networks:** any network, mobile data included. Engineers work in villages on mobile data. There is no Wi-Fi-only setting (lead to confirm).
+
+5. **"Pending until its file lands" on the phone:**
+   - One shared component, `apps/field/src/uploads/photo-state.tsx`, says each photo's state in words: waiting to send, sending (with how much is sent), or sent.
+   - It goes beside every photo F3's and F4's screens show, one line each.
+   - Settings, beside F2's sent-and-waiting panel, shows the photos waiting, the oldest one's age, and Send now. Send now starts the uploader at once.
+   - The web never shows a record without its file, because the command waits for its photo (F4).
+
+6. **Push on the server:**
+   - **The new notice kinds** in `NOTICE_TYPES` (lead to confirm the list). Each is one per person and reason (its `dedupe_key`), subject `project`, with ids only in the payload:
+
+     | Kind | From | To | Dedupe |
+     |---|---|---|---|
+     | `visit_assigned` | J9's `projects.visit.booked` | the visit's engineer, or each member of its crew | the visit and its start time |
+     | `visit_cancelled` | a new event `projects.visit.cancelled`, emitted by J5's `projects.slot.cancel` for a confirmed visit (ids only) | the same people | the visit |
+     | `qc_rejected` | J6's `projects.qc.rejected` (its `subscribed` becomes true) | the person who submitted the inspection, while they are on the project | the inspection |
+     | `material_dispatched` | D2's `inventory.dispatch.departed`, for a delivery whose order has a project | the people on the project (`project_assignments`) | the dispatch |
+
+     A visit moved from one engineer to another tells only the new one. The earlier engineer's phone drops the visit at its next pull (F3's `schedule_slots`). Telling them as well needs who was on the visit before, which J9's event does not carry. That is left as a follow-up (lead to confirm).
+   - **Registration:**
+     - `NOTICE_EVENT_TYPES` and `NotifyEventInput`;
+     - the worker registry. `projects.visit.booked` already runs J9's message handler, so the notice joins it as `sales.order.cancelled` combines two handlers;
+     - the people-finding definers beside `app.notice_lead()` and the others, each behind `app.require_notice_sender()`;
+     - the catalogue's `notifications.*`, `pushAlerts.*` and settings labels;
+     - `noticeHref()` (the project page);
+     - `enum-sync`.
+   - **The two type checks:** `notifications_type_check` and `notification_preferences_type_check` are rebuilt from `main`'s latest list, D2's e-way bill kinds included. Check them again at every take of `main`.
+   - **Phones as targets** (lead to confirm: new definers, not a redefinition of 0119's):
+     - `app.notice_phone_targets(p_entity, p_users)` answers each recipient's live phones with a push token: not revoked, refresh token not expired.
+     - `app.forget_phone_push_tokens(p_entity, p_tokens)` clears a token FCM says is gone.
+     - Both are security definers callable only by the notify sender. `app_user` still reads no `push_token` column.
+     - `PushTargetDto` becomes a union: a browser as today, or a phone with its token.
+   - **Which kinds reach a phone (lead to confirm):** only the four kinds above, which the app can open. Every other kind stays on the browsers alone, as today.
+   - **Preferences and quiet hours:** one `push` switch per kind covers browsers and phones, and the person's quiet hours hold both. `pushPlan()` counts phones with browsers. A push in quiet hours is held and never sent later, as now. Settings › Notifications gains one sentence saying the Shakti Field app follows the same choices.
+   - **The FCM adapter** (`apps/web/src/notifications/fcm.ts`), a `PhoneSender` port beside `PushSender`:
+     - **The call:** FCM's HTTP v1 API with a service account. The OAuth assertion is signed with `jose`, and the access token is kept in memory until shortly before it ends. `fetch` has a 5-second time limit and reaches only `https://oauth2.googleapis.com/token` and `https://fcm.googleapis.com/v1/projects/<id>/messages:send`.
+     - **The message:** the kind's `pushAlerts` title and body, the Android channel `work`, and `data` with the notice id, its kind, the project id and the recipient's user id. It carries no name, number or place.
+     - **The answers:** `ok`; `gone` (404 or `UNREGISTERED`, or `INVALID_ARGUMENT` naming the token), after which the token is forgotten; or `failed`.
+     - **Off without its settings:** with no `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` (all three or none; lead to confirm three variables over one JSON), a phone push is recorded `none`. That is the state until the final phase's Firebase project (design §14).
+   - **The phone's token:**
+     - It arrives at sign-in today (`MobileDevice.pushToken`, F1). F5 adds `POST /api/v1/auth/mobile/push-token` (bearer, `{ pushToken: string | null }`), because Firebase changes a token over time (lead to confirm the route over a field on `/refresh`).
+     - The route runs the version gate first, as every mobile route does. It is capped per phone, written by `auth_service` as F1's sign-in writes, and never logged (`pushToken` is already scrubbed).
+     - Every sign-out clears the token: the app's revoke, the web's `field.device.revoke`, a reused refresh token, and each of F1's account reasons. On `main` today only the sign-in writes `push_token` (`apps/web/src/auth/mobile-devices.ts`) and nothing clears it, so F5 adds the clearing to each of those paths (BLUEPRINT §10: revoked on logout). The phone targets' definer also ignores a revoked row, so the clearing is a second guard.
+     - API §3.1 gains the route's row; SECURITY §2 and §5 say what FCM receives.
+   - **Settings:** `FCM_*` go in `turbo.json`'s lists for `web` (strict env mode), `.env.example` (empty, with a note), and DEPLOY §1 step 11 as optional until the final phase. `productionConfigProblems()` checks them as all three or none, the key a PEM private key, with no value in any message.
+
+7. **Push on the phone (`expo-notifications`):**
+   - **Setup:** the config plugin goes in `app.json`, with no icon or colour beyond the defaults until the final phase's store assets. One Android channel, "Work alerts", with its name in the app's catalogue.
+   - **Permission:** asked once after the first unlock, with a sentence saying what alerts are for (Android 13 and later). If the person declines, Settings offers Turn on alerts.
+   - **The token:** the phone's FCM token (`getDevicePushTokenAsync()`, not Expo's token) goes to the push-token route at each start when it has changed, and on the token listener. The app clears it on sign-out.
+   - **Without Firebase in the build:** there is no `google-services.json` until the final phase's Firebase project, so getting the token fails. The app then says in Settings that alerts on this phone are not set up yet, sends nothing and never crashes. `android.googleServicesFile` is added by the final phase's slice with the project, not here (lead to confirm).
+   - **A tap:**
+     - It opens F3's job screen for the notice's project when the project is in the phone's working set, and Today otherwise. A locked app opens it after the unlock.
+     - A notice whose recipient is not the person signed in opens Today. A token belongs to the installation, so on a shared phone the earlier person's last alert can still arrive just after another person signs in. Its words carry nothing personal (a known limit; lead to confirm).
+   - **With the app open:** the alert shows as a banner too, and a visit or material notice starts a pull at once.
+
+8. **Navigation** (`apps/field/src/navigation/maps.ts`):
+   - **With a map point:** a `geo:` link at the site's point, labelled with the village.
+   - **With none:** a `geo:0,0?q=` search for the village, tehsil, district, PIN and state, from F2's `customer_sites` record. There is never an address line or a customer name.
+   - **With no maps app:** `Linking.openURL` is called directly. If it fails, the app opens `https://www.google.com/maps/search/?api=1&query=…` in the browser. `canOpenURL` is not used, because Android 11's package visibility would need a manifest `<queries>` entry.
+   - **The button:** Directions, in the place F3's job screen leaves (one line). It is hidden when the site has neither a point nor a village.
+   - The point goes only to the phone's own maps app, by the person's own tap.
+
+9. **The version gate in the app** (FLD-03; ADR 0012: an old client never writes with a retired contract):
+   - **What F1 built stays:** the server's `app_update_required` on every mobile route, before anything is read, and the app's full-screen gate with the Play Store button.
+   - **The minimum is kept on the phone:** the minimum from the last `/me`, or from any `app_update_required` answer. The gate then holds after a restart with no network. A kept minimum only rises, unless a newer `/me` says otherwise.
+   - **New work is blocked below the screen too:** while the gate is on, `enqueue()` and `addPhoto()` refuse, and the uploader stops. The presign is a mobile route and answers `app_update_required` anyway.
+   - **What waits is said:** the gate shows how many changes and photos are kept on this phone, and that they are sent after the update. A Play Store update keeps the app's data.
+   - **Nothing is lost across an update:** the store's next version (4, after F3's 3) migrates with every unsent command and photo kept. A jest test opens a version-3 store with waiting commands and photos at version 4.
+   - **`latestAppVersion` (lead to confirm):** Settings says a newer version is on the Play Store, with Open. It never blocks.
+
+10. **`MOBILE_JWT_*` required on production (STATUS follow-up):**
+    - `productionConfigProblems()` refuses to start production (`BOS_ENVIRONMENT=production`) without both halves of the field app's key pair. `mobileKeyProblems()` already checks their form when set. Dev and staging stay optional (lead to confirm), so a deployment without the pair still starts there and the mobile routes answer unavailable.
+    - **For the owner:** production holds no pair today (STATUS's read-back lists none), so the first release that carries F5 would refuse to start. Before approving that release, the owner makes a pair (`pnpm --filter web exec tsx scripts/mobile-keys.ts`) and sets both in production's Vercel project, marked Sensitive.
+    - The lead adds this to STATUS's Waiting on the owner and to DEPLOY §1 steps 11 and 12 in this slice's pull request.
+
+11. **The web:**
+    - **Copy:** Settings › Notifications gets its sentence and the new kinds' labels, and the centre shows the new kinds with their links. No new page and no new menu entry. `js-budget.json` changes only as measured (a checks change: the owner's `checks-ok`).
+    - **Journey:** `apps/web/e2e/field-notices.spec.ts`. A Project Manager confirms a visit for a seeded Field Engineer on `/projects/schedule`. The engineer signs in on the web, finds the visit notice in Notifications, and opens the project from it. Axe runs, and one snapshot is taken with the time masked.
+
+12. **What the cloud runs, and what goes to the owner's phone check** (device builds cannot run in a seat or in a cloud session):
+    - **CI's Field app native build** (`ci.yml` job `android`; not a required check; it runs when `apps/field` or the lockfile changes):
+      - `expo prebuild` and Gradle `assembleDebug` prove that `expo-notifications`, `expo-image-manipulator` and `expo-file-system` compile and link with their config plugins, and that the manifest gains the notification permission. The APK is kept 7 days.
+      - The job does not run the app. It has no `google-services.json`, so its build cannot get an FCM token. The debug APK loads its JavaScript from a development server.
+    - **The app's jest tests** (`pnpm --filter @shakti/field test`, in CI's unit job):
+      - the uploader on LokiJS with a stand-in store and office: a kill during the PUT, an expired address, a lost `complete` answer, a file the sweep refused, a photo gone from the phone, one completed file per photo, no command sent before its photo completes, and the local copy deleted only after `complete`;
+      - compression's sizing as a pure function;
+      - the maps link with a point, without one, and with neither;
+      - the gate: the kept minimum offline, the counts, `enqueue()` and `addPhoto()` refused;
+      - the store's migration from version 3 with waiting work;
+      - the token's registration, a decline, a build with no Firebase, and a tap's route, with `expo-notifications` mocked.
+    - **The web security suite** (`apps/web/tests/`, the real routes on Postgres):
+      - **The push-token route:** the version gate first; the bearer's phone only; the cap; sign-out, revoke and reuse clearing the token; another person's sign-in on the installation leaving the earlier person no target.
+      - **Delivery to phones:**
+        - only live phones of the recipient;
+        - held in quiet hours, and off by the kind's switch;
+        - no other kind ever reaches a phone;
+        - a gone token forgotten;
+        - with FCM off, recorded `none`.
+      - **The new kinds:** each once per person and reason, to the right people, and nothing in another company.
+      - **The FCM adapter:** against a stand-in `fetch`, the assertion's claims, the two fixed hosts, and no token in any log line.
+      - **`productionConfigProblems()`:** its new cases.
+    - **The db security suite:** the new definers' execute grants, `app_user` still reading no `push_token`, and the two checks carrying every kind.
+    - **The owner's phone check** (after integration: CI's debug APK with the development server on a PC day, or the first EAS build of the final phase; the report lists the steps for the lead to hand to the owner; not a gate for the merge; recorded in §11's F1–F5 row):
+      - Take photos in airplane mode, and see how large they are.
+      - Close the app from the recent apps, then reopen it online. Each photo shows waiting, sending, then sent, and the web shows each record once with its photo.
+      - Start a batch of photos sending, press Home, wait, and see them finish.
+      - Directions opens the maps app at a site's point, and by village for a site with none.
+      - The update gate: run the development server with `FIELD_MIN_APP_VERSION` above the app's version, open the app offline then online, and see what waits kept.
+      - The alerts permission prompt, and "not set up yet" in Settings. A real push waits for the Firebase project of the final phase.
+
+**Early check (Tier B):** once the migration, the definers, the push-token route, the FCM adapter, the phone delivery, the notice kinds, `productionConfigProblems()`, the uploader's logic and their tests are committed, write a short report and push `report: f5-uploads-push early check`, then stop. The tests to commit first:
+- **Phones as push targets:**
+  - only the recipient's live phones;
+  - none for a revoked, signed-out or expired phone, or after another person's sign-in on the installation;
+  - held in quiet hours and off by the kind's switch, as for browsers;
+  - no kind outside point 6's four ever reaches a phone;
+  - a gone token forgotten;
+  - FCM off recorded `none`.
+- **The push-token route:** the version gate first, the bearer's own phone only, the cap, and every sign-out clearing the token. `app_user` reads no `push_token` on either pool.
+- **The new kinds:** each written once per person and reason, to the people point 6 names, and nothing in another company. The two checks carry every kind on `main`.
+- **Upload resume** (jest on LokiJS):
+  - a kill during the PUT;
+  - an expired address;
+  - a lost `complete` answer;
+  - a file the sweep refused.
+
+  In each case there is one completed file per photo, no command is sent before its photo completes, and the local copy is deleted only after `complete`.
+- **`MOBILE_JWT_*` on production:** missing on production is refused; missing on dev or staging is accepted.
+
+Files owned:
+- **The app:**
+  - `apps/field/src/uploads/**` (the uploader, compression and the photo state component), `apps/field/src/push/**` and `apps/field/src/navigation/**`;
+  - the store's version 4 and its migration;
+  - the version gate's changes to F1's `update-screen.tsx` and `src/auth/session.ts` (the kept minimum only);
+  - the plugin lines in `app.json`.
+- **The web:**
+  - `apps/web/src/notifications/fcm.ts` and the phone delivery in `apps/web/src/workers/notify/deliver-notices.ts`;
+  - `apps/web/src/auth/mobile-push-token.ts` and `apps/web/src/app/api/v1/auth/mobile/push-token/route.ts`;
+  - the four notice kinds' people-finding in `packages/domain/src/commands/notifications/*`, and their contracts;
+  - `app.notice_phone_targets()`, `app.forget_phone_push_tokens()` and the kinds' definers, with their migrations;
+  - the production lines in `productionConfigProblems()`;
+  - the journey `field-notices.spec.ts`.
+
+Do not touch:
+- F3's job and Today screens, beyond the Directions button and each photo's state line;
+- F4's check-in and expense screens, beyond each photo's state line, and F4's three upload steps (move them, do not fork them);
+- F2's engine core, beyond taking the upload out of the push round;
+- J5's slot commands, beyond the one emit on cancel;
+- J9's booking tool, messages and handler, beyond combining the notice with its handler in the registry;
+- J6's and D2's tables and commands, beyond subscribing to their two events;
+- browser push (`web-push`) as it behaves today;
+- the files sweep and the upload limits;
+- the field app's Sentry setup (`apps/field/src/observability/**`);
+- `.github/workflows` and every checks file except `js-budget.json` as measured;
+- `package.json` and the lockfile (the lead adds `expo-file-system`, point 3).
+
+Review checklist:
+- No push reaches a phone that is signed out, revoked, expired or another person's. A push token is in no log, audit row, Sentry event or DTO, and `app_user` still reads no `push_token`.
+- Quiet hours and the per-kind switches hold for phones exactly as for browsers, and a held push is never sent later.
+- A push carries only the catalogue's words and ids.
+- Across a kill, an expired address and a lost answer, each photo becomes one completed file. No command reaches the office naming a file that did not complete.
+- The PUT carries only the presign's headers, never the bearer.
+- A photo's local copy is deleted only after `complete`, and the camera's cache copy is not left behind.
+- Below the minimum, the app blocks new work offline after a restart, and nothing waiting on the phone is lost across the update.
+- Production refuses to start without `MOBILE_JWT_*`. `FCM_*` are all three or none, and no message names a value.
+- The two type checks carry every kind on `main`'s latest, and every new definer checks the notify sender.
+- No package was added beyond the lead's `expo-file-system`, and no Sentry call.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 4 design](../../03-roadmap-appendix/phase4.md) (§1, §3, §4, §5, §10, §13, §14 and your slice's section) as its source. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`). Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched (`@shakti/field`'s jest included);
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json` (the app's catalogue included);
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Journeys cannot sign in on a seat. Write your journeys and run them up to the sign-in, then say in the report which were not run. The lead runs them and makes the Linux baselines at integration. The app cannot be built or run on a seat either: point 12 says what CI and the owner's phone check cover.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>". Commit it with the subject `report: f5-uploads-push <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: f5-uploads-push blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last (0304 on 01-12-2026; F4's, J6's, D2's, J9's and F3's land before yours). The lead renumbers them at the merge. Never cite a migration number in code.
+- **Never:** a live vendor or hosted call in a test (FCM and Google's token service included); a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the merge queue of 01-12-2026, in order):**
+- `f4-attendance-expenses`: attendance and expenses, the phone's photo pipeline and the store's version 2. **F5 waits for its merge** (through F3).
+- `j6-qc-costs`: checklists, QC inspections and cost lines; `projects.qc.rejected`. **F5 waits for its merge** (through F3).
+- `tc3-reconciliation`: payment reconciliation (Phase 5).
+- `d2-dispatch`: dispatch, challans and the e-way bill gate; `inventory.dispatch.departed`, and its e-way bill notice kinds, which the two type checks must keep. **F5 waits for its merge** (through F3).
+- `tc4-connector-updates`: the Tally connector's updates (Phase 5).
+- `j9-visit-booking`: visit booking and the customer's messages; `projects.visit.booked` and its handler in the worker registry. **F5 waits for its merge.**
+- `hp1-help`: help and guides (Phase 7).
+- `au1-autonomy`: agent autonomy (Phase 6), with the agent refusal sweep.
+- `dp1-privacy-rights`: privacy rights (Phase 7). If it merges first, check whether its erasure of a person reaches `mobile_devices.push_token`.
+- `j4-subsidy`: PM Surya Ghar and subsidy gates.
+- `j7-whatsapp-documents`: document collection on WhatsApp.
+- `sr1-hardening`: SR1 part two (Phase 7).
+- `chore/chromium-158`: the print engine's update (#342, held for the owner).
+
+Not in the queue yet, and named above: **F3** (`feat/f3-field-jobs`, brief drafted; **F5 waits for its merge**), and J11 (handover; its alerts to the engineer, if any, follow point 6's pattern).
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json` (the web's and the app's), `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `NOTICE_TYPES` and the notice events, `MACHINES_IN_USE`, the sync collections registry, the file purposes' readers and writers, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json` and `.env.example`.
+
+## Report
+
+## Review
