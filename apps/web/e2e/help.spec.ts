@@ -27,6 +27,17 @@ async function openHelp(page: Page, title: string) {
   return panel;
 }
 
+/**
+ * Presses a key until what it opens shows: a key pressed before the screen's own code has started
+ * in the browser does nothing (as converting.spec.ts presses its keys).
+ */
+async function pressUntil(page: Page, key: string, until: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await page.locator('body').press(key);
+    await until();
+  }).toPass({ timeout: 15_000 });
+}
+
 test.describe('the help panel', () => {
   test.use(signedInAs('teleCaller'));
 
@@ -40,17 +51,22 @@ test.describe('the help panel', () => {
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toBeVisible();
     // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    // The panel alone: a full-page picture showed the queue and the activity other journeys write,
-    // with its times, below the panel.
-    await snap(page, 'help-panel', { element: panel });
+    // The screen's help alone: a full-page picture showed the queue and the activity other
+    // journeys write, with its times, below the panel; and the panel, as tall as the screen, is
+    // pictured on a screen grown to the page's height, with the masks of the page's changing parts
+    // across it.
+    const help = panel.locator(':scope > div', {
+      has: page.getByRole('heading', { name: 'How to work the queue' }),
+    });
+    await snap(page, 'help-panel', { element: help });
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
 
     // The ? key opens the help of the screen the person is on now.
     await page.goto('/leads');
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
-    await page.keyboard.press('Shift+Slash');
     const leads = page.getByRole('dialog', { name: 'Leads' });
+    await pressUntil(page, '?', () => expect(leads).toBeVisible({ timeout: 1_000 }));
     await expect(leads.getByRole('heading', { name: 'What you can do' })).toBeVisible();
     // A link in the help opens its screen and closes the panel.
     await leads.getByRole('link', { name: 'New lead' }).click();
@@ -89,8 +105,11 @@ test.describe('the ? key on Converting', () => {
     await page.goto('/converting');
     await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
     // The workspace's own list of keys opens, and the help panel does not.
-    await page.keyboard.press('Shift+Slash');
-    await expect(page.getByText('Show or hide this list', { exact: true })).toBeVisible();
+    await pressUntil(page, '?', () =>
+      expect(page.getByText('Show or hide this list', { exact: true })).toBeVisible({
+        timeout: 1_000,
+      }),
+    );
     await expect(page.getByRole('dialog', { name: 'Converting' })).toHaveCount(0);
     await openHelp(page, 'Converting');
   });
