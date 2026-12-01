@@ -3,7 +3,7 @@
 import { ChevronDown } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from './cn';
-import { useControlProps } from './field';
+import { useControlProps } from './field-control';
 
 // Kept here too for the controls' callers; it lives beside `Field`, which it reads.
 export { useControlProps };

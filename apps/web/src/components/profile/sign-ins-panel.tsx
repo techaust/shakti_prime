@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { formatDateTime } from '../../screens/format';
-import { useDeviceName } from '../users/sessions-sheet';
+import { useDeviceName } from '../users/device-name';
 import type { Ending } from './sign-out-form';
 
 /**

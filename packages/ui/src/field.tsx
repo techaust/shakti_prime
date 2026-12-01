@@ -1,47 +1,11 @@
 'use client';
 
 import { CircleAlert } from 'lucide-react';
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from './cn';
+import { FieldContext, fieldIds } from './field-control';
 
-interface FieldControl {
-  id: string;
-  describedBy: string | undefined;
-  invalid: boolean;
-}
-
-const FieldContext = createContext<FieldControl | undefined>(undefined);
-
-/** The ids of the helper and error lines under a field, for `aria-describedby`. */
-export function fieldIds(id: string): { helper: string; error: string } {
-  return { helper: `${id}-helper`, error: `${id}-error` };
-}
-
-/**
- * What the control inside a `Field` takes from it: its id, the lines that describe it and
- * whether it is marked wrong. Props given to the control itself win.
- */
-export function useFieldControl(): FieldControl | undefined {
-  return useContext(FieldContext);
-}
-
-/** The props a control takes from its `Field`, with the control's own props winning. */
-export function useControlProps(
-  props: { id?: string | undefined; 'aria-describedby'?: string | undefined },
-  invalid: boolean | undefined,
-): {
-  id: string | undefined;
-  'aria-invalid': true | undefined;
-  'aria-describedby': string | undefined;
-} {
-  const field = useFieldControl();
-  const isInvalid = invalid ?? field?.invalid ?? false;
-  return {
-    id: props.id ?? field?.id,
-    'aria-invalid': isInvalid || undefined,
-    'aria-describedby': props['aria-describedby'] ?? field?.describedBy,
-  };
-}
+export { fieldIds, useControlProps, useFieldControl } from './field-control';
 
 /**
  * A labelled control (docs/08-design-system.md §6): the label above, a helper line or an error below. The error

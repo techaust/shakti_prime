@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
-import { useControlProps } from './field';
+import { useControlProps } from './field-control';
 
 export interface PasswordInputProps extends Omit<ComponentProps<'input'>, 'type'> {
   /** Marks the control wrong; inside a `Field` it follows the field's error by default. */
