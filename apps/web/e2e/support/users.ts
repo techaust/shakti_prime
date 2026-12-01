@@ -650,6 +650,11 @@ export interface SeededUsers {
    * same code for the same person at once and the theme they switch is theirs alone.
    */
   profileUsers: Record<ProjectName, { email: string; secret: string }>;
+  /**
+   * SR1 hardening: per project, a field engineer for the "Where you are signed in" journey, with
+   * one phone signed in to the field app (a Galaxy M14) on every seed run.
+   */
+  signInsUsers: Record<ProjectName, string>;
   /** A lead only company 2 holds, for the company switcher journey. */
   secondCompanyLead: string;
   /** The quote journeys' fixtures. */

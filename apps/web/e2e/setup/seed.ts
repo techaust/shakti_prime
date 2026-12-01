@@ -7,6 +7,7 @@ import {
   asMigrator,
   closeDb,
   createReadyImportFile,
+  createTestMobileDevice,
   prepareDatabase,
   principalFor,
   roleId,
@@ -741,6 +742,8 @@ const setPasswordLinks = {} as Record<ProjectName, string>;
 const enrolEmails = {} as Record<ProjectName, string>;
 const verifyUsers = {} as SeededUsers['verifyUsers'];
 const profileUsers = {} as SeededUsers['profileUsers'];
+// SR1 hardening: the "Where you are signed in" journey's person per project.
+const signInsUsers = {} as SeededUsers['signInsUsers'];
 progress('the people of each project');
 for (const project of PROJECTS) {
   const invited = emailFor(`invited-${project}`);
@@ -764,6 +767,14 @@ for (const project of PROJECTS) {
   const profileId = await ensureUser(profile, `E2E profile ${project}`, 'accounts', [1]);
   await setPassword(profile);
   profileUsers[project] = { email: profile, secret: await enrolAuthenticator(profileId, profile) };
+
+  // SR1 hardening: a field engineer, so no code screen; setting the password again ends the last
+  // run's sessions and phones, and one phone is signed in to the field app afresh.
+  const signIns = emailFor(`sign-ins-${project}`);
+  const signInsId = await ensureUser(signIns, `E2E sign-ins ${project}`, 'field_engineer', [1]);
+  await setPassword(signIns);
+  await createTestMobileDevice(signInsId);
+  signInsUsers[project] = signIns;
 }
 
 progress('the leaving callers');
@@ -1206,6 +1217,7 @@ const seeded: SeededUsers = {
   enrolEmails,
   verifyUsers,
   profileUsers,
+  signInsUsers,
   secondCompanyLead,
   quotes,
   whatsappQuotes,
