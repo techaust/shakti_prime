@@ -288,7 +288,7 @@ Continued from the early check (549737793) after the lead's go-ahead. Everything
 **Not done or for the lead**
 - Linux baselines: `expense-claim-waiting` (new) and the full-page pictures of the roles that now see Expense claims in the menu.
 - The db suite's `alert-counts` case on a fresh database.
-- `js-budget.json` and `copy-lint.config.json` are checks files: the owner's `checks-ok`.
+- `js-budget.json` is a checks file: the owner's `checks-ok`.
 - Migrations 0320 to 0322 are renumbered at the merge (DATABASE §6.7 cites them).
 
 ## Review
