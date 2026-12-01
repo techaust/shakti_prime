@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GUIDES } from '@shakti/contracts';
 import {
   expect,
   expectNoAxeViolations,
@@ -141,6 +140,15 @@ test.describe('feedback from the help panel', () => {
   });
 });
 
+/**
+ * The role guides, by their Markdown files' names, as print-pages.ts writes them (`GUIDES` of
+ * `@shakti/contracts`; registry.test.ts checks the folder against it). The spec does not import the
+ * contracts' index, which loads a JSON file Playwright's loader refuses.
+ */
+const GUIDES = readdirSync(join(import.meta.dirname, '..', 'help', 'guides'))
+  .filter((f) => f.endsWith('.md'))
+  .map((f) => f.slice(0, -'.md'.length));
+
 /** Pages in a PDF Chromium wrote: one `/Type /Page` object each (not `/Pages`). */
 function pages(pdf: Buffer): number {
   return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
@@ -153,6 +161,7 @@ test.describe('the role guides in print (ADR 0009), light only', () => {
 
   test('each guide prints on one A4 page', async ({ page: tab }) => {
     await tab.emulateMedia({ media: 'print', colorScheme: 'light' });
+    expect(GUIDES.length).toBeGreaterThan(0);
     for (const guide of GUIDES) {
       const html = readFileSync(join(import.meta.dirname, '.print', `guide-${guide}.html`), 'utf8');
       await tab.setContent(html, { waitUntil: 'load' });
