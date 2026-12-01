@@ -401,7 +401,8 @@ describe('endOwnSession (SR1-L1)', () => {
       });
     }
     const [row] = await asMigrator(
-      (m) => m<{ revoked_at: Date | null }[]>`select revoked_at from sessions where id = ${sessionId}`,
+      (m) =>
+        m<{ revoked_at: Date | null }[]>`select revoked_at from sessions where id = ${sessionId}`,
     );
     expect(row).toEqual({ revoked_at: null });
     expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull();

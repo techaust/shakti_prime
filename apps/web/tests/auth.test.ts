@@ -1301,7 +1301,10 @@ describe('the current password checked before a sign-out (SR1 hardening, ASVS 7.
     const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip });
     const wrong = 'not my password at all';
     await expect(
-      auth.api.verifyPassword({ body: { password: wrong }, headers: clientHeaders({ cookie, ip }) }),
+      auth.api.verifyPassword({
+        body: { password: wrong },
+        headers: clientHeaders({ cookie, ip }),
+      }),
     ).rejects.toBeDefined();
     await auth.api.verifyPassword({
       body: { password: GOOD_PASSWORD },
