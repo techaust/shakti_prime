@@ -2241,6 +2241,20 @@
       "when": 1796078196417,
       "tag": "0319_f4_selfie_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1796159000419,
+      "tag": "0320_fn5_expense_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1796159011984,
+      "tag": "0321_fn5_expense_approval_rls",
+      "breakpoints": true
     }
   ]
 }

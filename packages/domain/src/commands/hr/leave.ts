@@ -15,6 +15,7 @@ import { schema } from '@shakti/db';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { assertManagesEmployee } from '../../hr/approver-scope';
 import { holidaysBetween } from '../../hr/calendar';
 import { countLeaveDays, isCalendarDate, spanDays } from '../../hr/leave-days';
 import {
@@ -206,26 +207,13 @@ async function lockRequest(ctx: CommandContext, id: string): Promise<LockedReque
 
 /**
  * An approver at team scope decides only for the people they manage: the employee's manager is
- * the caller's own record, in post.
+ * the caller's own record, in post (the shared rule, `assertManagesEmployee()`).
  */
 async function assertApproverScope(ctx: CommandContext, locked: LockedRequest): Promise<void> {
-  if (hasGrant(ctx.principal.permissions, 'hr.leave.approve', 'entity')) return;
-  const e = schema.employees;
-  const [manager] =
-    locked.managerId === null
-      ? []
-      : await ctx.tx
-          .select({ id: e.id })
-          .from(e)
-          .where(
-            and(eq(e.id, locked.managerId), eq(e.userId, ctx.principal.id), eq(e.active, true)),
-          )
-          .limit(1);
-  if (!manager) {
-    throw new DomainError('forbidden', 'the leave is outside the approver scope', {
-      reason: 'leave_outside_scope',
-    });
-  }
+  await assertManagesEmployee(ctx, 'hr.leave.approve', locked.managerId, {
+    message: 'the leave is outside the approver scope',
+    reason: 'leave_outside_scope',
+  });
 }
 
 /** Fires a decision on a locked request and writes it. */

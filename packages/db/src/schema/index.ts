@@ -138,6 +138,8 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
