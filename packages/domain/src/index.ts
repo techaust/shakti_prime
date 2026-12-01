@@ -242,6 +242,20 @@ export {
   readStockValuation,
 } from './queries/inventory/stock';
 export { existingSerialsOf } from './stock/serials';
+// H3 stock counts
+export {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from './commands/inventory/counts';
+export { postStockCount } from './commands/inventory/counts-post';
+export {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from './queries/inventory/counts';
 // H2 reservations and availability
 export {
   extendReservation,
@@ -253,6 +267,29 @@ export {
   scanReservations,
   RESERVATION_BATCH,
 } from './commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+export {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from './commands/inventory/dispatch';
+export {
+  attachChallanPdf,
+  EWAY_WATCH_BATCH,
+  watchEwayBills,
+} from './commands/inventory/dispatch-jobs';
+export { loadChallanForPrint } from './queries/inventory/dispatch-print';
+export {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from './queries/inventory/dispatch';
 export {
   previewLineAvailability,
   readLineAvailability,
@@ -1156,6 +1193,13 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
+export {
+  listStockValuationChecks,
+  monthEndOf,
+  readStockValuationHistory,
+} from './queries/finance/stock-valuation';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export {
   cancelSlot,

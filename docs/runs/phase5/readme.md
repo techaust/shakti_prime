@@ -4,9 +4,12 @@ One file per slice, `docs/runs/phase5/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `tc2-tally-ingest`: wave 1; `fn3-collections`: wave 2 (STATUS has each one's state).
+- `tc3-reconciliation`: wave 2; `tc4-connector-updates`: wave 4 (STATUS has each one's state).
 
 ## Merged
 - [TC1 The Tally connector](tc1-tally-connector.md) (#303).
 - [FN1 Proformas and payment milestones](fn1-proformas.md) (#309).
 - [HR1 Employees, shifts, holidays and leave](hr1-people.md) (#310).
+- [TC2 Tally ingest on the BOS](tc2-tally-ingest.md) (#314).
+- [FN3 Collections](fn3-collections.md) (#335).
+- [FN4 Stock valuation reconciliation](fn4-stock-valuation.md) (#337).

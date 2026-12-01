@@ -446,6 +446,11 @@ export const ENTITY_TABLES = [
   'stock_movements',
   'stock_movement_costs',
   'stock_balances',
+  // H3: a company's stock counts, read with inventory.stock.read or .move for the company; their
+  // lines only with inventory.stock.adjust, and never the expected quantity, which no request
+  // role selects (docs/03-roadmap-appendix/phase3.md §7.3)
+  'stock_counts',
+  'stock_count_lines',
   // J3: a company's document requirements, read by every principal acting in it; a customer's
   // documents, read by documents.read per scope and a sensitive one only with
   // documents.sensitive.read; an identity document's last four digits, read with its document
@@ -502,6 +507,18 @@ export const ENTITY_TABLES = [
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',
   'reservations',
+  // D2: a company's dispatches, read with inventory.stock.read or inventory.dispatch.write for the
+  // company, or with their order; their lines, picks, serials, packages, challan and e-way bills
+  // read with them (docs/03-roadmap-appendix/phase3.md §8.1)
+  'dispatches',
+  'dispatch_lines',
+  'dispatch_picks',
+  'dispatch_serials',
+  'dispatch_packages',
+  'delivery_challans',
+  'eway_bills',
+  // D2: a transfer's value, a cost: read only with finance.cost.read for the company
+  'dispatch_costs',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
@@ -513,6 +530,9 @@ export const ENTITY_TABLES = [
   // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
   'lenders',
   'customer_loans',
+  // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
+  // company (docs/03-roadmap-appendix/phase5.md §7.3)
+  'stock_valuation_checks',
   // J5: a company's crews, read by any holder of projects.read there; its visits, read with
   // projects.read for the company, by its schedulers, or by the person on one; time away, read by
   // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)

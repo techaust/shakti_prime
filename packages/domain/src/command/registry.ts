@@ -174,6 +174,15 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// H3 stock counts
+import {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from '../commands/inventory/counts';
+import { postStockCount } from '../commands/inventory/counts-post';
 // R3 warranty claims
 import {
   identifyWarrantySerial,
@@ -190,6 +199,17 @@ import {
   releaseReservation,
 } from '../commands/inventory/reservations';
 import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+import {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from '../commands/inventory/dispatch';
+import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -300,6 +320,8 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// FN4 stock valuation reconciliation.
+import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 // FN3 collections.
 import { sendPaymentReminder } from '../commands/finance/reminders';
 import { exportAgeing } from '../commands/finance/ageing-export';
@@ -448,6 +470,13 @@ export const commands = Object.freeze({
   [transferStock.name]: transferStock,
   [adjustStock.name]: adjustStock,
   [reverseStock.name]: reverseStock,
+  // H3 stock counts
+  [startStockCount.name]: startStockCount,
+  [recordStockCount.name]: recordStockCount,
+  [recountStockCount.name]: recountStockCount,
+  [submitStockCount.name]: submitStockCount,
+  [postStockCount.name]: postStockCount,
+  [cancelStockCount.name]: cancelStockCount,
   // R3 warranty claims
   [raiseWarrantyClaim.name]: raiseWarrantyClaim,
   [identifyWarrantySerial.name]: identifyWarrantySerial,
@@ -461,6 +490,16 @@ export const commands = Object.freeze({
   [moveReservation.name]: moveReservation,
   [fillBackorders.name]: fillBackorders,
   [scanReservations.name]: scanReservations,
+  // D2 dispatch, challans and the e-way bill gate
+  [createDispatch.name]: createDispatch,
+  [pickDispatch.name]: pickDispatch,
+  [readyDispatch.name]: readyDispatch,
+  [recordEwayBill.name]: recordEwayBill,
+  [departDispatch.name]: departDispatch,
+  [deliverDispatch.name]: deliverDispatch,
+  [cancelDispatch.name]: cancelDispatch,
+  [watchEwayBills.name]: watchEwayBills,
+  [attachChallanPdf.name]: attachChallanPdf,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -652,6 +691,9 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+  [recordStockValuation.name]: recordStockValuation,
+  [reviseStockValuation.name]: reviseStockValuation,
   // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
   [proposeSlot.name]: proposeSlot,
   [confirmSlot.name]: confirmSlot,

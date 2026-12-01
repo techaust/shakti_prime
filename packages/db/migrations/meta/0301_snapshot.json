@@ -1,6 +1,6 @@
 {
-  "id": "05333a4d-a77c-4a2f-b694-55873a19a19d",
-  "prevId": "bee43e3b-446d-4766-adb8-285faa898c2f",
+  "id": "968d1cba-9be8-48a3-8fe3-f17ba3dceea7",
+  "prevId": "ab75fbf9-02b3-4826-a6ac-1b6fa3cea102",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26072,8 +26072,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.subsidy_applications": {
-      "name": "subsidy_applications",
+    "public.stock_valuation_checks": {
+      "name": "stock_valuation_checks",
       "schema": "",
       "columns": {
         "id": {
@@ -26088,108 +26088,60 @@
           "primaryKey": false,
           "notNull": true
         },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
+        "month_end": {
+          "name": "month_end",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "state": {
-          "name": "state",
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bos_value": {
+          "name": "bos_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_value": {
+          "name": "tally_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_source": {
+          "name": "tally_source",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "difference": {
+          "name": "difference",
+          "type": "numeric(14, 2)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'survey'"
+          "generated": {
+            "as": "bos_value - tally_value",
+            "type": "stored"
+          }
         },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "load_enhancement_required": {
-          "name": "load_enhancement_required",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "portal_application_no": {
-          "name": "portal_application_no",
+        "note": {
+          "name": "note",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "consumer_no": {
-          "name": "consumer_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discom": {
-          "name": "discom",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sanctioned_load_kw": {
-          "name": "sanctioned_load_kw",
-          "type": "numeric(8, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sanctioned_load_locked_at": {
-          "name": "sanctioned_load_locked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "registered_on": {
-          "name": "registered_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "feasibility_approved_on": {
-          "name": "feasibility_approved_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_meter_installed_on": {
-          "name": "net_meter_installed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inspected_on": {
-          "name": "inspected_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subsidy_credited_on": {
-          "name": "subsidy_credited_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
+        "revise_reason": {
+          "name": "revise_reason",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -26200,47 +26152,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "subsidy_applications_entity_state_idx": {
-          "name": "subsidy_applications_entity_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state_changed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "subsidy_applications_entity_id_entities_id_fk": {
-          "name": "subsidy_applications_entity_id_entities_id_fk",
-          "tableFrom": "subsidy_applications",
+        "stock_valuation_checks_entity_id_entities_id_fk": {
+          "name": "stock_valuation_checks_entity_id_entities_id_fk",
+          "tableFrom": "stock_valuation_checks",
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
@@ -26251,9 +26169,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "subsidy_applications_created_by_principals_id_fk": {
-          "name": "subsidy_applications_created_by_principals_id_fk",
-          "tableFrom": "subsidy_applications",
+        "stock_valuation_checks_created_by_fk": {
+          "name": "stock_valuation_checks_created_by_fk",
+          "tableFrom": "stock_valuation_checks",
           "tableTo": "principals",
           "columnsFrom": [
             "created_by"
@@ -26263,541 +26181,45 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "subsidy_applications_updated_by_principals_id_fk": {
-          "name": "subsidy_applications_updated_by_principals_id_fk",
-          "tableFrom": "subsidy_applications",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_applications_project_fk": {
-          "name": "subsidy_applications_project_fk",
-          "tableFrom": "subsidy_applications",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "subsidy_applications_project_unique": {
-          "name": "subsidy_applications_project_unique",
+        "stock_valuation_checks_version_unique": {
+          "name": "stock_valuation_checks_version_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "project_id"
-          ]
-        },
-        "subsidy_applications_id_project_entity_unique": {
-          "name": "subsidy_applications_id_project_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "project_id",
-            "entity_id"
+            "entity_id",
+            "month_end",
+            "version"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "subsidy_applications_state_check": {
-          "name": "subsidy_applications_state_check",
-          "value": "\"subsidy_applications\".\"state\" in ('survey', 'load_enhancement', 'portal_registration', 'feasibility', 'agreement', 'material', 'installation', 'qc', 'net_metering', 'dbt_tracking', 'completed', 'cancelled')"
+        "stock_valuation_checks_version_check": {
+          "name": "stock_valuation_checks_version_check",
+          "value": "\"stock_valuation_checks\".\"version\" >= 1"
         },
-        "subsidy_applications_load_check": {
-          "name": "subsidy_applications_load_check",
-          "value": "\"subsidy_applications\".\"sanctioned_load_kw\" is null or \"subsidy_applications\".\"sanctioned_load_kw\" > 0"
+        "stock_valuation_checks_month_end_check": {
+          "name": "stock_valuation_checks_month_end_check",
+          "value": "extract(day from \"stock_valuation_checks\".\"month_end\" + 1) = 1"
         },
-        "subsidy_applications_lock_check": {
-          "name": "subsidy_applications_lock_check",
-          "value": "\"subsidy_applications\".\"sanctioned_load_locked_at\" is null or \"subsidy_applications\".\"sanctioned_load_kw\" is not null"
+        "stock_valuation_checks_values_check": {
+          "name": "stock_valuation_checks_values_check",
+          "value": "\"stock_valuation_checks\".\"bos_value\" >= 0 and \"stock_valuation_checks\".\"tally_value\" >= 0"
         },
-        "subsidy_applications_cancel_reason_check": {
-          "name": "subsidy_applications_cancel_reason_check",
-          "value": "(\"subsidy_applications\".\"state\" = 'cancelled') = (\"subsidy_applications\".\"cancel_reason\" is not null)"
+        "stock_valuation_checks_tally_source_check": {
+          "name": "stock_valuation_checks_tally_source_check",
+          "value": "\"stock_valuation_checks\".\"tally_source\" in ('entered', 'connector')"
         },
-        "subsidy_applications_credited_check": {
-          "name": "subsidy_applications_credited_check",
-          "value": "\"subsidy_applications\".\"state\" <> 'completed' or \"subsidy_applications\".\"subsidy_credited_on\" is not null"
+        "stock_valuation_checks_note_check": {
+          "name": "stock_valuation_checks_note_check",
+          "value": "\"stock_valuation_checks\".\"note\" is null or length(btrim(\"stock_valuation_checks\".\"note\")) between 1 and 500"
         },
-        "subsidy_applications_portal_no_check": {
-          "name": "subsidy_applications_portal_no_check",
-          "value": "\"subsidy_applications\".\"portal_application_no\" is null or length(\"subsidy_applications\".\"portal_application_no\") between 1 and 40"
-        },
-        "subsidy_applications_consumer_no_check": {
-          "name": "subsidy_applications_consumer_no_check",
-          "value": "\"subsidy_applications\".\"consumer_no\" is null or length(\"subsidy_applications\".\"consumer_no\") between 1 and 30"
-        },
-        "subsidy_applications_discom_check": {
-          "name": "subsidy_applications_discom_check",
-          "value": "\"subsidy_applications\".\"discom\" is null or length(\"subsidy_applications\".\"discom\") between 1 and 80"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.subsidy_gate_events": {
-      "name": "subsidy_gate_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gate_id": {
-          "name": "gate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_state": {
-          "name": "from_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_state": {
-          "name": "to_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "subsidy_gate_events_project_idx": {
-          "name": "subsidy_gate_events_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "subsidy_gate_events_gate_idx": {
-          "name": "subsidy_gate_events_gate_idx",
-          "columns": [
-            {
-              "expression": "gate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "subsidy_gate_events_entity_id_entities_id_fk": {
-          "name": "subsidy_gate_events_entity_id_entities_id_fk",
-          "tableFrom": "subsidy_gate_events",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gate_events_actor_id_principals_id_fk": {
-          "name": "subsidy_gate_events_actor_id_principals_id_fk",
-          "tableFrom": "subsidy_gate_events",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gate_events_gate_fk": {
-          "name": "subsidy_gate_events_gate_fk",
-          "tableFrom": "subsidy_gate_events",
-          "tableTo": "subsidy_gates",
-          "columnsFrom": [
-            "gate_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gate_events_project_fk": {
-          "name": "subsidy_gate_events_project_fk",
-          "tableFrom": "subsidy_gate_events",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "subsidy_gate_events_event_check": {
-          "name": "subsidy_gate_events_event_check",
-          "value": "\"subsidy_gate_events\".\"event\" in ('submit', 'resubmit', 'approve', 'reject')"
-        },
-        "subsidy_gate_events_from_check": {
-          "name": "subsidy_gate_events_from_check",
-          "value": "\"subsidy_gate_events\".\"from_state\" in ('pending', 'submitted', 'rejected')"
-        },
-        "subsidy_gate_events_to_check": {
-          "name": "subsidy_gate_events_to_check",
-          "value": "\"subsidy_gate_events\".\"to_state\" in ('submitted', 'approved', 'rejected')"
-        },
-        "subsidy_gate_events_reason_check": {
-          "name": "subsidy_gate_events_reason_check",
-          "value": "(\"subsidy_gate_events\".\"event\" = 'reject') = (\"subsidy_gate_events\".\"reason\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.subsidy_gates": {
-      "name": "subsidy_gates",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "application_id": {
-          "name": "application_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gate": {
-          "name": "gate",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "submitted_at": {
-          "name": "submitted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "submitted_by": {
-          "name": "submitted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejection_reason": {
-          "name": "rejection_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "subsidy_gates_project_idx": {
-          "name": "subsidy_gates_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "subsidy_gates_entity_state_idx": {
-          "name": "subsidy_gates_entity_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state_changed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "subsidy_gates_entity_id_entities_id_fk": {
-          "name": "subsidy_gates_entity_id_entities_id_fk",
-          "tableFrom": "subsidy_gates",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gates_submitted_by_principals_id_fk": {
-          "name": "subsidy_gates_submitted_by_principals_id_fk",
-          "tableFrom": "subsidy_gates",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "submitted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gates_decided_by_principals_id_fk": {
-          "name": "subsidy_gates_decided_by_principals_id_fk",
-          "tableFrom": "subsidy_gates",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gates_application_fk": {
-          "name": "subsidy_gates_application_fk",
-          "tableFrom": "subsidy_gates",
-          "tableTo": "subsidy_applications",
-          "columnsFrom": [
-            "application_id",
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "project_id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subsidy_gates_project_fk": {
-          "name": "subsidy_gates_project_fk",
-          "tableFrom": "subsidy_gates",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "subsidy_gates_gate_unique": {
-          "name": "subsidy_gates_gate_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "application_id",
-            "gate"
-          ]
-        },
-        "subsidy_gates_id_entity_unique": {
-          "name": "subsidy_gates_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "subsidy_gates_gate_check": {
-          "name": "subsidy_gates_gate_check",
-          "value": "\"subsidy_gates\".\"gate\" in ('portal_registration', 'feasibility', 'net_metering')"
-        },
-        "subsidy_gates_state_check": {
-          "name": "subsidy_gates_state_check",
-          "value": "\"subsidy_gates\".\"state\" in ('pending', 'submitted', 'approved', 'rejected')"
-        },
-        "subsidy_gates_position_check": {
-          "name": "subsidy_gates_position_check",
-          "value": "\"subsidy_gates\".\"position\" >= 1"
-        },
-        "subsidy_gates_submitted_check": {
-          "name": "subsidy_gates_submitted_check",
-          "value": "(\"subsidy_gates\".\"state\" = 'pending') = (\"subsidy_gates\".\"submitted_at\" is null and \"subsidy_gates\".\"submitted_by\" is null)"
-        },
-        "subsidy_gates_decided_check": {
-          "name": "subsidy_gates_decided_check",
-          "value": "(\"subsidy_gates\".\"state\" in ('approved', 'rejected')) = (\"subsidy_gates\".\"decided_at\" is not null and \"subsidy_gates\".\"decided_by\" is not null)"
-        },
-        "subsidy_gates_rejection_check": {
-          "name": "subsidy_gates_rejection_check",
-          "value": "(\"subsidy_gates\".\"state\" = 'rejected') = (\"subsidy_gates\".\"rejection_reason\" is not null)"
-        },
-        "subsidy_gates_approver_check": {
-          "name": "subsidy_gates_approver_check",
-          "value": "\"subsidy_gates\".\"state\" <> 'approved' or \"subsidy_gates\".\"decided_by\" <> \"subsidy_gates\".\"submitted_by\""
+        "stock_valuation_checks_reason_check": {
+          "name": "stock_valuation_checks_reason_check",
+          "value": "(\"stock_valuation_checks\".\"version\" = 1) = (\"stock_valuation_checks\".\"revise_reason\" is null)\n       and (\"stock_valuation_checks\".\"revise_reason\" is null or length(btrim(\"stock_valuation_checks\".\"revise_reason\")) between 1 and 300)"
         }
       },
       "isRLSEnabled": false

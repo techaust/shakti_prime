@@ -41,6 +41,8 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
 4. `pnpm db:generate` must report no changes; `pnpm db:docs`; correct any migration number the slice's documents cite.
 5. Commit the merge (`chore: merge main (<what>) into <slice>; its migrations move to NNNN to MMMM`).
 
+**Ahead-prep** (during a push, 01-12-2026): once slice N's pull request is green and waiting to merge, the next slice is prepped on a scratch branch `prep/<slug>` made from its branch, with `main` and then N's head taken in by the steps above, and every `integrate.sh` step, the journeys and the baselines run on it. Once N has merged, the lead merges `main` into the slice's own branch, takes the scratch resolution (`git checkout prep/<slug> -- .`) and compares `git rev-parse HEAD^{tree}` with the scratch branch's after committing: when they are equal the checks on that tree stand; when they differ it is a normal prep. The scratch branch is never opened as a pull request.
+
 ## 6. Integrate
 - On a PC day, set `E2E_SPECS` to the slice's own journeys (for example `E2E_SPECS="targets.spec.ts access.spec.ts"`); CI runs every journey and compares every screenshot on the pull request ([models-and-usage §3](models-and-usage.md#3-who-runs-what)).
 - Start `bash tools/integration/heavy.sh bash tools/integration/integrate.sh <worktree> <log>` in the background (30 to 60 minutes; the lock keeps every other heavy command waiting meanwhile, and clears itself after 90 minutes, so a longer run is split with `INTEGRATE_STEPS`).
