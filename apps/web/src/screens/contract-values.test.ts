@@ -5,6 +5,10 @@ import {
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
+  STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
+  STOCK_CHECK_TALLY_SOURCES as CONTRACT_STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
@@ -150,6 +154,10 @@ import {
   UserStatusSchema,
   COST_PERMISSIONS,
   SCOPES,
+  // H3 stock counts
+  StockCountLineStateSchema,
+  StockCountScopeSchema,
+  StockCountStateSchema,
   // H1 stock ledger
   BinKindSchema,
   EditableBinKindSchema,
@@ -308,6 +316,10 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // H3 stock counts
+  STOCK_COUNT_LINE_STATES,
+  STOCK_COUNT_SCOPES,
+  STOCK_COUNT_STATES,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
@@ -361,6 +373,10 @@ import {
   AGEING_KINDS as AGEING_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_NOTE_MAX,
+  STOCK_CHECK_REASON_MAX,
+  STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
 } from './contract-values';
@@ -496,6 +512,10 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // H3 stock counts
+    expect(STOCK_COUNT_STATES).toEqual(StockCountStateSchema.options);
+    expect(STOCK_COUNT_SCOPES).toEqual(StockCountScopeSchema.options);
+    expect(STOCK_COUNT_LINE_STATES).toEqual(StockCountLineStateSchema.options);
     // J3 customer documents and requirements
     expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
     expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
@@ -560,6 +580,10 @@ describe('the contract values copied for the browser', () => {
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
+    // FN4 stock valuation reconciliation
+    expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
+    expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
+    expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);

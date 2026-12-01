@@ -1,6 +1,6 @@
 {
-  "id": "eef3a86c-4dac-4262-8b2c-395428801585",
-  "prevId": "1a7b7023-272f-46ff-b5bf-53df4e0df6e2",
+  "id": "7fc027a7-443d-405e-87b0-ce8220bfe768",
+  "prevId": "04b59ef7-36ab-4a80-9d40-630867024472",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6520,1553 +6520,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.delivery_challans": {
-      "name": "delivery_challans",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "challan_no": {
-          "name": "challan_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fy": {
-          "name": "fy",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pdf_file_id": {
-          "name": "pdf_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "delivery_challans_pdf_idx": {
-          "name": "delivery_challans_pdf_idx",
-          "columns": [
-            {
-              "expression": "pdf_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "delivery_challans_entity_id_entities_id_fk": {
-          "name": "delivery_challans_entity_id_entities_id_fk",
-          "tableFrom": "delivery_challans",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "delivery_challans_created_by_principals_id_fk": {
-          "name": "delivery_challans_created_by_principals_id_fk",
-          "tableFrom": "delivery_challans",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "delivery_challans_dispatch_fk": {
-          "name": "delivery_challans_dispatch_fk",
-          "tableFrom": "delivery_challans",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "delivery_challans_pdf_fk": {
-          "name": "delivery_challans_pdf_fk",
-          "tableFrom": "delivery_challans",
-          "tableTo": "files",
-          "columnsFrom": [
-            "pdf_file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "delivery_challans_dispatch_unique": {
-          "name": "delivery_challans_dispatch_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "dispatch_id"
-          ]
-        },
-        "delivery_challans_entity_no_unique": {
-          "name": "delivery_challans_entity_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "challan_no"
-          ]
-        },
-        "delivery_challans_series_unique": {
-          "name": "delivery_challans_series_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "fy",
-            "seq"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "delivery_challans_seq_check": {
-          "name": "delivery_challans_seq_check",
-          "value": "\"delivery_challans\".\"seq\" >= 1"
-        },
-        "delivery_challans_fy_check": {
-          "name": "delivery_challans_fy_check",
-          "value": "\"delivery_challans\".\"fy\" ~ '^[0-9]{4}-[0-9]{2}$'"
-        },
-        "delivery_challans_no_check": {
-          "name": "delivery_challans_no_check",
-          "value": "char_length(\"delivery_challans\".\"challan_no\") between 1 and 60"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dispatch_costs": {
-      "name": "dispatch_costs",
-      "schema": "",
-      "columns": {
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "consignment_value": {
-          "name": "consignment_value",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "dispatch_costs_entity_id_entities_id_fk": {
-          "name": "dispatch_costs_entity_id_entities_id_fk",
-          "tableFrom": "dispatch_costs",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_costs_dispatch_fk": {
-          "name": "dispatch_costs_dispatch_fk",
-          "tableFrom": "dispatch_costs",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "dispatch_costs_value_check": {
-          "name": "dispatch_costs_value_check",
-          "value": "\"dispatch_costs\".\"consignment_value\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dispatch_lines": {
-      "name": "dispatch_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_line_id": {
-          "name": "sales_order_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qty": {
-          "name": "qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qty_picked": {
-          "name": "qty_picked",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "value": {
-          "name": "value",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "dispatch_lines_order_line_idx": {
-          "name": "dispatch_lines_order_line_idx",
-          "columns": [
-            {
-              "expression": "sales_order_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_lines_item_idx": {
-          "name": "dispatch_lines_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "dispatch_lines_entity_id_entities_id_fk": {
-          "name": "dispatch_lines_entity_id_entities_id_fk",
-          "tableFrom": "dispatch_lines",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_lines_sales_order_line_id_sales_order_lines_id_fk": {
-          "name": "dispatch_lines_sales_order_line_id_sales_order_lines_id_fk",
-          "tableFrom": "dispatch_lines",
-          "tableTo": "sales_order_lines",
-          "columnsFrom": [
-            "sales_order_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_lines_item_id_items_id_fk": {
-          "name": "dispatch_lines_item_id_items_id_fk",
-          "tableFrom": "dispatch_lines",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_lines_created_by_principals_id_fk": {
-          "name": "dispatch_lines_created_by_principals_id_fk",
-          "tableFrom": "dispatch_lines",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_lines_dispatch_fk": {
-          "name": "dispatch_lines_dispatch_fk",
-          "tableFrom": "dispatch_lines",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dispatch_lines_id_dispatch_unique": {
-          "name": "dispatch_lines_id_dispatch_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "dispatch_id"
-          ]
-        },
-        "dispatch_lines_position_unique": {
-          "name": "dispatch_lines_position_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "dispatch_id",
-            "position"
-          ]
-        },
-        "dispatch_lines_item_unique": {
-          "name": "dispatch_lines_item_unique",
-          "nullsNotDistinct": true,
-          "columns": [
-            "dispatch_id",
-            "sales_order_line_id",
-            "item_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "dispatch_lines_position_check": {
-          "name": "dispatch_lines_position_check",
-          "value": "\"dispatch_lines\".\"position\" >= 1"
-        },
-        "dispatch_lines_qty_check": {
-          "name": "dispatch_lines_qty_check",
-          "value": "\"dispatch_lines\".\"qty\" > 0 and \"dispatch_lines\".\"qty_picked\" >= 0 and \"dispatch_lines\".\"qty_picked\" <= \"dispatch_lines\".\"qty\""
-        },
-        "dispatch_lines_value_check": {
-          "name": "dispatch_lines_value_check",
-          "value": "\"dispatch_lines\".\"value\" is null or \"dispatch_lines\".\"value\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dispatch_packages": {
-      "name": "dispatch_packages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "package_no": {
-          "name": "package_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weight_kg": {
-          "name": "weight_kg",
-          "type": "numeric(9, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lines": {
-          "name": "lines",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "dispatch_packages_entity_id_entities_id_fk": {
-          "name": "dispatch_packages_entity_id_entities_id_fk",
-          "tableFrom": "dispatch_packages",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_packages_created_by_principals_id_fk": {
-          "name": "dispatch_packages_created_by_principals_id_fk",
-          "tableFrom": "dispatch_packages",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_packages_dispatch_fk": {
-          "name": "dispatch_packages_dispatch_fk",
-          "tableFrom": "dispatch_packages",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dispatch_packages_no_unique": {
-          "name": "dispatch_packages_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "dispatch_id",
-            "package_no"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "dispatch_packages_no_check": {
-          "name": "dispatch_packages_no_check",
-          "value": "\"dispatch_packages\".\"package_no\" between 1 and 999"
-        },
-        "dispatch_packages_weight_check": {
-          "name": "dispatch_packages_weight_check",
-          "value": "\"dispatch_packages\".\"weight_kg\" is null or \"dispatch_packages\".\"weight_kg\" > 0"
-        },
-        "dispatch_packages_lines_check": {
-          "name": "dispatch_packages_lines_check",
-          "value": "jsonb_typeof(\"dispatch_packages\".\"lines\") = 'array' and jsonb_array_length(\"dispatch_packages\".\"lines\") >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dispatch_picks": {
-      "name": "dispatch_picks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_line_id": {
-          "name": "dispatch_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reservation_id": {
-          "name": "reservation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_bin_id": {
-          "name": "from_bin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "serial_id": {
-          "name": "serial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "qty": {
-          "name": "qty",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "movement_id": {
-          "name": "movement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "put_back_movement_id": {
-          "name": "put_back_movement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "dispatch_picks_dispatch_idx": {
-          "name": "dispatch_picks_dispatch_idx",
-          "columns": [
-            {
-              "expression": "dispatch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_line_idx": {
-          "name": "dispatch_picks_line_idx",
-          "columns": [
-            {
-              "expression": "dispatch_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_reservation_idx": {
-          "name": "dispatch_picks_reservation_idx",
-          "columns": [
-            {
-              "expression": "reservation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_serial_idx": {
-          "name": "dispatch_picks_serial_idx",
-          "columns": [
-            {
-              "expression": "serial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_from_bin_idx": {
-          "name": "dispatch_picks_from_bin_idx",
-          "columns": [
-            {
-              "expression": "from_bin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_item_idx": {
-          "name": "dispatch_picks_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_picks_put_back_idx": {
-          "name": "dispatch_picks_put_back_idx",
-          "columns": [
-            {
-              "expression": "put_back_movement_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "dispatch_picks_entity_id_entities_id_fk": {
-          "name": "dispatch_picks_entity_id_entities_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_reservation_id_reservations_id_fk": {
-          "name": "dispatch_picks_reservation_id_reservations_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "reservations",
-          "columnsFrom": [
-            "reservation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_item_id_items_id_fk": {
-          "name": "dispatch_picks_item_id_items_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_from_bin_id_bins_id_fk": {
-          "name": "dispatch_picks_from_bin_id_bins_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "bins",
-          "columnsFrom": [
-            "from_bin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_serial_id_serials_id_fk": {
-          "name": "dispatch_picks_serial_id_serials_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "serials",
-          "columnsFrom": [
-            "serial_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_movement_id_stock_movements_id_fk": {
-          "name": "dispatch_picks_movement_id_stock_movements_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "stock_movements",
-          "columnsFrom": [
-            "movement_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_put_back_movement_id_stock_movements_id_fk": {
-          "name": "dispatch_picks_put_back_movement_id_stock_movements_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "stock_movements",
-          "columnsFrom": [
-            "put_back_movement_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_created_by_principals_id_fk": {
-          "name": "dispatch_picks_created_by_principals_id_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_dispatch_fk": {
-          "name": "dispatch_picks_dispatch_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "dispatch_picks_line_fk": {
-          "name": "dispatch_picks_line_fk",
-          "tableFrom": "dispatch_picks",
-          "tableTo": "dispatch_lines",
-          "columnsFrom": [
-            "dispatch_line_id",
-            "dispatch_id"
-          ],
-          "columnsTo": [
-            "id",
-            "dispatch_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dispatch_picks_movement_unique": {
-          "name": "dispatch_picks_movement_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "movement_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "dispatch_picks_qty_check": {
-          "name": "dispatch_picks_qty_check",
-          "value": "\"dispatch_picks\".\"qty\" > 0 and (\"dispatch_picks\".\"serial_id\" is null or \"dispatch_picks\".\"qty\" = 1)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dispatch_serials": {
-      "name": "dispatch_serials",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_line_id": {
-          "name": "dispatch_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "serial_id": {
-          "name": "serial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "dispatch_serials_line_idx": {
-          "name": "dispatch_serials_line_idx",
-          "columns": [
-            {
-              "expression": "dispatch_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatch_serials_serial_idx": {
-          "name": "dispatch_serials_serial_idx",
-          "columns": [
-            {
-              "expression": "serial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "dispatch_serials_entity_id_entities_id_fk": {
-          "name": "dispatch_serials_entity_id_entities_id_fk",
-          "tableFrom": "dispatch_serials",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_serials_serial_id_serials_id_fk": {
-          "name": "dispatch_serials_serial_id_serials_id_fk",
-          "tableFrom": "dispatch_serials",
-          "tableTo": "serials",
-          "columnsFrom": [
-            "serial_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_serials_created_by_principals_id_fk": {
-          "name": "dispatch_serials_created_by_principals_id_fk",
-          "tableFrom": "dispatch_serials",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatch_serials_dispatch_fk": {
-          "name": "dispatch_serials_dispatch_fk",
-          "tableFrom": "dispatch_serials",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "dispatch_serials_line_fk": {
-          "name": "dispatch_serials_line_fk",
-          "tableFrom": "dispatch_serials",
-          "tableTo": "dispatch_lines",
-          "columnsFrom": [
-            "dispatch_line_id",
-            "dispatch_id"
-          ],
-          "columnsTo": [
-            "id",
-            "dispatch_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dispatch_serials_serial_unique": {
-          "name": "dispatch_serials_serial_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "dispatch_id",
-            "serial_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.dispatches": {
-      "name": "dispatches",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_no": {
-          "name": "dispatch_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "from_warehouse_id": {
-          "name": "from_warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_warehouse_id": {
-          "name": "to_warehouse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "vehicle_no": {
-          "name": "vehicle_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "driver_name": {
-          "name": "driver_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "driver_phone": {
-          "name": "driver_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "consignment_value": {
-          "name": "consignment_value",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "departed_at": {
-          "name": "departed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "delivered_at": {
-          "name": "delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "arrival_photo_file_id": {
-          "name": "arrival_photo_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "eway_alert_bill_id": {
-          "name": "eway_alert_bill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "eway_alert_stage": {
-          "name": "eway_alert_stage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "dispatches_entity_state_idx": {
-          "name": "dispatches_entity_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_order_idx": {
-          "name": "dispatches_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_from_hub_idx": {
-          "name": "dispatches_from_hub_idx",
-          "columns": [
-            {
-              "expression": "from_warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_to_hub_idx": {
-          "name": "dispatches_to_hub_idx",
-          "columns": [
-            {
-              "expression": "to_warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_arrival_photo_idx": {
-          "name": "dispatches_arrival_photo_idx",
-          "columns": [
-            {
-              "expression": "arrival_photo_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_in_transit_idx": {
-          "name": "dispatches_in_transit_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "departed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'in_transit'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "dispatches_entity_id_entities_id_fk": {
-          "name": "dispatches_entity_id_entities_id_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_from_warehouse_id_warehouses_id_fk": {
-          "name": "dispatches_from_warehouse_id_warehouses_id_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "from_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_to_warehouse_id_warehouses_id_fk": {
-          "name": "dispatches_to_warehouse_id_warehouses_id_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "to_warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_created_by_principals_id_fk": {
-          "name": "dispatches_created_by_principals_id_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_updated_by_principals_id_fk": {
-          "name": "dispatches_updated_by_principals_id_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_order_fk": {
-          "name": "dispatches_order_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "dispatches_arrival_photo_fk": {
-          "name": "dispatches_arrival_photo_fk",
-          "tableFrom": "dispatches",
-          "tableTo": "files",
-          "columnsFrom": [
-            "arrival_photo_file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dispatches_entity_no_unique": {
-          "name": "dispatches_entity_no_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "dispatch_no"
-          ]
-        },
-        "dispatches_id_entity_unique": {
-          "name": "dispatches_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "dispatches_no_check": {
-          "name": "dispatches_no_check",
-          "value": "\"dispatches\".\"dispatch_no\" >= 1"
-        },
-        "dispatches_kind_check": {
-          "name": "dispatches_kind_check",
-          "value": "\"dispatches\".\"kind\" in ('delivery', 'collect', 'transfer')"
-        },
-        "dispatches_state_check": {
-          "name": "dispatches_state_check",
-          "value": "\"dispatches\".\"state\" in ('draft', 'ready', 'in_transit', 'delivered', 'cancelled')"
-        },
-        "dispatches_transfer_check": {
-          "name": "dispatches_transfer_check",
-          "value": "(\"dispatches\".\"kind\" = 'transfer') = (\"dispatches\".\"sales_order_id\" is null)\n          and (\"dispatches\".\"kind\" = 'transfer') = (\"dispatches\".\"to_warehouse_id\" is not null)\n          and \"dispatches\".\"to_warehouse_id\" is distinct from \"dispatches\".\"from_warehouse_id\""
-        },
-        "dispatches_value_check": {
-          "name": "dispatches_value_check",
-          "value": "(\"dispatches\".\"kind\" = 'transfer' and \"dispatches\".\"consignment_value\" is null)\n          or (\"dispatches\".\"kind\" <> 'transfer'\n              and (\"dispatches\".\"state\" = 'cancelled'\n                   or (\"dispatches\".\"state\" in ('ready', 'in_transit', 'delivered')) = (\"dispatches\".\"consignment_value\" is not null))\n              and (\"dispatches\".\"consignment_value\" is null or \"dispatches\".\"consignment_value\" >= 0))"
-        },
-        "dispatches_departed_check": {
-          "name": "dispatches_departed_check",
-          "value": "(\"dispatches\".\"state\" in ('in_transit', 'delivered')) = (\"dispatches\".\"departed_at\" is not null)"
-        },
-        "dispatches_delivered_check": {
-          "name": "dispatches_delivered_check",
-          "value": "(\"dispatches\".\"state\" = 'delivered') = (\"dispatches\".\"delivered_at\" is not null)\n          and (\"dispatches\".\"state\" = 'delivered') = (\"dispatches\".\"arrival_photo_file_id\" is not null)"
-        },
-        "dispatches_cancel_check": {
-          "name": "dispatches_cancel_check",
-          "value": "(\"dispatches\".\"state\" = 'cancelled') = (\"dispatches\".\"cancel_reason\" is not null)\n          and (\"dispatches\".\"cancel_reason\" is null or char_length(btrim(\"dispatches\".\"cancel_reason\")) between 3 and 300)"
-        },
-        "dispatches_vehicle_check": {
-          "name": "dispatches_vehicle_check",
-          "value": "(\"dispatches\".\"vehicle_no\" is null or \"dispatches\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$')\n          and (\"dispatches\".\"driver_name\" is null or char_length(btrim(\"dispatches\".\"driver_name\")) between 1 and 120)\n          and (\"dispatches\".\"driver_phone\" is null or \"dispatches\".\"driver_phone\" ~ '^\\+91[6-9][0-9]{9}$')"
-        },
-        "dispatches_eway_alert_check": {
-          "name": "dispatches_eway_alert_check",
-          "value": "(\"dispatches\".\"eway_alert_stage\" is null or \"dispatches\".\"eway_alert_stage\" in ('lapsing', 'lapsed'))\n          and (\"dispatches\".\"eway_alert_stage\" is null) = (\"dispatches\".\"eway_alert_bill_id\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.document_requirements": {
       "name": "document_requirements",
       "schema": "",
@@ -9721,213 +8174,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.eway_bills": {
-      "name": "eway_bills",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dispatch_id": {
-          "name": "dispatch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ewb_no": {
-          "name": "ewb_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_until": {
-          "name": "valid_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vehicle_no": {
-          "name": "vehicle_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "linked_ref_type": {
-          "name": "linked_ref_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "linked_ref": {
-          "name": "linked_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "eway_bills_dispatch_idx": {
-          "name": "eway_bills_dispatch_idx",
-          "columns": [
-            {
-              "expression": "dispatch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recorded_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "eway_bills_recorded_by_idx": {
-          "name": "eway_bills_recorded_by_idx",
-          "columns": [
-            {
-              "expression": "recorded_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "eway_bills_entity_ewb_idx": {
-          "name": "eway_bills_entity_ewb_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "ewb_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "eway_bills_entity_id_entities_id_fk": {
-          "name": "eway_bills_entity_id_entities_id_fk",
-          "tableFrom": "eway_bills",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "eway_bills_recorded_by_principals_id_fk": {
-          "name": "eway_bills_recorded_by_principals_id_fk",
-          "tableFrom": "eway_bills",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "eway_bills_dispatch_fk": {
-          "name": "eway_bills_dispatch_fk",
-          "tableFrom": "eway_bills",
-          "tableTo": "dispatches",
-          "columnsFrom": [
-            "dispatch_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "eway_bills_no_check": {
-          "name": "eway_bills_no_check",
-          "value": "\"eway_bills\".\"ewb_no\" ~ '^[0-9]{12}$'"
-        },
-        "eway_bills_validity_check": {
-          "name": "eway_bills_validity_check",
-          "value": "\"eway_bills\".\"valid_until\" > \"eway_bills\".\"valid_from\""
-        },
-        "eway_bills_vehicle_check": {
-          "name": "eway_bills_vehicle_check",
-          "value": "\"eway_bills\".\"vehicle_no\" is null or \"eway_bills\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$'"
-        },
-        "eway_bills_ref_type_check": {
-          "name": "eway_bills_ref_type_check",
-          "value": "\"eway_bills\".\"linked_ref_type\" in ('invoice', 'challan')"
-        },
-        "eway_bills_ref_check": {
-          "name": "eway_bills_ref_check",
-          "value": "char_length(btrim(\"eway_bills\".\"linked_ref\")) between 1 and 60"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.feature_flags": {
       "name": "feature_flags",
       "schema": "",
@@ -10353,7 +8599,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -15886,7 +14132,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -16085,11 +14331,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -27347,6 +25593,717 @@
       },
       "isRLSEnabled": false
     },
+    "public.stock_count_lines": {
+      "name": "stock_count_lines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count_id": {
+          "name": "count_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bin_id": {
+          "name": "bin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "serial_id": {
+          "name": "serial_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_qty": {
+          "name": "expected_qty",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted_qty": {
+          "name": "counted_qty",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counted_by": {
+          "name": "counted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recount_requested_at": {
+          "name": "recount_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recount_requested_by": {
+          "name": "recount_requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recount_qty": {
+          "name": "recount_qty",
+          "type": "numeric(12, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recounted_by": {
+          "name": "recounted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recounted_at": {
+          "name": "recounted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_count_lines_item_unique": {
+          "name": "stock_count_lines_item_unique",
+          "columns": [
+            {
+              "expression": "count_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_count_lines\".\"serial_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_count_lines_serial_unique": {
+          "name": "stock_count_lines_serial_unique",
+          "columns": [
+            {
+              "expression": "count_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "serial_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_count_lines\".\"serial_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_count_lines_group_idx": {
+          "name": "stock_count_lines_group_idx",
+          "columns": [
+            {
+              "expression": "count_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_count_lines_serial_idx": {
+          "name": "stock_count_lines_serial_idx",
+          "columns": [
+            {
+              "expression": "count_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "serial_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"stock_count_lines\".\"serial_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_count_lines_entity_id_entities_id_fk": {
+          "name": "stock_count_lines_entity_id_entities_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_bin_id_bins_id_fk": {
+          "name": "stock_count_lines_bin_id_bins_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "bins",
+          "columnsFrom": [
+            "bin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_item_id_items_id_fk": {
+          "name": "stock_count_lines_item_id_items_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_counted_by_principals_id_fk": {
+          "name": "stock_count_lines_counted_by_principals_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "counted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_recount_requested_by_principals_id_fk": {
+          "name": "stock_count_lines_recount_requested_by_principals_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "recount_requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_recounted_by_principals_id_fk": {
+          "name": "stock_count_lines_recounted_by_principals_id_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "recounted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_count_fk": {
+          "name": "stock_count_lines_count_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "stock_counts",
+          "columnsFrom": [
+            "count_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_count_lines_serial_fk": {
+          "name": "stock_count_lines_serial_fk",
+          "tableFrom": "stock_count_lines",
+          "tableTo": "serials",
+          "columnsFrom": [
+            "serial_id",
+            "entity_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id",
+            "item_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stock_count_lines_qty_check": {
+          "name": "stock_count_lines_qty_check",
+          "value": "\"stock_count_lines\".\"expected_qty\" >= 0 and coalesce(\"stock_count_lines\".\"counted_qty\", 0) >= 0 and coalesce(\"stock_count_lines\".\"recount_qty\", 0) >= 0"
+        },
+        "stock_count_lines_serial_qty_check": {
+          "name": "stock_count_lines_serial_qty_check",
+          "value": "\"stock_count_lines\".\"serial_id\" is null\n          or (greatest(\"stock_count_lines\".\"expected_qty\", coalesce(\"stock_count_lines\".\"counted_qty\", 0), coalesce(\"stock_count_lines\".\"recount_qty\", 0)) <= 1\n              and \"stock_count_lines\".\"expected_qty\" = trunc(\"stock_count_lines\".\"expected_qty\")\n              and coalesce(\"stock_count_lines\".\"counted_qty\", 0) = trunc(coalesce(\"stock_count_lines\".\"counted_qty\", 0))\n              and coalesce(\"stock_count_lines\".\"recount_qty\", 0) = trunc(coalesce(\"stock_count_lines\".\"recount_qty\", 0)))"
+        },
+        "stock_count_lines_counted_check": {
+          "name": "stock_count_lines_counted_check",
+          "value": "(\"stock_count_lines\".\"counted_qty\" is null) = (\"stock_count_lines\".\"counted_at\" is null)\n          and (\"stock_count_lines\".\"counted_qty\" is null) = (\"stock_count_lines\".\"counted_by\" is null)"
+        },
+        "stock_count_lines_recount_check": {
+          "name": "stock_count_lines_recount_check",
+          "value": "(\"stock_count_lines\".\"recount_qty\" is null) = (\"stock_count_lines\".\"recounted_at\" is null)\n          and (\"stock_count_lines\".\"recount_qty\" is null) = (\"stock_count_lines\".\"recounted_by\" is null)\n          and (\"stock_count_lines\".\"recount_requested_at\" is null) = (\"stock_count_lines\".\"recount_requested_by\" is null)\n          and (\"stock_count_lines\".\"recount_qty\" is null or \"stock_count_lines\".\"recount_requested_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_counts": {
+      "name": "stock_counts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "warehouse_id": {
+          "name": "warehouse_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_bin_ids": {
+          "name": "scope_bin_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_item_ids": {
+          "name": "scope_item_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_changed_at": {
+          "name": "state_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_by": {
+          "name": "submitted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_by": {
+          "name": "posted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_note": {
+          "name": "post_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_counts_live_unique": {
+          "name": "stock_counts_live_unique",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "warehouse_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_counts\".\"state\" in ('open', 'counting', 'review')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_counts_list_idx": {
+          "name": "stock_counts_list_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_counts_state_idx": {
+          "name": "stock_counts_state_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_counts_warehouse_idx": {
+          "name": "stock_counts_warehouse_idx",
+          "columns": [
+            {
+              "expression": "warehouse_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_counts_entity_id_entities_id_fk": {
+          "name": "stock_counts_entity_id_entities_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_warehouse_id_warehouses_id_fk": {
+          "name": "stock_counts_warehouse_id_warehouses_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_started_by_principals_id_fk": {
+          "name": "stock_counts_started_by_principals_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "started_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_submitted_by_principals_id_fk": {
+          "name": "stock_counts_submitted_by_principals_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "submitted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_posted_by_principals_id_fk": {
+          "name": "stock_counts_posted_by_principals_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "posted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_cancelled_by_principals_id_fk": {
+          "name": "stock_counts_cancelled_by_principals_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_counts_updated_by_principals_id_fk": {
+          "name": "stock_counts_updated_by_principals_id_fk",
+          "tableFrom": "stock_counts",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stock_counts_id_entity_unique": {
+          "name": "stock_counts_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stock_counts_state_check": {
+          "name": "stock_counts_state_check",
+          "value": "\"stock_counts\".\"state\" in ('open', 'counting', 'review', 'posted', 'cancelled')"
+        },
+        "stock_counts_scope_check": {
+          "name": "stock_counts_scope_check",
+          "value": "\"stock_counts\".\"scope\" in ('hub', 'bins', 'items')"
+        },
+        "stock_counts_scope_lists_check": {
+          "name": "stock_counts_scope_lists_check",
+          "value": "(\"stock_counts\".\"scope\" = 'hub' and \"stock_counts\".\"scope_bin_ids\" is null and \"stock_counts\".\"scope_item_ids\" is null)\n          or (\"stock_counts\".\"scope\" = 'bins' and cardinality(\"stock_counts\".\"scope_bin_ids\") between 1 and 200 and \"stock_counts\".\"scope_item_ids\" is null)\n          or (\"stock_counts\".\"scope\" = 'items' and cardinality(\"stock_counts\".\"scope_item_ids\") between 1 and 200 and \"stock_counts\".\"scope_bin_ids\" is null)"
+        },
+        "stock_counts_posted_check": {
+          "name": "stock_counts_posted_check",
+          "value": "(\"stock_counts\".\"state\" = 'posted') = (\"stock_counts\".\"posted_at\" is not null and \"stock_counts\".\"posted_by\" is not null and \"stock_counts\".\"post_note\" is not null)"
+        },
+        "stock_counts_cancelled_check": {
+          "name": "stock_counts_cancelled_check",
+          "value": "(\"stock_counts\".\"state\" = 'cancelled') = (\"stock_counts\".\"cancelled_at\" is not null and \"stock_counts\".\"cancelled_by\" is not null and \"stock_counts\".\"cancel_reason\" is not null)"
+        },
+        "stock_counts_notes_check": {
+          "name": "stock_counts_notes_check",
+          "value": "(\"stock_counts\".\"post_note\" is null or char_length(\"stock_counts\".\"post_note\") between 3 and 300)\n          and (\"stock_counts\".\"cancel_reason\" is null or char_length(\"stock_counts\".\"cancel_reason\") between 3 and 300)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.stock_movement_costs": {
       "name": "stock_movement_costs",
       "schema": "",
@@ -27822,6 +26779,158 @@
         "stock_movements_note_check": {
           "name": "stock_movements_note_check",
           "value": "\"stock_movements\".\"note\" is null or char_length(\"stock_movements\".\"note\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_valuation_checks": {
+      "name": "stock_valuation_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_end": {
+          "name": "month_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bos_value": {
+          "name": "bos_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_value": {
+          "name": "tally_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_source": {
+          "name": "tally_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "difference": {
+          "name": "difference",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "bos_value - tally_value",
+            "type": "stored"
+          }
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revise_reason": {
+          "name": "revise_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stock_valuation_checks_entity_id_entities_id_fk": {
+          "name": "stock_valuation_checks_entity_id_entities_id_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_valuation_checks_created_by_fk": {
+          "name": "stock_valuation_checks_created_by_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stock_valuation_checks_version_unique": {
+          "name": "stock_valuation_checks_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "month_end",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stock_valuation_checks_version_check": {
+          "name": "stock_valuation_checks_version_check",
+          "value": "\"stock_valuation_checks\".\"version\" >= 1"
+        },
+        "stock_valuation_checks_month_end_check": {
+          "name": "stock_valuation_checks_month_end_check",
+          "value": "extract(day from \"stock_valuation_checks\".\"month_end\" + 1) = 1"
+        },
+        "stock_valuation_checks_values_check": {
+          "name": "stock_valuation_checks_values_check",
+          "value": "\"stock_valuation_checks\".\"bos_value\" >= 0 and \"stock_valuation_checks\".\"tally_value\" >= 0"
+        },
+        "stock_valuation_checks_tally_source_check": {
+          "name": "stock_valuation_checks_tally_source_check",
+          "value": "\"stock_valuation_checks\".\"tally_source\" in ('entered', 'connector')"
+        },
+        "stock_valuation_checks_note_check": {
+          "name": "stock_valuation_checks_note_check",
+          "value": "\"stock_valuation_checks\".\"note\" is null or length(btrim(\"stock_valuation_checks\".\"note\")) between 1 and 500"
+        },
+        "stock_valuation_checks_reason_check": {
+          "name": "stock_valuation_checks_reason_check",
+          "value": "(\"stock_valuation_checks\".\"version\" = 1) = (\"stock_valuation_checks\".\"revise_reason\" is null)\n       and (\"stock_valuation_checks\".\"revise_reason\" is null or length(btrim(\"stock_valuation_checks\".\"revise_reason\")) between 1 and 300)"
         }
       },
       "isRLSEnabled": false
@@ -33881,7 +32990,7 @@
         },
         "whatsapp_milestone_sends_subject_kind_check": {
           "name": "whatsapp_milestone_sends_subject_kind_check",
-          "value": "\"whatsapp_milestone_sends\".\"subject_kind\" in ('quote', 'sales_order', 'dispatch')"
+          "value": "\"whatsapp_milestone_sends\".\"subject_kind\" in ('quote', 'sales_order')"
         },
         "whatsapp_milestone_sends_outcome_check": {
           "name": "whatsapp_milestone_sends_outcome_check",

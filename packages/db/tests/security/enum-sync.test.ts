@@ -129,6 +129,9 @@ import {
   DISPATCH_STATES,
   EWAY_ALERT_STAGES,
   EWAY_LINKED_REF_TYPES,
+  // H3 stock counts
+  STOCK_COUNT_SCOPES,
+  STOCK_COUNT_STATES,
   // J3 customer documents and requirements
   DOCUMENT_FILED_BY_KINDS,
   DOCUMENT_FLOWS,
@@ -154,6 +157,8 @@ import {
   LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_TALLY_SOURCES,
   // J2 customer loans
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
@@ -371,6 +376,13 @@ const PAIRS: Record<string, readonly string[]> = {
   serials_bin_check: [...SERIAL_STATES_IN_BIN, ...SERIAL_STATES_OUT, 'in_transit'],
   stock_movements_reason_check: STOCK_REASONS,
   stock_movements_reversal_check: ['reversal'],
+  // H3: a count's state and scope; the bins or items a scope names; a posted or cancelled count
+  // has its stamps and note.
+  stock_counts_state_check: STOCK_COUNT_STATES,
+  stock_counts_scope_check: STOCK_COUNT_SCOPES,
+  stock_counts_scope_lists_check: STOCK_COUNT_SCOPES,
+  stock_counts_posted_check: ['posted'],
+  stock_counts_cancelled_check: ['cancelled'],
   // J3: a requirement's flow, key and kinds; a document's key, kind and filer; identity and bank
   // papers always sensitive; a classifier's filing, and only one, carries its confidence; an
   // identity number's kind; only a customer document names its customer.
@@ -480,6 +492,8 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // FN4: where Tally's figure in a stock valuation check came from.
+  stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
   // cancelled one why; the kinds of time away.
   schedule_slots_state_check: ScheduleSlotStateSchema.options,

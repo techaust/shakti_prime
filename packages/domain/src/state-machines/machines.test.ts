@@ -22,6 +22,7 @@ import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
 import { reservationMachine } from './machines/reservation';
 import { serialMachine } from './machines/serial';
+import { stockCountMachine } from './machines/stock-count';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { subsidyGateMachine } from './machines/subsidy-gate';
@@ -61,6 +62,8 @@ const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
+  // H3: every item in every bin counted, no recount open.
+  { machine: stockCountMachine, record: { toCount: 0, recountOpen: 0 }, params: {} },
   // U2: a complete order below the limit, drafted by someone else; cancel and close give a reason.
   {
     machine: purchaseOrderMachine,
@@ -407,6 +410,31 @@ const PO_DRAFTER = holding(
 ) as Extract<Actor, { kind: 'principal' }>;
 
 const GUARDS: GuardCase[] = [
+  // Stock count (H3)
+  {
+    fixture: 'stock_count',
+    from: 'counting',
+    event: 'submit',
+    record: { toCount: 2 },
+    code: 'conflict',
+    reason: 'stock_count_uncounted',
+  },
+  {
+    fixture: 'stock_count',
+    from: 'counting',
+    event: 'submit',
+    record: { recountOpen: 1 },
+    code: 'conflict',
+    reason: 'stock_count_recount_open',
+  },
+  {
+    fixture: 'stock_count',
+    from: 'review',
+    event: 'post',
+    record: { toCount: 1 },
+    code: 'conflict',
+    reason: 'stock_count_uncounted',
+  },
   // File upload
   {
     fixture: 'file_upload',
