@@ -2091,15 +2091,29 @@
     {
       "idx": 298,
       "version": "7",
-      "when": 1796041928734,
-      "tag": "0298_fn4_stock_valuation",
+      "when": 1796078170402,
+      "tag": "0298_lead_search_indexes",
       "breakpoints": true
     },
     {
       "idx": 299,
       "version": "7",
-      "when": 1796041929734,
-      "tag": "0299_fn4_stock_valuation_rls",
+      "when": 1796078176417,
+      "tag": "0299_lead_search_scored",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1796078177417,
+      "tag": "0300_fn4_stock_valuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1796078178417,
+      "tag": "0301_fn4_stock_valuation_rls",
       "breakpoints": true
     }
   ]

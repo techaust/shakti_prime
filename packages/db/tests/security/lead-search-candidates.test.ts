@@ -284,6 +284,24 @@ describe('app.lead_search_ids(): served by the indexes', () => {
     }
   });
 
+  it('finds names and villages that start with the text through their lower-case indexes', async () => {
+    const scans = await scansDuring({ text: 'Fixture Account 1', bySpelling: true });
+    expect(scans.index('accounts_name_lower_idx')).toBeGreaterThan(0);
+    expect(scans.index('contacts_name_lower_idx')).toBeGreaterThan(0);
+    expect(scans.index('customer_sites_village_lower_idx')).toBeGreaterThan(0);
+  });
+
+  it('keeps no pending list on the trigram indexes, so an import never slows a search', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ name: string; options: string[] | null }[]>`
+        select c.relname as name, c.reloptions as options from pg_class c
+         where c.relname in ('accounts_name_trgm_idx', 'contacts_name_trgm_idx',
+                             'customer_sites_village_trgm_idx')`,
+    );
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.options, row.name).toContain('fastupdate=false');
+  });
+
   it('finds the last digits of a phone through the index on the number backwards', async () => {
     const scans = await scansDuring({ text: '010000', phoneReversed: '000010' });
     expect(scans.index('contact_phones_e164_reversed_idx')).toBeGreaterThan(0);

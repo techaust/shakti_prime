@@ -13,6 +13,7 @@ import {
   createTestUser,
   inLetters,
   principalFor,
+  testPhone,
   testTag,
   tierId,
 } from '@shakti/db/testing';
@@ -53,12 +54,8 @@ afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
 const RUN = testTag(6);
-let numbers = 0;
 function phone(): string {
-  numbers += 1;
-  return `94${RUN.replace(/[^0-9]/g, '6')
-    .padEnd(6, '6')
-    .slice(0, 6)}${String(numbers).padStart(2, '0')}`;
+  return testPhone();
 }
 
 let team: string;

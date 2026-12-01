@@ -12,11 +12,12 @@ import {
   PLATFORM_TABLES,
   principalFor,
   stageId,
+  testPhone,
   testTag,
-  type WhatsAppChannelFixture,
-  type WhatsAppCustomerFixture,
   whatsappChannel,
+  type WhatsAppChannelFixture,
   whatsappCustomer,
+  type WhatsAppCustomerFixture,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -315,7 +316,7 @@ describe('an inbound message (app.whatsapp_record_inbound)', () => {
   });
 
   it('opens a thread for a number no customer holds yet, and finds no company for another number', async () => {
-    const [row] = await inbound(`91${'6'.repeat(9)}${Math.floor(Math.random() * 10).toString()}`);
+    const [row] = await inbound(`91${testPhone()}`);
     expect(row).toMatchObject({ account_id: null, holders: 0 });
     expect(await inbound('919800000001', { phoneNumberId: 'no-such-number' })).toEqual([]);
     // Company 1's number for a request of company 2 alone is no company's.
@@ -920,7 +921,7 @@ describe('the customer merge moves the merged customer’s chats (app.merge_cust
       (
         m,
       ) => m`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, created_by)
-        values (${noLead}, 1, ${channel1.channelId}, ${`91${String(6_000_000_000 + Math.floor(Math.random() * 999_999_999))}`},
+        values (${noLead}, 1, ${channel1.channelId}, ${`91${testPhone()}`},
                 ${merged.accountId}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
     );
     const mergeId = newId();
@@ -1015,7 +1016,7 @@ describe('a stale customer who wrote on WhatsApp (app.anonymise_stale_leads)', (
       lead: newId(),
       thread: newId(),
     };
-    const digits = `9196${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const digits = `91${testPhone()}`;
     const pipeline = PIPELINE_SEED[0]?.id ?? '';
     const at = '2010-01-01';
     await asMigrator(async (m) => {
