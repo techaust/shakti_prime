@@ -2,6 +2,10 @@
 
 import {
   DomainError,
+  type AgentsOverviewDto,
+  type CashOverviewDto,
+  type ManagerSlaDto,
+  type SalesBySegmentOverviewDto,
   type Principal,
   type CallerHomeDto,
   type CreditHomeDto,
@@ -10,7 +14,14 @@ import {
   type SalesOverviewDto,
 } from '@shakti/contracts';
 import {
+  agentsOverview,
+  cashGroupTotal,
   executeQuery,
+  homeAgents as homeAgentsQuery,
+  homeCash as homeCashQuery,
+  homeSalesBySegment as homeSalesBySegmentQuery,
+  homeSlas as homeSlasQuery,
+  salesBySegmentGroupTotal,
   homeCaller as homeCallerQuery,
   homeCredit as homeCreditQuery,
   homePipeline as homePipelineQuery,
@@ -107,6 +118,52 @@ export async function homeCredit(): Promise<ActionResult<CreditHomeDto[]>> {
       executeQuery(principal, scope, (context) => homeCreditQuery(context), {
         name: 'homeCredit',
       }),
+    ),
+  );
+}
+
+// RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures
+// (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01).
+
+/** Orders confirmed this month by segment, per company of the Executive, and the group's total. */
+export async function homeSalesBySegment(): Promise<ActionResult<SalesBySegmentOverviewDto>> {
+  return toResult('homeSalesBySegment', async () => {
+    const companies = await inEach('executive', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeSalesBySegmentQuery(context), {
+        name: 'homeSalesBySegment',
+      }),
+    );
+    return { companies, total: salesBySegmentGroupTotal(companies) };
+  });
+}
+
+/** What is still to come in, per company of the Executive (the ageing view's totals). */
+export async function homeCash(): Promise<ActionResult<CashOverviewDto>> {
+  return toResult('homeCash', async () => {
+    const companies = await inEach('executive', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeCashQuery(context), { name: 'homeCash' }),
+    );
+    return { companies, total: cashGroupTotal(companies) };
+  });
+}
+
+/** Each agent's runs and AI spend this month, per company of the Executive. */
+export async function homeAgents(): Promise<ActionResult<AgentsOverviewDto>> {
+  return toResult('homeAgents', async () => {
+    const agents = await inEach('executive', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeAgentsQuery(context), {
+        name: 'homeAgents',
+      }),
+    );
+    return agentsOverview(agents);
+  });
+}
+
+/** The service figures, per company of the General Manager. */
+export async function homeSlas(): Promise<ActionResult<ManagerSlaDto[]>> {
+  return toResult('homeSlas', () =>
+    inEach('manager', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeSlasQuery(context), { name: 'homeSlas' }),
     ),
   );
 }

@@ -53,6 +53,8 @@ export const BOS_PREFIXES = [
   '/finance',
   // J1 projects
   '/projects',
+  // RP1a the report library
+  '/reports',
 ] as const;
 
 /** True for a path inside the `(bos)` route group. */

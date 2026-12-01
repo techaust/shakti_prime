@@ -1,7 +1,9 @@
+import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readStockValuation } from '../../../../actions/inventory';
+import { ValuationDownload } from '../../../../components/inventory/valuation-download';
 import { ValuationScreen } from '../../../../components/inventory/valuation-screen';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
@@ -23,7 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Inventory › Stock valuation (`finance.cost.read`, docs/03-roadmap-appendix/phase3.md §6.2): one
  * company's stock at the close of a date, per hub and category. `?company=` and `?date=`
- * (`YYYY-MM-DD`, today in India by default) choose what is valued.
+ * (`YYYY-MM-DD`, today in India by default) choose what is valued. It is the report library's stock
+ * valuation too (RP1a): its Download, for a holder of `reports.read` and `reports.export`, goes
+ * through the audited `reports.report.export`.
  */
 export default async function ValuationPage({
   searchParams,
@@ -45,8 +49,19 @@ export default async function ValuationPage({
   const t = await getTranslations('inventory.valuation');
   const names = companyNames(access);
   const valuation = await readStockValuation({ entityId, asOf: date });
+  const canExport =
+    hasGrant(principal.permissions, 'reports.read', 'team') &&
+    hasGrant(principal.permissions, 'reports.export', 'team');
   return (
-    <Page title={t('title')} description={t('intro')}>
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      actions={
+        canExport && valuation.ok && valuation.data.rows.length > 0 ? (
+          <ValuationDownload entityId={entityId} asOf={date} />
+        ) : undefined
+      }
+    >
       {valuation.ok ? (
         <ValuationScreen
           key={`${String(entityId)}/${date}`}

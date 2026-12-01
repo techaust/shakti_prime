@@ -884,6 +884,7 @@
     "tallyChecks": "Tally checks",
     "inventoryWarranty": "Warranty claims",
     "financeAgeing": "Payments due by age",
+    "reports": "Reports",
     "settingsDocumentRequirements": "Document requirements",
     "stockValuationChecks": "Month-end stock check"
   },
@@ -1001,6 +1002,7 @@
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
       "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
+      "reports": "Leads, quotes, orders, projects and loans over a period, with a file to download",
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end."
     },
@@ -1044,7 +1046,17 @@
       "noLimit": "No time limit for the first call is set. Set one for each pipeline on Pipelines in Settings.",
       "waitingPastLimit": "Leads still waiting for a first call past the limit",
       "calledLate": "First calls made late in the last 30 days",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "serviceHeading": "Waiting on the team",
+      "serviceCaption": "What is waiting on the team, by company",
+      "callbacksDue": "Callbacks due now",
+      "ordersHeld": "Orders held for credit",
+      "quotesLapsing": "Quotes running out within a day",
+      "reservationsLapsing": "Stock holds ending within {days} days",
+      "purchaseOrdersOverdue": "Purchase orders more than {days} days late",
+      "oldestSince": "Oldest since {date}",
+      "firstEnds": "First ends {date}",
+      "noneWaiting": "None waiting"
     },
     "pipeline": {
       "empty": "There are no open leads yet.",
@@ -1069,7 +1081,132 @@
       "ordersConfirmed": "Orders confirmed this month",
       "ordersValue": "Value of orders confirmed this month",
       "group": "All companies",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "segmentsHeading": "Sales by business line this month",
+      "segmentsCaption": "Orders confirmed this month by company and business line",
+      "ordersCount": "{count, plural, one {# order confirmed} other {# orders confirmed}}",
+      "segmentsEmpty": "No order has been confirmed this month.",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
+      },
+      "cashHeading": "Money to come in",
+      "cashCaption": "Money still to come in by company",
+      "outstanding": "Still to come in",
+      "beyond": "More than {days} days past due",
+      "openAgeing": "Open payments due",
+      "agentsHeading": "Agents this month",
+      "agentsCaption": "Each agent's runs and spending on AI by company",
+      "agent": "Agent",
+      "runs": "Runs this month",
+      "spendToday": "AI spending today",
+      "spendMonth": "AI spending this month",
+      "agentsEmpty": "No agent has run this month.",
+      "reportsLink": "Open reports"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "Figures for one company over a period, counted from the records you can see.",
+    "library": "Reports you can open",
+    "libraryEmpty": "None of the reports covers the work your role sees. Ask an Executive if you need one.",
+    "entries": {
+      "funnel": {
+        "title": "Leads by source, campaign and caller",
+        "line": "Leads that came in during the period, and how many were qualified, quoted, won and lost."
+      },
+      "ad_roi": {
+        "title": "Results by source and campaign",
+        "line": "Leads from each source and campaign, those won, and the orders confirmed from them."
+      },
+      "quote_to_order": {
+        "title": "Quotes to orders",
+        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+      },
+      "project_cycle": {
+        "title": "Days per project step",
+        "line": "For projects started in the period, how many days each step took after the step before it."
+      },
+      "loan_status": {
+        "title": "Customer loans by status",
+        "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
+      },
+      "stock_valuation": {
+        "title": "Stock value",
+        "line": "What one company's stock is worth at the close of a date, per hub and category."
+      },
+      "ageing": {
+        "title": "Payments due by age",
+        "line": "What each customer still owes, by how long ago it fell due."
+      }
+    },
+    "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
+    "filters": "Choose the company, dates and grouping",
+    "company": "Company",
+    "from": "From",
+    "to": "To",
+    "groupBy": "Group by",
+    "segment": "Business line",
+    "allSegments": "All business lines",
+    "apply": "Show report",
+    "download": "Download file",
+    "downloaded": "The file is saved in your downloads.",
+    "fileName": "{report} {from} to {to}.csv",
+    "dateMissing": "Enter the date as DD-MM-YYYY.",
+    "periodBackwards": "The end date is before the start date.",
+    "periodTooLong": "A report covers at most one year. Choose a shorter period.",
+    "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
+    "empty": "Nothing to show for this period.",
+    "projectsStarted": "Projects started in the period: {count}",
+    "totals": "All",
+    "totalOf": "{column}, all",
+    "caption": {
+      "funnel": "Leads by group",
+      "ad_roi": "Leads and orders by source and campaign",
+      "quote_to_order": "Quotes and orders by group",
+      "project_cycle": "Days per project step",
+      "loan_status": "Customer loans by status"
+    },
+    "groups": {
+      "source": "Source",
+      "campaign": "Campaign",
+      "caller": "Caller",
+      "segment": "Business line"
+    },
+    "none": {
+      "source": "No source",
+      "campaign": "No campaign",
+      "caller": "Not assigned"
+    },
+    "segments": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop solar",
+      "commercial_epc": "Commercial solar projects",
+      "dealer_wholesale": "Dealers and wholesale"
+    },
+    "columns": {
+      "leads": "Leads",
+      "qualified": "Qualified",
+      "quoted": "Quoted",
+      "won": "Won",
+      "lost": "Lost",
+      "source": "Source",
+      "campaign": "Campaign",
+      "orders": "Orders confirmed",
+      "ordersValue": "Value of orders",
+      "quotes": "Quotes",
+      "accepted": "Accepted",
+      "rate": "Orders per 100 quotes",
+      "step": "Step",
+      "done": "Done",
+      "skipped": "Skipped",
+      "open": "Still open",
+      "medianDays": "Usual days (median)",
+      "state": "Status",
+      "loans": "Loans",
+      "oldestDays": "Days the oldest has waited"
     }
   },
   "profile": {
@@ -7877,7 +8014,11 @@
         "avgCost": "Average cost",
         "value": "Value"
       },
-      "dateFuture": "A date after today shows today's stock."
+      "dateFuture": "A date after today shows today's stock.",
+      "download": "Download file",
+      "downloaded": "The file is saved in your downloads.",
+      "fileName": "Stock value {date}.csv",
+      "allTotal": "Total"
     },
     "serial": {
       "title": "Serial number",

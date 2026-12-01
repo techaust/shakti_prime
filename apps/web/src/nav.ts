@@ -17,6 +17,8 @@ import {
   Combine,
   Contact,
   FileCheck,
+  // RP1a the report library
+  FileChartColumn,
   FileText,
   FileUp,
   Handshake,
@@ -380,6 +382,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
+  // own data grant, and the library lists only the reports the viewer reads.
+  {
+    id: 'reports',
+    href: '/reports',
+    label: 'reports',
+    icon: FileChartColumn,
+    group: 'work',
+    requires: [{ key: 'reports.read', scope: 'team' }],
   },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
