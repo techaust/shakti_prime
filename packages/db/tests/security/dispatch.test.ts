@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '../../src/testing/index';
 
 afterAll(closeDb);
@@ -22,7 +23,7 @@ afterAll(closeDb);
  */
 
 const E = 1;
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 const ids = {
   hub: newId(),
   dispatchBin: newId(),
