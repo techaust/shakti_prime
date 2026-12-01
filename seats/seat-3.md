@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 01-12-2026 14:07 UTC
+updated: 01-12-2026 14:18 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -34,3 +34,19 @@ run_file: docs/runs/phase6/au1-autonomy.md
 wait_for: none
 done_when: report: au1-autonomy prepped
 note: AU1's prep against main (FN4 and H3 merged since its prep after #339). Start it after lane 276 (one prep at a time). Its workflow edits (agent-evals.yml, automerge.yml, checks-ok-lapse.yml) stay exactly as reviewed; take main's side of any workflow line main changed and say so. Drop its js-budget.json raises wherever the page passes without them.
+
+lane: 287
+role: brief
+branch: feat/f3-field-jobs
+run_file: docs/runs/phase4/f3-field-jobs.md
+wait_for: none
+done_when: brief: f3-field-jobs drafted
+note: Phase 4 design, F3 (Field jobs in the app; needs F2 and J5, merged, and J6 and D2, queued on feat/j6-qc-costs and feat/d2-dispatch: read their run files there). Tier B. It owns the app's job screens and inventory.dispatch.arrive (Phase 3 question 7, arrival). Device builds cannot run in the cloud: the brief says what CI's native build job and the unit and sync tests cover, and what goes to the owner's phone check.
+
+lane: 288
+role: brief
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: brief: fn6-job-costing drafted
+note: Phase 5 design §8.2, FN6 (Job costing and project profit; needs J6, TC3 and FN5: J6 and TC3 queued on their branches, FN5 briefed on feat/fn5-expense-approval, which creates job_cost_entries; read those run files there). Tier A. Revenue from linked sales vouchers without GST (phase5 §2). On the critical path (FN6 → RP1b).
