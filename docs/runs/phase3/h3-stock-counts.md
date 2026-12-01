@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger, values behind `finance.cost.read`, row security |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; builder Opus 5.5 at high on the seat's own account from 27-11-2026 14:35 UTC; screens finished on seat 2, Opus 5.5 at high, 28-11-2026 01:40 to 06:00 UTC; fix round (lane 106), Opus 5.5 at high, 28-11-2026; the owner's answers (lane 112) and the addendum's fixes (lane 114), Opus 5.5 at high, 28-11-2026; integration prep, Opus 5.5 at high, 28-11-2026 22:00 to 29-11-2026 00:30 UTC; integration prep after HR1, Opus 5.5 at high, 29-11-2026 00:05 to 01:45 UTC; integration prep after fixes 3, Opus 5.5 at high, 29-11-2026 02:50 to 04:40 UTC; integration prep after J5, Opus 5.5 at high, 29-11-2026 20:40 to 23:15 UTC; integration prep after R3, Opus 5.5 at high, 30-11-2026 06:00 to 08:45 UTC |
-| State | prepped after R3 |
-| Next step | a light re-take after J3 (`main` has since gained #325, #327 and #328, with no migration, budget or picture), then the lead's integration: the pull request waits for the owner's `checks-ok` (`js-budget.json`) |
+| State | merged (#343, 01-12-2026) |
+| Next step | none; R3's `app.installed_base_remove()` skips a serial a stock count names (STATUS's follow-up) |
 
 ## Brief
 Build [phase3 §7.3](../../03-roadmap-appendix/phase3.md#73-h3-stock-counts) as written. The exit gate's physical audit runs on this tool (§11). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
