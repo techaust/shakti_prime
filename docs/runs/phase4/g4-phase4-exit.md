@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the isolation sweep over row security, sensitive documents, cost lines and agent principals; a definer for the workers principal; identity digits |
 | Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `g4-phase4-exit`, Postgres 54334), Opus 5.5 at high |
-| State | brief drafted |
-| Next step | the lead reads the brief, settles every point marked lead to confirm and the owner's list (point 9), and commits `brief: g4-phase4-exit ready`; the build lane opens once every slice under "What this slice needs" has merged and the cap allows |
+| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the build lane opens once every Phase 4 slice has merged |
 
 ## Brief
 Build [phase4 §9.3](../../03-roadmap-appendix/phase4.md#93-g4-phase-4-exit-pack): the engineering items of ROADMAP §6's exit gate ("pilot with 2–3 engineers on live jobs for two weeks; sync conflict cases exercised; staged rollout via EAS"). The pilot and the EAS rollout need the client's people and live accounts, so they are the final phase's (the owner's rule of 13-11-2026; design §11). This slice proves the rest on seeded data and writes down the live steps. Read design §1, §4, §5, §11, §13 and §14; BLUEPRINT §8.7, §12 and §16; PRD FLD-01 to FLD-03; ADR 0012; SECURITY §2, §3.2, §3.3, §5 and §11; TESTING §3; DEPLOY §1 step 8; INCIDENTS (its style and §11); [exit-gate-actions](../../13-client-packs/exit-gate-actions.md) §6 and §7 (the Phase 2 pattern); and the Phase 2 exit pack's four run files (`docs/runs/phase2/g2-*.md`), whose alerts, measures and runbooks this slice follows. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the one migration and definer it adds.
