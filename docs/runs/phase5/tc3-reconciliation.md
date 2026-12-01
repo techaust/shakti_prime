@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
-| State | prepped for integration after H3: `main` `31e56c06` taken in, migrations 0305 to 0307, the four parts green (`/price-master` 253 kB), the three projects' baselines verified (01-12-2026) |
+| State | ahead-prepped on `prep/tc3-reconciliation` after AU1: `main` `7e0c3bd8` and AU1's head `9aa4a57d` taken in, migrations 0324 to 0326, the four parts green with no budget raise, the three projects' baselines verified (01-12-2026) |
 | Next step | the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
 
 ## Brief
@@ -530,3 +530,65 @@ Each changed picture was measured against its committed one, and I opened side-b
 - TC3's own pictures did not change. No changed picture shows today's date, a notice or another value that changes from run to run.
 
 **Not done here:** the pull request. `js-budget.json` is in the branch's diff (its own `/finance/reconciliation` entry and `/price-master`'s raise), so it waits for the owner's `checks-ok`.
+
+### Integration ahead-prep after AU1, 01-12-2026, cloud (seat's VM, worktree `/home/user/shakti-wt/tc3-ahead`, branch `prep/tc3-reconciliation`, Postgres 54331, app 3031; integrate.sh on 54340): prepped
+Opus 5.5 at high. From the pre-merge commit `f6ab7dc1` (saved in `../tc3-ahead-premerge.sha`), as slice-integration §5's ahead-prep says:
+- **First merge, `8cc1ac6a`:** `main` `7e0c3bd8` (D2 #347, #350, F4 #349).
+  - `merge-union.py` on `screens/audit.ts` (TC3's two state groups, then F4's), the contracts' finance index and the schema index (both sides' exports); each hunk read.
+  - `merge-json.py` on `en.json` (no key changed on both sides); `merge-copylint.py` on the copy-lint config.
+  - By hand: `session-gate.ts` (F4's `/expenses`, then one `/finance` with one comment naming FN3, TC3 and FN4); SECURITY §3.1's platform-only list (`main`'s, with `finance.recon.match` last) and both sides' bullets (TC3's Reconciliation, then F4's Attendance and expenses); `data-docs.test.ts` (TC3 built `payments` and D2 built `dispatch_lines`, so the planned table pointing at a built one is TC3's `subsidy_applications }o--|| projects`).
+  - `js-budget.json`: `main`'s side. TC3's `/price-master` raise is dropped (`main` holds 253 kB, from D2); TC3's own `/finance/reconciliation` entry stays.
+  - The 18 conflicted pictures, the migration journal and snapshots and the generated documents were taken from `main`'s side, to be remade below.
+- **Second merge, `35e153e2`:** AU1's head `9aa4a57d2` (#351), exactly that commit.
+  - `merge-union.py` on `permissions.ts` (three hunks), `system-principal.ts`, the seeded permissions and the role grants: TC3's `finance.recon.match` lines beside AU1's `agents.promotion.signoff` and `agents.autonomy.demote`.
+  - `merge-json.py` on `en.json` (no key changed on both sides). `merge-copylint.py` only reads a hunk ending `>>>>>>> origin/main`, so the hunk's closing marker was relabelled to that and the helper run (TC3's `findOrder` and `find` added to AU1's list).
+  - By hand: SECURITY §3.1's platform-only list (AU1's, with `finance.recon.match` last).
+- **Migrations:** `pnpm install --frozen-lockfile --prefer-offline` first (the lockfile is `main`'s, which #350 changed; `--offline` alone lacked one package's metadata in the store). Then `renumber-migrations.mjs origin/feat/au1-autonomy f6ab7dc1`:
+  - 0305_tc3_reconciliation → **0324**
+  - 0306_tc3_reconciliation_rls → **0325**
+  - 0307_tc3_queue_outstanding → **0326**
+
+  Their journal times are 1796078201417, 1796078202417 and 1796078203417, after AU1's 0323 (1796078200417), and the snapshots chain from 0323's. The SQL was byte for byte TC3's before the one edit below. `pnpm db:generate`: "No schema changes, nothing to migrate". DATABASE's fourteen TC3 lines now cite 0324 to 0326 (only lines that differ from AU1's, so D2's 0305 to 0316 keep theirs); `db:docs` and `machines:docs` were run after the last edit.
+
+**Redefinitions checked against the latest on `main` and AU1:**
+- **`app.platform_only_permissions()` (0325):** the latest was AU1's 0321 (28 keys, with D2's `inventory.eway.watch` from 0310 and AU1's `agents.autonomy.demote`). TC3's held FN3's 26 plus its own, so it would have dropped both. 0325 now carries all 28 of 0321's, in its order, plus `finance.recon.match` (29), and its comment says so. The edit was made after the renumber (§10). The security suite's comparison with `PLATFORM_ONLY_PERMISSIONS` passed.
+- **`app.dealer_credit_position()` (0326) and `app.guard_commission_accrual()` (0325):** still defined only by S2's 0117 before TC3. Nothing is lost.
+- **`app.file_purpose_grant()` (F4's 0318), the notice checks (AU1's 0322) and `app.role_may_hold()` (AU1's 0321):** TC3 redefines none of them, and adds no file purpose, notice type or activity type.
+- **Every other TC3 function** (`app.recon_*`, `app.tally_company_synced`, `app.dealer_tally_ledger`, `app.dealer_outstanding_from_tally`) has no definition on `main` or AU1. None of D2's, F4's or AU1's migrations (0305 to 0323) touches `sales_orders`, `payment_milestones`, `tally_vouchers`, `tally_ledgers`, `accounts` or `commission_accruals`; D2's `app.dispatch_deliver()` moves an order to `dispatched` through the same sales-order machine, which no side but TC3 changed.
+- **Checks, keys and indexes:** every constraint TC3 adds is on its own `payments` and `reconciliation_links`; its five indexes on shared tables have names no other migration uses.
+- **Matrix fixture:** TC3's 0xd0 and 0xd1 appear nowhere else; D2, F4 and AU1 use 0x80, 0x81, 0xb3, 0xb4, 0xc0 to 0xca and 0xea, each on its own tables (0xc1 is a D2 dispatch line and an F4 receipt file beside TC2's sale voucher, three tables, as `main` already repeats per-table ids).
+- **Shared lists grepped for a key used twice:** none in `BOS_PREFIXES` (29), `PERMISSION_KEYS` (112), `PLATFORM_ONLY_PERMISSIONS` (29), `nav.ts` (57 ids, links and labels), the command registry (143), the event catalogue (110), the journey users (18 keys), `en.json`, `js-budget.json`, the copy-lint button keys (362), the testing lists, `enum-sync`, `role-entity-matrix`, `grants`, `reader-parity`, the audit field and state-group lists, the seeded permissions, the role grants or the system matrix.
+- **Journey seeds:** D2's dispatch orders are `JRN/SO/2098-99/D001` to `D013` and F4's and AU1's seeds make no orders, so TC3's 9121 to 9123 clash with nothing.
+- **Typecheck right after the merges:** 12 of 12.
+
+**`.env`:** every key of `.env.example`; every database URL on 54331.
+
+**`integrate.sh` in parts** (each through `heavy.sh`, in the background):
+- **`install lint format copylint generated typecheck`:** `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0. Prettier found nothing.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 194; domain 3,438; web 1,390 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 84 files, 2,605 tests; domain 137 files, 1,986; web 51 files, 589 (2 skipped: J3's OCR cases). `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`:** `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, first run:
+  - audit "All found vulnerabilities were already reviewed and decided to be ignored", 5 ignored (5 moderate);
+  - build rc=0; jsbudget "Every page is within its budget (99 pages)";
+  - gitleaks "74 commits scanned", "no leaks found".
+
+  No budget was raised: `/price-master` is 252.3 of 253 kB with TC3's entry beside D2's and F4's, so the branch's only `js-budget.json` change is its own `/finance/reconciliation` entry (232.9 of 244 kB). The pages nearest their budgets are `/price-master`, `/inventory/stock/[entityId]/[itemId]` (251.8 of 252) and `/catalogue` (250.8 of 251).
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, each run on its own fresh database from `fresh-db.sh shakti-pg-tc3-ahead 54331`, then `db:migrate` and `db:seed`; the update run used `--update-snapshots=changed`, and the verify run used a second fresh database):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 296 passed, 1 skipped; 8 pictures changed | 296 passed, 1 skipped, nothing changed | `c0bf6528` |
+| desktop-dark | 280 passed, 17 skipped; 8 changed | 280 passed, 17 skipped, nothing changed | `9f01883d` |
+| phone | 280 passed, 17 skipped; 2 changed | 280 passed, 17 skipped, nothing changed | `d6e44d75` |
+
+The desktop-light skip is J3's `documents.spec.ts:48` upload, and the 17 skipped on the other two projects are the desktop-light-only journeys. No journey failed or was flaky.
+
+Each changed picture was measured against `main`'s, and I opened side-by-side crops of the home pages in each project:
+- **The menu's mask one entry (34 px) taller**, for Reconciliation, and nothing else (7,582 pixels in the 223 × 34 strip of the menu column), in six desktop pictures per theme: `admin` design, `agents` admin-agents, `finance` order payments for Accounts, `integrations` health, `inventory` stock-hubs and `pipelines` settings. These are the same six as at the last prep; `main` remade them for D2's and F4's entries without TC3's. Shorter pages for Accounts (`dispatch-sheet`, `expenses-new-claim`) clip the menu at the window, so their mask does not change.
+- **The home pages' Where to go cards gain the Reconciliation card** ("Link the Tally records that could not be matched to their orders."), after Tally checks, for Accounts and for the Executive, and the cards after it move along. Accounts' desktop page keeps its length (the card fills the empty last slot); the Executive's desktop page grows 20 px (2,854 to 2,874); on the phone both pages grow 110 px (Accounts 3,426 to 3,536, the Executive 6,890 to 7,000). These are `targets.spec.ts`'s Accounts and Executive home pictures in all three projects.
+- TC3's own pictures did not change. No changed picture shows today's date, a notice or another value that changes from run to run.
+
+**Commits:** the merges `8cc1ac6a` (`main` `7e0c3bd8`) and `35e153e2` (AU1 `9aa4a57d2`); the pictures `c0bf6528`, `9f01883d`, `d6e44d75` (tree `b91cb92e`). The final tree, with this entry, is in the report to the lead.
+
+**Not done here:** the pull request. With the `/price-master` raise dropped, `js-budget.json` still changes (TC3's own `/finance/reconciliation` entry), so it waits for the owner's `checks-ok`.
