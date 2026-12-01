@@ -143,6 +143,13 @@ const ACTIONS = {
   'inventory.stock.transfer': 'stockTransfer',
   'inventory.stock.adjust': 'stockAdjust',
   'inventory.stock.reverse': 'stockReverse',
+  // H3 stock counts
+  'inventory.count.start': 'countStart',
+  'inventory.count.record': 'countRecord',
+  'inventory.count.recount': 'countRecount',
+  'inventory.count.submit': 'countSubmit',
+  'inventory.count.post': 'countPost',
+  'inventory.count.cancel': 'countCancel',
   // R3 warranty claims
   'inventory.warranty.raise': 'warrantyRaise',
   'inventory.warranty.identify_serial': 'warrantyIdentifySerial',
@@ -355,6 +362,9 @@ const ACTIONS = {
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
   'finance.milestone.refresh': 'milestonesFellDue',
+  // FN4 stock valuation reconciliation.
+  'finance.stock_valuation.record': 'stockValuationRecord',
+  'finance.stock_valuation.revise': 'stockValuationRevise',
   // FN3 collections.
   'finance.reminder.send': 'paymentReminderSend',
   'finance.ageing.export': 'ageingExport',
@@ -885,6 +895,10 @@ const FIELD_KINDS = [
   ['quantity', 'number'],
   ['serialNo', 'text'],
   ['adjustNote', 'text'],
+  // Stock counts (H3)
+  ['countScope', 'text'],
+  ['serialsCounted', 'number'],
+  ['countNote', 'text'],
   // Reservations (H2)
   ['reservationState', 'reservationState'],
   ['expiresAt', 'time'],
@@ -1198,6 +1212,8 @@ const FIELD_KINDS = [
   ['paidAmount', 'money'],
   ['undoReason', 'reconUndo'],
   ['matchRefused', 'errorCode'],
+  // FN4 stock valuation reconciliation: the month checked, never a value.
+  ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

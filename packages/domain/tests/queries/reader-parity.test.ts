@@ -193,6 +193,12 @@ import {
   listStockBalances,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
+// H3 stock counts
+import {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from '../../src/queries/inventory/counts';
 // R3 warranty claims
 import {
   getWarrantyClaim,
@@ -219,6 +225,10 @@ import {
   listLinkedVouchers,
   listReconQueue,
 } from '../../src/queries/finance/reconciliation';
+import {
+  listStockValuationChecks,
+  readStockValuationHistory,
+} from '../../src/queries/finance/stock-valuation';
 // FN3 collections.
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
@@ -472,6 +482,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // FN1: an order's Payments tab, a company's payment terms and a proforma's print loader.
   readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
   listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
+  // FN4: a company's stock valuation checks, with finance.cost.read only.
+  listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
+  readStockValuationHistory: (ctx) =>
+    readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
@@ -514,6 +528,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // H3 stock counts
+  listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
+  getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
+  getStockCountReview: (ctx) => getStockCountReview(ctx, { countId: newId() }),
   // R3 warranty claims
   listWarrantyClaims: (ctx) => listWarrantyClaims(ctx, { entityId: 1, limit: 20 }),
   getWarrantyClaim: (ctx) => getWarrantyClaim(ctx, { entityId: 1, claimId: NO_CLAIM }),

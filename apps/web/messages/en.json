@@ -742,7 +742,32 @@
     "document_missing": "We could not find this document. It may have been unfiled, or you may not be allowed to see it.",
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
-    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there."
+    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there.",
+    "stock_count_live": "This company already has a stock count under way in this hub. Finish or cancel it before you start another.",
+    "stock_count_hub_transit": "Goods in transit can't be counted. Choose a godown or a factory.",
+    "stock_count_bin_outside": "That bin isn't part of this count. Choose a bin from the count's list.",
+    "stock_count_item_outside": "That item isn't part of this count. Choose an item from the count's list.",
+    "stock_count_started": "This count has already been started.",
+    "stock_count_not_counting": "This count is no longer open for counting. Refresh the page to see where it stands.",
+    "stock_count_serial_unknown": "We don't know this serial number for this item. Check the number, or ask the Inventory Manager to add it to stock.",
+    "stock_count_serial_counted_elsewhere": "This serial number has already been counted in another bin. Check the label and the bin.",
+    "stock_count_serial_pattern": "This serial number doesn't look like one of this item's. Check that you scanned the right label.",
+    "stock_count_uncounted": "Some items haven't been counted yet. Count every item in every bin, then try again.",
+    "stock_count_recount_open": "Some items are waiting to be counted again. Count them, then try again.",
+    "stock_count_missing": "We couldn't find that stock count. Refresh the page to see the current list.",
+    "stock_count_line_missing": "This count has no such item in that bin. Refresh the page and try again.",
+    "stock_count_serial_moved": "A serial number in this count has moved since it was counted. Ask for that item to be counted again, then post the count.",
+    "stock_count_serial_elsewhere": "A serial number counted here is recorded as on its way to another hub, with a customer or with a supplier. Check where it is before you post this count.",
+    "stock_count_serial_reserved": "A serial number in this count is reserved or picked for an order. Release the reservation or put the unit back first, then post the count.",
+    "stock_count_serial_faulty": "A serial number in this count is a faulty unit waiting on its warranty claim. Settle the faulty unit first, then post the count.",
+    "stock_count_reserved": "Part of an item counted short in this count is set aside for orders in that bin. Release or move those holds, then post the count.",
+    "stock_count_closed": "This count is already closed, so it can't be changed.",
+    "stock_count_transition": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
+    "stock_count_stamp": "This count's dates and notes change only with its own step. Refresh the page to see where it stands.",
+    "stock_count_transition_not_allowed": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
+    "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
+    "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
+    "stock_check_missing": "This month has no stock check yet. Record one first."
   },
   "auth": {
     "signIn": {
@@ -865,7 +890,9 @@
     "inventoryWarranty": "Warranty claims",
     "projectsSchedule": "Visit schedule",
     "financeAgeing": "Payments due by age",
-    "settingsDocumentRequirements": "Document requirements"
+    "settingsDocumentRequirements": "Document requirements",
+    "inventoryCounts": "Stock counts",
+    "stockValuationChecks": "Month-end stock check"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -981,7 +1008,9 @@
       "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
       "projectsSchedule": "Book and confirm engineers' visits to project sites",
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
-      "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed."
+      "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
+      "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
+      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end."
     },
     "progress": {
       "period": {
@@ -2326,7 +2355,15 @@
       "documentFile": "Filed a customer document",
       "documentUnfile": "Unfiled a customer document",
       "documentView": "Opened an identity or bank paper",
-      "documentRequirementSet": "Changed a document requirement"
+      "documentRequirementSet": "Changed a document requirement",
+      "countStart": "Stock count started",
+      "countRecord": "Item counted",
+      "countRecount": "Item asked to be counted again",
+      "countSubmit": "Stock count sent for review",
+      "countPost": "Stock count posted",
+      "countCancel": "Stock count cancelled",
+      "stockValuationRecord": "Month-end stock check recorded",
+      "stockValuationRevise": "Month-end stock check corrected"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2900,7 +2937,11 @@
       "unfiledReason": "Why it was unfiled",
       "stepKey": "Step",
       "mandatory": "Must be filed",
-      "acceptedKinds": "Kinds it takes"
+      "acceptedKinds": "Kinds it takes",
+      "countScope": "What the count covers",
+      "serialsCounted": "Serial numbers counted",
+      "countNote": "Note on the count",
+      "monthEnd": "Month ending"
     },
     "values": {
       "percent": "{value}%",
@@ -3437,6 +3478,36 @@
       "cancelled": "Cancelled",
       "printed": "Printed on {date}",
       "fileName": "Purchase order {number}.pdf"
+    },
+    "stockCount": {
+      "title": "Stock count sheet",
+      "fileTitle": "Stock count sheet, {hub}",
+      "company": "Company",
+      "hub": "Hub",
+      "scope": "What was counted",
+      "started": "Started",
+      "startedBy": "Started by",
+      "state": "Status",
+      "posted": "Posted",
+      "note": "Note",
+      "columns": {
+        "bin": "Bin",
+        "item": "Item",
+        "serial": "Serial number",
+        "atStart": "At the start",
+        "moved": "Moved",
+        "expected": "Records",
+        "counted": "Counted",
+        "variance": "Difference",
+        "value": "Value"
+      },
+      "netValue": "Net value of the differences",
+      "notCounted": "Not counted",
+      "printedOn": "Printed on {date}",
+      "signCounted": "Counted by",
+      "signReviewed": "Reviewed by",
+      "signApproved": "Approved by",
+      "print": "Print"
     }
   },
   "imports": {
@@ -4877,7 +4948,8 @@
       "procurement_po_approve": "Approve purchase orders",
       "procurement_reorder_draft": "Draft purchase orders when stock falls below its reorder level",
       "procurement_po_print": "Print a purchase order for its vendor and email it",
-      "finance_reminders_process": "Remind customers on WhatsApp of payments due"
+      "finance_reminders_process": "Remind customers on WhatsApp of payments due",
+      "inventory_count_record": "Count stock"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -7825,7 +7897,8 @@
         "searchHelper": "The start of the stock code, or words of the name.",
         "apply": "Show stock",
         "clearFilters": "Clear filters"
-      }
+      },
+      "countingHidden": "Some stock is being counted, so it doesn't show here. It shows again once the count is posted."
     },
     "movements": {
       "caption": "Stock movements, newest first",
@@ -7897,7 +7970,9 @@
         "onHand": "On hand",
         "reserved": "Reserved"
       },
-      "moveBins": "Move between bins"
+      "moveBins": "Move between bins",
+      "countingHidden": "Some of this item's stock is being counted, so it doesn't show here. It shows again once the count is posted.",
+      "countingNone": "This item's stock is being counted, so it doesn't show here. It shows again once the count is posted."
     },
     "hubs": {
       "title": "Hubs and bins",
@@ -8032,6 +8107,189 @@
       "saved": "Reorder rule saved.",
       "remove": "Remove",
       "removeLabel": "Remove the rule for {hub}"
+    },
+    "counts": {
+      "title": "Stock counts",
+      "intro": "Count what a hub holds. Counters see the bins and items, never what the records expect; the Inventory Manager reviews what differs and posts it.",
+      "company": "Company",
+      "state": "Status",
+      "allStates": "All counts",
+      "apply": "Show counts",
+      "filters": "Choose the counts to show",
+      "caption": "Stock counts, newest first",
+      "empty": "No stock counts match.",
+      "loadMore": "Show more counts",
+      "columns": {
+        "hub": "Hub",
+        "scope": "What is counted",
+        "state": "Status",
+        "started": "Started",
+        "startedBy": "Started by",
+        "open": "Open"
+      },
+      "scopes": {
+        "hub": "The whole hub",
+        "bins": "{count, plural, one {# chosen bin} other {# chosen bins}}",
+        "items": "{count, plural, one {# chosen item} other {# chosen items}}"
+      },
+      "states": {
+        "open": "Not started",
+        "counting": "Counting",
+        "review": "In review",
+        "posted": "Posted",
+        "cancelled": "Cancelled"
+      },
+      "openCount": "Count",
+      "openReview": "Review",
+      "openFor": "Open the count of {hub}",
+      "start": {
+        "open": "Start a count",
+        "title": "Start a stock count",
+        "intro": "What the records hold now is kept for the review. Counters will not see it.",
+        "company": "Company",
+        "hub": "Hub",
+        "noHubs": "There is no hub to count. Set up a hub and its bins first.",
+        "scope": "What to count",
+        "scopeHub": "The whole hub",
+        "scopeBins": "Chosen bins",
+        "scopeItems": "Chosen items",
+        "bins": "Bins to count",
+        "binsMissing": "Choose at least one bin.",
+        "items": "Items to count",
+        "itemsMissing": "Add at least one item.",
+        "submit": "Start count",
+        "started": "Count started."
+      },
+      "findItem": {
+        "label": "Find an item",
+        "helper": "Type part of its code or name.",
+        "search": "Find",
+        "results": "Items found",
+        "none": "No item matches. Check the code or name.",
+        "add": "Add",
+        "addItem": "Add {name}",
+        "remove": "Remove",
+        "removeItem": "Remove {name}",
+        "chosen": "Chosen items"
+      },
+      "sheet": {
+        "title": "Stock count",
+        "heading": "Count {hub}",
+        "intro": "Count what you find in each bin, item by item. Enter what you see on the shelf.",
+        "chooseBin": "Bin to count",
+        "allBins": "All bins",
+        "binChoice": "{bin}: {count, plural, =0 {all counted} one {# item left} other {# items left}}",
+        "progress": "{count, plural, =0 {Every item is counted.} one {# item still to count.} other {# items still to count.}}",
+        "recountProgress": "{count, plural, one {# item to count again.} other {# items to count again.}}",
+        "bin": "Bin {bin}",
+        "binList": "Items in bin {bin}",
+        "empty": "Nothing is listed to count here. Add any item you find below.",
+        "toCount": "To count",
+        "counted": "Counted",
+        "recount": "Count again",
+        "youEntered": "You entered {qty}",
+        "youFound": "{count, plural, =0 {You found no serial numbers} one {You found # serial number} other {You found # serial numbers}}",
+        "countItem": "Count {name}",
+        "countButton": "Count",
+        "changeButton": "Change",
+        "change": "Change count of {name}",
+        "qty": "Quantity counted",
+        "qtyHelper": "In {unit}. Enter 0 if there is none.",
+        "qtyInvalid": "Enter zero or more, with up to three decimals.",
+        "serial": "Serial number",
+        "serialHelper": "Scan or type a serial number, then press Add.",
+        "addSerial": "Add",
+        "serialRepeat": "You have already added this serial number.",
+        "serialPattern": "This doesn't look like a serial number of this item. Check the label.",
+        "serialsFound": "Serial numbers found",
+        "noSerials": "No serial numbers added. Save to record that none are here.",
+        "removeSerial": "Remove {serial}",
+        "remove": "Remove",
+        "save": "Save count",
+        "saved": "Count saved.",
+        "close": "Close",
+        "found": "Found an item that isn't listed?",
+        "foundIntro": "Choose the bin, find the item, then count it.",
+        "foundBin": "Bin",
+        "foundCount": "Count it",
+        "submit": "Send for review",
+        "submitted": "Sent for review.",
+        "submitHint": "Count every item, and every item asked for again, before you send the count for review.",
+        "closed": "This count is not open for counting. {state}.",
+        "reviewLink": "Review this count",
+        "back": "Back to stock counts"
+      },
+      "printSheet": {
+        "title": "Stock count sheet",
+        "intro": "The count as it stands, for the record. Print it and have it signed.",
+        "print": "Print sheet",
+        "frame": "Stock count sheet"
+      },
+      "review": {
+        "title": "Review stock count",
+        "heading": "Review the count of {hub}",
+        "intro": "Each line shows what the records held when it was counted, with what moved in the bin during the count. Ask for anything that looks wrong to be counted again.",
+        "caption": "What was counted, against the records",
+        "noLines": "Nothing was listed or found in this count.",
+        "columns": {
+          "bin": "Bin",
+          "item": "Item",
+          "serial": "Serial number",
+          "atStart": "At the start",
+          "moved": "Moved during the count",
+          "expected": "Records when counted",
+          "counted": "Counted",
+          "variance": "Difference",
+          "value": "Value",
+          "actions": "Actions"
+        },
+        "firstCount": "First count {qty}",
+        "notCounted": "Not counted yet",
+        "recountOpen": "Asked again",
+        "recount": "Count again",
+        "recountItem": "Count again: {name} in bin {bin}",
+        "recountAsked": "Asked for that item to be counted again.",
+        "netValue": "Net value of the differences: {value}",
+        "movementsCaption": "Stock moved in the counted bins since the count started",
+        "movementsEmpty": "No stock moved in the counted bins during the count.",
+        "moreMovements": "Only the latest 200 movements are shown.",
+        "movementColumns": {
+          "movedAt": "When",
+          "reason": "Why",
+          "item": "Item",
+          "from": "From",
+          "to": "To",
+          "qty": "Quantity"
+        },
+        "notReady": "The count can be posted once it is in review, every item is counted and nothing is waiting to be counted again.",
+        "blocked": "Some lines can't be posted yet, and each says why. Settle them, then post the count.",
+        "print": "Print sheet",
+        "newTab": " (opens in a new tab)",
+        "back": "Back to stock counts",
+        "countLink": "Open the counting screen",
+        "post": {
+          "title": "Post this count",
+          "intro": "Each difference becomes a stock movement, so the records then match what was counted.",
+          "note": "Note for the records",
+          "noteHelper": "Why the stock differs, 3 to 300 characters. It is kept with every movement.",
+          "noteInvalid": "Write 3 to 300 characters.",
+          "serialNote": "Why {serial} is missing (optional)",
+          "serialNoteInvalid": "Write 3 to 300 characters, or leave it empty.",
+          "submit": "Post count",
+          "posted": "Count posted. The stock now matches what was counted."
+        },
+        "cancel": {
+          "open": "Cancel count",
+          "title": "Cancel this count",
+          "intro": "Nothing will move. Counters can no longer count it.",
+          "reason": "Reason",
+          "reasonHelper": "3 to 300 characters.",
+          "reasonInvalid": "Write 3 to 300 characters.",
+          "submit": "Cancel count",
+          "keep": "Keep count",
+          "cancelled": "Count cancelled."
+        }
+      }
     }
   },
   "loans": {
@@ -9366,6 +9624,85 @@
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
       "savedToast": "Requirement saved."
+    }
+  },
+  "stockValuation": {
+    "title": "Month-end stock check",
+    "intro": "At the end of each month, set Tally's closing stock value beside the value of the stock Shakti Prime holds on that day. Shakti Prime keeps the record; any adjustment is made in Tally.",
+    "company": "Company",
+    "monthLabel": "{month} {year}",
+    "months": {
+      "january": "January",
+      "february": "February",
+      "march": "March",
+      "april": "April",
+      "may": "May",
+      "june": "June",
+      "july": "July",
+      "august": "August",
+      "september": "September",
+      "october": "October",
+      "november": "November",
+      "december": "December"
+    },
+    "list": {
+      "title": "Checked months"
+    },
+    "caption": "Months checked against Tally, newest first",
+    "empty": "No month has been checked yet.",
+    "loadMore": "Show older months",
+    "columns": {
+      "month": "Month",
+      "bosValue": "Stock value in Shakti Prime",
+      "tallyValue": "Tally closing stock",
+      "difference": "Difference",
+      "recorded": "Last recorded"
+    },
+    "corrected": "Corrected, version {version}",
+    "source": {
+      "entered": "Typed in from Tally",
+      "connector": "Read from Tally's stock summary"
+    },
+    "record": {
+      "title": "Record a month",
+      "intro": "Choose a month that has ended and type Tally's closing stock value for its last day. The stock value in Shakti Prime is read when you record it and stays as it was then.",
+      "month": "Month",
+      "year": "Year",
+      "monthOpen": "This month isn't over yet. Choose a month that has ended.",
+      "monthChecked": "This month is already recorded. Open it from the list below to correct it.",
+      "tallyValue": "Tally closing stock value",
+      "tallyValueHelper": "In rupees, as Tally's stock summary shows it for the month's last day.",
+      "valueInvalid": "Type an amount in rupees, such as 12,45,000.50.",
+      "note": "Note",
+      "noteHelper": "Optional. Say what explains the difference, if you know.",
+      "record": "Record check",
+      "done": "The stock check for {month} is recorded."
+    },
+    "month": {
+      "title": "{month}",
+      "none": "This month has no stock check yet.",
+      "bosValue": "Stock value in Shakti Prime",
+      "tallyValue": "Tally closing stock",
+      "difference": "Difference (Shakti Prime less Tally)",
+      "source": "Tally's figure",
+      "noteTerm": "Note",
+      "noNote": "No note",
+      "edit": "Correct figures",
+      "history": "History",
+      "version": "Version {version}",
+      "recordedBy": "Recorded <when></when> by {name}",
+      "someone": "a former member of staff",
+      "versionFigures": "Tally closing stock <tally></tally>, difference <difference></difference>",
+      "reason": "Why it was corrected: {reason}",
+      "note": "Note: {note}"
+    },
+    "correct": {
+      "title": "Correct {month}",
+      "intro": "Type Tally's figure and the note as they should be. The stock value in Shakti Prime stays as first recorded, and the earlier figures stay in the history.",
+      "reason": "Why it is being corrected",
+      "reasonMissing": "Say why the figures are being corrected.",
+      "submit": "Save correction",
+      "done": "The stock check for {month} is corrected."
     }
   }
 }

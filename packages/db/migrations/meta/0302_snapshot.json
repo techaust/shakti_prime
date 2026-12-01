@@ -1,6 +1,6 @@
 {
-  "id": "b1cb3652-2b45-4db7-9c68-c73dfdae502f",
-  "prevId": "83d3fd2a-b751-439a-8a37-4a3cce34619f",
+  "id": "1ab2dac2-cedd-45d8-b75e-24755004695f",
+  "prevId": "968d1cba-9be8-48a3-8fe3-f17ba3dceea7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16082,355 +16082,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.payments": {
-      "name": "payments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_milestone_id": {
-          "name": "payment_milestone_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tally_voucher_id": {
-          "name": "tally_voucher_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reconciliation_link_id": {
-          "name": "reconciliation_link_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "paid_on": {
-          "name": "paid_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "payments_link_milestone_unique": {
-          "name": "payments_link_milestone_unique",
-          "columns": [
-            {
-              "expression": "reconciliation_link_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "payment_milestone_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"payments\".\"reverses_id\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_order_idx": {
-          "name": "payments_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_milestone_idx": {
-          "name": "payments_milestone_idx",
-          "columns": [
-            {
-              "expression": "payment_milestone_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_voucher_idx": {
-          "name": "payments_voucher_idx",
-          "columns": [
-            {
-              "expression": "tally_voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_link_idx": {
-          "name": "payments_link_idx",
-          "columns": [
-            {
-              "expression": "reconciliation_link_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_account_idx": {
-          "name": "payments_account_idx",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_entity_paid_idx": {
-          "name": "payments_entity_paid_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "paid_on",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "payments_entity_id_entities_id_fk": {
-          "name": "payments_entity_id_entities_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_account_id_accounts_id_fk": {
-          "name": "payments_account_id_accounts_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_payment_milestone_id_payment_milestones_id_fk": {
-          "name": "payments_payment_milestone_id_payment_milestones_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "payment_milestones",
-          "columnsFrom": [
-            "payment_milestone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_tally_voucher_id_tally_vouchers_id_fk": {
-          "name": "payments_tally_voucher_id_tally_vouchers_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "tally_vouchers",
-          "columnsFrom": [
-            "tally_voucher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_reconciliation_link_id_reconciliation_links_id_fk": {
-          "name": "payments_reconciliation_link_id_reconciliation_links_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "reconciliation_links",
-          "columnsFrom": [
-            "reconciliation_link_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_reverses_id_payments_id_fk": {
-          "name": "payments_reverses_id_payments_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "payments",
-          "columnsFrom": [
-            "reverses_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_created_by_principals_id_fk": {
-          "name": "payments_created_by_principals_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_order_entity_account_fk": {
-          "name": "payments_order_entity_account_fk",
-          "tableFrom": "payments",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id",
-            "account_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "payments_reverses_unique": {
-          "name": "payments_reverses_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "reverses_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "payments_source_check": {
-          "name": "payments_source_check",
-          "value": "\"payments\".\"source\" in ('tally_receipt', 'tally_credit_note')"
-        },
-        "payments_amount_check": {
-          "name": "payments_amount_check",
-          "value": "\"payments\".\"amount\" <> 0 and (\"payments\".\"reverses_id\" is null) = (\"payments\".\"amount\" > 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.permissions": {
       "name": "permissions",
       "schema": "",
@@ -22047,270 +21698,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.reconciliation_links": {
-      "name": "reconciliation_links",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tally_voucher_id": {
-          "name": "tally_voucher_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "voucher_alter_id": {
-          "name": "voucher_alter_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref_type": {
-          "name": "ref_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref_id": {
-          "name": "ref_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "method": {
-          "name": "method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "applied": {
-          "name": "applied",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "undo_reason": {
-          "name": "undo_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "reconciliation_links_reverses_unique": {
-          "name": "reconciliation_links_reverses_unique",
-          "columns": [
-            {
-              "expression": "reverses_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reconciliation_links_voucher_idx": {
-          "name": "reconciliation_links_voucher_idx",
-          "columns": [
-            {
-              "expression": "tally_voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reconciliation_links_order_idx": {
-          "name": "reconciliation_links_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reconciliation_links_entity_created_idx": {
-          "name": "reconciliation_links_entity_created_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "reconciliation_links_entity_id_entities_id_fk": {
-          "name": "reconciliation_links_entity_id_entities_id_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reconciliation_links_tally_voucher_id_tally_vouchers_id_fk": {
-          "name": "reconciliation_links_tally_voucher_id_tally_vouchers_id_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "tally_vouchers",
-          "columnsFrom": [
-            "tally_voucher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reconciliation_links_reverses_id_reconciliation_links_id_fk": {
-          "name": "reconciliation_links_reverses_id_reconciliation_links_id_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "reconciliation_links",
-          "columnsFrom": [
-            "reverses_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reconciliation_links_created_by_principals_id_fk": {
-          "name": "reconciliation_links_created_by_principals_id_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reconciliation_links_order_entity_fk": {
-          "name": "reconciliation_links_order_entity_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reconciliation_links_ref_type_check": {
-          "name": "reconciliation_links_ref_type_check",
-          "value": "\"reconciliation_links\".\"ref_type\" in ('sales_order', 'proforma', 'project')"
-        },
-        "reconciliation_links_method_check": {
-          "name": "reconciliation_links_method_check",
-          "value": "\"reconciliation_links\".\"method\" is null or \"reconciliation_links\".\"method\" in ('buyer_order_no', 'gstin', 'phone', 'manual')"
-        },
-        "reconciliation_links_undo_reason_check": {
-          "name": "reconciliation_links_undo_reason_check",
-          "value": "\"reconciliation_links\".\"undo_reason\" is null or \"reconciliation_links\".\"undo_reason\" in ('unlinked', 'altered', 'tombstoned')"
-        },
-        "reconciliation_links_kind_check": {
-          "name": "reconciliation_links_kind_check",
-          "value": "(\"reconciliation_links\".\"reverses_id\" is null) = (\"reconciliation_links\".\"method\" is not null)\n       and (\"reconciliation_links\".\"reverses_id\" is null) = (\"reconciliation_links\".\"undo_reason\" is null)"
-        },
-        "reconciliation_links_applied_check": {
-          "name": "reconciliation_links_applied_check",
-          "value": "\"reconciliation_links\".\"applied\" >= 0"
-        },
-        "reconciliation_links_alter_id_check": {
-          "name": "reconciliation_links_alter_id_check",
-          "value": "\"reconciliation_links\".\"voucher_alter_id\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.referral_partners": {
       "name": "referral_partners",
       "schema": "",
@@ -26681,6 +26068,158 @@
         "stock_movements_note_check": {
           "name": "stock_movements_note_check",
           "value": "\"stock_movements\".\"note\" is null or char_length(\"stock_movements\".\"note\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_valuation_checks": {
+      "name": "stock_valuation_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_end": {
+          "name": "month_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bos_value": {
+          "name": "bos_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_value": {
+          "name": "tally_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_source": {
+          "name": "tally_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "difference": {
+          "name": "difference",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "bos_value - tally_value",
+            "type": "stored"
+          }
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revise_reason": {
+          "name": "revise_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stock_valuation_checks_entity_id_entities_id_fk": {
+          "name": "stock_valuation_checks_entity_id_entities_id_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_valuation_checks_created_by_fk": {
+          "name": "stock_valuation_checks_created_by_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stock_valuation_checks_version_unique": {
+          "name": "stock_valuation_checks_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "month_end",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stock_valuation_checks_version_check": {
+          "name": "stock_valuation_checks_version_check",
+          "value": "\"stock_valuation_checks\".\"version\" >= 1"
+        },
+        "stock_valuation_checks_month_end_check": {
+          "name": "stock_valuation_checks_month_end_check",
+          "value": "extract(day from \"stock_valuation_checks\".\"month_end\" + 1) = 1"
+        },
+        "stock_valuation_checks_values_check": {
+          "name": "stock_valuation_checks_values_check",
+          "value": "\"stock_valuation_checks\".\"bos_value\" >= 0 and \"stock_valuation_checks\".\"tally_value\" >= 0"
+        },
+        "stock_valuation_checks_tally_source_check": {
+          "name": "stock_valuation_checks_tally_source_check",
+          "value": "\"stock_valuation_checks\".\"tally_source\" in ('entered', 'connector')"
+        },
+        "stock_valuation_checks_note_check": {
+          "name": "stock_valuation_checks_note_check",
+          "value": "\"stock_valuation_checks\".\"note\" is null or length(btrim(\"stock_valuation_checks\".\"note\")) between 1 and 500"
+        },
+        "stock_valuation_checks_reason_check": {
+          "name": "stock_valuation_checks_reason_check",
+          "value": "(\"stock_valuation_checks\".\"version\" = 1) = (\"stock_valuation_checks\".\"revise_reason\" is null)\n       and (\"stock_valuation_checks\".\"revise_reason\" is null or length(btrim(\"stock_valuation_checks\".\"revise_reason\")) between 1 and 300)"
         }
       },
       "isRLSEnabled": false
