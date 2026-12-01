@@ -32,6 +32,9 @@ export const JOB_SCHEDULES = {
   // J9: half past noon UTC, six in the evening in India, the day before each visit: the day's
   // confirmations are in, and the customer has the evening to make ready.
   'project-reminders': '30 12 * * *',
+  // D2: a quarter past each hour, away from the sweep and the check, for the e-way bills on the
+  // road.
+  'eway-watch': '15 * * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

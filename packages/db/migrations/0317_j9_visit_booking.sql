@@ -37,4 +37,4 @@ CREATE INDEX "visit_offers_milestone_idx" ON "visit_offers" USING btree ("milest
 CREATE INDEX "visit_offers_engineer_idx" ON "visit_offers" USING btree ("engineer_id");--> statement-breakpoint
 CREATE INDEX "visit_offers_slot_idx" ON "visit_offers" USING btree ("slot_id");--> statement-breakpoint
 ALTER TABLE "whatsapp_milestone_sends" ADD CONSTRAINT "whatsapp_milestone_sends_subject_unique" UNIQUE("milestone","subject_kind","subject_id","occasion");--> statement-breakpoint
-ALTER TABLE "whatsapp_milestone_sends" ADD CONSTRAINT "whatsapp_milestone_sends_subject_kind_check" CHECK ("whatsapp_milestone_sends"."subject_kind" in ('quote', 'sales_order', 'project')) NOT VALID;
+ALTER TABLE "whatsapp_milestone_sends" ADD CONSTRAINT "whatsapp_milestone_sends_subject_kind_check" CHECK ("whatsapp_milestone_sends"."subject_kind" in ('quote', 'sales_order', 'dispatch', 'project')) NOT VALID;

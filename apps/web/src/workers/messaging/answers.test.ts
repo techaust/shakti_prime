@@ -125,6 +125,7 @@ describe('a milestone’s values (WA-01)', () => {
     threadId: null,
     alreadySent: false,
     visit: null,
+    detailRef: null,
   };
 
   it('gives a quote its number, total and the date it is valid until, an order its number and total', () => {
@@ -136,6 +137,18 @@ describe('a milestone’s values (WA-01)', () => {
     expect(
       milestoneValues('order_confirmed', { ...subject, ref: 'SMP/SO/1', validUntil: null }),
     ).toEqual(['SMP/SO/1', '₹67,200.00']);
+  });
+
+  it('gives a dispatch its order number and its delivery challan number, and no amount', () => {
+    expect(
+      milestoneValues('dispatched', {
+        ...subject,
+        ref: 'SMP/SO/1',
+        grandTotal: null,
+        validUntil: null,
+        detailRef: 'SMP/DC/2026-27/0003',
+      }),
+    ).toEqual(['SMP/SO/1', 'SMP/DC/2026-27/0003']);
   });
 });
 

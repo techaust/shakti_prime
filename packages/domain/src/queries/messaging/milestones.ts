@@ -17,20 +17,25 @@ type Ctx = Pick<RequestContext, 'tx'>;
 /** What a milestone of one subject carries, as the platform reads it to make the template's values. */
 export interface MilestoneSubject {
   accountId: string;
-  /** The quote's or the order's number. */
+  /** The quote's or the order's number (a dispatch's order's, D2; the project's, J9). */
   ref: string;
-  /** The grand total as stored (`numeric(14,2)`), for the worker to format, never to compute. */
-  grandTotal: string;
+  /**
+   * The grand total as stored (`numeric(14,2)`), for the worker to format, never to compute; null
+   * for a dispatch (D2) or a project (J9), whose messages carry no amount.
+   */
+  grandTotal: string | null;
   /** The end of a quote's validity; null for an order. */
   validUntil: Date | null;
   state: string;
   /** The customer's chat the milestone would go to; null when they have none with a number. */
   threadId: string | null;
   alreadySent: boolean;
+  /** D2: a dispatch's delivery challan number; null for a quote, an order or a project. */
+  detailRef: string | null;
   /**
    * J9: a project's visit (the milestone named its `slotId`): when it starts, who comes (the
    * engineer's name, or the crew's) and which they are (`e:<id>` or `c:<id>`, passed back with the
-   * send so a visit given to another since is not due); null for a quote or an order.
+   * send so a visit given to another since is not due); null for a quote, an order or a dispatch.
    */
   visit: { startsAt: Date; with: string; who: string } | null;
 }
@@ -54,7 +59,7 @@ export async function readMilestoneSubject(
 ): Promise<MilestoneSubject | null> {
   const [r] = (await ctx.tx.execute(sql`
     select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent,
-           visit_starts_at, visit_with, visit_who
+           detail_ref, visit_starts_at, visit_with, visit_who
       from app.whatsapp_milestone_subject(${input.entityId}::smallint, ${input.milestone},
                                           ${input.subjectKind}, ${input.subjectId}::uuid,
                                           ${input.threadId}::uuid,
@@ -66,6 +71,7 @@ export async function readMilestoneSubject(
     subject_state: string;
     thread_id: string | null;
     already_sent: boolean;
+    detail_ref: string | null;
     visit_starts_at: Date | string | null;
     visit_with: string | null;
     visit_who: string | null;
@@ -74,12 +80,13 @@ export async function readMilestoneSubject(
   return {
     accountId: r.account_id,
     ref: r.ref,
-    // A project has no total; the visit milestones never read it.
-    grandTotal: r.grand_total ?? '0.00',
+    // Null for a dispatch (D2) and a project (J9), whose messages carry no amount.
+    grandTotal: r.grand_total,
     validUntil: r.valid_until === null ? null : new Date(r.valid_until),
     state: r.subject_state,
     threadId: r.thread_id,
     alreadySent: r.already_sent,
+    detailRef: r.detail_ref,
     visit:
       r.visit_starts_at === null || r.visit_with === null || r.visit_who === null
         ? null

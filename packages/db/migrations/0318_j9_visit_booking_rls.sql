@@ -12,7 +12,7 @@
 -- from then on, so only a person confirms it.
 
 -- 1. projects.reminders.process is platform-only, like the other workers' grants: every key of the
---    latest definition (FN3's 0296, finance.reminders.process included), kept, and this one.
+--    latest definition (D2's 0310: FN3's list and inventory.eway.watch), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -30,6 +30,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'tally.connector.sync',
                -- FN3 payment reminders
                'finance.reminders.process',
+               -- D2 the e-way bill watch
+               'inventory.eway.watch',
                -- J9 visit reminders
                'projects.reminders.process']::text[]
 $$;
@@ -334,11 +336,11 @@ revoke execute on function app.visit_milestone_occasion(text, uuid, timestamptz)
 grant execute on function app.visit_milestone_occasion(text, uuid, timestamptz) to app_user, app_reader;
 --> statement-breakpoint
 
--- 9. A milestone's subject as the platform reads it to make the template's values (0201), now also
---    a project's visit (`p_slot`): the project's number, the visit's state and start, and who
+-- 9. A milestone's subject as the platform reads it to make the template's values (D2's 0310), now
+--    also a project's visit (`p_slot`): the project's number, the visit's state and start, and who
 --    comes (the engineer's name, or the crew's), and whether the milestone was already sent or held
 --    for the visit at that time (`visit_booked`) or on that day (`visit_reminder`). Every clause
---    for a quote or an order is the latest definition's (0201), unchanged.
+--    for a quote, an order or a dispatch is the latest definition's (D2's 0310), unchanged.
 drop function if exists app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid);
 --> statement-breakpoint
 create or replace function app.whatsapp_milestone_subject(
@@ -352,6 +354,7 @@ create or replace function app.whatsapp_milestone_subject(
     subject_state text,
     thread_id uuid,
     already_sent boolean,
+    detail_ref text,
     visit_starts_at timestamptz,
     visit_with text
   )
@@ -362,6 +365,7 @@ declare
   v_total numeric;
   v_valid timestamptz;
   v_state text;
+  v_detail text;
   v_starts timestamptz;
   v_with text;
   v_occasion text := '';
@@ -383,6 +387,13 @@ begin
     select so.account_id, so.so_no, so.grand_total, null::timestamptz, so.state
       into v_account, v_ref, v_total, v_valid, v_state
       from public.sales_orders so where so.id = p_subject_id and so.entity_id = p_entity;
+  elsif p_subject_kind = 'dispatch' then
+    select so.account_id, so.so_no, null::numeric, null::timestamptz, d.state, c.challan_no
+      into v_account, v_ref, v_total, v_valid, v_state, v_detail
+      from public.dispatches d
+      join public.sales_orders so on so.id = d.sales_order_id
+      left join public.delivery_challans c on c.dispatch_id = d.id
+     where d.id = p_subject_id and d.entity_id = p_entity and d.kind = 'delivery';
   elsif p_subject_kind = 'project' then
     select p.account_id, p.project_no, s.state, s.starts_at, coalesce(e.display_name, c.name)
       into v_account, v_ref, v_state, v_starts, v_with
@@ -393,7 +404,7 @@ begin
      where p.id = p_subject_id and p.entity_id = p_entity and s.id = p_slot;
     v_occasion := app.visit_milestone_occasion(p_milestone, p_slot, v_starts);
   else
-    raise exception 'a milestone is of a quote, an order or a project' using errcode = 'check_violation';
+    raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
   end if;
   if v_account is null then
     return;
@@ -407,7 +418,7 @@ begin
            exists (select 1 from public.whatsapp_milestone_sends s
                     where s.milestone = p_milestone and s.subject_kind = p_subject_kind
                       and s.subject_id = p_subject_id and s.occasion = v_occasion),
-           v_starts, v_with;
+           v_detail, v_starts, v_with;
 end
 $$;
 --> statement-breakpoint
@@ -416,13 +427,13 @@ revoke execute on function app.whatsapp_milestone_subject(smallint, text, text, 
 grant execute on function app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 10. The milestone queued once (0227), now also a project's visit milestones, once per visit and
---     time (`occasion`): `visit_booked` is due for a confirmed visit still ahead, of a project in
+-- 10. The milestone queued once (D2's 0310), now also a project's visit milestones, once per visit
+--     and time (`occasion`): `visit_booked` is due for a confirmed visit still ahead, of a project in
 --     progress, at the start the caller made the values from (`p_visit_at`: a visit moved since is
 --     `not_due`, and its own move tells the customer); `visit_reminder` for a confirmed visit of a
 --     project in progress starting the next day in India, at that start. A template not approved
---     holds it, recorded once (WA-01). Every clause for a quote or an order is the latest
---     definition's (0227), unchanged.
+--     holds it, recorded once (WA-01). Every clause for a quote, an order or a dispatch is the
+--     latest definition's (D2's 0310), unchanged.
 drop function if exists app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid);
 --> statement-breakpoint
 create or replace function app.whatsapp_queue_milestone(
@@ -478,6 +489,12 @@ begin
     select so.account_id, case when so.confirmed_at is null then 'draft' else 'confirmed' end
       into v_account, v_state
       from public.sales_orders so where so.id = p_subject_id and so.entity_id = p_entity;
+  elsif p_subject_kind = 'dispatch' then
+    select so.account_id, case when d.kind <> 'delivery' then 'not_delivery' else d.state end
+      into v_account, v_state
+      from public.dispatches d
+      join public.sales_orders so on so.id = d.sales_order_id
+     where d.id = p_subject_id and d.entity_id = p_entity;
   elsif p_subject_kind = 'project' then
     select p.account_id, p.state, s.state, s.starts_at
       into v_account, v_project_state, v_state, v_starts
@@ -487,7 +504,7 @@ begin
        for share of s;
     v_occasion := app.visit_milestone_occasion(p_milestone, p_slot, v_starts);
   else
-    raise exception 'a milestone is of a quote, an order or a project' using errcode = 'check_violation';
+    raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
   end if;
   if v_account is null then
     raise exception 'the subject is not of the company' using errcode = '42501';
@@ -495,6 +512,8 @@ begin
   if (p_milestone = 'quote_sent' and (p_subject_kind <> 'quote' or v_state <> 'sent'))
      or (p_milestone = 'order_confirmed'
          and (p_subject_kind <> 'sales_order' or v_state <> 'confirmed'))
+     or (p_milestone = 'dispatched'
+         and (p_subject_kind <> 'dispatch' or v_state not in ('in_transit', 'delivered')))
      or (p_milestone = 'visit_booked'
          and (p_subject_kind <> 'project' or v_project_state <> 'active'
               or v_state <> 'confirmed' or v_starts <= pg_catalog.now()
@@ -504,7 +523,8 @@ begin
               or v_state <> 'confirmed' or p_visit_at is null or v_starts <> p_visit_at
               or (v_starts at time zone 'Asia/Kolkata')::date
                  <> (pg_catalog.now() at time zone 'Asia/Kolkata')::date + 1))
-     or p_milestone not in ('quote_sent', 'order_confirmed', 'visit_booked', 'visit_reminder') then
+     or p_milestone not in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked',
+                             'visit_reminder') then
     return query select 'not_due'::text, null::uuid, null::uuid;
     return;
   end if;

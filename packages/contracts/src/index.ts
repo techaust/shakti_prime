@@ -35,6 +35,8 @@ export * from './inventory/warranty';
 export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
+// D2 dispatch, challans and the e-way bill gate
+export * from './inventory/dispatch';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

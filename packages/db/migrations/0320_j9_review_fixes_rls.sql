@@ -1,5 +1,5 @@
 -- J9 review fixes (docs/runs/phase4/j9-visit-booking.md, Review of 30-11-2026). Every function
--- redefined here is its latest definition (0301) with only the lines named changed.
+-- redefined here is its latest definition (0318) with only the lines named changed.
 -- 1. A visit offer is bound to the assistant's reply that carries its times (`action_id`), and a
 --    time is picked only once that very draft was sent to the customer, not failed, its words
 --    still naming the picked time: an unrelated message no longer counts, and in Shadow, where no
@@ -7,11 +7,11 @@
 -- 2. `visit_booked` is decided against what the customer was last told of the visit: its start and
 --    who comes (`app.visit_booked_occasion()`), so a move back to an earlier time, or another
 --    engineer or crew at the same time, is told again.
--- 3. A pick locks every time of its offer, beside the partial unique index of 0302.
+-- 3. A pick locks every time of its offer, beside the partial unique index of 0319.
 -- 7. The busy times the Concierge's slot finder reads give each visit's distance from the
 --    project's own site, never another customer's coordinates.
 
--- 7. app.visit_offer_busy(): 0301's, with `distance_km` in place of `lat` and `lng`.
+-- 7. app.visit_offer_busy(): 0318's, with `distance_km` in place of `lat` and `lng`.
 drop function if exists app.visit_offer_busy(uuid, timestamptz, timestamptz);
 --> statement-breakpoint
 create or replace function app.visit_offer_busy(p_project uuid, p_from timestamptz,
@@ -125,7 +125,7 @@ revoke execute on function app.visit_offer_bind(uuid, uuid) from public, readonl
 grant execute on function app.visit_offer_bind(uuid, uuid) to app_user;
 --> statement-breakpoint
 
--- 1 and 3. The customer's pick (0301's), now: every time of the offer locked first; the offer's
+-- 1 and 3. The customer's pick (0318's), now: every time of the offer locked first; the offer's
 --    own draft sent to the customer, not failed or refused, its words naming the picked time as
 --    the offer numbered it (`p_expected`, the caller's `visitOfferLine()`), in place of any
 --    person's message.
@@ -229,7 +229,7 @@ $$;
 revoke execute on function app.visit_booked_occasion(uuid, uuid, timestamptz, text) from public, readonly_reporter;
 --> statement-breakpoint
 
--- 2. A milestone's subject (0301's), its `already_sent` for `visit_booked` read against the last
+-- 2. A milestone's subject (0318's), its `already_sent` for `visit_booked` read against the last
 --    message told.
 drop function if exists app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid);
 --> statement-breakpoint
@@ -244,6 +244,7 @@ create or replace function app.whatsapp_milestone_subject(
     subject_state text,
     thread_id uuid,
     already_sent boolean,
+    detail_ref text,
     visit_starts_at timestamptz,
     visit_with text
   )
@@ -254,6 +255,7 @@ declare
   v_total numeric;
   v_valid timestamptz;
   v_state text;
+  v_detail text;
   v_starts timestamptz;
   v_with text;
   v_who text;
@@ -276,6 +278,13 @@ begin
     select so.account_id, so.so_no, so.grand_total, null::timestamptz, so.state
       into v_account, v_ref, v_total, v_valid, v_state
       from public.sales_orders so where so.id = p_subject_id and so.entity_id = p_entity;
+  elsif p_subject_kind = 'dispatch' then
+    select so.account_id, so.so_no, null::numeric, null::timestamptz, d.state, c.challan_no
+      into v_account, v_ref, v_total, v_valid, v_state, v_detail
+      from public.dispatches d
+      join public.sales_orders so on so.id = d.sales_order_id
+      left join public.delivery_challans c on c.dispatch_id = d.id
+     where d.id = p_subject_id and d.entity_id = p_entity and d.kind = 'delivery';
   elsif p_subject_kind = 'project' then
     select p.account_id, p.project_no, s.state, s.starts_at, coalesce(e.display_name, c.name),
            coalesce('e:' || s.engineer_id::text, 'c:' || s.crew_id::text)
@@ -289,7 +298,7 @@ begin
                        then app.visit_booked_occasion(p_subject_id, p_slot, v_starts, v_who)
                        else app.visit_milestone_occasion(p_milestone, p_slot, v_starts) end;
   else
-    raise exception 'a milestone is of a quote, an order or a project' using errcode = 'check_violation';
+    raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
   end if;
   if v_account is null then
     return;
@@ -304,7 +313,7 @@ begin
            or exists (select 1 from public.whatsapp_milestone_sends s
                        where s.milestone = p_milestone and s.subject_kind = p_subject_kind
                          and s.subject_id = p_subject_id and s.occasion = v_occasion),
-           v_starts, v_with;
+           v_detail, v_starts, v_with;
 end
 $$;
 --> statement-breakpoint
@@ -313,7 +322,7 @@ revoke execute on function app.whatsapp_milestone_subject(smallint, text, text, 
 grant execute on function app.whatsapp_milestone_subject(smallint, text, text, uuid, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 2. The milestone queued once (0301's), `visit_booked` decided against the last message told.
+-- 2. The milestone queued once (0318's), `visit_booked` decided against the last message told.
 drop function if exists app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz);
 --> statement-breakpoint
 create or replace function app.whatsapp_queue_milestone(
@@ -370,6 +379,12 @@ begin
     select so.account_id, case when so.confirmed_at is null then 'draft' else 'confirmed' end
       into v_account, v_state
       from public.sales_orders so where so.id = p_subject_id and so.entity_id = p_entity;
+  elsif p_subject_kind = 'dispatch' then
+    select so.account_id, case when d.kind <> 'delivery' then 'not_delivery' else d.state end
+      into v_account, v_state
+      from public.dispatches d
+      join public.sales_orders so on so.id = d.sales_order_id
+     where d.id = p_subject_id and d.entity_id = p_entity;
   elsif p_subject_kind = 'project' then
     select p.account_id, p.state, s.state, s.starts_at,
            coalesce('e:' || s.engineer_id::text, 'c:' || s.crew_id::text)
@@ -382,7 +397,7 @@ begin
                        then app.visit_booked_occasion(p_subject_id, p_slot, v_starts, v_who)
                        else app.visit_milestone_occasion(p_milestone, p_slot, v_starts) end;
   else
-    raise exception 'a milestone is of a quote, an order or a project' using errcode = 'check_violation';
+    raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
   end if;
   if v_account is null then
     raise exception 'the subject is not of the company' using errcode = '42501';
@@ -390,6 +405,8 @@ begin
   if (p_milestone = 'quote_sent' and (p_subject_kind <> 'quote' or v_state <> 'sent'))
      or (p_milestone = 'order_confirmed'
          and (p_subject_kind <> 'sales_order' or v_state <> 'confirmed'))
+     or (p_milestone = 'dispatched'
+         and (p_subject_kind <> 'dispatch' or v_state not in ('in_transit', 'delivered')))
      or (p_milestone = 'visit_booked'
          and (p_subject_kind <> 'project' or v_project_state <> 'active'
               or v_state <> 'confirmed' or v_starts <= pg_catalog.now()
@@ -399,7 +416,8 @@ begin
               or v_state <> 'confirmed' or p_visit_at is null or v_starts <> p_visit_at
               or (v_starts at time zone 'Asia/Kolkata')::date
                  <> (pg_catalog.now() at time zone 'Asia/Kolkata')::date + 1))
-     or p_milestone not in ('quote_sent', 'order_confirmed', 'visit_booked', 'visit_reminder') then
+     or p_milestone not in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked',
+                             'visit_reminder') then
     return query select 'not_due'::text, null::uuid, null::uuid;
     return;
   end if;

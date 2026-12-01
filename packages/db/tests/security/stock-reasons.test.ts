@@ -137,6 +137,24 @@ describe('app.stock_reason_grants, the registry', () => {
     ]);
   });
 
+  it('holds D2’s pick, reversible, and issue: inventory.dispatch.write in the company', () => {
+    // Their grant walk is the one below; only the dispatch definers post them (dispatch.test.ts).
+    expect(grants.filter((g) => g.opened_by === 'd2-dispatch')).toEqual([
+      {
+        reason: 'issue',
+        permission: 'inventory.dispatch.write:entity',
+        reversible: false,
+        opened_by: 'd2-dispatch',
+      },
+      {
+        reason: 'pick',
+        permission: 'inventory.dispatch.write:entity',
+        reversible: true,
+        opened_by: 'd2-dispatch',
+      },
+    ]);
+  });
+
   it('opens exactly the reasons the contracts open, each with a catalogue key and one of its scopes', () => {
     expect(
       Object.fromEntries(grants.map((g) => [g.reason, splitPermission(g.permission).key])),
