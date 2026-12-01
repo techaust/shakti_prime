@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -171,13 +172,13 @@ async function makeOrder(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${quote.slice(-4)}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'pm_surya_ghar'}, '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -191,14 +192,14 @@ async function addModule(order: Order, isDcr: boolean, qty = 6): Promise<string>
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr)
-        values (${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', ${isDcr})`;
+        values (${item}, ${`SS-${inLetters(item.slice(-6))}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', ${isDcr})`;
       const rate = nextId();
       await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
         values (${rate}, ${item}, 0.00, '2090-01-01', 'subsidy suite')`;
       await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku, description,
                  unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst, sgst, igst,
                  line_total)
-        values (${nextId()}, ${E}, ${order.id}, ${serial}, ${item}, ${`SS-${item.slice(-6)}`},
+        values (${nextId()}, ${E}, ${order.id}, ${serial}, ${item}, ${`SS-${inLetters(item.slice(-6))}`},
                 'subsidy suite panel', 'nos', ${qty}, 0, '8541', ${rate}, 0.00, 0, 0, 0, 0, 0)`;
     }),
   );

@@ -14,6 +14,7 @@ import {
   closeDb,
   ENTITY_MATRIX_FIXTURE_PREFIX,
   entityMatrixFixture,
+  inLetters,
   principalFor,
   removeEntityMatrixFixture,
   withoutContext,
@@ -583,12 +584,12 @@ describe('writes', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr)
-          values (${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', false)`;
+          values (${item}, ${`SS-${inLetters(item.slice(-6))}`}, 'subsidy suite panel', 'solar_module', '8541', 'nos', false)`;
         await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
           values (${rate}, ${item}, 0.00, '2090-01-01', 'subsidy suite')`;
         await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku, description,
                    unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst, sgst, igst, line_total)
-          values (${nextId()}, 1, ${order(1)}, 1, ${item}, ${`SS-${item.slice(-6)}`}, 'subsidy suite panel',
+          values (${nextId()}, 1, ${order(1)}, 1, ${item}, ${`SS-${inLetters(item.slice(-6))}`}, 'subsidy suite panel',
                   'nos', 6, 0, '8541', ${rate}, 0.00, 0, 0, 0, 0, 0)`;
       }),
     );
