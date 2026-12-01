@@ -2106,21 +2106,56 @@
       "idx": 300,
       "version": "7",
       "when": 1796078177417,
-      "tag": "0300_f4_attendance_expenses",
+      "tag": "0300_fn4_stock_valuation",
       "breakpoints": true
     },
     {
       "idx": 301,
       "version": "7",
       "when": 1796078178417,
-      "tag": "0301_f4_attendance_expenses_rls",
+      "tag": "0301_fn4_stock_valuation_rls",
       "breakpoints": true
     },
     {
       "idx": 302,
       "version": "7",
       "when": 1796078179417,
-      "tag": "0302_f4_selfie_retention",
+      "tag": "0302_h3_stock_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1796078180417,
+      "tag": "0303_h3_stock_counts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1796078181417,
+      "tag": "0304_h3_count_availability",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1796078182417,
+      "tag": "0305_f4_attendance_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1796078183417,
+      "tag": "0306_f4_attendance_expenses_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1796078184417,
+      "tag": "0307_f4_selfie_retention",
       "breakpoints": true
     }
   ]

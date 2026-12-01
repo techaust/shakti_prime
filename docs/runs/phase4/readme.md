@@ -4,9 +4,12 @@ One file per slice, `docs/runs/phase4/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `j3-documents`: wave 1; `j5-scheduling`, `j6-qc-costs`: wave 2; `f4-attendance-expenses`: wave 3 (STATUS has each one’s state).
+- `j4-subsidy`, `j6-qc-costs`, `j7-whatsapp-documents`: wave 2; `j9-visit-booking`, `f4-attendance-expenses`: wave 3 (STATUS has each one's state).
 
 ## Merged
 - [J2 Customer loans](j2-loans.md) (#300).
 - [F1 Field app foundation and mobile sign-in](f1-field-foundation.md) (#306).
 - [J1 Projects and the standard flow](j1-projects.md) (#307).
+- [F2 Sync engine and conflict review](f2-sync.md) (#312).
+- [J5 Scheduling board](j5-scheduling.md) (#315).
+- [J3 Customer documents and requirements](j3-documents.md) (#329).

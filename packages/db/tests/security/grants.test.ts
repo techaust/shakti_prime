@@ -200,6 +200,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // H3: a count changes only its state and stamps (column grants); its lines are written only
+    // by the count's definers, and no request role selects their expected quantity
+    // (stock-counts.test.ts).
+    stock_counts: { i: true, u: false },
+    stock_count_lines: { i: false, u: false },
     // J3: a requirement changes only its settings, a document only its unfiling (column grants);
     // an identity document is written once with its document and never changed.
     document_requirements: { i: true, u: false },
@@ -268,6 +273,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
     customer_loans: { i: true, u: false },
+    // FN4: a stock valuation check is never changed; a correction is its next version.
+    stock_valuation_checks: { i: true, u: false },
     // J5: a crew changes only its name, lead and archive, a visit only its people, times, state
     // and reasons (column grants); a crew's members and a person's time away are added and
     // removed, never edited (schedule.test.ts).
@@ -281,7 +288,13 @@ describe('app_user role (docs/05-database.md §3)', () => {
    * Tables selected column by column: `entities`, whose sealed bank account no request role may
    * select (the test below).
    */
-  const COLUMN_SELECT: ReadonlySet<string> = new Set(['entities', 'ingest_sources', 'ingest_keys']);
+  const COLUMN_SELECT: ReadonlySet<string> = new Set([
+    'entities',
+    'ingest_sources',
+    'ingest_keys',
+    // H3: every column of a count's line but its expected quantity.
+    'stock_count_lines',
+  ]);
 
   it.each(RLS_TABLES)('may select, insert and update %s but never delete', async (table) => {
     const [row] = await withoutContext<{ s: boolean; i: boolean; u: boolean; d: boolean }>(sql`
@@ -655,6 +668,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
+      // Manager, each checking its grant (stock-counts.test.ts).
+      'app.stock_count_bins(uuid)',
+      // H3: the blind-counting policies on the stock tables (owner, question B).
+      'app.stock_count_hidden(smallint,uuid,uuid)',
+      'app.stock_count_hides(smallint,uuid)',
+      'app.stock_count_hub(uuid)',
+      'app.stock_count_progress(uuid)',
+      'app.stock_count_review(uuid)',
+      'app.stock_count_sheet(uuid)',
       // F2: the sites of the projects in the field app's working set, read by the pull.
       'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a

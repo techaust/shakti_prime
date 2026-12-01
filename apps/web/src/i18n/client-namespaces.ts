@@ -104,8 +104,8 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
-  // FN3: the ageing view.
-  '/finance': ['collections'],
+  // FN3: the ageing view; FN4: the month-end stock check.
+  '/finance': ['collections', 'common', 'stockValuation'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],

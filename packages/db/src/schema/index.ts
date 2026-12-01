@@ -79,6 +79,8 @@ export {
   stockMovementCosts,
   stockBalances,
 } from './stock';
+// H3 stock counts
+export { stockCounts, stockCountLines } from './stock-counts';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export { documentRequirements, documents, identityDocuments } from './documents';
 // R3 warranty claims and supplier returns (docs/03-roadmap-appendix/phase3.md §7.5).
@@ -125,6 +127,8 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
