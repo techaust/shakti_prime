@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): cost data behind finance.cost.read, and the QC sign-off |
 | Usage | briefed 28-11-2026; built on Opus 5.5 at high effort (seat's own account), early check, done and fixes 28-11-2026 |
 | State | prepped |
-| Next step | the lead reads the prep after R3; a light re-take after J3 follows |
+| Next step | the lead reads the prep after 339 (and the audit advisory on `main`); a light re-take moves the migrations by two if FN4 merges first |
 
 ## Brief
 Build [phase4 §7.3](../../03-roadmap-appendix/phase4.md#73-j6-qc-and-labour-cost-lines) as written, with question 10 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:
@@ -628,3 +628,38 @@ What the pictures show (I opened or measured each one):
 - **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along. The desktop page is 20 pixels taller (2618 → 2638), as the card fills the gap R3's card had left in the last row; the phone page is 110 taller (6210 → 6320).
 
 `qc-costs.spec.ts`, with its cost case run as Accounts, passes on all three projects, as do R3's journeys.
+
+### Integration prep after 339 (01-12-2026, cloud VM, seat worktree `j6-qc-costs`, Postgres 54331, app 3031; `integrate.sh` on 54340)
+`main` at 06d9c373 (#339, with J3 #329, #330, #331, LT1 #333, #334, FN3 #335, #336 and DR1 #338 since the prep after R3) taken in by the merge commit 4d520a11, as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says, over the prep after R3 (60cd9ef9). FN4 #337 had not merged.
+- **The merge:** four code lists conflicted (`schema/index.ts`, `command/registry.ts`, `activity-details.tsx`, `screens/audit.ts`); `merge-union.py` joined each as a plain union (J6's block, then FN3's), and I read every hunk. `merge-json.py` found no key changed on both sides of `en.json`; `merge-copylint.py` took the copy-lint config (333 button keys, none twice).
+- **From `main`:** the eleven pictures both sides changed, `docs/data/`, the migration journal and snapshots, and `js-budget.json`, with J6's two lines put back: the project page at 242 kB and `/settings/checklists` at 219 kB. `main`'s raises for J3 and FN3 (`/admin/activity` 242, `/admin/integrations` 246, `/inventory/hubs` 248, `/inventory/serials/[id]` 244, the `/leads` document 47) are kept as they are.
+- **Then:** `pnpm install --offline --frozen-lockfile` (nothing to install); `renumber-migrations.mjs origin/main 60cd9ef9`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs`. `.env.example` gained no key on `main`.
+- A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** J6's three now come after #339's 0299, with journal times after it: 0292 → 0300 `j6_qc_costs`, 0293 → 0301 `j6_qc_costs_rls`, 0294 → 0302 `j6_cost_write`. Their SQL is as written, except the one line below in 0301. In DATABASE, the J6 rows now cite the new numbers (8 lines; J3's rows keep 0292 to 0294); the code cites none.
+
+**Every redefinition, against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | J3's 0293 (adds `customer_document`'s writer, `documents.write:own`; no reader, as the file is read with its document) | **Clash, fixed** (76dfb99c): J6's 0301 was written from U2's 0280, so, now after J3, it would have dropped `customer_document`. 0301 now carries J3's line; a diff against 0293 shows only J6's two `qc_photo` lines. |
+| `files_purpose_check` | U2's 0279 (has `qc_photo` and `customer_document`) | J6 does not redefine it; J3, FN3 and #339 add no purpose. |
+| `app.platform_only_permissions()`, `app.role_may_hold()` | FN3's 0296 adds `finance.reminders.process` | J6 redefines neither. |
+| `app.next_document_no()`, `document_sequences_doc_type_check` | R3's | Neither J6 nor anything since R3 redefines them. |
+| The notification and activity type checks | U2's | J6 does not redefine them. |
+| `vendors` | J6's `kind` column and check | `main` adds no column, check or key on `vendors` since R3. |
+| `project_milestones`, `projects` | J1's; J3's 0293 redefines `app.project_missing_documents()` and 0294 adds a key from `documents` to `projects` | No clash: J6's guard is its own trigger (`project_milestones_qc_guard`) and its keys to `projects (id, entity_id)` are J1's composite key. None of J6's five functions shares a name with `main`'s. |
+| The matrix fixture's offsets | J3 and FN3 add rows (`0xc0` for a payment reminder) | J6's `0xa0` to `0xa2` are on its own three tables only; each table's ids stay distinct. |
+
+**The shared lists:** no key twice in `BOS_PREFIXES`, any `CLIENT_SCOPES` scope, the file purposes, the testing lists or `nav.ts`. One clash the markers did not show: J3 and J6 both name the audit field `stepKey` (J3 as `documentStep`, J6 as `text`), and the union listed it twice, which `audit.test.ts` refused (2 tests). Fixed in 5ae76f62: one `stepKey`, J3's, whose `documentStep` shows a step of either project flow by its name and any other key in plain words, so a checklist's step reads as the step's name rather than its key. J6's tests use fixed ids (no random hex in text) and no phone or GSTIN, so #334's and #336's helpers do not apply.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` on 76dfb99c, and again on c7c9cb08 after the fixes. Prettier found nothing.
+- `unit`: `=== INTEGRATION FAILED` on 76dfb99c (`audit.test.ts`, the `stepKey` above), then `=== INTEGRATION PARTIAL (unit)` on 5ae76f62. contracts 349, db 189, domain 3306, web 1373 (1 skipped), field 52, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)` on 5ae76f62, first time. db 78 files, 2514 passed; domain 132 files, 1870 passed; web 49 files, 569 passed (2 skipped). `db:verify`: every migration is applied as it is on disk.
+- `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` on 5ae76f62. The build passed, every page was within its budget (90 pages), gitleaks found no leaks (47 commits). `/calling` measured 208.9 kB of 209, within 0.1 kB, so I raised it by 1 kB to 210 in the file's pattern (c7c9cb08). The project page measures 234.0 of 242 and `/settings/checklists` 211.1 of 219.
+- The same part again on c7c9cb08, after a container restart: `=== INTEGRATION FAILED`, on `audit` alone. `pnpm audit --audit-level=moderate` now reports a new advisory, GHSA-qxr8-q827-836c (moderate, `glob` 13.0.5 to 14.0.5, fixed in 14.0.6, by way of the field app's `expo` → `jest` chain; "1 vulnerabilities found, Severity: 1 moderate, 3 ignored"). It was published between the two runs (02:07 passed, 03:51 failed). The branch's `pnpm-lock.yaml` and every `package.json` are identical to `main`'s, so `main` fails the same audit: it is not the merge's and not J6's, and I left it for the lead (an ignore with its reason, or a bump on `main`). In that run the build, `jsbudget` (every page within its budget, 90 pages, `/calling` 208.9 of 210) and gitleaks (48 commits, no leaks) passed.
+
+**The outbox replay test:** with #327 and #330 on `main`, `outbox-replay.test.ts` passed in the first `security dbverify` run, 42nd of the 49 web files; it did not fail this time.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`, on the build of c7c9cb08):
