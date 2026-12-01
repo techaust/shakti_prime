@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 01-12-2026 14:07 UTC
+updated: 01-12-2026 14:24 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -34,3 +34,19 @@ run_file: docs/runs/phase4/j10-discom-packs.md
 wait_for: none
 done_when: brief: j10-discom-packs drafted
 note: Phase 4 design, J10 (DISCOM packs; needs J4, queued on feat/j4-subsidy: read its run file docs/runs/phase4/j4-subsidy.md there). Tier B. Generic packs until each DISCOM's format (phase4 §2).
+
+lane: 289
+role: brief
+branch: feat/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: brief: j8-dcr-loan-gates drafted
+note: Phase 4 design, J8 (DCR/ALMM and loan gates on dispatch; needs J2, merged, and J4 and D2, queued on feat/j4-subsidy and feat/d2-dispatch: read their run files there). Tier A. DCR certificate per serial with the item's ALMM reference (phase4 §2).
+
+lane: 290
+role: brief
+branch: feat/j11-handover-cmc
+run_file: docs/runs/phase4/j11-handover-cmc.md
+wait_for: none
+done_when: brief: j11-handover-cmc drafted
+note: Phase 4 design, J11 (Handover, warranty and the CMC register; needs J1, merged, and J4 and D2, queued). Tier B. CMC for 5 years (phase4 §2). R3 (merged) owns warranty claims.

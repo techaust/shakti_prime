@@ -10,6 +10,7 @@ Updated 01-12-2026 14:07 UTC by the lead of the push of 01-12 to 07-12-2026 (pla
 - Gate (reading 01-12 14:07 UTC, the same bars): lead wk 42 (line 80); seat 1 wk 79, above its line, max 1 until Thu 10:00 UTC; seat 2 wk 16 (line 18.5), max 3; seat 3 resets Tue 16:00 UTC, max 3; seat 4 wk 52 (line 67), max 4.
 - The owner (01-12 14:10 UTC): the lead's session takes work too when the seats bottleneck. Running in the lead's VM: D2's prep (lane 285 taken back; worktree /home/user/shakti-wt/d2-dispatch, db 54341), the HR3 and AG2 brief drafts (feat/hr3-incentives, feat/ag2-orchestrator). Seat 2 stays at 3 agents just over its weekly line (the owner's choice).
 - Briefs ready (the lead read and confirmed them): FN5 (build after F4 merges), HR3 (after TC3; its four client questions built as named defaults), RP1a (building in the lead's VM, worktree /home/user/shakti-wt/rp1a-reports, db 54345; early check next). Seat 3's lanes 287 (F3 brief) and 288 (FN6 brief) added.
+- Briefs ready, waiting on their slices: AG1 (AU1), AG2 (AU1, J7), J10 (D2, J4), R2 (D2; point 12: stock_move cost rule yes, e-way gate on supplier returns yes, no short-close), H4 (the cap; RP1a owns the valuation Download). Lanes 289 (J8), 290 (J11) on seat 4 and 291 (F5) on seat 2.
 - The lead's monitor script: scratchpad `watch-seats.sh` (re-create from this description if the VM is new: report/brief/review subjects on every seat-file branch, and PR states from #346).
 
 ## Merged on 29-11 (all CI-green; hosted steps done)
