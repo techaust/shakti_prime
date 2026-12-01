@@ -5,7 +5,7 @@
 | Branch | `feat/fn5-expense-approval` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money paid to staff, an approval chain that must never let a person approve their own claim, and job costs behind `finance.cost.read` |
-| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high) |
+| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; no approver event) |
 | Next step | the build lane opens once F4 has merged; the builder takes main in by a merge commit first |
 
@@ -207,5 +207,44 @@ Whichever of you merges second renumbers its migrations and keeps the other's li
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json`, `.env.example`, the WhatsApp milestone values and the import kinds.
 
 ## Report
+
+### 01-12-2026, cloud slot worktree (early check)
+`main` (7e0c3bd86, F4 #349) taken in by a merge commit first (ef7148f8a), then `pnpm install --frozen-lockfile` (the offline install found no mirror for one platform package; the online one changed nothing). Skills loaded: `add-table`, `add-command`. Stopped here as the brief's Tier A early check says; the queries for the screens, the screens, the journeys, the measures and the remaining documents are not started.
+
+**Built**
+- Schema: `packages/db/src/schema/expense-approval.ts` (`expense_reimbursements`, `job_cost_entries`); FN5's columns and checks on `expense_claims` and `expense_lines` in `attendance-expenses.ts`, under a comment naming FN5. Migrations `0320_fn5_expense_approval.sql` (generated) and `0321_fn5_expense_approval_rls.sql` (custom), journal times after `main`'s.
+- Database rules (0321): `app.expense_manages()`; the read policy `expense_claims_approver_read` beside F4's (kept); the update policy `expense_claims_decide` with column grants (state, stamps, reason only); `app.expense_claims_guard()` redefined from 0318 with F4's draft → submitted block word for word after FN5's checks; `app.expense_claimants()` (the person behind a claim the caller reads, name only); `files_expense_receipt_approver_read`; `job_cost_entries` (forced row security, `finance.cost.read`, append-only, no request role writes); `app.expense_claim_cost_entries()`; `expense_reimbursements` (forced, `finance.payment.write`, append-only); `app.expense_reimburse_month()`.
+- Machine (`expense-claim.ts`): `proposed` off `reject` (with a note), `system: true` off `reimburse` (now `finance.payment.write` at entity scope); docs regenerated.
+- Domain: `commands/finance/expense-approval.ts` (`manager_approve`, `accounts_approve`, `reject`), `expense-reimburse.ts` (`finance.expense.reimburse`, `finance.expense.reimbursement.export`), `expense-approval-limits.ts` (submit's limits), `expense-limits.ts` (`linePolicyLimit()`, `lineOverLimit(amount, limit)`), `queries/finance/expense-approval.ts` (claimants, the run, the export rows), the shared team rule `hr/approver-scope.ts` (`assertManagesEmployee()`, now used by leave with the same message and reason). F4's `submit` and `lineValues()` changed under FN5 comments. `WORKSHOP_DEFAULTS.expenses.roleLimits` (empty). Registry and package index.
+- Contracts: `packages/contracts/src/finance/expense-approval.ts`.
+- Registration points: the testing lists and matrix fixture (two tables), the matrix rules (claims, lines and receipts past the draft; the two new tables), `NARROWER`, `enum-sync` (five checks), `app_reader`'s definer list, the agent refusal sweep (all five people-only; `accounts_approve` also restricted), Activity log labels and command names, five `errors.*` sentences. DATABASE §6.7 rows and the four definers' rows; `docs/data` regenerated.
+
+**Tests added**
+- `packages/domain/tests/commands/expense-approval.test.ts`: 18 cases on real Postgres (denied, wrong-company and happy path of all five; own claim at each step; the Accounts step by the manager approver; a team approver who does not manage the person; another company's approver; drafts reach no approver; rejection final; limits at submit with test limits for a category and a role, a line at the limit not flagged, the kept limit after the defaults return, nothing flagged with no limit; two project lines and one overhead line give two `expense` entries, a repeat and two at once write nothing more, no cost in the audit; two months with a claim approved after its month's run going into the next, two runs at once giving one, no `submitted`, `manager_approved` or `rejected` claim in a run, each run's file listing each of its claims once, the download audited with company, month and row count only).
+- `packages/db/tests/security/expense-approval.test.ts`: 13 cases (fail closed; draft unseen by approvers on both pools, lines, receipt and names included; a submitted claim's readers and non-readers on both pools; hand-written updates as `app_user` refused for one's own claim, the Accounts step by the manager approver, a team approver of someone else or who has left, another company, out of order, stamps outside their step, a changed total, a missing reason, any change once rejected or reimbursed even by the owner, `reimbursed` without the run; job costs read only with `finance.cost.read` and runs only with `finance.payment.write` on both pools; neither written nor changed by a request role; the definers refuse non-holders, another company, a month not over or not a month end).
+- `expense-limits.test.ts`: 5 unit cases (2 of F4's rewritten for the new signature, 3 new).
+
+**Checks** (all through `tools/integration/heavy.sh`)
+- `pnpm test:security`: db 82 files, 2544 passed; domain 136 files, 1955 passed; web 50 files, 583 passed, 2 skipped (Tasks 4 successful). The two later commits (wrong-company cases, Activity log names) were rerun alone: the FN5 command file 18 passed, `refusal-coverage` 4 passed.
+- Unit tests: contracts, db and domain (domain 3367 with the refusal-coverage fix), web 1385 (audit names fixed, `src/screens` 289 passed after).
+- `pnpm --filter` typecheck of contracts, db, domain and web: clean. ESLint of every touched folder: clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. `machines:docs` and `db:docs` regenerated.
+- Not yet run: the whole-repository `pnpm lint`, `pnpm build`, `js-budget`, journeys and `EXPLAIN (ANALYZE)` (they belong to the screens stage).
+
+**Assumptions and decisions the brief did not settle**
+1. F4's own-claims policy still lets the Executive (`finance.expense.verify:all`) read drafts, as the brief says to keep it; "drafts reach no approver" is tested for the GM, a Sales Lead and Accounts.
+2. `over_limit = coalesce(amount > policy_limit, false)` is a check. For it to hold on drafts, F4's `lineValues()` gives a draft's line its category's limit for anyone (null today); `submit` replaces it with the person's own. `lineOverLimit()` now takes `(amount, limit)`; `linePolicyLimit(category, roleKeys)` picks the limit.
+3. The roles read at submit are the caller's `user_entity_roles` in the claim's company (one per company today; the rule takes any number).
+4. The guard requires each stamp to be the caller's and present, not equal to the database clock, so the suites can approve in a past month through the runner's `now`; a backdated approval still goes into exactly one run.
+5. Only the definer writes `reimbursed_at` and `reimbursement_id` (no column grant to `app_user`). The guard also checks the run's month ended after the claim's approval.
+6. A month already paid answers `expense_reimbursements_entity_month_unique` from the definer itself (raised with the constraint's name after the claims are locked), so the second of two racing runs maps to `expense_month_reimbursed`. A month with no claim records nothing and answers `expense_reimburse_none`.
+7. The reimbursement input is a calendar month `YYYY-MM` (FN4's schema, as `ExpenseMonthSchema`).
+8. `reimburse` fires through the machine after the definer moved the claims, with `claimantId` the claim's `created_by` (the move has no guard). The decision commands take the claimant from `app.expense_claimants()` (`employees.user_id`), falling back to `created_by` only if the record lost its sign-in.
+9. A team approver who does not manage the person cannot read the claim, so the command answers `expense_claim_missing` (not found); `expense_outside_scope` remains for a manager record no longer in post or a write that reaches nothing.
+10. `job_cost_entries.amount` has no sign check (FN6's returns may lower a cost); `ref_type` has a format check rather than a list, so FN6 adds kinds without a migration.
+11. Audit: decisions record `state`, `claimTotal`, `rejectionReason`; the run records `monthEnd`, `claimCount`, `reimbursementTotal` and each claim's `state` and `claimTotal`; the export `monthEnd` and `rowCount`. New labels and names are in `en.json`.
+12. DATABASE §6.7 cites 0320 and 0321, to be renumbered with the files at the merge.
+
+**For the lead**
+- The schema, migrations, guard, definers and the five commands with their tests are on the branch (`report: fn5-expense-approval early check`). The suites passed on the slot's database; a fresh database was not needed.
 
 ## Review
