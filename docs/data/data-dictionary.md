@@ -2591,7 +2591,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_milestone_sends
 
-**Catalogue entry** (05-database.md §6.2; created in 0200, 0201, 0226, 0227): `entity_id`, `milestone`, `subject_kind` (`quote`, `sales_order`, `dispatch`: D2's `dispatched` milestone, 0296), `subject_id`, `thread_id` (composite key to the chat's `(id, entity_id)`), `message_id` (the queued message, partitioned so no key points at it), `outcome` (`queued` with its chat and message, or `held` while the template is not approved), `requested_by` (the person whose action brought it, a quote's sender, told when the messaging worker refuses its message; null when no person asked); unique `(milestone, subject_kind, subject_id)`: each milestone once per subject; written and read only by `app.whatsapp_queue_milestone()`, `app.whatsapp_milestone_subject()` and `app.whatsapp_send_extras()` (`messaging.process`); no request role holds a privilege on it and it has no policy
+**Catalogue entry** (05-database.md §6.2; created in 0200, 0201, 0226, 0227): `entity_id`, `milestone`, `subject_kind` (`quote`, `sales_order`, `dispatch`: D2's `dispatched` milestone, 0304), `subject_id`, `thread_id` (composite key to the chat's `(id, entity_id)`), `message_id` (the queued message, partitioned so no key points at it), `outcome` (`queued` with its chat and message, or `held` while the template is not approved), `requested_by` (the person whose action brought it, a quote's sender, told when the messaging worker refuses its message; null when no person asked); unique `(milestone, subject_kind, subject_id)`: each milestone once per subject; written and read only by `app.whatsapp_queue_milestone()`, `app.whatsapp_milestone_subject()` and `app.whatsapp_send_extras()` (`messaging.process`); no request role holds a privilege on it and it has no policy
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -3798,7 +3798,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### notifications
 
-**Catalogue entry** (05-database.md §6.10; created in 0118, 0228, 0258): `user_id`, `entity_id`, `type` (`lead_assigned`, `duplicate_found`, `call_due`, `quote_expiring`, `first_call_late`, `enquiry_routed`, `order_credit_held`, `whatsapp_reply_waiting`, `quote_accepted`, `whatsapp_quote_expired`, `whatsapp_quote_not_sent`, `missed_call`: a missed call on a lead of the person's, once per call, T4; `enquiry_attached`: an enquiry joined a lead of the person's in nurture that they did not add, once per enquiry; `loan_rejected`: a lender turned down a loan of the person's customer, once per loan, J2; `project_order_cancelled`: the order of a project the person runs was cancelled after a step was done, once per project, J1; `eway_bill_lapsing` and `eway_bill_lapsed`: an e-way bill of a dispatch on the road lapses within `ewayWarningHours` or has lapsed, to its maker and the company's Inventory Managers, once a stage of each bill, D2; 0184, 0202, 0204, 0195, 0296), `subject_type` (`opportunity`, `duplicate_candidate`, `task`, `quote`, `inbox_item`, `sales_order`, `whatsapp_thread`, `project`, `dispatch`), `subject_id`, `payload_json` (the ids the notice's link is made from: `accountId`, `opportunityId`, `quoteId`; never a name, a number or free text), `dedupe_key` (the reason it was told, unique per person, so a repeated delivery or scan makes one notice), `created_at`, `read_at`, `channel_sent_json` (`inApp`, and `push`: `sent`, `held`, `off`, `none`, `failed` or `pending`); a person's own, in the request's companies; written only by the notify worker (§4.4)
+**Catalogue entry** (05-database.md §6.10; created in 0118, 0228, 0258): `user_id`, `entity_id`, `type` (`lead_assigned`, `duplicate_found`, `call_due`, `quote_expiring`, `first_call_late`, `enquiry_routed`, `order_credit_held`, `whatsapp_reply_waiting`, `quote_accepted`, `whatsapp_quote_expired`, `whatsapp_quote_not_sent`, `missed_call`: a missed call on a lead of the person's, once per call, T4; `enquiry_attached`: an enquiry joined a lead of the person's in nurture that they did not add, once per enquiry; `loan_rejected`: a lender turned down a loan of the person's customer, once per loan, J2; `project_order_cancelled`: the order of a project the person runs was cancelled after a step was done, once per project, J1; `eway_bill_lapsing` and `eway_bill_lapsed`: an e-way bill of a dispatch on the road lapses within `ewayWarningHours` or has lapsed, to its maker and the company's Inventory Managers, once a stage of each bill, D2; 0184, 0202, 0204, 0195, 0304), `subject_type` (`opportunity`, `duplicate_candidate`, `task`, `quote`, `inbox_item`, `sales_order`, `whatsapp_thread`, `project`, `dispatch`), `subject_id`, `payload_json` (the ids the notice's link is made from: `accountId`, `opportunityId`, `quoteId`; never a name, a number or free text), `dedupe_key` (the reason it was told, unique per person, so a repeated delivery or scan makes one notice), `created_at`, `read_at`, `channel_sent_json` (`inApp`, and `push`: `sent`, `held`, `off`, `none`, `failed` or `pending`); a person's own, in the request's companies; written only by the notify worker (§4.4)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4890,7 +4890,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### delivery_challans
 
-**Catalogue entry** (05-database.md §6.5; created in 0292): `dispatch_id` (one each), `challan_no` from the `challan` series with its `fy` and `seq`, `pdf_file_id` (a `challan_pdf` file attached by the render worker); read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300): `dispatch_id` (one each), `challan_no` from the `challan` series with its `fy` and `seq`, `pdf_file_id` (a `challan_pdf` file attached by the render worker); read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4942,7 +4942,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_costs
 
-**Catalogue entry** (05-database.md §6.5; created in 0302, 0303; restricted, append-only): `dispatch_id` (with `entity_id`, one each), `consignment_value` (a transfer's picked stock at the company's moving average, above zero), `created_at`; read only with `finance.cost.read` for the company, on both pools; written once by `app.dispatch_ready()` and read by `app.dispatch_gate()` and `app.dispatch_needs_eway()`; no request role writes it
+**Catalogue entry** (05-database.md §6.5; created in 0310, 0311; restricted, append-only): `dispatch_id` (with `entity_id`, one each), `consignment_value` (a transfer's picked stock at the company's moving average, above zero), `created_at`; read only with `finance.cost.read` for the company, on both pools; written once by `app.dispatch_ready()` and read by `app.dispatch_gate()` and `app.dispatch_needs_eway()`; no request role writes it
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4974,7 +4974,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_lines
 
-**Catalogue entry** (05-database.md §6.5; created in 0292): `dispatch_id` (with `entity_id`), `position`, `sales_order_line_id` (none for a transfer), `item_id` (a kit line's component), `qty` (reserved at the hub when made), `qty_picked`, `value` (a delivery's, from `ready`); read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300): `dispatch_id` (with `entity_id`), `position`, `sales_order_line_id` (none for a transfer), `item_id` (a kit line's component), `qty` (reserved at the hub when made), `qty_picked`, `value` (a delivery's, from `ready`); read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5030,7 +5030,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_packages
 
-**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` (with `entity_id`), `package_no` (1 to 999, once per dispatch), `weight_kg` (none, or above zero), `lines` (the dispatch lines and quantities packed in it, at least one); written only by `app.dispatch_ready()`; read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300; append-only): `dispatch_id` (with `entity_id`), `package_no` (1 to 999, once per dispatch), `weight_kg` (none, or above zero), `lines` (the dispatch lines and quantities packed in it, at least one); written only by `app.dispatch_ready()`; read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5073,7 +5073,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_picks
 
-**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `reservation_id` (the reservation the pick took to `picked`), `item_id`, `from_bin_id` (the storage bin it came from), `serial_id` (a tracked item's, with a `qty` of 1), `qty`, `movement_id` (its `pick` movement, one each), `put_back_movement_id` (the reversal a cancel posted, the one change a row takes); written only by `app.dispatch_pick()` and `app.dispatch_cancel()`; read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `reservation_id` (the reservation the pick took to `picked`), `item_id`, `from_bin_id` (the storage bin it came from), `serial_id` (a tracked item's, with a `qty` of 1), `qty`, `movement_id` (its `pick` movement, one each), `put_back_movement_id` (the reversal a cancel posted, the one change a row takes); written only by `app.dispatch_pick()` and `app.dispatch_cancel()`; read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5136,7 +5136,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatch_serials
 
-**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `serial_id` (once per dispatch); the serials a dispatch carries, written only by `app.dispatch_pick()`; read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300; append-only): `dispatch_id` and `dispatch_line_id` (with `entity_id`), `serial_id` (once per dispatch); the serials a dispatch carries, written only by `app.dispatch_pick()`; read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5179,7 +5179,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dispatches
 
-**Catalogue entry** (05-database.md §6.5; created in 0292): `entity_id`, `dispatch_no` (a company's dispatches from 1), `kind` (`delivery`, `collect`, `transfer`), `sales_order_id` (none for a transfer, which names `to_warehouse_id`), `from_warehouse_id`, `state` (the `dispatch` machine) and `state_changed_at`, `vehicle_no`, `driver_name`, `driver_phone`, `consignment_value` (a sale's value with GST, from `ready`; always null for a transfer, by `dispatches_value_check`, whose value is a cost in `dispatch_costs`), `departed_at`, `delivered_at`, `arrival_photo_file_id`, `cancel_reason`, the watch's `eway_alert_bill_id` and `eway_alert_stage`; read in the company with `inventory.stock.read` or `inventory.dispatch.write`, or with its order; written only by the dispatch definers
+**Catalogue entry** (05-database.md §6.5; created in 0300): `entity_id`, `dispatch_no` (a company's dispatches from 1), `kind` (`delivery`, `collect`, `transfer`), `sales_order_id` (none for a transfer, which names `to_warehouse_id`), `from_warehouse_id`, `state` (the `dispatch` machine) and `state_changed_at`, `vehicle_no`, `driver_name`, `driver_phone`, `consignment_value` (a sale's value with GST, from `ready`; always null for a transfer, by `dispatches_value_check`, whose value is a cost in `dispatch_costs`), `departed_at`, `delivered_at`, `arrival_photo_file_id`, `cancel_reason`, the watch's `eway_alert_bill_id` and `eway_alert_stage`; read in the company with `inventory.stock.read` or `inventory.dispatch.write`, or with its order; written only by the dispatch definers
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -5258,7 +5258,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### eway_bills
 
-**Catalogue entry** (05-database.md §6.5; created in 0292; append-only): `dispatch_id`, `ewb_no` (12 digits), `valid_from`, `valid_until`, `vehicle_no` (none before part B), `linked_ref_type` (`invoice`, `challan`), `linked_ref`, `recorded_by`, `recorded_at`; an extension is a new row and the dispatch reads the latest; a number is on one dispatch of a company only (`eway_bills_entity_ewb_idx`, 0299); read with the dispatch
+**Catalogue entry** (05-database.md §6.5; created in 0300; append-only): `dispatch_id`, `ewb_no` (12 digits), `valid_from`, `valid_until`, `vehicle_no` (none before part B), `linked_ref_type` (`invoice`, `challan`), `linked_ref`, `recorded_by`, `recorded_at`; an extension is a new row and the dispatch reads the latest; a number is on one dispatch of a company only (`eway_bills_entity_ewb_idx`, 0307); read with the dispatch
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
