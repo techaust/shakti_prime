@@ -429,6 +429,13 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // J6 QC checklists, inspections and cost lines
+  'projects.checklist.publish': 'checklistPublish',
+  'projects.qc.submit': 'qcSubmit',
+  'projects.qc.signoff': 'qcSignoff',
+  'projects.qc.reject': 'qcReject',
+  'projects.cost.add': 'costAdd',
+  'projects.cost.reverse': 'costReverse',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -565,6 +572,10 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J6 QC inspections
+  'projects.qc.submitted': 'qcSubmitted',
+  'projects.qc.signed_off': 'qcSignedOff',
+  'projects.qc.rejected': 'qcRejected',
   // J9 visit booking
   'projects.visit.booked': 'visitBooked',
   // TC3 reconciliation
@@ -765,6 +776,10 @@ const CODE_GROUPS = [
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // J6 QC and cost lines
+  'qcInspectionState',
+  'costLineKind',
+  'vendorKind',
   // FN3: whose outstanding an ageing export covered.
   'ageingKind',
   // J5 scheduling board
@@ -1324,6 +1339,16 @@ const FIELD_KINDS = [
   ['dispatchGate', 'loanDispatchGate'],
   ['rejectedReason', 'text'],
   ['waiverReason', 'text'],
+  // J6 QC checklists, inspections and cost lines: a cost line is named by its kind alone, never
+  // its quantity, rate or amount (PRD PRJ-05). A checklist's `stepKey` is J3's above: both name a
+  // step of a project's flow.
+  ['items', 'listCount'],
+  ['inspectionState', 'qcInspectionState'],
+  ['checklistVersion', 'number'],
+  ['qcRejectReason', 'text'],
+  ['costKind', 'costLineKind'],
+  ['reversedLineId', 'recorded'],
+  ['vendorKind', 'vendorKind'],
   // J5 scheduling board: a visit's clashes are counted here and named in the audit row.
   ['slotState', 'slotState'],
   ['startsAt', 'time'],

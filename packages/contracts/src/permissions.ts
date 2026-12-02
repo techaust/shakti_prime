@@ -45,6 +45,8 @@ export const PERMISSION_KEYS = [
   'projects.write',
   'projects.gate.approve',
   'projects.qc.signoff',
+  // J6: adding and reversing a project's cost lines (the owner's answer to question 1, (a)).
+  'projects.cost.write',
   'projects.schedule.write',
   'documents.read',
   'documents.write',
@@ -287,6 +289,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'crm.sources.write',
   // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
   'procurement.po.approve',
+  // J6: a project's cost lines are a person's charges (phase4 §7.3, question 1 (a)).
+  'projects.cost.write',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -453,6 +457,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.write': ['own', 'entity', 'all'],
   'projects.gate.approve': ['entity', 'all'],
   'projects.qc.signoff': ['entity', 'all'],
+  'projects.cost.write': ['entity', 'all'],
   'projects.schedule.write': ['entity', 'all'],
   'documents.read': ['own', 'entity', 'all'],
   'documents.write': ['own', 'entity', 'all'],
