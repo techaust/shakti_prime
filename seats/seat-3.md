@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 02-12-2026 06:30 UTC
+updated: 02-12-2026 07:42 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -162,3 +162,11 @@ run_file: docs/runs/phase4/j4-subsidy.md
 wait_for: none
 done_when: report: j4-subsidy ahead-prepped
 note: J4 merges after TC3, J9, FN5 and J6. Continue from prep/j4-subsidy (= feat/j4-subsidy, prepped on c17dedb5 with D2): take origin/main as it is, then origin/prep/j6-qc-costs at 318062c43 (use exactly that commit: it holds AU1, TC3, J9, FN5 and J6), then renumber J4's migrations after J6's 0338; delete any stale 03xx_j4_* file the renumbering leaves and check the journal. Carry every line of the latest version in each of J4's redefinitions (app.platform_only_permissions(), app.file_purpose_grant() and files_purpose_check, the notice checks, app.next_document_no() and document_sequences_doc_type_check, the WhatsApp milestone functions if J4 touches them: J9's 0331 is their latest). Drop J4's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j4-subsidy ahead-prepped".
+
+lane: 333
+role: build
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing early check
+note: Tier A; stop at the early check. The brief is final (the lead read it; point 14 settled). Take origin/main into the branch by a merge commit first: J6 (#356), TC3 (#353), FN5 (#355, job_cost_entries) and D2 are all on main. R2 is not: its returns row is added by whichever of R2 and FN6 merges second, as the brief says. On the critical path (FN6 → RP1b).
