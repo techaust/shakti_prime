@@ -655,6 +655,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.hr_own_manager_name(uuid)',
       // HR3: what a statement shows of the accruals the reader reads, and the payees it names.
       'app.incentive_accrual_details(smallint,uuid[])',
+      // HR3: the months the daily close still owes, read on the read-only pool for the platform
+      // (hr.incentives.process, checked inside).
+      'app.incentive_months_due(smallint,integer)',
       'app.incentive_payees(smallint,uuid[],uuid[])',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).

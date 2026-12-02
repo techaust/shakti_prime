@@ -472,9 +472,10 @@ end
 $$;
 --> statement-breakpoint
 revoke execute on function app.incentive_months_due(smallint, integer)
-  from public, app_reader, readonly_reporter;
+  from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.incentive_months_due(smallint, integer) to app_user;
+-- The daily job reads it on the read-only pool, as the platform (checked inside).
+grant execute on function app.incentive_months_due(smallint, integer) to app_user, app_reader;
 --> statement-breakpoint
 
 -- 13. A movement of an accrual (p_row: id, accrualId, kind, eventId, reason) from the state the
