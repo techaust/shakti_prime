@@ -398,6 +398,8 @@ const ACTIONS = {
   // FN3 collections.
   'finance.reminder.send': 'paymentReminderSend',
   'finance.ageing.export': 'ageingExport',
+  // RP1a the report library.
+  'reports.report.export': 'reportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -457,6 +459,17 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // J7 document collection on WhatsApp
+  'documents.request.create': 'documentRequestCreate',
+  'documents.request.deliver': 'documentRequestDeliver',
+  'documents.intake.receive': 'documentIntakeReceive',
+  'documents.intake.scan': 'documentIntakeScan',
+  'documents.intake.mask': 'documentIntakeMask',
+  'documents.intake.classify': 'documentIntakeClassify',
+  'documents.trial.set': 'documentTrialSet',
+  'documents.intake.file': 'documentIntakeFile',
+  'documents.intake.reject': 'documentIntakeReject',
+  'documents.intake.view': 'documentIntakeView',
   // J6 QC checklists, inspections and cost lines
   'projects.checklist.publish': 'checklistPublish',
   'projects.qc.submit': 'qcSubmit',
@@ -606,6 +619,10 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J7 document collection on WhatsApp
+  'documents.request.created': 'documentRequestCreated',
+  'messaging.media.checked': 'whatsappMediaChecked',
+  'documents.intake.rejected': 'documentIntakeRejected',
   // J6 QC inspections
   'projects.qc.submitted': 'qcSubmitted',
   'projects.qc.signed_off': 'qcSignedOff',
@@ -816,11 +833,17 @@ const CODE_GROUPS = [
   'vendorKind',
   // FN3: whose outstanding an ageing export covered.
   'ageingKind',
+  // RP1a: which report a download was, and how it was grouped.
+  'reportKey',
+  'reportGroup',
   // J5 scheduling board
   'slotState',
   'awayKind',
   // F3 site surveys
   'surveyState',
+  // J7 document collection on WhatsApp
+  'documentIntakeState',
+  'documentReviewReason',
   // J4 PM Surya Ghar and subsidy gates
   'subsidyStage',
   'subsidyGate',
@@ -1031,6 +1054,11 @@ const FIELD_KINDS = [
   // FN3: an ageing view exported.
   ['ageingKind', 'ageingKind'],
   ['rowCount', 'number'],
+  // RP1a: a report downloaded, with its period and grouping.
+  ['report', 'reportKey'],
+  ['from', 'date'],
+  ['to', 'date'],
+  ['groupBy', 'reportGroup'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1262,6 +1290,15 @@ const FIELD_KINDS = [
   ['stepKey', 'documentStep'],
   ['mandatory', 'yesNo'],
   ['acceptedKinds', 'documentKinds'],
+  // J7 document collection on WhatsApp (never the customer's number or the model's words).
+  ['requirementKeys', 'documentRequirements'],
+  ['intakeState', 'documentIntakeState'],
+  ['senderIsCustomer', 'yesNo'],
+  ['scanClean', 'yesNo'],
+  ['confidencePct', 'percent'],
+  ['reviewReason', 'documentReviewReason'],
+  ['documentTrial', 'yesNo'],
+  ['intakeRejectReason', 'text'],
   // R3 warranty claims (never a cost).
   ['claimNo', 'text'],
   ['claimState', 'warrantyClaimState'],
@@ -1589,6 +1626,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'documentKinds' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentKind', values };
+  }
+  if (kind === 'documentRequirements' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentRequirement', values };
   }
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');

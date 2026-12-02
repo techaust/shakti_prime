@@ -81,6 +81,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'agents.autonomy.write': 'Change agent autonomy',
   'agents.killswitch': 'Pause agents',
   'voice.use': 'Talk to Shakti',
+  // RP1a: the report library.
+  'reports.read': 'See reports',
   'reports.export': 'Export reports',
   'audit.read': 'See the audit trail',
   'imports.write': 'Import leads, customers and items from files',
@@ -125,6 +127,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // J7 document collection on WhatsApp.
+  'documents.classify': 'File a document a customer sends on WhatsApp, or keep it for a person',
   // J9 visit booking.
   'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
   'projects.reminders.process': 'Remind customers of their site visit the day before',

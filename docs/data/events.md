@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [documents](#documents)
   - [tally](#tally)
 - [Payloads](#payloads)
 
@@ -55,7 +56,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-119 types, 43 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+122 types, 46 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -188,9 +189,10 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`messaging.message.requested`](#messagingmessagerequested) | A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it. | `messaging.message.send`, `messaging.message.queue`, `messaging.milestone.send`, `messaging.answer.queue`, `messaging.template.request`, `projects.visit.remind`, `finance.reminder.send` | `POST /api/v1/workers/outbox/messaging.message.requested` (QStash URL group `evt-messaging.message.requested`) |
+| [`messaging.message.requested`](#messagingmessagerequested) | A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it. | `messaging.message.send`, `messaging.message.queue`, `messaging.milestone.send`, `messaging.answer.queue`, `messaging.template.request`, `documents.request.deliver`, `projects.visit.remind`, `finance.reminder.send` | `POST /api/v1/workers/outbox/messaging.message.requested` (QStash URL group `evt-messaging.message.requested`) |
 | [`messaging.message.received`](#messagingmessagereceived) | A customer's WhatsApp message (text or a file) was stored on its thread, once; `firstMessage` says it opened the thread, `platform` that the platform answers it itself (STATUS or a one-time code). | `messaging.inbound.record` | `POST /api/v1/workers/outbox/messaging.message.received` (QStash URL group `evt-messaging.message.received`) |
 | [`messaging.button.pressed`](#messagingbuttonpressed) | A customer pressed a button of a WhatsApp message (a quick reply); the button's own id is stored with the message. The platform answers a quote's Accept and Talk to us buttons. | `messaging.inbound.record` | `POST /api/v1/workers/outbox/messaging.button.pressed` (QStash URL group `evt-messaging.button.pressed`) |
+| [`messaging.media.checked`](#messagingmediachecked) | A customer's WhatsApp photo or PDF passed its checks; it is taken in as a document when the customer was asked for documents. | `files.file.mark_ready` | `POST /api/v1/workers/outbox/messaging.media.checked` (QStash URL group `evt-messaging.media.checked`) |
 
 ### agents
 
@@ -273,6 +275,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.qc.submitted`](#projectsqcsubmitted) | A project's quality checklist for a step was filled and submitted for sign-off. | `projects.qc.submit` | none |
 | [`projects.qc.signed_off`](#projectsqcsigned_off) | A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done. | `projects.qc.signoff` | none |
 | [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | none |
+
+### documents
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`documents.request.created`](#documentsrequestcreated) | A person asked a project's customer on WhatsApp for the documents a step still needs; the platform queues the company's template with the list, once. | `documents.request.create` | `POST /api/v1/workers/outbox/documents.request.created` (QStash URL group `evt-documents.request.created`) |
+| [`documents.intake.rejected`](#documentsintakerejected) | A person rejected a document a customer sent on WhatsApp; the copy kept of it is deleted. | `documents.intake.reject` | `POST /api/v1/workers/outbox/documents.intake.rejected` (QStash URL group `evt-documents.intake.rejected`) |
 
 ### tally
 
@@ -1075,6 +1084,23 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### documents.request.created
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `requirementKeys` | list of values from `electricity_bill`, `identity_proof`, `property_papers`, `site_photos`, `sanctioned_load_letter`, `agreement`, `commissioning_report`, `net_meter_certificate`, `bank_proof`, at least 1 |
+
+### messaging.media.checked
+
+No fields apart from `v`.
+
+### documents.intake.rejected
+
+| Field | Type |
+|---|---|
+| `maskedFileId` | id or null |
 
 ### projects.subsidy.opened
 

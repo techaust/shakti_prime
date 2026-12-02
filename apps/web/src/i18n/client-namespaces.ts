@@ -132,7 +132,8 @@ export const CLIENT_SCOPES = {
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
-  // F3: the Survey tab reads the sizing form's labels, and a photo's place and time.
+  // J7: the Documents tab and the documents waiting for a person. F3: the Survey tab reads the
+  // sizing form's labels, and a photo's place and time.
   '/projects': [
     'common',
     'documents',
@@ -144,6 +145,9 @@ export const CLIENT_SCOPES = {
     'subsidy',
   ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
+  // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
+  // their own names.
+  '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
     // J6: Settings › Checklists.

@@ -330,6 +330,16 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     store_manager: 'own',
   },
   'messaging.templates.write': { ...EXEC },
+  // RP1a: the report library, read by the roles that download reports (SECURITY §3.2).
+  'reports.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    accounts: 'entity',
+    hr_admin: 'all',
+  },
   'reports.export': {
     ...EXEC,
     general_manager: 'entity',
@@ -417,6 +427,9 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // J7: the platform's filing of a customer's WhatsApp document, or its queueing for a person; no
+  // person's role holds it (SECURITY §3.3).
+  'documents.classify': {},
   // J9: the Concierge's visit tool (an agent's alone) and the platform's visit reminders; no
   // person's role holds either (SECURITY §3.3).
   'projects.visit.propose': {},

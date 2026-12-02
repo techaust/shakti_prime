@@ -233,8 +233,10 @@ export async function handleFileUploaded(
     sanitising: checked.sanitising,
     stored: { key, contentType: checked.contentType, size: checked.bytes.length, sha256 },
     regionsMasked: checked.regionsMasked,
-    // A customer document's filing keeps these as its identity document's (J3).
-    ...(file.purpose === 'customer_document' && checked.lastFour !== undefined
+    // A customer document's filing keeps these as its identity document's (J3), and a customer's
+    // WhatsApp file's when J7 files it as one.
+    ...((file.purpose === 'customer_document' || file.purpose === 'whatsapp_media') &&
+    checked.lastFour !== undefined
       ? {
           lastFour: {
             aadhaar: checked.lastFour.aadhaar.slice(0, LAST_FOUR_KEPT),

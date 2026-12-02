@@ -133,6 +133,9 @@ import {
   // Q1 labels
   LABEL_KINDS,
   AGEING_KINDS,
+  // RP1a the report library
+  REPORT_KEYS,
+  REPORT_GROUPS,
 } from '../../screens/contract-values';
 // J3 customer documents and requirements
 import {
@@ -140,6 +143,11 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEPS,
 } from '../../screens/document-values';
+// J7 document collection on WhatsApp
+import {
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REVIEW_REASONS,
+} from '../../screens/document-collection-values';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
 import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
@@ -684,6 +692,15 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return value === 'filed' || value === 'unfiled'
           ? documents(`state.${value}`)
           : wordsOf(value);
+      // J7 document collection on WhatsApp
+      case 'documentIntakeState':
+        return oneOf(DOCUMENT_INTAKE_STATES, value)
+          ? documents(`intakeState.${value}`)
+          : wordsOf(value);
+      case 'documentReviewReason':
+        return oneOf(DOCUMENT_REVIEW_REASONS, value)
+          ? documents(`reviewReason.${value}`)
+          : wordsOf(value);
       case 'warrantyClaimState':
         return oneOf(WARRANTY_CLAIM_STATES, value)
           ? t(`values.warrantyClaimState.${value}`)
@@ -759,6 +776,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       }
       case 'ageingKind':
         return oneOf(AGEING_KINDS, value) ? t(`values.ageingKind.${value}`) : wordsOf(value);
+      case 'reportKey':
+        return oneOf(REPORT_KEYS, value) ? t(`values.reportKey.${value}`) : wordsOf(value);
+      case 'reportGroup':
+        return oneOf(REPORT_GROUPS, value) ? t(`values.reportGroup.${value}`) : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

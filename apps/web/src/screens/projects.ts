@@ -28,6 +28,8 @@ export const PROJECT_TABS = [
   'milestones',
   // F3: the site survey the engineer filled in on the field app, read-only here.
   'survey',
+  // J7 document collection on WhatsApp
+  'documents',
   // J4 PM Surya Ghar: shown for a Surya Ghar project only, and its first tab.
   'subsidy',
   // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).

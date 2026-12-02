@@ -108,6 +108,11 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // J7: a customer's WhatsApp file on a chat with an open document request
+    // (`documents.intake.receive`, `.scan`, `.mask`, `.classify`): it takes the file in, keeps its
+    // masked copy as the customer's document, and files it or queues it for a person through
+    // definers, and reads no document, project or chat by a person's rule.
+    { key: 'documents.classify', scope: 'all' },
     // J9: the visit reminder the day before (`projects.visit.remind`): it finds the confirmed
     // visits starting the next day in India through one definer and queues the company's template
     // through the milestones' own (`messaging.process`), and reads no visit or customer by a
