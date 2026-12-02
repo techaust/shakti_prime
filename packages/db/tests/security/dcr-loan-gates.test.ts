@@ -91,7 +91,9 @@ async function project(orderId: string, scheme: 'none' | 'pm_surya_ghar' | 'pm_k
   const id = newId();
   seq += 1;
   await asMigrator(
-    (m) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
+    (
+      m,
+    ) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
                flow, owner_id, created_by)
       select ${id}, so.entity_id, ${`J8${tag}/PRJ/${String(seq)}`}, '2098-99', so.id, so.account_id,
              'residential_rooftop', ${scheme}, ${scheme === 'pm_surya_ghar' ? 'surya_ghar' : 'standard'},
@@ -110,7 +112,9 @@ async function loan(
 ): Promise<void> {
   const sanctioned = state === 'sanctioned' || state === 'disbursed';
   await asMigrator(
-    (m) => m`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_id, amount, state,
+    (
+      m,
+    ) => m`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_id, amount, state,
                sanctioned_amount, sanctioned_at, disbursed_at, rejected_reason, gates_json,
                gates_waived_at, gates_waived_by, gates_waived_reason, created_by)
       select ${newId()}, so.entity_id, so.account_id, so.id, ${lenderId}, 100000.00, ${state},
@@ -250,7 +254,13 @@ describe('the certificate number on a serial', () => {
     });
   });
 
-  const set = (who: Principal, entity: number, serials: string[], number: string, reason = 'J8 suite') =>
+  const set = (
+    who: Principal,
+    entity: number,
+    serials: string[],
+    number: string,
+    reason = 'J8 suite',
+  ) =>
     as<{ changes: { serialId: string; before: string | null }[] }>(
       who,
       sql`select app.serial_dcr_set(${entity}::smallint, ${`{${serials.join(',')}}`}::uuid[],
@@ -336,14 +346,16 @@ describe('the certificate number on a serial', () => {
     expect(
       await failure(
         asMigrator(
-          (m) => m`update serials set dcr_certificate_no = 'DCR/J8/9' where id = ${serialOf(plain)}`,
+          (m) =>
+            m`update serials set dcr_certificate_no = 'DCR/J8/9' where id = ${serialOf(plain)}`,
         ),
       ),
     ).toMatchObject({ constraint: 'dcr_certificate_not_dcr_item' });
     expect(
       await failure(
         asMigrator(
-          (m) => m`update serials set dcr_certificate_no = ${'x'.repeat(81)} where id = ${serialOf(fixture)}`,
+          (m) =>
+            m`update serials set dcr_certificate_no = ${'x'.repeat(81)} where id = ${serialOf(fixture)}`,
         ),
       ),
     ).toMatchObject({ constraint: 'serials_dcr_certificate_no_check' });
@@ -480,7 +492,8 @@ describe('the panels, by a direct call of app.dispatch_gate()', () => {
     const orderId = await order(E, 'none');
     const cancelled = await project(orderId, 'pm_surya_ghar');
     await asMigrator(
-      (m) => m`update projects set state = 'cancelled', cancel_reason = 'J8 suite' where id = ${cancelled}`,
+      (m) =>
+        m`update projects set state = 'cancelled', cancel_reason = 'J8 suite' where id = ${cancelled}`,
     );
     const made = await dcrDispatch({
       entityId: E,

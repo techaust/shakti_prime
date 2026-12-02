@@ -87,7 +87,7 @@ const paymentGate: G = {
 
 const loanGate: G = {
   description:
-    'a delivery or a collection waits until the order\'s loan reaches its configured state, and while a turned-down loan is neither replaced nor waived (CRM-08, `app.order_loan_gate()`; no answer waits)',
+    "a delivery or a collection waits until the order's loan reaches its configured state, and while a turned-down loan is neither replaced nor waived (CRM-08, `app.order_loan_gate()`; no answer waits)",
   check: (record) =>
     record.loanGateRequired && !record.loanGateMet
       ? { code: 'conflict', reason: record.loanRejected ? 'loan_rejected' : 'loan_gate_pending' }
@@ -96,7 +96,7 @@ const loanGate: G = {
 
 const dcrSerials: G = {
   description:
-    'where the order\'s project (else its quote) is under a DCR scheme, every picked solar module is a DCR item with its ALMM reference, tracked by serial, each serial with its DCR certificate number (PRJ-02, `dcrSerialCheck()`)',
+    "where the order's project (else its quote) is under a DCR scheme, every picked solar module is a DCR item with its ALMM reference, tracked by serial, each serial with its DCR certificate number (PRJ-02, `dcrSerialCheck()`)",
   check: (record) =>
     record.dcrSerialsRequired && !record.dcrSerialsValidated
       ? {

@@ -407,7 +407,10 @@ export const deliverSubsidyMaterial = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...STAGE_AUDIT_FIELDS],
   // J8: the guard's serial check, raced by a change of the serials.
-  constraintReasons: { ...SUBSIDY_CONSTRAINT_REASONS, dcr_serials_unvalidated: 'dcr_serials_unvalidated' },
+  constraintReasons: {
+    ...SUBSIDY_CONSTRAINT_REASONS,
+    dcr_serials_unvalidated: 'dcr_serials_unvalidated',
+  },
   async handler(ctx, input) {
     const moved = await moveStage(ctx, input, 'material.delivered');
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });

@@ -176,7 +176,9 @@ async function project(orderId: string, scheme: SubsidyScheme): Promise<string> 
   const id = newId();
   projectSeq += 1;
   await asMigrator(
-    (m) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+    (
+      m,
+    ) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                segment, scheme, flow, owner_id, created_by)
       values (${id}, ${E}, ${`J8${f.tag}/PRJ/${String(projectSeq)}`}, '2098-99', ${orderId}, ${f.account},
               ${f.site}, 'residential_rooftop', ${scheme},
@@ -245,12 +247,7 @@ async function dispatchState(id: string): Promise<string | undefined> {
   return row?.state;
 }
 
-const setCertificate = (
-  who: Principal,
-  serialIds: string[],
-  certificateNo: string,
-  entityId = E,
-) =>
+const setCertificate = (who: Principal, serialIds: string[], certificateNo: string, entityId = E) =>
   run<{ changed: string[] }>(who, setSerialDcrCertificate, {
     entityId,
     serialIds,
@@ -366,7 +363,9 @@ describe('D2’s own gates still hold', () => {
     });
     // A payment due before dispatch is open.
     await asMigrator(
-      (m) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+      (
+        m,
+      ) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                                                paid_amount, due_rule, state, created_by)
         values (${newId()}, ${E}, ${orderId}, 2, 'balance', 'Balance', 1.00, 0,
                 'before_dispatch', 'pending', ${lc.id})`,
@@ -391,7 +390,10 @@ describe('D2’s own gates still hold', () => {
       lines: [{ itemId: panel, qty: '2' }],
     });
     const [line] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from dispatch_lines where dispatch_id = ${transfer.dispatchId}`,
+      (m) =>
+        m<
+          { id: string }[]
+        >`select id from dispatch_lines where dispatch_id = ${transfer.dispatchId}`,
     );
     await run(manager, pickDispatch, {
       entityId: E,
@@ -552,7 +554,10 @@ describe('the receipt records a DCR line’s certificate number', () => {
       lines,
     });
     await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
-    return run<{ id: string }>(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
+    return run<{ id: string }>(manager, sendPurchaseOrder, {
+      purchaseOrderId: po.id,
+      via: 'by_hand',
+    });
   }
 
   it('writes the number on every serial of a DCR line, and refuses one on a line that is not DCR', async () => {
@@ -618,7 +623,8 @@ describe('the receipt records a DCR line’s certificate number', () => {
       lines: [{ poLineId: poLine?.id, qty: '2', serialNos: [`J8-${f.tag}-S1`, `J8-${f.tag}-S2`] }],
     });
     const [line] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from goods_receipt_lines where receipt_id = ${receipt.id}`,
+      (m) =>
+        m<{ id: string }[]>`select id from goods_receipt_lines where receipt_id = ${receipt.id}`,
     );
     const ids = await serialIdsOf(panel);
     await setCertificate(manager, [ids.get(`J8-${f.tag}-S1`) ?? ''], 'DCR/J8/2026/004');
@@ -664,9 +670,9 @@ describe('inventory.serial.dcr_certificate.set', () => {
     await expect(setCertificate(manager, ids, 'DCR/J8/2026/006', 1)).rejects.toMatchObject({
       code: 'forbidden',
     });
-    await expect(
-      setCertificate(managerOther, ids, 'DCR/J8/2026/006', 1),
-    ).rejects.toMatchObject({ details: { reason: 'dcr_serial_missing' } });
+    await expect(setCertificate(managerOther, ids, 'DCR/J8/2026/006', 1)).rejects.toMatchObject({
+      details: { reason: 'dcr_serial_missing' },
+    });
   });
 
   it('is refused to an agent', async () => {
