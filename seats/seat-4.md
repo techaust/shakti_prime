@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 01-12-2026 21:19 UTC
+updated: 02-12-2026 00:00 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -98,3 +98,11 @@ run_file: docs/runs/phase5/tc3-reconciliation.md
 wait_for: none
 done_when: report: tc3-reconciliation ahead-prepped
 note: TC3 merges right after AU1 (#351, head 9aa4a57d2; use exactly that commit). TC3 was prepped on 31e56c06, so D2, #350, F4 and AU1 are all new to it. Take origin/main (7e0c3bd8: D2, #350 and F4 merged), then origin/feat/au1-autonomy at 9aa4a57d2, then renumber TC3's migrations after AU1's 0323. Carry every line of the latest version in each of TC3's redefinitions: app.platform_only_permissions() (AU1's 0321), the notice checks (AU1's 0322), app.file_purpose_grant() (F4's 0318), and anything else TC3 redefines. Finding 8 (the owner's decision) stays as fixed. Drop TC3's js-budget.json raises wherever the page passes without them.
+
+lane: 320
+role: review
+branch: feat/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: none
+done_when: review: fn5-expense-approval done
+note: Tier A; built on seat 3 (early check read and accepted by the lead). The brief's review checklist first: nobody approves or rejects their own claim on any path, the Accounts step never by the manager approver, a team approver only for the people they manage, drafts reach no approver (the Executive's read through F4's policy is the brief's choice), each approved claim in exactly one month's run under a race, job cost entries once per project line and no cost without finance.cost.read anywhere, receipts only for the claim's readers, app.expense_claims_guard() keeps F4's submit rule word for word, no agent takes any step. Also the shared runner and policies it touched.
