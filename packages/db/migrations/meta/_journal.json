@@ -2374,6 +2374,20 @@
       "when": 1796170584880,
       "tag": "0338_j6_cost_write",
       "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1796198257543,
+      "tag": "0339_fn6_job_costing",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1796198270990,
+      "tag": "0340_fn6_job_costing_rls",
+      "breakpoints": true
     }
   ]
 }

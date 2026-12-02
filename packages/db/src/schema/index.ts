@@ -152,6 +152,8 @@ export {
 } from './attendance-expenses';
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
 export { expenseReimbursements, jobCostEntries } from './expense-approval';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { jobBudgets } from './job-costing';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).

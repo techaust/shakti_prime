@@ -506,6 +506,9 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // FN6: an order's budget at cost, read only with finance.cost.read (docs/03-roadmap-appendix/
+  // phase5.md §8.2)
+  'job_budgets',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)

@@ -214,6 +214,10 @@ export const salesOrders = pgTable(
     index('sales_orders_confirmed_by_idx')
       .on(t.confirmedBy, t.confirmedAt)
       .where(sql`${t.confirmedAt} is not null`),
+    // FN6: a company's jobs, the orders confirmed in a period, newest first (`/finance/job-costs`).
+    index('sales_orders_entity_confirmed_idx')
+      .on(t.entityId, t.confirmedAt, t.id)
+      .where(sql`${t.confirmedAt} is not null`),
   ],
 );
 

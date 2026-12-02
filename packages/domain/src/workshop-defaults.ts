@@ -134,6 +134,12 @@ export interface WorkshopDefaults {
     readonly reminderDays: readonly number[];
     /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
     readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -554,6 +560,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
     reminderDays: [0, 3, 7],
     ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**

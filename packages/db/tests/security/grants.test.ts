@@ -254,6 +254,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // FN6: a budget is written by its trigger alone.
+    job_budgets: { i: false, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).

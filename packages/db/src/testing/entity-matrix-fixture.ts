@@ -164,6 +164,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // FN5 expense approval and reimbursement.
   job_cost_entries: 'x.id::text',
   expense_reimbursements: 'x.id::text',
+  // FN6 job costing.
+  job_budgets: 'x.sales_order_id::text',
   // FN1 proformas and payment milestones.
   proformas: 'x.id::text',
   proforma_lines: 'x.id::text',
@@ -314,8 +316,14 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from unavailability where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
-      await tx`delete from job_cost_entries where id::text like ${like}`;
+      // FN6: the triggers write an entry for the fixture's own cost line (by its project), and
+      // a budget for none of its orders (they are made confirmed); the budget row is the fixture's.
+      await tx`delete from job_cost_entries
+                where id::text like ${like} or project_id::text like ${like} or so_id::text like ${like}`;
       await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
+      await tx`alter table job_budgets disable trigger job_budgets_append_only`;
+      await tx`delete from job_budgets where sales_order_id::text like ${like}`;
+      await tx`alter table job_budgets enable trigger job_budgets_append_only`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J6: an inspection and a cost line name the project; neither, nor a published checklist,
       // is ever removed by a request, so their triggers are set aside for the fixture's own rows.
@@ -696,6 +704,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     expense_lines: [],
     job_cost_entries: [],
     expense_reimbursements: [],
+    // FN6 job costing.
+    job_budgets: [],
     // FN1 proformas and payment milestones.
     proformas: [],
     proforma_lines: [],
@@ -1711,6 +1721,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${run}, ${e}, '2098-01-31', 1, 1.00, ${ownerId})`;
         rows.job_cost_entries.push({ key: cost, entities: only });
         rows.expense_reimbursements.push({ key: run, entities: only });
+        // FN6: the dealer order's budget.
+        await tx`insert into job_budgets (sales_order_id, entity_id, amount, uncosted_items)
+          values (${per(e, 0x32)}, ${e}, 1.00, 0)`;
+        rows.job_budgets.push({ key: per(e, 0x32), entities: only });
       }
 
       // J2: each company's lender, and a loan on its dealer order, read with the customer there.
