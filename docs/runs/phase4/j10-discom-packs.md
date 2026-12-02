@@ -373,3 +373,19 @@ Took `main` `e8073244f` (#342 `@sparticuz/chromium` 158, #359 J7 document collec
   - web 597 passed, 2 skipped (53 files);
   - `db:verify`: "every migration is applied as it is on disk".
 - **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, rc=0: audit "5 ignored: 5 moderate" (all already accepted); build `Tasks: 2 successful, 2 total`; js-budget "Every page is within its budget (107 pages)", `js-budget.json` unchanged; gitleaks "18 commits scanned ... no leaks found".
+- **Journeys and Linux baselines** (owner, 28-11-2026, "seats baselines: yes"): each project on its own fresh database (`fresh-db.sh shakti-pg-j10-discom-packs 54331` before every run), through `heavy.sh`, `e2e:snap -- --project=<project>` first with `--update-snapshots=changed`, then again without it. No journey failed.
+
+  | Project | Update run | Pictures written | Verify run (fresh database) |
+  |---|---|---|---|
+  | desktop-light | 328 passed, 1 skipped | 4 (2 new, 2 changed) | 328 passed, 1 skipped, nothing written |
+  | desktop-dark | 311 passed, 18 skipped | 3 (1 new, 2 changed) | 311 passed, 18 skipped, nothing written |
+  | phone | 311 passed, 18 skipped | 3 (1 new, 2 changed) | 311 passed, 18 skipped, nothing written |
+
+  Each picture opened and looked at (the dark and phone projects skip the print journeys, which are light only):
+  - `discom-packs.spec.ts/discom-packs-card.png` (new, all three projects): the slice's own gate card, Feasibility, with "Packs for the electricity company", one pack "Prepared by hand by Deepak Bhardwaj" (its time masked) with Open the pack, and Prepare the pack. On phone the Open button sits under the line, inside the row.
+  - `print.spec.ts/print-discom-pack.png` (new, desktop-light): the net meter's pack, four parts (the cover, the single-line diagram, the earthing and the structural declarations), "Net meter" in each heading, as the fix round said.
+  - `subsidy.spec.ts/subsidy-tab.png` (changed, all three projects): J4's Subsidy tab with the slice's "Packs for the electricity company" section in each of the three gate cards ("No pack has been prepared for this approval yet", and Prepare the pack on the Feasibility gate the flow is at); the page is taller (desktop 1922 to 2146 px). Nothing else moved.
+  - `subsidy.spec.ts/subsidy-return-dialog.png` (changed, all three projects): the dialog itself is as before; only the masks of the page behind it fall in other places, because the gate cards under the dialog grew by the packs section.
+  - No menu entry, home card or seed row changed any other picture; `main`'s J7 and RP1a pictures verified unchanged.
+- **Commits:** the merge `868733c50`; this entry's first part `aefcfea0f`; the baselines `365bb53f5` (desktop-light), `8505fd144` (desktop-dark) and `a27c25b82` (phone, "test(e2e): j10-discom-packs's Linux baselines").
+- **Verdict:** prepped. Nothing left for the lead from the merge; `js-budget.json` unchanged.
