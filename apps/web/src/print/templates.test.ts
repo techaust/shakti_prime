@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { bankBlock, companyBlock, imageSource } from './company';
 import { printCopy } from './copy';
+import { discomPackFacts, renderDiscomPack } from './discom-pack-template';
+import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
 import { spikeCompany, spikeLabels, spikeProforma, spikeQuote } from './fixtures/spike-documents';
 import { formatRupees } from './format';
 import { escapeHtml, html, trusted } from './html';
@@ -329,5 +331,120 @@ describe('the stock count sheet', () => {
     expect(withValues).toContain(en.print.stockCount.columns.value);
     expect(withValues).toContain(en.print.stockCount.netValue);
     expect(withValues).toContain(formatRupees('-150.00'));
+  });
+});
+
+// J10 DISCOM packs
+describe('the pack for the electricity company (J10)', () => {
+  const words = en.print.discomPack;
+
+  it('prints four parts on A4 from the records, on the company’s letterhead, light only', () => {
+    const images = {
+      logo: { contentType: 'image/png' as const, base64: 'AQID' },
+      letterhead: { contentType: 'image/jpeg' as const, base64: 'BAUG' },
+    };
+    const data = { ...fixtureDiscomPackPrint(), company: spikeCompany(images) };
+    const { html: page, options } = renderDiscomPack(data);
+    expect(options.format).toBe('A4');
+    expect(page.match(/class="part"/g)).toHaveLength(3);
+    for (const heading of [
+      words.title,
+      words.sldHeading,
+      words.earthingHeading,
+      words.structuralHeading,
+    ]) {
+      expect(page).toContain(heading);
+    }
+    // The letterhead strip once, at the top of the cover; the logo and the company on each part.
+    expect(page.match(/data:image\/jpeg;base64,BAUG/g)).toHaveLength(1);
+    expect(page.match(/data:image\/png;base64,AQID/g)).toHaveLength(4);
+    expect(page).toContain(data.company.gstin ?? '');
+    // Never the bank account, which a pack does not carry.
+    expect(page).not.toContain(data.company.bank?.accountNumber ?? '');
+    expect(page).not.toContain(en.print.company.bankHeading);
+    // Light tokens only, Inter embedded, nothing loaded from outside the page.
+    expect(page).toContain(`--bg:${lightColor('bg')};`);
+    expect(page).toContain('color-scheme:light');
+    expect(page).not.toContain('prefers-color-scheme');
+    expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+    // The records: the connection, the system supplied beside the sizing, and every serial.
+    for (const fact of [
+      data.pack.projectNo,
+      'Jaipur Vidyut Vitran Nigam',
+      '210987654321',
+      '10.00 kW, fixed at feasibility',
+      'ALMM-II-2024-0187',
+      'Hot-dip galvanised steel',
+      '10 kWp, 25 panels',
+      '10.00 kWp, 25 panels',
+      ...data.pack.serials.map((s) => s.serialNo),
+      words.requirements.sanctioned_load_letter,
+      'Filed on 28-11-2026',
+      words.notFiled,
+      words.signatory,
+      words.earthingDeclaration,
+      words.structuralDeclaration,
+    ]) {
+      expect({ fact, printed: page.includes(escapeHtml(fact)) }).toEqual({ fact, printed: true });
+    }
+    expect(page).toContain(words.nothingMissing);
+    expect(options.footerTemplate).toContain(data.company.brandName);
+    expect(options.footerTemplate).toContain(data.pack.projectNo);
+  });
+
+  it('escapes what the records hold instead of running it', () => {
+    const data = fixtureDiscomPackPrint(2);
+    data.pack.customerName = '<script>alert(1)</script> & Sons';
+    data.pack.connection.discom = '<img src=x onerror=alert(1)>';
+    const { html: page } = renderDiscomPack(data);
+    expect(page).not.toContain('<script>alert');
+    expect(page).not.toContain('<img src=x');
+    expect(page).toContain(escapeHtml('<script>alert(1)</script> & Sons'));
+  });
+
+  it('prints "Not recorded yet" for each fact the records lack and lists them on the cover', () => {
+    const data = fixtureDiscomPackPrint(2);
+    data.pack.site = null;
+    data.pack.connection = {
+      discom: null,
+      consumerNo: null,
+      portalApplicationNo: null,
+      sanctionedLoadKw: null,
+      sanctionedLoadLocked: false,
+    };
+    data.pack.lines = data.pack.lines.filter((l) => l.category === 'solar_module');
+    data.pack.sizing = null;
+    data.pack.delivered = false;
+    data.pack.serials = [];
+    const t = printCopy();
+    const facts = discomPackFacts(data, t);
+    expect(facts.missing).toEqual(
+      expect.arrayContaining([
+        `${words.customerHeading}: ${words.village}`,
+        `${words.connectionHeading}: ${words.consumerNo}`,
+        `${words.connectionHeading}: ${words.sanctionedLoad}`,
+        `${words.suppliedHeading}: ${words.categories.inverter}`,
+        `${words.suppliedHeading}: ${words.categories.structure}`,
+        `${words.sizedHeading}: ${words.sizedRecommended}`,
+      ]),
+    );
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain(words.missingIntro);
+    expect(page).not.toContain(words.nothingMissing);
+    expect(page.split(words.missing).length - 1).toBeGreaterThan(facts.missing.length);
+    for (const gap of facts.missing) expect(page).toContain(escapeHtml(gap));
+    expect(page).toContain(words.noneDelivered);
+  });
+
+  it('prints a document by its requirement and day only: no identity digit, no price', () => {
+    const data = fixtureDiscomPackPrint(2);
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain(words.requirements.identity_proof);
+    // Nothing of an identity number: no group of four digits but the dates, PINs and serials it prints.
+    const digits = page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/\b\d{4}\b/g) ?? [];
+    const allowed = new Set(['2026', '0042', '1001', '1002', '0187', '2024', '2027', '0400']);
+    expect(digits.filter((d) => !allowed.has(d))).toEqual([]);
+    expect(page).not.toContain('₹');
+    expect(page).not.toMatch(/\b(price|rate|cost|amount)\b/i);
   });
 });

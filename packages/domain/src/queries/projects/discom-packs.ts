@@ -17,10 +17,11 @@ import { parseQueryInput } from '../parse-input';
  * (tests/spike/discom-packs-explain.ts).
  */
 
-async function packRows(tx: RequestTx, where: SQL | undefined): Promise<DiscomPackDto[]> {
+/** The packs `where` names as the caller reads them, newest first (the spike explains it). */
+export function discomPacksQuery(tx: RequestTx, where: SQL | undefined) {
   const k = schema.discomPacks;
   const who = schema.principals;
-  const rows = await tx
+  return tx
     .select({
       id: k.id,
       gateId: k.gateId,
@@ -37,6 +38,10 @@ async function packRows(tx: RequestTx, where: SQL | undefined): Promise<DiscomPa
     .where(where)
     .orderBy(desc(k.requestedAt), desc(k.id))
     .limit(DISCOM_PACK_LIST_LIMIT);
+}
+
+async function packRows(tx: RequestTx, where: SQL | undefined): Promise<DiscomPackDto[]> {
+  const rows = await discomPacksQuery(tx, where);
   return rows.map((r) =>
     DiscomPackDto.parse({
       ...r,
