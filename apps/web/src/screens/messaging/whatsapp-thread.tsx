@@ -15,6 +15,7 @@ import {
 import { FailureMessage } from '../../components/screens/failure';
 import { ConciergeDraftLine } from '../concierge/draft-line';
 import { draftLineKey } from '../concierge/keys';
+import { VisitOffersLine } from '../concierge/visit-offers';
 import { useCommand, useQuery } from '../../components/screens/use-command';
 import { MESSAGING_REFUSALS, WHATSAPP_MESSAGE_STATUSES } from '../contract-values';
 import { customerHref, isOneOf } from '../customers';
@@ -126,6 +127,12 @@ export const WhatsAppThread = forwardRef<
             })
           : t('windowClosed')}
       </p>
+      {/* J9: the visit times the assistant offered here, and the customer's pick. */}
+      <VisitOffersLine
+        key={`visits:${draftLineKey(view.messages[0]?.id, reads)}`}
+        entityId={entityId}
+        threadId={thread.id}
+      />
       {view.canSend && !thread.optedOut ? (
         <ConciergeDraftLine
           key={draftLineKey(view.messages[0]?.id, reads)}

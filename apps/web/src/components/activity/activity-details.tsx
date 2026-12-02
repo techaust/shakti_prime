@@ -36,6 +36,7 @@ import {
   AGENT_FILTER_REASON_VALUES,
   AGENT_ROLES,
   AGENT_RUN_OUTCOME_VALUES,
+  AGENT_DEMOTION_CAUSE_VALUES,
   agentNameKey,
   KNOWLEDGE_FILE_STATE_VALUES,
   KNOWLEDGE_SENSITIVITY_VALUES,
@@ -117,8 +118,15 @@ import {
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
   LEAVE_REQUEST_STATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CLAIM_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -637,13 +645,19 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects and J5 scheduling: a value its catalogue does not name reads in plain words.
+      // J1 projects, J5 scheduling and TC3 reconciliation: a value its catalogue does not name reads
+      // in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
-      case 'awayKind': {
+      case 'awayKind':
+      case 'voucherState':
+      case 'paymentMilestoneState':
+      case 'reconMethod':
+      case 'reconRef':
+      case 'reconUndo': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -705,10 +719,27 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
           : wordsOf(value);
       case 'weekday':
         return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
+      // F4 attendance and expense capture
+      case 'attendanceType':
+        return oneOf(ATTENDANCE_EVENT_TYPES, value)
+          ? t(`values.attendanceType.${value}`)
+          : wordsOf(value);
+      case 'attendanceSiteKind':
+        return oneOf(ATTENDANCE_SITE_KINDS, value)
+          ? t(`values.attendanceSiteKind.${value}`)
+          : wordsOf(value);
+      case 'expenseClaimState':
+        return oneOf(EXPENSE_CLAIM_STATES, value)
+          ? t(`values.expenseClaimState.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
           : wordsOf(value);
+      case 'dispatchState':
+        return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);
+      case 'dispatchKind':
+        return oneOf(DISPATCH_KINDS, value) ? t(`values.dispatchKind.${value}`) : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':
@@ -756,6 +787,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'agentFilterReason':
         return oneOf(AGENT_FILTER_REASON_VALUES, value)
           ? agents(`filterReason.${value}`)
+          : wordsOf(value);
+      case 'agentDemotionCause':
+        return oneOf(AGENT_DEMOTION_CAUSE_VALUES, value)
+          ? agents(`demotionCause.${value}`)
           : wordsOf(value);
       case 'knowledgeState':
         return oneOf(KNOWLEDGE_FILE_STATE_VALUES, value)
