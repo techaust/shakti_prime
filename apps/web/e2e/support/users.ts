@@ -771,6 +771,8 @@ export interface SeededUsers {
   loans: LoanJourneySeed;
   /** J9: the visit journeys' chats. */
   visits: VisitJourneySeed;
+  /** VC1: the Command journeys' filed requests. */
+  voiceCommands: VoiceCommandJourneySeed;
   /**
    * The vault recordings' ids, so their pages open by address however far down the vault list
    * later files push them.
@@ -1141,4 +1143,55 @@ export const VISIT_JOURNEY = {
 /** What the seed made for the visit journeys: each project's chat. */
 export interface VisitJourneySeed {
   threads: Record<ProjectName, string>;
+}
+
+// --- VC1 Voice Command mode -----------------------------------------------------------------------
+
+/**
+ * VC1's journeys (voice-command.spec.ts, setup/voice-command.ts): per project, in company 1, the
+ * leads the Executive's and the General Manager's spoken requests name, each name its project's
+ * own and unlike any other journey's, and the person the work is for. The seed files each request
+ * through `voice.command.propose` as the person's Command session, on a fixed day far ahead.
+ */
+export const VOICE_COMMAND_JOURNEY = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  /** The person the callback and the assignment are for (the tele-caller of company 1). */
+  person: 'Neha Saini',
+  date: '2099-06-01',
+  time: '10:00',
+  /** How the card says the day and time: Monday 1 June 2099 at 10:00 in India. */
+  when: 'Monday 1 June at 10:00',
+  leads: {
+    'desktop-light': {
+      callback: { name: 'Bhanwar Lal Jangid', village: 'Ringas' },
+      twins: { name: 'Hemraj Dhayal', villages: ['Chomu', 'Kalwar'] },
+      discard: { name: 'Omkar Bagaria', village: 'Shrimadhopur' },
+      expired: { name: 'Girdhari Kantiwal', village: 'Danta' },
+      assignment: { name: 'Prabhu Dayal Tholia', village: 'Bagru' },
+    },
+    'desktop-dark': {
+      callback: { name: 'Kailash Kumawat', village: 'Fatehpur' },
+      twins: { name: 'Moolchand Bairwa', villages: ['Phagi', 'Dudu'] },
+      discard: { name: 'Ramniwas Gurjar', village: 'Kotputli' },
+      expired: { name: 'Jagdish Takhar', village: 'Losal' },
+      assignment: { name: 'Bansidhar Swami', village: 'Sambhar' },
+    },
+    phone: {
+      callback: { name: 'Sohan Shekhawat', village: 'Khandela' },
+      twins: { name: 'Nathuram Ghintala', villages: ['Renwal', 'Kishangarh Renwal'] },
+      discard: { name: 'Shyam Sundar Pareek', village: 'Ajitgarh' },
+      expired: { name: 'Madan Regar', village: 'Mundru' },
+      assignment: { name: 'Hanuman Sahay Khatik', village: 'Achrol' },
+    },
+  },
+} as const;
+
+/** What the seed filed for the Command journeys: per project, each request's group. */
+export interface VoiceCommandJourneySeed {
+  groups: Record<
+    ProjectName,
+    { callback: string; twins: string; discard: string; expired: string; assignment: string }
+  >;
+  /** The customer of each project's callback lead, whose page lists the task once confirmed. */
+  callbackAccounts: Record<ProjectName, string>;
 }

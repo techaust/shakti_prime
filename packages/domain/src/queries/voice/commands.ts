@@ -19,9 +19,10 @@ const text = (value: unknown): string | undefined =>
 
 /**
  * VC1's cards on `/voice` (docs/03-roadmap-appendix/phase6.md §5): one group's readings, or with
- * no group the person's open proposals filed in the last minutes, a lately expired one included so
- * its card can say so (`AGENT_DEFAULTS.voice.command.confirmMinutes`: open ones, and those that
- * expired within as long again). Read under the person's own sign-in: the table's policy gives
+ * no group the person's proposals still undecided and filed in the last minutes, a lately expired
+ * one included so its card can say so (filed within twice
+ * `AGENT_DEFAULTS.voice.command.confirmMinutes`: open ones, and those that expired within as long
+ * again). Read under the person's own sign-in: the table's policy gives
  * only their own, in the request's companies. The names on a card (the lead's customer and
  * village, the person the work is for) are read now, under the same policies, so a name the
  * viewer can no longer read is null. The data channel only ever carries the group's id.
@@ -40,7 +41,7 @@ export async function listVoiceCommands(
       ? and(
           eq(v.userId, ctx.principal.id),
           eq(v.state, 'proposed'),
-          gt(v.expiresAt, new Date(now.getTime() - window)),
+          gt(v.createdAt, new Date(now.getTime() - 2 * window)),
         )
       : and(eq(v.userId, ctx.principal.id), eq(v.groupId, input.groupId));
   const rows = await ctx.tx
