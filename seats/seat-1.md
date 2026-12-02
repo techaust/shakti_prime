@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 02-12-2026 06:24 UTC
+updated: 02-12-2026 10:20 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -66,3 +66,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: none
 done_when: report: tc4-connector-updates prepped after f4
 note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them. Its release workflow (tally-connector-release.yml) stays as reviewed. Commit "report: tc4-connector-updates prepped after f4".
+
+lane: 343
+role: review
+branch: feat/hr2-attendance-review
+run_file: docs/runs/phase5/hr2-attendance-review.md
+wait_for: none
+done_when: review: hr2-attendance-review done
+note: Tier B; built on seat 2 (early check read and accepted by the lead). Check above all: a team approver decides only for the people they manage and never their own day, the one classifier decides every day (no second copy), a regularisation never sets a future time and stays inside the day's window, the review guard refuses a check-in not marked for review, leave reads give dates only, the selfie stays behind its readers, HR4's month totals come from the classifier.
