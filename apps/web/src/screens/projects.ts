@@ -24,7 +24,12 @@ export const PROJECT_STATE_TONE: Record<ProjectState, StatusTone> = {
  * slice adds its tab here, one line each (Documents J3, Schedule J5, QC and Costs J6, Loan J2),
  * and its panel in the page's `TAB_PANELS`.
  */
-export const PROJECT_TABS = ['milestones'] as const;
+export const PROJECT_TABS = [
+  'milestones',
+  // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).
+  'qc',
+  'costs',
+] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 /** The tab a `?tab=` value names, the first tab for anything else. */
@@ -32,6 +37,14 @@ export function projectTab(value: string | undefined): ProjectTab {
   return (PROJECT_TABS as readonly string[]).includes(value ?? '')
     ? (value as ProjectTab)
     : PROJECT_TABS[0];
+}
+
+/**
+ * The tabs a caller sees (J6): the Costs tab only for a holder of `finance.cost.read` for the
+ * company (PRD PRJ-05); its address answers not found to anyone else.
+ */
+export function visibleProjectTabs(readsCosts: boolean): readonly ProjectTab[] {
+  return PROJECT_TABS.filter((tab) => tab !== 'costs' || readsCosts);
 }
 
 /**

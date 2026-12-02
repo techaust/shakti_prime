@@ -1,6 +1,7 @@
 import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
+  asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -30,6 +31,8 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+// AU1 the promotion report
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
@@ -175,6 +178,14 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// F4 expense capture
+import { getMyExpenses } from '../../src/queries/finance/expenses';
+import {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from '../../src/queries/finance/expense-approval';
 // HR1 people and leave
 import {
   getEmployee,
@@ -221,6 +232,11 @@ import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import {
+  searchReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
+import {
   listStockValuationChecks,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
@@ -228,6 +244,15 @@ import {
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
+// D2 dispatch
+import {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from '../../src/queries/inventory/dispatch';
+import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -263,6 +288,9 @@ import {
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+// J6 QC and cost lines
+import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
+import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
 import {
   checkScheduleVisit,
@@ -272,6 +300,7 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -284,6 +313,9 @@ const RINGING = {
 
 /** Ask's seeded records (an item with its cost side, a vault file, two rules), for its reads. */
 let askData: AskData;
+
+/** J9: a chat of company 1 holding two offered times, for the read of its visit offers. */
+const VISIT_CHAT = newId();
 
 /** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
 const labelled = { serialId: '', binId: '' };
@@ -311,9 +343,25 @@ beforeAll(async () => {
   if (serial === undefined) throw new Error('the serial was not made');
   labelled.serialId = serial.id;
   labelled.binId = f.binA;
+  // J9: two times offered on a chat of company 1, so both pools have rows to answer, and to hide
+  // from the callers who read neither the chat nor the company's projects. Ids only: the triggers
+  // are off for the fixture, as no chat or project of its own is needed.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const position of [1, 2]) {
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id,
+                   position, engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${newId()}, 1, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${position},
+                  ${exec.id}, '2099-01-06T04:00:00Z', '2099-01-06T06:00:00Z', '2099-01-07T00:00:00Z',
+                  ${exec.id})`;
+      }
+    }),
+  );
 });
 
 afterAll(async () => {
+  await asMigrator((m) => m`delete from visit_offers where thread_id = ${VISIT_CHAT}`);
   await removeAskData();
   await closeDb();
 });
@@ -433,6 +481,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AU1 the promotion report.
+  loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -482,6 +532,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // D2: the dispatch list, its lapsing e-way bills, the sheet, the order's tab and the challan's
+  // print loader.
+  listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
+  listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
+  readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
+  loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
@@ -541,6 +598,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC3: company 1's review queue, waiting and linked, with the candidates of each.
+  listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
+  listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
+  searchReconTargets: (ctx) =>
+    searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>
@@ -550,6 +612,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
   listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // F4 expense capture
+  getMyExpenses: (ctx) => getMyExpenses(ctx),
+  // FN5 expense approval and reimbursement
+  listExpenseClaims: (ctx) =>
+    listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),
+  listExpenseReimbursements: (ctx) => listExpenseReimbursements(ctx, { entityId: 1 }),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
@@ -569,6 +638,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // J6 QC checklists, inspections and cost lines
+  getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
+  listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
+  getProjectCosts: (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: newId() }),
+  listContractors: (ctx) => listContractors(ctx, { entityId: 1 }),
   // J2 customer loans
   readCustomerLoan: (ctx) => readCustomerLoan(ctx, 1, newId()),
   getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),
@@ -577,6 +651,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J5 scheduling board
   listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
   listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
+  // J9: the visit times offered on a chat, read by its readers and the company's project readers.
+  listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
 };
@@ -586,6 +662,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // D2: a code scanned on the picking screen, for a line no dispatch has.
+  resolveDispatchScan: (ctx) =>
+    resolveDispatchScan(ctx, {
+      entityId: 1,
+      dispatchId: newId(),
+      lineId: newId(),
+      code: labelPayload('serial', labelled.serialId),
+    }),
   // J3: the completeness check a step's guard asks (app.documents_missing()).
   missingDocuments: (ctx) =>
     missingDocuments(ctx.tx, {
@@ -603,6 +687,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // FN5: what paying a month would take.
+  previewExpenseReimbursement: (ctx) =>
+    previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),
   // F1: what GET /me reads for the field app.
   fieldAppProfile: (ctx) => fieldAppProfile(ctx),
   // Ask's cited records' words and an item's cost side (B1), on real records.

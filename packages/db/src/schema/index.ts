@@ -27,7 +27,15 @@ export { retentionRuns } from './retention-runs';
 export { idempotencyKeys } from './idempotency-keys';
 export { savedViews } from './saved-views';
 export { files } from './files';
-export { agentConfigs, agentRuns, agentActions, inboxItems, agentEvals } from './agents';
+export {
+  agentConfigs,
+  agentRuns,
+  agentActions,
+  inboxItems,
+  agentEvals,
+  // AU1 run traces.
+  agentRunTraces,
+} from './agents';
 export { importMappingTemplates, importJobs, importRows } from './imports';
 export { pinCodes } from './pin-codes';
 export {
@@ -113,6 +121,17 @@ export { shifts, holidays, leaveTypes, employees, leaveRequests, leaveBalances }
 export { proformas, proformaLines, paymentMilestoneTemplates, paymentMilestones } from './finance';
 // H2 reservations and availability (docs/03-roadmap-appendix/phase3.md §7.1).
 export { reservationNeeds, reservations } from './reservations';
+// D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
+export {
+  dispatches,
+  dispatchCosts,
+  dispatchLines,
+  dispatchPicks,
+  dispatchSerials,
+  dispatchPackages,
+  deliveryChallans,
+  ewayBills,
+} from './dispatch';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export { projects, projectAssignments, projectFlowTemplates, projectMilestones } from './projects';
 // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §6.4).
@@ -120,9 +139,24 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { checklists, qcInspections, projectCostLines } from './project-qc';
+// TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1).
+export { reconciliationLinks, payments } from './reconciliation';
+// F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+export {
+  attendanceSites,
+  attendanceEvents,
+  expenseClaims,
+  expenseLines,
+} from './attendance-expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { visitOffers } from './visit-offers';

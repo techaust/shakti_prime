@@ -17,6 +17,7 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { PO_APPROVAL_LIMIT_PAISE, purchaseOrderMachine } from './machines/purchase-order';
+import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
@@ -57,6 +58,8 @@ interface Fixture {
 }
 
 const SERIAL_BIN = newId();
+/** J6: a signer who submitted the inspection themselves. */
+const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
@@ -93,6 +96,8 @@ const FIXTURES: Fixture[] = [
     machine: paymentMilestoneMachine,
     record: { ruleMet: true, loanGate: 'none' },
     params: { reason: 'Settled in person' },
+    // TC3: a payment taken back leaves it due only if it had fallen due.
+    events: { unpay: { record: { fellDue: true } } },
   },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
@@ -168,15 +173,21 @@ const FIXTURES: Fixture[] = [
           },
         },
       },
+      // TC3: an order goes back once its sales voucher is no longer linked.
+      uninvoice: { record: { voucherLinked: false } },
+      reopen: { record: { voucherLinked: false } },
     },
   },
   {
     machine: dispatchMachine,
     record: {
       consignmentValue: '75000.00',
+      ewayRequired: null,
       ewayBillNo: '281234567890',
+      ewayValidFrom: new Date(NOW.getTime() - DAY),
       ewayValidUntil: new Date(NOW.getTime() + DAY),
       vehicleNo: 'MH15AB1234',
+      paymentGateOpen: false,
       loanGateRequired: true,
       loanGateMet: true,
       dcrSerialsRequired: true,
@@ -189,14 +200,16 @@ const FIXTURES: Fixture[] = [
     machine: projectStandardMachine,
     record: {
       milestones: [
-        { code: 'survey', done: true, documentsComplete: true },
-        { code: 'dispatch', done: false, documentsComplete: true },
+        { code: 'survey', done: true, documentsComplete: true, qcSignedOff: true },
+        { code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: true },
       ],
     },
     params: { milestoneCode: 'dispatch', reason: 'waiting for the site' },
     events: {
       complete: {
-        record: { milestones: [{ code: 'survey', done: true, documentsComplete: true }] },
+        record: {
+          milestones: [{ code: 'survey', done: true, documentsComplete: true, qcSignedOff: true }],
+        },
       },
     },
   },
@@ -262,6 +275,12 @@ const FIXTURES: Fixture[] = [
     machine: playbookDirectiveMachine,
     record: { checked: true, conflictsWith: [] },
     params: { reason: 'superseded by the new pricing rule' },
+  },
+  // J6: someone other than the submitter decides a complete inspection.
+  {
+    machine: qcInspectionMachine,
+    record: { submittedBy: newId(), answersComplete: true },
+    params: { reason: 'the earthing photo is blurred' },
   },
   {
     machine: tallyVoucherMachine,
@@ -712,6 +731,43 @@ const GUARDS: GuardCase[] = [
     code: 'conflict',
     reason: 'order_already_dispatched',
   },
+  // TC3: an order taken back by its vouchers; a payment taken back from its milestone.
+  {
+    fixture: 'sales_order',
+    from: 'invoiced',
+    event: 'uninvoice',
+    record: { voucherLinked: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_voucher_linked',
+  },
+  {
+    fixture: 'sales_order',
+    from: 'closed',
+    event: 'reopen',
+    record: { voucherLinked: true, balanceDue: '0.00' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_still_settled',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay',
+    record: { fellDue: false },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_not_due',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay_pending',
+    record: { fellDue: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_fell_due',
+  },
   // Dispatch
   {
     fixture: 'dispatch',
@@ -719,7 +775,7 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { ewayBillNo: null },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'eway_bill_required',
   },
   {
     fixture: 'dispatch',
@@ -727,7 +783,15 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { vehicleNo: ' ' },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'vehicle_required',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { paymentGateOpen: true },
+    code: 'conflict',
+    reason: 'payment_milestone_open',
   },
   {
     fixture: 'dispatch',
@@ -736,6 +800,14 @@ const GUARDS: GuardCase[] = [
     record: { ewayValidUntil: NOW },
     code: 'conflict',
     reason: 'eway_bill_expired',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { ewayValidFrom: new Date(NOW.getTime() + 60_000) },
+    code: 'conflict',
+    reason: 'eway_bill_not_yet_valid',
   },
   {
     fixture: 'dispatch',
@@ -774,9 +846,56 @@ const GUARDS: GuardCase[] = [
     fixture: 'project_standard',
     from: 'active',
     event: 'milestone.complete',
-    record: { milestones: [{ code: 'dispatch', done: false, documentsComplete: false }] },
+    record: {
+      milestones: [{ code: 'dispatch', done: false, documentsComplete: false, qcSignedOff: true }],
+    },
     code: 'validation_failed',
     reason: 'documents_missing',
+  },
+  {
+    fixture: 'project_standard',
+    from: 'active',
+    event: 'milestone.complete',
+    record: {
+      milestones: [{ code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: false }],
+    },
+    code: 'validation_failed',
+    reason: 'qc_not_signed_off',
+  },
+  // QC inspection
+  {
+    fixture: 'qc_inspection',
+    from: null,
+    event: 'submit',
+    record: { answersComplete: false },
+    code: 'validation_failed',
+    reason: 'qc_answers_missing',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'signoff',
+    record: { submittedBy: SUBMITTER.kind === 'principal' ? SUBMITTER.principal.id : null },
+    actor: SUBMITTER,
+    code: 'forbidden',
+    reason: 'qc_signer_is_submitter',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'reject',
+    record: { submittedBy: SUBMITTER.kind === 'principal' ? SUBMITTER.principal.id : null },
+    actor: SUBMITTER,
+    code: 'forbidden',
+    reason: 'qc_signer_is_submitter',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'reject',
+    params: { reason: null },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   {
     fixture: 'project_standard',
@@ -784,8 +903,8 @@ const GUARDS: GuardCase[] = [
     event: 'complete',
     record: {
       milestones: [
-        { code: 'survey', done: true, documentsComplete: true },
-        { code: 'dispatch', done: false, documentsComplete: true },
+        { code: 'survey', done: true, documentsComplete: true, qcSignedOff: true },
+        { code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: true },
       ],
     },
     code: 'conflict',
@@ -1260,7 +1379,7 @@ describe('guards that let some actors through', () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        details: expect.objectContaining({ reason: 'eway_bill_missing' }) as unknown,
+        details: expect.objectContaining({ reason: 'eway_bill_required' }) as unknown,
       }),
     );
   });
