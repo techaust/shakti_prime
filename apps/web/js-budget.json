@@ -41,6 +41,10 @@
       "maxKb": 204,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Ask the Business: the conversation list, the open conversation with its answers, figures and sources, and the question box that reads the answer's stream. Measured 194.2 kB on 14-11-2026, plus 5 %."
     },
+    "/finance/reconciliation": {
+      "maxKb": 244,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the review queue's two grids, the company choice and the find-the-order dialog (TC3). Measured 232.0 kB on 29-11-2026, plus 5 %."
+    },
     "/projects": {
       "maxKb": 251,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the projects grid with its filters (J1). Measured 239.2 kB on 27-11-2026, plus 5 %."

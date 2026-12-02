@@ -150,6 +150,12 @@ const INPUTS: Record<string, unknown> = {
   'agents.inbox.dismiss': { entityId: 1, itemId: newId() },
   'agents.inbox.complete': { entityId: 1, itemId: newId() },
   'agents.killswitch.set': { agent: null, entityId: 1, enabled: true },
+  // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5).
+  'agents.promotion.signoff': {
+    entityId: 1,
+    agent: 'agent:copilot',
+    actionType: 'crm.lead.qualification.set',
+  },
   'admin.role.permissions.set': {
     roleKey: 'tele_caller_cc',
     grants: [{ permission: 'crm.lead.read', scope: 'all' }],
@@ -537,8 +543,16 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'agents.inbox.edit',
       'agents.inbox.reject',
       'agents.killswitch.set',
+      // AU1
+      'agents.promotion.signoff',
     ].map((name) => [name, INPUTS[name]]),
   ),
+  // AU1: a person's undo of what an agent did on its own, noted inside that person's command.
+  'agents.reversal.note': {
+    entityId: 1,
+    actionType: 'crm.lead.qualification.set',
+    resultId: newId(),
+  },
   // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
   'agents.brief.request': { entityId: 1, opportunityId: newId() },
   // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
@@ -792,6 +806,14 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
   'finance.milestone.plan': { entityId: 1, orderId: newId() },
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  // TC3 reconciliation
+  'finance.recon.link': {
+    entityId: 1,
+    voucherId: newId(),
+    refType: 'sales_order',
+    refId: newId(),
+  },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.terms.publish': {
@@ -1435,6 +1457,8 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
     'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
+    // AU1: the nightly demotion check, the platform's alone.
+    'agents.autonomy.demote_check': { entityId: 1 },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {

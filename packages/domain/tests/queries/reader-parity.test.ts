@@ -30,6 +30,8 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+// AU1 the promotion report
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
@@ -222,6 +224,11 @@ import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-bu
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+import {
+  searchReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
 import {
   listStockValuationChecks,
   readStockValuationHistory,
@@ -444,6 +451,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AU1 the promotion report.
+  loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -559,6 +568,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC3: company 1's review queue, waiting and linked, with the candidates of each.
+  listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
+  listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
+  searchReconTargets: (ctx) =>
+    searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>

@@ -466,6 +466,28 @@ export const KILL_SWITCH = {
 } as const;
 
 /**
+ * AU1: where the sign-off journey works, in one project only, since a setting reaches every
+ * project's run. The seed gives the Caller Co-pilot's facts of a lead (`crm.lead.qualification.set`)
+ * in the company a record that meets the promotion rule, under Needs approval, and its follow-ups
+ * (`crm.task.create`) a demotion two days old; the journey signs the facts off and then takes them
+ * back by hand, so a later run finds them as the seed left them.
+ */
+export const AUTONOMY = {
+  company: { entityId: 4, name: 'RCREF' },
+  agent: 'Caller Co-pilot',
+  action: 'Record details the customer gave',
+  demoted: 'Add a follow-up task',
+  project: 'desktop-light',
+  unedited: 200,
+  rejected: 5,
+  /**
+   * The General Manager's company, where the same record is seeded with no setting changed, so a
+   * GM there sees the figures and no Sign off, and an Executive there sees one.
+   */
+  gmCompany: { entityId: 1, name: 'Shakti Supreme' },
+} as const;
+
+/**
  * The referral partner the seed makes once in company 1 and gives a code: the walk-in journey
  * credits a customer to it, and Settings › Pipelines lists it. No journey changes its code.
  */
@@ -631,6 +653,17 @@ export interface FinanceJourneySeed {
   >;
 }
 
+/**
+ * TC3: per project, a dealer's Tally receipt of company 1 waiting in the review queue for its
+ * order's advance (`e2e/setup/reconciliation.ts`).
+ */
+export interface ReconciliationJourneySeed {
+  entityId: number;
+  receipts: Record<
+    ProjectName,
+    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+  >;
+}
 // FN3 collections
 /**
  * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
@@ -726,6 +759,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** TC3: the reconciliation journeys' receipts and orders. */
+  reconciliation: ReconciliationJourneySeed;
   /** FN3: the collections journeys' orders and reminder runs. */
   collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */

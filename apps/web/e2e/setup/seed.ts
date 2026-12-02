@@ -51,6 +51,7 @@ import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureReconciliationJourneys } from './reconciliation';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -85,6 +86,8 @@ import { ensureFieldPhones } from './field';
 import { ensureLabelJourneys } from './labels';
 import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
+// AU1 the sign-off journey.
+import { ensureAutonomyJourney } from './autonomy';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -938,6 +941,9 @@ const orders = await ensureOrderJourneys(ids.executive ?? '');
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
 const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC3: the reconciliation journeys' receipts waiting in the review queue.
+progress('the reconciliation journeys');
+const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
@@ -1212,6 +1218,8 @@ await ensureConciergeJourneys(ids.teleCaller ?? '');
 
 progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
+// AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
+await ensureAutonomyJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');
@@ -1243,6 +1251,7 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   finance,
+  reconciliation,
   collections,
   uat,
   reservations,
