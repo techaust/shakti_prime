@@ -820,9 +820,13 @@ describe('the F3 commands with a photo just uploaded', () => {
         editedAt: { drive: new Date().toISOString() },
       }),
     ]);
-    await asMigrator(
-      (m) => m`update projects set state = 'on_hold', hold_reason = 'The customer asked to wait'
-        where id = ${job.id}`,
+    // (As the office's hold would leave it; the guard on a project's moves is the command's.)
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set state = 'on_hold', hold_reason = 'The customer asked to wait'
+          where id = ${job.id}`;
+      }),
     );
     const held = await pushed(engineer, [
       command('projects.survey.save', surveyId, {
