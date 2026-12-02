@@ -5,7 +5,7 @@
 | Branch | `feat/ag1-sizing-agent` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent principal that may create quotes on its own once promoted, new read grants for it, and a filter that keeps every price and cost out of a model |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC; build lane to the early check, Opus 5.5 at high, 02-12-2026 07:20 to 09:10 UTC; build lane to done, Opus 5.5 at high, 02-12-2026 09:30 to 11:20 UTC |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC; build lane to the early check, Opus 5.5 at high, 02-12-2026 07:20 to 09:10 UTC; build lane to done, Opus 5.5 at high, 02-12-2026 09:30 to 11:20 UTC; fix round, Opus 5.5 at high, 02-12-2026 11:45 to 12:45 UTC |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, point 7 with edits in the Inbox counted as edited; the eval script line and the workflow line stay with G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 has merged; the builder takes main in by a merge commit first |
 
@@ -246,6 +246,41 @@ Went on from `3451e0f13` after the lead's read of the early check (assumptions 1
 13. The panel is read with the card by a server action on render, not stored; a viewer who may not make quotes sees the builder's own refusal in the panel.
 14. The builder's Approve these lines returns to the Inbox (the edit answers the decision, not the quote).
 15. The journey's leads are in company 1 for the Lead Converter the journeys already sign in as; the tier and its list are the seed's own, pricing the quote journeys' module and cable.
+
+### 02-12-2026, cloud VM worktree `ag1-sizing-agent` (Postgres 54331, app 3031): fixes
+
+All five findings of the review (`bf62e8f67`), as the lead's note says. `main` was not taken in. Skills: none named; none loaded.
+
+**What changed.**
+1. **A withdraw undoes only a draft** (`packages/domain/src/commands/sales/withdraw-quote.ts`): `recordReversal()` runs only when the quote as locked, before the transition, was a draft. A sent quote the agent made, once withdrawn, demotes nothing.
+2. **The live quote is checked again when the quote is made** (`packages/domain/src/queries/sales/quote-facts.ts`): `buildQuote()` refuses an agent principal's input that carries `sizingId` while the lead has a draft, sent or accepted quote, with `conflict` and the reason `quote_lead_quoted` (`errors.quote_lead_quoted` in `en.json`, the contract's `sizingId` comment). The filter's preview, as the agent, now refuses such a quote too (`quote_not_possible`), and under Automatic AU1's `execute()` files the proposal for a person with `quote_lead_quoted`. A person's quote, `sizingId` or not, is not held to it. The read of a lead's live quote is one helper now, `leadHasLiveQuote()`, used by `buildQuote()`, the gate (`ai/sizing/read-facts.ts`) and the panel (`queries/agents/quote-suggestion.ts`) in place of three copies.
+3. **Documents:** SECURITY §3.3 gains "The Sizing & Quote agent" beside the Triage agent, the Co-pilot and the Concierge (there is no agent section in §10; the review's "§10" is §3.3): the gate, what it reads, what the model is sent, the kept answer, the proposal, the filter's order and reasons, the two refusals of its quote, Automatic and its undo, and the sets. SECURITY line 379 names the edit's field kinds (`quote_lines`, `choice`) and the 4,000-character limit. DATABASE line 373 adds "its quote withdrawn", noted only for a draft. The design's Built (AG1) record names `quote_lead_quoted`, the builder's sized-again case and the draft-only undo.
+4. **The cost test writes what it says the agent cannot read** (`sizing-agent.test.ts`): `beforeAll` writes, as the migrator, an `item_costs` row, a `vendor_quotes` row (with its supplier) and a `job_cost_entries` row (on a draft sales order of its own) in company 3. The test checks that the migrator sees each row and that the agent sees no row of the three tables. `afterAll` removes them (the append-only trigger disabled for the job cost row, as the file already does for quote lines).
+5. **No Approve these lines when sized again** (`apps/web/src/components/quotes/quote-builder.tsx`): under Needs approval, a suggestion whose lead was sized again since shows the sentence and two links: Back to the Agent Inbox (`/inbox`, to reject it) and Start a new quote (`quoteBuilderHref()`, the lead's builder without the suggestion). Copy: `quotes.builder.suggestionSizedAgainNext`, `.backToInbox`, `.startNewQuote`, and the two button keys are in copy-lint's list.
+
+**Tests added.**
+- `packages/domain/tests/commands/sizing-agent.test.ts`, now 19 (2 more):
+  - "a draft it made that a person sent, then withdrew, demotes nothing": the PDF is attached by the workers, the quote is sent and then withdrawn by the person.
+  - "answered after a person quoted the lead, makes no second quote", in two parts:
+    - the person's quote is made while the model is asked, and the run is filtered;
+    - the agent's own `agents.run.record` under Automatic after that quote: the action is filed for a person with `quote_lead_quoted`, and nothing is quoted beside the person's quote. A person can still make a quote with the same input.
+  - The cost test was changed (point 4).
+  - With the source fixes stashed, both new tests fail, and the other 17 pass.
+- `apps/web/src/components/quotes/quote-builder.test.tsx`, new, 2 tests. A sized-again suggestion that needs approval shows the sentence and both links; a current one shows neither. The Approve button itself shows only after the preview, which a static render does not reach; the condition is the same `approvable`.
+
+**Checks (all through `heavy.sh`).**
+- `pnpm test:security` on the slot's fresh database (it migrated and seeded first): db 2,632 of 2,632; domain 2,063 of 2,063; web 595 passed, 2 skipped. Exit 0.
+- Unit tests: domain 3,519 passed; web 1,401 passed, 1 skipped; contracts 349 passed.
+- `pnpm typecheck`: 12 of 12 tasks.
+- Whole-repository `pnpm lint`: exit 0. `pnpm format:check`: exit 0 (Prettier fixed `sizing-agent.test.ts` once). `pnpm copy-lint`: clean.
+- `tools/integration/check-doc-links.py`: 13 problems both before and after these edits. The two that name this run file are its own `path:line` citations of DATABASE 373 and SECURITY 379, which were already there.
+- Not run: the journeys, `pnpm build`, `js-budget` and the `EXPLAIN` script. `sizing-agent.spec.ts` does not reach the sized-again builder. The panel's live-quote read is the same query as before, now in a helper.
+
+**Decisions the note did not settle.**
+- The new reason is named `quote_lead_quoted`. Its sentence: "Someone made a quote for this lead while this one was being worked out, so it was not made. Check that quote before you approve this one." It shows on the card under "What stopped it".
+- `quote_lead_quoted` applies only to an agent (`isAgent()`) that carries `sizingId`. A person approving the suggestion while the lead has a quote still makes one, and the panel already says "This lead already has a quote."
+- A narrow race remains. Two transactions, the person's create and the agent's execution, can each hold the lead `for share` and both find no live quote at once. Closing that would need a stronger lock on the lead in `app.hold_quote_lead()`, which is outside this slice. The model call's window of up to 40 s is closed.
+- The builder's new links name the page "the Agent Inbox", as the menu does.
 
 ## Review
 
