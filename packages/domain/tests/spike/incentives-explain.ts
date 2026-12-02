@@ -6,7 +6,8 @@
 // prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies of: the month's payees for HR
 // (`listIncentiveMonth`'s page of payees and their accruals), a person's own month and statement,
 // and, as the table owner, the close's reads (the rules in force, the people holding a rule's role
-// with their monthly targets, R1's calls and orders by person). Removes what it made at the end.
+// with their monthly targets as they stood at the month's end, R1's calls and orders by person, the
+// daily close's earliest partner month and a payee's ledger check). Removes what it made at the end.
 // Local database only (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
 import {
@@ -185,6 +186,18 @@ async function main(): Promise<void> {
     `select * from app.target_actuals_figures(${String(E)}::smallint, '${MONTH}-01'::timestamptz,
        '1990-07-01'::timestamptz,
        (select array_agg(id) from users where email like 'ehr-%@shakti.test'))`,
+  );
+  await explainAsOwner(
+    "the daily close's months due: the company's earliest referral partner's commission copied",
+    `select min(a.month) from incentive_accruals a
+      where a.entity_id = ${String(E)} and a.partner_id is not null and a.kind = 'accrue'`,
+  );
+  await explainAsOwner(
+    'a payee named only with an accrual in the company (app.incentive_payees)',
+    `select u.id from users u
+      where u.id = '${person}'
+        and exists (select 1 from incentive_accruals x
+                     where x.user_id = u.id and x.entity_id = ${String(E)} and x.kind = 'accrue')`,
   );
   await remove();
   await closeDb();

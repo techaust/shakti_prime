@@ -963,12 +963,10 @@ describe("paid is TC3's rule: a receipt's link left the order owing nothing", ()
     // the others wait. (People earlier runs of this file made still hold the role, with their own
     // orders of the month.)
     expect(closed.released).toBeGreaterThanOrEqual(2);
-    expect((await ledger(await partOf(MONTH, paidAtClose))).map((r) => [r.kind, r.event])).toEqual(
-      [
-        ['accrue', null],
-        ['release', null],
-      ],
-    );
+    expect((await ledger(await partOf(MONTH, paidAtClose))).map((r) => [r.kind, r.event])).toEqual([
+      ['accrue', null],
+      ['release', null],
+    ]);
     expect(await stateOf(await partOf(MONTH, waivedBefore))).toBe('released');
     expect(await stateOf(await partOf(MONTH, waivedAfter))).toBe('accrued');
     expect(await stateOf(await partOf(MONTH, allWaived))).toBe('accrued');
@@ -1067,39 +1065,41 @@ describe("HR3 and TC3 take an order's lock in turn", () => {
     // Accounts link the receipt through TC3's own definer (app.recon_link(), which locks the order
     // for update); the close starts while that link is not committed yet.
     await asPrincipal(accounts, async ({ tx }) => {
-      await tx.execute(sql`select app.recon_link(${JSON.stringify({
-        id: newId(),
-        voucherId: receipt,
-        orderId: paidMeanwhile.id,
-        refType: 'sales_order',
-        refId: paidMeanwhile.id,
-        method: 'manual',
-        applied: '10000.00',
-        payments: [
-          { id: newId(), milestoneId: paidMeanwhile.advance, amount: '6000.00' },
-          { id: newId(), milestoneId: paidMeanwhile.balance, amount: '4000.00' },
-        ],
-        milestones: [
-          { id: paidMeanwhile.advance, state: 'paid' },
-          { id: paidMeanwhile.balance, state: 'paid' },
-        ],
-      })}::jsonb)`);
+      await tx.execute(
+        sql`select app.recon_link(${JSON.stringify({
+          id: newId(),
+          voucherId: receipt,
+          orderId: paidMeanwhile.id,
+          refType: 'sales_order',
+          refId: paidMeanwhile.id,
+          method: 'manual',
+          applied: '10000.00',
+          payments: [
+            { id: newId(), milestoneId: paidMeanwhile.advance, amount: '6000.00' },
+            { id: newId(), milestoneId: paidMeanwhile.balance, amount: '4000.00' },
+          ],
+          milestones: [
+            { id: paidMeanwhile.advance, state: 'paid' },
+            { id: paidMeanwhile.balance, state: 'paid' },
+          ],
+        })}::jsonb)`,
+      );
       closing = close(MONTH);
       pending = watch(closing);
       await pause(800);
       expect(pending.settled).toBe(false);
     });
     expect(await closing).toMatchObject({ closed: true });
-    expect((await ledger(await partOf(MONTH, paidMeanwhile))).map((r) => [r.kind, r.event])).toEqual(
-      [
-        ['accrue', null],
-        ['release', null],
-      ],
-    );
+    expect(
+      (await ledger(await partOf(MONTH, paidMeanwhile))).map((r) => [r.kind, r.event]),
+    ).toEqual([
+      ['accrue', null],
+      ['release', null],
+    ]);
     expect(await stateOf(await partOf(MONTH, linkedAfter))).toBe('accrued');
   });
 
-  it("a link waits for a worker that read the order unpaid, and its event then finds the part", async () => {
+  it('a link waits for a worker that read the order unpaid, and its event then finds the part', async () => {
     await link(await voucher('receipt', '6000.00'), linkedAfter);
     const rest = await voucher('receipt', '4000.00');
     let linking: Promise<void> | undefined;
