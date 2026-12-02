@@ -38,7 +38,12 @@ export async function handleOrderUnpaidIncentives(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
 ): Promise<void> {
-  await executeCommand(ctx.principal, scope(event, ctx), withdrawOrderIncentives, orderEvent(event));
+  await executeCommand(
+    ctx.principal,
+    scope(event, ctx),
+    withdrawOrderIncentives,
+    orderEvent(event),
+  );
 }
 
 /** `sales.order.cancelled`: the order's parts not released are cancelled. */

@@ -136,7 +136,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
   // HR3 incentives.
-  'hr.incentives.process': 'Work out incentives when a month closes and release them when confirmed',
+  'hr.incentives.process':
+    'Work out incentives when a month closes and release them when confirmed',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

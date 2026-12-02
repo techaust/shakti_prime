@@ -63,8 +63,7 @@ export const incentiveAccrualMachine = defineMachine<
   stateNotes: {
     accrued: 'Earned and waiting for its confirming event.',
     released: 'Confirmed and payable; it counts in the month it was released in.',
-    withdrawn:
-      'Its order owes again after a receipt was undone; a minus in the month it happens.',
+    withdrawn: 'Its order owes again after a receipt was undone; a minus in the month it happens.',
     cancelled: 'Its order or the partner’s commission was cancelled, or HR cancelled it.',
   },
   transitions: [

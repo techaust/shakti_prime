@@ -73,12 +73,11 @@ export function moveThroughMachine(
   },
 ): Movement[] {
   return moves.map((m) => {
-    const { to } = transition(
-      incentiveAccrualMachine,
-      { state: m.from, ...facts },
-      m.kind,
-      { actor, now: ctx.now, params: { reason: m.reason ?? null } },
-    );
+    const { to } = transition(incentiveAccrualMachine, { state: m.from, ...facts }, m.kind, {
+      actor,
+      now: ctx.now,
+      params: { reason: m.reason ?? null },
+    });
     ctx.audit({
       aggregateType: 'incentive_accrual',
       aggregateId: m.accrualId,

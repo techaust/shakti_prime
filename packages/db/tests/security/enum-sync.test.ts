@@ -1,4 +1,12 @@
 import {
+  // HR3 incentives
+  INCENTIVE_ACCRUAL_STATES,
+  INCENTIVE_ENTRY_KINDS,
+  INCENTIVE_MODES,
+  INCENTIVE_OUTCOMES,
+  INCENTIVE_RELEASES,
+  ORDER_METRICS,
+  STAFF_ROLE_KEYS,
   PAYMENT_SOURCES,
   RECONCILIATION_METHODS,
   RECONCILIATION_REF_TYPES,
@@ -542,6 +550,22 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
+  // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
+  // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).
+  incentive_rules_role_check: STAFF_ROLE_KEYS,
+  incentive_rules_metric_check: TargetMetricSchema.options,
+  incentive_rules_mode_check: INCENTIVE_MODES,
+  incentive_rules_release_check: INCENTIVE_RELEASES,
+  incentive_rules_release_metric_check: ['order_paid', ...ORDER_METRICS],
+  incentive_accruals_kind_check: INCENTIVE_ENTRY_KINDS,
+  incentive_accruals_state_check: INCENTIVE_ACCRUAL_STATES,
+  incentive_accruals_outcome_check: INCENTIVE_OUTCOMES,
+  incentive_accruals_metric_check: TargetMetricSchema.options,
+  incentive_accruals_event_check: ['release', 'withdraw'],
+  incentive_accruals_reason_check: ['cancel'],
+  incentive_accruals_sequence_check: ['accrue', 'accrue'],
+  incentive_accruals_order_check: ['accrue', 'earned', ...ORDER_METRICS],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

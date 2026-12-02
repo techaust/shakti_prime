@@ -1754,7 +1754,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const order = per(e, 0x31);
         await tx`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from, mode,
                    release_on, published_by)
-          values (${rule}, ${e}, 'tele_caller_lc', 'orders', 1, '2090-01-01', 'flat', 'order_paid', ${ownerId})`;
+          select ${rule}, ${e}, 'tele_caller_lc', 'orders', coalesce(max(version), 0) + 1, '2090-01-01', 'flat',
+                 'order_paid', ${ownerId}
+            from incentive_rules where entity_id = ${e} and role_key = 'tele_caller_lc' and metric = 'orders'`;
         await tx`insert into incentive_rule_slabs (id, entity_id, rule_id, from_pct, per_unit)
           values (${slab}, ${e}, ${rule}, 0, 1.00)`;
         await tx`insert into incentive_closes (id, entity_id, month, closed_by)

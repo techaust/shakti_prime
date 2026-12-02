@@ -74,14 +74,19 @@ export const incentiveRules = pgTable(
     check(
       'incentive_rules_role_check',
       // Built from the contracts list, as roles_key_check is.
-      sql.raw(`"incentive_rules"."role_key" in (${STAFF_ROLE_KEYS.map((k) => `'${k}'`).join(', ')})`),
+      sql.raw(
+        `"incentive_rules"."role_key" in (${STAFF_ROLE_KEYS.map((k) => `'${k}'`).join(', ')})`,
+      ),
     ),
     check(
       'incentive_rules_metric_check',
       sql`${t.metric} in ('calls', 'qualified', 'orders', 'kw')`,
     ),
     check('incentive_rules_mode_check', sql`${t.mode} in ('flat', 'stepped')`),
-    check('incentive_rules_release_check', sql`${t.releaseOn} in ('order_paid', 'month_confirmed')`),
+    check(
+      'incentive_rules_release_check',
+      sql`${t.releaseOn} in ('order_paid', 'month_confirmed')`,
+    ),
     check('incentive_rules_version_check', sql`${t.version} >= 1`),
     check('incentive_rules_month_check', sql`extract(day from ${t.effectiveFrom}) = 1`),
     // An archived version pays nothing: no mode and no release; a live one has both.
@@ -274,7 +279,10 @@ export const incentiveAccruals = pgTable(
       'incentive_accruals_outcome_check',
       sql`${t.outcome} in ('earned', 'no_target', 'below_slab')`,
     ),
-    check('incentive_accruals_metric_check', sql`${t.metric} in ('calls', 'qualified', 'orders', 'kw')`),
+    check(
+      'incentive_accruals_metric_check',
+      sql`${t.metric} in ('calls', 'qualified', 'orders', 'kw')`,
+    ),
     // An accrual is the first row; every other row names it and follows it.
     check(
       'incentive_accruals_sequence_check',
@@ -318,4 +326,3 @@ export const incentiveAccruals = pgTable(
     ),
   ],
 );
-

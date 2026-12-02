@@ -19,6 +19,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestPrincipal,
   createTestUser,
   principalFor,
   withoutContext,
@@ -26,9 +27,11 @@ import {
 
 const E = 3;
 /** A month far ahead no other run of this file is likely to have taken: its close is this run's. */
-const MONTH = `${String(2100 + Math.floor(Math.random() * 800))}-${String(
-  1 + Math.floor(Math.random() * 12),
-).padStart(2, '0')}-01`;
+const YEAR = String(2100 + Math.floor(Math.random() * 800));
+const MON = 1 + Math.floor(Math.random() * 11);
+const MONTH = `${YEAR}-${String(MON).padStart(2, '0')}-01`;
+/** The month after, where the person's nil accrual is (a person's month under a rule is one). */
+const NEXT = `${YEAR}-${String(MON + 1).padStart(2, '0')}-01`;
 
 /** The database's message for a refused statement (drizzle wraps it as the cause). */
 async function failure(promise: Promise<unknown>): Promise<string> {
@@ -81,7 +84,9 @@ async function move(
   extra: { amount?: string; userId?: string } = {},
 ): Promise<void> {
   await asMigrator(
-    (m) => m`insert into incentive_accruals (id, entity_id, accrual_id, seq, kind, state, user_id, rule_id,
+    (
+      m,
+    ) => m`insert into incentive_accruals (id, entity_id, accrual_id, seq, kind, state, user_id, rule_id,
                                             amount, created_by)
       values (${newId()}, ${E}, ${accrualId}, ${seq}, ${kind}, ${state}, ${extra.userId ?? person.id},
               ${ruleId}, ${extra.amount ?? '250.00'}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
@@ -104,14 +109,14 @@ beforeAll(async () => {
         values (${newId()}, ${E}, ${ruleId}, 0, 25.00)`;
       await tx`insert into incentive_closes (id, entity_id, month, closed_by)
         values (${closeId}, ${E}, ${MONTH}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
-      for (const [id, userId, outcome, amount] of [
-        [mine, person.id, 'earned', '250.00'],
-        [theirs, other.id, 'earned', '250.00'],
-        [nil, person.id, 'no_target', '0.00'],
+      for (const [id, userId, outcome, amount, month] of [
+        [mine, person.id, 'earned', '250.00', MONTH],
+        [theirs, other.id, 'earned', '250.00', MONTH],
+        [nil, person.id, 'no_target', '0.00', NEXT],
       ] as const) {
         await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, user_id, rule_id,
                    month, metric, measure, amount, created_by)
-          values (${id}, ${E}, 0, 'accrue', 'accrued', ${outcome}, ${userId}, ${ruleId}, ${MONTH}, 'calls',
+          values (${id}, ${E}, 0, 'accrue', 'accrued', ${outcome}, ${userId}, ${ruleId}, ${month}, 'calls',
                   ${outcome === 'earned' ? 10 : null}, ${amount}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
       }
     }),
@@ -128,15 +133,18 @@ describe('who reads the incentive ledger, on both pools', () => {
     }
   });
 
-  it.each(ROLE_KEYS)('%s reads every row exactly with hr.incentive.read or .manage for every company', async (role) => {
-    const principal = principalFor(role, [E]);
-    const all =
-      hasGrant(principal.permissions, 'hr.incentive.read', 'all') ||
-      hasGrant(principal.permissions, 'hr.incentive.manage', 'all');
-    for (const reader of [false, true]) {
-      expect(await readsOf(principal, reader)).toEqual(all ? [mine, theirs, nil].sort() : []);
-    }
-  });
+  it.each(ROLE_KEYS)(
+    '%s reads every row exactly with hr.incentive.read or .manage for every company',
+    async (role) => {
+      const principal = principalFor(role, [E]);
+      const all =
+        hasGrant(principal.permissions, 'hr.incentive.read', 'all') ||
+        hasGrant(principal.permissions, 'hr.incentive.manage', 'all');
+      for (const reader of [false, true]) {
+        expect(await readsOf(principal, reader)).toEqual(all ? [mine, theirs, nil].sort() : []);
+      }
+    },
+  );
 
   it('HR and the Executive read none of another company', async () => {
     for (const role of ['hr_admin', 'executive'] as const) {
@@ -147,8 +155,9 @@ describe('who reads the incentive ledger, on both pools', () => {
   it('the rules are read only with hr.incentive.manage, the closed months by any statement reader', async () => {
     const read = (who: Principal) =>
       asPrincipal(who, async ({ tx }) => ({
-        rules: ((await tx.execute(sql`select id from incentive_rules where id = ${ruleId}`)) as unknown[])
-          .length,
+        rules: (
+          (await tx.execute(sql`select id from incentive_rules where id = ${ruleId}`)) as unknown[]
+        ).length,
         closes: (
           (await tx.execute(
             sql`select id from incentive_closes where id = ${closeId}`,
@@ -210,7 +219,9 @@ describe('who writes the incentive tables', () => {
 
   it('a closed month changes only by its confirmation, once', async () => {
     expect(
-      await failure(asMigrator((m) => m`update incentive_closes set closed_at = now() where id = ${closeId}`)),
+      await failure(
+        asMigrator((m) => m`update incentive_closes set closed_at = now() where id = ${closeId}`),
+      ),
     ).toMatch(/only by its confirmation/);
     expect(
       await failure(asMigrator((m) => m`delete from incentive_closes where id = ${closeId}`)),
@@ -237,18 +248,20 @@ describe('who writes the incentive tables', () => {
 });
 
 describe('the platform alone works the ledger', () => {
-  it('hr.incentives.process is held by no role and no role may hold it', async () => {
+  it('hr.incentives.process is held by no person or agent role, and none may hold it', async () => {
     const [row] = await asMigrator(
       (m) => m<{ holders: number; staff: boolean; workers: boolean }[]>`
-        select (select count(*)::int from role_permissions where permission_key = 'hr.incentives.process') as holders,
-               app.role_may_hold('hr.incentives.process', 'hr_admin') as staff,
-               app.role_may_hold('hr.incentives.process', 'system:workers') as workers`,
+        select (select count(*)::int from role_permissions rp join roles r on r.id = rp.role_id
+                 where rp.permission_key = 'hr.incentives.process'
+                   and r.key not like 'system:%') as holders,
+               app.role_may_hold('hr_admin', 'hr.incentives.process') as staff,
+               app.role_may_hold('system:workers', 'hr.incentives.process') as workers`,
     );
     expect(row).toEqual({ holders: 0, staff: false, workers: true });
   });
 
   it("a person reaches none of the platform's definers, nor the helpers behind them", async () => {
-    const hr = principalFor('hr_admin', [E]);
+    const hr = await createTestPrincipal('hr_admin', [E]);
     for (const statement of [
       sql`select app.incentive_close_facts(${E}::smallint, ${MONTH}::date)`,
       sql`select app.incentive_close_record(${JSON.stringify({ id: newId(), entityId: E, month: MONTH })}::jsonb)`,
@@ -287,7 +300,9 @@ describe('the platform alone works the ledger', () => {
         /HR /,
       );
       expect(
-        await failure(asPrincipal(principalFor('agent:chief', [E]), ({ tx }) => tx.execute(statement))),
+        await failure(
+          asPrincipal(principalFor('agent:chief', [E]), ({ tx }) => tx.execute(statement)),
+        ),
       ).toMatch(/is required/);
     }
   });
@@ -296,7 +311,9 @@ describe('the platform alone works the ledger', () => {
     expect(
       await failure(
         asPrincipal(workers(), ({ tx }) =>
-          tx.execute(sql`select * from app.target_actuals(${E}::smallint, now(), now(), '{}'::uuid[])`),
+          tx.execute(
+            sql`select * from app.target_actuals(${E}::smallint, now(), now(), '{}'::uuid[])`,
+          ),
         ),
       ),
     ).toMatch(/outside the request/);

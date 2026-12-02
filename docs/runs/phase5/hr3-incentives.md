@@ -5,7 +5,7 @@
 | Branch | `feat/hr3-incentives` on GitHub, from `main` `31e56c06` (the brief only); the build starts once TC3 has merged, with `main` taken in first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money owed to people, released by Tally receipts, row security on pay figures, a platform-only key |
-| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high) |
+| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built from 02-12-2026 by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once TC3 has merged; the builder takes main in by a merge commit first |
 

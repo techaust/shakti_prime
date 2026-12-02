@@ -91,9 +91,11 @@ describe('slabAmount', () => {
 describe('splitByOrder', () => {
   it('spreads a flat accrual evenly over the orders', () => {
     const orders = ['a', 'b', 'c'].map((orderId) => ({ orderId, units: '1' }));
-    expect(
-      splitByOrder(facts({ target: '2', actual: '3' }), orders).map((p) => p.amount),
-    ).toEqual(['20.00', '20.00', '20.00']);
+    expect(splitByOrder(facts({ target: '2', actual: '3' }), orders).map((p) => p.amount)).toEqual([
+      '20.00',
+      '20.00',
+      '20.00',
+    ]);
   });
 
   it('gives the first slab to the first orders in stepped mode', () => {

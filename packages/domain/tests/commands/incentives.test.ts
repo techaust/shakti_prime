@@ -32,10 +32,7 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../../src/commands/hr/incentives-moves';
-import {
-  archiveIncentiveRule,
-  publishIncentiveRule,
-} from '../../src/commands/hr/incentives-rules';
+import { archiveIncentiveRule, publishIncentiveRule } from '../../src/commands/hr/incentives-rules';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { periodBounds } from '../../src/sales/targets';
 
@@ -138,7 +135,9 @@ async function rule(
 /** A monthly caller target for the person, in force from the month. */
 async function target(userId: string, month: string, metric: string, value: string) {
   await asMigrator(
-    (m) => m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
+    (
+      m,
+    ) => m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
       values (${newId()}, ${E}, 'caller', ${userId}, ${team}, ${metric}, 'month', ${`${month}-01`}, ${value}, ${exec.id})`,
   );
 }
@@ -219,7 +218,9 @@ async function voucher(type: 'receipt' | 'credit_note', amount: string): Promise
   const id = newId();
   voucherNo += 1;
   await asMigrator(
-    (m) => m`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
+    (
+      m,
+    ) => m`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
                voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json, state, state_changed_at,
                received_at, updated_at)
       values (${id}, ${E}, ${COMPANY}, ${connectorId}, ${`${RUN}-${String(voucherNo)}`}, ${voucherNo}, ${type},
@@ -341,7 +342,9 @@ beforeAll(async () => {
   hrOther = await createTestPrincipal('hr_admin', [1]);
   accounts = await createTestPrincipal('accounts', [E]);
   person = await createTestUser([{ entityId: E, roleKey: ROLE }], { name: 'Incentive person' });
-  colleague = await createTestUser([{ entityId: E, roleKey: ROLE }], { name: 'Incentive colleague' });
+  colleague = await createTestUser([{ entityId: E, roleKey: ROLE }], {
+    name: 'Incentive colleague',
+  });
   connectorId = newId();
   team = await createTestTeam(E, 'Incentive team');
   await asMigrator((m) =>
@@ -385,7 +388,14 @@ describe("a month's close accrues exactly what the slab gives for R1's figures",
     expect(rows.map((r) => r.order).sort()).toEqual(orders.map((o) => o.id).sort());
     // A colleague holding the role with no monthly target earns nothing, and the row says why.
     expect(await accrualsOf(colleague.id, '1996-01')).toEqual([
-      { id: expect.any(String), outcome: 'no_target', order: null, amount: '0.00', measure: null, slab: null },
+      {
+        id: expect.any(String),
+        outcome: 'no_target',
+        order: null,
+        amount: '0.00',
+        measure: null,
+        slab: null,
+      },
     ]);
   });
 
@@ -430,9 +440,9 @@ describe("a month's close accrues exactly what the slab gives for R1's figures",
     expect(both.filter((b) => b.closed)).toHaveLength(1);
     expect(await accrualsOf(person.id, '1996-07')).toHaveLength(1);
     const thisMonth = istCalendarDate(new Date()).slice(0, 7);
-    expect(await failure(workers(), closeIncentiveMonth, { entityId: E, month: thisMonth })).toEqual(
-      { code: 'validation_failed', reason: 'incentive_month_open' },
-    );
+    expect(
+      await failure(workers(), closeIncentiveMonth, { entityId: E, month: thisMonth }),
+    ).toEqual({ code: 'validation_failed', reason: 'incentive_month_open' });
   });
 
   it("reads R1's figures: app.incentive_actuals() equals app.target_actuals(), orders and kW", async () => {
@@ -598,7 +608,11 @@ describe('an order part is released only by its order paid in full by receipts',
   it("HR cancels with a reason the partner's accrual a credit note settled, and nothing else", async () => {
     const copyCredited = await partnerCopy(commissionCredited);
     expect(
-      await failure(hr, cancelIncentive, { entityId: E, accrualId: partCredited, reason: 'Settled' }),
+      await failure(hr, cancelIncentive, {
+        entityId: E,
+        accrualId: partCredited,
+        reason: 'Settled',
+      }),
     ).toEqual({ code: 'conflict', reason: 'incentive_cancel_not_settled' });
     expect(
       await failure(hr, cancelIncentive, {
@@ -609,7 +623,11 @@ describe('an order part is released only by its order paid in full by receipts',
     ).toEqual({ code: 'conflict', reason: 'incentive_accrual_transition_not_allowed' });
     // Denied without hr.incentive.manage, and for HR of another company.
     expect(
-      await failure(accounts, cancelIncentive, { entityId: E, accrualId: copyCredited, reason: 'x' }),
+      await failure(accounts, cancelIncentive, {
+        entityId: E,
+        accrualId: copyCredited,
+        reason: 'x',
+      }),
     ).toMatchObject({ code: 'forbidden' });
     expect(
       await failure(
@@ -654,9 +672,10 @@ describe('a month HR confirms', () => {
     await rule('1996-05', { mode: 'flat', releaseOn: 'month_confirmed', slabs: [['0', '25.00']] });
     await target(person.id, '1996-05', 'orders', '1');
     await order(person.id, '1996-05-02');
-    expect(
-      await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' }),
-    ).toEqual({ code: 'validation_failed', reason: 'incentive_month_not_closed' });
+    expect(await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' })).toEqual({
+      code: 'validation_failed',
+      reason: 'incentive_month_not_closed',
+    });
     await close('1996-05');
     const [part] = await accrualsOf(person.id, '1996-05');
     // An order's payment never releases a part of a rule released when the month is confirmed.
@@ -801,11 +820,18 @@ describe('incentive rules', () => {
     expect(await failure(accounts, publishIncentiveRule, input('accounts'))).toMatchObject({
       code: 'forbidden',
     });
-    expect(
-      await failure(hrOther, publishIncentiveRule, input('accounts'), [1]),
-    ).toMatchObject({ code: 'forbidden' });
+    expect(await failure(hrOther, publishIncentiveRule, input('accounts'), [1])).toMatchObject({
+      code: 'forbidden',
+    });
     expect(
       await failure(principalFor('agent:chief', [E]), publishIncentiveRule, input('accounts')),
     ).toMatchObject({ code: 'forbidden' });
+    const archive = { entityId: E, roleKey: 'accounts', metric: 'kw', effectiveFrom: thisMonth() };
+    expect(await failure(accounts, archiveIncentiveRule, archive)).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(hrOther, archiveIncentiveRule, archive, [1])).toMatchObject({
+      code: 'forbidden',
+    });
   });
 });

@@ -46,7 +46,11 @@ interface ScaledSlab {
 
 function scaledSlabs(slabs: readonly IncentiveSlab[]): ScaledSlab[] {
   return slabs
-    .map((s) => ({ fromPct: s.fromPct, pct: decimalToScaled(s.fromPct, 2), rate: toPaise(s.perUnit) }))
+    .map((s) => ({
+      fromPct: s.fromPct,
+      pct: decimalToScaled(s.fromPct, 2),
+      rate: toPaise(s.perUnit),
+    }))
     .sort((a, b) => (a.pct < b.pct ? -1 : a.pct > b.pct ? 1 : 0));
 }
 
