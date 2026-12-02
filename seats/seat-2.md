@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 02-12-2026 07:22 UTC
+updated: 02-12-2026 08:46 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -114,3 +114,11 @@ run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: report: hr2-attendance-review early check
 note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4 (#349) and FN5 (#355) are on main; the shared approver-scope helper is FN5's on main, so use it as the brief says.
+
+lane: 335
+role: build
+branch: feat/hr2-attendance-review
+run_file: docs/runs/phase5/hr2-attendance-review.md
+wait_for: none
+done_when: report: hr2-attendance-review done
+note: continue. The lead read the early check (02-12): accepted, decisions 1 to 12 included. Go on to the screens (My attendance, the team and company views, the review queue, regularisation, HR › Offices), the journeys, the measures and the documents of the brief; then report: hr2-attendance-review done.
