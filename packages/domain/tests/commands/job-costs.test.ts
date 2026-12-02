@@ -401,7 +401,9 @@ describe('the backfill', () => {
     const cable = await freshItem();
     const uncosted = await freshItem();
     await asMigrator(
-      (m) => m`insert into item_costs (id, item_id, entity_id, moving_avg_cost, last_positive_avg_cost, as_of)
+      (
+        m,
+      ) => m`insert into item_costs (id, item_id, entity_id, moving_avg_cost, last_positive_avg_cost, as_of)
         values (${newId()}, ${pump}, ${E}, 8000.0000, 8000.0000, now()),
                (${newId()}, ${cable}, ${E}, 0, 133.3350, now())`,
     );
@@ -502,7 +504,14 @@ describe('the backfill', () => {
         { ...labour, ...onProject, amount: '3000.00', incurredOn: '2026-11-30', refId: charge },
         { ...labour, ...onProject, amount: '-3000.00', incurredOn: '2026-11-30', refId: reversal },
         { ...labour, ...onProject, amount: '2000.00', incurredOn: '2026-11-30', refId: contractor },
-        { ...labour, ...onProject, type: 'other', amount: '450.00', incurredOn: '2026-11-30', refId: crane },
+        {
+          ...labour,
+          ...onProject,
+          type: 'other',
+          amount: '450.00',
+          incurredOn: '2026-11-30',
+          refId: crane,
+        },
         {
           ...onOrder,
           type: 'material',

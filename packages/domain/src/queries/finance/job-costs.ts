@@ -370,15 +370,15 @@ export async function getJobCost(
       ${costsLateral('so')}
      where so.id = ${input.orderId} and so.entity_id = ${input.entityId}`)) as unknown as (CostColumns &
     BudgetColumns & {
-    id: string;
-    entity_id: number;
-    so_no: string;
-    state: string;
-    confirmed_at: string | null;
-    customer_name: string | null;
-    segment: string | null;
-    taken_at: string | null;
-  })[];
+      id: string;
+      entity_id: number;
+      so_no: string;
+      state: string;
+      confirmed_at: string | null;
+      customer_name: string | null;
+      segment: string | null;
+      taken_at: string | null;
+    })[];
   if (order === undefined) {
     throw new DomainError('not_found', 'order not found', { reason: 'order_missing' });
   }

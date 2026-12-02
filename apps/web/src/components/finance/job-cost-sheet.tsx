@@ -146,9 +146,7 @@ export function JobCostSheet({ sheet }: { sheet: JobCostSheetDto }) {
           {t('sheet.entries.title')}
         </h2>
         {sheet.entriesCut ? (
-          <p className="text-sm">
-            {t('sheet.entries.cut', { count: JOB_COST_SHEET_ENTRIES_MAX })}
-          </p>
+          <p className="text-sm">{t('sheet.entries.cut', { count: JOB_COST_SHEET_ENTRIES_MAX })}</p>
         ) : null}
         <DataGrid
           caption={t('sheet.entries.caption')}
