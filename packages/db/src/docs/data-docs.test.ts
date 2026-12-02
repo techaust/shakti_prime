@@ -70,8 +70,8 @@ describe('the ERD and data dictionary (docs/data)', () => {
     expect(planned).toContain('### Inventory and logistics');
     expect(planned).toContain('  surplus_pool {');
     expect(planned).toContain('  survey_photos }o--|| surveys : "survey_id"');
-    // A planned table points at a built one too.
-    expect(planned).toContain('  subsidy_applications }o--|| projects : "project_id"');
+    // A planned table points at a built one too (F3's surveys; J4 built subsidy_applications).
+    expect(planned).toContain('  surveys }o--|| projects : "project_id"');
     expect(planned).not.toContain('  sales_orders {');
     expect(planned).not.toContain('  payments {');
     expect(planned).not.toContain('  opportunities {');
