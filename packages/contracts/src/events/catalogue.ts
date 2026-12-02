@@ -16,6 +16,7 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
 import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
@@ -727,6 +728,8 @@ const eventCatalogue = {
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J7: a project's request for documents.
+      'documents.request.deliver',
       // J9: a visit's reminder the day before.
       'projects.visit.remind',
       // FN3: a payment reminder queued on the customer's chat.
@@ -1319,6 +1322,46 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+  /**
+   * A person asked a project's customer for a step's missing documents. Its worker queues the
+   * company's `documents_requested` template on the customer's chat, with the list in the message
+   * catalogue's words (`documents.request.deliver`), once.
+   */
+  'documents.request.created': {
+    meaning:
+      "A person asked a project's customer on WhatsApp for the documents a step still needs; the platform queues the company's template with the list, once.",
+    emittedBy: ['documents.request.create'],
+    subscribed: true,
+    payload: z
+      .object({
+        projectId: IdSchema,
+        requirementKeys: z.array(DocumentRequirementKeySchema).min(1).max(9),
+      })
+      .strict(),
+  },
+  /**
+   * A customer's WhatsApp photo or PDF passed its checks: scanned and masked. J7's worker takes it in
+   * as a document when its chat's customer has an open document request, and does nothing otherwise.
+   */
+  'messaging.media.checked': {
+    meaning:
+      "A customer's WhatsApp photo or PDF passed its checks; it is taken in as a document when the customer was asked for documents.",
+    emittedBy: ['files.file.mark_ready'],
+    subscribed: true,
+    payload: z.object({}).strict(),
+  },
+  /**
+   * A person rejected a document waiting for them; its masked copy, marked removed, has its bytes
+   * deleted by the worker.
+   */
+  'documents.intake.rejected': {
+    meaning:
+      'A person rejected a document a customer sent on WhatsApp; the copy kept of it is deleted.',
+    emittedBy: ['documents.intake.reject'],
+    subscribed: true,
+    payload: z.object({ maskedFileId: IdSchema.nullable() }).strict(),
   },
   // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): ids and codes
   // only, never a number from the portal, a load or a rejection's reason.

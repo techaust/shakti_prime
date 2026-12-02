@@ -378,6 +378,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
+  // projects.
+  {
+    id: 'projects-documents',
+    href: '/projects/documents',
+    label: 'projectsDocuments',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.write', scope: 'own' }],
+  },
   // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
   {
     id: 'projects-subsidy',
