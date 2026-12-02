@@ -282,6 +282,47 @@ All five findings of the review (`bf62e8f67`), as the lead's note says. `main` w
 - A narrow race remains. Two transactions, the person's create and the agent's execution, can each hold the lead `for share` and both find no live quote at once. Closing that would need a stronger lock on the lead in `app.hold_quote_lead()`, which is outside this slice. The model call's window of up to 40 s is closed.
 - The builder's new links name the page "the Agent Inbox", as the menu does.
 
+### 02-12-2026, integration prep: prepped (subagent of the lead's cloud session, worktree `ag1-sizing-agent`, Postgres 54331, app 3031)
+
+From the fix round's `ee413a674` (the lead accepted it; no re-check). Skills: none loaded (none named for a prep lane).
+
+**The merge** (`33542155b`, [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice)): `origin/main` at **`e8073244f`** (RP1a #361 merged; last migration 0344, J7's `0344_j7_review_fixes_rls`), taken in by a merge commit.
+- Conflicts: `catalogue.test.ts` through `merge-union.py` (one hunk: AG1's `crm.sizing.recorded`, then J7's three types; read); `copy-lint.config.json` through `merge-copylint.py` (402 button keys, none twice; AG1's `approveLines`, `openBuilder`, `backToInbox` and `startNewQuote` kept with J4's, J6's, J7's and RP1a's); `docs/data/*` taken from `main`, then `pnpm db:docs` (`crm.sizing.recorded` now has its worker: 122 types, 47 with a worker); the migration journal and snapshots by the renumbering. `en.json` merged with no conflict and no key twice.
+- `pnpm install --offline --frozen-lockfile`: done. `node tools/integration/renumber-migrations.mjs origin/main ee413a674`: **`0336_ag1_sizing_filter_reasons` → `0345_ag1_sizing_filter_reasons`, `0337_ag1_sizing_reversal` → `0346_ag1_sizing_reversal`**, journal times 1796196630366 and 1796196643350, after `main`'s last (1796170590880). `pnpm db:generate`: "No schema changes, nothing to migrate". No document of the slice cites either number (the earlier report entries keep the numbers they had then).
+- Typecheck at once (`heavy.sh pnpm typecheck`): 12 of 12 tasks.
+
+**Every redefinition, against `main`'s latest.**
+- `app.agent_note_reversal()` (0346): `main`'s latest is still AU1's 0321 (no later migration of `main` names it; AG2, AG3 and VC1 have not merged). Diffed line by line: 0346 is 0321's body with every line kept, plus its header comment and the one `when 'sales.quote.create'` case (a quote of the company withdrawn). The signature, `security definer`, `search_path = ''`, the revoke from `public, app_reader, readonly_reporter, auth_service, outbox_publisher` and the grant to `app_user` are 0321's.
+- `agent_runs_filter_reason_check` (0345): `main`'s latest is 0212 (the Concierge's). 0345's list is 0212's 20 reasons in order plus AG1's six, `NOT VALID` as before. No migration of `main` since names `filter_reason`.
+- 0345 and 0346 redefine no other function, check or foreign key.
+- Shared lists: `AGENT_MATRIX` keeps every entry of `main` (AG1 adds `crm.lead.read:entity` and `crm.account.read:entity` to `agent:sizing` only). The agent refusal sweep (`packages/domain/tests/security/agent-refusals.test.ts`) is `main`'s file unchanged: it runs every agent, `agent:sizing` with its two new reads included, over `main`'s new restricted commands (J6, J4, J7, RP1a) with `main`'s inputs, and passed in the security part. `AGENT_FILTER_REASON_VALUES`, `EVENT_WORKERS`, `CLIENT_SCOPES`, the contracts and domain indexes, the event catalogue and its test keep `main`'s entries, with AG1's added once. Journey users: no `key` twice; AG1's phones `98765 46001` to `46012` appear nowhere else. `main`'s `run-command.test.ts` uses `agent:sizing` only as "an agent" for the people-only rule, which its new grants do not change.
+
+**`integrate.sh` parts** (each `heavy.sh bash tools/integration/integrate.sh`, in the background, fresh Postgres 54340, `urls_not_on_54340=0`):
+1. `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0. No Prettier finding.
+2. `unit`: `=== INTEGRATION PARTIAL (unit)`. copy-lint 17, tokens 146, ui 107, voice 49, voice-agent 23, contracts 349, db 199, tally-connector 68 (1 skipped), domain 3,613, web 1,430 (1 skipped); all passed.
+3. `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 2,786 of 2,786 (88 files); domain 2,181 of 2,181 (146 files); web 595 passed, 2 skipped (52 files). `db:verify`: "every migration is applied as it is on disk".
+4. `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Build with `.env` aside: rc=0. js-budget: "Every page is within its budget (107 pages)"; `js-budget.json` not raised. Gitleaks over the branch's 22 commits: no leaks.
+
+**Journeys and Linux baselines** (owner, 28-11-2026): for each project, `fresh-db.sh shakti-pg-ag1-sizing-agent 54331`, `pnpm db:migrate && pnpm db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; then a fresh database again and the same without updating. Every journey ran, `sizing-agent.spec.ts` included (its 4 tests passed in each run).
+
+| Project | Update run | Pictures written | Verify run |
+|---|---|---|---|
+| desktop-light | 327 passed, 1 skipped | 2 changed, 2 new | 327 passed, 1 skipped, nothing changed |
+| desktop-dark | 311 passed, 17 skipped | 2 changed, 2 new | 311 passed, 17 skipped, nothing changed |
+| phone | 311 passed, 17 skipped | 2 changed, 2 new | 311 passed, 17 skipped, nothing changed |
+
+Every new or changed picture opened, in each project:
+- New, the slice's own: `sizing-agent.spec.ts/sizing-suggestion-card` (the Inbox card under Suggest: the rooftop sizing it rests on, the "Sizing journey prices" list, two lines at tier prices marked Out of stock, the taxes and the total, the time masked) and `sizing-suggestion-builder` (the builder in suggestion mode under Needs approval, the cable changed to 25, the preview and Approve these lines).
+- Changed, the slice's own screen: `agents.spec.ts/admin-agents` gains the section "What Sizing and Quote may do" (Make a draft quote from a sizing, its promotion figures and "No setting: Suggest"); 3,000 to 3,266 px tall on desktop. Nothing else on it moved.
+- Changed by the slice's journey seed: `price-master.spec.ts/price-master-read-only` (the tele-caller of Shakti Supreme, read only). On `main` it showed "There are no price lists yet"; now it opens the seed's "Sizing journey prices · Shakti Supreme · version 1 · Live" with the catalogue's items (still with no Set price action). AG1's seed puts this tier in company 1, where the tele-caller's screen reads ([§10](../../runbooks/slice-integration.md#10-lessons): "seed a slice's rows where only its own journeys read them"). It is recorded as it is, not changed, since the merge did not cause it; **the lead decides** whether the tier moves or the picture stands. The Executive's `price-master-executive` did not change (it opens Shakti Motor Pumps' "Journey prices").
+- The 12 rooftop leads owned by the converter in company 1: no other picture changed by more than the 1 % allowance in any project, and every journey with counts passed in the update and the verify runs. A change under 1 % stays unrecorded under `--update-snapshots=changed`; no picture was compared below that.
+
+**Seen, not from the merge (for the lead):**
+- `sizing-suggestion-builder` shows "Valid until 17-12-2026" unmasked: today plus the quote's validity, so the text moves one day each day. It is a few glyphs, well under the 1 % allowance, so the picture still passes on other days; [§7](../../runbooks/slice-integration.md#7-linux-screenshot-baselines) asks for such text to be masked in the spec (`snap(page, name, { mask })`). Not changed here.
+- On phone, the first line's Remove button in `sizing-suggestion-builder` is drawn with its hover background (the last tap was near it); it was the same in the update and the verify runs.
+
+**Commits:** `33542155b` (the merge); `4d0055a97`, `774241977` and `15d158376` (the baselines of desktop-light, desktop-dark and phone); this report. All pushed.
+
 ## Review
 
 ### 02-12-2026, slice reviewer (cloud VM worktree `ag1-sizing-agent`, Postgres 54332), reviewed `24be52921`
