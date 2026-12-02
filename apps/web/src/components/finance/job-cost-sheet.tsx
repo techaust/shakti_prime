@@ -61,6 +61,7 @@ export function JobCostSheet({ sheet }: { sheet: JobCostSheetDto }) {
       id: 'amount',
       header: t('sheet.entries.columns.amount'),
       numeric: true,
+      align: 'end',
       cell: (e) => formatRupees(e.amount),
     },
   ];
@@ -85,6 +86,7 @@ export function JobCostSheet({ sheet }: { sheet: JobCostSheetDto }) {
       id: 'taxable',
       header: t('sheet.revenue.columns.taxable'),
       numeric: true,
+      align: 'end',
       cell: (v) =>
         v.kind === 'credit_note'
           ? formatRupees(`-${v.taxableValue}`)
