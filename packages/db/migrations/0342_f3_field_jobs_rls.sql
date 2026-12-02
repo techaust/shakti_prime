@@ -75,11 +75,15 @@ create trigger surveys_stamp_fields before insert or update on surveys
   for each row execute function app.surveys_stamp_fields();
 --> statement-breakpoint
 -- A person's alone; a survey keeps its project, kind and engineer, and a submitted one is final
--- (no reopen in Phase 4).
+-- (no reopen in Phase 4). Each of the three guards refuses a request that names a caller who is not
+-- a person (an agent, the platform or a voice session), as J6's app.qc_inspections_guard() does; a
+-- statement with no caller at all is the table owner's own (a migration, the suites' fixtures),
+-- which every policy already refuses to a request role, since each asks for the caller as the
+-- row's author.
 create or replace function app.surveys_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
-  if app.user_id() is null or not app.request_is_person() then
+  if app.user_id() is not null and not app.request_is_person() then
     raise exception 'only a person records a survey' using errcode = 'insufficient_privilege';
   end if;
   if tg_op = 'UPDATE'
@@ -127,7 +131,7 @@ create policy survey_photos_insert on survey_photos for insert to app_user with 
                where f.id = survey_photos.file_id
                  and f.entity_id = survey_photos.entity_id
                  and f.purpose = 'survey_photo'
-                 and f.status = 'ready'
+                 and f.status not in ('pending', 'rejected')
                  and f.deleted_at is null
                  and f.created_by = (select app.user_id())));
 --> statement-breakpoint
@@ -145,7 +149,7 @@ create policy survey_photos_remove on survey_photos for update to app_user
 create or replace function app.survey_photos_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
-  if app.user_id() is null or not app.request_is_person() then
+  if app.user_id() is not null and not app.request_is_person() then
     raise exception 'only a person records a survey photo' using errcode = 'insufficient_privilege';
   end if;
   if tg_op = 'UPDATE'
@@ -193,14 +197,14 @@ create policy project_signatures_insert on project_signatures for insert to app_
                where f.id = project_signatures.file_id
                  and f.entity_id = project_signatures.entity_id
                  and f.purpose = 'signature'
-                 and f.status = 'ready'
+                 and f.status not in ('pending', 'rejected')
                  and f.deleted_at is null
                  and f.created_by = (select app.user_id())));
 --> statement-breakpoint
 create or replace function app.project_signatures_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
-  if app.user_id() is null or not app.request_is_person() then
+  if app.user_id() is not null and not app.request_is_person() then
     raise exception 'only a person records a signature' using errcode = 'insufficient_privilege';
   end if;
   return new;
@@ -408,7 +412,8 @@ $$;
 --    `arrive`). For the company with the grant at `entity` scope or wider; at `own` scope only for a
 --    delivery whose order's project the caller runs or is on (app.project_is_mine()). A person only.
 --    Refused for a transfer or a collection (dispatch_arrive_delivery_only), a dispatch not in
---    transit, and a photo that is not the caller's own checked arrival photo of the company; then
+--    transit, and a photo that is not the caller's own arrival photo of the company whose upload
+--    completed and was not refused (F4's rule, as the two insert policies above); then
 --    the delivery body D2's deliver runs. A dispatch the office delivered first is no longer in
 --    transit, so an arrival sent again moves nothing a second time.
 create or replace function app.dispatch_arrive(p_id uuid, p_photo uuid)
@@ -440,7 +445,8 @@ begin
   if p_photo is null
      or not exists (select 1 from public.files f
                      where f.id = p_photo and f.entity_id = v_d.entity_id
-                       and f.purpose = 'arrival_photo' and f.status = 'ready'
+                       and f.purpose = 'arrival_photo'
+                       and f.status not in ('pending', 'rejected')
                        and f.deleted_at is null and f.created_by = v_actor) then
     perform app.stock_refuse('arrival_photo_missing');
   end if;
@@ -543,13 +549,16 @@ grant execute on function app.project_contacts(uuid[]) to app_user, app_reader;
 --     of its crew) put on its project when they are not on it already, so the visit's engineer
 --     reads the project, its steps, its site and its dispatch (app.project_is_mine() stays the one
 --     `own` predicate). For a scheduler (projects.schedule.write for the company), from
---     projects.slot.confirm and .move; nobody is taken off. Answers the people added.
+--     projects.slot.confirm and .move; nobody is taken off. Answers the project's whole set of
+--     people before and after (`{ before, after }`, each sorted; null for a visit not confirmed),
+--     so the audit row of a confirmed or moved visit records the set as J1's assign does.
 create or replace function app.slot_assign_people(p_slot uuid)
-  returns uuid[]
+  returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_actor uuid := app.user_id();
   v_slot public.schedule_slots;
+  v_before uuid[];
   v_added uuid[];
 begin
   if v_actor is null or not app.has_perm('projects.schedule.write:entity') then
@@ -558,8 +567,12 @@ begin
   select * into v_slot from public.schedule_slots s
    where s.id = p_slot and s.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
   if not found or v_slot.state <> 'confirmed' then
-    return '{}'::uuid[];
+    return null;
   end if;
+  select coalesce(pg_catalog.array_agg(pa.person_id order by pa.person_id), '{}'::uuid[])
+    into v_before
+    from public.project_assignments pa
+   where pa.project_id = v_slot.project_id;
   with people as (
     select v_slot.engineer_id as person_id where v_slot.engineer_id is not null
     union
@@ -574,7 +587,10 @@ begin
   )
   select coalesce(pg_catalog.array_agg(a.person_id order by a.person_id), '{}'::uuid[]) into v_added
     from added a;
-  return v_added;
+  return pg_catalog.jsonb_build_object(
+    'before', pg_catalog.to_jsonb(v_before),
+    'after', (select coalesce(pg_catalog.jsonb_agg(x.p order by x.p), '[]'::jsonb)
+                from (select pg_catalog.unnest(v_before || v_added) as p) x));
 end
 $$;
 --> statement-breakpoint
@@ -585,8 +601,9 @@ grant execute on function app.slot_assign_people(uuid) to app_user;
 
 -- 11. J3's completeness check (0293's app.documents_missing()), with one clause: on a project, the
 --     requirement `site_photos` is also met by a survey photo of the project tagged with it and not
---     removed (a roof or a borewell is no identity paper, so it stays a `survey_photo` file). Every
---     other line as 0293 has it.
+--     removed, while its file stands (its checks have not refused it and its bytes were not removed;
+--     a roof or a borewell is no identity paper, so it stays a `survey_photo` file). Every other
+--     line as 0293 has it.
 create or replace function app.documents_missing(
   p_entity_id smallint, p_account_id uuid, p_project_id uuid, p_flow text, p_step_key text
 ) returns text[]
@@ -622,13 +639,16 @@ begin
             and d.requirement_key = r.requirement_key
             and d.kind = any (r.accepted_kinds)
             and (d.project_id is null or d.project_id = p_project_id))
-       -- F3: the site photos taken with the project's survey.
+       -- F3: the site photos taken with the project's survey, each while its file stands.
        and not (r.requirement_key = 'site_photos'
                 and p_project_id is not null
                 and exists (select 1 from public.survey_photos sp
+                              join public.files f on f.id = sp.file_id
                              where sp.project_id = p_project_id
                                and sp.entity_id = p_entity_id
                                and sp.requirement_code = 'site_photos'
-                               and sp.removed_at is null))), '{}'::text[]);
+                               and sp.removed_at is null
+                               and f.status not in ('pending', 'rejected')
+                               and f.deleted_at is null))), '{}'::text[]);
 end
 $$;
