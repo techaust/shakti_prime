@@ -84,6 +84,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   agent_runs: 'x.id::text',
   agent_actions: 'x.id::text',
   inbox_items: 'x.id::text',
+  agent_run_traces: 'x.id::text',
   knowledge_files: 'x.id::text',
   knowledge_chunks: 'x.id::text',
   playbook_directives: 'x.id::text',
@@ -155,17 +156,37 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   shifts: 'x.id::text',
   holidays: 'x.id::text',
   leave_types: 'x.id::text',
+  // F4 attendance and expense capture.
+  attendance_sites: 'x.id::text',
+  attendance_events: 'x.id::text',
+  expense_claims: 'x.id::text',
+  expense_lines: 'x.id::text',
+  // FN5 expense approval and reimbursement.
+  job_cost_entries: 'x.id::text',
+  expense_reimbursements: 'x.id::text',
   // FN1 proformas and payment milestones.
   proformas: 'x.id::text',
   proforma_lines: 'x.id::text',
   payment_milestone_templates: 'x.id::text',
   payment_milestones: 'x.id::text',
+  // TC3 reconciliation.
+  reconciliation_links: 'x.id::text',
+  payments: 'x.id::text',
   // FN4 stock valuation reconciliation.
   stock_valuation_checks: 'x.id::text',
   // FN3 collections.
   payment_reminders: 'x.id::text',
   reservation_needs: 'x.id::text',
   reservations: 'x.id::text',
+  // D2 dispatch.
+  dispatches: 'x.id::text',
+  dispatch_lines: 'x.id::text',
+  dispatch_picks: 'x.id::text',
+  dispatch_serials: 'x.id::text',
+  dispatch_packages: 'x.id::text',
+  delivery_challans: 'x.id::text',
+  eway_bills: 'x.id::text',
+  dispatch_costs: 'x.dispatch_id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -179,6 +200,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // J9 visit booking.
+  visit_offers: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -245,6 +268,13 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // TC3: a voucher's link and its payment name the voucher, the order and the milestone.
+      await tx`alter table payments disable trigger payments_append_only`;
+      await tx`alter table reconciliation_links disable trigger reconciliation_links_append_only`;
+      await tx`delete from payments where id::text like ${like}`;
+      await tx`delete from reconciliation_links where id::text like ${like}`;
+      await tx`alter table payments enable trigger payments_append_only`;
+      await tx`alter table reconciliation_links enable trigger reconciliation_links_append_only`;
       // FN4: the companies' stock valuation checks, which are never changed or removed otherwise.
       await tx`alter table stock_valuation_checks disable trigger stock_valuation_checks_append_only`;
       await tx`delete from stock_valuation_checks where id::text like ${like}`;
@@ -271,11 +301,17 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from customer_loans where id::text like ${like}`;
       await tx`alter table customer_loans enable trigger customer_loans_guard`;
       await tx`delete from lenders where id::text like ${like}`;
+      // J9: an offer names a chat, a project's step and the visit its pick made.
+      await tx`delete from visit_offers where id::text like ${like}`;
       // J5: a visit names a project's step and a crew.
       await tx`delete from schedule_slots where id::text like ${like}`;
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // FN5: job costs are append-only and name their project.
+      await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
+      await tx`delete from job_cost_entries where id::text like ${like}`;
+      await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
@@ -289,6 +325,17 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from commission_accruals where id::text like ${like}`;
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
+      // F4: check-ins are append-only; check-ins and claims name an employee and a file.
+      await tx`delete from expense_lines where id::text like ${like}`;
+      await tx`delete from expense_claims where id::text like ${like}`;
+      // FN5: runs are append-only, and a paid claim names its run.
+      await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
+      await tx`delete from expense_reimbursements where id::text like ${like}`;
+      await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
+      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
+      await tx`delete from attendance_events where id::text like ${like}`;
+      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
+      await tx`delete from attendance_sites where id::text like ${like}`;
       // HR1: a balance's movements are append-only; requests and movements name their employee.
       await tx`alter table leave_balances disable trigger leave_balances_append_only`;
       await tx`delete from leave_balances where id::text like ${like}`;
@@ -301,6 +348,35 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
+      // D2: a dispatch names the order, the hub, the matrix movement, serial and reservation; its
+      // picks, serials, packages and e-way bills are append-only, so their triggers are set aside
+      // for the fixture's own rows.
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
+      }
+      await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
+      await tx`delete from eway_bills where id::text like ${like}`;
+      await tx`delete from delivery_challans where id::text like ${like}`;
+      await tx`delete from dispatch_packages where id::text like ${like}`;
+      await tx`delete from dispatch_serials where id::text like ${like}`;
+      await tx`delete from dispatch_picks where id::text like ${like}`;
+      await tx`delete from dispatch_lines where id::text like ${like}`;
+      await tx`delete from dispatches where id::text like ${like}`;
+      for (const table of [
+        'eway_bills',
+        'dispatch_picks',
+        'dispatch_serials',
+        'dispatch_packages',
+        'dispatch_costs',
+      ]) {
+        await tx.unsafe(`alter table ${table} enable trigger ${table}_append_only`);
+      }
       // H2: a reservation and its need name the order, its line, the bin and the item.
       await tx`delete from reservations where id::text like ${like}`;
       await tx`delete from reservation_needs where id::text like ${like}`;
@@ -323,6 +399,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // Agent runs and actions are append-only and keep new ids each run, as audit rows do; the
       // inbox items naming them are removed, so no screen shows a fixture's suggestion.
       await tx`delete from inbox_items where id::text like ${like}`;
+      // AU1: a run's trace keeps the fixture's id; the owner removes it, as the daily sweep does.
+      await tx`delete from agent_run_traces where id::text like ${like}`;
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
@@ -524,6 +602,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     agent_runs: [],
     agent_actions: [],
     inbox_items: [],
+    agent_run_traces: [],
     knowledge_files: [],
     knowledge_chunks: [],
     playbook_directives: [],
@@ -595,17 +674,36 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     shifts: [],
     holidays: [],
     leave_types: [],
+    // F4 attendance and expense capture.
+    attendance_sites: [],
+    attendance_events: [],
+    expense_claims: [],
+    expense_lines: [],
+    job_cost_entries: [],
+    expense_reimbursements: [],
     // FN1 proformas and payment milestones.
     proformas: [],
     proforma_lines: [],
     payment_milestone_templates: [],
     payment_milestones: [],
+    // TC3 reconciliation.
+    reconciliation_links: [],
+    payments: [],
     // FN4 stock valuation reconciliation.
     stock_valuation_checks: [],
     // FN3 collections.
     payment_reminders: [],
     reservation_needs: [],
     reservations: [],
+    // D2 dispatch.
+    dispatches: [],
+    dispatch_lines: [],
+    dispatch_picks: [],
+    dispatch_serials: [],
+    dispatch_packages: [],
+    delivery_challans: [],
+    eway_bills: [],
+    dispatch_costs: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -619,6 +717,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // J9 visit booking.
+    visit_offers: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -745,6 +845,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const scoreRule = per(e, 0x1a);
         const agentConfig = per(e, 0x1c);
         const inboxItem = per(e, 0x1d);
+        // AU1: a run's trace.
+        const agentTrace = per(e, 0xea);
         // The owner's notice and another person's, about the company's lead.
         const ownNotice = per(e, 0x40);
         const ownConversation = per(e, 0x53);
@@ -774,6 +876,14 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // F4: the selfies of two check-ins and the receipts of two claims' lines.
+          ['attendance_selfie', per(e, 0xc0), 'image/jpeg'],
+          ['attendance_selfie', per(e, 0xc2), 'image/jpeg'],
+          ['expense_receipt', per(e, 0xc1), 'image/jpeg'],
+          ['expense_receipt', per(e, 0xc3), 'image/jpeg'],
+          // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
+          ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
+          ['challan_pdf', per(e, 0xc9), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -927,6 +1037,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${agentAction}, ${e}, ${agentRun}, ${MATRIX_AGENT}, 'crm.task.create', '{}'::jsonb, 'suggest', 'proposed', ${agentId})`;
         await tx`insert into inbox_items (id, entity_id, kind, assignee_id, team_id, subject_type, subject_id, agent_action_id, created_by)
           values (${inboxItem}, ${e}, 'agent_suggestion', ${ownerId}, ${team}, 'opportunity', ${opportunity}, ${agentAction}, ${agentId})`;
+        await tx`insert into agent_run_traces (id, entity_id, run_id, agent, calls_json)
+          values (${agentTrace}, ${e}, ${agentRun}, ${MATRIX_AGENT},
+                  ${JSON.stringify([{ model: 'matrix', system: 'matrix', prompt: 'matrix', answer: 'matrix' }])}::text::jsonb)`;
         await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key) values
           (${ownNotice}, ${ownerId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${ownNotice}`}),
           (${othersNotice}, ${otherUserId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${othersNotice}`})`;
@@ -1076,6 +1189,46 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                   'released', now(), 'by_hand', 'matrix release', ${ownerId})`;
         rows.reservation_needs.push({ key: need, entities: only });
         rows.reservations.push({ key: reservation, entities: only });
+        // D2: a draft delivery of the lead's order from the group's hub, one line picked by the
+        // company's matrix serial (its gain stands in for the pick), a package, its challan and an
+        // e-way bill; read with the stock, the dispatch permission or the order.
+        const dispatch = per(e, 0xc0);
+        const dispatchLine = per(e, 0xc1);
+        const dispatchPick = per(e, 0xc2);
+        const dispatchSerial = per(e, 0xc3);
+        const dispatchPackage = per(e, 0xc4);
+        const challan = per(e, 0xc5);
+        const ewayBill = per(e, 0xc6);
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state, created_by)
+          values (${dispatch}, ${e}, 9001, 'delivery', ${leadOrder}, ${hub}, 'draft', ${ownerId})`;
+        await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, sales_order_line_id, item_id, qty, qty_picked, created_by)
+          values (${dispatchLine}, ${e}, ${dispatch}, 1, ${leadOrderLine}, ${item}, 1, 1, ${ownerId})`;
+        await tx`insert into dispatch_picks (id, entity_id, dispatch_id, dispatch_line_id, reservation_id, item_id, from_bin_id,
+                   serial_id, qty, movement_id, created_by)
+          values (${dispatchPick}, ${e}, ${dispatch}, ${dispatchLine}, ${reservation}, ${item}, ${bin},
+                  ${per(e, 0x80)}, 1, ${per(e, 0x81)}, ${ownerId})`;
+        await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
+          values (${dispatchSerial}, ${e}, ${dispatch}, ${dispatchLine}, ${per(e, 0x80)}, ${ownerId})`;
+        await tx`insert into dispatch_packages (id, entity_id, dispatch_id, package_no, weight_kg, lines, created_by)
+          values (${dispatchPackage}, ${e}, ${dispatch}, 1, 1.50,
+                  ${JSON.stringify([{ lineId: dispatchLine, qty: '1.000' }])}::text::jsonb, ${ownerId})`;
+        await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+          values (${challan}, ${e}, ${dispatch}, ${`MX${e.toString()}/DC/2098-99/0001`}, '2098-99', 1, ${ownerId})`;
+        await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
+                   linked_ref_type, linked_ref, recorded_by)
+          values (${ewayBill}, ${e}, ${dispatch}, '281234567890', now(), now() + interval '1 day', 'RJ14AB1234',
+                  'challan', 'matrix challan', ${ownerId})`;
+        rows.dispatches.push({ key: dispatch, entities: only });
+        rows.dispatch_lines.push({ key: dispatchLine, entities: only });
+        rows.dispatch_picks.push({ key: dispatchPick, entities: only });
+        rows.dispatch_serials.push({ key: dispatchSerial, entities: only });
+        rows.dispatch_packages.push({ key: dispatchPackage, entities: only });
+        rows.delivery_challans.push({ key: challan, entities: only });
+        rows.eway_bills.push({ key: ewayBill, entities: only });
+        // A consignment value kept apart as a transfer's is (a cost, finance.cost.read only).
+        await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
+          values (${dispatch}, ${e}, 1.00)`;
+        rows.dispatch_costs.push({ key: dispatch, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
@@ -1189,8 +1342,20 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.document_sequences.push({ key: sequence, entities: only });
         rows.audit_logs.push({ key: audit, entities: only });
         rows.files.push({ key: file, entities: only, purpose: 'import' });
+        // FN5: a receipt is read with the line that names it: the owner's draft, or the claim of
+        // the person the owner manages.
+        const receiptOf: Record<string, 'own' | 'managed'> = {
+          [per(e, 0xc1)]: 'own',
+          [per(e, 0xc3)]: 'managed',
+        };
         for (const [purpose, fileId] of purposeFiles) {
-          rows.files.push({ key: fileId, entities: only, purpose });
+          const hr = receiptOf[fileId];
+          rows.files.push({
+            key: fileId,
+            entities: only,
+            purpose,
+            ...(hr === undefined ? {} : { hr }),
+          });
         }
         rows.import_mapping_templates.push({ key: template, entities: only });
         rows.import_jobs.push({ key: job, entities: only });
@@ -1208,6 +1373,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.agent_runs.push({ key: agentRun, entities: only });
         rows.agent_actions.push({ key: agentAction, entities: only });
         rows.inbox_items.push({ key: inboxItem, entities: only });
+        rows.agent_run_traces.push({ key: agentTrace, entities: only });
         rows.caller_profiles.push(
           { key: ownProfile, entities: only },
           { key: othersProfile, entities: only, othersOwn: true },
@@ -1345,6 +1511,25 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.tally_voucher_tombstones.push({ key: tombstone, entities: only });
       }
 
+      // TC3: in each company the sale linked to the lead's order by hand, and a payment on the
+      // order's milestone, written straight past the definers.
+      for (const e of ALL_ENTITY_IDS) {
+        const link = per(e, 0xd0);
+        const payment = per(e, 0xd1);
+        const sale = per(e, 0xc1);
+        const leadOrder = per(e, 0x31);
+        await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id, sales_order_id,
+            ref_type, ref_id, method, applied, created_by)
+          values (${link}, ${e}, ${sale}, 5, ${leadOrder}, 'sales_order', ${leadOrder}, 'manual', 1.00, ${ownerId})`;
+        await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id, tally_voucher_id,
+            reconciliation_link_id, source, amount, paid_on, created_by)
+          values (${payment}, ${e}, ${per(e, 0x02)}, ${leadOrder}, ${per(e, 0xa2)}, ${sale}, ${link}, 'tally_receipt',
+            1.00, '2090-01-01', ${ownerId})`;
+        const only = [e];
+        rows.reconciliation_links.push({ key: link, entities: only });
+        rows.payments.push({ key: payment, entities: only });
+      }
+
       // FN4: per company a month's stock valuation check, of a month no suite records.
       for (const e of ALL_ENTITY_IDS) {
         const check = per(e, 0xe4);
@@ -1447,6 +1632,50 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         );
       }
 
+      // F4: an office of each company; a check-in and a submitted claim with its line of the
+      // owner's own employee record (HR1's above), and of the person the owner manages.
+      for (const e of ALL_ENTITY_IDS) {
+        const only = [e];
+        const [own, managed] = [per(e, 0xb3), per(e, 0xb4)];
+        const office = per(e, 0xc4);
+        const [ownEvent, managedEvent] = [per(e, 0xc5), per(e, 0xc6)];
+        const [ownClaim, managedClaim] = [per(e, 0xc7), per(e, 0xc8)];
+        const [ownLine, managedLine] = [per(e, 0xc9), per(e, 0xca)];
+        await tx`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m, created_by)
+          values (${office}, ${e}, 'matrix office', 'office', 28.0229, 73.3119, 200, ${ownerId})`;
+        await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng, accuracy_m, attendance_site_id, distance_m, within_geofence, needs_review, selfie_file_id, created_by) values
+          (${ownEvent}, ${e}, ${own}, 'office_in', now(), 28.0229, 73.3119, 10, ${office}, 0, true, false, ${per(e, 0xc0)}, ${ownerId}),
+          (${managedEvent}, ${e}, ${managed}, 'office_in', now(), 28.0329, 73.3119, 10, ${office}, 1112, false, true, ${per(e, 0xc2)}, ${otherUserId})`;
+        await tx`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at, created_by) values
+          (${ownClaim}, ${e}, ${own}, 'draft', 1.00, null, ${ownerId}),
+          (${managedClaim}, ${e}, ${managed}, 'submitted', 1.00, now(), ${otherUserId})`;
+        await tx`insert into expense_lines (id, entity_id, claim_id, category, spent_on, amount, description, receipt_file_id, created_by) values
+          (${ownLine}, ${e}, ${ownClaim}, 'fuel', '2098-02-02', 1.00, 'matrix fuel', ${per(e, 0xc1)}, ${ownerId}),
+          (${managedLine}, ${e}, ${managedClaim}, 'food', '2098-02-02', 1.00, 'matrix food', ${per(e, 0xc3)}, ${otherUserId})`;
+        rows.attendance_sites.push({ key: office, entities: only });
+        rows.attendance_events.push(
+          { key: ownEvent, entities: only, hr: 'own' },
+          { key: managedEvent, entities: only, hr: 'managed' },
+        );
+        rows.expense_claims.push(
+          { key: ownClaim, entities: only, hr: 'own' },
+          { key: managedClaim, entities: only, hr: 'managed' },
+        );
+        rows.expense_lines.push(
+          { key: ownLine, entities: only, hr: 'own' },
+          { key: managedLine, entities: only, hr: 'managed' },
+        );
+        // FN5: the managed line's job cost on the owner's project (J1's above), and a month's
+        // reimbursement, a month no suite pays.
+        const [cost, run] = [per(e, 0xd0), per(e, 0xd1)];
+        await tx`insert into job_cost_entries (id, entity_id, project_id, type, amount, incurred_on, ref_type, ref_id, created_by)
+          values (${cost}, ${e}, ${per(e, 0x90)}, 'expense', 1.00, '2098-02-02', 'expense_line', ${managedLine}, ${ownerId})`;
+        await tx`insert into expense_reimbursements (id, entity_id, month_end, claim_count, total, created_by)
+          values (${run}, ${e}, '2098-01-31', 1, 1.00, ${ownerId})`;
+        rows.job_cost_entries.push({ key: cost, entities: only });
+        rows.expense_reimbursements.push({ key: run, entities: only });
+      }
+
       // J2: each company's lender, and a loan on its dealer order, read with the customer there.
       for (const e of ALL_ENTITY_IDS) {
         const lender = per(e, 0x90);
@@ -1480,6 +1709,17 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+      }
+
+      // J9: each company's offer of a time for a visit to the owner's project's step, on its
+      // customer's chat, far ahead.
+      for (const e of ALL_ENTITY_IDS) {
+        const offer = per(e, 0xa8);
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id, position,
+                   engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${offer}, ${e}, ${per(e, 0x60)}, ${per(e, 0x90)}, ${per(e, 0x92)}, ${offer}, 1, ${ownerId},
+                  '2098-06-04T04:00:00Z', '2098-06-04T06:00:00Z', '2098-06-05T00:00:00Z', ${ownerId})`;
+        rows.visit_offers.push({ key: offer, entities: [e], leadIn: [e] });
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.

@@ -124,3 +124,10 @@ export function rupeesFromPaise(paise: number | null): string {
 export function moneyFromPaise(paise: number): string {
   return `${String(Math.floor(paise / 100))}.${String(paise % 100).padStart(2, '0')}`;
 }
+
+/** AU1: a share of decisions as the agents screen shows it, a whole or one-place percentage. */
+export function formatShare(share: number): string {
+  return new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 1 }).format(
+    share,
+  );
+}

@@ -20,6 +20,7 @@ import {
   type DuplicateCandidateMachineState,
 } from '../../state-machines/machines/duplicate-candidate';
 import { requireEntity } from './opportunity-shared';
+import { recordReversal } from '../agents/demotion';
 
 type CandidateRow = typeof schema.duplicateCandidates.$inferSelect;
 
@@ -154,7 +155,10 @@ export const dismissDuplicate = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockCandidate(ctx, input.entityId, input.candidateId);
-    return candidateDto(await decideCandidate(ctx, row, 'dismiss'));
+    const dismissed = candidateDto(await decideCandidate(ctx, row, 'dismiss'));
+    // Dismissing a card an agent put forward on its own demotes its action type (AU1).
+    await recordReversal(ctx, 'crm.duplicate.suggest', input.entityId, input.candidateId);
+    return dismissed;
   },
 });
 

@@ -6,7 +6,9 @@ import {
   ConsentSourceSchema,
   SegmentSchema,
 } from './crm/enums';
+import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
+import { AgentRoleKeySchema } from './roles';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -53,6 +55,13 @@ const Count = z.number().int().min(0);
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
+ * - `agent_acted`: an agent did something on its own for you, under Automatic (AU1): the person
+ *   the work was for, else the lead's owner.
+ * - `agent_demoted`: an agent's kind of action went back from acting on its own to asking for
+ *   approval in a company, for every Executive there (AU1).
+ * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
+ *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
+ *   Inventory Managers, once a stage of each bill (D2, INV-05).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -81,6 +90,12 @@ export const NOTICE_TYPES = [
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
   'loan_rejected',
+  // AU1: an agent acted on its own for you; an agent went back to asking for approval.
+  'agent_acted',
+  'agent_demoted',
+  // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
+  'eway_bill_lapsing',
+  'eway_bill_lapsed',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -98,6 +113,10 @@ export const NOTICE_SUBJECT_TYPES = [
   'purchase_order',
   // J1.
   'project',
+  // AU1: an agent's setting, on Admin › Agents.
+  'agent_config',
+  // D2.
+  'dispatch',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -111,6 +130,9 @@ export const NoticePayloadSchema = z
     accountId: IdSchema.optional(),
     opportunityId: IdSchema.optional(),
     quoteId: IdSchema.optional(),
+    /** AU1 `agent_demoted`: the agent and its kind of action, as codes the screen names. */
+    agent: AgentRoleKeySchema.optional(),
+    actionType: AgentActionTypeSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -141,6 +163,13 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /**
+     * AU1 `agent_demoted`: the agent, its kind of action and the company's name, so the notice
+     * says which went back to asking for approval, and where; null on every other notice.
+     */
+    agent: AgentRoleKeySchema.nullable(),
+    actionType: AgentActionTypeSchema.nullable(),
+    companyName: z.string().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -313,6 +342,11 @@ export const NOTICE_EVENT_TYPES = [
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
   'crm.loan.rejected',
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed',
+  'agents.autonomy.demoted',
+  // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
+  'inventory.eway.alert',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -440,6 +474,19 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
     .strict(),
   // An order's held stock is released soon: its owner and the company's Inventory Managers are
   // told, once a reminder.
+  // D2: the e-way bill watch found a dispatch's bill lapsing or lapsed: its maker and the
+  // company's Inventory Managers are told, once a stage of each bill.
+  z
+    .object({
+      event: z.literal('inventory.eway.alert'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      dispatchId: IdSchema,
+      ewayBillId: IdSchema,
+      createdBy: IdSchema,
+      stage: z.enum(['lapsing', 'lapsed']),
+    })
+    .strict(),
   z
     .object({
       event: z.literal('inventory.reservation.expiring'),
@@ -477,6 +524,29 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       loanId: IdSchema,
       rejectedBy: IdSchema,
+    })
+    .strict(),
+  // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
+  z
+    .object({
+      event: z.literal('agents.action.executed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      actionId: IdSchema,
+      subjectType: z.enum(['opportunity', 'account']),
+      subjectId: IdSchema,
+      assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // AU1: an action type went back from Automatic to Needs approval: every Executive is told.
+  z
+    .object({
+      event: z.literal('agents.autonomy.demoted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      configId: IdSchema,
+      agent: AgentRoleKeySchema,
+      actionType: AgentActionTypeSchema,
     })
     .strict(),
 ]);

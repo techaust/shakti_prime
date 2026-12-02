@@ -1,4 +1,8 @@
 import {
+  PAYMENT_SOURCES,
+  RECONCILIATION_METHODS,
+  RECONCILIATION_REF_TYPES,
+  RECONCILIATION_UNDO_REASONS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -9,6 +13,7 @@ import {
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
   AGENT_RUN_OUTCOMES,
+  AGENT_DEMOTION_CAUSES,
   COPILOT_NOTE_KINDS,
   INBOX_ITEM_KINDS,
   INBOX_ITEM_STATES,
@@ -124,6 +129,11 @@ import {
   RESERVATION_RELEASE_KINDS,
   RESERVATION_STATES,
   WAREHOUSE_KINDS,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
+  EWAY_ALERT_STAGES,
+  EWAY_LINKED_REF_TYPES,
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
@@ -158,6 +168,13 @@ import {
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CATEGORIES,
+  EXPENSE_CLAIM_STATES,
+  // FN5 expense approval and reimbursement
+  JOB_COST_TYPES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -174,10 +191,14 @@ const PAIRS: Record<string, readonly string[]> = {
   agent_actions_state_check: AGENT_ACTION_STATES,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
+  // AU1
+  agent_configs_demotion_cause_check: AGENT_DEMOTION_CAUSES,
   agent_runs_filter_reason_check: AGENT_FILTER_REASONS,
   inbox_items_kind_check: INBOX_ITEM_KINDS,
   inbox_items_state_check: INBOX_ITEM_STATES,
   inbox_items_subject_type_check: INBOX_SUBJECT_TYPES,
+  // AU1: what a run's trace is about.
+  agent_run_traces_subject_type_check: INBOX_SUBJECT_TYPES,
   inbox_items_segment_check: SegmentSchema.options,
   inbox_items_consent_channel_check: ConsentChannelSchema.options,
   // Only routed work carries the channel of a consent that came with the enquiry.
@@ -443,11 +464,44 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
   leave_balances_source_check: ['use', 'use'],
+  // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
+  // submitted outside `draft`; a line's category.
+  attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,
+  attendance_events_type_check: ATTENDANCE_EVENT_TYPES,
+  attendance_events_place_check: ['site_in', 'site_out'],
+  expense_claims_state_check: EXPENSE_CLAIM_STATES,
+  expense_claims_submitted_check: ['draft'],
+  expense_lines_category_check: EXPENSE_CATEGORIES,
+  // FN5: each step's stamp with the states that carry it; a cost entry's kind.
+  expense_claims_manager_step_check: [
+    'manager_approved',
+    'approved',
+    'reimbursed',
+    'draft',
+    'submitted',
+  ],
+  expense_claims_approved_check: ['approved', 'reimbursed'],
+  expense_claims_rejected_check: ['rejected'],
+  expense_claims_reimbursed_check: ['reimbursed'],
+  job_cost_entries_type_check: JOB_COST_TYPES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
+  // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
+  // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.
+  dispatches_kind_check: DISPATCH_KINDS,
+  dispatches_state_check: DISPATCH_STATES,
+  dispatches_transfer_check: ['transfer', 'transfer'],
+  // A transfer's value is never on the dispatch (a cost, in dispatch_costs).
+  dispatches_value_check: ['transfer', 'transfer', 'cancelled', 'ready', 'in_transit', 'delivered'],
+  dispatches_departed_check: ['in_transit', 'delivered'],
+  dispatches_delivered_check: ['delivered', 'delivered'],
+  dispatches_cancel_check: ['cancelled'],
+  dispatches_eway_alert_check: EWAY_ALERT_STAGES,
+  eway_bills_ref_type_check: EWAY_LINKED_REF_TYPES,
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,
@@ -474,6 +528,11 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
+  reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
+  reconciliation_links_method_check: RECONCILIATION_METHODS,
+  reconciliation_links_undo_reason_check: RECONCILIATION_UNDO_REASONS,
+  payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a

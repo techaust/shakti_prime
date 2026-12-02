@@ -163,6 +163,16 @@ const ACTIONS = {
   'inventory.reservation.move': 'reservationMove',
   'inventory.reservation.fill': 'reservationFill',
   'inventory.reservation.scan': 'reservationScan',
+  // D2 dispatch
+  'inventory.dispatch.create': 'dispatchCreate',
+  'inventory.dispatch.pick': 'dispatchPick',
+  'inventory.dispatch.ready': 'dispatchReady',
+  'inventory.dispatch.eway_record': 'ewayBillRecord',
+  'inventory.dispatch.depart': 'dispatchDepart',
+  'inventory.dispatch.deliver': 'dispatchDeliver',
+  'inventory.dispatch.cancel': 'dispatchCancel',
+  'inventory.eway.watch': 'ewayWatch',
+  'inventory.challan.pdf.attach': 'challanPdfAttach',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -214,6 +224,10 @@ const ACTIONS = {
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
   'agents.killswitch.set': 'agentKillSwitchSet',
+  // AU1 promotion, Automatic and demotion.
+  'agents.promotion.signoff': 'promotionSignoff',
+  'agents.autonomy.demote_check': 'demotionCheck',
+  'agents.reversal.note': 'reversalNote',
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
@@ -336,6 +350,19 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -354,6 +381,10 @@ const ACTIONS = {
   'finance.milestone.plan': 'milestonesPlan',
   'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
   'finance.milestone.waive': 'milestoneWaive',
+  // TC3 reconciliation
+  'finance.recon.match': 'reconMatch',
+  'finance.recon.link': 'reconLink',
+  'finance.recon.unlink': 'reconUnlink',
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
@@ -384,6 +415,12 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // J9 visit booking
+  'projects.visit.bind': 'visitBind',
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -463,6 +500,9 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -507,6 +547,11 @@ const EVENT_NAMES = {
   'inventory.reservation.moved': 'reservationMoved',
   'inventory.reservation.lapsed': 'reservationLapsed',
   'inventory.reservation.expiring': 'reservationExpiring',
+  // D2 dispatch
+  'inventory.dispatch.departed': 'dispatchDeparted',
+  'inventory.eway.alert': 'ewayAlert',
+  'inventory.dispatch.delivered': 'dispatchDelivered',
+  'inventory.dispatch.cancelled': 'dispatchCancelled',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',
@@ -520,6 +565,12 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
+  // TC3 reconciliation
+  'tally.batch.ingested': 'tallyBatchIngested',
+  'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
+  'finance.order.paid': 'orderPaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -635,6 +686,8 @@ const CODE_GROUPS = [
   'autonomy',
   'runOutcome',
   'agentFilterReason',
+  // AU1
+  'agentDemotionCause',
   'knowledgeState',
   'knowledgeSensitivity',
   'knowledgeSource',
@@ -684,6 +737,12 @@ const CODE_GROUPS = [
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
+  // TC3 reconciliation
+  'voucherState',
+  'paymentMilestoneState',
+  'reconMethod',
+  'reconRef',
+  'reconUndo',
   // U2 purchase orders
   'purchaseOrderState',
   'receiptState',
@@ -691,9 +750,16 @@ const CODE_GROUPS = [
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
   'weekday',
   // H2 reservations
   'reservationState',
+  // D2 dispatch
+  'dispatchState',
+  'dispatchKind',
   // J2 customer loans
   'loanState',
   'loanDispatchGate',
@@ -893,6 +959,16 @@ const FIELD_KINDS = [
   ['filled', 'number'],
   ['lapsed', 'number'],
   ['reminded', 'number'],
+  // Dispatches (D2)
+  ['dispatchState', 'dispatchState'],
+  ['dispatchKind', 'dispatchKind'],
+  ['dispatchNo', 'number'],
+  ['challanNo', 'text'],
+  ['vehicleNo', 'text'],
+  ['packageCount', 'number'],
+  ['ewayBillNo', 'text'],
+  ['ewayValidUntil', 'time'],
+  ['alerted', 'number'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
@@ -1038,6 +1114,16 @@ const FIELD_KINDS = [
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
   ['enabled', 'yesNo'],
+  // AU1 promotion, Automatic and demotion
+  ['decided', 'number'],
+  ['unedited', 'number'],
+  ['editedCount', 'number'],
+  ['rejectedCount', 'number'],
+  ['uneditedPct', 'percent'],
+  ['windowDays', 'number'],
+  ['demotionCause', 'agentDemotionCause'],
+  ['reversedAt', 'time'],
+  ['refusalReason', 'errorCode'],
   // The Knowledge Vault
   ['sensitivity', 'knowledgeSensitivity'],
   ['sourceType', 'knowledgeSource'],
@@ -1180,7 +1266,20 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1189,6 +1288,15 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // TC3 reconciliation: the order and what the link names are recorded, never shown by id.
+  ['matchedBy', 'reconMethod'],
+  ['orderId', 'recorded'],
+  ['refType', 'reconRef'],
+  ['refId', 'recorded'],
+  ['applied', 'money'],
+  ['paidAmount', 'money'],
+  ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
@@ -1228,6 +1336,8 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];
@@ -1253,6 +1363,11 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // TC3 reconciliation
+  ['tally_voucher', 'voucherState'],
+  ['payment_milestone', 'paymentMilestoneState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

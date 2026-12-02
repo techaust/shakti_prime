@@ -389,6 +389,8 @@ export const ENTITY_TABLES = [
   'agent_runs',
   'agent_actions',
   'inbox_items',
+  // AU1: a run's masked prompts and answers, read only with audit.read in the company.
+  'agent_run_traces',
   // vault files and their chunks allow entity_id null for the whole group, and are read by
   // sensitivity as well (docs/03-roadmap-appendix/phase1.md §8.4)
   'knowledge_files',
@@ -493,6 +495,17 @@ export const ENTITY_TABLES = [
   'shifts',
   'holidays',
   'leave_types',
+  // F4: a company's offices and hubs, read acting in it; a person's check-ins and expense claims
+  // with their lines, read by the person, and by HR (check-ins) or the Executive (claims)
+  // (docs/03-roadmap-appendix/phase4.md §8.5)
+  'attendance_sites',
+  'attendance_events',
+  'expense_claims',
+  'expense_lines',
+  // FN5: a company's job costs, read only with finance.cost.read; its monthly reimbursements,
+  // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
+  'job_cost_entries',
+  'expense_reimbursements',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)
@@ -500,6 +513,11 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // TC3: a voucher's links to its order and the payments they made, append-only, read with
+  // finance.read over the order and written only by the reconciliation definers
+  // (docs/03-roadmap-appendix/phase5.md §7.1)
+  'reconciliation_links',
+  'payments',
   // FN3: a milestone's payment reminders, read with finance.read over the order
   // (docs/03-roadmap-appendix/phase5.md §7.2)
   'payment_reminders',
@@ -507,6 +525,18 @@ export const ENTITY_TABLES = [
   // (docs/03-roadmap-appendix/phase3.md §7.1)
   'reservation_needs',
   'reservations',
+  // D2: a company's dispatches, read with inventory.stock.read or inventory.dispatch.write for the
+  // company, or with their order; their lines, picks, serials, packages, challan and e-way bills
+  // read with them (docs/03-roadmap-appendix/phase3.md §8.1)
+  'dispatches',
+  'dispatch_lines',
+  'dispatch_picks',
+  'dispatch_serials',
+  'dispatch_packages',
+  'delivery_challans',
+  'eway_bills',
+  // D2: a transfer's value, a cost: read only with finance.cost.read for the company
+  'dispatch_costs',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
@@ -528,6 +558,10 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
+  // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
+  // §8.2)
+  'visit_offers',
 ] as const;
 
 /**

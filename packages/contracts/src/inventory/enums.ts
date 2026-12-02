@@ -87,6 +87,9 @@ export const OPEN_STOCK_REASONS = {
   return_supplier: 'procurement.po.write',
   // U2: a goods receipt, posted and reversed by its own commands (procurement.grn.post, .reverse).
   receipt: 'procurement.grn.write',
+  // D2: a dispatch's pick and its departure's issue, posted only by the dispatch's definers.
+  pick: 'inventory.dispatch.write',
+  issue: 'inventory.dispatch.write',
 } as const satisfies Partial<Record<StockReason, string>>;
 
 /**
