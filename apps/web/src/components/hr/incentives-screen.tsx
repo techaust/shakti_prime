@@ -94,9 +94,9 @@ export function IncentivesScreen({
     const company = Number(formText(form, 'company') || String(entityId));
     const chosen = formText(form, 'month');
     router.push(
-      (company !== entityId || chosen === ''
+      company !== entityId || chosen === ''
         ? `/hr/incentives?company=${String(company)}`
-        : incentivesHref(company, chosen)),
+        : incentivesHref(company, chosen),
     );
   }
 
@@ -197,10 +197,8 @@ function PayeesTable({
       cell: (r) => (
         <span className="flex flex-col">
           <Link
-            className="text-primary underline"
-            href={
-              incentivesHref(entityId, month.month, { payee: { kind: r.kind, id: r.id } })
-            }
+            className="text-accent-text hover:underline"
+            href={incentivesHref(entityId, month.month, { payee: { kind: r.kind, id: r.id } })}
           >
             {r.name ?? t('unnamed')}
           </Link>
@@ -252,7 +250,7 @@ function PayeesTable({
       <div className="flex flex-wrap gap-3">
         {firstPage ? (
           <Link
-            className="text-primary underline"
+            className="text-accent-text hover:underline"
             href={incentivesHref(entityId, month.month)}
           >
             {t('firstPage')}
@@ -260,7 +258,7 @@ function PayeesTable({
         ) : null}
         {page.nextCursor === null ? null : (
           <Link
-            className="text-primary underline"
+            className="text-accent-text hover:underline"
             href={incentivesHref(entityId, month.month, { cursor: page.nextCursor })}
           >
             {t('nextPage')}
