@@ -805,7 +805,9 @@ describe('Automatic', () => {
     // The person stands by the agent's draft: its document is attached and they send it.
     const fileId = newId();
     await asMigrator(
-      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
                values (${fileId}, ${E}, 'quote_pdf', 'local', ${`${String(E)}/quote_pdf/${fileId}.pdf`},
                        'quote.pdf', 'application/pdf', 10, ${'b'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
     );
