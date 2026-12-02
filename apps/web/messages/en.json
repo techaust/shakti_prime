@@ -9586,7 +9586,7 @@
         "archive": "Archive",
         "archiveLabel": "Archive {name}",
         "restore": "Use again",
-        "restoreLabel": "Use {name} again",
+        "restoreLabel": "Use again: {name}",
         "archived": "Office archived. Check-ins are no longer measured from it.",
         "restored": "Office in use again.",
         "columns": {

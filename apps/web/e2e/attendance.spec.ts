@@ -250,7 +250,7 @@ test.describe('HR', () => {
       page.getByText('Office archived. Check-ins are no longer measured from it.'),
     ).toBeVisible();
     await expect(office).toContainText('Archived');
-    await expect(office.getByRole('button', { name: `Use ${name} again` })).toBeVisible();
+    await expect(office.getByRole('button', { name: `Use again: ${name}` })).toBeVisible();
   });
 });
 
