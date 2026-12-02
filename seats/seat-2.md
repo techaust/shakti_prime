@@ -154,3 +154,11 @@ run_file: docs/runs/phase4/j10-discom-packs.md
 wait_for: none
 done_when: report: j10-discom-packs done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 10 included; the DCR number waits for J8 (a follow-up, or J8 adds it if it merges first). Go on to the server action, the Subsidy tab's list, the journeys and the print snapshot, and the documents of the brief; then report: j10-discom-packs done.
+
+lane: 355
+role: fix
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command fixes
+note: VC1's fix round from seat 4's review (no high). Fix M1 (one confirmed reading per group across every company: a partial unique index for the confirmed state per group and its constraintReasons entry, and lockGroup/discardOthers not relying on the request's companies; a test with a group spanning two companies), L1 (honorifics ji, sahab, bhai, sir, madam dropped in nameAnswers' words(), COMMAND_SYSTEM and the field description told to leave them out, one eval case), L2 (a voice_command_time_past line in TALK_PROMPTS, Hinglish and English, and the mapping), L3 (the Hinglish ready line opens "Screen par aa gaya hai", never "Ho gaya"), L4 (SECURITY §3.4 names Command in both sentences), L6 (commandTypes and command made .default([]) and .optional() for one release, with a test that an older dispatch still parses). Leave M2 and L5 (the lead's at the merge) and L7 (a follow-up) marked so in the Status column. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: vc1-voice-command fixes. The lead reads the diff; no re-check.
