@@ -381,6 +381,11 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // J4: a PM Surya Ghar project's application, gates and their history with the project; the
+  // matrix acts as the project's owner, so `own` reads them.
+  subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
+  subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
+  subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
   // schedulers and project readers.
   visit_offers: {

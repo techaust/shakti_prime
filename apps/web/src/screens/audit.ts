@@ -4,6 +4,7 @@
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istDay } from './ist';
+import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -415,6 +416,25 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.open': 'subsidyOpen',
+  'projects.subsidy.application.update': 'subsidyApplicationUpdate',
+  'projects.subsidy.load.enhance': 'subsidyLoadEnhance',
+  'projects.subsidy.survey.complete': 'subsidySurveyComplete',
+  'projects.subsidy.load.sanction': 'subsidyLoadSanction',
+  'projects.subsidy.registration.approve': 'subsidyRegistrationApprove',
+  'projects.subsidy.feasibility.approve': 'subsidyFeasibilityApprove',
+  'projects.subsidy.agreement.sign': 'subsidyAgreementSign',
+  'projects.subsidy.material.deliver': 'subsidyMaterialDeliver',
+  'projects.subsidy.installation.complete': 'subsidyInstallationComplete',
+  'projects.subsidy.qc.signoff': 'subsidyQcSignoff',
+  'projects.subsidy.net_meter.install': 'subsidyNetMeterInstall',
+  'projects.subsidy.credit': 'subsidyCredit',
+  'projects.subsidy.cancel': 'subsidyCancel',
+  'projects.subsidy.gate.submit': 'subsidyGateSubmit',
+  'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
+  'projects.subsidy.gate.approve': 'subsidyGateApprove',
+  'projects.subsidy.gate.reject': 'subsidyGateReject',
   // J9 visit booking
   'projects.visit.bind': 'visitBind',
   'projects.visit.book': 'visitBook',
@@ -566,6 +586,12 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.opened': 'subsidyOpened',
+  'projects.subsidy.stage_moved': 'subsidyStageMoved',
+  'projects.subsidy.gate_submitted': 'subsidyGateSubmitted',
+  'projects.subsidy.gate_approved': 'subsidyGateApproved',
+  'projects.subsidy.gate_rejected': 'subsidyGateRejected',
   // J2 customer loans
   'crm.loan.created': 'loanCreated',
   'crm.loan.sanctioned': 'loanSanctioned',
@@ -785,6 +811,10 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // J4 PM Surya Ghar and subsidy gates
+  'subsidyStage',
+  'subsidyGate',
+  'subsidyGateState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1361,6 +1391,22 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
+  ['subsidyStage', 'subsidyStage'],
+  ['subsidyGates', 'listCount'],
+  ['sanctionedLoadLocked', 'yesNo'],
+  ['subsidyCreditedOn', 'date'],
+  ['portalApplicationNo', 'text'],
+  ['consumerNo', 'text'],
+  ['discom', 'text'],
+  ['loadEnhancementRequired', 'yesNo'],
+  ['registeredOn', 'date'],
+  ['feasibilityApprovedOn', 'date'],
+  ['netMeterInstalledOn', 'date'],
+  ['inspectedOn', 'date'],
+  ['subsidyGate', 'subsidyGate'],
+  ['subsidyGateState', 'subsidyGateState'],
+  // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
 ] as const;
@@ -1426,19 +1472,9 @@ function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
 
-/**
- * `textVersion` → `Text version`, `sign_in` → `Sign in`. Only the fallback for a key or a code no
- * catalogue names yet: every field the commands record has its own label under
- * `activity.fields`.
- */
-export function wordsOf(key: string): string {
-  const words = key
-    .replaceAll(/[_-]+/g, ' ')
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
+// above (J4: the serial page's budget).
+export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;

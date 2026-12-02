@@ -19,6 +19,8 @@ import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
+// J4 PM Surya Ghar
+import { SubsidyTab } from '../../../../../components/projects/subsidy-tab';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -51,6 +53,7 @@ interface PanelProps {
   view: ProjectViewDto;
   names: Readonly<Record<string, string>>;
   canStep: boolean;
+  // J4: the Subsidy tab reads the caller's grants.
   principal: Principal;
   /** The viewer writes this project (a manager of the company, or one on it at `own` scope). */
   writes: boolean;
@@ -70,6 +73,31 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       canStep={canStep}
     />
   ),
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy: ({ view, principal }) => {
+    const can = (key: Parameters<typeof hasGrant>[1], scope: Parameters<typeof hasGrant>[2]) =>
+      hasGrant(principal.permissions, key, scope);
+    const { project } = view;
+    const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
+    const manage = can('projects.write', 'entity');
+    return (
+      <SubsidyTab
+        project={project}
+        me={principal.id}
+        documentsHref={
+          can('crm.account.read', 'entity')
+            ? customerHref(project.accountId, project.entityId)
+            : null
+        }
+        rights={{
+          write: manage || (can('projects.write', 'own') && onIt),
+          manage,
+          decide: can('projects.gate.approve', 'entity'),
+          signQc: can('projects.qc.signoff', 'entity'),
+        }}
+      />
+    );
+  },
   // J6: the quality checks, and the costs (only with finance.cost.read; the page answers not
   // found to anyone else).
   qc: ({ view, principal, writes }) => (
@@ -201,10 +229,21 @@ export default async function ProjectPage({
   const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
   const writes = manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt);
   const canStep = project.state === 'active' && project.flow === 'standard' && writes;
-  // J6: the Costs tab is for holders of finance.cost.read alone (PRD PRJ-05).
-  const tabs = visibleProjectTabs(hasGrant(principal.permissions, 'finance.cost.read', 'entity'));
-  const tab = projectTab(typeof query.tab === 'string' ? query.tab : undefined);
-  if (!tabs.includes(tab)) notFound();
+  // J6: the Costs tab is for holders of finance.cost.read alone (PRD PRJ-05); its address answers
+  // not found to anyone else.
+  const visible = visibleProjectTabs(
+    hasGrant(principal.permissions, 'finance.cost.read', 'entity'),
+  );
+  // J4: a PM Surya Ghar project opens on its Subsidy tab; a standard project has none.
+  const tabs = visible.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
+  const asked = typeof query.tab === 'string' ? projectTab(query.tab) : undefined;
+  if (asked !== undefined && !visible.includes(asked)) notFound();
+  const tab: ProjectTab =
+    asked !== undefined && tabs.includes(asked)
+      ? asked
+      : project.flow === 'surya_ghar'
+        ? 'subsidy'
+        : 'milestones';
   const isOpen = (key: string) => key === tab;
   const company = companyNames(access)[entityId] ?? '';
   const place =

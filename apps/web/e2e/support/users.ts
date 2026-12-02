@@ -1134,6 +1134,31 @@ export const SCHEDULE_JOURNEY = {
 };
 
 /**
+ * J4: per journey project, a PM Surya Ghar project of company 1 whose subsidy flow is at the
+ * feasibility stage (`e2e/setup/subsidy.ts`): the portal registration approved, the sanctioned load
+ * recorded and the load letter filed. The Project Manager sends the feasibility gate, the General
+ * Manager returns it with a reason, the Project Manager sends it again and the General Manager
+ * records the approval, which locks the load. Every name here is a test value for these journeys.
+ */
+export const SUBSIDY_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0141',
+    'desktop-dark': 'JRN/PRJ/2098-99/0142',
+    phone: 'JRN/PRJ/2098-99/0143',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e40100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e40101',
+    phone: '01990000-0000-7000-8000-0000e2e40102',
+  },
+  customer: 'Journey rooftop customer',
+  village: 'Journey village',
+  load: '5.00',
+  returnReason: 'The load letter is not signed by the electricity company',
+} as const;
+
+/**
  * J9 visit booking (visits.spec.ts, setup/visits.ts): per project, in company 1, a customer who
  * writes on WhatsApp and agreed to messages there, with a project waiting for a visit, which the
  * Project Manager books from the slot finder's free times, and a second project with a visit the

@@ -80,6 +80,8 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J4 PM Surya Ghar and subsidy gates
+import { ensureSubsidyJourneys } from './subsidy';
 import { ensureQcJourneys } from './qc-costs';
 // FN6 job costing
 import { ensureJobCostJourneys } from './job-costs';
@@ -1008,6 +1010,13 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J4 PM Surya Ghar and subsidy gates
+progress('the subsidy journeys');
+await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
 });
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
