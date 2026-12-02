@@ -70,7 +70,7 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
               <StatusBadge tone={LOAN_GATE_TONE[loan.dispatch]}>{loanText}</StatusBadge>
               {readsOrder && salesOrderId !== null && loan.dispatch !== 'none' ? (
                 <Link
-                  className="text-accent text-sm underline underline-offset-2"
+                  className="text-accent-text text-sm underline underline-offset-2"
                   href={`/orders/${String(dispatch.entityId)}/${salesOrderId}#order-loan` as Route}
                 >
                   {t('openLoan')}
