@@ -123,6 +123,16 @@ export const VoiceModelDispatch = z
     paisePerUsd: z.number().int().positive(),
     /** Speech to text and back, per minute of the session. */
     speechPaisePerMinute: z.number().int().min(0),
+    /**
+     * VC1 Command mode (`AGENT_DEFAULTS.voice.command`): a tool turn's answer length and the
+     * earlier turns the model sees.
+     */
+    command: z
+      .object({
+        maxTokens: z.number().int().positive().max(64_000),
+        historyTurns: z.number().int().min(0).max(50),
+      })
+      .strict(),
   })
   .strict();
 export type VoiceModelDispatch = z.infer<typeof VoiceModelDispatch>;
@@ -229,7 +239,8 @@ export type VoiceDraft = z.infer<typeof VoiceDraft>;
 
 /**
  * What the worker sends the page (`VOICE_DATA_TOPIC`): captions as the words come, the light,
- * Ask's cited records, Teach's drafts, the minutes left and the end. Captions are Roman script.
+ * Ask's cited records, Teach's drafts, a Command filing's group, the minutes left and the end.
+ * Captions are Roman script.
  */
 export const VoiceRoomMessage = z.discriminatedUnion('type', [
   z
@@ -243,6 +254,9 @@ export const VoiceRoomMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('state'), state: VoiceStateSchema }).strict(),
   z.object({ type: z.literal('cards'), cards: z.array(AskSourceLabelDto).max(50) }).strict(),
   z.object({ type: z.literal('draft'), draft: VoiceDraft }).strict(),
+  // VC1: a spoken request was filed; the page reads the group's proposals itself, under the
+  // person's own sign-in, and never takes anything more from the room.
+  z.object({ type: z.literal('command'), groupId: IdSchema }).strict(),
   z
     .object({ type: z.literal('minutes'), minutesLeft: z.number().int().min(0).max(1_440) })
     .strict(),

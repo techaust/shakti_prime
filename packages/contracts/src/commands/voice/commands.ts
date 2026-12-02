@@ -88,6 +88,100 @@ export const VoiceCommandSpoken = z.discriminatedUnion('actionType', [
 ]);
 export type VoiceCommandSpoken = z.infer<typeof VoiceCommandSpoken>;
 
+/**
+ * The tools the voice worker offers the model in a Command session, one per offered action type
+ * (VC1 point 3). The model's call names the tool, and its input is the spoken form without
+ * `actionType`; the worker adds it back and parses the whole with `VoiceCommandSpoken`, and the
+ * BOS parses it again. These are instructions to the model, never shown or spoken.
+ */
+export const VOICE_COMMAND_TOOLS: Readonly<
+  Record<VoiceCommandActionType, { name: string; description: string }>
+> = {
+  'crm.task.create': {
+    name: 'create_task',
+    description:
+      'Set up a callback or a follow-up on one lead, for one person, at a day and time in India. ' +
+      'Use only what the person said. The screen then asks them to confirm it; nothing is done ' +
+      'until they tap Confirm.',
+  },
+  'crm.opportunity.assign': {
+    name: 'assign_lead',
+    description:
+      'Give one lead to one person. Use only what the person said. The screen then asks them to ' +
+      'confirm it; nothing is done until they tap Confirm.',
+  },
+};
+
+/** What each field of a spoken form means, for the model. */
+const FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  lead:
+    'The lead as the person said it: the customer name, the village, or the last digits of the ' +
+    'phone, in Roman script.',
+  person: 'The person the work is for, by name as said, or "self" for the speaker.',
+  kind: 'callback or follow_up.',
+  date: 'The day in India, YYYY-MM-DD.',
+  time: 'The time in India, HH:MM on the 24-hour clock.',
+  title: 'A few words on what the task is about, only if the person said them.',
+};
+
+/** The keys a strict tool schema keeps; length and pattern checks stay in the contract's parse. */
+const TOOL_SCHEMA_KEYS = new Set(['type', 'properties', 'required', 'additionalProperties', 'enum']);
+
+function toolSchemaOf(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null || Array.isArray(node)) return node;
+  const record = node as Record<string, unknown>;
+  // `self` or a name: a string either way.
+  if (Array.isArray(record.anyOf)) return { type: 'string' };
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!TOOL_SCHEMA_KEYS.has(key)) continue;
+    out[key] =
+      key === 'properties'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>).map(([name, child]) => [
+              name,
+              {
+                ...(toolSchemaOf(child) as Record<string, unknown>),
+                ...(FIELD_DESCRIPTIONS[name] === undefined
+                  ? {}
+                  : { description: FIELD_DESCRIPTIONS[name] }),
+              },
+            ]),
+          )
+        : value;
+  }
+  return out;
+}
+
+/** The strict JSON schema of a tool's input: the spoken form, without its action type. */
+export function voiceCommandToolSchema(actionType: VoiceCommandActionType): Record<string, unknown> {
+  const form =
+    actionType === 'crm.task.create'
+      ? VoiceSpokenTask.omit({ actionType: true })
+      : VoiceSpokenAssignment.omit({ actionType: true });
+  return toolSchemaOf(z.toJSONSchema(form, { io: 'input' })) as Record<string, unknown>;
+}
+
+/**
+ * A tool call as a spoken form, or undefined when the tool is not offered or its input fails the
+ * contract (an extra field, an id, an amount, words outside Roman script): nothing is filed then.
+ */
+export function voiceCommandFromTool(
+  offered: readonly VoiceCommandActionType[],
+  name: string,
+  input: unknown,
+): VoiceCommandSpoken | undefined {
+  const actionType = offered.find((t) => VOICE_COMMAND_TOOLS[t].name === name);
+  if (actionType === undefined || typeof input !== 'object' || input === null) return undefined;
+  if (Array.isArray(input) || 'actionType' in input) return undefined;
+  const parsed = VoiceCommandSpoken.safeParse({ ...input, actionType });
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** `POST /api/v1/voice/command` (the voice token): one spoken request, filed as proposals. */
+export const VoiceCommandRequest = VoiceCommandSpoken;
+export type VoiceCommandRequest = z.infer<typeof VoiceCommandRequest>;
+
 /** `voice.command.propose` (`voice.use`, the person's own voice session only). */
 export const ProposeVoiceCommandInput = VoiceCommandSpoken;
 export type ProposeVoiceCommandInput = z.infer<typeof ProposeVoiceCommandInput>;
