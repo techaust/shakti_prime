@@ -118,6 +118,9 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // J4 PM Surya Ghar and subsidy gates
+  'project_surya_ghar',
+  'subsidy_gate',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */
