@@ -11,6 +11,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -187,7 +188,7 @@ describe('hr.regularisation.request', () => {
     expect((await failure(otherHr, requestRegularisation, ask(asker, '2026-11-04'))).reason).toBe(
       'employee_missing',
     );
-    const agent = await createTestPrincipal('agent:copilot', [E]);
+    const agent = principalFor('agent:copilot', [E]);
     expect((await failure(agent, requestRegularisation, ask(asker, '2026-11-04'))).stage).toBe(
       'guard',
     );
@@ -402,7 +403,7 @@ describe('hr.regularisation.cancel', () => {
       code: 'forbidden',
       reason: 'regularisation_cancel_not_yours',
     });
-    const agent = await createTestPrincipal('agent:copilot', [E]);
+    const agent = principalFor('agent:copilot', [E]);
     expect((await failure(agent, cancelRegularisation, { id: asked.id })).stage).toBe('guard');
     expect(
       (await run<RegularisationDto>(caller.principal, cancelRegularisation, { id: asked.id }))
