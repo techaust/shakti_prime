@@ -109,11 +109,7 @@ export async function voiceCommandRoute(
   } catch (error) {
     if (isDomainError(error) && ANSWERED.includes(error.code)) {
       const reason = error.details?.reason;
-      return apiFailure(
-        error.code,
-        requestId,
-        typeof reason === 'string' ? { reason } : undefined,
-      );
+      return apiFailure(error.code, requestId, typeof reason === 'string' ? { reason } : undefined);
     }
     logger.log('error', 'voice.command_failed', { requestId, error });
     return apiFailure('internal', requestId);

@@ -37,7 +37,13 @@ describe('the Command tools', () => {
 
   it('turn a call into a spoken form only for an offered tool and an input the contract takes', () => {
     const offered = ['crm.task.create'] as const;
-    const input = { lead: 'Ramesh', person: 'self', kind: 'callback', date: '2097-03-10', time: '10:00' };
+    const input = {
+      lead: 'Ramesh',
+      person: 'self',
+      kind: 'callback',
+      date: '2097-03-10',
+      time: '10:00',
+    };
     expect(voiceCommandFromTool(offered, 'create_task', input)).toEqual({
       actionType: 'crm.task.create',
       ...input,

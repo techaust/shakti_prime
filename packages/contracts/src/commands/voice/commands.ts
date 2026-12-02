@@ -125,7 +125,13 @@ const FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
 };
 
 /** The keys a strict tool schema keeps; length and pattern checks stay in the contract's parse. */
-const TOOL_SCHEMA_KEYS = new Set(['type', 'properties', 'required', 'additionalProperties', 'enum']);
+const TOOL_SCHEMA_KEYS = new Set([
+  'type',
+  'properties',
+  'required',
+  'additionalProperties',
+  'enum',
+]);
 
 function toolSchemaOf(node: unknown): unknown {
   if (typeof node !== 'object' || node === null || Array.isArray(node)) return node;
@@ -154,7 +160,9 @@ function toolSchemaOf(node: unknown): unknown {
 }
 
 /** The strict JSON schema of a tool's input: the spoken form, without its action type. */
-export function voiceCommandToolSchema(actionType: VoiceCommandActionType): Record<string, unknown> {
+export function voiceCommandToolSchema(
+  actionType: VoiceCommandActionType,
+): Record<string, unknown> {
   const form =
     actionType === 'crm.task.create'
       ? VoiceSpokenTask.omit({ actionType: true })

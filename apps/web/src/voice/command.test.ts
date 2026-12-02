@@ -123,7 +123,8 @@ describe('POST /api/v1/voice/command', () => {
       details: { reason: 'voice_command_not_allowed' },
     });
     const { deps: capped } = deps();
-    for (let i = 0; i < VOICE_COMMAND_CAP.max; i += 1) await voiceCommandRoute(post(SPOKEN), capped);
+    for (let i = 0; i < VOICE_COMMAND_CAP.max; i += 1)
+      await voiceCommandRoute(post(SPOKEN), capped);
     const over = await voiceCommandRoute(post(SPOKEN), capped);
     expect(over.status).toBe(429);
   });

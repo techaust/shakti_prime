@@ -78,6 +78,7 @@ function metadata(over: Partial<VoiceDispatchMetadata> = {}): VoiceDispatchMetad
       prices: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
       paisePerUsd: 10_400,
       speechPaisePerMinute: 50,
+      command: { maxTokens: 600, historyTurns: 6 },
     },
     commandTypes: [],
     ...over,
