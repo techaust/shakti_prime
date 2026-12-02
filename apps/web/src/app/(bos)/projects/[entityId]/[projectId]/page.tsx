@@ -211,7 +211,9 @@ export default async function ProjectPage({
   const canStep = project.state === 'active' && project.flow === 'standard' && writes;
   // J6: the Costs tab is for holders of finance.cost.read alone (PRD PRJ-05); its address answers
   // not found to anyone else.
-  const visible = visibleProjectTabs(hasGrant(principal.permissions, 'finance.cost.read', 'entity'));
+  const visible = visibleProjectTabs(
+    hasGrant(principal.permissions, 'finance.cost.read', 'entity'),
+  );
   // J4: a PM Surya Ghar project opens on its Subsidy tab; a standard project has none.
   const tabs = visible.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
   const asked = typeof query.tab === 'string' ? projectTab(query.tab) : undefined;

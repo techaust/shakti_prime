@@ -53,6 +53,10 @@
       "maxKb": 242,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the project page's steps with Mark done and the manager's moves and their dialogs (J1), its quality checks with the checklist form, the photo uploader and sign-off, and its costs with the charge and reversal forms (J6). Measured 221.2 kB on 27-11-2026; 229.9 kB with J6 on 28-11-2026, plus 5 %."
     },
+    "/projects/subsidy": {
+      "maxKb": 202,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Subsidy approvals (J4): the company links, the flows per stage and the table of approvals waiting, all drawn on the server. Measured 191.9 kB on 30-11-2026, plus 5 %."
+    },
     "/projects/schedule": {
       "maxKb": 241,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the scheduling board's tabs, the visit, crew and time-away forms and their dialogs (J5); the board's grid with its drag layer (@dnd-kit/core) and the map (MapLibre) load only when shown. Measured 229.0 kB on 28-11-2026 with 30 engineers × 7 days × 6 visits in mind, plus 5 %."
