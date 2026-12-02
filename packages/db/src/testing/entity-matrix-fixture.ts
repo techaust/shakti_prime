@@ -198,11 +198,19 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // J2 customer loans.
   lenders: 'x.id::text',
   customer_loans: 'x.id::text',
+  // J6 QC and cost lines.
+  checklists: 'x.id::text',
+  qc_inspections: 'x.id::text',
+  project_cost_lines: 'x.id::text',
   // J5 scheduling board.
   crews: 'x.id::text',
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy_applications: 'x.id::text',
+  subsidy_gates: 'x.id::text',
+  subsidy_gate_events: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
 };
@@ -311,11 +319,28 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J4: a subsidy flow names its project; its history is append-only.
+      await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gate_events where id::text like ${like}`;
+      await tx`alter table subsidy_gate_events enable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gates where id::text like ${like}`;
+      await tx`delete from subsidy_applications where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
       await tx`delete from job_cost_entries where id::text like ${like}`;
       await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
+      // J6: an inspection and a cost line name the project; neither, nor a published checklist,
+      // is ever removed by a request, so their triggers are set aside for the fixture's own rows.
+      await tx`alter table project_cost_lines disable trigger project_cost_lines_append_only`;
+      await tx`delete from project_cost_lines where id::text like ${like}`;
+      await tx`alter table project_cost_lines enable trigger project_cost_lines_append_only`;
+      await tx`alter table qc_inspections disable trigger qc_inspections_no_delete`;
+      await tx`delete from qc_inspections where id::text like ${like}`;
+      await tx`alter table qc_inspections enable trigger qc_inspections_no_delete`;
+      await tx`alter table checklists disable trigger checklists_append_only`;
+      await tx`delete from checklists where id::text like ${like}`;
+      await tx`alter table checklists enable trigger checklists_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
       await tx`delete from project_assignments where id::text like ${like}`;
@@ -723,11 +748,19 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // J2 customer loans.
     lenders: [],
     customer_loans: [],
+    // J6 QC and cost lines.
+    checklists: [],
+    qc_inspections: [],
+    project_cost_lines: [],
     // J5 scheduling board.
     crews: [],
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // J4 PM Surya Ghar and subsidy gates.
+    subsidy_applications: [],
+    subsidy_gates: [],
+    subsidy_gate_events: [],
     // J9 visit booking.
     visit_offers: [],
   };
@@ -1287,6 +1320,21 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${projectStep}, ${e}, ${project}, 1, 'survey', 'matrix step')`;
         await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
           values (${projectPerson}, ${e}, ${project}, ${otherUserId}, ${ownerId})`;
+        // J6: the step's checklist of a version no suite publishes, an inspection the second
+        // person submitted, and a labour charge on the project.
+        const checklist = per(e, 0xa0);
+        const inspection = per(e, 0xa1);
+        const costLine = per(e, 0xa2);
+        await tx`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
+          values (${checklist}, ${e}, 'commercial_epc', 'survey', 9000,
+                  '[{"key": "earthing", "label": "matrix item", "kind": "yes_no", "min": null, "max": null}]'::jsonb,
+                  ${ownerId})`;
+        await tx`insert into qc_inspections (id, entity_id, project_id, milestone_id, checklist_id, answers_json,
+                   submitted_at, submitted_by)
+          values (${inspection}, ${e}, ${project}, ${projectStep}, ${checklist},
+                  '[{"key": "earthing", "value": true}]'::jsonb, now(), ${otherUserId})`;
+        await tx`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount, created_by)
+          values (${costLine}, ${e}, ${project}, 'labour', 1, 100.00, 100.00, ${ownerId})`;
         await tx`insert into accounts (id, type, name, created_by) values (${twin}, 'farm', ${`matrix account ${e}`}, ${ownerId})`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
           values (${twinLink}, ${twin}, ${e}, ${ownerId}, ${team}, ${ownerId})`;
@@ -1348,6 +1396,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });
         rows.project_flow_templates.push({ key: projectTemplate, entities: only });
+        rows.checklists.push({ key: checklist, entities: only });
+        rows.qc_inspections.push({ key: inspection, entities: only });
+        rows.project_cost_lines.push({ key: costLine, entities: only });
         rows.consents.push({ key: consent, entities: only, leadIn: only });
         rows.item_costs.push({ key: cost, entities: only });
         rows.document_sequences.push({ key: sequence, entities: only });
@@ -1743,6 +1794,34 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.unavailability.push({ key: away, entities: [e] });
       }
 
+      // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its
+      // subsidy application, one gate submitted and the gate's history. The project and its flow
+      // are cancelled, so the order stays free for the suites that make a project of it.
+      for (const e of ALL_ENTITY_IDS) {
+        // 0xd8 on: TC3's reconciliation link and payment hold 0xd0 and 0xd1.
+        const project = per(e, 0xd8);
+        const application = per(e, 0xd9);
+        const gate = per(e, 0xda);
+        const event = per(e, 0xdb);
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, state, cancel_reason, owner_id, created_by)
+          values (${project}, ${e}, ${`MX${e.toString()}/PRJ/2098-99/0002`}, '2098-99', ${per(e, 0x32)},
+                  ${per(e, 0x02)}, 'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'cancelled',
+                  'matrix', ${ownerId}, ${ownerId})`;
+        await tx`insert into subsidy_applications (id, entity_id, project_id, state, cancel_reason, created_by)
+          values (${application}, ${e}, ${project}, 'cancelled', 'matrix', ${ownerId})`;
+        await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
+                   submitted_at, submitted_by)
+          values (${gate}, ${e}, ${application}, ${project}, 'portal_registration', 1, 'submitted', now(),
+                  ${ownerId})`;
+        await tx`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state,
+                   to_state, actor_id)
+          values (${event}, ${e}, ${gate}, ${project}, 'submit', 'pending', 'submitted', ${ownerId})`;
+        rows.projects.push({ key: project, entities: [e] });
+        rows.subsidy_applications.push({ key: application, entities: [e] });
+        rows.subsidy_gates.push({ key: gate, entities: [e] });
+        rows.subsidy_gate_events.push({ key: event, entities: [e] });
+      }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.
       for (const e of ALL_ENTITY_IDS) {

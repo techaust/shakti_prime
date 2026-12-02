@@ -140,6 +140,18 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 
+/** J6: a project's cost lines need finance.cost.read, which no agent holds. */
+const J6_COST_INPUTS: Record<string, unknown> = {
+  'projects.cost.add': {
+    entityId: 1,
+    projectId: newId(),
+    kind: 'labour',
+    quantity: '1',
+    rate: '850.00',
+  },
+  'projects.cost.reverse': { entityId: 1, lineId: newId() },
+};
+
 const INPUTS: Record<string, unknown> = {
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
@@ -405,6 +417,8 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // J6: a project's cost lines (finance.cost.read).
+  ...J6_COST_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
   ...FN4_INPUTS,
   // FN5: Accounts' step of an expense claim needs finance.expense.verify (FIN-07).
@@ -861,6 +875,23 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // J6: checklists, quality checks and cost lines are people's work in Phase 4.
+  'projects.checklist.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    stepKey: 'install',
+    items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
+  },
+  'projects.qc.submit': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneKey: 'install',
+    checklistId: newId(),
+    answers: [{ key: 'earthing', value: true }],
+  },
+  'projects.qc.signoff': { entityId: 1, inspectionId: newId() },
+  'projects.qc.reject': { entityId: 1, inspectionId: newId(), reason: 'Blurred photo' },
+  ...J6_COST_INPUTS,
   // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
   'hr.attendance.site.set': {
     entityId: 1,
@@ -919,6 +950,37 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     kind: 'leave',
   },
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
+  // J4 PM Surya Ghar and subsidy gates.
+  'projects.subsidy.open': { entityId: 1, projectId: newId() },
+  'projects.subsidy.application.update': {
+    entityId: 1,
+    projectId: newId(),
+    portalApplicationNo: null,
+    consumerNo: null,
+    discom: null,
+    sanctionedLoadKw: '3',
+    loadEnhancementRequired: false,
+    registeredOn: null,
+    feasibilityApprovedOn: null,
+    netMeterInstalledOn: null,
+    inspectedOn: null,
+  },
+  'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
+  'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
+  'projects.subsidy.load.sanction': { entityId: 1, projectId: newId() },
+  'projects.subsidy.registration.approve': { entityId: 1, projectId: newId() },
+  'projects.subsidy.feasibility.approve': { entityId: 1, projectId: newId() },
+  'projects.subsidy.agreement.sign': { entityId: 1, projectId: newId() },
+  'projects.subsidy.material.deliver': { entityId: 1, projectId: newId() },
+  'projects.subsidy.installation.complete': { entityId: 1, projectId: newId() },
+  'projects.subsidy.qc.signoff': { entityId: 1, projectId: newId() },
+  'projects.subsidy.net_meter.install': { entityId: 1, projectId: newId() },
+  'projects.subsidy.credit': { entityId: 1, projectId: newId(), creditedOn: '2097-03-10' },
+  'projects.subsidy.cancel': { entityId: 1, projectId: newId(), reason: 'customer withdrew' },
+  'projects.subsidy.gate.submit': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,

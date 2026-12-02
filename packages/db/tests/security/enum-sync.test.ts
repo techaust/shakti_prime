@@ -88,11 +88,19 @@ import {
   SubsidySchemeSchema,
   // J1 projects
   MilestoneStateSchema,
+  // J6 QC and cost lines
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
   ProjectStateSchema,
   // J5 scheduling board
   ScheduleSlotStateSchema,
+  SubsidyGateEventKindSchema,
+  SubsidyGateKeySchema,
+  SubsidyGateStateSchema,
+  SubsidyStageSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -537,6 +545,15 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // J6: a checklist's segment; an inspection's states, a decided one saying when and by whom and
+  // a turned-down one why; a cost line's kinds, a contractor's naming the vendor; a vendor's kind.
+  checklists_segment_check: ProjectSegmentSchema.options,
+  qc_inspections_state_check: QcInspectionStateSchema.options,
+  qc_inspections_decided_check: ['submitted'],
+  qc_inspections_reject_reason_check: ['rejected'],
+  project_cost_lines_kind_check: CostLineKindSchema.options,
+  project_cost_lines_vendor_check: ['contractor'],
+  vendors_kind_check: VendorKindSchema.options,
   // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
   reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
   reconciliation_links_method_check: RECONCILIATION_METHODS,
@@ -551,6 +568,20 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
+  // pending says who submitted it, a decided one who decided, a rejected one why; the history's
+  // moves, the states they leave and reach, and a rejection's reason.
+  subsidy_applications_state_check: SubsidyStageSchema.options,
+  subsidy_applications_cancel_reason_check: ['cancelled'],
+  subsidy_gates_gate_check: SubsidyGateKeySchema.options,
+  subsidy_gates_state_check: SubsidyGateStateSchema.options,
+  subsidy_gates_submitted_check: ['pending'],
+  subsidy_gates_decided_check: ['approved', 'rejected'],
+  subsidy_gates_rejection_check: ['rejected'],
+  subsidy_gate_events_event_check: SubsidyGateEventKindSchema.options,
+  subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
+  subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
+  subsidy_gate_events_reason_check: ['reject'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

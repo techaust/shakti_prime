@@ -1264,6 +1264,12 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { publishChecklist } from './commands/projects/qc-checklist';
+export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
 export {
@@ -1301,6 +1307,30 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+export {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from './commands/projects/subsidy-flow';
+export {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from './commands/projects/subsidy-gates';
+export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { bindVisitOffer } from './commands/projects/visit-bind';
 export { bookVisit } from './commands/projects/visit-book';

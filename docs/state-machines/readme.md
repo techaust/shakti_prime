@@ -15,8 +15,8 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Sales order | **yes** | 7 | 11 | 3 | [sales-order.md](sales-order.md) |
 | Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
-| Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
-| Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
+| Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
+| Subsidy gate | **yes** | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
 | Customer loan | **yes** | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
@@ -28,6 +28,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 19 | 15 | [serial.md](serial.md) |
+| QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
 | Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |

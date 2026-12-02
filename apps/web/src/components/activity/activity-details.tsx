@@ -648,14 +648,17 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects, J5 scheduling and TC3 reconciliation: a value its catalogue does not name reads
-      // in plain words.
+      // J1 projects, J5 scheduling, J4 subsidy and TC3 reconciliation: a value its catalogue does not
+      // name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
       case 'awayKind':
+      case 'subsidyStage':
+      case 'subsidyGate':
+      case 'subsidyGateState':
       case 'voucherState':
       case 'paymentMilestoneState':
       case 'reconMethod':
@@ -758,6 +761,13 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(LOAN_DISPATCH_GATES, value) ? loans(`dispatchGate.${value}`) : wordsOf(value);
       case 'labelKind':
         return oneOf(LABEL_KINDS, value) ? t(`values.labelKind.${value}`) : wordsOf(value);
+      // J6: a value its catalogue does not name reads in plain words.
+      case 'qcInspectionState':
+      case 'costLineKind':
+      case 'vendorKind': {
+        const key = `values.${group}.${value}` as Parameters<typeof t>[0];
+        return t.has(key) ? t(key) : wordsOf(value);
+      }
       case 'ageingKind':
         return oneOf(AGEING_KINDS, value) ? t(`values.ageingKind.${value}`) : wordsOf(value);
       case 'priceTier':

@@ -82,6 +82,9 @@ import { ensureAttendanceJourneys } from './attendance';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J4 PM Surya Ghar and subsidy gates
+import { ensureSubsidyJourneys } from './subsidy';
+import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -1007,6 +1010,19 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J4 PM Surya Ghar and subsidy gates
+progress('the subsidy journeys');
+await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J6 QC checklists and cost lines
+progress('the quality check and cost journeys');
+await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.

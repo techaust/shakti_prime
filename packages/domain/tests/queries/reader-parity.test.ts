@@ -297,6 +297,9 @@ import {
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+// J6 QC and cost lines
+import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
+import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
 import {
   checkScheduleVisit,
@@ -306,6 +309,12 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates
+import {
+  getSubsidyFlow,
+  listSubsidyQueue,
+  readSubsidyFlow,
+} from '../../src/queries/projects/subsidy';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
@@ -654,6 +663,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
+  getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
+  readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
+  listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J6 QC checklists, inspections and cost lines
+  getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
+  listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
+  getProjectCosts: (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: newId() }),
+  listContractors: (ctx) => listContractors(ctx, { entityId: 1 }),
   // J2 customer loans
   readCustomerLoan: (ctx) => readCustomerLoan(ctx, 1, newId()),
   getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),

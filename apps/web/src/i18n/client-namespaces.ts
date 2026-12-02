@@ -128,11 +128,14 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  // J5: the scheduling board's words beside the project screens'.
-  '/projects': ['common', 'projects', 'schedule'],
+  // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
+  // J4: the Subsidy tab's words, with the document requirements it names.
+  '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',
+    // J6: Settings › Checklists.
+    'checklists',
     'common',
     'companies',
     // J3: Settings › Document requirements.

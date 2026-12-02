@@ -172,6 +172,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'projects.gate.approve': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   'projects.qc.signoff': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
+  // J6: a project's cost lines, added and reversed by the holders of finance.cost.read (question 1 (a)).
+  'projects.cost.write': { ...EXEC, accounts: 'entity' },
   'projects.schedule.write': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   // F1 (phase4 §4).
   'field.device.revoke': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
