@@ -46,7 +46,9 @@ export const CreateQuoteInput = z
     /**
      * AG1: the sizing the quote rests on, when it was proposed from one (the Sizing & Quote
      * agent's suggestion): refused with `quote_sizing_changed` unless it is still the newest
-     * sizing a person recorded on the lead. Left out, the newest sizing is used, as always.
+     * sizing a person recorded on the lead. Carried by an agent, also refused with
+     * `quote_lead_quoted` while the lead has a draft, sent or accepted quote. Left out, the newest
+     * sizing is used, as always.
      */
     sizingId: IdSchema.optional(),
   })

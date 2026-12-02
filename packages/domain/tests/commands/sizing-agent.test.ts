@@ -21,16 +21,23 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiProvider } from '../../src/ai/provider';
 import { agentPrincipal } from '../../src/ai/runtime';
-import { runSizing, SIZING_ACTION_TYPE, type SizingEvent } from '../../src/ai/sizing/run-sizing';
-import { fakeModelTransport, fakeReply, type FakeModelTransport } from '../../src/ai/transport';
+import {
+  runSizing,
+  SIZING_ACTION_TYPE,
+  SIZING_PURPOSE,
+  type SizingEvent,
+} from '../../src/ai/sizing/run-sizing';
+import { fakeModelTransport, fakeReply, type ModelTransport } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
+import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { setAccountTier } from '../../src/commands/crm/set-account-tier';
 import { notifyEvent } from '../../src/commands/notifications/notify';
+import { attachQuotePdf } from '../../src/commands/sales/attach-quote-pdf';
 import { createQuote } from '../../src/commands/sales/create-quote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
 import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
@@ -61,6 +68,15 @@ const ids = {
   priced: [fixed(0x0010), fixed(0x0011), fixed(0x0012), fixed(0x0013)],
   rates: [fixed(0x0020), fixed(0x0021), fixed(0x0022), fixed(0x0023)],
   curve: [fixed(0x0030), fixed(0x0031)],
+  /** One row of each cost and rate table in the company, which the agent must never read. */
+  cost: {
+    item: fixed(0x0040),
+    vendor: fixed(0x0041),
+    vendorQuote: fixed(0x0042),
+    account: fixed(0x0043),
+    order: fixed(0x0044),
+    job: fixed(0x0045),
+  },
 };
 /** The list's prices, as the list holds them: none of them may reach a run, trace or audit row. */
 const PRICES = ['48000.00', '11500.00', '92.50', '135.00'];
@@ -89,6 +105,47 @@ async function removeQuoteRows(): Promise<void> {
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
       await tx`delete from tax_rates where id = any(${ids.rates})`;
+    }),
+  );
+}
+
+/** The cost and rate rows of `ids.cost`, written and removed as the migrator. */
+async function removeCostRows(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
+      await tx`delete from job_cost_entries where id = ${ids.cost.job}`;
+      await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
+      await tx`delete from sales_orders where id = ${ids.cost.order}`;
+      await tx`delete from accounts where id = ${ids.cost.account}`;
+      await tx`delete from vendor_quotes where id = ${ids.cost.vendorQuote}`;
+      await tx`delete from vendors where id = ${ids.cost.vendor}`;
+      await tx`delete from item_costs where id = ${ids.cost.item}`;
+    }),
+  );
+}
+
+async function writeCostRows(): Promise<void> {
+  const c = ids.cost;
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into item_costs (id, item_id, entity_id, moving_avg_cost, last_purchase_rate, as_of)
+        values (${c.item}, ${ids.module}, ${E}, 9100.0000, 9050.0000, now())`;
+      await tx`insert into vendors (id, name, gstin, state_code, pan, created_by)
+        values (${c.vendor}, 'sizing agent test supplier', '08ABCDE1234F1Z5', '08', 'ABCDE1234F', ${exec.id})`;
+      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${c.vendorQuote}, ${c.vendor}, ${ids.module}, ${E}, 8900.0000, '2026-01-01', '2099-12-31', ${exec.id})`;
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${c.account}, 'household', 'sizing agent test cost customer', ${exec.id})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, created_by, updated_by)
+        values (${c.order}, ${E}, 'SA-TEST/SO/2098-99/0001', '2098-99', ${c.account}, 'household',
+                ${ids.tier}, '08', 'intra', 'draft', 0, 0, 0, 0, 0, 0, 0, ${exec.id}, ${exec.id})`;
+      await tx`insert into job_cost_entries (id, entity_id, so_id, type, amount, incurred_on,
+                 ref_type, ref_id, created_by)
+        values (${c.job}, ${E}, ${c.order}, 'other', 1250.00, '2026-04-01', 'sizing_agent_test',
+                ${c.job}, ${exec.id})`;
     }),
   );
 }
@@ -152,10 +209,13 @@ beforeAll(async () => {
       await tx`alter table price_list_items enable trigger price_list_items_log_change`;
     }),
   );
+  await removeCostRows();
+  await writeCostRows();
 });
 
 afterAll(async () => {
   await removeQuoteRows();
+  await removeCostRows();
   await clearSettings();
   await asMigrator(async (m) => {
     await m`update price_lists set archived_at = now() where id = ${ids.list}`;
@@ -246,16 +306,32 @@ async function modulesOf(sizingId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-function provider(answers: readonly string[]): {
-  transport: FakeModelTransport;
+/**
+ * The fake model with these answers; `meanwhile`, when given, runs while the model is asked, before
+ * it answers (what a person does during the call).
+ */
+function provider(
+  answers: readonly string[],
+  meanwhile?: () => Promise<unknown>,
+): {
+  transport: ReturnType<typeof fakeModelTransport>;
   deps: Parameters<typeof runSizing>[1];
 } {
   const transport = fakeModelTransport(answers.map((a) => fakeReply(a, { inputTokens: 1_200 })));
+  const claude: ModelTransport =
+    meanwhile === undefined
+      ? transport
+      : {
+          async complete(request, signal) {
+            await meanwhile();
+            return transport.complete(request, signal);
+          },
+        };
   return {
     transport,
     deps: {
       provider: createAiProvider({
-        claude: transport,
+        claude,
         voyage: undefined,
         keyValue: memoryKeyValue(),
         logger: memoryLogger(),
@@ -297,9 +373,11 @@ async function actionOf(actionId: string | null) {
         autonomy: string;
         input: Record<string, unknown>;
         result_id: string | null;
+        refusal_reason: string | null;
         reversed: boolean;
       }[]
-    >`select state, autonomy, input_json as input, result_id, reversed_at is not null as reversed
+    >`select state, autonomy, input_json as input, result_id, refusal_reason,
+             reversed_at is not null as reversed
         from agent_actions where id = ${actionId}`,
   );
   return row;
@@ -534,10 +612,27 @@ describe('what the agent may read and do', () => {
     expect(await reads(agentPrincipal('agent:sizing', OTHER), own)).toEqual([0, 0]);
   });
 
-  it('reads no cost or supplier rate', async () => {
+  it('reads no cost or supplier rate of its company, which is there to read', async () => {
+    const tables = [
+      ['item_costs', ids.cost.item],
+      ['job_cost_entries', ids.cost.job],
+      ['vendor_quotes', ids.cost.vendorQuote],
+    ] as const;
+    // The rows are there: the migrator, which RLS does not hold, sees each of them.
+    const written = await asMigrator(async (m) => {
+      const out: number[] = [];
+      for (const [table, id] of tables) {
+        const rows = await m<{ n: number }[]>`
+          select count(*)::int as n from ${m(table)} where id = ${id} and entity_id = ${E}`;
+        out.push(rows[0]?.n ?? -1);
+      }
+      return out;
+    });
+    expect(written).toEqual([1, 1, 1]);
+    // The agent, acting in the same company, reads none of them, nor any other row.
     const counts = await asPrincipal(agent(), async ({ tx }) => {
       const out: number[] = [];
-      for (const table of ['item_costs', 'job_cost_entries', 'vendor_quotes']) {
+      for (const [table] of tables) {
         const rows = (await tx.execute(
           sql`select count(*)::int as n from ${sql.identifier(table)}`,
         )) as unknown as { n: number }[];
@@ -696,6 +791,93 @@ describe('Automatic', () => {
          where agent = 'agent:sizing' and entity_id = ${E} and action_type = ${SIZING_ACTION_TYPE}`,
     );
     expect(config).toEqual({ autonomy: 'needs_approval', demotion_cause: 'reversed' });
+  });
+
+  it('a draft it made that a person sent, then withdrew, demotes nothing', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'automatic' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    const answer = await runSizing(event(lead.id, sizingId), provider([PUMP_ANSWER]).deps);
+    expect(answer).toMatchObject({ outcome: 'acted' });
+    const [quote] = await liveQuotesOf(lead.id);
+    expect(quote).toMatchObject({ state: 'draft', created_by: agent().id });
+    // The person stands by the agent's draft: its document is attached and they send it.
+    const fileId = newId();
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+               values (${fileId}, ${E}, 'quote_pdf', 'local', ${`${String(E)}/quote_pdf/${fileId}.pdf`},
+                       'quote.pdf', 'application/pdf', 10, ${'b'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
+    );
+    await run(workers(), attachQuotePdf, { entityId: E, quoteId: quote?.id, fileId });
+    expect(await run(lc, sendQuote, { entityId: E, quoteId: quote?.id })).toMatchObject({
+      state: 'sent',
+    });
+    // The customer buys elsewhere: the sent quote is withdrawn, which undoes nothing the agent did.
+    await run(lc, withdrawQuote, { entityId: E, quoteId: quote?.id, reason: 'Bought elsewhere' });
+    expect((await actionOf(answer?.actionId ?? null))?.reversed).toBe(false);
+    const [config] = await asMigrator(
+      (m) => m<{ autonomy: string; demotion_cause: string | null }[]>`
+        select autonomy, demotion_cause from agent_configs
+         where agent = 'agent:sizing' and entity_id = ${E} and action_type = ${SIZING_ACTION_TYPE}`,
+    );
+    expect(config).toEqual({ autonomy: 'automatic', demotion_cause: null });
+  });
+
+  it('answered after a person quoted the lead, makes no second quote', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'automatic' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    // The person makes their quote while the model is asked: the check as the agent refuses it.
+    let own: QuoteDto | undefined;
+    const quoting = provider([PUMP_ANSWER], async () => {
+      own = await run<QuoteDto>(lc, createQuote, {
+        entityId: E,
+        opportunityId: lead.id,
+        lines: PUMP_LINES,
+      });
+    });
+    expect(await runSizing(event(lead.id, sizingId), quoting.deps)).toMatchObject({
+      outcome: 'filtered',
+      actionId: null,
+    });
+    expect((await liveQuotesOf(lead.id)).map((q) => q.id)).toEqual([own?.id]);
+
+    // Made in the moment after that check: the execution as the agent is refused, and the
+    // proposal waits for a person with the reason, beside the person's quote and no other.
+    const proposal = {
+      input: { entityId: E, opportunityId: lead.id, scheme: 'none', sizingId, lines: PUMP_LINES },
+      subjectType: 'opportunity' as const,
+      subjectId: lead.id,
+      assigneeId: lc.id,
+    };
+    const late = await run<AgentRunDto>(agent(), recordAgentRun, {
+      entityId: E,
+      agent: 'agent:sizing',
+      purpose: SIZING_PURPOSE,
+      actionType: SIZING_ACTION_TYPE,
+      model: 'claude-sonnet-5-5',
+      tokensIn: 1,
+      tokensOut: 1,
+      costPaise: 0,
+      durationMs: 1,
+      ended: 'completed',
+      proposal,
+    });
+    expect(late).toMatchObject({ outcome: 'proposed' });
+    expect(late.inboxItemId).not.toBeNull();
+    expect(await actionOf(late.actionId)).toMatchObject({
+      state: 'proposed',
+      autonomy: 'needs_approval',
+      result_id: null,
+      refusal_reason: 'quote_lead_quoted',
+    });
+    expect((await liveQuotesOf(lead.id)).map((q) => q.id)).toEqual([own?.id]);
+    // A person's own quote, made from a suggested sizing, is not held to the agent's rule.
+    expect(
+      await run<QuoteDto>(lc, createQuote, { ...proposal.input, lines: PUMP_LINES }),
+    ).toMatchObject({ state: 'draft' });
   });
 
   it('never sends what it made, and a person’s own quote withdrawn demotes nothing', async () => {

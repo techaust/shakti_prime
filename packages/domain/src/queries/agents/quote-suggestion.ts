@@ -9,21 +9,19 @@ import {
   type SizingKind,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { latestSizing } from '../crm/latest-sizing';
 import { previewLineAvailability } from '../inventory/availability';
 import { parseQueryInput } from '../parse-input';
 import { loadQuoteBuilder, previewQuote } from '../sales/quote-builder';
+import { leadHasLiveQuote } from '../sales/quote-facts';
 import { inboxScope } from './inbox';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** The action type of the Sizing & Quote agent's suggestion. */
 const QUOTE_ACTION = 'sales.quote.create';
-
-/** The quotes of a lead that still stand. */
-const LIVE_QUOTE_STATES = ['draft', 'sent', 'accepted'];
 
 const SIZED_KIND: Partial<Record<string, SizingKind>> = {
   farmer_pumps: 'pump',
@@ -94,18 +92,7 @@ export async function loadQuoteSuggestion(
     quote.sizingId !== undefined &&
     (latest === null || isStaleSizing(latest) || latest.id !== quote.sizingId);
 
-  const q = schema.quotes;
-  const [live] = await ctx.tx
-    .select({ id: q.id })
-    .from(q)
-    .where(
-      and(
-        eq(q.opportunityId, quote.opportunityId),
-        eq(q.entityId, quote.entityId),
-        inArray(q.state, LIVE_QUOTE_STATES),
-      ),
-    )
-    .limit(1);
+  const liveQuote = await leadHasLiveQuote(ctx, quote.entityId, quote.opportunityId);
 
   // The figures as they stand now, from the newest sizing: a suggestion sized again since is
   // still shown, and its approval is refused.
@@ -149,7 +136,7 @@ export async function loadQuoteSuggestion(
     sizing: builder.sizing,
     tierName: builder.tierName,
     sizedAgain,
-    liveQuote: live !== undefined,
+    liveQuote,
     preview,
     problem,
     availability,

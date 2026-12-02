@@ -15,6 +15,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { latestSizing } from '../../queries/crm/latest-sizing';
 import { previewLineAvailability } from '../../queries/inventory/availability';
 import { loadQuoteBuilder } from '../../queries/sales/quote-builder';
+import { leadHasLiveQuote } from '../../queries/sales/quote-facts';
 import { AGENT_DEFAULTS } from '../agent-defaults';
 import type {
   CandidateComponent,
@@ -35,9 +36,6 @@ const SIZED_KIND: Partial<Record<Segment, SizingKind>> = {
   farmer_pumps: 'pump',
   residential_rooftop: 'rooftop',
 };
-
-/** The quotes of a lead that still stand: while one does, the agent proposes nothing. */
-const LIVE_QUOTE_STATES = ['draft', 'sent', 'accepted'];
 
 /** The categories of the lines the model chooses beside the sized parts. */
 const CHOSEN_CATEGORIES: ReadonlySet<ItemCategory> = new Set([
@@ -112,19 +110,8 @@ export async function readSizingGate(
     if (sizing.itemId === null || !duty?.inBounds) return undefined;
   }
 
-  const q = schema.quotes;
-  const [live] = await ctx.tx
-    .select({ id: q.id })
-    .from(q)
-    .where(
-      and(
-        eq(q.opportunityId, lead.opportunityId),
-        eq(q.entityId, lead.entityId),
-        inArray(q.state, LIVE_QUOTE_STATES),
-      ),
-    )
-    .limit(1);
-  if (live !== undefined) return undefined;
+  // While a quote of the lead stands, the agent proposes nothing.
+  if (await leadHasLiveQuote(ctx, lead.entityId, lead.opportunityId)) return undefined;
   return { segment: segment.data, ownerId: row.ownerId, sizing };
 }
 
