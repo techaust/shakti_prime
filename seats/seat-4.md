@@ -1,7 +1,7 @@
 seat: 4
-max_agents: 4
-updated: 02-12-2026 11:31 UTC
-note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
+max_agents: 2
+updated: 02-12-2026 12:05 UTC
+note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. The 06:24 reading is over 5 hours old (D6): at most 2 agents until the next reading; an agent running now finishes its lane, and no new one starts while 2 run.
 
 lane: 279
 role: build
