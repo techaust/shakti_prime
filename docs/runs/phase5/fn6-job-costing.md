@@ -363,7 +363,7 @@ Reviewed `git diff origin/main...feat/fn6-job-costing` at 6638300af (merge base 
 - **Tests I ran** (each through `heavy.sh`, on the slot's database):
   - db: `job-costs`, `cost-permissions`, `role-entity-matrix` and `grants`, 4 files, 620 passed.
   - domain: `commands/job-costs`, `queries/reader-parity` and `commands/sales-integrity`, 3 files, 39 passed.
-  - the whole `pnpm test:security`: SUITE_RESULT.
+  - the whole `pnpm test:security` (exit 0): db 87 files, 2,820 passed; domain 141 files, 2,074 passed; web 52 files, 595 passed, 2 skipped.
 
 **For the lead at integration (not findings)**
 - `main` has moved to dc34ceeb5 (J4 #357), whose migrations are numbered 0339 and 0340. FN6's two migrations need renumbering, with journal times after J4's.
