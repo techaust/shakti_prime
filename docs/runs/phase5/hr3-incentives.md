@@ -5,7 +5,7 @@
 | Branch | `feat/hr3-incentives` on GitHub, from `main` `31e56c06` (the brief only); the build starts once TC3 has merged, with `main` taken in first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money owed to people, released by Tally receipts, row security on pay figures, a platform-only key |
-| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built 02-12-2026 (early check and done) by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
+| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built 02-12-2026 (early check and done) by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high); fix round 02-12-2026 by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once TC3 has merged; the builder takes main in by a merge commit first |
 
@@ -380,6 +380,114 @@ Each movement's newest state is found on `incentive_accruals_movement_unique`.
 - The event URL groups `evt-finance.order.paid`, `evt-finance.order.unpaid` and `evt-sales.commission.accrued` are made by the app itself on the first event (DEPLOY §2).
 - The Linux baselines for `incentive-rule-publish`, `incentive-statement-hr` and `incentive-statement-own` are the integration prep's to make.
 - Follow-up (not HR3's): `alert-counts.test.ts` collides with the journeys' seed when both use one database.
+
+### 02-12-2026, fixes (lead's cloud session, slice builder)
+The one fix round: H1, M1 to M4 and L1 to L3, every one, as the lead marked them. The slot's database (now on 54332) was empty: it was migrated and seeded first. Skills: none newly loaded (the fixes change no table and add no command).
+
+**What changed, by finding:**
+- **H1, the payee lookup.** `app.incentive_payees()` now answers only a payee of the request's company:
+  - a person only with an accrual in that company's ledger;
+  - a referral partner only with an accrual there and an `account_entities` link to the company;
+  - it returns `phone` (the whole number, only when the reader reads the partner's customer record) and `phone_last4`, never the whole number otherwise. The old `phone_readable` column is gone.
+  - `readIncentiveStatement` names a payee only when the statement has lines the reader reads.
+- **M1, "paid" is TC3's rule.** A new internal helper, `app.incentive_order_settlement(order)`, answers what last left the order owing nothing:
+  - `receipt` (TC3's `finance.order.paid` moment), `credit_note`, or null;
+  - null when the order is cancelled, owes something, has no milestone paid, has a cancelled milestone left owing, or had a milestone waived after its newest standing payment (the waiver, not a link, is what left nothing owed).
+  - `app.incentive_order_paid()` is now `settlement = 'receipt'`. "Settled with a credit note" (statement, HR's cancel by hand, its facts) is now `settlement = 'credit_note'`, so a waiver is never offered for cancelling.
+- **M2, the order's lock.** A new internal helper, `app.incentive_lock_orders(orders)`, locks the orders `for share` in order of id, in a statement of its own, before the order's payment is read.
+  - TC3's `app.recon_link()` and `app.recon_undo()` lock the voucher, then the order `for update`. HR3 locks no voucher, so it takes the order's lock in the same order and never holds what TC3 waits on first.
+  - The definers that read payment and are now `volatile` so the read after the lock sees what a link or undo committed:
+    - `app.incentive_orders_paid()` (the close);
+    - `app.incentive_order_facts()` (the release, withdraw and cancel workers);
+    - `app.incentive_commission_facts()` and `app.incentive_copy_partner()` (the copy);
+    - `app.incentive_accrual_facts()` and `app.incentive_cancel()` (HR's cancel).
+  - `app.incentive_move()` and `app.incentive_close_record()` lock again before checking.
+  - `app.incentive_close_record()` also checks that the releases it is given are exactly the earned parts of order-paid rules whose order is paid now, both ways. A mismatch is refused as a concurrent change (`incentive_accrual_moved`, now in the close's `constraintReasons`).
+  - With `for share`, S2's cancel of an order also waits for the close, so a close no longer accrues an order cancelled meanwhile.
+- **M3, months from a partner's commission.** `app.incentive_months_due()` starts from the earlier of the company's first rule and its first referral partner copy (`least()`), so partner statements and HR's cancel by hand are reachable with no staff rule.
+- **M4, targets as they stood.** The close reads a monthly target only if it was set before the month ended in India (`set_at < next month's start, IST`).
+- **L1, an event moves an accrual once.** `app.incentive_order_facts()` answers each accrual's `events` (`released_on_event`). The release and withdraw commands leave out an accrual that this event has already moved, so a repeated event no longer hits `incentive_accruals_event_unique`.
+- **L2, one failed month never stops the run.** `runIncentiveClose()` catches each month's failure, logs `hr.incentives.close_failed` (ids and month only), counts it, and goes on with the company's next month and the next company.
+  - The response has a new `failed` count (`IncentiveCloseWorkerResponse`).
+  - The close and the months-due read are now injectable (`closeMonth`, `monthsDue`) for the test.
+- **L3, the missing tests:** see below.
+
+**Files:**
+- `packages/db/migrations/0337_hr3_incentives_rls.sql` (only this slice's own migration; no number changes);
+- `packages/domain/src/commands/hr/incentives-close.ts`, `incentives-moves.ts`, `incentives-shared.ts`;
+- `packages/domain/src/queries/hr/incentives.ts`;
+- `packages/contracts/src/hr/incentives.ts` (`failed`);
+- `apps/web/src/workers/incentive-close.ts`;
+- the journeys' seed `apps/web/e2e/setup/incentives.ts` (its target's `set_at` is now 1 June 2025, as M4 requires);
+- the spike `packages/domain/tests/spike/incentives-explain.ts` (the target read with `set_at`, the partner month, the payee check);
+- documents: DATABASE §4.1 rows, SECURITY §3.3 row and the HR3 paragraph, API §3.6, and the design's Built (HR3) record.
+
+**Tests added:**
+- `packages/domain/tests/commands/incentives.test.ts`: 10 more (41 in all), on months of 1995 and 1996 the file owns. Its clean-up now covers 1995, and its target helper sets `set_at` to the month's start.
+  - paid is TC3's rule (M1, L3):
+    - a receipt and then a waiver never pays the order, and no `finance.order.paid` is emitted;
+    - a waiver and then a receipt pays it, as TC3 does;
+    - an order with every milestone waived never pays;
+    - two orders paid by receipts before the close are released at the close (`release` row with no event);
+    - the copies of the waived orders' partners stay accrued, HR's cancel of them is refused (`incentive_cancel_not_settled`), and the statement does not mark them as settled with a credit note;
+    - a credit note and then a receipt paying the rest releases the staff part and the partner's copy;
+    - events out of order: an unpaid event before the paid one withdraws nothing, and a paid event delivered again before its unpaid one moves nothing;
+    - the first paid event delivered again after a withdrawal and a new payment moves nothing and fails nothing; the new event releases the part. The ledger reads accrue, release (E1), withdraw (U1), release (E2).
+  - the order's lock (M2), two race tests, each held 800 ms:
+    - a close started while a receipt's link is under way (TC3's own `app.recon_link()` in an open transaction of Accounts) waits, then releases the part at the close;
+    - a TC3 link started while a worker holds `app.incentive_order_facts()` waits, and its `finance.order.paid` then releases the part.
+  - the close's inputs:
+    - M4: a lower target set after the month ended changes nothing (`below_slab`, target 2);
+    - M3: a partner commission in June 1995, before any staff rule, makes `incentiveMonthsDue` answer `1995-06`, and HR reads the closed month and the partner's statement.
+  - H1:
+    - HR is answered nothing for a customer that is no payee, a person with no accrual in the company, or a company-3 partner asked for company 1;
+    - the statement for such a customer is empty and unnamed;
+    - a partner's whole number goes to the Executive (who reads the customer), and only its last four digits to the HR Admin.
+- `packages/db/tests/security/incentives.test.ts`: the person-refusal list now also covers `app.incentive_orders_paid()` and `app.incentive_commission_facts()`. The no-role list now also covers `app.incentive_order_settlement()` and `app.incentive_lock_orders()`. Still 31 tests.
+- `apps/web/tests/incentive-close.test.ts`: 1 more (7). Company 1's two months fail, its second month is still tried, and every later live company is asked for both of its months (`failed: 2`). The budget test now expects `failed: 0`.
+
+**Checks run** (all through `tools/integration/heavy.sh`, on this slot's database):
+- `pnpm db:migrate` and `pnpm db:seed` on the empty database: applied.
+- Typecheck of contracts, db, domain and web: clean.
+- `pnpm exec eslint --max-warnings 0`, clean for each of: `packages/domain`, `packages/db`, `packages/contracts`, `apps/web/src/workers`, `apps/web/tests`, `apps/web/e2e`.
+- `pnpm format:check`: it named the domain test file; formatted, then "All matched files use Prettier code style!".
+- Unit tests:
+  - contracts: 27 files, 349 passed;
+  - db: 16 files, 198 passed;
+  - domain: 137 files, 3,508 passed;
+  - web: 190 files, 1,399 passed, 1 skipped.
+- `pnpm test:security` (whole, exit 0):
+  - db: 86 files, 2,679 passed;
+  - domain: 140 files, 2,085 passed;
+  - web: 53 files, 602 passed, 2 skipped.
+  - The domain file `incentives.test.ts` also passed twice more on its own, on the same database (41/41 each), so it can run again on the same database.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: "Every page is within its budget (104 pages)".
+- Journeys: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/incentives.spec.ts --ignore-snapshots`: 28 passed.
+- `pnpm lint` (the whole repository): no findings (exit 0).
+
+**`EXPLAIN (ANALYZE)`**, from the spike (2,000 people of company 2, 24,000 accruals and 12,000 releases):
+
+| Read | Plan | Time |
+|---|---|---|
+| `listIncentiveMonth`, HR, first page | bitmap on `incentive_accruals_month_idx` | 2.2 ms |
+| `listIncentiveMonth`, HR, a later page | the same index | 1.3 ms |
+| `listIncentiveMonth`, a person | the same index | 1.1 ms |
+| `readIncentiveStatement`, a person | index scan on `incentive_accruals_month_idx` | 0.09 ms |
+| Close: the people and their targets as they stood at the month's end | `targets_subject_idx`, now with `set_at` in the index condition | 5.6 ms |
+| Close: `app.target_actuals_figures()` for 2,000 people | | 7.2 ms |
+| Months due: the first partner copy | `incentive_accruals_partner_idx` | 0.08 ms |
+| `app.incentive_payees()`: the person's ledger check | `incentive_accruals_user_idx` (user, entity) | 0.17 ms |
+
+**Decisions the review and the lead's note did not settle:**
+1. **A waiver before the paying receipt counts as paid; one after it never does.** This matches TC3: `app.recon_link()` releases, and `finance.order.paid` is emitted, when a receipt's link leaves the order owing nothing, whatever was waived earlier. "After" is measured by `waived_at` against the newest standing payment's `created_at`. A cancelled milestone left owing blocks "paid" outright; FN1 cancels milestones only when it cancels the order.
+2. **A credit note's settlement is the same test with the newest standing payment a credit note's.** A credit note followed by a waiver is therefore not "settled with a credit note", and HR cannot cancel it by hand. It waits like any other order a waiver left owing nothing.
+3. **The lock is `for share`, not `for key share`.** `for key share` would let S2's cancel update the order under a close that is checking the order was not cancelled. `for share` also makes an ordinary update of the order wait the few milliseconds an HR3 move takes.
+4. **A deadlock remains possible but is broken by Postgres.** TC3's `finance.recon.match` links a batch of vouchers in one transaction, locking their orders in voucher order, while the close locks a month's orders in id order. Both would have to touch two of the same orders at 00:30 IST. Postgres then refuses one side (`40P01`, a conflict). A failed close is retried the next day (L2). A failed match is retried on its next run.
+5. **The close's release check is both ways and refuses as a conflict, not a validation failure.** With the lock held from the payment read to the record, a mismatch means another writer bypassed the lock, so trying again is the right answer.
+6. **L2 catches per month, not per company.** A company's later months still close when an earlier one fails. Months are independent: each is a close of its own, and a month's figures do not depend on the one before.
+7. **Re-applying 0337 locally.** The function bodies changed after the first migrate. As in the early check, I removed the four HR3 tables, their `app.incentive_*` functions and the two `drizzle.__drizzle_migrations` rows from this slot's own database, with a local, untracked script, then migrated again. Nothing else in the database was touched.
+
+**For the lead:** nothing new at the merge beyond the done report's list. `js-budget.json` is unchanged in this round.
 
 ## Review
 
