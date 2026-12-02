@@ -223,6 +223,10 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
   challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  // F3: a survey's photo with projects.read (the matrix owns it); the customer's signature with it,
+  // by a person only (files_signature_people).
+  survey_photo: grant('projects.read', 'own'),
+  signature: { kind: 'all', rules: [grant('projects.read', 'own'), { kind: 'person' }] },
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -369,6 +373,10 @@ const RULES: Record<MatrixTable, TableRule> = {
   // its cost line only with finance.cost.read for the company (whose holders read the project).
   checklists: { read: grant('projects.read', 'own'), leak: otherCompany },
   qc_inspections: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // F3: a project's survey, its photos and the customer's signature, read with the project.
+  surveys: { read: grant('projects.read', 'own'), leak: otherCompany },
+  survey_photos: { read: grant('projects.read', 'own'), leak: otherCompany },
+  project_signatures: { read: grant('projects.read', 'own'), leak: otherCompany },
   project_cost_lines: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // J2: a company's lenders to every principal acting in it; a loan with the customer in its
   // company, as the customer's relationship there is read.

@@ -313,6 +313,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_gate_events: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
+    // F3: a survey changes only in its answers and state, a photo only in its removal (column
+    // grants); a signature is append-only (field-jobs tests).
+    surveys: { i: true, u: false },
+    survey_photos: { i: true, u: false },
+    project_signatures: { i: true, u: false },
   };
 
   /**

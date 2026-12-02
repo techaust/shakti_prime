@@ -55,8 +55,12 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   attendance_selfie: { key: 'hr.attendance.record', scope: 'own' },
   expense_receipt: { key: 'finance.expense.submit', scope: 'own' },
   // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
-  arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
+  // F3: whoever records an arrival, the Field Engineer for their own jobs.
+  arrival_photo: { key: 'inventory.dispatch.arrive', scope: 'own' },
   challan_pdf: { key: 'files.process', scope: 'entity' },
+  // F3: a survey's photo and the customer's signature, by whoever writes the project.
+  survey_photo: { key: 'projects.write', scope: 'own' },
+  signature: { key: 'projects.write', scope: 'own' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -87,12 +91,17 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   // D2: the arrival photo and the challan's PDF, read with the stock.
   arrival_photo: 'inventory.stock.read',
   challan_pdf: 'inventory.stock.read',
+  // F3: a survey's photo and the customer's signature, read with the project.
+  survey_photo: 'projects.read',
+  signature: 'projects.read',
 };
 
-/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
+/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people; F3). */
 const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
   'arrival_photo',
   'challan_pdf',
+  // F3: the customer's signature (files_signature_people).
+  'signature',
 ]);
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];

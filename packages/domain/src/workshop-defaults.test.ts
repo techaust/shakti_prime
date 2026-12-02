@@ -375,6 +375,7 @@ describe('workshop defaults', () => {
         syncPageLimit: 500,
         syncCursorDays: 30,
         finishedProjectDays: 7,
+        visitDaysAhead: 14,
       },
       // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
       attendance: { geofenceMetres: 200, selfieDays: 90 },

@@ -183,6 +183,10 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  FIELD_PHOTO_PURPOSES,
+  SURVEY_KINDS,
+  SURVEY_PHOTO_REQUIREMENTS,
+  SURVEY_STATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -573,6 +577,12 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  // F3 field jobs in the app: surveys, their photos and a field photo's place and time.
+  surveys_kind_check: SURVEY_KINDS,
+  surveys_state_check: SURVEY_STATES,
+  surveys_submitted_check: ['submitted'],
+  survey_photos_requirement_check: SURVEY_PHOTO_REQUIREMENTS,
+  files_captured_check: FIELD_PHOTO_PURPOSES,
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

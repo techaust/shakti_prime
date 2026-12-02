@@ -35,6 +35,9 @@ describe('file purposes', () => {
         'expense_receipt',
         'arrival_photo',
         'challan_pdf',
+        // F3: a survey's photo and the customer's signature at handover.
+        'survey_photo',
+        'signature',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
@@ -62,7 +65,7 @@ describe('file purposes', () => {
         'finance.expense.submit',
         'hr.attendance.record',
         'imports.write',
-        'inventory.dispatch.write',
+        'inventory.dispatch.arrive',
         'knowledge.vault.write',
         'procurement.rate.read',
         'projects.write',

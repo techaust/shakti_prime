@@ -554,6 +554,11 @@ export const ENTITY_TABLES = [
   'checklists',
   'qc_inspections',
   'project_cost_lines',
+  // F3: a project's survey, its photos and the customer's signature at handover, read with the
+  // project (docs/03-roadmap-appendix/phase4.md §8.4)
+  'surveys',
+  'survey_photos',
+  'project_signatures',
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',

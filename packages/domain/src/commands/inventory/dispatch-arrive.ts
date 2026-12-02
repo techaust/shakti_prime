@@ -11,7 +11,6 @@ import { defineCommand } from '../../command/define-command';
 import { readJobDispatches } from '../../queries/inventory/job-dispatches';
 import { transition } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
-import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { requireEntity } from '../crm/opportunity-shared';
 import { advanceOrder } from './dispatch';
 import { dispatchCall, readDispatch } from './dispatch-shared';
@@ -123,7 +122,6 @@ export const arriveDispatch = defineCommand({
     });
     const [row] = await dispatchCall<{
       result: {
-        movementIds: string[];
         orderEvent: 'dispatch.partial' | 'dispatch.complete' | null;
         orderFrom: string | null;
       };
@@ -131,6 +129,9 @@ export const arriveDispatch = defineCommand({
       ctx.tx,
       sql`select app.dispatch_arrive(${d.id}::uuid, ${input.arrivalPhotoFileId}::uuid) as result`,
     );
+    // A delivery posts no movement on arrival (its stock left the hub when it departed), so no
+    // `inventory.stock.moved` follows; only a transfer's arrival posts, and a transfer never arrives
+    // here.
     const result = row?.result;
     let orderState: DispatchChangedDto['orderState'] = null;
     if (result?.orderEvent && result.orderFrom !== null && d.salesOrderId !== null) {
@@ -161,7 +162,6 @@ export const arriveDispatch = defineCommand({
         orderComplete: orderState === 'dispatched',
       },
     });
-    await emitDispatchMoves(ctx, d.entityId, result?.movementIds ?? []);
     return {
       dispatchId: d.id,
       dispatchNo: d.dispatchNo,
