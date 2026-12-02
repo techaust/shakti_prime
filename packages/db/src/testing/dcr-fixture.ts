@@ -1,7 +1,8 @@
 // J8 (docs/03-roadmap-appendix/phase4.md §8.1): solar modules picked on a dispatch of an order, for
 // the suites that check the DCR serial gate without running the whole dispatch flow, written with
 // the migrator connection. Each pick names a movement of its own into a hub's bin, as a pick does;
-// the gate reads only the picks, their items and serials. Values are test data, never copy.
+// the gate reads only the picks, their items and serials, and the bin's balance equals its
+// movements. Values are test data, never copy.
 import { newId } from '@shakti/contracts';
 import { asMigrator } from './index';
 
@@ -103,6 +104,10 @@ export async function dcrDispatch(spec: DcrDispatchSpec): Promise<DcrDispatchFix
             values (${newId()}, ${spec.entityId}, ${dispatchId}, ${lineId}, ${itemId}, ${binId}, ${serialId},
                     ${serialId === null ? 2 : 1}, ${movementId}, ${spec.createdBy})`;
         }
+        // The bin's balance equals its movements, so the ledger's own check finds nothing.
+        await tx`insert into stock_balances (id, entity_id, warehouse_id, bin_id, item_id, qty_on_hand)
+          values (${newId()}, ${spec.entityId}, ${hubId}, ${binId}, ${itemId},
+                  ${module.tracked ? serials.length : 2})`;
       }
     }),
   );
@@ -131,6 +136,7 @@ export async function removeDcrDispatches(salesOrderIds: readonly string[]): Pro
       await tx`delete from dispatch_picks where dispatch_id = any (${ids}::uuid[])`;
       await tx`delete from dispatch_lines where dispatch_id = any (${ids}::uuid[])`;
       await tx`delete from dispatches where id = any (${ids}::uuid[])`;
+      await tx`delete from stock_balances where item_id = any (${itemIds}::uuid[])`;
       await tx`delete from stock_movements where item_id = any (${itemIds}::uuid[])`;
       await tx`delete from serials where item_id = any (${itemIds}::uuid[])`;
       await tx`delete from items where id = any (${itemIds}::uuid[])`;
