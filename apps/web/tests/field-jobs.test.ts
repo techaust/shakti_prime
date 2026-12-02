@@ -252,7 +252,9 @@ async function visit(
   const id = nextId();
   const by = office.id;
   await asMigrator(
-    (m) => m`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
+    (
+      m,
+    ) => m`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
                  ends_at, state, proposed_by, confirmed_at, confirmed_by, done_at, done_by, cancel_reason,
                  created_by)
       values (${id}, ${E}, ${job.id}, ${job.steps.survey ?? ''}, ${engineerId},
@@ -270,7 +272,9 @@ async function visit(
 async function inTransit(job: Job): Promise<string> {
   const id = nextId();
   await asMigrator(
-    (m) => m`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+    (
+      m,
+    ) => m`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
                  state, consignment_value, departed_at, driver_name, created_by)
       values (${id}, ${E}, ${800_000 + (serial % 100_000)}, 'delivery', ${job.orderId}, ${HUB},
               'in_transit', 0, now(), 'Field jobs driver', ${office.id})`,
@@ -282,7 +286,9 @@ async function inTransit(job: Job): Promise<string> {
 async function readyFile(by: Principal, purpose: string): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${E}, ${purpose}, 'test', ${`test/${id}`}, 'site.png',
               ${purpose === 'signature' ? 'image/png' : 'image/jpeg'}, 1, ${'f'.repeat(64)}, 'ready',
@@ -382,7 +388,7 @@ describe('the pull of the F3 collections', () => {
           values (${inspection}, ${E}, ${job.id}, ${job.steps[STEP] ?? ''}, ${v1},
                   '[{"key": "earthing", "value": true}]'::jsonb, now(), ${me})`;
         await tx`insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, created_by)
-          values (${survey}, ${E}, ${job.id}, 'pump', ${me}, '{"drive": "ac"}'::jsonb, ${me})`;
+          values (${survey}, ${E}, ${job.id}, 'pump', ${me}, '{"drive": "grid"}'::jsonb, ${me})`;
         await tx`insert into survey_photos (id, entity_id, survey_id, project_id, file_id, requirement_code, added_by)
           values (${photo}, ${E}, ${survey}, ${job.id}, ${photoFile}, 'site_photos', ${me})`;
       }),
@@ -408,7 +414,9 @@ describe('the pull of the F3 collections', () => {
     // Every record is what the app validates, and the job carries no phone beyond four digits.
     for (const change of changes) {
       if (change.op !== 'upsert') continue;
-      expect(() => SYNC_RECORD_SCHEMAS[change.collection as BuiltSyncCollection].parse(change.record)).not.toThrow();
+      expect(() =>
+        SYNC_RECORD_SCHEMAS[change.collection as BuiltSyncCollection].parse(change.record),
+      ).not.toThrow();
     }
     const project = changes.find((c) => c.op === 'upsert' && c.id === job.id);
     expect(project).toMatchObject({
@@ -437,7 +445,9 @@ describe('the pull of the F3 collections', () => {
     const [reader, user] = await Promise.all([read('reader'), read('app_user')]);
     if (reader.kind !== 'changes' || user.kind !== 'changes') throw new Error('no changes');
     for (const collection of F3_COLLECTIONS) {
-      expect(ids(reader.response.changes, collection)).toEqual(ids(user.response.changes, collection));
+      expect(ids(reader.response.changes, collection)).toEqual(
+        ids(user.response.changes, collection),
+      );
     }
     // Another person's cursor is refused as expired.
     const { status, body } = await pullOnce(colleague, cursor);
@@ -463,7 +473,9 @@ describe('the push of the F3 commands', () => {
     const slot = await visit(job, engineer.principal.id, 'confirmed', -1);
     const checklistId = newId();
     await asMigrator(
-      (m) => m`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
+      (
+        m,
+      ) => m`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
         values (${checklistId}, ${E}, 'farmer_pumps', ${STEP}, 3,
                 '[{"key": "earthing", "label": "Earthing done", "kind": "yes_no", "min": null, "max": null}]'::jsonb,
                 ${office.id})`,
@@ -522,9 +534,7 @@ describe('the push of the F3 commands', () => {
     // The second phone's older edit of the static level meets the first's later one.
     const later = await pushed(second, [save({ staticLevelM: 31 }, new Date().toISOString())]);
     expect(answered(later)).toEqual(['applied']);
-    const merged = await pushed(engineer, [
-      save({ staticLevelM: 28, drawdownM: 4 }, earlier),
-    ]);
+    const merged = await pushed(engineer, [save({ staticLevelM: 28, drawdownM: 4 }, earlier)]);
     expect(merged[0]).toMatchObject({
       status: 'conflict',
       reason: 'field_newer_on_server',
@@ -552,7 +562,7 @@ describe('the push of the F3 commands', () => {
     await pushed(engineer, [
       save(
         {
-          drive: 'ac',
+          drive: 'grid',
           pipeMaterial: 'hdpe',
           deliveryHeightM: 2,
           pipeLengthM: 40,
@@ -563,9 +573,7 @@ describe('the push of the F3 commands', () => {
       ),
     ]);
     expect(
-      answered(
-        await pushed(engineer, [{ ...submit, idempotencyKey: crypto.randomUUID() }]),
-      ),
+      answered(await pushed(engineer, [{ ...submit, idempotencyKey: crypto.randomUUID() }])),
     ).toEqual(['applied']);
     const after = await pushed(engineer, [
       save({ flowLph: 10 }, new Date().toISOString()),
@@ -595,7 +603,11 @@ describe('the push of the F3 commands', () => {
       );
     // Someone not on the job: the delivery is not theirs to see.
     const refused = await pushed(stranger, [await arrive(stranger, dispatch)]);
-    expect(refused[0]).toMatchObject({ status: 'conflict', reason: 'record_removed', server: null });
+    expect(refused[0]).toMatchObject({
+      status: 'conflict',
+      reason: 'record_removed',
+      server: null,
+    });
     const mine = await arrive(engineer, dispatch);
     const batchKey = crypto.randomUUID();
     expect(answered(await pushed(engineer, [mine], batchKey))).toEqual(['applied']);

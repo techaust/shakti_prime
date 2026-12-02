@@ -14,11 +14,7 @@ import {
   ProjectStateSchema,
 } from '../projects/enums';
 import { StepKeySchema } from '../projects/projects';
-import {
-  ChecklistItemsSchema,
-  QcAnswerSchema,
-  QcInspectionStateSchema,
-} from '../projects/qc';
+import { ChecklistItemsSchema, QcAnswerSchema, QcInspectionStateSchema } from '../projects/qc';
 import { ScheduleSlotStateSchema } from '../projects/schedule';
 import {
   SURVEY_PHOTO_REQUIREMENTS,

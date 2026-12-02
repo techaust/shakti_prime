@@ -18,7 +18,7 @@ import {
   activeProject,
   answersOf,
   kindOf,
-  lockSurvey,
+  readSurvey,
   missingFields,
   requireSurvey,
   SURVEY_AUDIT_FIELDS,
@@ -60,7 +60,7 @@ export const saveSurvey = defineCommand({
     const named = SURVEY_EDIT_FIELDS.filter(
       (field) => input.editedAt[field] !== undefined && sent[field] !== undefined,
     );
-    const existing = await lockSurvey(ctx, project);
+    const existing = await readSurvey(ctx, project);
     const event = existing ? 'save' : 'start';
     transition(surveyMachine, surveyRecordOf(existing), event, {
       actor: personActor(ctx),

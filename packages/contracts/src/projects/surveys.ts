@@ -56,12 +56,19 @@ export const SURVEY_FIELDS = {
 } as const satisfies Record<SurveyKind, readonly string[]>;
 
 /** Every field a survey of any kind names, remarks included: what `editedAt` may name. */
-export const SURVEY_EDIT_FIELDS = [...SURVEY_FIELDS.pump, ...SURVEY_FIELDS.rooftop, 'remarks'] as const;
+export const SURVEY_EDIT_FIELDS = [
+  ...SURVEY_FIELDS.pump,
+  ...SURVEY_FIELDS.rooftop,
+  'remarks',
+] as const;
 export const SurveyFieldSchema = z.enum(SURVEY_EDIT_FIELDS);
 export type SurveyField = z.infer<typeof SurveyFieldSchema>;
 
 /** The answers of a survey of either kind; the command checks them against the project's kind. */
-export const SurveyAnswersSchema = z.union([PumpSurveyAnswers.strict(), RooftopSurveyAnswers.strict()]);
+export const SurveyAnswersSchema = z.union([
+  PumpSurveyAnswers.strict(),
+  RooftopSurveyAnswers.strict(),
+]);
 export type SurveyAnswers = z.infer<typeof SurveyAnswersSchema>;
 
 /** The strict answers schema of a kind. */

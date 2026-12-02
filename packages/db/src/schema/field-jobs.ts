@@ -126,10 +126,7 @@ export const surveyPhotos = pgTable(
       'survey_photos_requirement_check',
       sql`${t.requirementCode} is null or ${t.requirementCode} = 'site_photos'`,
     ),
-    check(
-      'survey_photos_removed_check',
-      sql`(${t.removedAt} is null) = (${t.removedBy} is null)`,
-    ),
+    check('survey_photos_removed_check', sql`(${t.removedAt} is null) = (${t.removedBy} is null)`),
   ],
 );
 
@@ -172,9 +169,6 @@ export const projectSignatures = pgTable(
     // The project's signatures, newest first.
     index('project_signatures_project_idx').on(t.projectId, t.createdAt),
     index('project_signatures_milestone_idx').on(t.milestoneId),
-    check(
-      'project_signatures_signer_check',
-      sql`char_length(${t.signerName}) between 1 and 120`,
-    ),
+    check('project_signatures_signer_check', sql`char_length(${t.signerName}) between 1 and 120`),
   ],
 );

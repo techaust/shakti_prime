@@ -182,7 +182,11 @@ async function projectFacts(tx: RequestTx, ids: readonly string[]) {
   const contacts = (await tx.execute(
     sql`select project_id, phone_last4, manager_name
           from app.project_contacts(${`{${ids.join(',')}}`}::uuid[])`,
-  )) as unknown as { project_id: string; phone_last4: string | null; manager_name: string | null }[];
+  )) as unknown as {
+    project_id: string;
+    phone_last4: string | null;
+    manager_name: string | null;
+  }[];
   return {
     customers: new Map(customers.map((c) => [c.project_id, c])),
     people,
@@ -658,7 +662,8 @@ const surveyPhotos: SyncCollectionSpec = {
   collection: 'survey_photos',
   code: 'sp1',
   record: SyncSurveyPhotoRecord,
-  scope: "The photos of the working set's site surveys, removed ones marked, under survey_photos_read.",
+  scope:
+    "The photos of the working set's site surveys, removed ones marked, under survey_photos_read.",
   source: () => sql`
     select x.id, x.added_at as since, greatest(x.added_at, x.removed_at) as changed_at,
            x.entity_id::int as entity_id, x.project_id, x.survey_id, x.file_id, x.requirement_code,

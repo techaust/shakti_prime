@@ -115,11 +115,16 @@ export const arriveDispatch = defineCommand({
         reason: 'dispatch_arrive_delivery_only',
       });
     }
-    const arrived = transition(dispatchMachine, arrivalRecord(d.state, input.arrivalPhotoFileId), 'arrive', {
-      actor: { kind: 'principal', principal: ctx.principal },
-      now: ctx.now,
-      params: {},
-    });
+    const arrived = transition(
+      dispatchMachine,
+      arrivalRecord(d.state, input.arrivalPhotoFileId),
+      'arrive',
+      {
+        actor: { kind: 'principal', principal: ctx.principal },
+        now: ctx.now,
+        params: {},
+      },
+    );
     const [row] = await dispatchCall<{
       result: {
         orderEvent: 'dispatch.partial' | 'dispatch.complete' | null;

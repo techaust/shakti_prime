@@ -119,7 +119,9 @@ async function file(
 ): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${entityId}, ${purpose}, 'test', ${`test/${id}`}, 'site.jpg',
               ${purpose === 'signature' ? 'image/png' : 'image/jpeg'}, 1, ${'c'.repeat(64)}, 'ready',
@@ -190,7 +192,13 @@ async function orderAndProject(itemId: string): Promise<{ orderId: string; proje
                  segment, scheme, flow, owner_id, created_by)
         values (${projectId}, ${E}, ${`F3${f.tag}/PRJ/${String(n)}`}, '2098-99', ${orderId}, ${f.account},
                 ${f.site}, 'farmer_pumps', 'none', 'standard', ${pm.id}, ${pm.id})`;
-      for (const [i, key] of ['survey', 'dispatch', 'install', 'commission', 'handover'].entries()) {
+      for (const [i, key] of [
+        'survey',
+        'dispatch',
+        'install',
+        'commission',
+        'handover',
+      ].entries()) {
         await tx`insert into project_milestones (id, entity_id, project_id, position, key)
           values (${newId()}, ${E}, ${projectId}, ${i + 1}, ${key})`;
       }
@@ -219,7 +227,8 @@ async function deliveryOf(until: 'ready' | 'in_transit' = 'in_transit'): Promise
     hubId: s.hub,
   });
   const [line] = await asMigrator(
-    (m) => m<{ id: string }[]>`select id from dispatch_lines where dispatch_id = ${made.dispatchId}`,
+    (m) =>
+      m<{ id: string }[]>`select id from dispatch_lines where dispatch_id = ${made.dispatchId}`,
   );
   if (!line) throw new Error('no line');
   await run(manager, pickDispatch, {
@@ -281,6 +290,12 @@ beforeAll(async () => {
   engOther = await person('field_engineer', [OTHER]);
   s = await stockFixture(exec.id);
   f = await reservationFixture(E, lc.id, PIN);
+  // The other hub receives a transfer (the stock fixture gives it a storage bin only).
+  await asMigrator(
+    (m) => m`insert into bins (id, warehouse_id, code, kind, created_by) values
+      (${newId()}, ${s.otherHub}, 'RECEIVING', 'receiving', ${exec.id}),
+      (${newId()}, ${s.otherHub}, 'DISPATCH', 'dispatch', ${exec.id})`,
+  );
 });
 
 // The run's own items leave the catalogue once it is done, so the field app's reference data does
@@ -299,7 +314,11 @@ describe('inventory.dispatch.arrive', () => {
     const job = await deliveryOf();
     const photo = await file(eng, 'arrival_photo');
     const out = await arrive(eng, job, photo);
-    expect(out).toMatchObject({ dispatchId: job.dispatchId, state: 'delivered', orderState: 'dispatched' });
+    expect(out).toMatchObject({
+      dispatchId: job.dispatchId,
+      state: 'delivered',
+      orderState: 'dispatched',
+    });
     expect(await stateOf('dispatches', job.dispatchId)).toBe('delivered');
     expect(await stateOf('sales_orders', job.orderId)).toBe('dispatched');
     const serial = await serialRow(job.serialNo);
@@ -354,7 +373,10 @@ describe('inventory.dispatch.arrive', () => {
       code: 'not_found',
     });
     await expect(
-      direct(engOther, sql`select app.dispatch_arrive(${job.dispatchId}::uuid, ${otherPhoto}::uuid)`),
+      direct(
+        engOther,
+        sql`select app.dispatch_arrive(${job.dispatchId}::uuid, ${otherPhoto}::uuid)`,
+      ),
     ).rejects.toMatchObject({ details: { reason: 'dispatch_missing' } });
     // No agent holds the grant, and the definer refuses any request that is not a person's.
     const agentPhoto = await file(eng, 'arrival_photo');
@@ -362,7 +384,10 @@ describe('inventory.dispatch.arrive', () => {
       code: 'forbidden',
     });
     await expect(
-      direct(orchestrator(), sql`select app.dispatch_arrive(${job.dispatchId}::uuid, ${agentPhoto}::uuid)`),
+      direct(
+        orchestrator(),
+        sql`select app.dispatch_arrive(${job.dispatchId}::uuid, ${agentPhoto}::uuid)`,
+      ),
     ).rejects.toThrow();
     // Accounts and a Lead Converter hold no grant.
     await expect(arrive(lc, job, photo)).rejects.toMatchObject({ code: 'forbidden' });
@@ -394,7 +419,14 @@ describe('inventory.dispatch.arrive', () => {
     // the grant is told it is no delivery.
     await asPrincipal(manager, ({ tx }) =>
       stockMove(tx, [
-        { reason: 'adjust_gain', entityId: E, itemId: s.cable, toBinId: s.binB, qty: '5', unitCost: '10.00' },
+        {
+          reason: 'adjust_gain',
+          entityId: E,
+          itemId: s.cable,
+          toBinId: s.binB,
+          qty: '5',
+          unitCost: '10.00',
+        },
       ]),
     );
     const transfer = await run(manager, createDispatch, {
@@ -405,7 +437,10 @@ describe('inventory.dispatch.arrive', () => {
       lines: [{ itemId: s.cable, qty: '1.000' }],
     });
     const [tline] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from dispatch_lines where dispatch_id = ${transfer.dispatchId}`,
+      (m) =>
+        m<
+          { id: string }[]
+        >`select id from dispatch_lines where dispatch_id = ${transfer.dispatchId}`,
     );
     await run(manager, pickDispatch, {
       entityId: E,
@@ -425,7 +460,10 @@ describe('inventory.dispatch.arrive', () => {
       }),
     ).rejects.toMatchObject({ details: { reason: 'dispatch_arrive_delivery_only' } });
     await expect(
-      direct(manager, sql`select app.dispatch_arrive(${transfer.dispatchId}::uuid, ${managerPhoto}::uuid)`),
+      direct(
+        manager,
+        sql`select app.dispatch_arrive(${transfer.dispatchId}::uuid, ${managerPhoto}::uuid)`,
+      ),
     ).rejects.toMatchObject({ details: { reason: 'dispatch_arrive_delivery_only' } });
     await expect(
       direct(eng, sql`select app.dispatch_arrive(${transfer.dispatchId}::uuid, ${photo}::uuid)`),
@@ -465,10 +503,12 @@ describe('the engineer’s material (app.job_dispatches())', () => {
     const job = await deliveryOf();
     const mine = await asPrincipal(eng, ({ tx }) => readJobDispatches(tx, [job.projectId]));
     expect(mine).toEqual([expect.objectContaining({ id: job.dispatchId, state: 'in_transit' })]);
-    const [row] = await asPrincipal(eng, async ({ tx }) =>
-      (await tx.execute(
-        sql`select * from app.job_dispatches(${`{${job.projectId}}`}::uuid[])`,
-      )) as unknown as Record<string, unknown>[],
+    const [row] = await asPrincipal(
+      eng,
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select * from app.job_dispatches(${`{${job.projectId}}`}::uuid[])`,
+        )) as unknown as Record<string, unknown>[],
     );
     expect(Object.keys(row ?? {}).sort()).toEqual(
       [
@@ -497,12 +537,18 @@ describe('the engineer’s material (app.job_dispatches())', () => {
     );
     expect(reader).toEqual(mine);
     // D2's policies are unchanged: the engineer reads no dispatch row of their own.
-    const rows = await asPrincipal(eng, async ({ tx }) =>
-      (await tx.execute(sql`select id from dispatches where id = ${job.dispatchId}`)) as unknown[],
+    const rows = await asPrincipal(
+      eng,
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select id from dispatches where id = ${job.dispatchId}`,
+        )) as unknown[],
     );
     expect(rows).toEqual([]);
     // Another engineer's job, and a person without the stock or arrival grant.
-    expect(await asPrincipal(stranger, ({ tx }) => readJobDispatches(tx, [job.projectId]))).toEqual([]);
+    expect(await asPrincipal(stranger, ({ tx }) => readJobDispatches(tx, [job.projectId]))).toEqual(
+      [],
+    );
     await expect(
       asPrincipal(lc, ({ tx }) => readJobDispatches(tx, [job.projectId])),
     ).rejects.toThrow();
@@ -547,7 +593,9 @@ describe('a confirmed visit puts its engineer on the project', () => {
     expect(await people()).toEqual([eng.id, eng2.id, stranger.id].sort());
     // The definer is a scheduler's alone.
     await expect(
-      asPrincipal(eng, ({ tx }) => tx.execute(sql`select app.slot_assign_people(${proposed.id}::uuid)`)),
+      asPrincipal(eng, ({ tx }) =>
+        tx.execute(sql`select app.slot_assign_people(${proposed.id}::uuid)`),
+      ),
     ).rejects.toThrow();
   });
 });
@@ -580,7 +628,13 @@ describe('the site survey', () => {
     const projectId = await projectOnly();
     const surveyId = newId();
     // Phone A starts it offline; phone B, offline too, under its own id: one survey per job.
-    const a = await save(eng, projectId, { pumpType: 'submersible' }, { pumpType: at(60) }, surveyId);
+    const a = await save(
+      eng,
+      projectId,
+      { pumpType: 'submersible' },
+      { pumpType: at(60) },
+      surveyId,
+    );
     expect(a).toMatchObject({ id: surveyId, kind: 'pump', state: 'open', newerOnServer: [] });
     const b = await save(eng2, projectId, { drawdownM: 12 }, { drawdownM: at(50) });
     expect(b).toMatchObject({ id: surveyId, answers: { pumpType: 'submersible', drawdownM: 12 } });
@@ -618,7 +672,13 @@ describe('the site survey', () => {
   it('names the missing fields, then submits once; a save after it is a change of state', async () => {
     const projectId = await projectOnly();
     const surveyId = newId();
-    await save(eng, projectId, { pumpType: 'submersible', drive: 'ac' }, { pumpType: at(5), drive: at(5) }, surveyId);
+    await save(
+      eng,
+      projectId,
+      { pumpType: 'submersible', drive: 'grid' },
+      { pumpType: at(5), drive: at(5) },
+      surveyId,
+    );
     const submit = () => run<SurveyDto>(eng, submitSurvey, { entityId: E, projectId, surveyId });
     await expect(submit()).rejects.toMatchObject({
       code: 'validation_failed',
@@ -683,11 +743,13 @@ describe('the site survey', () => {
   it('meets J3’s site photos with a tagged photo, refuses another tag and someone else’s photo', async () => {
     const projectId = await projectOnly();
     const surveyId = newId();
-    await save(eng, projectId, { drive: 'dc' }, { drive: at(1) }, surveyId);
+    await save(eng, projectId, { drive: 'solar' }, { drive: at(1) }, surveyId);
     const missing = async () =>
       (
         (await asPrincipal(eng, ({ tx }) =>
-          tx.execute(sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`),
+          tx.execute(
+            sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`,
+          ),
         )) as unknown as { k: string }[]
       ).map((r) => r.k);
     expect(await missing()).toContain('site_photos');
@@ -723,22 +785,26 @@ describe('the site survey', () => {
   it('is refused to a person not on the project, in another company, and to every agent', async () => {
     const projectId = await projectOnly();
     const surveyId = newId();
-    await expect(save(stranger, projectId, { drive: 'ac' }, { drive: at(1) })).rejects.toMatchObject({
+    await expect(
+      save(stranger, projectId, { drive: 'grid' }, { drive: at(1) }),
+    ).rejects.toMatchObject({
       code: 'not_found',
     });
-    await expect(save(lc, projectId, { drive: 'ac' }, { drive: at(1) })).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(save(engOther, projectId, { drive: 'ac' }, { drive: at(1) })).rejects.toMatchObject({
+    await expect(save(lc, projectId, { drive: 'grid' }, { drive: at(1) })).rejects.toMatchObject({
       code: 'forbidden',
     });
     await expect(
-      save(engOther, projectId, { drive: 'ac' }, { drive: at(1) }, newId(), OTHER),
+      save(engOther, projectId, { drive: 'grid' }, { drive: at(1) }),
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(
+      save(engOther, projectId, { drive: 'grid' }, { drive: at(1) }, newId(), OTHER),
     ).rejects.toMatchObject({ code: 'not_found' });
     await expect(
-      save(orchestrator(), projectId, { drive: 'ac' }, { drive: at(1) }),
+      save(orchestrator(), projectId, { drive: 'grid' }, { drive: at(1) }),
     ).rejects.toMatchObject({ code: 'forbidden' });
-    await save(eng, projectId, { drive: 'ac' }, { drive: at(1) }, surveyId);
+    await save(eng, projectId, { drive: 'grid' }, { drive: at(1) }, surveyId);
     for (const [command, input] of [
       [submitSurvey, { entityId: E, projectId, surveyId }],
       [addSurveyPhoto, { entityId: E, projectId, surveyId, photoId: newId(), fileId: newId() }],
@@ -762,7 +828,7 @@ describe('the site survey', () => {
       (m) => m<{ answers: Record<string, unknown> }[]>`select answers_json as answers from surveys
         where id = ${surveyId}`,
     );
-    expect(after?.answers).toEqual({ drive: 'ac' });
+    expect(after?.answers).toEqual({ drive: 'grid' });
   });
 });
 
@@ -838,7 +904,15 @@ describe('a field photo’s place and time (FLD-01)', () => {
       accuracyM: null,
     });
     const rows = await asMigrator(
-      (m) => m<{ id: string; at: string | null; lat: string | null; lng: string | null; acc: number | null }[]>`
+      (m) => m<
+        {
+          id: string;
+          at: string | null;
+          lat: string | null;
+          lng: string | null;
+          acc: number | null;
+        }[]
+      >`
         select id, captured_at::text as at, captured_lat::text as lat, captured_lng::text as lng,
                captured_accuracy_m as acc
           from files where id in (${placed.fileId}, ${unplaced.fileId})`,

@@ -18,7 +18,7 @@ import { lockProject, type ProjectRow } from './project-shared';
 
 /**
  * What the survey commands share (F3, docs/03-roadmap-appendix/phase4.md §8.4): the project
- * locked as the caller may write it, in progress; its one survey, locked; the machine's record of
+ * locked as the caller may write it, in progress; its one survey, read under that lock; the machine's record of
  * it; and the DTO. A project has one survey (`surveys_project_unique`), whatever id the phone gave
  * it: two phones that started the survey of one job offline write the same survey, merged field by
  * field.
@@ -49,8 +49,12 @@ export function kindOf(project: ProjectRow): SurveyKind {
   return surveyKindOf(ProjectSegmentSchema.parse(project.segment));
 }
 
-/** The project's survey, locked, or undefined when none is started. */
-export async function lockSurvey(
+/**
+ * The project's survey, or undefined when none is started. Every survey command locks the project
+ * first (`activeProject()`), so the survey is read under that lock: a submitted survey, which its
+ * update policy no longer lets anyone lock, is still read, and refused by the machine.
+ */
+export async function readSurvey(
   ctx: CommandContext,
   project: ProjectRow,
 ): Promise<SurveyRow | undefined> {
@@ -59,17 +63,13 @@ export async function lockSurvey(
     .select()
     .from(s)
     .where(and(eq(s.projectId, project.id), eq(s.entityId, project.entityId)))
-    .limit(1)
-    .for('update');
+    .limit(1);
   return row;
 }
 
-/** The project's survey, locked; `survey_missing` when none is started. */
-export async function requireSurvey(
-  ctx: CommandContext,
-  project: ProjectRow,
-): Promise<SurveyRow> {
-  const row = await lockSurvey(ctx, project);
+/** The project's survey, read under the project's lock; `survey_missing` when none is started. */
+export async function requireSurvey(ctx: CommandContext, project: ProjectRow): Promise<SurveyRow> {
+  const row = await readSurvey(ctx, project);
   if (!row) {
     throw new DomainError('not_found', 'the project has no survey', { reason: 'survey_missing' });
   }
@@ -93,7 +93,10 @@ export function missingFields(kind: SurveyKind, answers: Readonly<Record<string,
 export function surveyRecordOf(row: SurveyRow | undefined): SurveyRecord {
   if (!row) return { state: null, missing: [] };
   const kind = SurveyKindSchema.parse(row.kind);
-  return { state: SurveyStateSchema.parse(row.state), missing: missingFields(kind, answersOf(row)) };
+  return {
+    state: SurveyStateSchema.parse(row.state),
+    missing: missingFields(kind, answersOf(row)),
+  };
 }
 
 /** A survey as its commands answer it. */
