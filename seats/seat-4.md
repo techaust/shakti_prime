@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 07:22 UTC
+updated: 02-12-2026 09:03 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -138,3 +138,11 @@ run_file: docs/runs/phase6/ag1-sizing-agent.md
 wait_for: none
 done_when: report: ag1-sizing-agent early check
 note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): AU1 (#351) is on main. Its prompt and agent-defaults files are checks files now (AU1): the pull request waits for the owner's checks-ok; the live eval script lines stay with G6.
+
+lane: 336
+role: build
+branch: feat/hr3-incentives
+run_file: docs/runs/phase5/hr3-incentives.md
+wait_for: none
+done_when: report: hr3-incentives done
+note: continue. The lead read the early check (02-12): accepted, decisions 1 to 13 included (finance.order.unpaid from TC3's two commands through the helper is right). Go on to the screens (the statements, the rules, HR's month confirmation), the journeys, the measures and the documents of the brief; then report: hr3-incentives done. If J9's visits.test.ts race case fails again in your full security run, name it in the report (it passed alone; a follow-up for the lead).
