@@ -10907,5 +10907,16 @@
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
     "findNone": "No order or proforma of this company has that number."
+  },
+  "discomPacks": {
+    "title": "Packs for the electricity company",
+    "empty": "No pack has been prepared for this approval yet.",
+    "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, {date}",
+    "preparing": "Being prepared",
+    "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
+    "prepared": "The pack is being prepared.",
+    "preparePack": "Prepare the pack",
+    "openPack": "Open the pack",
+    "prepareAgain": "Prepare again"
   }
 }

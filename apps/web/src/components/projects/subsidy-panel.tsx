@@ -24,6 +24,7 @@ import {
 } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
@@ -75,6 +76,9 @@ const MOVES = {
   installationDone: completeSubsidyInstallation,
   signOffQc: signoffSubsidyQc,
 } as const satisfies Partial<Record<StageMove, unknown>>;
+
+// J10 DISCOM packs: a gate's packs, loaded on demand.
+const DiscomPacks = dynamic(() => import('./discom-packs').then((m) => m.DiscomPacks));
 
 type Asking =
   | { kind: 'approve'; gate: SubsidyGateDto }
@@ -239,6 +243,7 @@ function Flow({
             <GateCard
               key={gate.id}
               entityId={project.entityId}
+              projectId={project.id}
               gate={gate}
               atStage={flow.stage === gate.gate}
               required={required(gate.gate)}
@@ -404,6 +409,7 @@ function Documents({
 
 function GateCard({
   entityId,
+  projectId,
   gate,
   atStage,
   required,
@@ -415,6 +421,7 @@ function GateCard({
   onDone,
 }: {
   entityId: number;
+  projectId: string;
   gate: SubsidyGateDto;
   atStage: boolean;
   required: readonly DocumentRequirementKey[];
@@ -515,6 +522,14 @@ function GateCard({
         <p className="text-text-muted text-sm">{t('tab.ownSubmission')}</p>
       ) : null}
       <FailureMessage failure={send.failure} />
+      {/* J10 DISCOM packs: the gate's packs, prepared by whoever writes the project at its stage. */}
+      <DiscomPacks
+        entityId={entityId}
+        projectId={projectId}
+        gateId={gate.id}
+        canPrepare={atStage && rights.write}
+        version={gate.stateChangedAt}
+      />
       <History gate={gate} nameOf={nameOf} />
     </li>
   );
