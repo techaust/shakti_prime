@@ -12,10 +12,13 @@ import {
   closeDb,
   createTestTeam,
   createTestUser,
+  dcrDispatch,
   inLetters,
   PIPELINE_SEED,
   principalFor,
+  removeDcrDispatches,
   stageId,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -83,6 +86,11 @@ const workers = (): Principal => ({
 
 /** Removes this file's flows, projects, orders, items, papers and customers. */
 async function removeRows(): Promise<void> {
+  // J8: the dispatches that took this file's panels out.
+  const ordersOf = await asMigrator(
+    (m) => m<{ id: string }[]>`select id from sales_orders where price_list_id = ${PRICE_LIST}`,
+  );
+  await removeDcrDispatches(ordersOf.map((o) => o.id));
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -562,6 +570,26 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       reason: 'subsidy_modules_not_dcr',
     });
     await asMigrator((m) => m`update items set is_dcr = true where id = ${panel}`);
+    // J8: then each solar module serial that went out must be DCR-valid, at least one.
+    expect(await failure(engineer, deliverSubsidyMaterial, ref())).toMatchObject({
+      code: 'conflict',
+      reason: 'dcr_serials_unvalidated',
+    });
+    await dcrDispatch({
+      entityId: E,
+      salesOrderId: order.id,
+      state: 'delivered',
+      createdBy: manager.id,
+      tag: `J4${testTag(4)}`,
+      modules: [
+        {
+          isDcr: true,
+          almmRef: 'ALMM-J4-SUITE',
+          tracked: true,
+          serials: [{ serialNo: `J4-${testTag(8)}`, certificateNo: 'DCR/J4/0001' }],
+        },
+      ],
+    });
     const flow = await run<SubsidyFlowDto>(engineer, deliverSubsidyMaterial, ref());
     expect(flow.stage).toBe('installation');
   });
