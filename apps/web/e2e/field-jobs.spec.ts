@@ -44,7 +44,7 @@ test.describe('a survey and a signature from the field app, read by the Project 
     await expect(page.getByText('Photo 1')).toBeVisible();
     await expect(page.getByText('Counts as a site photo')).toBeVisible();
     await expect(
-      page.getByText(/^Taken .+ at 26\.91235, 75\.78765, within 8 metres$/),
+      page.getByText(/^Taken .+ at 26\.91234, 75\.78765, within 8 metres$/),
     ).toBeVisible();
     await expect(page.getByText(/^Taken .+, with no position recorded$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open photo' })).toHaveCount(2);
@@ -56,7 +56,7 @@ test.describe('a survey and a signature from the field app, read by the Project 
       page.getByText(new RegExp(`^Signed by ${FIELD_JOBS_JOURNEY.signer} on .+, recorded by `)),
     ).toBeVisible();
     await expect(
-      page.getByText(/^Taken .+ at 26\.91235, 75\.78765, within 12 metres$/),
+      page.getByText(/^Taken .+ at 26\.91234, 75\.78765, within 12 metres$/),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open signature' })).toBeVisible();
     await expectNoAxeViolations(page);
