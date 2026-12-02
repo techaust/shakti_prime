@@ -2449,21 +2449,49 @@
       "idx": 349,
       "version": "7",
       "when": 1796209710731,
-      "tag": "0349_j10_discom_packs",
+      "tag": "0349_vc1_voice_command",
       "breakpoints": true
     },
     {
       "idx": 350,
       "version": "7",
       "when": 1796209711731,
-      "tag": "0350_j10_discom_packs_rls",
+      "tag": "0350_vc1_voice_command_rls",
       "breakpoints": true
     },
     {
       "idx": 351,
       "version": "7",
+      "when": 1796215094535,
+      "tag": "0351_vc1_voice_command_one_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1796215104589,
+      "tag": "0352_vc1_voice_command_group_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796215105589,
+      "tag": "0353_j10_discom_packs",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796215106589,
+      "tag": "0354_j10_discom_packs_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
       "when": 1796218358184,
-      "tag": "0351_j10_review_fixes",
+      "tag": "0355_j10_review_fixes",
       "breakpoints": true
     }
   ]

@@ -888,7 +888,15 @@
     "check_in_not_for_review": "One of these check-ins does not need a review. Refresh the page to see the ones that do.",
     "check_in_reviewed": "One of these check-ins was already decided. Refresh the page to see the ones still waiting.",
     "check_in_own_review": "You cannot decide your own check-ins. Someone else must review them.",
-    "check_in_outside_scope": "You can review check-ins only for the people you manage."
+    "check_in_outside_scope": "You can review check-ins only for the people you manage.",
+    "voice_command_none": "Your role cannot give Shakti spoken tasks. Use Ask or Teach instead.",
+    "voice_command_session_only": "Only a Command talk with Shakti can take a spoken task. Start one from Talk to Shakti.",
+    "voice_command_not_allowed": "Your role cannot do this, so Shakti did not take it. Do it from the screen, or ask your manager.",
+    "voice_command_time_past": "That time has already passed. Say a day and time still to come.",
+    "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
+    "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
+    "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
+    "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again."
   },
   "auth": {
     "signIn": {
@@ -2611,7 +2619,10 @@
       "regularisationApprove": "Correction of a day approved",
       "regularisationReject": "Correction of a day turned down",
       "regularisationCancel": "Correction of a day taken back",
-      "checkInReview": "Check-ins reviewed"
+      "checkInReview": "Check-ins reviewed",
+      "voiceCommandPropose": "Spoken task waiting to be confirmed",
+      "voiceCommandConfirm": "Spoken task confirmed",
+      "voiceCommandDiscard": "Spoken task put aside"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3276,7 +3287,8 @@
       "checkOutAt": "Check-out time",
       "askReason": "Reason given",
       "decision": "Decision",
-      "reviewNote": "Note on the review"
+      "reviewNote": "Note on the review",
+      "readings": "Readings offered"
     },
     "values": {
       "percent": "{value}%",
@@ -3435,7 +3447,8 @@
       },
       "voiceMode": {
         "teach": "Teach",
-        "ask": "Ask"
+        "ask": "Ask",
+        "command": "Command"
       },
       "hubKind": {
         "godown": "Godown",
@@ -3699,6 +3712,11 @@
       "checkInReview": {
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "voiceCommandState": {
+        "proposed": "Waiting to be confirmed",
+        "confirmed": "Confirmed",
+        "discarded": "Put aside"
       }
     }
   },
@@ -7932,7 +7950,9 @@
       "recordNo": "No recording",
       "answerFirst": "Answer the recording question to start.",
       "startButton": "Start talking",
-      "starting": "Starting the talk…"
+      "starting": "Starting the talk…",
+      "command": "Tell Shakti what to set up",
+      "commandHint": "Say a callback, a follow-up or who should take a lead. You confirm each one on the screen before it is done."
     },
     "live": {
       "heading": "Your talk",
@@ -7976,6 +7996,28 @@
     "recording": {
       "fileName": "Teach session {date}.wav",
       "title": "Teach session of {date}"
+    },
+    "command": {
+      "heading": "Waiting for you to confirm",
+      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "cardLabel": "Spoken task",
+      "chooseLabel": "Spoken task with a choice",
+      "choose": "Which one did you mean?",
+      "chooseFirst": "Choose one, then tap Confirm.",
+      "confirmCommand": "Confirm",
+      "discard": "Discard",
+      "confirmed": "Confirmed. It is done.",
+      "discarded": "Put aside. Nothing was done.",
+      "expired": "This was not confirmed in time, so nothing was done.",
+      "callback": "A callback",
+      "followUp": "A follow-up",
+      "you": "you",
+      "unknownLead": "a lead you can no longer see",
+      "unknownPerson": "a person you can no longer see",
+      "task": "{kind} for {person} on {customer}'s lead, {day} at {time}.",
+      "taskInVillage": "{kind} for {person} on {customer}'s lead in {village}, {day} at {time}.",
+      "giveLead": "Give {customer}'s lead to {person}.",
+      "assignInVillage": "Give {customer}'s lead in {village} to {person}."
     }
   },
   "procurement": {

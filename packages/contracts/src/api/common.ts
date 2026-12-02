@@ -30,6 +30,11 @@ export const API_ERROR_REASONS = [
   'voice_unavailable',
   'voice_session_ended',
   'voice_recording_refused',
+  // VC1: a spoken request refused (not a Command session, not the speaker's to file, a time
+  // already past).
+  'voice_command_session_only',
+  'voice_command_not_allowed',
+  'voice_command_time_past',
   'cursor_expired',
   'file_type_not_allowed',
   'file_too_large',
