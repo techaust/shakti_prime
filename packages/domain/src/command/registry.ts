@@ -334,6 +334,16 @@ import {
   submitExpenseClaim,
   updateExpenseClaim,
 } from '../commands/finance/expenses';
+// FN5 expense approval and reimbursement.
+import {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from '../commands/finance/expense-approval';
+import {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
 import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 // FN3 collections.
@@ -699,6 +709,12 @@ export const commands = Object.freeze({
   [updateExpenseClaim.name]: updateExpenseClaim,
   [submitExpenseClaim.name]: submitExpenseClaim,
   [expireAttendanceSelfie.name]: expireAttendanceSelfie,
+  // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+  [managerApproveExpenseClaim.name]: managerApproveExpenseClaim,
+  [accountsApproveExpenseClaim.name]: accountsApproveExpenseClaim,
+  [rejectExpenseClaim.name]: rejectExpenseClaim,
+  [reimburseExpenses.name]: reimburseExpenses,
+  [exportExpenseReimbursement.name]: exportExpenseReimbursement,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,

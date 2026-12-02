@@ -21,7 +21,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
-| Expense claim | **yes** | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
+| Expense claim | **yes** | 6 | 6 | 6 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
 | Tally voucher | **yes** | 5 | 8 | 7 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |

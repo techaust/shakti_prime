@@ -502,6 +502,10 @@ export const ENTITY_TABLES = [
   'attendance_events',
   'expense_claims',
   'expense_lines',
+  // FN5: a company's job costs, read only with finance.cost.read; its monthly reimbursements,
+  // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
+  'job_cost_entries',
+  'expense_reimbursements',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)

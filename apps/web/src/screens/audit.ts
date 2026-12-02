@@ -357,6 +357,12 @@ const ACTIONS = {
   'finance.expense.claim.update': 'expenseClaimUpdate',
   'finance.expense.claim.submit': 'expenseClaimSubmit',
   'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -1270,6 +1276,10 @@ const FIELD_KINDS = [
   ['distanceMetres', 'number'],
   ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],

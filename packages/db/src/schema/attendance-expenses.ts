@@ -19,6 +19,7 @@ import {
 import { customerSites } from './accounts';
 import { actorsRequired, archivable, timestamps } from './columns';
 import { entities } from './entities';
+import { expenseReimbursements } from './expense-approval';
 import { files } from './files';
 import { employees } from './hr';
 import { principals } from './principals';
@@ -166,6 +167,15 @@ export const expenseClaims = pgTable(
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     managerApprovedBy: uuid('manager_approved_by').references((): AnyPgColumn => principals.id),
     approvedBy: uuid('approved_by').references((): AnyPgColumn => principals.id),
+    // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): each step's stamp, the rejection with its
+    // reason, and the month's reimbursement that paid the claim, set once.
+    managerApprovedAt: timestamp('manager_approved_at', { withTimezone: true }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    rejectedBy: uuid('rejected_by').references((): AnyPgColumn => principals.id),
+    rejectedAt: timestamp('rejected_at', { withTimezone: true }),
+    rejectionReason: text('rejection_reason'),
+    reimbursedAt: timestamp('reimbursed_at', { withTimezone: true }),
+    reimbursementId: uuid('reimbursement_id'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -176,6 +186,40 @@ export const expenseClaims = pgTable(
       columns: [t.employeeId, t.entityId],
       foreignColumns: [employees.id, employees.entityId],
     }),
+    // FN5: the approvers' lists by company, state and day submitted; a run's claims; each stamp
+    // tied to the states it belongs to.
+    foreignKey({
+      name: 'expense_claims_reimbursement_fk',
+      columns: [t.reimbursementId, t.entityId],
+      foreignColumns: [expenseReimbursements.id, expenseReimbursements.entityId],
+    }),
+    index('expense_claims_state_idx').on(t.entityId, t.state, t.submittedAt, t.id),
+    index('expense_claims_reimbursement_idx').on(t.reimbursementId),
+    index('expense_claims_rejected_by_idx').on(t.rejectedBy),
+    check(
+      'expense_claims_manager_step_check',
+      sql`(${t.managerApprovedBy} is null) = (${t.managerApprovedAt} is null)
+          and (${t.state} not in ('manager_approved', 'approved', 'reimbursed')
+               or ${t.managerApprovedAt} is not null)
+          and (${t.state} not in ('draft', 'submitted') or ${t.managerApprovedAt} is null)`,
+    ),
+    check(
+      'expense_claims_approved_check',
+      sql`(${t.approvedBy} is null) = (${t.approvedAt} is null)
+          and (${t.state} in ('approved', 'reimbursed')) = (${t.approvedAt} is not null)`,
+    ),
+    check(
+      'expense_claims_rejected_check',
+      sql`(${t.state} = 'rejected') = (${t.rejectedBy} is not null)
+          and (${t.rejectedBy} is null) = (${t.rejectedAt} is null)
+          and (${t.rejectedBy} is null) = (${t.rejectionReason} is null)
+          and (${t.rejectionReason} is null or char_length(btrim(${t.rejectionReason})) between 3 and 300)`,
+    ),
+    check(
+      'expense_claims_reimbursed_check',
+      sql`(${t.state} = 'reimbursed') = (${t.reimbursedAt} is not null)
+          and (${t.reimbursedAt} is null) = (${t.reimbursementId} is null)`,
+    ),
     index('expense_claims_employee_idx').on(t.employeeId, t.createdAt.desc(), t.id),
     index('expense_claims_manager_idx').on(t.managerApprovedBy),
     index('expense_claims_approver_idx').on(t.approvedBy),
@@ -210,6 +254,9 @@ export const expenseLines = pgTable(
     receiptFileId: uuid('receipt_file_id'),
     projectId: uuid('project_id'),
     overLimit: boolean('over_limit').notNull().default(false),
+    // FN5: the policy limit that applied to the line when it was submitted (null: no limit), kept
+    // so the approver sees it whatever the defaults become; `over_limit` is the amount above it.
+    policyLimit: money('policy_limit'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -239,5 +286,14 @@ export const expenseLines = pgTable(
     ),
     check('expense_lines_amount_check', sql`${t.amount} > 0`),
     check('expense_lines_description_check', sql`char_length(${t.description}) between 2 and 200`),
+    // FN5: flagged exactly when the amount is above the limit that applied.
+    check(
+      'expense_lines_over_limit_check',
+      sql`${t.overLimit} = coalesce(${t.amount} > ${t.policyLimit}, false)`,
+    ),
+    check(
+      'expense_lines_policy_limit_check',
+      sql`${t.policyLimit} is null or ${t.policyLimit} >= 0`,
+    ),
   ],
 );

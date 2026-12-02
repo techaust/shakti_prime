@@ -87,5 +87,16 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
     })),
     companies: [...new Set(own.map((o) => o.entityId))].sort((a, b) => a - b),
     projects: projects.map((p) => ({ id: p.id, entityId: p.entity_id, projectNo: p.project_no })),
+    // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): each step's day and a rejection's reason.
+    progress: claims
+      .filter((claim) => claim.state !== 'draft')
+      .map((claim) => ({
+        claimId: claim.id,
+        managerApprovedAt: claim.managerApprovedAt?.toISOString() ?? null,
+        approvedAt: claim.approvedAt?.toISOString() ?? null,
+        rejectedAt: claim.rejectedAt?.toISOString() ?? null,
+        rejectionReason: claim.rejectionReason,
+        reimbursedAt: claim.reimbursedAt?.toISOString() ?? null,
+      })),
   });
 }

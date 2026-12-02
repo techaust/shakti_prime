@@ -118,6 +118,15 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
+/** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
+const FN5_INPUTS: Record<string, unknown> = {
+  'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
+  'finance.expense.claim.accounts_approve': { id: newId(), entityId: 1 },
+  'finance.expense.claim.reject': { id: newId(), entityId: 1, reason: 'Refused claim' },
+  'finance.expense.reimburse': { entityId: 1, month: '2026-01' },
+  'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
+};
+
 /** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
@@ -398,6 +407,8 @@ const INPUTS: Record<string, unknown> = {
   ...J2_LENDER_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
   ...FN4_INPUTS,
+  // FN5: Accounts' step of an expense claim needs finance.expense.verify (FIN-07).
+  'finance.expense.claim.accounts_approve': FN5_INPUTS['finance.expense.claim.accounts_approve'],
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
@@ -869,6 +880,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
+  // FN5: no agent takes any step of a claim's approval or pays a month.
+  ...FN5_INPUTS,
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },

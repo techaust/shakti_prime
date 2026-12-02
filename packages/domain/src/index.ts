@@ -1144,6 +1144,23 @@ export {
 } from './commands/finance/expenses';
 export { lineOverLimit } from './commands/finance/expense-limits';
 export { getMyExpenses } from './queries/finance/expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from './commands/finance/expense-approval';
+export {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from './commands/finance/expense-reimburse';
+export { linePolicyLimit } from './commands/finance/expense-limits';
+export {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from './queries/finance/expense-approval';
 export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,

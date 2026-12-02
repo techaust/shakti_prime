@@ -12,6 +12,7 @@ import {
   type PipeMaterial,
   type PumpType,
   type Segment,
+  type StaffRoleKey,
   type SubsidyScheme,
   type SupplySource,
 } from '@shakti/contracts';
@@ -195,6 +196,20 @@ export interface WorkshopDefaults {
      */
     readonly categoryLimits: Readonly<
       Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
+    /**
+     * FN5 (docs/03-roadmap-appendix/phase5.md §8.1, HR-3): a role's own limit for a category, in
+     * rupees as `numeric(14,2)` text, which takes the place of `categoryLimits` for a person in that
+     * role; a line takes the highest limit any of the person's roles in the claim's company has.
+     * None until HR-3 answers.
+     */
+    readonly roleLimits: Readonly<
+      Partial<
+        Record<
+          StaffRoleKey,
+          Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>
+        >
+      >
     >;
   };
   readonly retention: {
@@ -810,6 +825,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   },
   expenses: {
     categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+    // FN5: no role's limit until HR-3 answers.
+    roleLimits: {},
   },
   retention: {
     unqualifiedLeadMonths: 24,

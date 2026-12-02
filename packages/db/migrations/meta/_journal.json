@@ -2325,6 +2325,34 @@
       "when": 1796078208417,
       "tag": "0331_j9_recheck_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1796159000419,
+      "tag": "0332_fn5_expense_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1796159011984,
+      "tag": "0333_fn5_expense_approval_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1796163631698,
+      "tag": "0334_fn5_expense_team_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1796170581880,
+      "tag": "0335_fn5_expense_guard_steps",
+      "breakpoints": true
     }
   ]
 }
