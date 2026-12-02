@@ -55,6 +55,9 @@ const Count = z.number().int().min(0);
  *   people who plan them by hand in its company (FN1).
  * - `feedback_received`: a person sent feedback about a screen from its help panel, for the people
  *   of its company who read feedback (`help.feedback.read`, the Executives) (HP1).
+ * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
+ *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
+ *   Inventory Managers, once a stage of each bill (D2, INV-05).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -85,6 +88,9 @@ export const NOTICE_TYPES = [
   'loan_rejected',
   // HP1: feedback sent from the help panel.
   'feedback_received',
+  // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
+  'eway_bill_lapsing',
+  'eway_bill_lapsed',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -104,6 +110,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'project',
   // HP1.
   'feedback',
+  // D2.
+  'dispatch',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -329,6 +337,8 @@ export const NOTICE_EVENT_TYPES = [
   'crm.loan.rejected',
   // HP1: feedback from the help panel, told to the people who read it.
   'help.feedback.submitted',
+  // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
+  'inventory.eway.alert',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -456,6 +466,19 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
     .strict(),
   // An order's held stock is released soon: its owner and the company's Inventory Managers are
   // told, once a reminder.
+  // D2: the e-way bill watch found a dispatch's bill lapsing or lapsed: its maker and the
+  // company's Inventory Managers are told, once a stage of each bill.
+  z
+    .object({
+      event: z.literal('inventory.eway.alert'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      dispatchId: IdSchema,
+      ewayBillId: IdSchema,
+      createdBy: IdSchema,
+      stage: z.enum(['lapsing', 'lapsed']),
+    })
+    .strict(),
   z
     .object({
       event: z.literal('inventory.reservation.expiring'),

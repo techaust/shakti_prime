@@ -14,9 +14,11 @@ import {
   principalFor,
 } from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   extendReservation,
@@ -24,6 +26,7 @@ import {
   releaseReservation,
 } from '../../src/commands/inventory/reservations';
 import { fillBackorders, scanReservations } from '../../src/commands/inventory/reservations-jobs';
+import { cancelStockCount } from '../../src/commands/inventory/counts';
 import { createHub, updateHub } from '../../src/commands/inventory/hubs';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
@@ -244,6 +247,118 @@ describe('availability on an order', () => {
       readLineAvailability(ctx, { entityId: E, kind: 'order', id: orderId }),
     );
     expect(view.withCounts).toBe(true);
+  });
+  // H3 with H2 (C1): a live count hides a counted bin's stock from a counter who cannot adjust,
+  // so their availability keeps each line's status and drops its quantities.
+  it('gives a counter who cannot adjust no quantity while a live count covers the item, the status kept', async () => {
+    const item = await freshItem();
+    await gain(s.binB, item, '2');
+    const storeManager = await createTestPrincipal('store_manager', [E]);
+    const { orderId } = await draftOrder(f, lc.id, [{ itemId: item, qty: '3' }]);
+    const read = (who: Principal): Promise<LineAvailabilityDto> =>
+      asPrincipal(who, (ctx) =>
+        readLineAvailability(ctx, { entityId: E, kind: 'order', id: orderId }),
+      );
+    const preview = (who: Principal): Promise<LineAvailabilityDto> =>
+      asPrincipal(who, (ctx) =>
+        previewLineAvailability(ctx, {
+          entityId: E,
+          lines: [{ position: 1, itemId: item, qty: '3' }],
+        }),
+      );
+    const countId = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by)
+        values (${countId}, ${E}, ${s.hub}, 'bins', ${[s.binB]}::uuid[], 'counting', ${manager.id})`,
+    );
+    try {
+      // The Store Manager reads stock and sells, but counts without adjusting: the status alone.
+      for (const view of [await read(storeManager), await preview(storeManager)]) {
+        expect(view.withCounts).toBe(true);
+        expect(view.lines[0]).toMatchObject({ status: 'partly_covered', free: null });
+      }
+      // The Inventory Manager adjusts, and reads the free quantity as before.
+      expect((await read(manager)).lines[0]).toMatchObject({ free: '2.000' });
+      expect((await preview(manager)).lines[0]).toMatchObject({ free: '2.000' });
+
+      await confirm(orderId);
+      expect((await read(storeManager)).lines[0]).toMatchObject({
+        status: 'partly_covered',
+        free: null,
+        reserved: null,
+        backordered: null,
+        dispatched: null,
+      });
+      expect((await read(manager)).lines[0]).toMatchObject({
+        reserved: '2.000',
+        backordered: '1.000',
+      });
+    } finally {
+      await run(manager, cancelStockCount, { countId, cancelReason: 'Test over' });
+    }
+    // Once the count is cancelled, the Store Manager reads the quantities again.
+    expect((await read(storeManager)).lines[0]).toMatchObject({
+      status: 'partly_covered',
+      reserved: '2.000',
+      backordered: '1.000',
+    });
+  });
+});
+
+describe('holds during a live stock count (H3)', () => {
+  it('shows a counter who cannot adjust no hold in a counted bin, on either pool, and everyone else every hold', async () => {
+    const item = await freshItem();
+    await gain(s.binB, item, '3');
+    await gain(s.binA, item, '1');
+    const { orderId } = await draftOrder(f, lc.id, [{ itemId: item, qty: '4' }]);
+    await confirm(orderId);
+    const storeManager = await createTestPrincipal('store_manager', [E]);
+    /** The bins of the order's holds a principal reads, through the list and the table. */
+    const holds = async (who: Principal, pool: 'app_user' | 'reader') =>
+      executeQuery(
+        who,
+        { entityIds: [E] },
+        async (ctx) => {
+          const listed = await listReservations(ctx, { entityId: E, orderId });
+          const rows = (await ctx.tx.execute(sql`
+            select bin_id as "binId" from reservations where sales_order_id = ${orderId}`)) as unknown as {
+            binId: string;
+          }[];
+          return {
+            listed: listed.items.map((r) => r.binCode).sort(),
+            rows: rows.map((r) => r.binId === s.binB).sort(),
+          };
+        },
+        { name: 'countHolds', pool },
+      );
+    const all = { listed: ['A1', 'B1'], rows: [false, true] };
+    for (const pool of ['app_user', 'reader'] as const) {
+      expect(await holds(storeManager, pool)).toEqual(all);
+    }
+    const countId = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by)
+        values (${countId}, ${E}, ${s.hub}, 'bins', ${[s.binB]}::uuid[], 'counting', ${manager.id})`,
+    );
+    try {
+      for (const pool of ['app_user', 'reader'] as const) {
+        // B1 is counted: its hold is gone for the Store Manager, A1's stays.
+        expect({ pool, ...(await holds(storeManager, pool)) }).toEqual({
+          pool,
+          listed: ['A1'],
+          rows: [false],
+        });
+        expect({ pool, ...(await holds(manager, pool)) }).toEqual({ pool, ...all });
+        expect({ pool, ...(await holds(gm, pool)) }).toEqual({ pool, ...all });
+      }
+    } finally {
+      await run(manager, cancelStockCount, { countId, cancelReason: 'Test over' });
+    }
+    expect(await holds(storeManager, 'app_user')).toEqual(all);
   });
 });
 

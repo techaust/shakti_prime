@@ -173,7 +173,12 @@ export const WhatsAppMilestoneSchema = z.enum(WHATSAPP_MILESTONES);
 export type WhatsAppMilestone = z.infer<typeof WhatsAppMilestoneSchema>;
 
 /** What a milestone is about: a quote or an order (later phases add theirs). */
-export const WHATSAPP_MILESTONE_SUBJECTS = ['quote', 'sales_order'] as const;
+export const WHATSAPP_MILESTONE_SUBJECTS = [
+  'quote',
+  'sales_order',
+  // D2: a dispatch, so a split order's customer hears of each consignment once.
+  'dispatch',
+] as const;
 export const WhatsAppMilestoneSubjectSchema = z.enum(WHATSAPP_MILESTONE_SUBJECTS);
 export type WhatsAppMilestoneSubject = z.infer<typeof WhatsAppMilestoneSubjectSchema>;
 
@@ -184,7 +189,8 @@ export type WhatsAppMilestoneSubject = z.infer<typeof WhatsAppMilestoneSubjectSc
 export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly string[]> = {
   quote_sent: ['quote_no', 'grand_total', 'valid_until'],
   order_confirmed: ['order_no', 'grand_total'],
-  dispatched: [],
+  // D2: the order's number and the dispatch's delivery challan number.
+  dispatched: ['order_no', 'dispatch_no'],
   visit_booked: [],
   visit_reminder: [],
   installed: [],
@@ -198,17 +204,21 @@ export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly strin
 export const WHATSAPP_LIVE_MILESTONES = [
   'quote_sent',
   'order_confirmed',
+  // D2: a delivery that left its hub.
+  'dispatched',
   // FN3 collections: a payment milestone due, then 3 and 7 days after (phase5.md §7.2).
   'payment_due',
 ] as const satisfies readonly WhatsAppMilestone[];
 
 /**
- * The live milestones sent once per quote or order (`messaging.milestone.send`); a payment's
- * reminders go through `finance.reminder.send`.
+ * The live milestones sent once per quote, order or dispatch (`messaging.milestone.send`); a
+ * payment's reminders go through `finance.reminder.send`.
  */
 export const WHATSAPP_SUBJECT_MILESTONES = [
   'quote_sent',
   'order_confirmed',
+  // D2: once per delivery that left its hub.
+  'dispatched',
 ] as const satisfies readonly (typeof WHATSAPP_LIVE_MILESTONES)[number][];
 
 /**
@@ -225,6 +235,7 @@ export const WHATSAPP_MILESTONE_SHAPES: Record<
 > = {
   quote_sent: { header: 'document', buttons: ['quick_reply', 'quick_reply'] },
   order_confirmed: { header: 'none', buttons: [] },
+  dispatched: { header: 'none', buttons: [] },
   payment_due: { header: 'image', buttons: [] },
 };
 
@@ -244,7 +255,7 @@ export const WHATSAPP_MILESTONE_PLAIN_SHAPES: Partial<
 export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
   (typeof WHATSAPP_SUBJECT_MILESTONES)[number],
   WhatsAppMilestoneSubject
-> = { quote_sent: 'quote', order_confirmed: 'sales_order' };
+> = { quote_sent: 'quote', order_confirmed: 'sales_order', dispatched: 'dispatch' };
 
 /** A milestone recorded for a subject: queued on the chat, or held while its template waits. */
 export const WHATSAPP_MILESTONE_RECORDS = ['queued', 'held'] as const;

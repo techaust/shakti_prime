@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort, started and at its early check on 30-11-2026, in the lead's cloud VM (worktree `sr1-security-review`, Postgres 54333) |
-| State | early check: the walk, the findings and the scope pack committed; no high found, so no `.fails` test |
-| Next step | the lead's triage of the findings (Report, 30-11-2026); then the fix lanes |
+| State | merged (#328, 30-11-2026) |
+| Next step | part two (`feat/sr1-hardening`), then the owner's M1, M3 and M4 |
 
 ## Brief
 Build [phase7 §4 SR1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 3 as decided, in two parts. This lane is part one: the review.

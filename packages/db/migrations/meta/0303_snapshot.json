@@ -1,6 +1,6 @@
 {
-  "id": "f136ee3b-cb4d-45a7-8737-a16315d4e387",
-  "prevId": "93938c82-686a-489a-9438-77d4fb13783a",
+  "id": "068d2c45-4d74-4e45-b618-3c4636a6839a",
+  "prevId": "1ab2dac2-cedd-45d8-b75e-24755004695f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8599,7 +8599,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'role_guide')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -9249,92 +9249,6 @@
         "goods_receipts_invoice_check": {
           "name": "goods_receipts_invoice_check",
           "value": "\"goods_receipts\".\"vendor_invoice_no\" is null or char_length(\"goods_receipts\".\"vendor_invoice_no\") between 1 and 40"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_feedback": {
-      "name": "help_feedback",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "screen": {
-          "name": "screen",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "help_feedback_entity_id_entities_id_fk": {
-          "name": "help_feedback_entity_id_entities_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "help_feedback_author_id_principals_id_fk": {
-          "name": "help_feedback_author_id_principals_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_feedback_screen_check": {
-          "name": "help_feedback_screen_check",
-          "value": "\"help_feedback\".\"screen\" ~ '^[a-z][a-z0-9-]{0,59}$'"
-        },
-        "help_feedback_body_check": {
-          "name": "help_feedback_body_check",
-          "value": "char_length(\"help_feedback\".\"body\") between 1 and 1000"
         }
       },
       "isRLSEnabled": false
@@ -14218,7 +14132,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'feedback_received')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -14417,11 +14331,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'feedback_received')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'feedback')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -26154,6 +26068,158 @@
         "stock_movements_note_check": {
           "name": "stock_movements_note_check",
           "value": "\"stock_movements\".\"note\" is null or char_length(\"stock_movements\".\"note\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_valuation_checks": {
+      "name": "stock_valuation_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_end": {
+          "name": "month_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bos_value": {
+          "name": "bos_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_value": {
+          "name": "tally_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_source": {
+          "name": "tally_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "difference": {
+          "name": "difference",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "bos_value - tally_value",
+            "type": "stored"
+          }
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revise_reason": {
+          "name": "revise_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stock_valuation_checks_entity_id_entities_id_fk": {
+          "name": "stock_valuation_checks_entity_id_entities_id_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_valuation_checks_created_by_fk": {
+          "name": "stock_valuation_checks_created_by_fk",
+          "tableFrom": "stock_valuation_checks",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stock_valuation_checks_version_unique": {
+          "name": "stock_valuation_checks_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "month_end",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stock_valuation_checks_version_check": {
+          "name": "stock_valuation_checks_version_check",
+          "value": "\"stock_valuation_checks\".\"version\" >= 1"
+        },
+        "stock_valuation_checks_month_end_check": {
+          "name": "stock_valuation_checks_month_end_check",
+          "value": "extract(day from \"stock_valuation_checks\".\"month_end\" + 1) = 1"
+        },
+        "stock_valuation_checks_values_check": {
+          "name": "stock_valuation_checks_values_check",
+          "value": "\"stock_valuation_checks\".\"bos_value\" >= 0 and \"stock_valuation_checks\".\"tally_value\" >= 0"
+        },
+        "stock_valuation_checks_tally_source_check": {
+          "name": "stock_valuation_checks_tally_source_check",
+          "value": "\"stock_valuation_checks\".\"tally_source\" in ('entered', 'connector')"
+        },
+        "stock_valuation_checks_note_check": {
+          "name": "stock_valuation_checks_note_check",
+          "value": "\"stock_valuation_checks\".\"note\" is null or length(btrim(\"stock_valuation_checks\".\"note\")) between 1 and 500"
+        },
+        "stock_valuation_checks_reason_check": {
+          "name": "stock_valuation_checks_reason_check",
+          "value": "(\"stock_valuation_checks\".\"version\" = 1) = (\"stock_valuation_checks\".\"revise_reason\" is null)\n       and (\"stock_valuation_checks\".\"revise_reason\" is null or length(btrim(\"stock_valuation_checks\".\"revise_reason\")) between 1 and 300)"
         }
       },
       "isRLSEnabled": false

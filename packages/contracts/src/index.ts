@@ -27,18 +27,24 @@ export * from './catalogue/specs';
 // H1 stock ledger
 export * from './inventory/enums';
 export * from './inventory/stock';
+// H3 stock counts
+export * from './inventory/counts';
 // R3 warranty claims and supplier returns.
 export * from './inventory/warranty';
 // H2 reservations and availability
 export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
+// D2 dispatch, challans and the e-way bill gate
+export * from './inventory/dispatch';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
 export * from './hr/leave';
 export * from './hr/screens';
+// F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
+export * from './hr/attendance';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';

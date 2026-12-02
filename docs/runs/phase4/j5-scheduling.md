@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): schedules, conflicts and a drag-and-drop board |
 | Usage | briefed 28-11-2026; built 28-11-2026 on Opus 5.5 at high effort (the seat's own account): early check, done and the fix round |
-| State | integrated after F2 and TC2; pull request open |
-| Next step | the owner's `checks-ok`, then the merge; dev and staging through 0287 |
+| State | merged (#315, 29-11-2026) |
+| Next step | none |
 
 ## Brief
 Build [phase4 §7.2](../../03-roadmap-appendix/phase4.md#72-j5-scheduling-board) as written, with questions 6 (a) and 12 (the approved packages: `@dnd-kit/core` and `maplibre-gl` are in the lockfile; use only those). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:

@@ -74,6 +74,9 @@ describe('the event catalogue', () => {
         'finance.milestones.plan_failed',
         // HP1: feedback from the help panel, told to the Executives.
         'help.feedback.submitted',
+        // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
+        'inventory.dispatch.departed',
+        'inventory.eway.alert',
         // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
         // reorder check after a stock issue or loss.
         'inventory.reservation.expiring',

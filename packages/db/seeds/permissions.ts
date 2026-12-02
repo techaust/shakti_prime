@@ -28,6 +28,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.stock.read': 'See stock',
   'inventory.stock.move': 'Move stock',
   'inventory.stock.adjust': 'Adjust stock with a reason',
+  'inventory.count.record': 'Count stock',
   'inventory.dispatch.write': 'Create and update dispatches',
   'inventory.eway.write': 'Enter e-way bill details',
   'inventory.warranty.write': 'Handle warranty claims',
@@ -57,6 +58,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // F4 attendance and expense capture.
+  'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',
@@ -116,6 +119,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // H2 reservations.
   'inventory.reservations.process':
     'Set stock aside for waiting orders as it arrives, and end holds that have run out',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': 'Warn when the e-way bill of a dispatch on the road is about to lapse',
   // J1 projects.
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.

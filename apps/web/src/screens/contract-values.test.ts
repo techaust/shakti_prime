@@ -7,6 +7,10 @@ import {
   SENSITIVE_DOCUMENT_KINDS,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
+  STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
+  STOCK_CHECK_TALLY_SOURCES as CONTRACT_STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
@@ -152,6 +156,10 @@ import {
   UserStatusSchema,
   COST_PERMISSIONS,
   SCOPES,
+  // H3 stock counts
+  StockCountLineStateSchema,
+  StockCountScopeSchema,
+  StockCountStateSchema,
   // H1 stock ledger
   BinKindSchema,
   EditableBinKindSchema,
@@ -166,6 +174,9 @@ import {
   // H2 reservations
   AvailabilityStatusSchema,
   ReservationStateSchema,
+  // D2 dispatch
+  DispatchKindSchema,
+  DispatchStateSchema,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -176,6 +187,12 @@ import {
   IsoWeekdaySchema,
   LeaveMovementKindSchema,
   LeaveRequestStateSchema,
+  // F4 attendance and expense capture
+  AttendanceEventTypeSchema,
+  AttendanceSiteKindSchema,
+  EXPENSE_CLAIM_MAX_LINES,
+  ExpenseCategorySchema,
+  ExpenseClaimStateSchema,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
@@ -309,6 +326,10 @@ import {
   USER_STATUSES,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH,
+  // H3 stock counts
+  STOCK_COUNT_LINE_STATES,
+  STOCK_COUNT_SCOPES,
+  STOCK_COUNT_STATES,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
@@ -341,9 +362,18 @@ import {
   ISO_WEEKDAYS,
   LEAVE_MOVEMENT_KINDS as LEAVE_MOVEMENT_KINDS_WEB,
   LEAVE_REQUEST_STATES as LEAVE_REQUEST_STATES_WEB,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES as ATTENDANCE_EVENT_TYPES_WEB,
+  ATTENDANCE_SITE_KINDS as ATTENDANCE_SITE_KINDS_WEB,
+  EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
+  EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
+  EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
+  // D2 dispatch
+  DISPATCH_KINDS as DISPATCH_KINDS_WEB,
+  DISPATCH_STATES as DISPATCH_STATES_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -359,6 +389,10 @@ import {
   AGEING_KINDS as AGEING_KINDS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_NOTE_MAX,
+  STOCK_CHECK_REASON_MAX,
+  STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
 } from './contract-values';
@@ -494,6 +528,10 @@ describe('the contract values copied for the browser', () => {
     expect(SERIAL_STATES_WEB).toEqual(SerialStateSchema.options);
     expect(STOCK_REASONS_WEB).toEqual(StockReasonSchema.options);
     expect(STOCK_ADJUSTMENTS_WEB).toEqual(StockAdjustmentSchema.options);
+    // H3 stock counts
+    expect(STOCK_COUNT_STATES).toEqual(StockCountStateSchema.options);
+    expect(STOCK_COUNT_SCOPES).toEqual(StockCountScopeSchema.options);
+    expect(STOCK_COUNT_LINE_STATES).toEqual(StockCountLineStateSchema.options);
     // J3 customer documents and requirements
     expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
     expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
@@ -521,6 +559,12 @@ describe('the contract values copied for the browser', () => {
     // HR1 people and leave
     expect(LEAVE_REQUEST_STATES_WEB).toEqual(LeaveRequestStateSchema.options);
     expect(LEAVE_MOVEMENT_KINDS_WEB).toEqual(LeaveMovementKindSchema.options);
+    // F4 attendance and expense capture
+    expect(ATTENDANCE_EVENT_TYPES_WEB).toEqual(AttendanceEventTypeSchema.options);
+    expect(ATTENDANCE_SITE_KINDS_WEB).toEqual(AttendanceSiteKindSchema.options);
+    expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
+    expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
+    expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
     for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
     expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
       false,
@@ -528,6 +572,9 @@ describe('the contract values copied for the browser', () => {
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
+    // D2 dispatch
+    expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
+    expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
@@ -555,6 +602,10 @@ describe('the contract values copied for the browser', () => {
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
+    // FN4 stock valuation reconciliation
+    expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
+    expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
+    expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);

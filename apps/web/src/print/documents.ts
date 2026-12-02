@@ -7,6 +7,7 @@ import {
   DomainError,
   guideOfVersion,
   PO_PDF_AS_APPROVED,
+  type ChallanForPrint,
   PO_PDF_CANCELLED,
   type LabelKind,
   type LabelSize,
@@ -18,11 +19,13 @@ import {
   type RenderedFilePurpose,
 } from '@shakti/contracts';
 import {
+  attachChallanPdf,
   attachProformaPdf,
   attachQuotePdf,
   executeCommand,
   executeQuery,
   labelPayload,
+  loadChallanForPrint,
   loadCompanyForPrint,
   loadLabelsForPrint,
   loadProformaForPrint,
@@ -40,6 +43,7 @@ import {
   type StoredFile,
 } from '@shakti/domain';
 import { guideHelp } from '../help/content';
+import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
 import { printCopy, type PrintCopy } from './copy';
 import { istDay } from '../screens/ist';
@@ -523,6 +527,43 @@ const purchaseOrderDocument: DocumentType<PurchaseOrderPrint> = {
   render: (print) => renderPurchaseOrder(print.data, print.company, print.printedOn, print.version),
 };
 
+/** D2: a delivery challan as the template prints it, with the company's letterhead. */
+interface ChallanPrint {
+  data: ChallanForPrint;
+  company: CompanyPrint;
+  printedOn: string;
+}
+
+const challanDocument: DocumentType<ChallanPrint> = {
+  purpose: 'challan_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (print) =>
+    printCopy()('challan.fileName', { number: print.data.challanNo.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const data = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadChallanForPrint(q, target.documentId),
+      { name: 'print.challan.load' },
+    );
+    if (data.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { data, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
+  },
+  render: (print) => renderChallan(print.data, print.company, print.printedOn),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachChallanPdf,
+      { entityId: ctx.entityId, challanId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
 /**
  * The registered types: the proof page, the quote with its record and attach command (S1), the
  * purchase order (U2), and the proforma with its own (FN1).
@@ -536,6 +577,8 @@ export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>
   proforma: register(proformaDocument),
   // HP1: a role's one-page guide.
   role_guide: register(roleGuide),
+  // D2: a dispatch's delivery challan, with its record and attach command.
+  delivery_challan: register(challanDocument),
 };
 
 /** The registered type of a job, or undefined for a type no loader prints yet. */

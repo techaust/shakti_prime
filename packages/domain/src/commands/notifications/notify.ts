@@ -105,6 +105,24 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `order_credit_held:${input.eventId}`,
       }));
     }
+    case 'inventory.eway.alert': {
+      // D2: the dispatch's maker and the company's Inventory Managers, while it is on the road;
+      // one notice a stage of each bill (the watch marks the stage, an extension is a new bill).
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_eway_people(${input.entityId}::smallint, ${input.dispatchId}::uuid,
+                                          ${input.createdBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      const type = input.stage === 'lapsed' ? 'eway_bill_lapsed' : 'eway_bill_lapsing';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'dispatch',
+        subjectId: input.dispatchId,
+        payload: {},
+        dedupeKey: `${type}:${input.ewayBillId}`,
+      }));
+    }
     case 'inventory.reservation.expiring': {
       // The order's owner and the company's Inventory Managers, while the order is open; one
       // notice per reminder (an extension's reminder is a new event).

@@ -1,7 +1,8 @@
 -- HP1 a role's one-page guide through the render worker (docs/03-roadmap-appendix/phase7.md §4;
 -- ADR 0009). The guide prints only its own words, with no record or customer of the company, so it
 -- is a `role_guide` file stored only by the worker (files.process) and read by every principal of
--- its company, as a logo is. The function is its latest definition (J3's `customer_document`)
+-- its company, as a logo is. The function is its latest definition (F4's `attendance_selfie` and
+-- `expense_receipt`, after D2's `arrival_photo` and `challan_pdf` and J3's `customer_document`)
 -- with the one purpose added; packages/domain/src/files/purposes.ts mirrors it and a test compares
 -- the two.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
@@ -21,6 +22,10 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
       when 'customer_document' then 'documents.write:own'
+      when 'arrival_photo' then 'inventory.dispatch.write:entity'
+      when 'challan_pdf' then 'files.process:entity'
+      when 'attendance_selfie' then 'hr.attendance.record:own'
+      when 'expense_receipt' then 'finance.expense.submit:own'
       when 'role_guide' then 'files.process:entity'
     end
     when 'read' then case p_purpose
@@ -35,6 +40,10 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'label_sheet' then 'inventory.stock.move'
       when 'proforma_pdf' then 'finance.read'
       when 'purchase_order_pdf' then 'procurement.rate.read'
+      when 'arrival_photo' then 'inventory.stock.read'
+      when 'challan_pdf' then 'inventory.stock.read'
+      when 'attendance_selfie' then 'hr.attendance.record'
+      when 'expense_receipt' then 'finance.expense.submit'
       when 'role_guide' then 'company'
     end
   end
