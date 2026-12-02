@@ -648,14 +648,17 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects, J5 scheduling and TC3 reconciliation: a value its catalogue does not name reads
-      // in plain words.
+      // J1 projects, J5 scheduling, J4 subsidy and TC3 reconciliation: a value its catalogue does not
+      // name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
       case 'awayKind':
+      case 'subsidyStage':
+      case 'subsidyGate':
+      case 'subsidyGateState':
       case 'voucherState':
       case 'paymentMilestoneState':
       case 'reconMethod':

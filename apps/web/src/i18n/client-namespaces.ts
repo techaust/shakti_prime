@@ -129,7 +129,8 @@ export const CLIENT_SCOPES = {
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
-  '/projects': ['common', 'files', 'projects', 'schedule'],
+  // J4: the Subsidy tab's words, with the document requirements it names.
+  '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   // RP1a the report library: a loan's state and a project step by their own names.
   '/reports': ['loans', 'projects', 'reports'],
