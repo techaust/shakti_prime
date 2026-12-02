@@ -124,6 +124,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'schedule_slot',
   // HR2 attendance review and regularisation
   'regularisation',
+  // J7 document collection on WhatsApp
+  'document_filing',
   // J4 PM Surya Ghar and subsidy gates
   'project_surya_ghar',
   'subsidy_gate',

@@ -870,7 +870,22 @@
     "cost_line_is_reversal": "A reversal can't itself be reversed. Add the charge again instead.",
     "cost_line_missing": "We couldn't find this charge. Refresh the page to see the project's costs.",
     "cost_amount_too_large": "This amount is too large to record. Check the quantity and the rate.",
-    "qc_photo_repeated": "Each photo item needs its own photo. Add a separate photo for each one."
+    "qc_photo_repeated": "Each photo item needs its own photo. Add a separate photo for each one.",
+    "report_period_backwards": "The end date is before the start date. Choose an end date on or after the start date.",
+    "report_period_too_long": "A report covers at most one year. Choose a shorter period.",
+    "report_too_large": "This report has too many rows to download. Choose a shorter period, then try again.",
+    "document_sender_not_customer": "This file came from a number that is not the customer's. Check it before you file it.",
+    "document_request_project_closed": "This project is finished or cancelled, so you cannot ask for its documents.",
+    "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
+    "document_request_nothing_missing": "Every document this step needs is already filed.",
+    "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
+    "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
+    "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
+    "document_request_no_consent": "This customer has not agreed to WhatsApp messages. Record their agreement on their page first.",
+    "document_request_missing": "We could not find what was asked of this customer. Refresh the page and try again.",
+    "document_intake_missing": "We could not find this document. Someone may have filed or rejected it already."
   },
   "auth": {
     "signIn": {
@@ -1003,7 +1018,9 @@
     "inventoryDispatch": "Dispatch",
     "reconciliation": "Reconciliation",
     "projectsSubsidy": "Subsidy approvals",
-    "settingsChecklists": "Quality checklists"
+    "settingsChecklists": "Quality checklists",
+    "reports": "Reports",
+    "projectsDocuments": "Documents to check"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1129,7 +1146,9 @@
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "reconciliation": "Link the Tally records that could not be matched to their orders.",
       "projectsSubsidy": "PM Surya Ghar approvals waiting on the portal or the electricity company",
-      "settingsChecklists": "The items each step's quality check asks for"
+      "settingsChecklists": "The items each step's quality check asks for",
+      "reports": "Leads, quotes, orders, projects and loans over a period, with a file to download",
+      "projectsDocuments": "Check and file the papers customers sent on WhatsApp"
     },
     "progress": {
       "period": {
@@ -1171,7 +1190,19 @@
       "noLimit": "No time limit for the first call is set. Set one for each pipeline on Pipelines in Settings.",
       "waitingPastLimit": "Leads still waiting for a first call past the limit",
       "calledLate": "First calls made late in the last 30 days",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "serviceHeading": "Waiting on the team",
+      "serviceCaption": "What is waiting on the team, by company",
+      "callbacksDue": "Callbacks due now",
+      "ordersHeld": "Orders held for credit",
+      "quotesLapsing": "Quotes running out within a day",
+      "reservationsLapsing": "Stock holds ending within {days} days",
+      "purchaseOrdersOverdue": "Purchase orders more than {days} days late",
+      "ewayBillsMissing": "Dispatches ready but missing an e-way bill",
+      "vouchersUnlinked": "Tally entries waiting to be matched",
+      "oldestSince": "Oldest since {date}",
+      "firstEnds": "First ends {date}",
+      "noneWaiting": "None waiting"
     },
     "pipeline": {
       "empty": "There are no open leads yet.",
@@ -1196,7 +1227,32 @@
       "ordersConfirmed": "Orders confirmed this month",
       "ordersValue": "Value of orders confirmed this month",
       "group": "All companies",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "segmentsHeading": "Sales by business line this month",
+      "segmentsCaption": "Orders confirmed this month by company and business line",
+      "ordersCount": "{count, plural, one {# order confirmed} other {# orders confirmed}}",
+      "segmentsEmpty": "No order has been confirmed this month.",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
+      },
+      "cashHeading": "Money to come in",
+      "outstanding": "Still to come in",
+      "beyond": "More than {days} days past due",
+      "received": "Received this month",
+      "openAgeing": "Open payments due",
+      "agentsHeading": "Agents this month",
+      "agentsCaption": "Each agent's runs and spending on AI by company",
+      "agent": "Agent",
+      "runs": "Runs this month",
+      "spendToday": "AI spending today",
+      "spendMonth": "AI spending this month",
+      "decided": "Suggestions decided in the last {days} days",
+      "unedited": "Approved without a change",
+      "agentsEmpty": "No agent has run this month.",
+      "reportsLink": "Open reports"
     }
   },
   "profile": {
@@ -2539,7 +2595,18 @@
       "qcSignoff": "Quality check signed off",
       "qcReject": "Quality check sent back",
       "costAdd": "Project cost added",
-      "costReverse": "Project cost reversed"
+      "costReverse": "Project cost reversed",
+      "reportExport": "Report downloaded",
+      "documentRequestCreate": "Asked the customer for documents",
+      "documentRequestDeliver": "Sent the ask for documents on WhatsApp",
+      "documentIntakeReceive": "Took in a document sent on WhatsApp",
+      "documentIntakeScan": "Recorded the safety check of a document",
+      "documentIntakeMask": "Kept the covered copy of a document",
+      "documentIntakeClassify": "Sorted a document sent on WhatsApp",
+      "documentTrialSet": "Changed whether every document waits for a person",
+      "documentIntakeFile": "Filed a document sent on WhatsApp",
+      "documentIntakeReject": "Rejected a document sent on WhatsApp",
+      "documentIntakeView": "Opened a document sent on WhatsApp"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2660,7 +2727,10 @@
       "subsidyGateRejected": "Subsidy approval returned",
       "qcSubmitted": "Quality check submitted",
       "qcSignedOff": "Quality check signed off",
-      "qcRejected": "Quality check sent back"
+      "qcRejected": "Quality check sent back",
+      "documentRequestCreated": "Customer asked for documents",
+      "whatsappMediaChecked": "WhatsApp file checked",
+      "documentIntakeRejected": "WhatsApp document rejected"
     },
     "sheet": {
       "title": "{action}",
@@ -3189,7 +3259,19 @@
       "qcRejectReason": "Why it was sent back",
       "costKind": "Kind of cost",
       "reversedLineId": "Reverses an earlier cost",
-      "vendorKind": "Supplier or contractor"
+      "vendorKind": "Supplier or contractor",
+      "report": "Report",
+      "from": "From",
+      "to": "To",
+      "groupBy": "Grouped by",
+      "requirementKeys": "Documents asked for",
+      "intakeState": "Document",
+      "senderIsCustomer": "Sent from the customer's number",
+      "scanClean": "Passed the safety check",
+      "confidencePct": "How sure",
+      "reviewReason": "Why it waits for a person",
+      "documentTrial": "Every document waits for a person",
+      "intakeRejectReason": "Why it was rejected"
     },
     "values": {
       "percent": "{value}%",
@@ -3278,7 +3360,8 @@
         "welcome": "Welcome",
         "opt_out_confirmation": "Stop confirmation",
         "acceptance_code": "Code to accept a quote",
-        "quote_expired": "Quote no longer valid"
+        "quote_expired": "Quote no longer valid",
+        "documents_requested": "Asking for documents"
       },
       "leadChannel": {
         "meta_ads": "Facebook or Instagram ad",
@@ -3594,6 +3677,22 @@
       "vendorKind": {
         "supplier": "Supplier",
         "contractor": "Contractor"
+      },
+      "reportKey": {
+        "funnel": "Leads by source, campaign and caller",
+        "ad_roi": "Results by source and campaign",
+        "quote_to_order": "Quotes to orders",
+        "fulfilment": "Time to deliver orders",
+        "project_cycle": "Days per project step",
+        "loan_status": "Customer loans by status",
+        "subsidy_status": "Subsidy applications by stage",
+        "stock_valuation": "Stock value"
+      },
+      "reportGroup": {
+        "source": "Source",
+        "campaign": "Campaign",
+        "caller": "Caller",
+        "segment": "Business line"
       }
     }
   },
@@ -5322,7 +5421,9 @@
       "finance_recon_match": "Match records from Tally to their orders",
       "agents_promotion_signoff": "Let an agent act on its own",
       "agents_autonomy_demote": "Return agents to approval when their record slips",
-      "projects_cost_write": "Add and reverse project costs"
+      "projects_cost_write": "Add and reverse project costs",
+      "reports_read": "See reports",
+      "documents_classify": "Sort the documents customers send on WhatsApp"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -7643,7 +7744,18 @@
       "handover": "handover"
     },
     "visitOffer": "Our engineer can visit at one of these times:\n{times}\nReply with the number of the time that suits you, and our team will confirm it.",
-    "visitOfferTime": "{number}. {time}"
+    "visitOfferTime": "{number}. {time}",
+    "documentsRequested": {
+      "electricity_bill": "your latest electricity bill",
+      "identity_proof": "a photo of your Aadhaar card or another identity card",
+      "property_papers": "your property papers",
+      "site_photos": "photos of the place where the system will go",
+      "sanctioned_load_letter": "the sanctioned load letter from the power company",
+      "agreement": "the signed agreement",
+      "commissioning_report": "the commissioning report",
+      "net_meter_certificate": "the net meter certificate",
+      "bank_proof": "a bank passbook page or a cancelled cheque"
+    }
   },
   "voice": {
     "title": "Talk to Shakti",
@@ -8358,7 +8470,11 @@
         "avgCost": "Average cost",
         "value": "Value"
       },
-      "dateFuture": "A date after today shows today's stock."
+      "dateFuture": "A date after today shows today's stock.",
+      "download": "Download file",
+      "downloaded": "The file is saved in your downloads.",
+      "fileName": "Stock value {date}.csv",
+      "allTotal": "Total"
     },
     "serial": {
       "title": "Serial number",
@@ -8887,7 +9003,8 @@
       "milestones": "Steps",
       "subsidy": "Subsidy",
       "qc": "Quality checks",
-      "costs": "Costs"
+      "costs": "Costs",
+      "documents": "Documents"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -10529,6 +10646,87 @@
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
       "savedToast": "Requirement saved."
+    },
+    "intakeState": {
+      "pending": "Received",
+      "scanning": "Being checked",
+      "masked": "Waiting for a person",
+      "ready": "Filed",
+      "rejected": "Rejected"
+    },
+    "reviewReason": {
+      "trial": "Every document waits for a person in the first weeks",
+      "sender_not_customer": "Sent from a number that is not the customer's",
+      "not_sure": "We could not tell what it is",
+      "low_confidence": "We are not sure what it is",
+      "kind_not_requested": "Not one of the documents we asked for",
+      "identity_paper": "It shows an identity or bank number"
+    },
+    "queue": {
+      "title": "Documents to check",
+      "intro": "Papers customers sent on WhatsApp that a person needs to look at before they are filed.",
+      "company": "Company",
+      "empty": "No documents are waiting. Papers customers send on WhatsApp appear here when they need a look.",
+      "listLabel": "Documents waiting for a person",
+      "projectHidden": "A project you cannot open",
+      "received": "Sent on {at}",
+      "suggestion": "We think this is {kind} ({percent}% sure).",
+      "noSuggestion": "We could not tell what this paper is.",
+      "asked": "Asked for at {step}: {documents}.",
+      "sensitive": "Identity or bank paper",
+      "open": "Open",
+      "cannotOpen": "Only people who may see identity and bank papers can open this one.",
+      "fileIt": "File it",
+      "reject": "Reject",
+      "loadMore": "Show more",
+      "fileTitle": "File this document",
+      "fileIntro": "Choose what the paper is and what it was asked for. It is filed for this project's customer.",
+      "kind": "What the paper is",
+      "chooseKind": "Choose one",
+      "requirement": "Filed as",
+      "noRequirement": "None of these",
+      "fileSubmit": "File document",
+      "filedToast": "Document filed.",
+      "rejectTitle": "Reject this document",
+      "rejectIntro": "Say why, so the team knows. The copy we kept is removed; the message stays in the chat.",
+      "reason": "Why it is rejected",
+      "rejectSubmit": "Reject document",
+      "rejectedToast": "Document rejected."
+    },
+    "ask": {
+      "heading": "Documents asked for on WhatsApp",
+      "intro": "Ask the customer on WhatsApp for the papers a step still needs. You can ask once a day for each step.",
+      "allFiled": "Everything this step needs is filed.",
+      "missing": "Still needed: {documents}.",
+      "notAsked": "Not asked yet.",
+      "asked": "Asked on {at}.",
+      "outcome": {
+        "queued": "Sent on WhatsApp.",
+        "no_template": "Not sent: no WhatsApp message for asking is set up.",
+        "template_not_approved": "Not sent: the WhatsApp message is not approved yet.",
+        "no_chat": "Not sent: the customer has no WhatsApp chat with us.",
+        "opted_out": "Not sent: the customer asked us to stop WhatsApp messages.",
+        "no_consent": "Not sent: the customer has not agreed to WhatsApp messages.",
+        "sending": "Being sent."
+      },
+      "fulfilled": "Everything asked for came in.",
+      "replaced": "A newer ask replaced this one.",
+      "askButton": "Ask on WhatsApp",
+      "askLabel": "Ask on WhatsApp for {step}",
+      "askedToast": "Asked the customer on WhatsApp.",
+      "waiting": "{count, plural, one {# document from this customer waits for a person.} other {# documents from this customer wait for a person.}}",
+      "openQueue": "Check documents"
+    },
+    "trial": {
+      "heading": "Documents sent on WhatsApp",
+      "intro": "While this is on, every paper a customer sends on WhatsApp waits for a person, however sure we are of it. Keep it on for the first two weeks of live use, then switch it off so clear papers are filed on their own.",
+      "company": "Company",
+      "label": "Every document waits for a person",
+      "on": "On: every document waits for a person.",
+      "off": "Off: clear papers from the customer's own number are filed on their own.",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "savedToast": "Saved."
     }
   },
   "stockValuation": {
@@ -11014,5 +11212,130 @@
     "boundsWrong": "Enter whole or decimal numbers, the lowest not above the highest.",
     "tooMany": "A checklist holds up to 40 items.",
     "noneNote": "Publishing with no items takes the checklist off this step."
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "Figures for one company over a period, counted from the records you can see.",
+    "library": "Reports you can open",
+    "libraryEmpty": "None of the reports covers the work your role sees. Ask an Executive if you need one.",
+    "entries": {
+      "funnel": {
+        "title": "Leads by source, campaign and caller",
+        "line": "Leads that came in during the period, and how many were qualified, quoted, won and lost."
+      },
+      "ad_roi": {
+        "title": "Results by source and campaign",
+        "line": "Leads from each source and campaign, those won, and the orders confirmed from them."
+      },
+      "quote_to_order": {
+        "title": "Quotes to orders",
+        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+      },
+      "fulfilment": {
+        "title": "Time to deliver orders",
+        "line": "Orders confirmed in the period, the days from confirming each to its last delivery, and how long the open ones have waited."
+      },
+      "project_cycle": {
+        "title": "Days per project step",
+        "line": "For projects started in the period, how many days each step took after the step before it, and how long each subsidy approval took to be answered."
+      },
+      "loan_status": {
+        "title": "Customer loans by status",
+        "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
+      },
+      "subsidy_status": {
+        "title": "Subsidy applications by stage",
+        "line": "PM Surya Ghar applications opened in the period, the stage each is at now, and how long the oldest has waited there."
+      },
+      "stock_valuation": {
+        "title": "Stock value",
+        "line": "What one company's stock is worth at the close of a date, per hub and category."
+      },
+      "ageing": {
+        "title": "Payments due by age",
+        "line": "What each customer still owes, by how long ago it fell due."
+      }
+    },
+    "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
+    "filters": "Choose the company, dates and grouping",
+    "company": "Company",
+    "from": "From",
+    "to": "To",
+    "groupBy": "Group by",
+    "segment": "Business line",
+    "allSegments": "All business lines",
+    "apply": "Show report",
+    "download": "Download file",
+    "downloaded": "The file is saved in your downloads.",
+    "fileName": "{report} {from} to {to}.csv",
+    "dateMissing": "Enter the date as DD-MM-YYYY.",
+    "periodBackwards": "The end date is before the start date.",
+    "periodTooLong": "A report covers at most one year. Choose a shorter period.",
+    "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
+    "empty": "Nothing to show for this period.",
+    "projectsStarted": "Projects started in the period: {count}",
+    "totals": "All",
+    "totalOf": "{column}, all",
+    "caption": {
+      "funnel": "Leads by group",
+      "ad_roi": "Leads and orders by source and campaign",
+      "quote_to_order": "Quotes and orders by group",
+      "fulfilment": "Orders and days to deliver by business line",
+      "project_cycle": "Days per project step",
+      "subsidyGates": "Days for each subsidy approval",
+      "loan_status": "Customer loans by status",
+      "subsidy_status": "Subsidy applications by stage"
+    },
+    "groups": {
+      "source": "Source",
+      "campaign": "Campaign",
+      "caller": "Caller",
+      "segment": "Business line"
+    },
+    "none": {
+      "source": "No source",
+      "campaign": "No campaign",
+      "caller": "Not assigned"
+    },
+    "segments": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop solar",
+      "commercial_epc": "Commercial solar projects",
+      "dealer_wholesale": "Dealers and wholesale"
+    },
+    "columns": {
+      "leads": "Leads",
+      "qualified": "Qualified",
+      "quoted": "Quoted",
+      "won": "Won",
+      "lost": "Lost",
+      "source": "Source",
+      "campaign": "Campaign",
+      "orders": "Orders confirmed",
+      "delivered": "Delivered in full",
+      "ordersValue": "Value of orders",
+      "quotes": "Quotes",
+      "accepted": "Accepted",
+      "rate": "Orders per 100 quotes",
+      "step": "Step",
+      "done": "Done",
+      "skipped": "Skipped",
+      "open": "Still open",
+      "medianDays": "Usual days (median)",
+      "p90Days": "Days for 9 in 10 orders",
+      "state": "Status",
+      "loans": "Loans",
+      "oldestDays": "Days the oldest has waited",
+      "openOrders": "Still open",
+      "oldestOpenDays": "Days the oldest open order has waited",
+      "stage": "Stage",
+      "applications": "Applications",
+      "gate": "Approval",
+      "approved": "Approved",
+      "returned": "Returned",
+      "waiting": "Waiting for approval",
+      "notSent": "Not sent yet",
+      "answerDays": "Usual days from sending to answer (median)"
+    }
   }
 }

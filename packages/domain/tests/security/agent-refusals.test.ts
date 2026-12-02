@@ -51,7 +51,11 @@ function isRestricted(key: PermissionKey): boolean {
 function needs(command: AnyCommand): PermissionKey[] {
   const own =
     typeof command.permission === 'string' ? [command.permission] : command.permission.keys;
-  return [...own, ...(command.alsoRequires ?? []).map((a) => a.permission)];
+  return [
+    ...own,
+    ...(command.alsoRequires ?? []).map((a) => a.permission),
+    ...(command.alsoRequiresByInput?.keys ?? []),
+  ];
 }
 
 const RESTRICTED: AnyCommand[] = Object.values(commands as Record<string, AnyCommand>)
@@ -153,6 +157,12 @@ const J6_COST_INPUTS: Record<string, unknown> = {
 };
 
 const INPUTS: Record<string, unknown> = {
+  // RP1a: the stock valuation's download names `finance.cost.read`.
+  'reports.report.export': {
+    report: 'stock_valuation',
+    entityId: 1,
+    filters: { asOf: '2031-01-31' },
+  },
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
@@ -755,6 +765,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     position: 1,
     active: true,
   },
+  // J7: asking a customer for documents, and the company's trial, are people's alone.
+  'documents.request.create': { entityId: 1, projectId: newId(), stepKey: 'survey' },
+  'documents.trial.set': { entityId: 1, trial: false },
+  'documents.intake.file': {
+    entityId: 1,
+    intakeId: newId(),
+    kind: 'electricity_bill',
+    requirementKey: null,
+  },
+  'documents.intake.reject': { entityId: 1, intakeId: newId(), reason: 'Refused reason' },
+  'documents.intake.view': { entityId: 1, intakeId: newId() },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {
@@ -841,6 +862,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.recon.unlink': { entityId: 1, voucherId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
+  // RP1a: a report's audited download.
+  'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -1552,6 +1575,28 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
     'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
+    // J7: a customer's WhatsApp document, taken in, kept masked and filed or queued by the
+    // platform alone, and the ask for documents it sends.
+    'documents.request.deliver': { entityId: 1, requestId: newId(), documents: 'Refused words' },
+    'documents.intake.receive': { entityId: 1, fileId: newId() },
+    'documents.intake.scan': { entityId: 1, intakeId: newId() },
+    'documents.intake.mask': {
+      entityId: 1,
+      intakeId: newId(),
+      fileId: newId(),
+      stored: {
+        bucket: 'refused',
+        key: '1/customer_document/x.jpg',
+        contentType: 'image/jpeg',
+        size: 1,
+        sha256: 'a'.repeat(64),
+      },
+    },
+    'documents.intake.classify': {
+      entityId: 1,
+      intakeId: newId(),
+      answer: { kind: 'electricity_bill', confidence: 0.9 },
+    },
     // J9: the visit reminders the day before, the platform's alone.
     'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.
