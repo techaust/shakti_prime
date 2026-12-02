@@ -38,7 +38,7 @@ import type { Auth } from '../src/auth/create-auth';
 import { authDeviceStore } from '../src/auth/mobile-devices';
 import { parseMobileKeys, type MobileKeys } from '../src/auth/mobile-keys';
 import { signMobileAccessToken } from '../src/auth/mobile-tokens';
-import { presignUpload } from '../src/files/uploads';
+import { completeUploadFor, presignUpload } from '../src/files/uploads';
 import type { Env } from '../src/realtime/keys';
 import { syncPullRoute, syncPushRoute, type SyncRouteDeps } from '../src/sync/routes';
 
@@ -294,6 +294,57 @@ async function readyFile(by: Principal, purpose: string): Promise<string> {
       values (${id}, ${E}, ${purpose}, 'test', ${`test/${id}`}, 'site.png',
               ${purpose === 'signature' ? 'image/png' : 'image/jpeg'}, 1, ${'f'.repeat(64)}, 'ready',
               ${by.id})`,
+  );
+  return id;
+}
+
+type FieldPurpose = 'survey_photo' | 'signature' | 'arrival_photo' | 'qc_photo';
+
+/**
+ * A field photo uploaded as the phone does it (F4's pipeline): `/files/presign`, the bytes to the
+ * store, `/files/:id/complete`. Its checks are left running (`scanning`): the phone sends the
+ * command naming it in the same round, before the file check worker has run.
+ */
+async function uploaded(by: Phone, purpose: FieldPurpose): Promise<string> {
+  const store = memoryFileStore();
+  const png = purpose === 'signature';
+  const bytes = new Uint8Array(Buffer.from(`${purpose} ${newId()}`));
+  const contentType = png ? 'image/png' : 'image/jpeg';
+  const call = { requestId: newId(), options: {} };
+  const slot = await presignUpload(
+    by.principal,
+    {
+      entityId: E,
+      purpose,
+      name: png ? 'signature.png' : 'photo.jpg',
+      contentType,
+      size: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      capture: { at: new Date().toISOString(), lat: 26.9, lng: 75.8, accuracyM: 10 },
+    },
+    call,
+    store,
+  );
+  const [row] = await asMigrator(
+    (m) => m<{ key: string }[]>`select key from files where id = ${slot.fileId}`,
+  );
+  await store.put(row?.key ?? '', bytes, contentType);
+  const file = await completeUploadFor(by.principal, slot.fileId, purpose, call, store);
+  expect(file.status).toBe('scanning');
+  return slot.fileId;
+}
+
+/** A newer version of this run's checklist, with a yes or no item and a photo item. */
+async function publishChecklist(version: number): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
+      values (${id}, ${E}, 'farmer_pumps', ${STEP}, ${version},
+              '[{"key": "earthing", "label": "Earthing done", "kind": "yes_no", "min": null, "max": null},
+                {"key": "panel", "label": "Photo of the panel", "kind": "photo_required", "min": null, "max": null}]'::jsonb,
+              ${office.id})`,
   );
   return id;
 }
@@ -655,6 +706,146 @@ describe('the push of the F3 commands', () => {
       server: { state: 'delivered' },
     });
     expect(await deliveredEvents(second)).toBe(1);
+  });
+});
+
+describe('the F3 commands with a photo just uploaded', () => {
+  const answered = (results: SyncCommandResult[]) =>
+    results.map((r) =>
+      r.status === 'conflict'
+        ? `conflict:${r.reason}`
+        : r.status === 'rejected'
+          ? `rejected:${r.error.reason ?? r.error.code}`
+          : r.status,
+    );
+
+  it('applies each command naming a file whose checks are still running, as the phone sends it', async () => {
+    const engineer = await phone('field_engineer');
+    const job = await makeJob([engineer.principal.id]);
+    const checklistId = await publishChecklist(10);
+    const dispatch = await inTransit(job);
+    const surveyId = newId();
+    const photoId = newId();
+    const batch = [
+      command('projects.survey.save', surveyId, {
+        entityId: E,
+        projectId: job.id,
+        surveyId,
+        answers: { drive: 'solar' },
+        editedAt: { drive: new Date().toISOString() },
+      }),
+      command('projects.survey.photo.add', photoId, {
+        entityId: E,
+        projectId: job.id,
+        surveyId,
+        photoId,
+        fileId: await uploaded(engineer, 'survey_photo'),
+        requirementCode: 'site_photos',
+      }),
+      command('projects.qc.submit', job.steps[STEP] ?? '', {
+        entityId: E,
+        projectId: job.id,
+        milestoneKey: STEP,
+        checklistId,
+        answers: [
+          { key: 'earthing', value: true },
+          { key: 'panel', value: [await uploaded(engineer, 'qc_photo')] },
+        ],
+      }),
+      command('inventory.dispatch.arrive', dispatch, {
+        entityId: E,
+        projectId: job.id,
+        dispatchId: dispatch,
+        arrivalPhotoFileId: await uploaded(engineer, 'arrival_photo'),
+      }),
+      command('projects.handover.sign', job.steps.handover ?? '', {
+        entityId: E,
+        projectId: job.id,
+        signatureId: newId(),
+        fileId: await uploaded(engineer, 'signature'),
+        signerName: 'Customer at the site',
+      }),
+    ];
+    expect(answered(await pushed(engineer, batch))).toEqual([
+      'applied',
+      'applied',
+      'applied',
+      'applied',
+      'applied',
+    ]);
+    // A file its checks refused afterwards is refused by the next command naming it.
+    const refused = await uploaded(engineer, 'signature');
+    await asMigrator((m) => m`update files set status = 'rejected' where id = ${refused}`);
+    const again = await pushed(engineer, [
+      command('projects.handover.sign', job.steps.handover ?? '', {
+        entityId: E,
+        projectId: job.id,
+        signatureId: newId(),
+        fileId: refused,
+        signerName: 'Customer at the site',
+      }),
+    ]);
+    expect(answered(again)).toEqual(['rejected:signature_file']);
+  });
+
+  it('answers a newer checklist, and a job on hold, with the command’s own reason for the phone to name', async () => {
+    const engineer = await phone('field_engineer');
+    const job = await makeJob([engineer.principal.id]);
+    const older = await publishChecklist(11);
+    await publishChecklist(12);
+    const qc = command('projects.qc.submit', job.steps[STEP] ?? '', {
+      entityId: E,
+      projectId: job.id,
+      milestoneKey: STEP,
+      checklistId: older,
+      answers: [
+        { key: 'earthing', value: true },
+        { key: 'panel', value: [await uploaded(engineer, 'qc_photo')] },
+      ],
+    });
+    const [changed] = await pushed(engineer, [qc]);
+    expect(changed).toMatchObject({
+      status: 'rejected',
+      error: { code: 'conflict', reason: 'qc_checklist_changed' },
+    });
+
+    // The office puts the job on hold before the phone's survey and signature arrive.
+    const surveyId = newId();
+    await pushed(engineer, [
+      command('projects.survey.save', surveyId, {
+        entityId: E,
+        projectId: job.id,
+        surveyId,
+        answers: { drive: 'grid' },
+        editedAt: { drive: new Date().toISOString() },
+      }),
+    ]);
+    await asMigrator(
+      (m) => m`update projects set state = 'on_hold', hold_reason = 'The customer asked to wait'
+        where id = ${job.id}`,
+    );
+    const held = await pushed(engineer, [
+      command('projects.survey.save', surveyId, {
+        entityId: E,
+        projectId: job.id,
+        surveyId,
+        answers: { drive: 'solar' },
+        editedAt: { drive: new Date().toISOString() },
+      }),
+      command('projects.handover.sign', job.steps.handover ?? '', {
+        entityId: E,
+        projectId: job.id,
+        signatureId: newId(),
+        fileId: await uploaded(engineer, 'signature'),
+        signerName: 'Customer at the site',
+      }),
+      { ...qc, idempotencyKey: crypto.randomUUID() },
+    ]);
+    expect(answered(held)).toEqual([
+      'rejected:survey_project_not_active',
+      'rejected:signature_project_not_active',
+      'rejected:qc_project_not_active',
+    ]);
   });
 });
 

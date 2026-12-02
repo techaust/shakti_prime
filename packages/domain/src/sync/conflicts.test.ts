@@ -185,6 +185,15 @@ describe('the answer to a failed command', () => {
       status: 'conflict',
       reason: 'state_changed',
     });
+    // F3: a command's own refusal keeps its reason, under either rule; another is a change of state.
+    for (const rule of ['state', 'fields'] as const) {
+      expect(
+        answerFailure(conflict('qc_checklist_changed'), rule, false, ['qc_checklist_changed']),
+      ).toEqual({ status: 'rejected', code: 'conflict', reason: 'qc_checklist_changed' });
+    }
+    expect(
+      answerFailure(conflict('qc_step_closed'), 'state', true, ['qc_checklist_changed']),
+    ).toEqual({ status: 'conflict', reason: 'state_changed' });
     expect(answerFailure(conflict('concurrent_change'), 'state', true)).toEqual({
       status: 'rejected',
       code: 'conflict',

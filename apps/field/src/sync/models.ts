@@ -218,6 +218,14 @@ export class OutboxModel extends Model {
     const parsed = JSON.parse(value) as unknown;
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
   }
+  /**
+   * F3: the record the command belongs to (a survey photo's survey), whose later commands wait
+   * while this one is in the outbox; null for most commands.
+   */
+  get parentId(): string | null {
+    const value = this._getRaw('parent_id');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
 }
 
 export const MODEL_CLASSES = [

@@ -6,9 +6,10 @@ import {
   SurveyPhotoDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, notInArray } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { UNUSABLE_UPLOAD_STATUSES } from '../../files/own-upload';
 import { transition } from '../../state-machines/define-machine';
 import { surveyMachine } from '../../state-machines/machines/survey';
 import { personActor } from './project-shared';
@@ -22,7 +23,7 @@ import {
 
 /**
  * The photos of a project's survey (F3, docs/03-roadmap-appendix/phase4.md §8.4): each the
- * person's own checked `survey_photo`, with its place and time on the file (`files.captured_*`),
+ * person's own uploaded `survey_photo` (its upload completed and not refused by its checks), with its place and time on the file (`files.captured_*`),
  * added and removed only while the survey is open. A photo tagged `site_photos` meets J3's
  * requirement of that key on the survey step (`app.documents_missing()`); any other tag is
  * refused. People only.
@@ -58,7 +59,7 @@ async function readPhoto(
   return row;
 }
 
-/** `projects.survey.photo.add`: the person's own checked survey photo on the open survey. */
+/** `projects.survey.photo.add`: the person's own uploaded survey photo on the open survey. */
 export const addSurveyPhoto = defineCommand({
   name: 'projects.survey.photo.add',
   permission: 'projects.write',
@@ -94,14 +95,14 @@ export const addSurveyPhoto = defineCommand({
           eq(f.id, input.fileId),
           eq(f.entityId, project.entityId),
           eq(f.purpose, 'survey_photo'),
-          eq(f.status, 'ready'),
+          notInArray(f.status, [...UNUSABLE_UPLOAD_STATUSES]),
           eq(f.createdBy, ctx.principal.id),
           isNull(f.deletedAt),
         ),
       )
       .limit(1);
     if (!file) {
-      throw new DomainError('validation_failed', 'not the person’s own checked survey photo', {
+      throw new DomainError('validation_failed', 'not the person’s own usable survey photo', {
         reason: 'survey_photo_file',
       });
     }

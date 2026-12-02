@@ -1012,6 +1012,12 @@ export const FIELD_JOBS_JOURNEY = {
   },
   customer: 'Journey field survey customer',
   signer: 'Journey signer',
+  /** The delivery of each project's order, its arrival recorded in the field app. */
+  dispatchIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30d00',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30d01',
+    phone: '01990000-0000-7000-8000-0000e2f30d02',
+  },
 } as const;
 
 /**

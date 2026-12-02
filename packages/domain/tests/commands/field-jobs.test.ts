@@ -117,11 +117,12 @@ async function person(
 
 let seq = 0;
 
-/** A ready file of the purpose the person uploaded. */
+/** A file of the purpose the person uploaded, its checks passed (`ready`) unless said. */
 async function file(
   by: Principal,
   purpose: 'arrival_photo' | 'survey_photo' | 'signature',
   entityId = E,
+  status: 'ready' | 'scanning' | 'pending' | 'rejected' = 'ready',
 ): Promise<string> {
   const id = newId();
   await asMigrator(
@@ -130,11 +131,14 @@ async function file(
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${entityId}, ${purpose}, 'test', ${`test/${id}`}, 'site.jpg',
-              ${purpose === 'signature' ? 'image/png' : 'image/jpeg'}, 1, ${'c'.repeat(64)}, 'ready',
+              ${purpose === 'signature' ? 'image/png' : 'image/jpeg'}, 1, ${'c'.repeat(64)}, ${status},
               ${by.id})`,
   );
   return id;
 }
+
+/** F4's rule for a file named in a command: its upload completed and its checks did not refuse it. */
+const UNUSABLE = ['pending', 'rejected'] as const;
 
 /** A tracked pump of this run with a 12-month warranty, one serial in stock. */
 async function pumpInStock(): Promise<{ itemId: string; serialNo: string }> {
@@ -360,6 +364,30 @@ describe('inventory.dispatch.arrive', () => {
     const replay = await arrive(eng, again, second, key);
     expect(replay).toEqual(first);
     expect(await deliveredEvents(again.dispatchId)).toEqual([{ n: 1 }]);
+  });
+
+  it('takes a photo whose checks are still running, by the command and the definer, and refuses one not uploaded or refused', async () => {
+    for (const status of UNUSABLE) {
+      const job = await deliveryOf();
+      const photo = await file(eng, 'arrival_photo', E, status);
+      await expect(arrive(eng, job, photo)).rejects.toMatchObject({
+        details: { reason: 'arrival_photo_missing' },
+      });
+      await expect(
+        direct(eng, sql`select app.dispatch_arrive(${job.dispatchId}::uuid, ${photo}::uuid)`),
+      ).rejects.toMatchObject({ details: { reason: 'arrival_photo_missing' } });
+      expect(await stateOf('dispatches', job.dispatchId)).toBe('in_transit');
+    }
+    const job = await deliveryOf();
+    await arrive(eng, job, await file(eng, 'arrival_photo', E, 'scanning'));
+    expect(await stateOf('dispatches', job.dispatchId)).toBe('delivered');
+    const other = await deliveryOf();
+    const scanning = await file(eng, 'arrival_photo', E, 'scanning');
+    await direct(
+      eng,
+      sql`select app.dispatch_arrive(${other.dispatchId}::uuid, ${scanning}::uuid)`,
+    );
+    expect(await stateOf('dispatches', other.dispatchId)).toBe('delivered');
   });
 
   it('is refused to an engineer not on the project, in another company, and to every agent', async () => {
@@ -600,6 +628,25 @@ describe('a confirmed visit puts its engineer on the project', () => {
       endsAt: new Date(`${day}T15:00:00+05:30`).toISOString(),
     });
     expect(await people()).toEqual([eng.id, eng2.id, stranger.id].sort());
+    // The project's audit rows record its whole set of people before and after, as J1's assign.
+    const audit = await asMigrator(
+      (m) => m<{ command: string; before: unknown; after: unknown }[]>`
+        select command, before_json as before, after_json as after from audit_logs
+         where aggregate_id = ${projectId} and command like 'projects.slot.%'
+         order by created_at`,
+    );
+    expect(audit).toEqual([
+      {
+        command: 'projects.slot.confirm',
+        before: { assigneeIds: [eng.id] },
+        after: { assigneeIds: [eng.id, eng2.id].sort() },
+      },
+      {
+        command: 'projects.slot.move',
+        before: { assigneeIds: [eng.id, eng2.id].sort() },
+        after: { assigneeIds: [eng.id, eng2.id, stranger.id].sort() },
+      },
+    ]);
     // The definer is a scheduler's alone.
     await expect(
       asPrincipal(eng, ({ tx }) =>
@@ -791,6 +838,51 @@ describe('the site survey', () => {
     expect(kept).toEqual([{ removed: true }]);
   });
 
+  it('takes a photo whose checks are still running, refuses one not uploaded or refused, and stops counting a site photo its checks refused later', async () => {
+    const projectId = await projectOnly();
+    const surveyId = newId();
+    await save(eng, projectId, { drive: 'solar' }, { drive: at(1) }, surveyId);
+    const missing = async () =>
+      (
+        (await asPrincipal(eng, ({ tx }) =>
+          tx.execute(
+            sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`,
+          ),
+        )) as unknown as { k: string }[]
+      ).map((r) => r.k);
+    const add = (fileId: string) =>
+      run<{ id: string }>(eng, addSurveyPhoto, {
+        entityId: E,
+        projectId,
+        surveyId,
+        photoId: newId(),
+        fileId,
+        requirementCode: 'site_photos',
+      });
+    // The insert policy holds the same rule for a statement of the person's own.
+    const insert = (fileId: string) =>
+      asPrincipal(eng, ({ tx }) =>
+        tx.execute(sql`insert into survey_photos (id, entity_id, survey_id, project_id, file_id,
+                         added_by, added_at)
+                       values (${newId()}, ${E}, ${surveyId}, ${projectId}, ${fileId}, ${eng.id},
+                               now())`),
+      );
+    for (const status of UNUSABLE) {
+      await expect(add(await file(eng, 'survey_photo', E, status))).rejects.toMatchObject({
+        details: { reason: 'survey_photo_file' },
+      });
+      await expect(insert(await file(eng, 'survey_photo', E, status))).rejects.toThrow();
+    }
+    await insert(await file(eng, 'survey_photo', E, 'scanning'));
+    expect(await missing()).toContain('site_photos');
+    const scanning = await file(eng, 'survey_photo', E, 'scanning');
+    await add(scanning);
+    expect(await missing()).not.toContain('site_photos');
+    // Its checks refuse it afterwards: it no longer meets the requirement.
+    await asMigrator((m) => m`update files set status = 'rejected' where id = ${scanning}`);
+    expect(await missing()).toContain('site_photos');
+  });
+
   it('is refused to a person not on the project, in another company, and to every agent', async () => {
     const projectId = await projectOnly();
     const surveyId = newId();
@@ -884,6 +976,39 @@ describe('projects.handover.sign', () => {
         where aggregate_id = ${first.id}`,
     );
     expect(rows.map((r) => r.after)).toEqual([{ milestoneKey: 'handover' }]);
+  });
+
+  it('takes a signature whose checks are still running, and refuses one not uploaded or refused', async () => {
+    const { itemId } = await pumpInStock();
+    const { projectId } = await orderAndProject(itemId);
+    const sign = (fileId: string) =>
+      run<{ id: string }>(eng, signHandover, {
+        entityId: E,
+        projectId,
+        signatureId: newId(),
+        fileId,
+        signerName: 'Customer at the site',
+      });
+    for (const status of UNUSABLE) {
+      await expect(sign(await file(eng, 'signature', E, status))).rejects.toMatchObject({
+        details: { reason: 'signature_file' },
+      });
+    }
+    const [step] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from project_milestones
+        where project_id = ${projectId} and key = 'handover'`,
+    );
+    const refused = await file(eng, 'signature', E, 'rejected');
+    await expect(
+      asPrincipal(eng, ({ tx }) =>
+        tx.execute(sql`insert into project_signatures (id, entity_id, project_id, milestone_id, file_id,
+                         signer_name, recorded_by)
+                       values (${newId()}, ${E}, ${projectId}, ${step?.id ?? ''}, ${refused},
+                               'Customer at the site', ${eng.id})`),
+      ),
+    ).rejects.toThrow();
+    const signed = await sign(await file(eng, 'signature', E, 'scanning'));
+    expect(signed.id).toBeTruthy();
   });
 });
 

@@ -40,7 +40,8 @@ import {
  * F3 (docs/runs/phase4/f3-field-jobs.md point 1): the people of a confirmed visit, its engineer or
  * each member of its crew, put on its project when they are not on it already
  * (`app.slot_assign_people()`), so the person on the visit reads the project, its steps, its site
- * and its dispatch through the one `own` predicate. Nobody is taken off.
+ * and its dispatch through the one `own` predicate. Nobody is taken off. The project's audit row
+ * records its whole set of people before and after, as J1's assign does.
  */
 async function assignVisitPeople(
   ctx: CommandContext,
@@ -48,15 +49,18 @@ async function assignVisitPeople(
 ): Promise<void> {
   if (slot.state !== 'confirmed') return;
   const [row] = (await ctx.tx.execute(
-    sql`select app.slot_assign_people(${slot.id}::uuid) as added`,
-  )) as unknown as { added: string[] | null }[];
-  const added = row?.added ?? [];
-  if (added.length === 0) return;
+    sql`select app.slot_assign_people(${slot.id}::uuid) as people`,
+  )) as unknown as { people: { before: string[]; after: string[] } | null }[];
+  const people = row?.people;
+  if (people === null || people === undefined || people.after.length === people.before.length) {
+    return;
+  }
   ctx.audit({
     aggregateType: 'project',
     aggregateId: slot.projectId,
     entityId: slot.entityId,
-    after: { assigneeIds: [...added].sort() },
+    before: { assigneeIds: people.before },
+    after: { assigneeIds: people.after },
   });
 }
 

@@ -77,7 +77,17 @@ export interface SyncCommandSpec {
    * is a transition, `state`, in the `surveys` collection, whose edits merge by `fields`).
    */
   conflict?: ConflictRule;
+  /**
+   * F3: the command's own `conflict` refusals that say something other than its record moving on
+   * (a newer checklist published, the job put on hold). Each is answered as a refusal with its
+   * reason, which the phone names in a sentence of its own, never as `state_changed`: the record
+   * the phone holds would show nothing to compare (a quality check is sent under its step's id).
+   */
+  refusals?: readonly string[];
 }
+
+/** F3: the survey's commands refused because its job is on hold or closed. */
+const SURVEY_REFUSALS = ['survey_project_not_active'] as const;
 
 export interface SyncCollectionSpec {
   collection: BuiltSyncCollection;
@@ -273,7 +283,13 @@ const projectMilestones: SyncCollectionSpec = {
     ),
   conflict: 'state',
   // F3: the customer's signature at handover is pushed with the steps.
-  commands: [{ command: completeMilestone }, { command: signHandover }],
+  commands: [
+    { command: completeMilestone },
+    {
+      command: signHandover,
+      refusals: ['signature_project_not_active', 'signature_no_handover_step'],
+    },
+  ],
 };
 
 // ---- customer_sites ---------------------------------------------------------------------------
@@ -581,7 +597,19 @@ const qcInspections: SyncCollectionSpec = {
       })),
     ),
   conflict: 'state',
-  commands: [{ command: submitQc }],
+  // J6's refusals of a quality check, each with its own sentence on the phone.
+  commands: [
+    {
+      command: submitQc,
+      refusals: [
+        'qc_project_not_active',
+        'qc_step_closed',
+        'qc_no_checklist',
+        'qc_checklist_changed',
+        'qc_already_submitted',
+      ],
+    },
+  ],
 };
 
 /**
@@ -654,8 +682,8 @@ const surveys: SyncCollectionSpec = {
     ),
   conflict: 'fields',
   commands: [
-    { command: saveSurvey, merge: surveyMerge },
-    { command: submitSurvey, conflict: 'state' },
+    { command: saveSurvey, merge: surveyMerge, refusals: SURVEY_REFUSALS },
+    { command: submitSurvey, conflict: 'state', refusals: SURVEY_REFUSALS },
   ],
 };
 
@@ -691,7 +719,10 @@ const surveyPhotos: SyncCollectionSpec = {
       })),
     ),
   conflict: 'state',
-  commands: [{ command: addSurveyPhoto }, { command: removeSurveyPhoto }],
+  commands: [
+    { command: addSurveyPhoto, refusals: SURVEY_REFUSALS },
+    { command: removeSurveyPhoto, refusals: SURVEY_REFUSALS },
+  ],
 };
 
 /**
