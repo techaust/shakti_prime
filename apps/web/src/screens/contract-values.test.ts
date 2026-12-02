@@ -1,5 +1,9 @@
 import {
   DOCUMENT_FLOWS,
+  // J7 document collection on WhatsApp
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REQUEST_SEND_OUTCOMES,
+  DOCUMENT_REVIEW_REASONS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEP_KEYS,
@@ -34,6 +38,7 @@ import {
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_ROLE_KEYS,
+  AGENT_DEMOTION_CAUSES,
   AGENT_FILTER_REASONS,
   AGENT_RUN_OUTCOMES,
   SHADOW_REPORT_MAX_DAYS,
@@ -191,10 +196,20 @@ import {
   EXPENSE_CLAIM_MAX_LINES,
   ExpenseCategorySchema,
   ExpenseClaimStateSchema,
+  // FN5 expense approval and reimbursement
+  ExpenseApprovalViewSchema,
+  EXPENSE_REJECTION_REASON_MAX,
+  EXPENSE_REJECTION_REASON_MIN,
   // J1 projects
   MilestoneStateSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
+  // J6 QC and cost lines
+  CHECKLIST_ITEMS_MAX,
+  ChecklistItemKindSchema,
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectStateSchema,
   // Q1 labels
   LABEL_REPRINT_MAX,
@@ -311,6 +326,7 @@ import {
   TRIAGE_PROPOSAL_KIND_VALUES,
   AGENT_ACTION_STATE_VALUES,
   AGENT_RUN_OUTCOME_VALUES,
+  AGENT_DEMOTION_CAUSE_VALUES,
   AGENT_SETTING_SOURCE_VALUES,
   KNOWLEDGE_FILE_STATE_VALUES,
   PLAYBOOK_AUDIENCE_VALUES,
@@ -364,6 +380,10 @@ import {
   EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
   EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
   EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
+  // FN5 expense approval and reimbursement
+  EXPENSE_APPROVAL_VIEWS as EXPENSE_APPROVAL_VIEWS_WEB,
+  EXPENSE_REJECTION_REASON_MAX as EXPENSE_REJECTION_REASON_MAX_WEB,
+  EXPENSE_REJECTION_REASON_MIN as EXPENSE_REJECTION_REASON_MIN_WEB,
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
@@ -380,6 +400,12 @@ import {
   ACTIVE_LOAN_STATE_VALUES,
   CUSTOMER_LOAN_STATES as CUSTOMER_LOAN_STATES_WEB,
   LOAN_DISPATCH_GATES as LOAN_DISPATCH_GATES_WEB,
+  // J6 QC and cost lines
+  CHECKLIST_ITEM_KINDS,
+  CHECKLIST_ITEMS_MAX_WEB,
+  COST_LINE_KINDS,
+  QC_INSPECTION_STATES as QC_INSPECTION_STATES_WEB,
+  VENDOR_KINDS,
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   AGEING_KINDS as AGEING_KINDS_WEB,
@@ -401,6 +427,12 @@ import {
   DOCUMENT_STEPS as DOCUMENT_STEPS_WEB,
   SENSITIVE_DOCUMENT_KINDS as SENSITIVE_DOCUMENT_KINDS_WEB,
 } from './document-values';
+// J7 document collection on WhatsApp
+import {
+  DOCUMENT_INTAKE_STATES as DOCUMENT_INTAKE_STATES_WEB,
+  DOCUMENT_REQUEST_SEND_OUTCOMES as DOCUMENT_REQUEST_SEND_OUTCOMES_WEB,
+  DOCUMENT_REVIEW_REASONS as DOCUMENT_REVIEW_REASONS_WEB,
+} from './document-collection-values';
 import {
   BARCODE_MAX_LENGTH,
   ITEM_SPEC_FIELDS,
@@ -459,6 +491,7 @@ describe('the contract values copied for the browser', () => {
     expect(AGENT_ACTION_STATE_VALUES).toEqual(AGENT_ACTION_STATES);
     expect(AGENT_RUN_OUTCOME_VALUES).toEqual(AGENT_RUN_OUTCOMES);
     expect(AGENT_FILTER_REASON_VALUES).toEqual(AGENT_FILTER_REASONS);
+    expect(AGENT_DEMOTION_CAUSE_VALUES).toEqual(AGENT_DEMOTION_CAUSES);
     expect(TRIAGE_PROPOSAL_KIND_VALUES).toEqual(TRIAGE_PROPOSAL_KINDS);
     expect(SHADOW_REPORT_MAX_DAYS_VALUE).toBe(SHADOW_REPORT_MAX_DAYS);
     expect(KNOWLEDGE_FILE_STATE_VALUES).toEqual(KNOWLEDGE_FILE_STATES);
@@ -531,6 +564,10 @@ describe('the contract values copied for the browser', () => {
     // J3 customer documents and requirements
     expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
     expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
+    // J7 document collection on WhatsApp
+    expect(DOCUMENT_INTAKE_STATES_WEB).toEqual(DOCUMENT_INTAKE_STATES);
+    expect(DOCUMENT_REVIEW_REASONS_WEB).toEqual(DOCUMENT_REVIEW_REASONS);
+    expect(DOCUMENT_REQUEST_SEND_OUTCOMES_WEB).toEqual(DOCUMENT_REQUEST_SEND_OUTCOMES);
     expect(DOCUMENT_REQUIREMENT_KEYS_WEB).toEqual(DOCUMENT_REQUIREMENT_KEYS);
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
@@ -561,6 +598,10 @@ describe('the contract values copied for the browser', () => {
     expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
     expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
     expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
+    // FN5 expense approval and reimbursement
+    expect(EXPENSE_APPROVAL_VIEWS_WEB).toEqual(ExpenseApprovalViewSchema.options);
+    expect(EXPENSE_REJECTION_REASON_MIN_WEB).toBe(EXPENSE_REJECTION_REASON_MIN);
+    expect(EXPENSE_REJECTION_REASON_MAX_WEB).toBe(EXPENSE_REJECTION_REASON_MAX);
     for (const day of ISO_WEEKDAYS) expect(IsoWeekdaySchema.safeParse(day).success).toBe(true);
     expect(IsoWeekdaySchema.safeParse(0).success || IsoWeekdaySchema.safeParse(8).success).toBe(
       false,
@@ -581,6 +622,12 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_LOAN_STATES_WEB).toEqual(CONTRACT_CUSTOMER_LOAN_STATES);
     expect(ACTIVE_LOAN_STATE_VALUES).toEqual(CONTRACT_ACTIVE_LOAN_STATES);
     expect(LOAN_DISPATCH_GATES_WEB).toEqual(CONTRACT_LOAN_DISPATCH_GATES);
+    // J6 QC and cost lines
+    expect(CHECKLIST_ITEM_KINDS).toEqual(ChecklistItemKindSchema.options);
+    expect(QC_INSPECTION_STATES_WEB).toEqual(QcInspectionStateSchema.options);
+    expect(COST_LINE_KINDS).toEqual(CostLineKindSchema.options);
+    expect(VENDOR_KINDS).toEqual(VendorKindSchema.options);
+    expect(CHECKLIST_ITEMS_MAX_WEB).toBe(CHECKLIST_ITEMS_MAX);
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);

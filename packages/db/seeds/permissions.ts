@@ -41,6 +41,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.write': 'Update projects',
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
+  'projects.cost.write': 'Add and reverse project costs',
   'projects.schedule.write': 'Schedule engineer visits',
   // F1 (phase4 §4).
   'field.device.revoke': "Sign a person's phone out of the field app",
@@ -123,6 +124,16 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // J7 document collection on WhatsApp.
+  'documents.classify': 'File a document a customer sends on WhatsApp, or keep it for a person',
+  // J9 visit booking.
+  'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
+  'projects.reminders.process': 'Remind customers of their site visit the day before',
+  // TC3 reconciliation.
+  'finance.recon.match': 'Match records from Tally to their orders',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };

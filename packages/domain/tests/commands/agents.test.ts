@@ -334,8 +334,9 @@ describe('agents.run.record', () => {
     }
   });
 
-  it('files a stored Automatic as Needs approval in Phase 1: nothing runs as the agent', async () => {
-    const automatic = await setting({ entityId: 1, actionType: TASK, autonomy: 'automatic' });
+  it('files an Automatic stored for every action type as Needs approval: only the sign-off’s row acts', async () => {
+    const specific = await setting({ entityId: 1, actionType: TASK, autonomy: null });
+    const automatic = await setting({ entityId: 1, autonomy: 'automatic' });
     try {
       const answer = await suggest(lead);
       expect(answer).toMatchObject({ outcome: 'proposed' });
@@ -346,8 +347,9 @@ describe('agents.run.record', () => {
       );
       expect(action).toEqual({ state: 'proposed', autonomy: 'needs_approval' });
     } finally {
-      await setting({ entityId: 1, actionType: TASK, autonomy: 'needs_approval' });
       await drop(automatic);
+      await drop(specific);
+      await setting({ entityId: 1, actionType: TASK, autonomy: 'needs_approval' });
     }
   });
 });
@@ -710,9 +712,9 @@ describe('agents.config.set', () => {
     );
   });
 
-  it('refuses Automatic in Phase 1, whatever the record', async () => {
+  it('refuses Automatic, whatever the record: only the sign-off sets it (AU1)', async () => {
     // A fresh company-and-action key nobody else writes, and a record far past the rule's,
-    // written as the owner: Automatic is still refused.
+    // written as the owner: Automatic is still refused here.
     const runId = newId();
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -731,7 +733,7 @@ describe('agents.config.set', () => {
     ]) {
       await expect(
         run(executive, setAgentConfig, { agent: 'agent:copilot', ...at, autonomy: 'automatic' }),
-      ).rejects.toMatchObject(reason('autonomy_automatic_unavailable'));
+      ).rejects.toMatchObject(reason('autonomy_automatic_by_signoff'));
     }
     const [rows] = await asMigrator(
       (m) => m<{ n: number }[]>`

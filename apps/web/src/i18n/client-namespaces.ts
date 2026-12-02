@@ -114,8 +114,9 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
-  // FN3: the ageing view; FN4: the month-end stock check.
-  '/finance': ['collections', 'common', 'stockValuation'],
+  // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
+  // FN5: the expense claims, their payments and the months' names.
+  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
@@ -127,11 +128,15 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  // J5: the scheduling board's words beside the project screens'.
-  '/projects': ['common', 'projects', 'schedule'],
+  // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
+  // J4: the Subsidy tab's words, with the document requirements it names.
+  // J7: the Documents tab and the documents waiting for a person.
+  '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',
+    // J6: Settings › Checklists.
+    'checklists',
     'common',
     'companies',
     // J3: Settings › Document requirements.
