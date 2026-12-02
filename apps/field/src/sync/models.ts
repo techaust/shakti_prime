@@ -1,6 +1,15 @@
 import { Model } from '@nozbe/watermelondb';
 import { SYNC_TABLES } from './schema';
 
+/** The purposes of the photos the app takes: F4's two and F3's field photos. */
+export type PhotoPurpose =
+  | 'attendance_selfie'
+  | 'expense_receipt'
+  | 'survey_photo'
+  | 'qc_photo'
+  | 'arrival_photo'
+  | 'signature';
+
 /**
  * The store's models, without decorators: each reads its raw columns, so the record the server
  * sent is handed to the screens as it came, already checked against its contract.
@@ -40,6 +49,52 @@ export class ExpenseClaimModel extends SyncedRecord {
   static override table = SYNC_TABLES.expenseClaims;
 }
 
+// F3 field jobs in the app.
+export class ScheduleSlotModel extends SyncedRecord {
+  static override table = SYNC_TABLES.scheduleSlots;
+}
+
+export class ChecklistModel extends SyncedRecord {
+  static override table = SYNC_TABLES.checklists;
+}
+
+export class QcInspectionModel extends SyncedRecord {
+  static override table = SYNC_TABLES.qcInspections;
+}
+
+export class SurveyModel extends SyncedRecord {
+  static override table = SYNC_TABLES.surveys;
+}
+
+export class SurveyPhotoModel extends SyncedRecord {
+  static override table = SYNC_TABLES.surveyPhotos;
+}
+
+export class MaterialIssueModel extends SyncedRecord {
+  static override table = SYNC_TABLES.materialIssues;
+}
+
+/** F3: a customer's signature taken on this phone, with the photo that holds it. */
+export class SignatureModel extends Model {
+  static override table = SYNC_TABLES.signatures;
+
+  get owner(): string {
+    return String(this._getRaw('owner'));
+  }
+  get projectId(): string {
+    return String(this._getRaw('project_id'));
+  }
+  get signerName(): string {
+    return String(this._getRaw('signer_name'));
+  }
+  get photoId(): string {
+    return String(this._getRaw('photo_id'));
+  }
+  get recordedAt(): string {
+    return String(this._getRaw('recorded_at'));
+  }
+}
+
 /** A photo taken on the phone, kept with its place and time until the office has it. */
 export class PhotoModel extends Model {
   static override table = SYNC_TABLES.photos;
@@ -47,8 +102,8 @@ export class PhotoModel extends Model {
   get owner(): string {
     return String(this._getRaw('owner'));
   }
-  get purpose(): 'attendance_selfie' | 'expense_receipt' {
-    return this._getRaw('purpose') as 'attendance_selfie' | 'expense_receipt';
+  get purpose(): PhotoPurpose {
+    return this._getRaw('purpose') as PhotoPurpose;
   }
   get entityId(): number {
     return Number(this._getRaw('entity_id'));
@@ -70,6 +125,15 @@ export class PhotoModel extends Model {
   }
   get takenAt(): string {
     return String(this._getRaw('taken_at'));
+  }
+  /** F3: where the photo was taken, as the phone read it; null with no position. */
+  get position(): { lat: number; lng: number; accuracyM: number | null } | null {
+    const lat = this._getRaw('lat');
+    const lng = this._getRaw('lng');
+    const accuracy = this._getRaw('accuracy_m');
+    return typeof lat === 'number' && typeof lng === 'number'
+      ? { lat, lng, accuracyM: typeof accuracy === 'number' ? accuracy : null }
+      : null;
   }
   /** The office's file id as `/files/presign` answered it, before the upload is complete. */
   get uploadFileId(): string | null {
@@ -165,4 +229,12 @@ export const MODEL_CLASSES = [
   AttendanceSiteModel,
   ExpenseClaimModel,
   PhotoModel,
+  // F3 field jobs in the app.
+  ScheduleSlotModel,
+  ChecklistModel,
+  QcInspectionModel,
+  SurveyModel,
+  SurveyPhotoModel,
+  MaterialIssueModel,
+  SignatureModel,
 ];

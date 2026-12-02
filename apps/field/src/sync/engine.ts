@@ -9,7 +9,8 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
-import type { OutboxModel, PhotoModel } from './models';
+import type { PhotoFiles } from '../jobs/photo-files';
+import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { SYNC_TABLES } from './schema';
 import { uuidv7 } from './uuid';
 
@@ -57,6 +58,31 @@ const COLLECTION_TABLES = {
     table: SYNC_TABLES.expenseClaims,
     columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
   },
+  // F3 field jobs in the app.
+  schedule_slots: {
+    table: SYNC_TABLES.scheduleSlots,
+    columns: (r: Record<string, unknown>) => ({
+      project_id: String(r.projectId),
+      starts_at: String(r.startsAt),
+    }),
+  },
+  checklists: { table: SYNC_TABLES.checklists, columns: () => ({}) },
+  qc_inspections: {
+    table: SYNC_TABLES.qcInspections,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
+  surveys: {
+    table: SYNC_TABLES.surveys,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
+  survey_photos: {
+    table: SYNC_TABLES.surveyPhotos,
+    columns: (r: Record<string, unknown>) => ({ survey_id: String(r.surveyId) }),
+  },
+  material_issues: {
+    table: SYNC_TABLES.materialIssues,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
 } as const satisfies Record<
   keyof typeof SYNC_RECORD_SCHEMAS,
   { table: string; columns: (r: Record<string, unknown>) => Record<string, string> }
@@ -98,16 +124,34 @@ const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
+/** F3: the field photos, which carry their place and time to the office (FLD-01). */
+const FIELD_PHOTOS: ReadonlySet<PhotoPurpose> = new Set<PhotoPurpose>([
+  'survey_photo',
+  'qc_photo',
+  'arrival_photo',
+  'signature',
+]);
+
+/** F3: when and where a field photo was taken, as `/files/presign` takes it. */
+export interface PhotoCapture {
+  at: string;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+}
+
 /** A photo as the upload routes take it (F4): its local id is the upload's own key. */
 export interface PhotoUpload {
   localId: string;
-  purpose: 'attendance_selfie' | 'expense_receipt';
+  purpose: PhotoPurpose;
   entityId: number;
   uri: string;
   name: string;
   contentType: string;
   size: number;
   sha256: string;
+  /** F3: a field photo's place and time; none for F4's selfie and receipt. */
+  capture?: PhotoCapture;
 }
 
 /** F4: where `/files/presign` said to send a photo's bytes. */
@@ -159,6 +203,8 @@ export interface NewPhoto {
   takenAt: string;
   lat?: number;
   lng?: number;
+  /** F3: how far off the position may be, in metres. */
+  accuracyM?: number;
 }
 
 export type SyncOutcome =
@@ -181,8 +227,12 @@ export interface SyncStatus {
 }
 
 /** The commands whose edit merges field by field, so each names the fields the person changed. */
-type MergeCommandName = 'crm.site.upsert';
-const MERGE_COMMANDS: ReadonlySet<string> = new Set<MergeCommandName>(['crm.site.upsert']);
+type MergeCommandName = 'crm.site.upsert' | 'projects.survey.save';
+const MERGE_COMMANDS: ReadonlySet<string> = new Set<MergeCommandName>([
+  'crm.site.upsert',
+  // F3: a survey's answers.
+  'projects.survey.save',
+]);
 
 interface CommandBase<N extends string> {
   /** The record the command touches, by its id (a UUIDv7 made here for a record made offline). */
@@ -216,6 +266,11 @@ export interface EngineOptions {
   /** The phone's clock, in milliseconds. */
   now?: () => number;
   randomUUID?: () => string;
+  /**
+   * F3: where photos are kept until the office has them (the app's documents folder on the
+   * phone). Left out, a photo stays where it was taken.
+   */
+  files?: PhotoFiles;
 }
 
 type Choice = 'mine' | 'theirs';
@@ -467,6 +522,16 @@ export function createSyncEngine(
         contentType: photo.contentType,
         size: photo.size,
         sha256: photo.sha256,
+        ...(FIELD_PHOTOS.has(photo.purpose)
+          ? {
+              capture: {
+                at: photo.takenAt,
+                lat: photo.position?.lat ?? null,
+                lng: photo.position?.lng ?? null,
+                accuracyM: photo.position?.accuracyM ?? null,
+              },
+            }
+          : {}),
       };
       const signed = await photos.presign(upload);
       if (!signed.ok) return stopped(signed.reason);
@@ -483,6 +548,8 @@ export function createSyncEngine(
       return stopped(completed.reason);
     }
     await keepStep(photo, { file_id: completed.data.fileId });
+    // F3: the office has it; the copy kept in the documents folder is no longer needed.
+    options.files?.drop(photo.uri);
     return { fileId: completed.data.fileId };
   }
 
@@ -635,13 +702,15 @@ export function createSyncEngine(
      */
     async addPhoto(photo: NewPhoto): Promise<string> {
       const id = uuidv7(now());
+      // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
+      const uri = options.files === undefined ? photo.uri : await options.files.keep(photo.uri, `${id}-${photo.name}`);
       await database.write(async () => {
         await photoTable.create((row) => {
           row._raw.id = id;
           row._setRaw('owner', owner);
           row._setRaw('purpose', photo.purpose);
           row._setRaw('entity_id', photo.entityId);
-          row._setRaw('uri', photo.uri);
+          row._setRaw('uri', uri);
           row._setRaw('name', photo.name);
           row._setRaw('content_type', photo.contentType);
           row._setRaw('size', photo.size);
@@ -651,6 +720,7 @@ export function createSyncEngine(
           row._setRaw('taken_at', photo.takenAt);
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
+          if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
         });
       });
       return id;
