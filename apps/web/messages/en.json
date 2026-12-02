@@ -5747,7 +5747,13 @@
       "linesIncomplete": "Choose an item and a quantity on every line.",
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the customer",
-      "made": "Quote {number} made."
+      "made": "Quote {number} made.",
+      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
+      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
+      "suggestionLiveQuote": "This lead already has a quote.",
+      "approveLines": "Approve these lines",
+      "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
       "status": "Status",
@@ -5865,6 +5871,16 @@
       "body": "Reply",
       "lines": "Quote lines",
       "scheme": "Subsidy scheme"
+    },
+    "quotePanel": {
+      "label": "Suggested quote",
+      "loading": "Working out the suggested quote.",
+      "sizing": "Sizing it rests on",
+      "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
+      "liveQuote": "This lead already has a quote.",
+      "linesCaption": "Suggested lines at the customer's prices",
+      "openBuilder": "Open in quote builder",
+      "change": "Change"
     },
     "autonomy": {
       "shadow": "Shadow",

@@ -8,6 +8,7 @@ import {
   ListInboxInput,
   SetAgentConfigInput,
   SetKillSwitchInput,
+  QuoteSuggestionInput,
   ShadowReportInput,
   SignOffPromotionInput,
   AgentSettingsInput,
@@ -18,6 +19,7 @@ import {
   type InboxDecisionDto,
   type InboxItemDoneDto,
   type InboxPageDto,
+  type QuoteSuggestionDto,
   type ShadowReportDto,
 } from '@shakti/contracts';
 import {
@@ -30,6 +32,7 @@ import {
   executeQuery,
   listInbox as listInboxQuery,
   loadAgentSettings as loadAgentSettingsQuery,
+  loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
   setAgentConfig as setAgentConfigCommand,
   setKillSwitch as setKillSwitchCommand,
@@ -50,6 +53,26 @@ export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPa
     return executeQuery(principal, { requestId }, (context) => listInboxQuery(context, input), {
       name: 'listInbox',
     });
+  });
+}
+
+/**
+ * AG1: a suggested quote of the Sizing & Quote agent, as its Inbox card and the quote builder read
+ * it, worked out now under the caller's own permissions, in a request narrowed to its company.
+ */
+export async function quoteSuggestion(
+  rawInput: unknown,
+): Promise<ActionResult<QuoteSuggestionDto>> {
+  return toResult('quoteSuggestion', async () => {
+    const principal = await signedIn();
+    const input = parseInput(QuoteSuggestionInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadQuoteSuggestionQuery(context, input),
+      { name: 'quoteSuggestion' },
+    );
   });
 }
 
