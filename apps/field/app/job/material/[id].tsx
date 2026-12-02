@@ -7,7 +7,7 @@ export default function MaterialRoute() {
   const router = useRouter();
   return (
     <MaterialScreen
-      projectId={String(id)}
+      projectId={id}
       onBack={() => {
         router.back();
       }}

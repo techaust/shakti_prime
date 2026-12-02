@@ -7,7 +7,7 @@ export default function JobRoute() {
   const router = useRouter();
   return (
     <JobScreen
-      projectId={String(id)}
+      projectId={id}
       onBack={() => {
         router.back();
       }}
@@ -15,11 +15,11 @@ export default function JobRoute() {
         if (section.kind === 'checklist') {
           router.push({
             pathname: '/job/checklist/[id]',
-            params: { id: String(id), step: section.stepKey },
+            params: { id: id, step: section.stepKey },
           });
           return;
         }
-        router.push({ pathname: `/job/${section.kind}/[id]`, params: { id: String(id) } });
+        router.push({ pathname: `/job/${section.kind}/[id]`, params: { id: id } });
       }}
     />
   );

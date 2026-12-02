@@ -97,10 +97,15 @@ describe('the Today screen', () => {
         projectNo: 'SS/PRJ/2026-27/0002',
       });
       const engine = await synced(office);
-      const open = jest.fn();
+      const opened: string[] = [];
       await render(
         <SyncEngineProvider value={engine}>
-          <TodayScreen onOpenJob={open} now={() => new Date(office.now())} />
+          <TodayScreen
+            onOpenJob={(id) => {
+              opened.push(id);
+            }}
+            now={() => new Date(office.now())}
+          />
         </SyncEngineProvider>,
       );
       expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
@@ -109,7 +114,7 @@ describe('the Today screen', () => {
       expect(screen.getAllByText(t('jobs.stepNames.survey')).length).toBeGreaterThan(0);
       expect(screen.getByText('SS/PRJ/2026-27/0002')).toBeTruthy();
       await fireEvent.press(screen.getAllByRole('button')[0] as never);
-      expect(open).toHaveBeenCalledWith(job.projectId);
+      expect(opened).toEqual([job.projectId]);
     },
     COLD_START_MS,
   );
@@ -118,7 +123,7 @@ describe('the Today screen', () => {
     const engine = await synced(fakeOffice());
     await render(
       <SyncEngineProvider value={engine}>
-        <TodayScreen onOpenJob={jest.fn()} />
+        <TodayScreen onOpenJob={() => undefined} />
       </SyncEngineProvider>,
     );
     expect(await screen.findByText(t('today.emptyTitle'))).toBeTruthy();
@@ -132,13 +137,15 @@ describe('the Job screen', () => {
       const office = fakeOffice();
       const job = seed(office);
       const engine = await synced(office);
-      const open = jest.fn();
+      const opened: unknown[] = [];
       await render(
         <SyncEngineProvider value={engine}>
           <JobScreen
             projectId={job.projectId}
-            onOpen={open}
-            onBack={jest.fn()}
+            onOpen={(section) => {
+              opened.push(section);
+            }}
+            onBack={() => undefined}
             now={() => new Date(office.now())}
           />
         </SyncEngineProvider>,
@@ -156,9 +163,9 @@ describe('the Job screen', () => {
           name: t('jobs.checklistButton', { step: t('jobs.stepNames.install') }),
         }),
       );
-      expect(open).toHaveBeenCalledWith({ kind: 'checklist', stepKey: 'install' });
+      expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }]);
       await fireEvent.press(screen.getByRole('button', { name: t('jobs.signatureButton') }));
-      expect(open).toHaveBeenCalledWith({ kind: 'signature' });
+      expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }, { kind: 'signature' }]);
     },
     COLD_START_MS,
   );
@@ -175,7 +182,7 @@ describe('the Survey screen', () => {
         <SyncEngineProvider value={engine}>
           <SurveyScreen
             projectId={job.projectId}
-            onBack={jest.fn()}
+            onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
           />
         </SyncEngineProvider>,
@@ -236,7 +243,7 @@ describe('the Checklist screen', () => {
           <ChecklistScreen
             projectId={job.projectId}
             stepKey="install"
-            onBack={jest.fn()}
+            onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
           />
         </SyncEngineProvider>,
@@ -270,7 +277,11 @@ describe('the Material screen', () => {
       const engine = await synced(office);
       await render(
         <SyncEngineProvider value={engine}>
-          <MaterialScreen projectId={job.projectId} onBack={jest.fn()} capture={fakeCapture()} />
+          <MaterialScreen
+            projectId={job.projectId}
+            onBack={() => undefined}
+            capture={fakeCapture()}
+          />
         </SyncEngineProvider>,
       );
       expect(
@@ -324,14 +335,14 @@ describe('the Signature screen', () => {
           written.push(bytes);
           return Promise.resolve(`file:///documents/photos/${name}`);
         },
-        drop: jest.fn(),
+        drop: () => undefined,
       };
       await render(
         <SyncEngineProvider value={engine}>
           <SignatureScreen
             projectId={job.projectId}
             owner="engineer@shakti.test"
-            onBack={jest.fn()}
+            onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
             files={files}
           />

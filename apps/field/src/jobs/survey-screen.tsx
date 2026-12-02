@@ -90,9 +90,12 @@ export function SurveyScreen({
     setVersion((v) => v + 1);
     setNotice(message);
   };
-  const shown = (field: string): string =>
-    typed[field] ??
-    (survey.answers[field] === undefined ? '' : String(survey.answers[field] as string | number));
+  const shown = (field: string): string => {
+    const typedNow = typed[field];
+    if (typedNow !== undefined) return typedNow;
+    const answer = survey.answers[field];
+    return typeof answer === 'string' || typeof answer === 'number' ? String(answer) : '';
+  };
   const set = (field: string, value: string) => {
     setTyped((now) => ({ ...now, [field]: value }));
     setEdited((now) => new Set([...now, field]));

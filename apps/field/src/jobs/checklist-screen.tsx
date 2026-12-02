@@ -106,19 +106,26 @@ export function ChecklistScreen({
           Number.isFinite(value) &&
           (item.min === null || value >= item.min) &&
           (item.max === null || value <= item.max);
-        if (!ok) return setProblem(true);
+        if (!ok) {
+          setProblem(true);
+          return;
+        }
         out.push({ key: item.key, value });
         continue;
       }
       if (item.kind === 'text') {
         const value = (typed[item.key] ?? '').trim();
-        if (value === '') return setProblem(true);
+        if (value === '') {
+          setProblem(true);
+          return;
+        }
         out.push({ key: item.key, value });
         continue;
       }
       const value = answers[item.key];
       if (value === undefined || (Array.isArray(value) && value.length === 0)) {
-        return setProblem(true);
+        setProblem(true);
+        return;
       }
       out.push({ key: item.key, value });
     }

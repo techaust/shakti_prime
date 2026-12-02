@@ -1,6 +1,11 @@
-import { inflateSync } from 'node:zlib';
 import { SIGNATURE_SIZE } from './job-actions';
 import { adler32, crc32, encodeGreyPng, hasInk, rasterize, zlibStored } from './png';
+
+/** Node's own zlib, as any PNG reader inflates the image data. */
+const zlib = jest.requireActual('node:zlib') as {
+  inflateSync: (data: Uint8Array) => Uint8Array;
+};
+const inflateSync = (data: Uint8Array) => zlib.inflateSync(data);
 
 // F3's PNG encoder (docs/runs/phase4/f3-field-jobs.md point 7): its output read back with Node's
 // own zlib, as any PNG reader would inflate it, and its checksums against their published values.

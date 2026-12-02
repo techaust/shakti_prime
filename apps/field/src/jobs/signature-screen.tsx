@@ -138,8 +138,14 @@ export function SignatureScreen({
   }
 
   const accept = () => {
-    if (!hasInk(strokes)) return setProblem('needsInk');
-    if (name.trim() === '') return setProblem('needsName');
+    if (!hasInk(strokes)) {
+      setProblem('needsInk');
+      return;
+    }
+    if (name.trim() === '') {
+      setProblem('needsName');
+      return;
+    }
     setProblem(undefined);
     setSaving(true);
     void recordSignature(engine, files, {

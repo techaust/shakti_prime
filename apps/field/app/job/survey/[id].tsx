@@ -7,7 +7,7 @@ export default function SurveyRoute() {
   const router = useRouter();
   return (
     <SurveyScreen
-      projectId={String(id)}
+      projectId={id}
       onBack={() => {
         router.back();
       }}

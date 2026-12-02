@@ -9,7 +9,7 @@ export default function SignatureRoute() {
   const state = useSessionState();
   return (
     <SignatureScreen
-      projectId={String(id)}
+      projectId={id}
       owner={state.status === 'ready' ? (state.person?.email ?? '') : ''}
       onBack={() => {
         router.back();

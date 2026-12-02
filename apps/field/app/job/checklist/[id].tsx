@@ -7,8 +7,8 @@ export default function ChecklistRoute() {
   const router = useRouter();
   return (
     <ChecklistScreen
-      projectId={String(id)}
-      stepKey={String(step)}
+      projectId={id}
+      stepKey={step}
       onBack={() => {
         router.back();
       }}
