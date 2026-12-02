@@ -57,7 +57,6 @@ import {
   Link2,
   // HR2 attendance review
   CalendarCheck,
-  ClipboardCheck,
   MapPin,
   type LucideIcon,
 } from 'lucide-react';

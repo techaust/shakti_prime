@@ -1737,13 +1737,14 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.job_cost_entries.push({ key: cost, entities: only });
         rows.expense_reimbursements.push({ key: run, entities: only });
         // HR2: a request to correct a day of the owner's own record, of the person the owner
-        // manages and of the person nobody manages; the decision on the managed check-in.
+        // manages and of the person nobody manages; the decision on the managed check-in. 0xcb on:
+        // J4's project and subsidy flow hold 0xd8 to 0xdb.
         const [unmanaged, ownFix, managedFix, unmanagedFix, review] = [
           per(e, 0xb5),
-          per(e, 0xd8),
-          per(e, 0xd9),
-          per(e, 0xda),
-          per(e, 0xdb),
+          per(e, 0xcb),
+          per(e, 0xcc),
+          per(e, 0xcd),
+          per(e, 0xce),
         ];
         await tx`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, check_out_at, reason, state, requested_by, decided_by, decided_at, decision_note) values
           (${ownFix}, ${e}, ${own}, '2098-02-02', '2098-02-02 04:00:00+00', null, 'matrix forgot', 'requested', ${ownerId}, null, null, null),
