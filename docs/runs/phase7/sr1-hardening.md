@@ -309,3 +309,20 @@ The lead's answer to the integration prep's block, from `4cf39097f`. `main` was 
   - `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0. db 2792 (89 files), domain 2171 (146 files), web 608 and 2 skipped (52 files); `db:verify`: "every migration is applied as it is on disk".
   - `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. Audit: 5 moderate, all already reviewed and ignored; build "Tasks: 2 successful, 2 total" (0 cached); "Every page is within its budget (107 pages)"; gitleaks "28 commits scanned … no leaks found".
 - **Fixed:** nothing in code; the merge broke nothing. No checks file changed.
+- **Build:** `pnpm build` through the lock after the four parts: "Tasks: 2 successful, 2 total", both cache hits, so the journeys ran the build of the checked tree.
+- **Journeys in the Linux image, each project on its own fresh database** (`fresh-db.sh shakti-pg-sr1-security-review 54331` before every run), through the lock, no retry and no flaky test in any log:
+
+  | Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+  |---|---|---|
+  | desktop-light | "1 skipped, 325 passed (11.7m)"; 3 pictures changed | "1 skipped, 325 passed (12.5m)"; nothing changed |
+  | desktop-dark | "17 skipped, 309 passed (11.0m)"; 3 pictures changed | "17 skipped, 309 passed (11.1m)"; nothing changed |
+  | phone | "17 skipped, 309 passed (10.2m)"; 1 picture changed | "17 skipped, 309 passed (10.2m)"; nothing changed |
+
+- **Pictures changed, each opened beside its committed one** (no journey failed, so nothing was fixed):
+  - `profile.spec.ts/profile.png` (desktop-light, desktop-dark): only the menu's mask, now down to y 1122 from 952, for `main`'s new menu entries (the menu slice and the slices merged since the last prep); the slice's panel, eyes and strength line are as before. The phone picture has no side menu and did not change.
+  - `schedule.spec.ts/schedule-board-day.png` (desktop-light, desktop-dark): `main`'s picture (taken at the merge) plus the slice's three seeded field engineers, "E2E sign-ins desktop-dark", "desktop-light" and "phone", with no visits, as in the last prep. The phone picture already held them (`main` had not changed it).
+  - `visits.spec.ts/visit-book-from-free-times.png` (every project): J9's booking dialog, new on `main`, lists the same three seeded engineers among the suggested free times on each day; its rows otherwise match `main`'s.
+  - No other picture changed; `set-password.png` and the phone `profile.png` match what the last prep committed.
+- **Commits:** the merge `a777494ba`; the ASVS rows `afcf715cd`; the pictures `8d2238cc8` (desktop-light), `6dbd7fb89` (desktop-dark) and `572a6add4` (phone), each "test(e2e): sr1-security-review's Linux baselines (<project>)", pushed. Pull request #348 and its `hold` label untouched.
+- **`main` moved during the journeys:** `git fetch` at the end gave `fd0ca6120` (#363, list cursors to the microsecond: `packages/domain/src/queries` and their tests only, no migration, no screen, nothing this slice owns; `git merge-tree` merges it with no conflict). Not taken in; the checks above are against `650f41bb9`.
+- **Left for the lead:** F4's `/api/v1/attendance/check-in` and `/api/v1/expenses` lack `refuseNonJson()` and `apiJson()` (now named in ASVS 13.1.5 and 14.4.2), and `docs/06-api.md` §1's content-type row still says every JSON answer of the routes a client calls carries `Content-Disposition: attachment`; the review's finding 6 (the read-only check on dev before migrating) and the follow-ups 4, 5 and 9.
