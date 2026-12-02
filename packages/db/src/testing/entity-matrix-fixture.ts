@@ -6,7 +6,7 @@
 // never copy.
 // `user_entity_roles` is the one table whose policy also shows the caller's own rows in any
 // company (0049), so the owner holds a role in every company, as does a second person.
-import { AGENT_PRINCIPAL_IDS, newId } from '@shakti/contracts';
+import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { ALL_ENTITY_IDS } from '../../seeds/entities';
 import { PIPELINE_SEED, stageId } from '../../seeds/pipelines';
 import { tierId } from '../../seeds/price-tiers';
@@ -131,6 +131,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   document_requirements: 'x.id::text',
   documents: 'x.id::text',
   identity_documents: 'x.id::text',
+  // J7 document collection on WhatsApp.
+  document_requests: 'x.id::text',
+  document_intakes: 'x.id::text',
   // R3 warranty claims.
   warranty_claims: 'x.id::text',
   warranty_claim_costs: 'x.claim_id::text',
@@ -197,11 +200,19 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // J2 customer loans.
   lenders: 'x.id::text',
   customer_loans: 'x.id::text',
+  // J6 QC and cost lines.
+  checklists: 'x.id::text',
+  qc_inspections: 'x.id::text',
+  project_cost_lines: 'x.id::text',
   // J5 scheduling board.
   crews: 'x.id::text',
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy_applications: 'x.id::text',
+  subsidy_gates: 'x.id::text',
+  subsidy_gate_events: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
 };
@@ -242,6 +253,11 @@ export interface MatrixRow {
   unmatched?: true;
   /** J3: a sensitive customer document, or its file: read only with `documents.sensitive.read`. */
   sensitive?: true;
+  /**
+   * J7: the masked copy of a document a customer sent on WhatsApp, waiting for a person: read by
+   * whoever writes its project (`files_document_intake_read`).
+   */
+  intakeCopy?: true;
   /**
    * HR1: whose an employee row (or a leave request or balance movement of one) is: the actor's
    * own, someone the actor manages, or someone nobody in the fixture manages.
@@ -303,6 +319,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from customer_loans where id::text like ${like}`;
       await tx`alter table customer_loans enable trigger customer_loans_guard`;
       await tx`delete from lenders where id::text like ${like}`;
+      // J7: a document taken in names its ask, its project, its chat and its files.
+      await tx`delete from document_intakes where id::text like ${like}`;
+      await tx`delete from document_requests where id::text like ${like}`;
       // J9: an offer names a chat, a project's step and the visit its pick made.
       await tx`delete from visit_offers where id::text like ${like}`;
       // J5: a visit names a project's step and a crew.
@@ -310,11 +329,28 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J4: a subsidy flow names its project; its history is append-only.
+      await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gate_events where id::text like ${like}`;
+      await tx`alter table subsidy_gate_events enable trigger subsidy_gate_events_append_only`;
+      await tx`delete from subsidy_gates where id::text like ${like}`;
+      await tx`delete from subsidy_applications where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
       await tx`delete from job_cost_entries where id::text like ${like}`;
       await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
+      // J6: an inspection and a cost line name the project; neither, nor a published checklist,
+      // is ever removed by a request, so their triggers are set aside for the fixture's own rows.
+      await tx`alter table project_cost_lines disable trigger project_cost_lines_append_only`;
+      await tx`delete from project_cost_lines where id::text like ${like}`;
+      await tx`alter table project_cost_lines enable trigger project_cost_lines_append_only`;
+      await tx`alter table qc_inspections disable trigger qc_inspections_no_delete`;
+      await tx`delete from qc_inspections where id::text like ${like}`;
+      await tx`alter table qc_inspections enable trigger qc_inspections_no_delete`;
+      await tx`alter table checklists disable trigger checklists_append_only`;
+      await tx`delete from checklists where id::text like ${like}`;
+      await tx`alter table checklists enable trigger checklists_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
       await tx`delete from project_assignments where id::text like ${like}`;
@@ -652,6 +688,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     document_requirements: [],
     documents: [],
     identity_documents: [],
+    // J7 document collection on WhatsApp.
+    document_requests: [],
+    document_intakes: [],
     // R3 warranty claims.
     warranty_claims: [],
     warranty_claim_costs: [],
@@ -717,11 +756,19 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // J2 customer loans.
     lenders: [],
     customer_loans: [],
+    // J6 QC and cost lines.
+    checklists: [],
+    qc_inspections: [],
+    project_cost_lines: [],
     // J5 scheduling board.
     crews: [],
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // J4 PM Surya Ghar and subsidy gates.
+    subsidy_applications: [],
+    subsidy_gates: [],
+    subsidy_gate_events: [],
     // J9 visit booking.
     visit_offers: [],
   };
@@ -1281,6 +1328,50 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${projectStep}, ${e}, ${project}, 1, 'survey', 'matrix step')`;
         await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
           values (${projectPerson}, ${e}, ${project}, ${otherUserId}, ${ownerId})`;
+        // J7: the project's ask for the survey's bill, sent on the customer's chat, and the photo
+        // the customer sent back with its masked copy (the platform's, as the worker makes it),
+        // waiting for a person in the trial.
+        const docRequest = per(e, 0xd0);
+        const sentPhoto = per(e, 0xd1);
+        const photoCopy = per(e, 0xd2);
+        const photoMessage = per(e, 0xd3);
+        const docIntake = per(e, 0xd4);
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by) values
+          (${sentPhoto}, ${e}, 'whatsapp_media', 'matrix', ${`matrix/${sentPhoto}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', null, ${ownerId}),
+          (${photoCopy}, ${e}, 'customer_document', 'matrix', ${`matrix/${photoCopy}`}, 'matrix file', 'image/jpeg', 1, ${sha}, 'ready', ${account}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, file_id)
+          values (${photoMessage}, ${e}, ${thread}, 'inbound', 'media', ${`wamid.matrix.${photoMessage}`}, ${sentPhoto})`;
+        await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key, requirement_keys,
+                   requested_on, requested_by, send_outcome, thread_id, message_id, sent_at)
+          values (${docRequest}, ${e}, ${project}, ${account}, 'survey', array['electricity_bill'], '2098-01-01',
+                  ${ownerId}, 'queued', ${thread}, ${message}, now())`;
+        await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id, message_id,
+                   source_file_id, state, sender_is_customer, scan_clean, masked_file_id, suggested_kind,
+                   confidence, classified_at, review_reason, created_by)
+          values (${docIntake}, ${e}, ${docRequest}, ${project}, ${account}, ${thread}, ${photoMessage}, ${sentPhoto},
+                  'masked', true, true, ${photoCopy}, 'electricity_bill', 0.5, now(), 'trial', ${ownerId})`;
+        rows.document_requests.push({ key: docRequest, entities: only });
+        rows.document_intakes.push({ key: docIntake, entities: only });
+        rows.files.push(
+          { key: sentPhoto, entities: only, purpose: 'whatsapp_media' },
+          { key: photoCopy, entities: only, purpose: 'customer_document', intakeCopy: true },
+        );
+        rows.whatsapp_messages.push({ key: photoMessage, entities: only, leadIn: only });
+        // J6: the step's checklist of a version no suite publishes, an inspection the second
+        // person submitted, and a labour charge on the project.
+        const checklist = per(e, 0xa0);
+        const inspection = per(e, 0xa1);
+        const costLine = per(e, 0xa2);
+        await tx`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
+          values (${checklist}, ${e}, 'commercial_epc', 'survey', 9000,
+                  '[{"key": "earthing", "label": "matrix item", "kind": "yes_no", "min": null, "max": null}]'::jsonb,
+                  ${ownerId})`;
+        await tx`insert into qc_inspections (id, entity_id, project_id, milestone_id, checklist_id, answers_json,
+                   submitted_at, submitted_by)
+          values (${inspection}, ${e}, ${project}, ${projectStep}, ${checklist},
+                  '[{"key": "earthing", "value": true}]'::jsonb, now(), ${otherUserId})`;
+        await tx`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount, created_by)
+          values (${costLine}, ${e}, ${project}, 'labour', 1, 100.00, 100.00, ${ownerId})`;
         await tx`insert into accounts (id, type, name, created_by) values (${twin}, 'farm', ${`matrix account ${e}`}, ${ownerId})`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
           values (${twinLink}, ${twin}, ${e}, ${ownerId}, ${team}, ${ownerId})`;
@@ -1342,6 +1433,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.project_assignments.push({ key: projectPerson, entities: only });
         rows.project_milestones.push({ key: projectStep, entities: only });
         rows.project_flow_templates.push({ key: projectTemplate, entities: only });
+        rows.checklists.push({ key: checklist, entities: only });
+        rows.qc_inspections.push({ key: inspection, entities: only });
+        rows.project_cost_lines.push({ key: costLine, entities: only });
         rows.consents.push({ key: consent, entities: only, leadIn: only });
         rows.item_costs.push({ key: cost, entities: only });
         rows.document_sequences.push({ key: sequence, entities: only });
@@ -1716,6 +1810,34 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.unavailability.push({ key: away, entities: [e] });
       }
 
+      // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its
+      // subsidy application, one gate submitted and the gate's history. The project and its flow
+      // are cancelled, so the order stays free for the suites that make a project of it.
+      for (const e of ALL_ENTITY_IDS) {
+        // 0xd8 on: TC3's reconciliation link and payment hold 0xd0 and 0xd1.
+        const project = per(e, 0xd8);
+        const application = per(e, 0xd9);
+        const gate = per(e, 0xda);
+        const event = per(e, 0xdb);
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, state, cancel_reason, owner_id, created_by)
+          values (${project}, ${e}, ${`MX${e.toString()}/PRJ/2098-99/0002`}, '2098-99', ${per(e, 0x32)},
+                  ${per(e, 0x02)}, 'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'cancelled',
+                  'matrix', ${ownerId}, ${ownerId})`;
+        await tx`insert into subsidy_applications (id, entity_id, project_id, state, cancel_reason, created_by)
+          values (${application}, ${e}, ${project}, 'cancelled', 'matrix', ${ownerId})`;
+        await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
+                   submitted_at, submitted_by)
+          values (${gate}, ${e}, ${application}, ${project}, 'portal_registration', 1, 'submitted', now(),
+                  ${ownerId})`;
+        await tx`insert into subsidy_gate_events (id, entity_id, gate_id, project_id, event, from_state,
+                   to_state, actor_id)
+          values (${event}, ${e}, ${gate}, ${project}, 'submit', 'pending', 'submitted', ${ownerId})`;
+        rows.projects.push({ key: project, entities: [e] });
+        rows.subsidy_applications.push({ key: application, entities: [e] });
+        rows.subsidy_gates.push({ key: gate, entities: [e] });
+        rows.subsidy_gate_events.push({ key: event, entities: [e] });
+      }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.
       for (const e of ALL_ENTITY_IDS) {

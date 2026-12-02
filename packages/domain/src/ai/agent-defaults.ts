@@ -1,3 +1,5 @@
+import { DEFAULT_CLAUDE_MODEL } from './default-model';
+
 // The agents' named defaults (docs/03-roadmap-appendix/phase1.md §7.1 "Built (AI0)", the owner's decisions of
 // 05-10-2026). Each one is flagged for the owner to confirm; a change is made here and nowhere
 // else. Prices are kept in US dollars per million tokens, as the vendors publish them.
@@ -298,6 +300,33 @@ export const AGENT_DEFAULTS = {
       maxTokens: 600,
     },
     // --- End of VC1 -------------------------------------------------------------------------------
+  },
+
+  // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
+  /**
+   * The document classifier, which no agent principal runs: the platform's worker asks a model
+   * which kind of paper a customer's masked photo or PDF is, on the Triage tier's model (`model`,
+   * the same constant the Triage agent runs on, ADR 0011), a small model that reads pictures. Each
+   * value is flagged for the owner to confirm:
+   * - `spendName`: its spend is counted under its own name, for the whole group;
+   * - `dailyCapPaise`: ₹500 a day for the group. A call with a picture reserves the model's whole
+   *   context window before it is sent (about ₹21 on the Triage tier's model, 200,000 tokens at
+   *   $1 a million) and costs about 20 paise once it answers (a picture of about 1,600 tokens,
+   *   the prompt and a short answer), so the cap holds some 2,500 documents a day and about 20
+   *   calls at once; a change of `model` changes these sums;
+   * - `pagesRead`: the most pages of a PDF the model is shown, from the first;
+   * - `maxTokens` and `totalTimeoutMs`: the answer's length and the whole call's time, every
+   *   attempt included, inside the event route's minute;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  documents: {
+    spendName: 'documents:classify',
+    model: DEFAULT_CLAUDE_MODEL,
+    dailyCapPaise: 50_000,
+    pagesRead: 2,
+    maxTokens: 200,
+    totalTimeoutMs: 30_000,
+    promptVersion: 'documents-1',
   },
 
   // --- The Caller Co-pilot (A2, docs/03-roadmap-appendix/phase2.md §7.3) -------------------------

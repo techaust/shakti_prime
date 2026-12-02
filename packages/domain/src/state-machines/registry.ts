@@ -14,6 +14,7 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
+import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
@@ -57,6 +58,8 @@ export const MACHINES: readonly AnyMachine[] = [
   knowledgeFileMachine,
   // H1 stock ledger
   serialMachine,
+  // J6 QC inspections
+  qcInspectionMachine,
   // H3 stock counts
   stockCountMachine,
   // J5 scheduling board
@@ -111,6 +114,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'project_standard',
   // J2 customer loans
   'customer_loan',
+  // J6 QC inspections
+  'qc_inspection',
   // F4 attendance and expense capture
   'expense_claim',
   // D2 dispatch
@@ -119,6 +124,11 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'schedule_slot',
   // VC1 Voice Command mode
   'voice_command',
+  // J7 document collection on WhatsApp
+  'document_filing',
+  // J4 PM Surya Ghar and subsidy gates
+  'project_surya_ghar',
+  'subsidy_gate',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

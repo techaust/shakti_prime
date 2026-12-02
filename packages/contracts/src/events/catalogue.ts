@@ -16,7 +16,10 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
+// J4 PM Surya Ghar and subsidy gates
+import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -725,6 +728,8 @@ const eventCatalogue = {
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J7: a project's request for documents.
+      'documents.request.deliver',
       // J9: a visit's reminder the day before.
       'projects.visit.remind',
       // FN3: a payment reminder queued on the customer's chat.
@@ -1217,15 +1222,21 @@ const eventCatalogue = {
     payload: z.object({ accountId: IdSchema }).strict(),
   },
   'projects.project.completed': {
-    meaning: 'A project was completed with every step of its checklist done.',
-    emittedBy: ['projects.project.complete'],
+    meaning:
+      'A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4).',
+    emittedBy: ['projects.project.complete', 'projects.subsidy.credit'],
     subscribed: false,
     payload: z.object({ accountId: IdSchema }).strict(),
   },
   'projects.project.cancelled': {
     meaning:
-      'A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
-    emittedBy: ['projects.project.cancel', 'projects.project.cancel_for_order'],
+      'A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project.',
+    emittedBy: [
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      // J4: a PM Surya Ghar project is cancelled with its subsidy flow.
+      'projects.subsidy.cancel',
+    ],
     subscribed: false,
     payload: z.object({ accountId: IdSchema }).strict(),
   },
@@ -1311,6 +1322,133 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+  /**
+   * A person asked a project's customer for a step's missing documents. Its worker queues the
+   * company's `documents_requested` template on the customer's chat, with the list in the message
+   * catalogue's words (`documents.request.deliver`), once.
+   */
+  'documents.request.created': {
+    meaning:
+      "A person asked a project's customer on WhatsApp for the documents a step still needs; the platform queues the company's template with the list, once.",
+    emittedBy: ['documents.request.create'],
+    subscribed: true,
+    payload: z
+      .object({
+        projectId: IdSchema,
+        requirementKeys: z.array(DocumentRequirementKeySchema).min(1).max(9),
+      })
+      .strict(),
+  },
+  /**
+   * A customer's WhatsApp photo or PDF passed its checks: scanned and masked. J7's worker takes it in
+   * as a document when its chat's customer has an open document request, and does nothing otherwise.
+   */
+  'messaging.media.checked': {
+    meaning:
+      "A customer's WhatsApp photo or PDF passed its checks; it is taken in as a document when the customer was asked for documents.",
+    emittedBy: ['files.file.mark_ready'],
+    subscribed: true,
+    payload: z.object({}).strict(),
+  },
+  /**
+   * A person rejected a document waiting for them; its masked copy, marked removed, has its bytes
+   * deleted by the worker.
+   */
+  'documents.intake.rejected': {
+    meaning:
+      'A person rejected a document a customer sent on WhatsApp; the copy kept of it is deleted.',
+    emittedBy: ['documents.intake.reject'],
+    subscribed: true,
+    payload: z.object({ maskedFileId: IdSchema.nullable() }).strict(),
+  },
+  // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): ids and codes
+  // only, never a number from the portal, a load or a rejection's reason.
+  'projects.subsidy.opened': {
+    meaning:
+      "A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates.",
+    emittedBy: ['projects.project.draft', 'projects.project.create', 'projects.subsidy.open'],
+    subscribed: false,
+    payload: z.object({ accountId: IdSchema }).strict(),
+  },
+  'projects.subsidy.stage_moved': {
+    meaning:
+      "A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled.",
+    emittedBy: [
+      'projects.subsidy.load.enhance',
+      'projects.subsidy.survey.complete',
+      'projects.subsidy.load.sanction',
+      'projects.subsidy.registration.approve',
+      'projects.subsidy.feasibility.approve',
+      'projects.subsidy.agreement.sign',
+      'projects.subsidy.material.deliver',
+      'projects.subsidy.installation.complete',
+      'projects.subsidy.qc.signoff',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+      // The approval of a gate moves the project past its stage by the stage's own command.
+      'projects.subsidy.gate.approve',
+    ],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, fromStage: SubsidyStageSchema, stage: SubsidyStageSchema })
+      .strict(),
+  },
+  'projects.subsidy.gate_submitted': {
+    meaning:
+      'A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection.',
+    emittedBy: ['projects.subsidy.gate.submit', 'projects.subsidy.gate.resubmit'],
+    subscribed: false,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        gateId: IdSchema,
+        gate: SubsidyGateKeySchema,
+        resubmitted: z.boolean(),
+      })
+      .strict(),
+  },
+  'projects.subsidy.gate_approved': {
+    meaning:
+      'The portal or the DISCOM approved a subsidy gate, recorded by a person other than its submitter; the project moved past the gated stage.',
+    emittedBy: ['projects.subsidy.gate.approve'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, gateId: IdSchema, gate: SubsidyGateKeySchema })
+      .strict(),
+  },
+  'projects.subsidy.gate_rejected': {
+    meaning:
+      'The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted.',
+    emittedBy: ['projects.subsidy.gate.reject'],
+    subscribed: false,
+    payload: z
+      .object({ accountId: IdSchema, gateId: IdSchema, gate: SubsidyGateKeySchema })
+      .strict(),
+  },
+  // J6 QC inspections (docs/03-roadmap-appendix/phase4.md §7.3): ids only. A cost line raises
+  // no event, so no cost value ever leaves for the queue (PRD PRJ-05).
+  'projects.qc.submitted': {
+    meaning: "A project's quality checklist for a step was filled and submitted for sign-off.",
+    emittedBy: ['projects.qc.submit'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.qc.signed_off': {
+    meaning:
+      "A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done.",
+    emittedBy: ['projects.qc.signoff'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.qc.rejected': {
+    meaning:
+      "A project's submitted quality check was turned down with what to put right; a new one is submitted for the step.",
+    emittedBy: ['projects.qc.reject'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
   'tally.batch.ingested': {
