@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 02-12-2026 00:12 UTC
+updated: 02-12-2026 03:01 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -114,3 +114,11 @@ run_file: docs/runs/phase5/fn5-expense-approval.md
 wait_for: report: fn5-expense-approval fixes
 done_when: review: fn5-expense-approval re-checked
 note: The re-check of FN5's fix round (your finding 1 was high): read only the fix diff and its report; confirm the run pays a month holding the payer's own approved claim, the decision steps still refuse one's own claim on every path, the stamps are bounded, and findings 3 to 5 are fixed. Write a "Re-check" entry and commit "review: fn5-expense-approval re-checked".
+
+lane: 326
+role: prep
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: none
+done_when: report: hp1-help prepped after f4
+note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them.  Commit "report: hp1-help prepped after f4".

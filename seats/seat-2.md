@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 01-12-2026 23:36 UTC
+updated: 02-12-2026 03:01 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -90,3 +90,11 @@ run_file: docs/runs/phase4/j9-visit-booking.md
 wait_for: none
 done_when: report: j9-visit-booking ahead-prepped after tc3
 note: J9 merges after AU1 (#351) and TC3 (from prep/tc3-reconciliation, head e078d2bb8; use exactly that commit, which already holds main 7e0c3bd8 and AU1's head). Continue on prep/j9-visit-booking as pushed (its ahead-prep on D2 fixed J9's redefinitions of the WhatsApp milestone functions, the subject check and platform-only permissions: keep those fixes). Take origin/main (7e0c3bd8: #350 and F4) and then origin/prep/tc3-reconciliation at e078d2bb8 by merge commits, then renumber J9's migrations after TC3's last; renumber-migrations.mjs leaves the earlier renumbering's files behind, so delete any stale 03xx_j9_* file by hand and check the journal. Carry every line of the latest version in each of J9's redefinitions: app.platform_only_permissions() and app.role_may_hold() (AU1's 0321, and TC3's if it redefines them), the notice checks (AU1's 0322), and the WhatsApp milestone functions (D2's 0310 plus J9's own). Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j9-visit-booking ahead-prepped after tc3".
+
+lane: 325
+role: prep
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: none
+done_when: report: dp1-privacy-rights prepped after f4
+note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them. Review item 12 (AU1 and HP1 redefine the same objects) is for its final re-take. Commit "report: dp1-privacy-rights prepped after f4".

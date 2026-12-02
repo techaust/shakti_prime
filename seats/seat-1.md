@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 1
-updated: 01-12-2026 20:09 UTC
+updated: 02-12-2026 03:01 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -58,3 +58,11 @@ run_file: docs/runs/phase3/shell-menu-budget.md
 wait_for: none
 done_when: report: shell-menu-budget prepped
 note: Its prep against main as it is when the lane starts (D2 merged; #350, the minimatch fix, may merge while you run: if pnpm audit fails on GHSA-cf2h-pxjq-68xw or GHSA-c859-jr93-m5j4, take origin/fix/minimatch-advisory in too and say so). No migrations, no checks file: keep it that way. Then the journeys and Linux baselines on fresh databases: no picture should change (the menu is masked in every baseline); if one does, say which and why. The review's new low finding 5 (the sprite route answers any version) is a follow-up, not this lane's.
+
+lane: 324
+role: prep
+branch: feat/tc4-connector-updates
+run_file: docs/runs/phase5/tc4-connector-updates.md
+wait_for: none
+done_when: report: tc4-connector-updates prepped after f4
+note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them. Its release workflow (tally-connector-release.yml) stays as reviewed. Commit "report: tc4-connector-updates prepped after f4".
