@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 02-12-2026 10:50 UTC
+updated: 02-12-2026 11:34 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -146,3 +146,11 @@ run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: report: hr2-attendance-review fixes
 note: The one fix round: all eight findings as the review proposes (finding 1 first: HR4 calls attendanceMonthTotals(); finding 6 bounds decided_at by the database clock as FN5's guard does; findings 3 and 4 put the seed back in a transaction and make the first test safe to retry; finding 5 adds HR › Offices to a journey with axe and a picture, and the helpers' unit tests). Rerun the security suite, the unit tests, typecheck, eslint, format:check and the journeys you can run; write the fix-round entry; commit "report: hr2-attendance-review fixes".
+
+lane: 350
+role: build
+branch: feat/j10-discom-packs
+run_file: docs/runs/phase4/j10-discom-packs.md
+wait_for: none
+done_when: report: j10-discom-packs done
+note: continue. The lead read the early check (02-12): accepted, decisions 1 to 10 included; the DCR number waits for J8 (a follow-up, or J8 adds it if it merges first). Go on to the server action, the Subsidy tab's list, the journeys and the print snapshot, and the documents of the brief; then report: j10-discom-packs done.
