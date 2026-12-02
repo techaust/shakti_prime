@@ -570,10 +570,11 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       reason: 'subsidy_modules_not_dcr',
     });
     await asMigrator((m) => m`update items set is_dcr = true where id = ${panel}`);
-    // J8: then each solar module serial that went out must be DCR-valid, at least one.
+    // J8: then each solar module serial that went out must be DCR-valid, at least one; none gone
+    // out has its own reason.
     expect(await failure(engineer, deliverSubsidyMaterial, ref())).toMatchObject({
       code: 'conflict',
-      reason: 'dcr_serials_unvalidated',
+      reason: 'dcr_serials_none',
     });
     await dcrDispatch({
       entityId: E,
