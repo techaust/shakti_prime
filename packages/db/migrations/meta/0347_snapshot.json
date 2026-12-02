@@ -1,6 +1,6 @@
 {
-  "id": "92627881-f58b-4a49-91d4-187a6f74a1eb",
-  "prevId": "e8be2482-b1b0-4e8d-aa42-1e54ab90b4b1",
+  "id": "7fb6b55f-c3a9-43bc-bb68-a27a2fb78025",
+  "prevId": "48ca1e9d-0e0d-4fce-8792-3b756dcbe05e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7640,221 +7640,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.discom_packs": {
-      "name": "discom_packs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gate_id": {
-          "name": "gate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gate": {
-          "name": "gate",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'preparing'"
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ready_at": {
-          "name": "ready_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "discom_packs_project_gate_idx": {
-          "name": "discom_packs_project_gate_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "gate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "requested_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discom_packs_file_idx": {
-          "name": "discom_packs_file_idx",
-          "columns": [
-            {
-              "expression": "file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "discom_packs_entity_id_entities_id_fk": {
-          "name": "discom_packs_entity_id_entities_id_fk",
-          "tableFrom": "discom_packs",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "discom_packs_requested_by_principals_id_fk": {
-          "name": "discom_packs_requested_by_principals_id_fk",
-          "tableFrom": "discom_packs",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "discom_packs_gate_fk": {
-          "name": "discom_packs_gate_fk",
-          "tableFrom": "discom_packs",
-          "tableTo": "subsidy_gates",
-          "columnsFrom": [
-            "gate_id",
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "project_id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "discom_packs_project_fk": {
-          "name": "discom_packs_project_fk",
-          "tableFrom": "discom_packs",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "discom_packs_file_fk": {
-          "name": "discom_packs_file_fk",
-          "tableFrom": "discom_packs",
-          "tableTo": "files",
-          "columnsFrom": [
-            "file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "discom_packs_gate_check": {
-          "name": "discom_packs_gate_check",
-          "value": "\"discom_packs\".\"gate\" in ('portal_registration', 'feasibility', 'net_metering')"
-        },
-        "discom_packs_reason_check": {
-          "name": "discom_packs_reason_check",
-          "value": "\"discom_packs\".\"reason\" in ('submitted', 'resubmitted', 'prepared')"
-        },
-        "discom_packs_state_check": {
-          "name": "discom_packs_state_check",
-          "value": "\"discom_packs\".\"state\" in ('preparing', 'ready')"
-        },
-        "discom_packs_ready_check": {
-          "name": "discom_packs_ready_check",
-          "value": "(\"discom_packs\".\"state\" = 'ready') = (\"discom_packs\".\"file_id\" is not null and \"discom_packs\".\"ready_at\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.dispatch_costs": {
       "name": "dispatch_costs",
       "schema": "",
@@ -13146,7 +12931,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -33508,15 +33293,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "id",
-            "entity_id"
-          ]
-        },
-        "subsidy_gates_id_project_entity_unique": {
-          "name": "subsidy_gates_id_project_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "project_id",
             "entity_id"
           ]
         }

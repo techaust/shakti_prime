@@ -14,6 +14,8 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
+// HR2 attendance review and regularisation
+import { regularisationMachine } from './machines/regularisation';
 import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
@@ -71,6 +73,8 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // HR2 attendance review and regularisation
+  regularisationMachine,
 ];
 
 /**
@@ -118,6 +122,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // HR2 attendance review and regularisation
+  'regularisation',
   // J7 document collection on WhatsApp
   'document_filing',
   // J4 PM Surya Ghar and subsidy gates
