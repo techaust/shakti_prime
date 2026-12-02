@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AttendanceJourneySeed } from './attendance';
 
 /**
  * The people the journeys act as. The seed (`e2e/setup/seed.ts`, on the host) creates them and
@@ -780,6 +781,8 @@ export interface SeededUsers {
   recordings: { snapshot: string; reader: string };
   /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
   hr: { leaveDays: Record<ProjectName, string> };
+  /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
+  attendance: AttendanceJourneySeed;
 }
 
 export const AUTH_DIR = join(import.meta.dirname, '..', '.auth');

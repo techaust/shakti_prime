@@ -409,6 +409,18 @@
       "maxKb": 241,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the leave types grid and the leave type form. Measured 229.1 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
+    "/hr/attendance": {
+      "maxKb": 243,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and My attendance: the month's days grid, the month picker and the dialog asking to correct a day (HR2). Measured 231.0 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/hr/attendance/team": {
+      "maxKb": 244,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Team attendance: the day, month, review and request grids, the date and month pickers, the reject dialog and the photo opener (HR2). Measured 231.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/hr/offices": {
+      "maxKb": 242,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and HR › Offices: the offices grid and the office dialog (HR2). Measured 229.6 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
     "/settings/payment-terms": {
       "maxKb": 204,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and one company's payment terms for a kind of order with their earlier versions; the editor loads when first opened. Measured 193.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."

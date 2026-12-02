@@ -380,6 +380,12 @@ const ACTIONS = {
   'hr.leave.reject': 'leaveReject',
   'hr.leave.cancel': 'leaveCancel',
   'hr.leave.adjust': 'leaveAdjust',
+  // HR2 attendance review and regularisation.
+  'hr.regularisation.request': 'regularisationRequest',
+  'hr.regularisation.approve': 'regularisationApprove',
+  'hr.regularisation.reject': 'regularisationReject',
+  'hr.regularisation.cancel': 'regularisationCancel',
+  'hr.attendance.review': 'checkInReview',
   // FN1 proformas and payment milestones.
   'finance.proforma.issue': 'proformaIssue',
   'finance.proforma.cancel': 'proformaCancel',
@@ -813,6 +819,9 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  // HR2 attendance review and regularisation
+  'regularisationState',
+  'checkInReview',
   // H2 reservations
   'reservationState',
   // VC1 Voice Command mode
@@ -1368,6 +1377,14 @@ const FIELD_KINDS = [
   ['adjustReason', 'text'],
   // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
   ['rejectionReason', 'text'],
+  // HR2 attendance review and regularisation: the day, its times and the reason; a review's
+  // decision and note, never a position or a distance.
+  ['onDate', 'date'],
+  ['checkInAt', 'time'],
+  ['checkOutAt', 'time'],
+  ['askReason', 'text'],
+  ['decision', 'checkInReview'],
+  ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
@@ -1486,6 +1503,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['expense_claim', 'expenseClaimState'],
   // VC1 Voice Command mode
   ['voice_command', 'voiceCommandState'],
+  // HR2 attendance review and regularisation
+  ['regularisation', 'regularisationState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

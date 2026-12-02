@@ -45,6 +45,8 @@ describe('workshop defaults', () => {
         workingDaysPerMonth: 26,
         graceMinutes: 10,
         halfDayUnderHours: 4,
+        // HR2: until HR-1 answers.
+        missingCheckOut: 'half_day',
         leaveTypes: [],
         holidays: [],
       },
