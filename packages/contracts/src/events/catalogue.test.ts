@@ -73,6 +73,8 @@ describe('the event catalogue', () => {
         'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
+        // AG1: the Sizing & Quote agent proposes a quote from a sizing a person recorded.
+        'crm.sizing.recorded',
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',

@@ -550,6 +550,13 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG1: the Sizing & Quote agent's filter.
+  'choice_not_offered',
+  'quantity_out_of_bounds',
+  'line_out_of_sizing_bounds',
+  'amount_in_answer',
+  'cost_in_answer',
+  'quote_not_possible',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */

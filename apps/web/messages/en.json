@@ -5856,12 +5856,15 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "quoteCreate": "Make a draft quote from a sizing"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "lines": "Quote lines",
+      "scheme": "Subsidy scheme"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -5900,7 +5903,8 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "scheme": "Subsidy scheme"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
