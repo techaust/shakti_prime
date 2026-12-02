@@ -60,7 +60,12 @@ export interface WorkshopDefaults {
     readonly kitPricing: 'fixed';
   };
   readonly credit: { readonly exposureCountsConfirmedOrders: boolean };
-  readonly dispatch: { readonly ewayBillThresholdPaise: bigint };
+  readonly dispatch: {
+    readonly ewayBillThresholdPaise: bigint;
+    // D2 dispatch
+    /** Hours before an e-way bill's validity lapses that the watch warns of it (STOCK-3). */
+    readonly ewayWarningHours: number;
+  };
   // H1 stock ledger
   readonly stock: {
     /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
@@ -168,6 +173,26 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+  };
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
+  readonly attendance: {
+    /**
+     * The geofence of an office or hub, and of a visit's site, in metres, when HR names no other
+     * radius for a site: a check-in farther than this, or with a fix less precise, is marked for
+     * review (HR-1).
+     */
+    readonly geofenceMetres: number;
+    /** Days a check-in's selfie is kept; then the files sweep removes its bytes (HR-1, DPDP). */
+    readonly selfieDays: number;
+  };
+  readonly expenses: {
+    /**
+     * The most one line of each category may claim before it is flagged `over_limit` for the
+     * approver, in rupees as `numeric(14,2)` text; null is no limit. None until HR-3 answers.
+     */
+    readonly categoryLimits: Readonly<
+      Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
   };
   readonly retention: {
     /**
@@ -399,6 +424,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   dispatch: {
     /** BLUEPRINT §8.4: consignment value in paise above which a dispatch needs an e-way bill (₹50,000). */
     ewayBillThresholdPaise: 5_000_000n,
+    // D2 dispatch
+    /** Phase 3 design §8.1, §10: the watch warns six hours before a validity lapses. For STOCK-3. */
+    ewayWarningHours: 6,
   },
   // H1 stock ledger
   stock: {
@@ -757,6 +785,15 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+  },
+  // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
+  // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
+  attendance: {
+    geofenceMetres: 200,
+    selfieDays: 90,
+  },
+  expenses: {
+    categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
   },
   retention: {
     unqualifiedLeadMonths: 24,

@@ -124,6 +124,14 @@ import {
   RESERVATION_RELEASE_KINDS,
   RESERVATION_STATES,
   WAREHOUSE_KINDS,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
+  EWAY_ALERT_STAGES,
+  EWAY_LINKED_REF_TYPES,
+  // H3 stock counts
+  STOCK_COUNT_SCOPES,
+  STOCK_COUNT_STATES,
   // J3 customer documents and requirements
   DOCUMENT_FILED_BY_KINDS,
   DOCUMENT_FLOWS,
@@ -151,10 +159,17 @@ import {
   LEAVE_REQUEST_STATES,
   // F1 field app foundation
   MOBILE_DEVICE_REVOKE_REASONS,
+  // FN4 stock valuation reconciliation
+  STOCK_CHECK_TALLY_SOURCES,
   // J2 customer loans
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CATEGORIES,
+  EXPENSE_CLAIM_STATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -368,6 +383,13 @@ const PAIRS: Record<string, readonly string[]> = {
   serials_bin_check: [...SERIAL_STATES_IN_BIN, ...SERIAL_STATES_OUT, 'in_transit'],
   stock_movements_reason_check: STOCK_REASONS,
   stock_movements_reversal_check: ['reversal'],
+  // H3: a count's state and scope; the bins or items a scope names; a posted or cancelled count
+  // has its stamps and note.
+  stock_counts_state_check: STOCK_COUNT_STATES,
+  stock_counts_scope_check: STOCK_COUNT_SCOPES,
+  stock_counts_scope_lists_check: STOCK_COUNT_SCOPES,
+  stock_counts_posted_check: ['posted'],
+  stock_counts_cancelled_check: ['cancelled'],
   // J3: a requirement's flow, key and kinds; a document's key, kind and filer; identity and bank
   // papers always sensitive; a classifier's filing, and only one, carries its confidence; an
   // identity number's kind; only a customer document names its customer.
@@ -435,11 +457,32 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
   leave_balances_source_check: ['use', 'use'],
+  // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
+  // submitted outside `draft`; a line's category.
+  attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,
+  attendance_events_type_check: ATTENDANCE_EVENT_TYPES,
+  attendance_events_place_check: ['site_in', 'site_out'],
+  expense_claims_state_check: EXPENSE_CLAIM_STATES,
+  expense_claims_submitted_check: ['draft'],
+  expense_lines_category_check: EXPENSE_CATEGORIES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
+  // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
+  // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.
+  dispatches_kind_check: DISPATCH_KINDS,
+  dispatches_state_check: DISPATCH_STATES,
+  dispatches_transfer_check: ['transfer', 'transfer'],
+  // A transfer's value is never on the dispatch (a cost, in dispatch_costs).
+  dispatches_value_check: ['transfer', 'transfer', 'cancelled', 'ready', 'in_transit', 'delivered'],
+  dispatches_departed_check: ['in_transit', 'delivered'],
+  dispatches_delivered_check: ['delivered', 'delivered'],
+  dispatches_cancel_check: ['cancelled'],
+  dispatches_eway_alert_check: EWAY_ALERT_STAGES,
+  eway_bills_ref_type_check: EWAY_LINKED_REF_TYPES,
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,
@@ -466,6 +509,8 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // FN4: where Tally's figure in a stock valuation check came from.
+  stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
   // cancelled one why; the kinds of time away.
   schedule_slots_state_check: ScheduleSlotStateSchema.options,

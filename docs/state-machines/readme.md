@@ -13,7 +13,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
 | Sales order | **yes** | 7 | 9 | 1 | [sales-order.md](sales-order.md) |
-| Dispatch | no | 5 | 6 | 4 | [dispatch.md](dispatch.md) |
+| Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
 | Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
@@ -21,19 +21,20 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
 | WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
-| Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
+| Expense claim | **yes** | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
 | Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
-| Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Serial | **yes** | 8 | 19 | 15 | [serial.md](serial.md) |
+| Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
 | Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
-| Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
+| Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
 
 ## Workshop defaults
 
@@ -60,6 +61,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `pricing.kitPricing` | fixed |
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
+| `dispatch.ewayWarningHours` | 6 |
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
@@ -137,6 +139,12 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `field.syncPageLimit` | 500 |
 | `field.syncCursorDays` | 30 |
 | `field.finishedProjectDays` | 7 |
+| `attendance.geofenceMetres` | 200 |
+| `attendance.selfieDays` | 90 |
+| `expenses.categoryLimits.travel` | null |
+| `expenses.categoryLimits.fuel` | null |
+| `expenses.categoryLimits.food` | null |
+| `expenses.categoryLimits.site_purchase` | null |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |

@@ -31,6 +31,8 @@ export const PERMISSION_KEYS = [
   'inventory.stock.read',
   'inventory.stock.move',
   'inventory.stock.adjust',
+  // H3: counting stock blind, item by item in each bin, without moving it (owner, 28-11-2026).
+  'inventory.count.record',
   'inventory.dispatch.write',
   'inventory.eway.write',
   'inventory.warranty.write',
@@ -61,6 +63,9 @@ export const PERMISSION_KEYS = [
   'finance.expense.verify',
   'hr.employee.write',
   'hr.attendance.manage',
+  // F4: a person records their own check-in and check-out (docs/03-roadmap-appendix/phase4.md
+  // §8.5), as every staff role asks for its own leave.
+  'hr.attendance.record',
   'hr.leave.approve',
   // HR1: a person asks for their own leave (docs/03-roadmap-appendix/phase5.md §5), as every staff
   // role submits its own expense claims.
@@ -184,6 +189,10 @@ export const PERMISSION_KEYS = [
   // the reminder before (docs/03-roadmap-appendix/phase3.md §4, §7.1): held only by the platform's
   // worker principal, which reserves, lapses and reminds through narrow definers, nothing more.
   'inventory.reservations.process',
+  // D2: the hourly e-way bill watch (docs/03-roadmap-appendix/phase3.md §4, §8.1): held only by the
+  // platform's worker principal, which finds dispatches in transit whose e-way bill lapses within
+  // the warning hours or has lapsed through one narrow definer, nothing more.
+  'inventory.eway.watch',
   // J1: drafting a project from a confirmed order of an install segment
   // (docs/03-roadmap-appendix/phase4.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and makes the project with its copied checklist through two narrow
@@ -293,6 +302,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'procurement.po.print',
   // H2 reservations.
   'inventory.reservations.process',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch',
   // J1 projects.
   'projects.draft',
   // FN1 payment milestones.
@@ -398,6 +409,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'inventory.stock.read': ['own', 'entity', 'all'],
   'inventory.stock.move': ['own', 'entity', 'all'],
   'inventory.stock.adjust': ['entity', 'all'],
+  'inventory.count.record': ['own', 'entity', 'all'],
   'inventory.dispatch.write': ['entity', 'all'],
   'inventory.eway.write': ['entity', 'all'],
   'inventory.warranty.write': ['entity', 'all'],
@@ -425,6 +437,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.expense.verify': ['entity', 'all'],
   'hr.employee.write': ['all'],
   'hr.attendance.manage': ['all'],
+  // F4 attendance and expense capture.
+  'hr.attendance.record': ['own'],
   'hr.leave.approve': ['team', 'entity', 'all'],
   // HR1 people and leave.
   'hr.leave.request': ['own'],
@@ -484,6 +498,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'procurement.po.print': ['all'],
   // H2 reservations.
   'inventory.reservations.process': ['all'],
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': ['all'],
   // J1 projects.
   'projects.draft': ['all'],
   // FN1 payment milestones.

@@ -79,6 +79,8 @@ export {
   stockMovementCosts,
   stockBalances,
 } from './stock';
+// H3 stock counts
+export { stockCounts, stockCountLines } from './stock-counts';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export { documentRequirements, documents, identityDocuments } from './documents';
 // R3 warranty claims and supplier returns (docs/03-roadmap-appendix/phase3.md §7.5).
@@ -113,6 +115,17 @@ export { shifts, holidays, leaveTypes, employees, leaveRequests, leaveBalances }
 export { proformas, proformaLines, paymentMilestoneTemplates, paymentMilestones } from './finance';
 // H2 reservations and availability (docs/03-roadmap-appendix/phase3.md §7.1).
 export { reservationNeeds, reservations } from './reservations';
+// D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
+export {
+  dispatches,
+  dispatchCosts,
+  dispatchLines,
+  dispatchPicks,
+  dispatchSerials,
+  dispatchPackages,
+  deliveryChallans,
+  ewayBills,
+} from './dispatch';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export { projects, projectAssignments, projectFlowTemplates, projectMilestones } from './projects';
 // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §6.4).
@@ -120,6 +133,15 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+export {
+  attendanceSites,
+  attendanceEvents,
+  expenseClaims,
+  expenseLines,
+} from './attendance-expenses';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).

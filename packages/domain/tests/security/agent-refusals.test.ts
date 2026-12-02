@@ -113,6 +113,18 @@ const U2_APPROVE_INPUTS: Record<string, unknown> = {
   'procurement.po.pdf.request': { purchaseOrderId: newId() },
 };
 
+/** FN4: the monthly stock valuation check, people's only and behind finance.cost.read. */
+const FN4_INPUTS: Record<string, unknown> = {
+  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
+  'finance.stock_valuation.revise': {
+    entityId: 1,
+    month: '2026-01',
+    version: 1,
+    tallyValue: '1000.00',
+    reason: 'Tally figure retyped',
+  },
+};
+
 /** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
@@ -385,6 +397,8 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
+  ...FN4_INPUTS,
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
@@ -432,6 +446,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     note: 'Refused gain',
   },
   'inventory.stock.reverse': { entityId: 1, movementId: newId() },
+  // H3 stock counts: counting, asking again and posting are people's work.
+  'inventory.count.start': { entityId: 1, hubId: newId(), scope: 'hub' },
+  'inventory.count.record': { countId: newId(), binId: newId(), itemId: newId(), qty: '1' },
+  'inventory.count.recount': { countId: newId(), binId: newId(), itemId: newId() },
+  'inventory.count.submit': { countId: newId() },
+  'inventory.count.post': { countId: newId(), note: 'Refused count' },
+  'inventory.count.cancel': { countId: newId(), cancelReason: 'Refused count' },
   // R3 warranty claims
   'inventory.warranty.raise': {
     entityId: 1,
@@ -474,6 +495,37 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
+  // D2 dispatch: making, picking, readying, recording the e-way bill of, sending, delivering and
+  // cancelling a dispatch are people's work at the hub and in Accounts.
+  'inventory.dispatch.create': {
+    entityId: 1,
+    kind: 'delivery',
+    salesOrderId: newId(),
+    hubId: newId(),
+  },
+  'inventory.dispatch.pick': {
+    entityId: 1,
+    dispatchId: newId(),
+    lineId: newId(),
+    qty: '1.000',
+  },
+  'inventory.dispatch.ready': { entityId: 1, dispatchId: newId() },
+  'inventory.dispatch.eway_record': {
+    entityId: 1,
+    dispatchId: newId(),
+    ewbNo: '281234567890',
+    validFrom: '2026-11-29T06:00:00+05:30',
+    validUntil: '2026-11-30T06:00:00+05:30',
+    linkedRefType: 'challan',
+    linkedRef: 'DC-REFUSED',
+  },
+  'inventory.dispatch.depart': { entityId: 1, dispatchId: newId() },
+  'inventory.dispatch.deliver': {
+    entityId: 1,
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
+  'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
@@ -778,9 +830,30 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     segment: 'farmer_pumps',
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
+  // FN4: the monthly stock valuation check is Accounts'.
+  ...FN4_INPUTS,
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
+  'hr.attendance.site.set': {
+    entityId: 1,
+    name: 'Head office',
+    kind: 'office',
+    lat: 28.0229,
+    lng: 73.3119,
+  },
+  'hr.attendance.check_in': {
+    id: newId(),
+    entityId: 1,
+    type: 'office_in',
+    at: '2031-03-03T04:30:00.000Z',
+    geo: { lat: 28.0229, lng: 73.3119, accuracyM: 10 },
+    selfieFileId: newId(),
+  },
+  'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -1163,7 +1236,12 @@ describe('agent principals cannot upload a file of any purpose', () => {
               entityId: 1,
               purpose,
               name: 'Refused upload.pdf',
-              contentType: purpose === 'signature' ? 'image/png' : 'application/pdf',
+              contentType:
+                purpose === 'signature'
+                  ? 'image/png'
+                  : purpose === 'attendance_selfie'
+                    ? 'image/jpeg'
+                    : 'application/pdf',
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
@@ -1357,6 +1435,9 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     // H2: the backorder fill and the daily reservation scan, the platform's alone.
     'inventory.reservation.fill': { entityId: 1, itemId: newId() },
     'inventory.reservation.scan': { entityId: 1 },
+    // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
+    'inventory.eway.watch': { entityId: 1 },
+    'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
     // J1: a project drafted from a confirmed order, the platform's alone.
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
