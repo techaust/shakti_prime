@@ -58,7 +58,7 @@ export function parseSizingAnswer(text: string): Answer | undefined {
 
 /** The answer with each well-formed quantity left out, so a quantity is never read as an amount. */
 const withoutQuantities = (text: string): string =>
-  text.replace(/"qty"\s*:\s*"\d{1,9}(?:\.\d{1,3})?"/g, '"qty":""');
+  text.replace(/"qty"\s*:\s*"\d{1,9}(?:\.\d+)?"/g, '"qty":""');
 
 /** Words of what a thing costs the business or the customer: never in an answer. */
 const COST =
@@ -74,7 +74,7 @@ const INSTRUCTION =
 /** Why the answer's text may not be read at all, if it may not. */
 export function answerTextProblem(text: string): AgentFilterReason | undefined {
   const bare = withoutQuantities(text);
-  if (maskAmounts(bare) !== bare || /₹/.test(bare)) return 'amount_in_answer';
+  if (maskAmounts(bare) !== bare || bare.includes('₹')) return 'amount_in_answer';
   if (COST.test(bare)) return 'cost_in_answer';
   if (INSTRUCTION.test(bare)) return 'text_has_instruction';
   return undefined;

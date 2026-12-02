@@ -109,7 +109,7 @@ export async function readSizingGate(
   if (sizing.id !== lead.sizingId || !sizing.inBounds || sizing.kind !== kind) return undefined;
   if (sizing.kind === 'pump') {
     const duty = sizing.result.dutyPoint;
-    if (sizing.itemId === null || duty === null || !duty.inBounds) return undefined;
+    if (sizing.itemId === null || !duty?.inBounds) return undefined;
   }
 
   const q = schema.quotes;
@@ -296,7 +296,7 @@ function partsOf(
         : sized.solar === null
           ? undefined
           : { count: sized.solar.moduleCount, wp: sized.solar.moduleWp };
-    if (want === undefined || moduleUnits !== want.count) return undefined;
+    if (moduleUnits !== want?.count) return undefined;
     if (modules.some((c) => !moduleOfWp(c.specs, want.wp))) return undefined;
     parts.push('modules');
   }

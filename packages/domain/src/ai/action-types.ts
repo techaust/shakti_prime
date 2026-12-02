@@ -426,7 +426,7 @@ function sameValue(field: EditableField, a: unknown, b: unknown): boolean {
   }
   if (field.kind === 'quote_lines') {
     const [x, y] = [lineSet(a), lineSet(b)];
-    return x !== undefined && y !== undefined && x.join('\n') === y.join('\n');
+    return x !== undefined && x.join('\n') === y?.join('\n');
   }
   return a === b;
 }
