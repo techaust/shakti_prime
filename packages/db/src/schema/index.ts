@@ -139,6 +139,8 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1).
+export { reconciliationLinks, payments } from './reconciliation';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
 export {
   attendanceSites,

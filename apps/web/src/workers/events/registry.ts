@@ -321,7 +321,16 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
+  'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
+  'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
 };
+
+/** TC3: Tally vouchers matched to their orders, or their effects undone. */
+async function tallyVouchers(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleTallyVouchers } = await import('../finance/reconcile');
+  await handleTallyVouchers(event, ctx);
+}
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
 async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

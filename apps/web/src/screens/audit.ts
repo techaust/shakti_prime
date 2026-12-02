@@ -375,6 +375,10 @@ const ACTIONS = {
   'finance.milestone.plan': 'milestonesPlan',
   'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
   'finance.milestone.waive': 'milestoneWaive',
+  // TC3 reconciliation
+  'finance.recon.match': 'reconMatch',
+  'finance.recon.link': 'reconLink',
+  'finance.recon.unlink': 'reconUnlink',
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
@@ -549,6 +553,10 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // TC3 reconciliation
+  'tally.batch.ingested': 'tallyBatchIngested',
+  'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
+  'finance.order.paid': 'orderPaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -715,6 +723,12 @@ const CODE_GROUPS = [
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
+  // TC3 reconciliation
+  'voucherState',
+  'paymentMilestoneState',
+  'reconMethod',
+  'reconRef',
+  'reconUndo',
   // U2 purchase orders
   'purchaseOrderState',
   'receiptState',
@@ -1256,6 +1270,15 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // TC3 reconciliation: the order and what the link names are recorded, never shown by id.
+  ['matchedBy', 'reconMethod'],
+  ['orderId', 'recorded'],
+  ['refType', 'reconRef'],
+  ['refId', 'recorded'],
+  ['applied', 'money'],
+  ['paidAmount', 'money'],
+  ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
@@ -1320,6 +1343,9 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // TC3 reconciliation
+  ['tally_voucher', 'voucherState'],
+  ['payment_milestone', 'paymentMilestoneState'],
   // F4 expense claims
   ['expense_claim', 'expenseClaimState'],
 ]);

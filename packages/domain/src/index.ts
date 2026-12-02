@@ -1165,7 +1165,19 @@ export {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from './commands/finance/index';
+// TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
+export {
+  searchReconTargets,
+  linkedVouchersQuery,
+  listLinkedVouchers,
+  listReconQueue,
+  reconQueueQuery,
+} from './queries/finance/reconciliation';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,

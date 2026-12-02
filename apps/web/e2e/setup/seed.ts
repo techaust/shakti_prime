@@ -51,6 +51,7 @@ import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureReconciliationJourneys } from './reconciliation';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -940,6 +941,9 @@ const orders = await ensureOrderJourneys(ids.executive ?? '');
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
 const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC3: the reconciliation journeys' receipts waiting in the review queue.
+progress('the reconciliation journeys');
+const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
@@ -1247,6 +1251,7 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   finance,
+  reconciliation,
   collections,
   uat,
   reservations,

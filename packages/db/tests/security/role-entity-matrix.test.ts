@@ -587,6 +587,10 @@ const RULES: Record<MatrixTable, TableRule> = {
   proforma_lines: { read: FINANCE_READ, leak: otherCompany },
   payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
   payment_milestones: { read: FINANCE_READ, leak: otherCompany },
+  // TC3: a voucher's links and the payments they made, with finance.read over the order (the
+  // matrix owns the lead); no agent holds it.
+  reconciliation_links: { read: FINANCE_READ, leak: otherCompany },
+  payments: { read: FINANCE_READ, leak: otherCompany },
   // FN4: a company's stock valuation checks with finance.cost.read for the company; no agent
   // holds it (docs/03-roadmap-appendix/phase5.md §7.3).
   stock_valuation_checks: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },

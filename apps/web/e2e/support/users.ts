@@ -653,6 +653,17 @@ export interface FinanceJourneySeed {
   >;
 }
 
+/**
+ * TC3: per project, a dealer's Tally receipt of company 1 waiting in the review queue for its
+ * order's advance (`e2e/setup/reconciliation.ts`).
+ */
+export interface ReconciliationJourneySeed {
+  entityId: number;
+  receipts: Record<
+    ProjectName,
+    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+  >;
+}
 // FN3 collections
 /**
  * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
@@ -748,6 +759,8 @@ export interface SeededUsers {
   orders: OrderJourneySeed;
   /** FN1: the finance journeys' confirmed orders. */
   finance: FinanceJourneySeed;
+  /** TC3: the reconciliation journeys' receipts and orders. */
+  reconciliation: ReconciliationJourneySeed;
   /** FN3: the collections journeys' orders and reminder runs. */
   collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */

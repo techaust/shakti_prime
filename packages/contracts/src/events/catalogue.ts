@@ -1300,6 +1300,28 @@ const eventCatalogue = {
       })
       .strict(),
   },
+  // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
+  'tally.batch.ingested': {
+    meaning:
+      "A Tally connector's batch stored new or changed sales, receipts or credit notes of a company (`vouchers` of them); the platform reconciles them.",
+    emittedBy: ['tally.batch.ingest'],
+    subscribed: true,
+    payload: z.object({ vouchers: z.number().int().min(1) }).strict(),
+  },
+  'tally.vouchers.tombstoned': {
+    meaning:
+      "Vouchers of a company gone from Tally's daily list became tombstones (`count` of them); the platform undoes what they did.",
+    emittedBy: ['tally.snapshot.record', 'tally.snapshot.confirm'],
+    subscribed: true,
+    payload: z.object({ count: z.number().int().min(1) }).strict(),
+  },
+  'finance.order.paid': {
+    meaning:
+      "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.link'],
+    subscribed: false,
+    payload: z.object({ voucherId: IdSchema }).strict(),
+  },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 
 export type EventType = keyof typeof eventCatalogue;

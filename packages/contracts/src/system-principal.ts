@@ -108,6 +108,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // TC3: Tally vouchers reconciled (`finance.recon.match`): it reads the waiting vouchers and the
+    // orders they may belong to, links, applies and undoes through definers, and reads no voucher,
+    // order or customer by a person's rule.
+    { key: 'finance.recon.match', scope: 'all' },
     // AU1: the nightly demotion check (`agents.autonomy.demote_check`): it reads each Automatic
     // action type's last seven days and demotes one under the rule through one definer, and reads
     // no agent action, run or setting by a person's rule.
