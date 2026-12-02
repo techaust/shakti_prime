@@ -194,3 +194,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 9 included. Go on to /finance/job-costs, the job sheet, the Costs tab's summary, their actions through executeQuery(), en.json, the menu entry, the journeys and their seed, js-budget, and the documents of the brief; then report: fn6-job-costing done.
+
+lane: 351
+role: fix
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing fixes
+note: the review of 02-12 (060b219ee) found no high. Fix findings 1 to 4 of its table: 1, the backfill test runs the write path (each of the four kinds and a budget made with the FN6 trigger off, then app.job_costs_backfill() compared with sourcesOf()); 2, snap() for the job list (period line and dates masked), the totals by engineer and the Costs tab's summary (no baselines: the lead's prep makes them); 3, the engineer sentence as the review words it, in en.json, the journey and the Built note; 4, the sheet's roll-up from the same costsLateral sums as the list, the row limit kept only for the rows shown with a line saying when they are cut. Findings 5 (the round-off ledger, FIN-1 at the Tally visit) and 6 (replacement serials, a follow-up) stay as they are; mark them "follow-up" in the Status column. Do not merge main (the lead does at the prep). Then report: fn6-job-costing fixes. The lead reads the fix diff; no re-check.
