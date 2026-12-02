@@ -754,6 +754,35 @@ describe('the approvers’ screens', () => {
     expect(new Set(seen).size).toBe(seen.length);
   });
 
+  it('pages claims sent in the same microsecond across a page boundary, each once', async () => {
+    // More claims than a page, all sent at one instant with microseconds a millisecond cannot
+    // hold, so a page ends inside the group in either direction.
+    const at = '2030-06-01T04:30:00.123456Z';
+    const made = Array.from({ length: 60 }, () => newId());
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const id of made) {
+          await tx`insert into expense_claims (id, entity_id, employee_id, state, total,
+                                               submitted_at, created_by)
+                   values (${id}, ${E}, ${claimant.employeeId}, 'submitted', 120,
+                           ${at}::timestamptz, ${claimant.principal.id})`;
+        }
+      }),
+    );
+    try {
+      for (const [p, view] of [
+        [accounts.principal, 'waiting'],
+        [gm.principal, 'submitted'],
+      ] as const) {
+        const seen = await ids(p, view);
+        expect(new Set(seen).size).toBe(seen.length);
+        expect(seen.filter((id) => made.includes(id))).toHaveLength(made.length);
+      }
+    } finally {
+      await asMigrator((m) => m`delete from expense_claims where id = any(${made}::uuid[])`);
+    }
+  });
+
   it('shows the claim with each over-limit line, who decided, and the steps the caller may take', async () => {
     const claim = await submitted(claimant, [{ amount: '120.00' }]);
     await asMigrator(

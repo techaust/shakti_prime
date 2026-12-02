@@ -872,7 +872,10 @@
     "cost_line_is_reversal": "A reversal can't itself be reversed. Add the charge again instead.",
     "cost_line_missing": "We couldn't find this charge. Refresh the page to see the project's costs.",
     "cost_amount_too_large": "This amount is too large to record. Check the quantity and the rate.",
-    "qc_photo_repeated": "Each photo item needs its own photo. Add a separate photo for each one."
+    "qc_photo_repeated": "Each photo item needs its own photo. Add a separate photo for each one.",
+    "report_period_backwards": "The end date is before the start date. Choose an end date on or after the start date.",
+    "report_period_too_long": "A report covers at most one year. Choose a shorter period.",
+    "report_too_large": "This report has too many rows to download. Choose a shorter period, then try again."
   },
   "auth": {
     "signIn": {
@@ -1005,7 +1008,8 @@
     "reconciliation": "Reconciliation",
     "projectsDocuments": "Documents to check",
     "projectsSubsidy": "Subsidy approvals",
-    "settingsChecklists": "Quality checklists"
+    "settingsChecklists": "Quality checklists",
+    "reports": "Reports"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1131,7 +1135,8 @@
       "reconciliation": "Link the Tally records that could not be matched to their orders.",
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "projectsSubsidy": "PM Surya Ghar approvals waiting on the portal or the electricity company",
-      "settingsChecklists": "The items each step's quality check asks for"
+      "settingsChecklists": "The items each step's quality check asks for",
+      "reports": "Leads, quotes, orders, projects and loans over a period, with a file to download"
     },
     "progress": {
       "period": {
@@ -1173,7 +1178,19 @@
       "noLimit": "No time limit for the first call is set. Set one for each pipeline on Pipelines in Settings.",
       "waitingPastLimit": "Leads still waiting for a first call past the limit",
       "calledLate": "First calls made late in the last 30 days",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "serviceHeading": "Waiting on the team",
+      "serviceCaption": "What is waiting on the team, by company",
+      "callbacksDue": "Callbacks due now",
+      "ordersHeld": "Orders held for credit",
+      "quotesLapsing": "Quotes running out within a day",
+      "reservationsLapsing": "Stock holds ending within {days} days",
+      "purchaseOrdersOverdue": "Purchase orders more than {days} days late",
+      "ewayBillsMissing": "Dispatches ready but missing an e-way bill",
+      "vouchersUnlinked": "Tally entries waiting to be matched",
+      "oldestSince": "Oldest since {date}",
+      "firstEnds": "First ends {date}",
+      "noneWaiting": "None waiting"
     },
     "pipeline": {
       "empty": "There are no open leads yet.",
@@ -1198,7 +1215,32 @@
       "ordersConfirmed": "Orders confirmed this month",
       "ordersValue": "Value of orders confirmed this month",
       "group": "All companies",
-      "pipelineHeading": "Open leads by stage"
+      "pipelineHeading": "Open leads by stage",
+      "segmentsHeading": "Sales by business line this month",
+      "segmentsCaption": "Orders confirmed this month by company and business line",
+      "ordersCount": "{count, plural, one {# order confirmed} other {# orders confirmed}}",
+      "segmentsEmpty": "No order has been confirmed this month.",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
+      },
+      "cashHeading": "Money to come in",
+      "outstanding": "Still to come in",
+      "beyond": "More than {days} days past due",
+      "received": "Received this month",
+      "openAgeing": "Open payments due",
+      "agentsHeading": "Agents this month",
+      "agentsCaption": "Each agent's runs and spending on AI by company",
+      "agent": "Agent",
+      "runs": "Runs this month",
+      "spendToday": "AI spending today",
+      "spendMonth": "AI spending this month",
+      "decided": "Suggestions decided in the last {days} days",
+      "unedited": "Approved without a change",
+      "agentsEmpty": "No agent has run this month.",
+      "reportsLink": "Open reports"
     }
   },
   "profile": {
@@ -2555,7 +2597,8 @@
       "qcSignoff": "Quality check signed off",
       "qcReject": "Quality check sent back",
       "costAdd": "Project cost added",
-      "costReverse": "Project cost reversed"
+      "costReverse": "Project cost reversed",
+      "reportExport": "Report downloaded"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3214,7 +3257,11 @@
       "qcRejectReason": "Why it was sent back",
       "costKind": "Kind of cost",
       "reversedLineId": "Reverses an earlier cost",
-      "vendorKind": "Supplier or contractor"
+      "vendorKind": "Supplier or contractor",
+      "report": "Report",
+      "from": "From",
+      "to": "To",
+      "groupBy": "Grouped by"
     },
     "values": {
       "percent": "{value}%",
@@ -3610,6 +3657,22 @@
       "vendorKind": {
         "supplier": "Supplier",
         "contractor": "Contractor"
+      },
+      "reportKey": {
+        "funnel": "Leads by source, campaign and caller",
+        "ad_roi": "Results by source and campaign",
+        "quote_to_order": "Quotes to orders",
+        "fulfilment": "Time to deliver orders",
+        "project_cycle": "Days per project step",
+        "loan_status": "Customer loans by status",
+        "subsidy_status": "Subsidy applications by stage",
+        "stock_valuation": "Stock value"
+      },
+      "reportGroup": {
+        "source": "Source",
+        "campaign": "Campaign",
+        "caller": "Caller",
+        "segment": "Business line"
       }
     }
   },
@@ -5340,7 +5403,8 @@
       "agents_promotion_signoff": "Let an agent act on its own",
       "agents_autonomy_demote": "Return agents to approval when their record slips",
       "documents_classify": "Sort the documents customers send on WhatsApp",
-      "projects_cost_write": "Add and reverse project costs"
+      "projects_cost_write": "Add and reverse project costs",
+      "reports_read": "See reports"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -8387,7 +8451,11 @@
         "avgCost": "Average cost",
         "value": "Value"
       },
-      "dateFuture": "A date after today shows today's stock."
+      "dateFuture": "A date after today shows today's stock.",
+      "download": "Download file",
+      "downloaded": "The file is saved in your downloads.",
+      "fileName": "Stock value {date}.csv",
+      "allTotal": "Total"
     },
     "serial": {
       "title": "Serial number",
@@ -11042,5 +11110,130 @@
     "boundsWrong": "Enter whole or decimal numbers, the lowest not above the highest.",
     "tooMany": "A checklist holds up to 40 items.",
     "noneNote": "Publishing with no items takes the checklist off this step."
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "Figures for one company over a period, counted from the records you can see.",
+    "library": "Reports you can open",
+    "libraryEmpty": "None of the reports covers the work your role sees. Ask an Executive if you need one.",
+    "entries": {
+      "funnel": {
+        "title": "Leads by source, campaign and caller",
+        "line": "Leads that came in during the period, and how many were qualified, quoted, won and lost."
+      },
+      "ad_roi": {
+        "title": "Results by source and campaign",
+        "line": "Leads from each source and campaign, those won, and the orders confirmed from them."
+      },
+      "quote_to_order": {
+        "title": "Quotes to orders",
+        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+      },
+      "fulfilment": {
+        "title": "Time to deliver orders",
+        "line": "Orders confirmed in the period, the days from confirming each to its last delivery, and how long the open ones have waited."
+      },
+      "project_cycle": {
+        "title": "Days per project step",
+        "line": "For projects started in the period, how many days each step took after the step before it, and how long each subsidy approval took to be answered."
+      },
+      "loan_status": {
+        "title": "Customer loans by status",
+        "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
+      },
+      "subsidy_status": {
+        "title": "Subsidy applications by stage",
+        "line": "PM Surya Ghar applications opened in the period, the stage each is at now, and how long the oldest has waited there."
+      },
+      "stock_valuation": {
+        "title": "Stock value",
+        "line": "What one company's stock is worth at the close of a date, per hub and category."
+      },
+      "ageing": {
+        "title": "Payments due by age",
+        "line": "What each customer still owes, by how long ago it fell due."
+      }
+    },
+    "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
+    "filters": "Choose the company, dates and grouping",
+    "company": "Company",
+    "from": "From",
+    "to": "To",
+    "groupBy": "Group by",
+    "segment": "Business line",
+    "allSegments": "All business lines",
+    "apply": "Show report",
+    "download": "Download file",
+    "downloaded": "The file is saved in your downloads.",
+    "fileName": "{report} {from} to {to}.csv",
+    "dateMissing": "Enter the date as DD-MM-YYYY.",
+    "periodBackwards": "The end date is before the start date.",
+    "periodTooLong": "A report covers at most one year. Choose a shorter period.",
+    "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
+    "empty": "Nothing to show for this period.",
+    "projectsStarted": "Projects started in the period: {count}",
+    "totals": "All",
+    "totalOf": "{column}, all",
+    "caption": {
+      "funnel": "Leads by group",
+      "ad_roi": "Leads and orders by source and campaign",
+      "quote_to_order": "Quotes and orders by group",
+      "fulfilment": "Orders and days to deliver by business line",
+      "project_cycle": "Days per project step",
+      "subsidyGates": "Days for each subsidy approval",
+      "loan_status": "Customer loans by status",
+      "subsidy_status": "Subsidy applications by stage"
+    },
+    "groups": {
+      "source": "Source",
+      "campaign": "Campaign",
+      "caller": "Caller",
+      "segment": "Business line"
+    },
+    "none": {
+      "source": "No source",
+      "campaign": "No campaign",
+      "caller": "Not assigned"
+    },
+    "segments": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop solar",
+      "commercial_epc": "Commercial solar projects",
+      "dealer_wholesale": "Dealers and wholesale"
+    },
+    "columns": {
+      "leads": "Leads",
+      "qualified": "Qualified",
+      "quoted": "Quoted",
+      "won": "Won",
+      "lost": "Lost",
+      "source": "Source",
+      "campaign": "Campaign",
+      "orders": "Orders confirmed",
+      "delivered": "Delivered in full",
+      "ordersValue": "Value of orders",
+      "quotes": "Quotes",
+      "accepted": "Accepted",
+      "rate": "Orders per 100 quotes",
+      "step": "Step",
+      "done": "Done",
+      "skipped": "Skipped",
+      "open": "Still open",
+      "medianDays": "Usual days (median)",
+      "p90Days": "Days for 9 in 10 orders",
+      "state": "Status",
+      "loans": "Loans",
+      "oldestDays": "Days the oldest has waited",
+      "openOrders": "Still open",
+      "oldestOpenDays": "Days the oldest open order has waited",
+      "stage": "Stage",
+      "applications": "Applications",
+      "gate": "Approval",
+      "approved": "Approved",
+      "returned": "Returned",
+      "waiting": "Waiting for approval",
+      "notSent": "Not sent yet",
+      "answerDays": "Usual days from sending to answer (median)"
+    }
   }
 }
