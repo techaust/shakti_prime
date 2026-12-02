@@ -95,8 +95,8 @@ export const DispatchGatesDto = z
       })
       .strict()
       .nullable(),
-    dcrRequired: z.boolean(),
-    problems: z.array(DcrProblemDto),
+    /** The panels, for a reader of the dispatch's stock or its dispatcher; null otherwise. */
+    dcr: DcrProblemsDto.nullable(),
   })
   .strict();
 export type DispatchGatesDto = z.infer<typeof DispatchGatesDto>;

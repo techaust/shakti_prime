@@ -1409,6 +1409,8 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // J8 DCR gates: a panel serial's DCR certificate number.
+  ['dcrCertificateNo', 'text'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ItemUnitSchema, MoneySchema, RateSchema, SignedMoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { DcrCertificateNoSchema } from '../inventory/dcr';
 import { SerialNoSchema, StockQtySchema } from '../inventory/stock';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
 import { RateInputSchema } from './quotes';
@@ -207,6 +208,8 @@ export const GoodsReceiptLineInput = z
     qty: QuantitySchema,
     binId: IdSchema.nullable().optional(),
     serialNos: z.array(SerialNoSchema).max(RECEIPT_SERIALS_MAX).optional(),
+    // J8: the DCR certificate number for every serial of a DCR item's line, typed or scanned.
+    dcrCertificateNo: DcrCertificateNoSchema.optional(),
   })
   .strict();
 export type GoodsReceiptLineInput = z.input<typeof GoodsReceiptLineInput>;

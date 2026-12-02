@@ -27,14 +27,21 @@ export interface DispatchRecord {
   /** FN1's payment gate is open: a payment due before dispatch is not in. */
   paymentGateOpen: boolean;
   /**
-   * A loan gate applies to this dispatch (CRM-08), and whether the loan reached its state. J8
-   * builds the loan and DCR checks; until then the commands pass both as not required.
+   * A loan gate applies to this dispatch (CRM-08), and whether the loan reached its state, as
+   * `app.order_loan_gate()` answers for the order (J8's `dispatchGateFacts()`).
    */
   loanGateRequired: boolean;
   loanGateMet: boolean;
-  /** DCR/ALMM serials must be validated before dispatch (PM Surya Ghar, PRJ-02). */
+  /** The order's newest loan was turned down and is neither replaced nor waived. */
+  loanRejected?: boolean;
+  /**
+   * DCR/ALMM serials must be validated before dispatch (a DCR scheme's project or quote, PRJ-02),
+   * and whether every picked solar module passes `dcrSerialCheck()`.
+   */
   dcrSerialsRequired: boolean;
   dcrSerialsValidated: boolean;
+  /** What fails the DCR check, named in the refusal: reasons, items and serial numbers. */
+  dcrProblems?: readonly { reason: string; itemId: string | null; serialNo: string | null }[];
   /** The "materials arrived" photo from the field app. */
   arrivalPhotoFileId: string | null;
 }
@@ -79,18 +86,30 @@ const paymentGate: G = {
 };
 
 const loanGate: G = {
-  description: 'a loan-gated dispatch waits until the loan reaches its configured state (CRM-08)',
+  description:
+    'a delivery or a collection waits until the order\'s loan reaches its configured state, and while a turned-down loan is neither replaced nor waived (CRM-08, `app.order_loan_gate()`; no answer waits)',
   check: (record) =>
     record.loanGateRequired && !record.loanGateMet
-      ? { code: 'conflict', reason: 'loan_gate_pending' }
+      ? { code: 'conflict', reason: record.loanRejected ? 'loan_rejected' : 'loan_gate_pending' }
       : undefined,
 };
 
 const dcrSerials: G = {
-  description: 'DCR/ALMM serials are validated where the project needs them (PRJ-02)',
+  description:
+    'where the order\'s project (else its quote) is under a DCR scheme, every picked solar module is a DCR item with its ALMM reference, tracked by serial, each serial with its DCR certificate number (PRJ-02, `dcrSerialCheck()`)',
   check: (record) =>
     record.dcrSerialsRequired && !record.dcrSerialsValidated
-      ? { code: 'conflict', reason: 'dcr_serials_unvalidated' }
+      ? {
+          code: 'conflict',
+          reason: 'dcr_serials_unvalidated',
+          details: {
+            problems: (record.dcrProblems ?? []).map((p) => ({
+              reason: p.reason,
+              itemId: p.itemId,
+              serialNo: p.serialNo,
+            })),
+          },
+        }
       : undefined,
 };
 
