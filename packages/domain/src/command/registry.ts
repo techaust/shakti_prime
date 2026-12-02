@@ -252,6 +252,12 @@ import {
   refreshVoiceToken,
   startVoiceSession,
 } from '../commands/voice/sessions';
+// VC1 Voice Command mode
+import {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from '../commands/voice/commands';
 import { setContrast } from '../commands/profile/set-contrast';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
@@ -462,6 +468,10 @@ export const commands = Object.freeze({
   [startVoiceSession.name]: startVoiceSession,
   [refreshVoiceToken.name]: refreshVoiceToken,
   [recordVoiceSession.name]: recordVoiceSession,
+  // VC1 Voice Command mode
+  [proposeVoiceCommand.name]: proposeVoiceCommand,
+  [confirmVoiceCommand.name]: confirmVoiceCommand,
+  [discardVoiceCommand.name]: discardVoiceCommand,
   [setPrice.name]: setPrice,
   [createPriceList.name]: createPriceList,
   [approvePriceList.name]: approvePriceList,

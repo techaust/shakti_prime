@@ -90,6 +90,7 @@ function metadata(now: number): VoiceDispatchMetadata {
       paisePerUsd: 10_400,
       speechPaisePerMinute: 50,
     },
+    commandTypes: [],
   };
 }
 

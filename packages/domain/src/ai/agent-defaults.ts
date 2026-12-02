@@ -278,6 +278,26 @@ export const AGENT_DEFAULTS = {
      * (flagged for the owner, docs/03-roadmap-appendix/phase2.md §10).
      */
     speechPaisePerMinute: 50,
+    // --- VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5) ---------------------------
+    /**
+     * Command mode (question 8 (a)), each value flagged for the owner to confirm:
+     * - `choicesOffered`: a request that reads as up to three proposals (three leads named alike,
+     *   or two people of one name) is filed as a choice on screen; more is `too_many`, and the
+     *   person is asked to say more of the name or the village;
+     * - `confirmMinutes`: a proposal can be confirmed for 15 minutes after it is filed, a
+     *   session's longest, after which it shows as expired and never runs
+     *   (`app.voice_command_confirm_minutes()` holds the same number, `voice-commands.test.ts`);
+     * - `historyTurns`: the earlier turns the model sees, enough for a question back and its
+     *   answer;
+     * - `maxTokens`: a tool turn's answer, a short sentence and one tool call.
+     */
+    command: {
+      choicesOffered: 3,
+      confirmMinutes: 15,
+      historyTurns: 6,
+      maxTokens: 600,
+    },
+    // --- End of VC1 -------------------------------------------------------------------------------
   },
 
   // --- The Caller Co-pilot (A2, docs/03-roadmap-appendix/phase2.md §7.3) -------------------------

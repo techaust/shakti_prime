@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { StaffRoleKeySchema } from '../../roles';
+import { VoiceCommandActionTypeSchema } from './commands';
 
 /**
  * Live voice Teach and Ask (docs/03-roadmap-appendix/phase2.md §7.5, BLUEPRINT §9.2, ADR 0010):
@@ -10,10 +11,10 @@ import { StaffRoleKeySchema } from '../../roles';
  */
 
 /**
- * The modes a session may hold (`voice_sessions_mode_check`). Command mode (`VOICE_MODES`'s
- * `command`) comes in Phase 6 with the agents it proposes for, so no session starts in it yet.
+ * The modes a session may hold (`voice_sessions_mode_check`): Teach, Ask and, for VC1, Command,
+ * where a spoken request becomes a proposal the person confirms on screen.
  */
-export const VOICE_SESSION_MODES = ['teach', 'ask'] as const;
+export const VOICE_SESSION_MODES = ['teach', 'ask', 'command'] as const;
 export const VoiceSessionModeSchema = z.enum(VOICE_SESSION_MODES);
 export type VoiceSessionMode = z.infer<typeof VoiceSessionModeSchema>;
 
@@ -91,6 +92,11 @@ export const VoiceSessionGrant = z
       .strict(),
     /** The person's earlier sessions this start ended, whose LiveKit rooms the route deletes. */
     endedSessionIds: z.array(IdSchema),
+    /**
+     * VC1: the action types a Command session offers, those whose requirements the session's
+     * voice principal holds; empty for Ask and Teach.
+     */
+    commandTypes: z.array(VoiceCommandActionTypeSchema),
   })
   .strict();
 export type VoiceSessionGrant = z.infer<typeof VoiceSessionGrant>;

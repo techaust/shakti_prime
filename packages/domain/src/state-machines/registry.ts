@@ -28,6 +28,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -68,6 +70,8 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // VC1 Voice Command mode
+  voiceCommandMachine,
 ];
 
 /**
@@ -113,6 +117,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // VC1 Voice Command mode
+  'voice_command',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

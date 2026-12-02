@@ -79,6 +79,7 @@ function metadata(over: Partial<VoiceDispatchMetadata> = {}): VoiceDispatchMetad
       paisePerUsd: 10_400,
       speechPaisePerMinute: 50,
     },
+    commandTypes: [],
     ...over,
   };
 }

@@ -13,6 +13,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { defineCommand } from '../../command/define-command';
+import { voiceCommandTypesFor } from './command-types';
 import {
   voiceSessionLive,
   voiceSessionNotAfter,
@@ -51,7 +52,8 @@ interface OpenedRow {
  * of the day in India are read across every company; at either limit nothing is written and the
  * answer is `voice_cap_reached`. The session keeps its own longest length: a session's longest,
  * or the minutes the person has left today when fewer.
- * Command mode is not offered until Phase 6, so the input names Teach or Ask only.
+ * A Command session (VC1) offers the action types the person's voice principal holds, and is
+ * refused when there is none (`voice_command_none`).
  */
 export const startVoiceSession = defineCommand({
   name: 'voice.session.start',
@@ -77,6 +79,14 @@ export const startVoiceSession = defineCommand({
         : [input.entityId];
     if (entityIds.length === 0) {
       throw new DomainError('forbidden', 'a voice session needs a company in scope');
+    }
+    // VC1: a Command session offers the action types the session's voice principal will hold
+    // (the person's grants without the cost grants), and starts only with at least one.
+    const commandTypes = input.mode === 'command' ? voiceCommandTypesFor(principal.permissions) : [];
+    if (input.mode === 'command' && commandTypes.length === 0) {
+      throw new DomainError('forbidden', 'the person may give no spoken command', {
+        reason: 'voice_command_none',
+      });
     }
     const sessionId = newId();
     const rows = (await ctx.tx.execute(sql`
@@ -121,6 +131,7 @@ export const startVoiceSession = defineCommand({
         maxSessionMinutes: maxMinutes,
       },
       endedSessionIds: row.ended_sessions ?? [],
+      commandTypes,
     };
   },
 });

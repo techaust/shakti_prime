@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { VoiceSessionModeSchema, VoiceTurnStatsSchema } from '../commands/voice/sessions';
+import { VoiceCommandActionTypeSchema } from '../commands/voice/commands';
 import { AskSourceLabelDto } from '../ask';
 import {
   PlaybookAudienceSchema,
@@ -153,6 +154,8 @@ export const VoiceDispatchMetadata = z
       .strict(),
     /** The reply step's settings and prices, from `AGENT_DEFAULTS` (their one source). */
     model: VoiceModelDispatch,
+    /** VC1: the action types a Command session offers as tools; empty for Ask and Teach. */
+    commandTypes: z.array(VoiceCommandActionTypeSchema),
   })
   .strict();
 export type VoiceDispatchMetadata = z.infer<typeof VoiceDispatchMetadata>;

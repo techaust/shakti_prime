@@ -248,6 +248,7 @@ export async function startVoiceSessionRoute(
       notAfter: notAfter.toISOString(),
       limits: grant.limits,
       model: voiceDispatchModel(),
+      commandTypes: grant.commandTypes,
     });
     await rooms.createAgentRoom(grant.sessionId, {
       ...VOICE_ROOM,

@@ -2353,6 +2353,20 @@
       "when": 1796170581880,
       "tag": "0335_fn5_expense_guard_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1796196690665,
+      "tag": "0336_vc1_voice_command",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1796196702531,
+      "tag": "0337_vc1_voice_command_rls",
+      "breakpoints": true
     }
   ]
 }

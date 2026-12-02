@@ -61,7 +61,7 @@ export const voiceSessions = pgTable(
       and case when ${t.entityId} is null then cardinality(${t.entityIds}) > 1
                else cardinality(${t.entityIds}) = 1 and ${t.entityIds}[1] = ${t.entityId} end`,
     ),
-    check('voice_sessions_mode_check', sql`${t.mode} in ('teach', 'ask')`),
+    check('voice_sessions_mode_check', sql`${t.mode} in ('teach', 'ask', 'command')`),
     check(
       'voice_sessions_ended_check',
       sql`${t.endedAt} is null or ${t.endedAt} >= ${t.startedAt}`,
