@@ -152,8 +152,7 @@ describe('voice_commands', () => {
     const row = await stored(id);
     expect(row).toMatchObject({ state: 'proposed', decided_at: null, result_id: null });
     // Times from the database: filed now, open for the minutes to confirm (not the hour asked).
-    const minutes =
-      ((row?.expires_at.getTime() ?? 0) - (row?.created_at.getTime() ?? 0)) / 60_000;
+    const minutes = ((row?.expires_at.getTime() ?? 0) - (row?.created_at.getTime() ?? 0)) / 60_000;
     expect(minutes).toBe(15);
     const [fn] = await asMigrator(
       (m) => m<{ minutes: number }[]>`select app.voice_command_confirm_minutes() as minutes`,
@@ -173,12 +172,16 @@ describe('voice_commands', () => {
     const exec = await createTestPrincipal('executive', [1]);
     const voice = await session(exec);
     // The person at the keyboard has no session in the request.
-    expect(await failure(rows(exec, filing({ ...exec, voiceSessionId: voice.voiceSessionId }, newId())))).toMatch(
-      /row-level security/,
-    );
+    expect(
+      await failure(rows(exec, filing({ ...exec, voiceSessionId: voice.voiceSessionId }, newId()))),
+    ).toMatch(/row-level security/);
     // Another person's request naming this session, as itself or as the session's person.
     const other = await createTestPrincipal('executive', [1]);
-    const borrowed: Principal = { ...other, kind: 'voice_session', voiceSessionId: voice.voiceSessionId };
+    const borrowed: Principal = {
+      ...other,
+      kind: 'voice_session',
+      voiceSessionId: voice.voiceSessionId,
+    };
     expect(await failure(rows(borrowed, filing(borrowed, newId())))).toMatch(/row-level security/);
     // An Ask session of the person.
     const ask = await session(exec, 'ask');
@@ -204,7 +207,9 @@ describe('voice_commands', () => {
     await rows(voice, filing(voice, id));
     // Not by the voice session, an agent, another Executive or the person in another company.
     expect(await rows(voice, confirm(id))).toHaveLength(0);
-    expect(await rows(principalFor('agent:copilot', [1], { id: exec.id }), confirm(id))).toHaveLength(0);
+    expect(
+      await rows(principalFor('agent:copilot', [1], { id: exec.id }), confirm(id)),
+    ).toHaveLength(0);
     expect(await rows(principalFor('executive', [1]), confirm(id))).toHaveLength(0);
     expect(await rows({ ...exec, entityIds: [2] }, confirm(id))).toHaveLength(0);
     expect((await stored(id))?.state).toBe('proposed');
@@ -227,11 +232,16 @@ describe('voice_commands', () => {
     // A decision with no time, or a confirm naming nothing made, is refused.
     const bare = await filed(exec);
     expect(
-      await failure(rows(exec, sql`update voice_commands set state = 'discarded' where id = ${bare}`)),
+      await failure(
+        rows(exec, sql`update voice_commands set state = 'discarded' where id = ${bare}`),
+      ),
     ).toMatch(/only its decision/);
     expect(
       await failure(
-        rows(exec, sql`update voice_commands set state = 'confirmed', decided_at = now() where id = ${bare}`),
+        rows(
+          exec,
+          sql`update voice_commands set state = 'confirmed', decided_at = now() where id = ${bare}`,
+        ),
       ),
     ).toMatch(/voice_commands_decided_check/);
   });
@@ -242,7 +252,10 @@ describe('voice_commands', () => {
     for (const column of ['input_json', 'expires_at', 'user_id', 'entity_id', 'action_type']) {
       expect(
         await failure(
-          rows(exec, sql`update voice_commands set ${sql.raw(column)} = ${sql.raw(column)} where id = ${id}`),
+          rows(
+            exec,
+            sql`update voice_commands set ${sql.raw(column)} = ${sql.raw(column)} where id = ${id}`,
+          ),
         ),
       ).toMatch(/permission denied/);
     }

@@ -88,16 +88,16 @@ export function holdsVoiceCommandType(
   type: VoiceCommandType,
 ): boolean {
   const held = voiceGrants(grants);
-  return type.action.requirements.every((r: Requirement) => hasGrant(held, r.permission, r.minScope));
+  return type.action.requirements.every((r: Requirement) =>
+    hasGrant(held, r.permission, r.minScope),
+  );
 }
 
 /**
  * The types a Command session offers a person: those whose requirements their voice principal
  * holds (their own grants without the cost grants), in the list's order.
  */
-export function voiceCommandTypesFor(
-  grants: readonly PermissionGrant[],
-): VoiceCommandActionType[] {
+export function voiceCommandTypesFor(grants: readonly PermissionGrant[]): VoiceCommandActionType[] {
   return VOICE_COMMAND_ACTION_TYPES.filter((name) =>
     holdsVoiceCommandType(grants, VOICE_COMMAND_TYPES[name]),
   );
@@ -135,11 +135,12 @@ const IST_MINUTES = 330;
  * calendar does not have (the 30th of February).
  */
 export function indiaInstant(date: string, time: string): Date | undefined {
-  const [y, m, d] = date.split('-').map(Number);
-  const [h, min] = time.split(':').map(Number);
-  if ([y, m, d, h, min].some((n) => n === undefined || !Number.isInteger(n))) return undefined;
-  const utc = Date.UTC(y as number, (m as number) - 1, d, h, min);
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const clock = /^(\d{2}):(\d{2})$/.exec(time);
+  if (day === null || clock === null) return undefined;
+  const [y, m, d] = [Number(day[1]), Number(day[2]), Number(day[3])];
+  const utc = Date.UTC(y, m - 1, d, Number(clock[1]), Number(clock[2]));
   const check = new Date(utc);
-  if (check.getUTCMonth() !== (m as number) - 1 || check.getUTCDate() !== d) return undefined;
+  if (check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return undefined;
   return new Date(utc - IST_MINUTES * 60_000);
 }

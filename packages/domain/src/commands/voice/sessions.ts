@@ -82,7 +82,8 @@ export const startVoiceSession = defineCommand({
     }
     // VC1: a Command session offers the action types the session's voice principal will hold
     // (the person's grants without the cost grants), and starts only with at least one.
-    const commandTypes = input.mode === 'command' ? voiceCommandTypesFor(principal.permissions) : [];
+    const commandTypes =
+      input.mode === 'command' ? voiceCommandTypesFor(principal.permissions) : [];
     if (input.mode === 'command' && commandTypes.length === 0) {
       throw new DomainError('forbidden', 'the person may give no spoken command', {
         reason: 'voice_command_none',

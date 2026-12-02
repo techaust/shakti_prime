@@ -19,10 +19,7 @@ import { AGENT_DEFAULTS } from '../../src/ai/agent-defaults';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
 import { executeCommand } from '../../src/command/execute';
 import { createLead } from '../../src/commands/crm/create-lead';
-import {
-  VOICE_COMMAND_TYPES,
-  voiceCommandTypesFor,
-} from '../../src/commands/voice/command-types';
+import { VOICE_COMMAND_TYPES, voiceCommandTypesFor } from '../../src/commands/voice/command-types';
 import {
   confirmVoiceCommand,
   discardVoiceCommand,
@@ -127,7 +124,9 @@ function groupRows(groupId: string | undefined): Promise<CommandRow[]> {
   );
 }
 
-async function tasksOn(leadId: string): Promise<{ id: string; assignee_id: string; kind: string }[]> {
+async function tasksOn(
+  leadId: string,
+): Promise<{ id: string; assignee_id: string; kind: string }[]> {
   return asMigrator(
     (m) => m<{ id: string; assignee_id: string; kind: string }[]>`
       select id, assignee_id, kind from tasks where opportunity_id = ${leadId}`,
@@ -297,15 +296,18 @@ describe('voice.command.propose: the speaker’s permissions only', () => {
     const name = `Kishan ${newTag()}`;
     await lead(exec.principal, 1, name);
     const { voice } = await commandSession(exec.principal, [1]);
-    await expect(
-      propose(without(voice, 'voice.use'), callback(name)),
-    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(propose(without(voice, 'voice.use'), callback(name))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
     await expect(propose(exec.principal, callback(name))).rejects.toMatchObject({
       code: 'forbidden',
       details: { reason: 'voice_command_session_only' },
     });
     const agent = principalFor('agent:copilot', [1], {
-      permissions: [{ key: 'voice.use', scope: 'all' }, ...principalFor('agent:copilot').permissions],
+      permissions: [
+        { key: 'voice.use', scope: 'all' },
+        ...principalFor('agent:copilot').permissions,
+      ],
     });
     await expect(propose(agent, callback(name))).rejects.toMatchObject({
       code: 'forbidden',
@@ -395,9 +397,7 @@ describe('voice.command.propose: resolution', () => {
       opportunityId: leadId,
       ownerId: exec.principal.id,
     });
-    await expect(
-      propose(voice, callback(name, 'self', dayInIndia(-1))),
-    ).rejects.toMatchObject({
+    await expect(propose(voice, callback(name, 'self', dayInIndia(-1)))).rejects.toMatchObject({
       code: 'validation_failed',
       details: { reason: 'voice_command_time_past' },
     });
@@ -486,7 +486,13 @@ describe('voice.command.confirm and discard', () => {
     // The task's audit row is the person's own, as from the screen.
     const audit = await auditRows(requestId);
     expect(
-      audit.map((r) => [r.command, r.outcome, r.actor_principal_id, r.actor_kind, r.on_behalf_of_user_id]),
+      audit.map((r) => [
+        r.command,
+        r.outcome,
+        r.actor_principal_id,
+        r.actor_kind,
+        r.on_behalf_of_user_id,
+      ]),
     ).toEqual([
       ['crm.task.create', 'ok', exec.principal.id, 'user', null],
       // One row for the reading confirmed and one for the reading discarded beside it.

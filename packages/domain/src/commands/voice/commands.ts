@@ -177,12 +177,11 @@ export const proposeVoiceCommand = defineCommand({
       return { outcome: 'too_many' as const, choices: found.choices };
     }
 
-    transition(
-      voiceCommandMachine,
-      { state: null, expiresAt: null },
-      'propose',
-      { actor: { kind: 'principal', principal }, now: ctx.now, params: {} },
-    );
+    transition(voiceCommandMachine, { state: null, expiresAt: null }, 'propose', {
+      actor: { kind: 'principal', principal },
+      now: ctx.now,
+      params: {},
+    });
     const groupId = newId();
     const rows = found.readings.map((reading) => {
       const built = type.input(input, reading, principal.id);
@@ -254,10 +253,7 @@ async function record(
   resultId: string | null,
 ): Promise<void> {
   const v = schema.voiceCommands;
-  await ctx.tx
-    .update(v)
-    .set({ state, decidedAt: ctx.now, resultId })
-    .where(eq(v.id, row.id));
+  await ctx.tx.update(v).set({ state, decidedAt: ctx.now, resultId }).where(eq(v.id, row.id));
   ctx.audit({
     aggregateType: 'voice_command',
     aggregateId: row.id,
@@ -345,9 +341,10 @@ export const discardVoiceCommand = defineCommand({
   auditFields: ['state'],
   async handler(ctx, input) {
     const group = await lockGroup(ctx, input.groupId);
-    if (!group.some((r) => r.state === 'proposed')) {
+    const [first] = group;
+    if (first !== undefined && !group.some((r) => r.state === 'proposed')) {
       // Every reading decided already: the machine refuses the first, as a second tap would be.
-      decide(ctx, group[0] as VoiceCommandRow, 'discard');
+      decide(ctx, first, 'discard');
     }
     const discarded = await discardOthers(ctx, group, null);
     return { groupId: input.groupId, confirmedId: null, discarded };

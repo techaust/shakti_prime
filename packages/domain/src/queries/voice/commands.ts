@@ -14,7 +14,8 @@ const MAX_PROPOSALS = 20;
 
 type ListContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
 
 /**
  * VC1's cards on `/voice` (docs/03-roadmap-appendix/phase6.md §5): one group's readings, or with

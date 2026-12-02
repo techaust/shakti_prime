@@ -106,7 +106,9 @@ describe('the voice_command machine', () => {
       'confirmed',
     );
     const late = { state: 'proposed' as const, expiresAt: now };
-    expect(() => transition(voiceCommandMachine, late, 'discard', { actor, now, params: {} })).toThrow(
+    expect(() =>
+      transition(voiceCommandMachine, late, 'discard', { actor, now, params: {} }),
+    ).toThrow(
       expect.objectContaining({ code: 'conflict', details: { reason: 'voice_command_expired' } }),
     );
   });
@@ -118,7 +120,11 @@ describe('the voice_command machine', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'conflict',
-        details: expect.objectContaining({ reason: 'voice_command_transition_not_allowed' }),
+        details: {
+          reason: 'voice_command_transition_not_allowed',
+          state: 'confirmed',
+          event: 'discard',
+        },
       }),
     );
     const caller = { kind: 'principal' as const, principal: principalFor('tele_caller_cc', [1]) };
