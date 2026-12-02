@@ -5,7 +5,7 @@
 | Branch | `feat/fn6-job-costing` on GitHub, from `main` `31e56c06` (the brief only); the build starts once FN5 (and with it F4), J6, TC3 and D2 have merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every cost and margin behind `finance.cost.read`, writers into a restricted table on other slices' write paths (the stock ledger, J6's charges, R3's claims), and revenue read from Tally |
-| Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high); build lane to the early check 02-12-2026 07:50 to 09:55 UTC (Opus 5.5 at high) |
+| Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high); build lane to the early check 02-12-2026 07:50 to 09:55 UTC (Opus 5.5 at high); screens lane to done 02-12-2026 10:00 to 11:15 UTC (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; point 14 settled below) |
 | Next step | the build lane opens once FN5 has merged (with J6, TC3 and D2 on main) and the cap allows; the builder takes main in by a merge commit first |
 
@@ -234,5 +234,94 @@ No sequential scan on `job_cost_entries`: FN5's `(so_id, incurred_on)` and `(pro
 9. The source of an entry on the sheet is named as far as the viewer's own policies read it (dispatch number, the charge's kind, note and reversal, the warranty claim's number, the expense line's claim and category).
 
 **Unfinished, for the next lane**: the screens (`/finance/job-costs`, the job sheet, the Costs tab's summary), their actions through `executeQuery()`, `en.json`, the menu entry, journeys and their seed, `js-budget`, the help files if HP1 has merged, and the documents named above. R2's return rows stay for whichever of R2 and FN6 merges second.
+
+### 02-12-2026, done (screens lane, the lead's cloud VM, slot worktree `fn6-job-costing`, Postgres 54332, app 3032)
+Went on from 1d8fdac07 after the lead accepted the early check. The slot's database was new, so it was migrated and seeded first. No skill beyond `add-table` was needed.
+
+**Built**
+- Actions `apps/web/src/actions/job-costs.ts`: `listJobCosts`, `getJobCost` and `readJobCostSummary`, each through `executeQuery()` with its name, in a request narrowed to the company. The summary of every company is narrowed to the caller's companies.
+- Menu entry `finance-job-costs` (`nav.ts`, icon `PiggyBank`). It requires `finance.cost.read` and `finance.read` at `entity`, and the page guard asks the same.
+- Screen helpers `apps/web/src/screens/job-costs.ts`:
+  - what the address asks for (view, period of one to 366 IST days, business line, engineer, status, cursor);
+  - the page addresses;
+  - a margin's share as text from basis points;
+  - the words naming each source.
+- The browser mirrors of the contract values are in `contract-values.ts`, under an FN6 comment.
+- Pages:
+  - `/finance/job-costs`, with `JobCostsScreen`:
+    - company, view, the period's two date fields, business line and status;
+    - the jobs grid: order (linked to its sheet), project, customer, business line, budget, each kind of cost, total cost, revenue, margin, margin share, and the badges "No revenue yet" and "Budget incomplete";
+    - pages by cursor link, as FN5's list does;
+    - the totals by business line, by company (only for a reader of every company at `all`) or by engineer, each row linking to its jobs, with the period's total as tiles;
+    - under engineers, the one sentence that their rows add up to more than the company's.
+  - `/finance/job-costs/[orderId]`, with `JobCostSheet`:
+    - the figures and the cost by kind as tiles;
+    - the budget with the day it was taken, and the incomplete note;
+    - the costs grid with the source of each entry: dispatch number, the charge's kind, a reversal, the expense, the warranty claim's number and the supplier's credit, plus the charge's note;
+    - the Tally invoices and credit notes with their value without GST;
+    - the projects (linked to their Costs tab) and the engineers who visited.
+  - A `loading.tsx` for each page. Every date is shown in a `<time>`.
+- The Costs tab: the server component `JobCostsTabSummary` sits above J6's charges. It shows the figures, the cost by kind and a link to the job sheet, read by the same `getJobCost`. The project page adds it in one block under an FN6 comment, only for a viewer who also holds `finance.read`.
+- Copy in `en.json`: `finance.jobCosts.*`, `nav.financeJobCosts` and `home.hint.financeJobCosts`. `copy-lint` is clean. Business line names reuse `finance.terms.segments`.
+- `js-budget.json`:
+  - `/finance/job-costs`: 247 kB (measured 234.6 kB);
+  - `/finance/job-costs/[orderId]`: 245 kB (measured 232.7 kB);
+  - `/converting`: raised from 213 to 214 kB for the menu entry (measured 213.1 kB). This is a checks file, so it needs the owner's `checks-ok` until the menu-rendering slice merges.
+- Journeys `apps/web/e2e/job-costs.spec.ts`, six per project:
+  1. Accounts finds the job through the business line and status filters, with its project, customer, budget, each kind of cost, total, revenue, margin and share. Accounts opens its sheet and sees all seven sources, the invoice at ₹50,000.00, the credit note at −₹5,000.00, the budget and the engineer. Snapshot `job-cost-sheet`, dates masked.
+  2. Accounts switches to the totals by business line and by engineer (with the sentence) and opens the engineer's jobs.
+  3. The Executive sees the job's figures on the project's Costs tab and opens the sheet.
+  4. The General Manager and the Inventory Manager have no menu entry and get not-found on both addresses.
+  5. The Project Manager has no Costs tab, and its address is not found.
+
+  Axe runs on every screen.
+- The seed `apps/web/e2e/setup/job-costs.ts` and `JOB_COST_JOURNEY` in `support/users.ts`, called from `seed.ts`. It writes company 1's job through the sources' own tables, so FN6's triggers write its budget and costs:
+  - the order made a draft, then confirmed;
+  - the delivered dispatch's issue cost;
+  - J6's labour charge, its reversal and a crane charge;
+  - R3's replacement with the supplier's credit;
+  - FN5's expense entry, written as Accounts' approval writes it;
+  - a sales invoice with CGST and SGST and a credit note, linked;
+  - a visit by the field engineer.
+
+  D2's, R3's and FN5's own rows are written with their path guards set aside (`session_replication_role = replica`), as the other seeds write theirs. The costs then go in with triggers on.
+- Documents:
+  - phase5 §8.2 "Built (FN6)";
+  - the SECURITY FN6 line (§3.2 unchanged);
+  - PRD: the FIN-05 test row, and the RPT-01 row naming `readJobCostSummary` and `listJobCosts`.
+- HP1 is not on `main`, so no help files.
+
+**Tests added in this lane**
+- `apps/web/src/screens/job-costs.test.ts`, 5:
+  - the browser mirrors equal the contract's values;
+  - the address read back, including a period over a year, reversed or half-given falling back to this month, and the totals by company only for a reader of every company;
+  - the addresses;
+  - the share text;
+  - every source's words.
+- The journeys above: 6 tests × 3 projects.
+
+**Checks** (each through `heavy.sh`)
+- `pnpm typecheck`: 12 of 12 tasks.
+- `pnpm lint` (whole repository, the final check): clean.
+- Web unit tests, forced: 193 files, 1,415 passed, 1 skipped.
+- `pnpm copy-lint`: clean.
+- `pnpm format:check`: clean.
+- `pnpm build`: passed.
+- `pnpm --filter web js-budget`: every page within its budget.
+- Journeys, after `e2e:seed`, on this VM's own Chromium (not the Playwright image):
+  - `job-costs.spec.ts`: 18 of 18 passed in each of two runs.
+  - `qc-costs.spec.ts`, run because the Costs tab changed: every functional step passed, but all 12 of its picture comparisons failed by 600 to 650 pixels against J6's baselines from the image. That includes `qc-form`, `checklists` and `qc-engineer`, which FN6 does not touch, so this VM's rendering differs from the image. J6's one Costs tab picture, `costs-form`, is of the add-charge form alone, below FN6's block.
+  - The lead should make the Linux baselines in the image (`e2e:snap`). I committed none; the pictures this VM wrote were removed.
+- `pnpm test:security`: not run again. Nothing under `packages/db` or `packages/domain` changed after the early check's green run (db 2,820, domain 2,074, web 595 passed).
+
+**Decisions the brief did not settle**
+10. The Costs tab's summary shows only to a viewer who holds `finance.read` as well as `finance.cost.read`. The query refuses without both, as point 8 settled. A role with only the cost grant keeps J6's charges and sees no summary, rather than a summary without revenue.
+11. The engineer filter is reached from the totals by engineer (each engineer's row opens their jobs, with a link back to every job), not from a list of names on the filter form.
+12. The list pages by cursor links ("Next page" / "First page"), as FN5's lists do, rather than loading more into the grid.
+13. The expense entry in the journeys' seed is written directly, as FN5's definer writes it, because that definer runs only inside Accounts' approval.
+
+**Not done or uncertain**
+- The Linux screenshot baselines for `job-cost-sheet` (three projects), and a re-check of J6's pictures in the image.
+- R2's return rows, for whichever of R2 and FN6 merges second.
 
 ## Review
