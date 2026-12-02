@@ -8,12 +8,12 @@ import { useTheme } from 'next-themes';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { NAV_ITEMS } from '../../nav';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
+import type { ShellNavEntry } from './nav-entry';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
 
@@ -110,7 +110,8 @@ export function AppShell({
   user,
   companies,
   activeCompany,
-  navIds,
+  nav,
+  iconSprite,
   actionIds,
   searchable,
   theme,
@@ -124,8 +125,10 @@ export function AppShell({
   user: { name: string; role: string };
   companies: readonly CompanyOption[];
   activeCompany: number | undefined;
-  /** The ids of the `nav.ts` items the principal's grants open, from `visibleNav()`. */
-  navIds: readonly string[];
+  /** The menu entries the principal's grants open, from `shellNav()`. */
+  nav: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   /** The ids of the palette actions the principal's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
   /** Whether the palette may search leads or team members, from `canSearch()`. */
@@ -150,7 +153,6 @@ export function AppShell({
   const { resolvedTheme } = useTheme();
   const isMac = useIsMac();
 
-  const items = useMemo(() => NAV_ITEMS.filter((i) => navIds.includes(i.id)), [navIds]);
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   // Mounted from the first opening on, so the menu then behaves like any sheet.
@@ -196,7 +198,7 @@ export function AppShell({
       >
         <Brand collapsed={collapsed} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-          <SidebarNav items={items} collapsed={collapsed} />
+          <SidebarNav items={nav} iconSprite={iconSprite} collapsed={collapsed} />
         </div>
         <div className={cn('border-border border-t p-2', collapsed && 'flex justify-center')}>
           <Button
@@ -238,7 +240,8 @@ export function AppShell({
             >
               <Brand collapsed={false} />
               <SidebarNav
-                items={items}
+                items={nav}
+                iconSprite={iconSprite}
                 onNavigate={() => {
                   setMenuOpen(false);
                 }}
@@ -288,7 +291,8 @@ export function AppShell({
         <ShellPalette
           open={paletteOpen}
           onOpenChange={setPaletteOpen}
-          nav={items}
+          nav={nav}
+          iconSprite={iconSprite}
           actionIds={actionIds}
           searchable={searchable}
         />
