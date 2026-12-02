@@ -186,3 +186,11 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: review: vc1-voice-command done
 note: Tier A review of VC1 (built by seat 2), with the slice-reviewer's checklist and the phase6 design §2 point 8 and §5 VC1: nothing runs from speech alone (the tap is the only path to the command), only the speaker's own permitted action types through a closed tool schema, the same commands, permissions and audit as the screen, the proposal owned by the speaker, the transcript treated as untrusted input, and the spoken acknowledgement inside V2's latency budget. Run the security suite on your slot's database. Write the findings into the run file's Review section, then review: vc1-voice-command done.
+
+lane: 354
+role: build
+branch: feat/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: report: j8-dcr-loan-gates done
+note: continue. The lead read the early check (63ab1e0a2): accepted as built, with its decisions (J4's two material cases gaining one block each, D2's departDispatch reading the gates, the reference shape of the certificate, the reason on app.serial_dcr_set()). Go on to the screens (the dispatch's gates panel, the receipt's certificate field, the correction, the subsidy panel), their actions through executeCommand()/executeQuery(), en.json and copy-lint's button keys, the journeys and their seed, js-budget, the EXPLAIN spike and the documents; the whole-repository lint and build last. Then report: j8-dcr-loan-gates done.

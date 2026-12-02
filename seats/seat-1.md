@@ -91,6 +91,14 @@ wait_for: none
 done_when: review: ag1-sizing-agent done
 note: Tier A; built on seat 4 (early check read and accepted by the lead). Check above all: the agent proposes only after a person's sizing, no price or cost in its run, trace, action, audit row or prompt, customer text only in the untrusted part with the filter's order, Automatic only through AU1's rule with sizing_changed refusals, the injection set fails safely, agent:sizing holds no finance.cost.read or procurement.rate.read.
 
+lane: 353
+role: fix
+branch: feat/ag1-sizing-agent
+run_file: docs/runs/phase6/ag1-sizing-agent.md
+wait_for: none
+done_when: report: ag1-sizing-agent fixes
+note: AG1's fix round, all five findings of your review (seat 4 built it; it has no free agent). 1: count only a withdraw of a draft as the undo (the row as locked, before the transition) and a test that a sent agent-made quote, withdrawn, demotes nothing. 2: re-check the live quote at execution: buildQuote() refuses an agent principal's input carrying sizingId while the lead has a draft, sent or accepted quote (a conflict with a new catalogue reason and its sentence in en.json), so AU1's execute() files it for a person; a domain test of an Automatic run answered after a person's quote. 3: SECURITY §10's Sizing & Quote section, DATABASE line 373's undo case, SECURITY line 379's two field kinds and 4,000 characters. 4: the cost rows written in beforeAll as the migrator, seen by it and not by the agent. 5: no Approve these lines when sizedAgain; the way back to the Inbox and the lead's plain builder. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: ag1-sizing-agent fixes. The lead reads the diff; no re-check.
+
 lane: 349
 role: review
 branch: feat/hr3-incentives
