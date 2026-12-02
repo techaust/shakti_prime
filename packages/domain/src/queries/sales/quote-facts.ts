@@ -446,6 +446,13 @@ export async function buildQuote(
     opportunityId: lead.id,
     ...(kind === undefined ? {} : { kind }),
   });
+  // AG1: a quote proposed from one sizing is made only while that sizing is still the lead's
+  // newest, so an approval after the lead was sized again never quotes from the old one.
+  if (input.sizingId !== undefined && sizing?.id !== input.sizingId) {
+    throw new DomainError('conflict', 'the lead was sized again since the quote was proposed', {
+      reason: 'quote_sizing_changed',
+    });
+  }
 
   // The tier and the list are checked before anything is priced from them.
   const actor = { kind: 'principal' as const, principal: ctx.principal };

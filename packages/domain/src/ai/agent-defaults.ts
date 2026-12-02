@@ -398,4 +398,28 @@ export const AGENT_DEFAULTS = {
     promptVersion: 'concierge-3',
     visitOffer: { days: 7, expiresHours: 48 },
   },
+
+  // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Sizing & Quote agent. It starts at Suggest (no `startingAutonomy` entry) and calls no model
+   * until an Executive sets its daily spend cap on Admin › Agents. Each value is flagged for the
+   * owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a) of the Phase 6 design) at `effort` low, thinking left
+   *   adaptive, with `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the
+   *   call, every attempt included, inside the event route's minute;
+   * - `candidatesOffered`: the most items and kits of the price list one prompt lists, the sized
+   *   parts first;
+   * - `answerTtlSeconds`: how long the model's answer for one sizing event is kept for a
+   *   redelivery (an hour, the hosted redelivery window, as the Triage agent keeps its own);
+   * - `promptVersion`: named on every eval run, changed with any change of the prompt.
+   */
+  sizing: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 2_000,
+    totalTimeoutMs: 40_000,
+    candidatesOffered: 60,
+    answerTtlSeconds: 60 * 60,
+    promptVersion: 'sizing-1',
+  },
 } as const;

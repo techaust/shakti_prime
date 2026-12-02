@@ -860,6 +860,19 @@ export { filterTriageAnswer, noteProblem, parseTriageAnswer } from './ai/triage/
 export type { TriageDecision, TriageVerdicts } from './ai/triage/filter';
 export type { TriageFacts } from './ai/triage/facts';
 export { readTriageFacts } from './ai/triage/read-facts';
+// AG1: the Sizing & Quote agent.
+export {
+  runSizing,
+  SIZING_ACTION_TYPE,
+  SIZING_PURPOSE,
+  sizingAnswerKey,
+} from './ai/sizing/run-sizing';
+export type { SizingDeps, SizingEvent } from './ai/sizing/run-sizing';
+export { buildSizingPrompt, SIZING_SYSTEM } from './ai/sizing/prompt';
+export { checkSizingAnswer, filterSizingAnswer, parseSizingAnswer } from './ai/sizing/filter';
+export type { SizingCheck, SizingDecision } from './ai/sizing/filter';
+export type { SizingCandidate, SizingFacts } from './ai/sizing/facts';
+export { readSizingFacts, readSizingGate } from './ai/sizing/read-facts';
 export {
   copilotCeilings,
   copilotMayRun,

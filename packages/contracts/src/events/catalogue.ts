@@ -216,7 +216,8 @@ const eventCatalogue = {
     meaning:
       'A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not.',
     emittedBy: ['crm.sizing.record'],
-    subscribed: false,
+    // AG1: the Sizing & Quote agent proposes a quote from the sizing.
+    subscribed: true,
     payload: z
       .object({
         opportunityId: IdSchema,

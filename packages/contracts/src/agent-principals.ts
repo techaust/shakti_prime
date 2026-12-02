@@ -50,6 +50,10 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'pricing.read', scope: 'entity' },
     { key: 'inventory.stock.read', scope: 'entity' },
     { key: 'sales.quote.create', scope: 'entity' },
+    // AG1: the lead it quotes and the lead's customer, which the quote reads with the lead
+    // (docs/03-roadmap-appendix/phase6.md §4, ADR 0008, ADR 0020).
+    { key: 'crm.lead.read', scope: 'entity' },
+    { key: 'crm.account.read', scope: 'entity' },
   ],
   'agent:orchestrator': [
     { key: 'projects.read', scope: 'entity' },

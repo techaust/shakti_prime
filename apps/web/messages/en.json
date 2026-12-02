@@ -395,6 +395,7 @@
     "quote_price_list_missing": "There is no price list in use for this customer's price tier today. Ask an Executive to approve one.",
     "quote_item_missing": "An item or kit on this quote is no longer on sale. Remove it and try again.",
     "quote_price_missing": "An item or kit on this quote has no price on the price list. Ask an Executive to add its price, or remove it.",
+    "quote_sizing_changed": "The lead was sized again after this quote was suggested. Make the quote from the new sizing instead.",
     "quote_amount_too_large": "An amount on this quote is larger than a quote can hold. Check the quantities and try again.",
     "quote_kit_tax_missing": "This kit can only be quoted as supply and installation for rooftop or project work. Quote its items one by one instead.",
     "quote_missing": "We couldn't find this quote. It may belong to another company or a colleague's lead.",
