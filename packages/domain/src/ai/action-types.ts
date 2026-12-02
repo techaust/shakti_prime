@@ -22,10 +22,11 @@ import { createTask } from '../commands/crm/tasks';
 import { requestTemplate } from '../commands/messaging/template-request';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
 import { AGENT_DEFAULTS } from './agent-defaults';
+import { reversalOf } from './reversals';
 
 // The actions an agent may propose or take (docs/03-roadmap-appendix/phase1.md §7.1, §9). An action
 // type is the name of the command the action runs: approving it runs that command as the person who
-// approves, and Automatic (not in Phase 1) runs it as the agent. A shadow-only kind runs no command
+// approves, and Automatic (AU1, from the Executive's sign-off) runs it as the agent. A shadow-only kind runs no command
 // (no command moves a lead between pipelines or changes a score by hand): it is only ever recorded
 // in Shadow, whatever autonomy is set. Each agent named here must hold the permissions the action
 // needs itself. Only one is a command for people only, the Co-pilot's WhatsApp template
@@ -355,8 +356,14 @@ export function wasEdited(
   return type.editable.some((f) => !sameValue(f, proposed[f.name], decided[f.name]));
 }
 
-/** Whether Automatic may be set at all yet (`AGENT_DEFAULTS.automaticAvailable`). */
-export const AUTOMATIC_AVAILABLE: boolean = AGENT_DEFAULTS.automaticAvailable;
+/**
+ * Whether an action type may run on its own under Automatic at all (AU1): it runs a command, the
+ * command is not for people only, and a person's undo of what it makes is named (`REVERSALS`), so
+ * the undo can demote it.
+ */
+export function automaticAvailable(type: AgentActionType): boolean {
+  return type.command !== undefined && !personOnly(type) && reversalOf(type.name) !== undefined;
+}
 
 /**
  * Whether an action type's record in one company allows Automatic under the promotion rule

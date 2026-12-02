@@ -1,0 +1,91 @@
+name: Agent evals
+
+# AU1 (docs/03-roadmap-appendix/phase6.md §2 question 6 (a), §5): each agent's recorded eval and
+# prompt-injection sets against the live model, so a prompt or model change is measured before it
+# reaches an environment. The recorded answers stay in CI (ci.yml); this runs the live model, with
+# the owner's repository secret ANTHROPIC_API_KEY, named here only, and each script held to the
+# spend cap AGENT_DEFAULTS.evals.runCapPaise (₹50 a script). The results go to the job summary and
+# an artifact; nothing is written to any database (the brief's point 6: agent_evals waits for a
+# signed route the owner may approve). A pull request that changes a prompt, an eval set or the
+# agents' defaults runs it too; this file is a checks change, merged only with the owner's
+# checks-ok.
+on:
+  schedule:
+    # 20:30 UTC, two in the morning in India.
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packages/domain/src/ai/**/prompt.ts'
+      - 'packages/domain/src/ai/agent-defaults.ts'
+      - 'packages/domain/src/ai/provider.ts'
+      - 'packages/domain/src/ai/models.ts'
+      - 'packages/domain/tests/fixtures/*-sets.ts'
+      - 'packages/domain/scripts/eval-*.ts'
+      - '.github/workflows/agent-evals.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: Live agent evals
+    # A pull request from a fork gets no secrets; it is never run there.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The key reaches only the step that runs the evals: no install or set-up step holds it.
+    steps:
+      - name: Needs the owner's ANTHROPIC_API_KEY
+        env:
+          KEY_SET: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$KEY_SET" != "true" ]; then
+            echo "::error::The repository secret ANTHROPIC_API_KEY is not set, so the agents cannot be checked against the live model. The owner adds it under Settings › Secrets and variables › Actions."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        # No Actions cache is restored into a job that holds the model's key.
+        with:
+          node-version-file: .node-version
+      # No dependency's install script runs: the evals need only tsx, whose esbuild binary comes
+      # in its platform package, as the other three build scripts' binaries do.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run each agent's sets
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p agent-evals
+          failed=0
+          for agent in triage copilot concierge; do
+            if pnpm --silent --filter @shakti/domain "eval:$agent" > "agent-evals/$agent.log" 2>&1; then
+              verdict=passed
+            else
+              verdict=failed
+              failed=1
+            fi
+            {
+              echo "### $agent: $verdict"
+              echo
+              echo '```'
+              tail -n 6 "agent-evals/$agent.log"
+              echo '```'
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$failed"
+      - name: Keep the results for 30 days
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-evals-${{ github.run_id }}
+          path: agent-evals
+          retention-days: 30

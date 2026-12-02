@@ -43,6 +43,7 @@ const slot: BoardSlotDto = {
   conflicts: [],
   lat: null,
   lng: null,
+  byAssistant: false,
 };
 
 describe('the conflict list', () => {

@@ -351,6 +351,17 @@ export const ingestTallyBatch = defineCommand({
     await ctx.tx.execute(sql`
       select app.tally_cursor_move(${input.entityId}::smallint, ${batch.company}::text,
                                    ${lastAlterId}::bigint)`);
+    // TC3 reconciliation: the platform matches the sales, receipts and credit notes stored here.
+    const toReconcile = rows.filter((r) => !RESTRICTED_TYPES.has(r.type)).length;
+    if (toReconcile > 0) {
+      ctx.emit({
+        type: 'tally.batch.ingested',
+        entityId: input.entityId,
+        aggregateType: 'tally_cursor',
+        aggregateId: cursor.id,
+        payload: { vouchers: toReconcile },
+      });
+    }
     const accepted = { vouchersNew, vouchersChanged, vouchersUnchanged, ledgers };
     ctx.audit({
       aggregateType: 'tally_cursor',
@@ -513,6 +524,16 @@ export const recordTallySnapshot = defineCommand({
         CONNECTOR,
       );
     }
+    // TC3 reconciliation: the platform undoes what the vouchers gone from Tally did.
+    if (tombstoned > 0) {
+      ctx.emit({
+        type: 'tally.vouchers.tombstoned',
+        entityId: input.entityId,
+        aggregateType: 'tally_snapshot',
+        aggregateId: id,
+        payload: { count: tombstoned },
+      });
+    }
     ctx.audit({
       aggregateType: 'tally_snapshot',
       aggregateId: id,
@@ -583,6 +604,15 @@ export const confirmTallySnapshot = defineCommand({
       // Nothing left to remove: the snapshot is confirmed all the same.
       await ctx.tx.execute(sql`
         select app.tally_tombstone(${input.snapshotId}::uuid, '{}'::text[], '{}'::uuid[])`);
+    } else {
+      // TC3 reconciliation: the platform undoes what the vouchers gone from Tally did.
+      ctx.emit({
+        type: 'tally.vouchers.tombstoned',
+        entityId: input.entityId,
+        aggregateType: 'tally_snapshot',
+        aggregateId: input.snapshotId,
+        payload: { count: tombstoned },
+      });
     }
     ctx.audit({
       aggregateType: 'tally_snapshot',

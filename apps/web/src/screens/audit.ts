@@ -4,6 +4,7 @@
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istDay } from './ist';
+import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -163,6 +164,16 @@ const ACTIONS = {
   'inventory.reservation.move': 'reservationMove',
   'inventory.reservation.fill': 'reservationFill',
   'inventory.reservation.scan': 'reservationScan',
+  // D2 dispatch
+  'inventory.dispatch.create': 'dispatchCreate',
+  'inventory.dispatch.pick': 'dispatchPick',
+  'inventory.dispatch.ready': 'dispatchReady',
+  'inventory.dispatch.eway_record': 'ewayBillRecord',
+  'inventory.dispatch.depart': 'dispatchDepart',
+  'inventory.dispatch.deliver': 'dispatchDeliver',
+  'inventory.dispatch.cancel': 'dispatchCancel',
+  'inventory.eway.watch': 'ewayWatch',
+  'inventory.challan.pdf.attach': 'challanPdfAttach',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -217,6 +228,10 @@ const ACTIONS = {
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
   'agents.killswitch.set': 'agentKillSwitchSet',
+  // AU1 promotion, Automatic and demotion.
+  'agents.promotion.signoff': 'promotionSignoff',
+  'agents.autonomy.demote_check': 'demotionCheck',
+  'agents.reversal.note': 'reversalNote',
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
@@ -341,6 +356,19 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -359,6 +387,10 @@ const ACTIONS = {
   'finance.milestone.plan': 'milestonesPlan',
   'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
   'finance.milestone.waive': 'milestoneWaive',
+  // TC3 reconciliation
+  'finance.recon.match': 'reconMatch',
+  'finance.recon.link': 'reconLink',
+  'finance.recon.unlink': 'reconUnlink',
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
@@ -369,6 +401,8 @@ const ACTIONS = {
   // FN3 collections.
   'finance.reminder.send': 'paymentReminderSend',
   'finance.ageing.export': 'ageingExport',
+  // RP1a the report library.
+  'reports.report.export': 'reportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -389,6 +423,31 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.open': 'subsidyOpen',
+  'projects.subsidy.application.update': 'subsidyApplicationUpdate',
+  'projects.subsidy.load.enhance': 'subsidyLoadEnhance',
+  'projects.subsidy.survey.complete': 'subsidySurveyComplete',
+  'projects.subsidy.load.sanction': 'subsidyLoadSanction',
+  'projects.subsidy.registration.approve': 'subsidyRegistrationApprove',
+  'projects.subsidy.feasibility.approve': 'subsidyFeasibilityApprove',
+  'projects.subsidy.agreement.sign': 'subsidyAgreementSign',
+  'projects.subsidy.material.deliver': 'subsidyMaterialDeliver',
+  'projects.subsidy.installation.complete': 'subsidyInstallationComplete',
+  'projects.subsidy.qc.signoff': 'subsidyQcSignoff',
+  'projects.subsidy.net_meter.install': 'subsidyNetMeterInstall',
+  'projects.subsidy.credit': 'subsidyCredit',
+  'projects.subsidy.cancel': 'subsidyCancel',
+  'projects.subsidy.gate.submit': 'subsidyGateSubmit',
+  'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
+  'projects.subsidy.gate.approve': 'subsidyGateApprove',
+  'projects.subsidy.gate.reject': 'subsidyGateReject',
+  // J9 visit booking
+  'projects.visit.bind': 'visitBind',
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -397,6 +456,24 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // J7 document collection on WhatsApp
+  'documents.request.create': 'documentRequestCreate',
+  'documents.request.deliver': 'documentRequestDeliver',
+  'documents.intake.receive': 'documentIntakeReceive',
+  'documents.intake.scan': 'documentIntakeScan',
+  'documents.intake.mask': 'documentIntakeMask',
+  'documents.intake.classify': 'documentIntakeClassify',
+  'documents.trial.set': 'documentTrialSet',
+  'documents.intake.file': 'documentIntakeFile',
+  'documents.intake.reject': 'documentIntakeReject',
+  'documents.intake.view': 'documentIntakeView',
+  // J6 QC checklists, inspections and cost lines
+  'projects.checklist.publish': 'checklistPublish',
+  'projects.qc.submit': 'qcSubmit',
+  'projects.qc.signoff': 'qcSignoff',
+  'projects.qc.reject': 'qcReject',
+  'projects.cost.add': 'costAdd',
+  'projects.cost.reverse': 'costReverse',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -468,6 +545,9 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -512,6 +592,11 @@ const EVENT_NAMES = {
   'inventory.reservation.moved': 'reservationMoved',
   'inventory.reservation.lapsed': 'reservationLapsed',
   'inventory.reservation.expiring': 'reservationExpiring',
+  // D2 dispatch
+  'inventory.dispatch.departed': 'dispatchDeparted',
+  'inventory.eway.alert': 'ewayAlert',
+  'inventory.dispatch.delivered': 'dispatchDelivered',
+  'inventory.dispatch.cancelled': 'dispatchCancelled',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',
@@ -519,12 +604,32 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.opened': 'subsidyOpened',
+  'projects.subsidy.stage_moved': 'subsidyStageMoved',
+  'projects.subsidy.gate_submitted': 'subsidyGateSubmitted',
+  'projects.subsidy.gate_approved': 'subsidyGateApproved',
+  'projects.subsidy.gate_rejected': 'subsidyGateRejected',
   // J2 customer loans
   'crm.loan.created': 'loanCreated',
   'crm.loan.sanctioned': 'loanSanctioned',
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J7 document collection on WhatsApp
+  'documents.request.created': 'documentRequestCreated',
+  'messaging.media.checked': 'whatsappMediaChecked',
+  'documents.intake.rejected': 'documentIntakeRejected',
+  // J6 QC inspections
+  'projects.qc.submitted': 'qcSubmitted',
+  'projects.qc.signed_off': 'qcSignedOff',
+  'projects.qc.rejected': 'qcRejected',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
+  // TC3 reconciliation
+  'tally.batch.ingested': 'tallyBatchIngested',
+  'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
+  'finance.order.paid': 'orderPaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -640,6 +745,8 @@ const CODE_GROUPS = [
   'autonomy',
   'runOutcome',
   'agentFilterReason',
+  // AU1
+  'agentDemotionCause',
   'knowledgeState',
   'knowledgeSensitivity',
   'knowledgeSource',
@@ -689,6 +796,12 @@ const CODE_GROUPS = [
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
+  // TC3 reconciliation
+  'voucherState',
+  'paymentMilestoneState',
+  'reconMethod',
+  'reconRef',
+  'reconUndo',
   // U2 purchase orders
   'purchaseOrderState',
   'receiptState',
@@ -696,19 +809,40 @@ const CODE_GROUPS = [
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
   'weekday',
   // H2 reservations
   'reservationState',
+  // D2 dispatch
+  'dispatchState',
+  'dispatchKind',
   // J2 customer loans
   'loanState',
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // J6 QC and cost lines
+  'qcInspectionState',
+  'costLineKind',
+  'vendorKind',
   // FN3: whose outstanding an ageing export covered.
   'ageingKind',
+  // RP1a: which report a download was, and how it was grouped.
+  'reportKey',
+  'reportGroup',
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // J7 document collection on WhatsApp
+  'documentIntakeState',
+  'documentReviewReason',
+  // J4 PM Surya Ghar and subsidy gates
+  'subsidyStage',
+  'subsidyGate',
+  'subsidyGateState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -898,6 +1032,16 @@ const FIELD_KINDS = [
   ['filled', 'number'],
   ['lapsed', 'number'],
   ['reminded', 'number'],
+  // Dispatches (D2)
+  ['dispatchState', 'dispatchState'],
+  ['dispatchKind', 'dispatchKind'],
+  ['dispatchNo', 'number'],
+  ['challanNo', 'text'],
+  ['vehicleNo', 'text'],
+  ['packageCount', 'number'],
+  ['ewayBillNo', 'text'],
+  ['ewayValidUntil', 'time'],
+  ['alerted', 'number'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
@@ -905,6 +1049,11 @@ const FIELD_KINDS = [
   // FN3: an ageing view exported.
   ['ageingKind', 'ageingKind'],
   ['rowCount', 'number'],
+  // RP1a: a report downloaded, with its period and grouping.
+  ['report', 'reportKey'],
+  ['from', 'date'],
+  ['to', 'date'],
+  ['groupBy', 'reportGroup'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1043,6 +1192,16 @@ const FIELD_KINDS = [
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
   ['enabled', 'yesNo'],
+  // AU1 promotion, Automatic and demotion
+  ['decided', 'number'],
+  ['unedited', 'number'],
+  ['editedCount', 'number'],
+  ['rejectedCount', 'number'],
+  ['uneditedPct', 'percent'],
+  ['windowDays', 'number'],
+  ['demotionCause', 'agentDemotionCause'],
+  ['reversedAt', 'time'],
+  ['refusalReason', 'errorCode'],
   // The Knowledge Vault
   ['sensitivity', 'knowledgeSensitivity'],
   ['sourceType', 'knowledgeSource'],
@@ -1126,6 +1285,15 @@ const FIELD_KINDS = [
   ['stepKey', 'documentStep'],
   ['mandatory', 'yesNo'],
   ['acceptedKinds', 'documentKinds'],
+  // J7 document collection on WhatsApp (never the customer's number or the model's words).
+  ['requirementKeys', 'documentRequirements'],
+  ['intakeState', 'documentIntakeState'],
+  ['senderIsCustomer', 'yesNo'],
+  ['scanClean', 'yesNo'],
+  ['confidencePct', 'percent'],
+  ['reviewReason', 'documentReviewReason'],
+  ['documentTrial', 'yesNo'],
+  ['intakeRejectReason', 'text'],
   // R3 warranty claims (never a cost).
   ['claimNo', 'text'],
   ['claimState', 'warrantyClaimState'],
@@ -1185,7 +1353,20 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1194,6 +1375,15 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // TC3 reconciliation: the order and what the link names are recorded, never shown by id.
+  ['matchedBy', 'reconMethod'],
+  ['orderId', 'recorded'],
+  ['refType', 'reconRef'],
+  ['refId', 'recorded'],
+  ['applied', 'money'],
+  ['paidAmount', 'money'],
+  ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
@@ -1221,6 +1411,16 @@ const FIELD_KINDS = [
   ['dispatchGate', 'loanDispatchGate'],
   ['rejectedReason', 'text'],
   ['waiverReason', 'text'],
+  // J6 QC checklists, inspections and cost lines: a cost line is named by its kind alone, never
+  // its quantity, rate or amount (PRD PRJ-05). A checklist's `stepKey` is J3's above: both name a
+  // step of a project's flow.
+  ['items', 'listCount'],
+  ['inspectionState', 'qcInspectionState'],
+  ['checklistVersion', 'number'],
+  ['qcRejectReason', 'text'],
+  ['costKind', 'costLineKind'],
+  ['reversedLineId', 'recorded'],
+  ['vendorKind', 'vendorKind'],
   // J5 scheduling board: a visit's clashes are counted here and named in the audit row.
   ['slotState', 'slotState'],
   ['startsAt', 'time'],
@@ -1233,6 +1433,24 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
+  ['subsidyStage', 'subsidyStage'],
+  ['subsidyGates', 'listCount'],
+  ['sanctionedLoadLocked', 'yesNo'],
+  ['subsidyCreditedOn', 'date'],
+  ['portalApplicationNo', 'text'],
+  ['consumerNo', 'text'],
+  ['discom', 'text'],
+  ['loadEnhancementRequired', 'yesNo'],
+  ['registeredOn', 'date'],
+  ['feasibilityApprovedOn', 'date'],
+  ['netMeterInstalledOn', 'date'],
+  ['inspectedOn', 'date'],
+  ['subsidyGate', 'subsidyGate'],
+  ['subsidyGateState', 'subsidyGateState'],
+  // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];
@@ -1258,6 +1476,11 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // TC3 reconciliation
+  ['tally_voucher', 'voucherState'],
+  ['payment_milestone', 'paymentMilestoneState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */
@@ -1291,19 +1514,9 @@ function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
 
-/**
- * `textVersion` → `Text version`, `sign_in` → `Sign in`. Only the fallback for a key or a code no
- * catalogue names yet: every field the commands record has its own label under
- * `activity.fields`.
- */
-export function wordsOf(key: string): string {
-  const words = key
-    .replaceAll(/[_-]+/g, ' ')
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
+// above (J4: the serial page's budget).
+export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;
@@ -1403,6 +1616,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'documentKinds' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentKind', values };
+  }
+  if (kind === 'documentRequirements' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentRequirement', values };
   }
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');

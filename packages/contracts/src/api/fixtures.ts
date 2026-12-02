@@ -454,7 +454,7 @@ export const API_FIXTURES: Record<
           spentOn: '2026-09-26',
           amount: '640.00',
           description: 'Diesel for the site visit to Nokha',
-          receiptFileIds: [IDS.receipt],
+          receiptFileId: IDS.receipt,
         },
       ],
     },

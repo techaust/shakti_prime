@@ -35,12 +35,16 @@ export * from './inventory/warranty';
 export * from './inventory/reservations';
 // Q1 labels
 export * from './inventory/labels';
+// D2 dispatch, challans and the e-way bill gate
+export * from './inventory/dispatch';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
 export * from './hr/leave';
 export * from './hr/screens';
+// F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
+export * from './hr/attendance';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -145,6 +149,8 @@ export * from './commands/webhooks/inbox';
 export * from './procurement/index';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export * from './documents/index';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export * from './documents/collection';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 export * from './commands/tally/ingest';
 export * from './commands/tally/connectors';
@@ -154,3 +160,5 @@ export * from './finance/index';
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export * from './reports/index';

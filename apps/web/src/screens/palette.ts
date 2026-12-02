@@ -12,7 +12,6 @@ import type {
 } from '@shakti/contracts';
 import type { Route } from 'next';
 import type en from '../../messages/en.json';
-import type { NavItem } from '../nav';
 import { SEARCH_MIN_CHARS } from './contract-values';
 import { boardHref } from './lead-board';
 import { orderHref } from './orders';
@@ -71,17 +70,23 @@ export function leadHref(hit: Pick<LeadSearchHitDto, 'entityId' | 'pipelineKey' 
   return boardHref({ entityId: hit.entityId, pipelineKey: hit.pipelineKey, show: hit.state });
 }
 
-export type PaletteEntry =
-  | { kind: 'page'; id: string; href: Route; item: NavItem }
+/** A screen Go to lists: a menu entry, as `nav.ts` holds it or as the shell receives it. */
+export interface PaletteScreen {
+  id: string;
+  href: Route;
+}
+
+export type PaletteEntry<S extends PaletteScreen = PaletteScreen> =
+  | { kind: 'page'; id: string; href: Route; item: S }
   | { kind: 'lead'; id: string; href: Route; hit: LeadSearchHitDto }
   | { kind: 'quote'; id: string; href: Route; hit: QuoteSearchHitDto }
   | { kind: 'order'; id: string; href: Route; hit: OrderSearchHitDto }
   | { kind: 'person'; id: string; href: Route; hit: PersonSearchHitDto }
   | { kind: 'action'; id: string; href: Route; action: PaletteAction };
 
-export interface PaletteSection {
+export interface PaletteSection<S extends PaletteScreen = PaletteScreen> {
   id: 'goto' | 'search' | 'actions';
-  entries: PaletteEntry[];
+  entries: PaletteEntry<S>[];
   /** The search's own matches: shown as found, not filtered again by the palette. */
   prefiltered: boolean;
 }
@@ -92,13 +97,13 @@ export interface PaletteSection {
  * holds the leads, the quotes, the orders and then the team members found, and is left out when
  * nothing was searched.
  */
-export function paletteSections(input: {
-  nav: readonly NavItem[];
+export function paletteSections<S extends PaletteScreen>(input: {
+  nav: readonly S[];
   actions: readonly PaletteAction[];
   found: PaletteSearchDto | undefined;
-}): PaletteSection[] {
+}): PaletteSection<S>[] {
   const actionHrefs = new Set<string>(input.actions.map((a) => a.href));
-  const sections: PaletteSection[] = [
+  const sections: PaletteSection<S>[] = [
     {
       id: 'goto',
       prefiltered: false,
@@ -112,25 +117,25 @@ export function paletteSections(input: {
       id: 'search',
       prefiltered: true,
       entries: [
-        ...input.found.leads.map((hit): PaletteEntry => ({
+        ...input.found.leads.map((hit): PaletteEntry<S> => ({
           kind: 'lead',
           id: `lead-${hit.id}`,
           href: leadHref(hit),
           hit,
         })),
-        ...input.found.quotes.map((hit): PaletteEntry => ({
+        ...input.found.quotes.map((hit): PaletteEntry<S> => ({
           kind: 'quote',
           id: `quote-${hit.id}`,
           href: quoteHref(hit.entityId, hit.id),
           hit,
         })),
-        ...input.found.orders.map((hit): PaletteEntry => ({
+        ...input.found.orders.map((hit): PaletteEntry<S> => ({
           kind: 'order',
           id: `order-${hit.id}`,
           href: orderHref(hit.entityId, hit.id),
           hit,
         })),
-        ...input.found.people.map((hit): PaletteEntry => ({
+        ...input.found.people.map((hit): PaletteEntry<S> => ({
           kind: 'person',
           id: `person-${hit.id}`,
           href: '/admin/users',

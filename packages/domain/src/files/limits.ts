@@ -59,10 +59,19 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   customer_document: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
   // Q1: a sheet of up to 500 labels (about 1.3 MB at 50 × 25 mm).
   label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // J6: a quality check's photo, as a phone takes it.
+  qc_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   // U2: a purchase order of up to 200 lines on the letterhead (well under 2 MB).
   purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // FN1: a proforma's PDF, as the render worker prints it.
   proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // F4: a check-in's selfie is a photo; a receipt a photo or a PDF the shop sent. The app takes
+  // them as the camera gives them until F5 compresses them on the phone.
+  attendance_selfie: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  expense_receipt: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
+  // D2: a phone's photo of the material at the site, and a challan as the render worker prints it.
+  arrival_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  challan_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */
