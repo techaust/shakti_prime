@@ -77,6 +77,8 @@ import { ensureHrJourneys } from './hr';
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
 import { ensureExpenseApprovalJourneys } from './expense-approval';
+// HR2 attendance review
+import { ensureAttendanceJourneys } from './attendance';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -1014,6 +1016,13 @@ await ensureExpenseApprovalJourneys({
   teleCaller: ids.teleCaller ?? '',
   teamLead: ids.teamLead ?? '',
 });
+// HR2: the asker's days to review and correct, after the staff list.
+progress('the attendance journeys');
+const attendance = await ensureAttendanceJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+});
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({
@@ -1275,6 +1284,7 @@ const seeded: SeededUsers = {
   reservations,
   recordings,
   hr,
+  attendance,
   loans,
   visits,
 };
