@@ -117,7 +117,9 @@ const FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   lead:
     'The lead as the person said it: the customer name, the village, or the last digits of the ' +
     'phone, in Roman script.',
-  person: 'The person the work is for, by name as said, or "self" for the speaker.',
+  person:
+    'The person the work is for, by name as said without words of respect (ji, sahab, bhai, sir, ' +
+    'madam), or "self" for the speaker.',
   kind: 'callback or follow_up.',
   date: 'The day in India, YYYY-MM-DD.',
   time: 'The time in India, HH:MM on the 24-hour clock.',

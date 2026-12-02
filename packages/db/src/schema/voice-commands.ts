@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { entities } from './entities';
 import { principals } from './principals';
 import { voiceSessions } from './voice-sessions';
@@ -66,6 +76,11 @@ export const voiceCommands = pgTable(
     index('voice_commands_user_state_created_idx').on(t.userId, t.state, t.createdAt.desc()),
     // A group's readings (the card after a filing, and every decision).
     index('voice_commands_group_idx').on(t.groupId),
+    // One request, one action: at most one confirmed reading per group, whichever companies its
+    // readings are in and whichever companies a decision's request covers.
+    uniqueIndex('voice_commands_group_confirmed_idx')
+      .on(t.groupId)
+      .where(sql`${t.state} = 'confirmed'`),
     // The session's proposals (its foreign key).
     index('voice_commands_session_idx').on(t.sessionId),
     // The lead a proposal is about: the anonymisation removes them by it.

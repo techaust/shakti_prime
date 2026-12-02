@@ -65,7 +65,7 @@ async function session(
 }
 
 /** The insert a voice session makes for one reading of a callback in company `entityId`. */
-function filing(voice: Principal, id: string, entityId = 1, state = 'proposed'): SQL {
+function filing(voice: Principal, id: string, entityId = 1, state = 'proposed', groupId = id): SQL {
   const input = JSON.stringify({
     entityId,
     opportunityId: newId(),
@@ -74,7 +74,7 @@ function filing(voice: Principal, id: string, entityId = 1, state = 'proposed'):
   });
   return sql`insert into voice_commands (id, entity_id, session_id, user_id, group_id, action_type,
                                          input_json, state, expires_at)
-             values (${id}, ${entityId}, ${voice.voiceSessionId ?? null}, ${voice.id}, ${id},
+             values (${id}, ${entityId}, ${voice.voiceSessionId ?? null}, ${voice.id}, ${groupId},
                      'crm.task.create', ${input}::jsonb, ${state}, now() + interval '1 hour')`;
 }
 
@@ -246,6 +246,42 @@ describe('voice_commands', () => {
     ).toMatch(/voice_commands_decided_check/);
   });
 
+  it('holds one confirmed reading per group, across companies, and locks the group for its person', async () => {
+    // One spoken request heard in two companies: a reading in each, one group.
+    const exec = await createTestPrincipal('executive', [1, 2]);
+    const voice = await session(exec, 'command', [1, 2]);
+    const [group, inOne, inTwo] = [newId(), newId(), newId()];
+    await rows(voice, filing(voice, inOne, 1, 'proposed', group));
+    await rows(voice, filing(voice, inTwo, 2, 'proposed', group));
+    const lock = sql`select app.voice_command_group_lock(${group}::uuid) as readings`;
+    // The person as themselves counts the whole group, even in a request covering one company.
+    for (const entityIds of [[1], [2], [1, 2]]) {
+      expect(await rows({ ...exec, entityIds }, lock)).toEqual([{ readings: 2 }]);
+    }
+    // Their voice session, another Executive and an agent count none; the reader may not call it.
+    for (const other of [
+      voice,
+      principalFor('executive', [1, 2]),
+      principalFor('agent:copilot', [1, 2], { id: exec.id }),
+    ]) {
+      expect(await rows(other, lock)).toEqual([{ readings: 0 }]);
+    }
+    expect(await failure(readerRows(exec, lock))).toMatch(/permission denied/);
+    // Confirmed in one company, the other reading cannot be confirmed from a request narrowed to
+    // the other company: the database holds one confirmed reading per group.
+    expect(await rows({ ...exec, entityIds: [1] }, confirm(inOne))).toHaveLength(1);
+    expect(await failure(rows({ ...exec, entityIds: [2] }, confirm(inTwo)))).toMatch(
+      /voice_commands_group_confirmed_idx/,
+    );
+    expect((await stored(inTwo))?.state).toBe('proposed');
+    // Put aside, it may still be.
+    await rows(
+      { ...exec, entityIds: [2] },
+      sql`update voice_commands set state = 'discarded', decided_at = now() where id = ${inTwo}`,
+    );
+    expect((await stored(inTwo))?.state).toBe('discarded');
+  });
+
   it('grants a decision its own columns only, and no removal', async () => {
     const exec = await createTestPrincipal('executive', [1]);
     const id = await filed(exec);
@@ -309,6 +345,7 @@ describe('the VC1 definers in DATABASE §4.1', () => {
     );
     const names = [
       'voice_command_session_ok',
+      'voice_command_group_lock',
       'voice_commands_guard',
       'drop_anonymised_voice_commands',
     ];

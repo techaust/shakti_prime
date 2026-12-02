@@ -33,6 +33,8 @@ export default defineAgent({
     }
     const room = liveKitRoom(ctx.room);
     const config = workerConfig(metadata.model);
+    // Command's settings; a dispatch without them (an older BOS's) answers no Command turn.
+    const { command } = metadata.model;
     const log = (event: string, fields: Record<string, unknown>) => {
       console.warn(JSON.stringify({ event, sessionId: metadata.sessionId, ...fields }));
     };
@@ -47,13 +49,15 @@ export default defineAgent({
         : config.claude === undefined
           ? askResponder(() => Promise.reject(new Error('the reply model is not set up')))
           : metadata.mode === 'command'
-            ? commandResponder(claudeReplyModel(config.claude), {
-                offered: metadata.commandTypes,
-                file: (spoken, key, signal) => bos.command(spoken, key, signal),
-                historyTurns: metadata.model.command.historyTurns,
-                maxTokens: metadata.model.command.maxTokens,
-                now: () => new Date(),
-              })
+            ? command === undefined
+              ? askResponder(() => Promise.reject(new Error('the command settings are missing')))
+              : commandResponder(claudeReplyModel(config.claude), {
+                  offered: metadata.commandTypes,
+                  file: (spoken, key, signal) => bos.command(spoken, key, signal),
+                  historyTurns: command.historyTurns,
+                  maxTokens: command.maxTokens,
+                  now: () => new Date(),
+                })
             : teachResponder(
                 claudeReplyModel(config.claude),
                 config.drafting === undefined ? undefined : claudeReplyModel(config.drafting),

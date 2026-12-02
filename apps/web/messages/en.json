@@ -540,6 +540,7 @@
     "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
     "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
     "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
+    "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again.",
     "concierge_out_of_time": "The WhatsApp assistant ran short of time on this message. It tries again in a moment.",
     "vendor_gstin_taken": "Another vendor already has this GSTIN. Open that vendor instead, or check the number.",
     "vendor_missing": "This vendor is no longer on the list. Refresh the page to see the current vendors.",

@@ -125,14 +125,17 @@ export const VoiceModelDispatch = z
     speechPaisePerMinute: z.number().int().min(0),
     /**
      * VC1 Command mode (`AGENT_DEFAULTS.voice.command`): a tool turn's answer length and the
-     * earlier turns the model sees.
+     * earlier turns the model sees. Optional for one release (the run file's review, L6), so a
+     * worker deployed before its BOS still reads the BOS's older dispatch; the BOS always sends
+     * it, and a Command session without it is not answered. Required again in the next release.
      */
     command: z
       .object({
         maxTokens: z.number().int().positive().max(64_000),
         historyTurns: z.number().int().min(0).max(50),
       })
-      .strict(),
+      .strict()
+      .optional(),
   })
   .strict();
 export type VoiceModelDispatch = z.infer<typeof VoiceModelDispatch>;
@@ -164,8 +167,12 @@ export const VoiceDispatchMetadata = z
       .strict(),
     /** The reply step's settings and prices, from `AGENT_DEFAULTS` (their one source). */
     model: VoiceModelDispatch,
-    /** VC1: the action types a Command session offers as tools; empty for Ask and Teach. */
-    commandTypes: z.array(VoiceCommandActionTypeSchema),
+    /**
+     * VC1: the action types a Command session offers as tools; empty for Ask and Teach. Empty when
+     * absent for one release (the run file's review, L6), so a worker deployed before its BOS
+     * still reads the BOS's older dispatch. Required again in the next release.
+     */
+    commandTypes: z.array(VoiceCommandActionTypeSchema).default([]),
   })
   .strict();
 export type VoiceDispatchMetadata = z.infer<typeof VoiceDispatchMetadata>;

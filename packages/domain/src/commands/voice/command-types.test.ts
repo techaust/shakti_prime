@@ -78,6 +78,15 @@ describe('nameAnswers', () => {
     ['Suresh Patel', 'Suresh Kumar', false],
     ['Jose', 'José Fernandes', true],
     ['', 'Suresh Kumar', false],
+    // Words of respect are not part of a name (the review's L1).
+    ['Suresh ji', 'Suresh Kumar', true],
+    ['Sharma Sahab', 'Anil Sharma', true],
+    ['Mahesh bhai', 'Mahesh Patel', true],
+    ['Madam Kavita', 'Kavita Rao', true],
+    ['Sir', 'Suresh Kumar', false],
+    ['ji', 'Suresh Kumar', false],
+    ['Ramesh ji', 'Suresh Kumar', false],
+    ['Bhaiya', 'Bhaiyalal Meena', true],
   ])('%s answers to %s: %s', (heard, name, answers) => {
     expect(nameAnswers(heard, name)).toBe(answers);
   });

@@ -16,6 +16,7 @@ import voiceCommandChoose from './voice/voice-command-choose.json';
 import voiceCommandNotFound from './voice/voice-command-not-found.json';
 import voiceCommandTooMany from './voice/voice-command-too-many.json';
 import voiceCommandNotAllowed from './voice/voice-command-not-allowed.json';
+import voiceCommandTimePast from './voice/voice-command-time-past.json';
 import voiceCommandFailed from './voice/voice-command-failed.json';
 import { type SCRIPT_LANGUAGES } from './index';
 
@@ -64,6 +65,7 @@ export const TALK_PROMPTS = {
   voice_command_not_found: VoicePromptSchema.parse(voiceCommandNotFound),
   voice_command_too_many: VoicePromptSchema.parse(voiceCommandTooMany),
   voice_command_not_allowed: VoicePromptSchema.parse(voiceCommandNotAllowed),
+  voice_command_time_past: VoicePromptSchema.parse(voiceCommandTimePast),
   voice_command_failed: VoicePromptSchema.parse(voiceCommandFailed),
 } as const satisfies Record<string, VoicePrompt>;
 export type TalkPromptName = keyof typeof TALK_PROMPTS;

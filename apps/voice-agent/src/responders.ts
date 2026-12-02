@@ -131,6 +131,20 @@ function lineFor(filed: VoiceCommandProposalDto): TalkPromptName {
   return filed.choices > 1 ? 'voice_command_choose' : 'voice_command_ready';
 }
 
+/**
+ * The fixed line for a filing the BOS refused: a reason the person can act on has a line of its
+ * own (a type their role does not hold, a time already past); anything else is said as failed.
+ */
+const REFUSAL_LINES: Readonly<Partial<Record<string, TalkPromptName>>> = {
+  voice_command_not_allowed: 'voice_command_not_allowed',
+  voice_command_time_past: 'voice_command_time_past',
+};
+
+function refusalLine(error: unknown): TalkPromptName {
+  const reason = error instanceof BosError ? error.reason : undefined;
+  return (reason === undefined ? undefined : REFUSAL_LINES[reason]) ?? 'voice_command_failed';
+}
+
 /** The tools of the offered types, each built from its spoken form's contract. */
 export function commandTools(offered: readonly VoiceCommandActionType[]): ReplyTool[] {
   return offered.map((type) => ({
@@ -185,10 +199,7 @@ export function commandResponder(model: ReplyModel, deps: CommandDeps): Responde
             if (filed.outcome === 'filed') groupId = filed.groupId;
           } catch (error) {
             if (turn.signal.aborted) throw error;
-            line =
-              error instanceof BosError && error.reason === 'voice_command_not_allowed'
-                ? 'voice_command_not_allowed'
-                : 'voice_command_failed';
+            line = refusalLine(error);
           }
         }
         speak(said(line));

@@ -261,6 +261,33 @@ describe('the eval set', () => {
     expect(second.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
   });
 
+  it('files a person named with a word of respect by the name alone', async () => {
+    // The review's L1: "Suresh ji" is Suresh. The model is told to leave the word out, and the
+    // BOS's name match drops it too if the model keeps it.
+    const assignment = { lead: 'Mohan Lal', person: 'Suresh' };
+    const set = onRecorded([
+      written('a lead given to Suresh ji', {
+        calls: [{ at: 650, name: 'assign_lead', input: assignment }],
+      }),
+    ]);
+    await set.turn('Mohan Lal ki lead Suresh ji ko de do');
+    expect(set.filed.map((f) => f.spoken)).toEqual([
+      { actionType: 'crm.opportunity.assign', ...assignment },
+    ]);
+    const body = set.requests[0]?.body as {
+      system: string;
+      tools: {
+        name: string;
+        input_schema: { properties: Record<string, { description: string }> };
+      }[];
+    };
+    expect(body.system).toContain('without words of respect such as ji, sahab, bhai, sir or madam');
+    const assign = body.tools.find((t) => t.name === 'assign_lead');
+    expect(assign?.input_schema.properties.person?.description).toContain(
+      'without words of respect (ji, sahab, bhai, sir, madam)',
+    );
+  });
+
   it('asks back for a missing time and files nothing', async () => {
     const set = onRecorded([
       written('a callback with no time', {
@@ -273,12 +300,14 @@ describe('the eval set', () => {
     expect(answer.commandGroupId).toBeUndefined();
   });
 
-  it('says the choose, not-found, too-many and not-allowed lines, naming nobody', async () => {
+  it('says the choose, not-found, too-many, not-allowed and time-past lines, naming nobody', async () => {
     const outcomes: (() => Promise<VoiceCommandProposalDto>)[] = [
       () => Promise.resolve({ outcome: 'filed', groupId: newId(), choices: 2 }),
       () => Promise.resolve({ outcome: 'not_found', missing: 'lead', choices: 0 }),
       () => Promise.resolve({ outcome: 'too_many', choices: 4 }),
       () => Promise.reject(new BosError(403, 'forbidden', 'voice_command_not_allowed')),
+      () => Promise.reject(new BosError(422, 'validation_failed', 'voice_command_time_past')),
+      () => Promise.reject(new BosError(403, 'forbidden', 'voice_session_ended')),
       () => Promise.reject(new BosError(500, 'internal')),
     ];
     const set = onRecorded(
@@ -296,13 +325,16 @@ describe('the eval set', () => {
       },
     );
     const lines: string[] = [];
-    for (let i = 0; i < 5; i += 1)
+    for (let i = 0; i < 7; i += 1)
       lines.push((await set.turn('Ramesh ko callback')).sentences[1] ?? '');
     expect(lines).toEqual([
       said('voice_command_choose'),
       said('voice_command_not_found'),
       said('voice_command_too_many'),
       said('voice_command_not_allowed'),
+      // A time already past is said so, so the person says another (the review's L2).
+      said('voice_command_time_past'),
+      said('voice_command_failed'),
       said('voice_command_failed'),
     ]);
   });

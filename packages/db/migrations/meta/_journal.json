@@ -2367,6 +2367,20 @@
       "when": 1796196702531,
       "tag": "0337_vc1_voice_command_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1796215094535,
+      "tag": "0338_vc1_voice_command_one_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1796215104589,
+      "tag": "0339_vc1_voice_command_group_lock",
+      "breakpoints": true
     }
   ]
 }

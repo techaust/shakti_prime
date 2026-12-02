@@ -103,20 +103,29 @@ export function voiceCommandTypesFor(grants: readonly PermissionGrant[]): VoiceC
   );
 }
 
-/** Letters and digits in lower case, accents dropped: how two spellings of a name compare. */
+/**
+ * The words of respect said with a name ("Suresh ji", "Sharma sahab"), which are not part of it:
+ * a name heard with one still answers to the name.
+ */
+const HONORIFICS: ReadonlySet<string> = new Set(['ji', 'sahab', 'bhai', 'sir', 'madam']);
+
+/**
+ * Letters and digits in lower case, accents and words of respect dropped: how two spellings of a
+ * name compare.
+ */
 function words(text: string): string[] {
   return text
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w !== '');
+    .filter((w) => w !== '' && !HONORIFICS.has(w));
 }
 
 /**
  * Whether a person's name answers to what was heard: every word heard is one of the name's
- * words, or (three letters or more) the start of one, so "Suresh" and "Suresh Kum" find
- * "Suresh Kumar", and "Su" or "Ramesh" do not.
+ * words, or (three letters or more) the start of one, so "Suresh", "Suresh ji" and "Suresh Kum"
+ * find "Suresh Kumar", and "Su", "ji" alone or "Ramesh" do not.
  */
 export function nameAnswers(heard: string, name: string): boolean {
   const said = words(heard);

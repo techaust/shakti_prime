@@ -12,7 +12,7 @@ import {
   type VoiceCommandState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -216,11 +216,19 @@ export const proposeVoiceCommand = defineCommand({
 });
 
 /**
- * Every reading of a group the caller reads, locked in a fixed order so two decisions on one group
- * take turns. Only the person's own, in the request's companies: anything else is not found.
+ * Every reading of the person's own group, locked in a fixed order so two decisions on one group
+ * take turns. A group is decided whole or not at all: its readings may be in several companies,
+ * and the request must cover each of them, so one spoken request never becomes two actions from
+ * two requests narrowed to different companies (`voice_command_group_hidden`). The lock and the
+ * count go through `app.voice_command_group_lock()`, which sees the person's readings in every
+ * company; the rows themselves are read under the request's own policies. None visible is not
+ * found.
  */
 async function lockGroup(ctx: CommandContext, groupId: string): Promise<VoiceCommandRow[]> {
   const v = schema.voiceCommands;
+  const [held] = (await ctx.tx.execute(
+    sql`select app.voice_command_group_lock(${groupId}::uuid) as readings`,
+  )) as unknown as { readings: number }[];
   const rows = await ctx.tx
     .select()
     .from(v)
@@ -231,6 +239,13 @@ async function lockGroup(ctx: CommandContext, groupId: string): Promise<VoiceCom
     throw new DomainError('not_found', `voice command group ${groupId} is not visible`, {
       reason: 'voice_command_missing',
     });
+  }
+  if (rows.length !== (held?.readings ?? 0)) {
+    throw new DomainError(
+      'forbidden',
+      `voice command group ${groupId} has readings in a company the request does not cover`,
+      { reason: 'voice_command_group_hidden' },
+    );
   }
   return rows;
 }
@@ -294,6 +309,11 @@ export const confirmVoiceCommand = defineCommand({
   input: ConfirmVoiceCommandInput,
   output: VoiceCommandDecisionDto,
   auditFields: ['state'],
+  // One request, one action: a second confirmed reading of a group, however it was reached, is
+  // refused by the database as the machine refuses a second decision.
+  constraintReasons: {
+    voice_commands_group_confirmed_idx: 'voice_command_transition_not_allowed',
+  },
   async handler(ctx, input) {
     const v = schema.voiceCommands;
     const [target] = await ctx.tx

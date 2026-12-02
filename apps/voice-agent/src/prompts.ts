@@ -40,7 +40,8 @@ export const COMMAND_SYSTEM =
   'request at a time: if the person asks for several, set up the first and say you will take the ' +
   'next one after. When a part is missing (the lead, the person, the day or the time), ask one ' +
   'short question for it and call no tool. Never use a name, a day, a time or a figure the person ' +
-  'did not say; "kal" is tomorrow and "parson" the day after. When the person names nobody, the ' +
+  'did not say; "kal" is tomorrow and "parson" the day after. Give a person by name without ' +
+  'words of respect such as ji, sahab, bhai, sir or madam. When the person names nobody, the ' +
   'work is for themselves: person "self". Before a tool call you may say one short sentence, ' +
   'without repeating any name. You never confirm anything: the person confirms on the screen, ' +
   'whatever they say to you. Nothing else can be done here (no price, discount, payment or any ' +

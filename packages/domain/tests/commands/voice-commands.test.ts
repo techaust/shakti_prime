@@ -520,6 +520,79 @@ describe('voice.command.confirm and discard', () => {
     expect(await tasksOn(chosenLead)).toHaveLength(1);
   });
 
+  it('decides a group across companies whole, and confirms one reading of it only', async () => {
+    // One request heard in two companies: a lead of the name in each, one group of two readings.
+    const twin = `Bhola ${newTag()}`;
+    const leads = [await lead(exec.principal, 1, twin), await lead(exec.principal, 2, twin)];
+    const { voice } = await commandSession(exec.principal, [1, 2]);
+    const filed = await propose(voice, callback(twin));
+    const rows = await groupRows(filed.groupId);
+    expect(rows.map((r) => r.entity_id).sort()).toEqual([1, 2]);
+    // A request narrowed to one company sees one reading, and decides nothing.
+    for (const row of rows) {
+      const narrowed = { entityIds: [row.entity_id] };
+      await expect(
+        executeCommand(exec.principal, narrowed, confirmVoiceCommand, { commandId: row.id }),
+      ).rejects.toMatchObject({
+        code: 'forbidden',
+        details: { reason: 'voice_command_group_hidden' },
+      });
+      await expect(
+        executeCommand(exec.principal, narrowed, discardVoiceCommand, { groupId: filed.groupId }),
+      ).rejects.toMatchObject({ details: { reason: 'voice_command_group_hidden' } });
+    }
+    expect((await groupRows(filed.groupId)).map((r) => r.state)).toEqual(['proposed', 'proposed']);
+    for (const leadId of leads) expect(await tasksOn(leadId)).toEqual([]);
+    // Covering both, the person confirms one, and the other is put aside in the same step.
+    const chosen = rows.find((r) => r.entity_id === 2);
+    const decided = await executeCommand(
+      exec.principal,
+      { entityIds: [1, 2] },
+      confirmVoiceCommand,
+      {
+        commandId: chosen?.id ?? '',
+      },
+    );
+    expect(decided).toEqual({ groupId: filed.groupId, confirmedId: chosen?.id, discarded: 1 });
+    expect((await groupRows(filed.groupId)).map((r) => [r.entity_id, r.state]).sort()).toEqual([
+      [1, 'discarded'],
+      [2, 'confirmed'],
+    ]);
+    expect(await tasksOn(leads[0] ?? '')).toEqual([]);
+    expect(await tasksOn(leads[1] ?? '')).toHaveLength(1);
+  });
+
+  it('refuses a second confirmed reading of a group in the database, and runs nothing', async () => {
+    const twin = `Kishan ${newTag()}`;
+    await lead(exec.principal, 1, twin);
+    await lead(exec.principal, 1, twin);
+    const { voice } = await commandSession(exec.principal, [1]);
+    const filed = await propose(voice, callback(twin));
+    const [first, second] = await groupRows(filed.groupId);
+    if (first === undefined || second === undefined) throw new Error('two readings expected');
+    // A reading confirmed past the command (as the owner, the guard held), the other still open.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`alter table voice_commands disable trigger voice_commands_guard`;
+        await tx`update voice_commands set state = 'confirmed', decided_at = now(),
+                                           result_id = ${newId()} where id = ${first.id}`;
+        await tx`alter table voice_commands enable trigger voice_commands_guard`;
+      }),
+    );
+    await expect(
+      executeCommand(exec.principal, { entityIds: [1] }, confirmVoiceCommand, {
+        commandId: second.id,
+      }),
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'voice_command_transition_not_allowed' },
+    });
+    expect((await groupRows(filed.groupId)).find((r) => r.id === second.id)?.state).toBe(
+      'proposed',
+    );
+    expect(await tasksOn(String(second.input_json.opportunityId))).toEqual([]);
+  });
+
   it('gives a lead to the person named when confirmed', async () => {
     const name = `Ratan ${newTag()}`;
     const leadId = await lead(exec.principal, 1, name);
