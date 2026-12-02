@@ -188,6 +188,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     copilot_notes: { i: true, u: false },
     // Written only through the voice definers (0190): app_user reads it and nothing more.
     voice_sessions: { i: false, u: false },
+    // VC1: a proposal is filed by its person's Command session and changes only its decision
+    // (state, decided_at and result_id, column grants); nobody removes one but the anonymisation.
+    voice_commands: { i: true, u: false },
     // U1: a vendor and an item link change only their own columns (column grants); contacts are
     // replaced as a set and a link removed when the vendor stops supplying the item; a supplier
     // quote is written once and changes only its withdrawal (column grants).

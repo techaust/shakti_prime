@@ -502,6 +502,13 @@ const RULES: Record<MatrixTable, TableRule> = {
     group: NEVER,
     leak: otherCompany,
   },
+  // VC1: a person's own proposals of a spoken request in the company they act in, whatever their
+  // role; never another's, not even to the Executive.
+  voice_commands: {
+    read: CONTEXT,
+    readRow: (row) => (row.othersOwn === true ? NEVER : CONTEXT),
+    leak: otherCompany,
+  },
   // A caller's own target and their team's, whatever their role; another caller's only to a
   // holder of sales.targets.write over the team (a team lead), the company or the group.
   targets: {

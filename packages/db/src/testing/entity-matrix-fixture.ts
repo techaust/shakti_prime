@@ -93,6 +93,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   ask_conversations: 'x.id::text',
   ask_messages: 'x.id::text',
   voice_sessions: 'x.id::text',
+  // VC1 Voice Command mode
+  voice_commands: 'x.id::text',
   targets: 'x.id::text',
   pipelines: 'x.id::text',
   pipeline_stages: 'x.id::text',
@@ -404,6 +406,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
+      // VC1: a spoken request's proposals name their session, so they go first.
+      await tx`delete from voice_commands where id::text like ${like}`;
       // A voice session and its own principal row.
       await tx`delete from voice_sessions where id::text like ${like}`;
       await tx`delete from principals where kind = 'voice_session' and id::text like ${like}`;
@@ -611,6 +615,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     ask_conversations: [],
     ask_messages: [],
     voice_sessions: [],
+    voice_commands: [],
     targets: [],
     pipelines: [{ key: groupPipeline, entities: null }],
     pipeline_stages: [{ key: groupStage, entities: null }],
@@ -1720,6 +1725,25 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${offer}, ${e}, ${per(e, 0x60)}, ${per(e, 0x90)}, ${per(e, 0x92)}, ${offer}, 1, ${ownerId},
                   '2098-06-04T04:00:00Z', '2098-06-04T06:00:00Z', '2098-06-05T00:00:00Z', ${ownerId})`;
         rows.visit_offers.push({ key: offer, entities: [e], leadIn: [e] });
+      }
+
+      // VC1: each company's proposal of a callback on its lead, filed by the owner's session there
+      // (written as the owner, whose guard sets its times), and the other person's of the same.
+      for (const e of ALL_ENTITY_IDS) {
+        const [own, others] = [per(e, 0xa9), per(e, 0xaa)];
+        const input = JSON.stringify({
+          entityId: e,
+          opportunityId: per(e, 0x08),
+          kind: 'callback',
+          dueAt: '2098-06-01T04:30:00.000Z',
+        });
+        await tx`insert into voice_commands (id, entity_id, session_id, user_id, group_id, action_type, input_json, expires_at) values
+          (${own}, ${e}, ${per(e, 0x70)}, ${ownerId}, ${own}, 'crm.task.create', ${input}::text::jsonb, now() + interval '1 minute'),
+          (${others}, ${e}, ${per(e, 0x71)}, ${otherUserId}, ${others}, 'crm.task.create', ${input}::text::jsonb, now() + interval '1 minute')`;
+        rows.voice_commands.push(
+          { key: own, entities: [e] },
+          { key: others, entities: [e], othersOwn: true },
+        );
       }
 
       // The shared customer: one account, contact and site, related to companies 1 and 2.
