@@ -192,6 +192,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                     setEntry(line.id, { certificate });
                   }}
                   resolve={certificateResolver}
+                  wrongPattern={(code) => t('certificateWrongPattern', { code })}
                   expected={1}
                 />
               ) : null}

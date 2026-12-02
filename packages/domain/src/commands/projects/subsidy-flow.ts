@@ -187,7 +187,14 @@ async function moveStage(
       error.details?.reason === 'dcr_serials_unvalidated' &&
       serials !== null
     ) {
-      // J8: then each serial that went out, named by its reason, item and serial number.
+      // J8: no panel gone out yet is said as such, not as a serial left unchecked.
+      if (
+        serials.problems.length > 0 &&
+        serials.problems.every((p) => p.reason === 'dcr_serials_none')
+      ) {
+        throw new DomainError('conflict', error.message, { reason: 'dcr_serials_none' });
+      }
+      // Then each serial that went out, named by its reason, item and serial number.
       throw new DomainError('conflict', error.message, {
         reason: 'dcr_serials_unvalidated',
         problems: serials.problems.map((p) => ({

@@ -1,6 +1,7 @@
 import {
   newId,
   type DispatchChangedDto,
+  type DomainError,
   type Principal,
   type SubsidyFlowDto,
   type SubsidyScheme,
@@ -513,14 +514,14 @@ describe('projects.subsidy.material.deliver checks the serials that went out', (
     await gain(panel, [`J8-${f.tag}-N1`]);
     const orderId = await confirmedOrder([{ itemId: panel, qty: '1', total: '1000.00' }]);
     const projectId = await atMaterial(orderId);
-    await expect(deliver(projectId)).rejects.toMatchObject({
-      code: 'conflict',
-      details: { reason: 'dcr_serials_unvalidated', problems: [{ reason: 'dcr_serials_none' }] },
-    });
+    // Its own reason and sentence, not the unchecked serials' (review finding 2).
+    const refused = await deliver(projectId).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'conflict', details: { reason: 'dcr_serials_none' } });
+    expect((refused as DomainError).details).not.toHaveProperty('problems');
     // A ready dispatch has not gone out.
     await readyDispatchOf(orderId, { [panel]: [`J8-${f.tag}-N1`] });
     await expect(deliver(projectId)).rejects.toMatchObject({
-      details: { problems: [{ reason: 'dcr_serials_none' }] },
+      details: { reason: 'dcr_serials_none' },
     });
   });
 

@@ -189,6 +189,7 @@
     "eway_bill_expired": "The e-way bill for this consignment has lapsed. Extend it or make a new one before it leaves.",
     "loan_gate_pending": "This dispatch waits for the customer's loan. It can leave once the loan reaches the agreed stage.",
     "dcr_serials_unvalidated": "Some panel serial numbers are not checked yet. Check every serial before the material goes out.",
+    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
     "arrival_photo_missing": "Add a photo of the material at the site to confirm it arrived.",
     "milestone_out_of_order": "Finish the earlier steps of this project first.",
     "documents_missing": "Some required documents are missing. Collect them, then try again.",
@@ -8068,7 +8069,8 @@
       "back": "Back",
       "posted": "Goods received under {number}.",
       "certificate": "DCR certificate number",
-      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page."
+      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
     },
     "receipts": {
       "title": "Goods received",

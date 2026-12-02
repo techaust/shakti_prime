@@ -202,6 +202,12 @@ test.describe('made-in-India panels received with their certificate number', () 
     await serials.fill(serial);
     await serials.press('Enter');
     const number = page.getByLabel('DCR certificate number');
+    // A code of the wrong shape is answered as a certificate number, not as a serial.
+    await number.fill('DCR 12/34');
+    await number.press('Enter');
+    await expect(
+      page.getByText('DCR 12/34 does not look like a DCR certificate number'),
+    ).toBeVisible();
     await number.fill(certificate);
     await number.press('Enter');
     await expect(page.getByText(`${certificate} added`)).toBeVisible();
