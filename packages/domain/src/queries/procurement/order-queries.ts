@@ -577,7 +577,9 @@ export async function purchaseOrderForPrint(
   if (!print || !company || !vendor || !ctx.entityIds.includes(print.order.entityId)) {
     return undefined;
   }
-  const order = withRates(orderDtoOf(print.order, print.lines, now), print.lines, print.rates);
+  // J8: the print loader does not read the DCR flag, which the PDF never prints.
+  const lines = print.lines.map((l) => ({ ...l, isDcr: Boolean(l.isDcr as unknown) }));
+  const order = withRates(orderDtoOf(print.order, lines, now), lines, print.rates);
   return { ...printDataOf(order, company, vendor), order };
 }
 
