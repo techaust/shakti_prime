@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AgentNameSchema } from '../api/worker-jobs';
-import { MoneySchema } from '../catalogue/enums';
+import { MoneySchema, SignedMoneySchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { EntityIdSchema } from '../ids';
 
@@ -33,7 +33,8 @@ export type SalesBySegmentOverviewDto = z.infer<typeof SalesBySegmentOverviewDto
 
 /**
  * One company's money still to come in today (the ageing view's totals): all of it, and the part
- * more than `beyondDays` days past its due date.
+ * more than `beyondDays` days past its due date; and (TC3) the money received this month in India,
+ * the Tally receipts linked to its orders by their voucher dates, a receipt's undoing taken off.
  */
 export const CashHomeDto = z
   .object({
@@ -41,6 +42,8 @@ export const CashHomeDto = z
     outstanding: MoneySchema,
     beyond: MoneySchema,
     beyondDays: z.number().int().min(1),
+    // TC3's part (point 10).
+    receivedThisMonth: SignedMoneySchema,
   })
   .strict();
 export type CashHomeDto = z.infer<typeof CashHomeDto>;
@@ -53,7 +56,12 @@ export const CashOverviewDto = z
   .strict();
 export type CashOverviewDto = z.infer<typeof CashOverviewDto>;
 
-/** One agent in one company: its runs this month, and what its model calls came to today and this month. */
+/**
+ * One agent in one company: its runs this month, and what its model calls came to today and this
+ * month; and (AU1) its suggestions people decided in the promotion report's window, those approved
+ * as proposed, and that share (null with none decided). The three are null for a viewer the
+ * promotion report does not open.
+ */
 export const AgentHomeDto = z
   .object({
     entityId: EntityIdSchema,
@@ -61,6 +69,10 @@ export const AgentHomeDto = z
     runsMonthToDate: count,
     spendToday: MoneySchema,
     spendMonthToDate: MoneySchema,
+    // AU1's part (point 10).
+    decided: count.nullable(),
+    unedited: count.nullable(),
+    uneditedShare: z.number().min(0).max(1).nullable(),
   })
   .strict();
 export type AgentHomeDto = z.infer<typeof AgentHomeDto>;
@@ -68,6 +80,8 @@ export type AgentHomeDto = z.infer<typeof AgentHomeDto>;
 export const AgentsOverviewDto = z
   .object({
     agents: z.array(AgentHomeDto),
+    /** The promotion report's window the decisions are counted over, in days. */
+    decisionDays: z.number().int().min(1),
     spendToday: MoneySchema,
     spendMonthToDate: MoneySchema,
   })
@@ -86,7 +100,8 @@ export type SlaFigureDto = z.infer<typeof SlaFigureDto>;
  * it (null otherwise): callbacks due now, orders held for credit, quotes lapsing within the
  * expiry notice's window, reservations lapsing within the reminder's days, and purchase orders
  * past their expected date by the workshop's days, and (D2) dispatches ready above the e-way bill
- * threshold with no e-way bill recorded, the oldest by when it became ready. First calls past the
+ * threshold with no e-way bill recorded, the oldest by when it became ready, and (TC3) the Tally
+ * vouchers waiting in the review queue, the oldest by when it began to wait. First calls past the
  * pipeline's limit are the response times beside them.
  */
 export const ManagerSlaDto = z
@@ -99,6 +114,8 @@ export const ManagerSlaDto = z
     purchaseOrdersOverdue: SlaFigureDto.nullable(),
     // D2's part (point 10).
     ewayBillsMissing: SlaFigureDto.nullable(),
+    // TC3's part (point 10).
+    vouchersUnlinked: SlaFigureDto.nullable(),
   })
   .strict();
 export type ManagerSlaDto = z.infer<typeof ManagerSlaDto>;

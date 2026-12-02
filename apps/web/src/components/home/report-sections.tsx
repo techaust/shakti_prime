@@ -10,6 +10,7 @@ import { Button, CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
+import { formatShare } from '../../screens/agents';
 import { HomeBlock, Stat } from './progress';
 import { ScrollTable } from './scroll-table';
 
@@ -82,7 +83,10 @@ export async function SalesBySegmentBlock({
   );
 }
 
-/** What is still to come in, and the part long past its due date, from the ageing view. */
+/**
+ * What is still to come in, and the part long past its due date, from the ageing view; and the
+ * money received this month from Tally's receipts (TC3).
+ */
 export async function CashBlock({
   cash,
   companies,
@@ -108,12 +112,13 @@ export async function CashBlock({
       {parts.map((part) => (
         <div key={part.key} className="flex flex-col gap-2">
           <Company show={parts.length > 1} name={part.name} />
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Stat label={t('outstanding')} value={formatRupees(part.outstanding)} />
             <Stat
               label={t('beyond', { days: part.beyondDays })}
               value={formatRupees(part.beyond)}
             />
+            <Stat label={t('received')} value={formatRupees(part.receivedThisMonth)} />
           </dl>
         </div>
       ))}
@@ -121,7 +126,11 @@ export async function CashBlock({
   );
 }
 
-/** Each agent's runs this month and its AI spending, per company, with the group's spending. */
+/**
+ * Each agent's runs this month and its AI spending, per company, with the group's spending; and
+ * (AU1) its suggestions people decided in the promotion window, with the share approved as
+ * proposed, where the promotion report opens for the viewer.
+ */
 export async function AgentsBlock({
   agents,
   companies,
@@ -135,6 +144,11 @@ export async function AgentsBlock({
   const showCompany = new Set(agents.agents.map((a) => a.entityId)).size > 1;
   const agentName = (a: AgentsOverviewDto['agents'][number]) =>
     showCompany ? `${names(a.agent)}, ${companies[a.entityId] ?? ''}` : names(a.agent);
+  // The decisions' columns only where the promotion report opened for the viewer.
+  const decisions = agents.agents.some((a) => a.decided !== null);
+  const days = agents.decisionDays;
+  const share = (a: AgentsOverviewDto['agents'][number]) =>
+    a.uneditedShare === null ? '–' : formatShare(a.uneditedShare);
   return (
     <HomeBlock id="home-executive-agents" title={t('agentsHeading')}>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -170,6 +184,17 @@ export async function AgentsBlock({
                   value: formatRupees(a.spendMonthToDate),
                   numeric: true,
                 },
+                ...(decisions
+                  ? [
+                      {
+                        id: 'decided',
+                        label: t('decided', { days }),
+                        value: formatCount(a.decided ?? 0),
+                        numeric: true,
+                      },
+                      { id: 'unedited', label: t('unedited'), value: share(a), numeric: true },
+                    ]
+                  : []),
               ],
             }))}
           />
@@ -190,6 +215,16 @@ export async function AgentsBlock({
                   <th scope="col" className={`${number} font-medium`}>
                     {t('spendMonth')}
                   </th>
+                  {decisions ? (
+                    <>
+                      <th scope="col" className={`${number} font-medium`}>
+                        {t('decided', { days })}
+                      </th>
+                      <th scope="col" className={`${number} font-medium`}>
+                        {t('unedited')}
+                      </th>
+                    </>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -201,6 +236,12 @@ export async function AgentsBlock({
                     <td className={number}>{formatCount(a.runsMonthToDate)}</td>
                     <td className={number}>{formatRupees(a.spendToday)}</td>
                     <td className={number}>{formatRupees(a.spendMonthToDate)}</td>
+                    {decisions ? (
+                      <>
+                        <td className={number}>{formatCount(a.decided ?? 0)}</td>
+                        <td className={number}>{share(a)}</td>
+                      </>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -249,6 +290,7 @@ export async function ServiceBlock({
           figure(t('reservationsLapsing', { days: reservationDays }), s.reservationsLapsing, true),
           figure(t('purchaseOrdersOverdue', { days: overdueDays }), s.purchaseOrdersOverdue),
           figure(t('ewayBillsMissing'), s.ewayBillsMissing),
+          figure(t('vouchersUnlinked'), s.vouchersUnlinked),
         ].flatMap((f) => (f === null ? [] : [f]));
         return (
           <div key={s.entityId} className="flex flex-col gap-2">

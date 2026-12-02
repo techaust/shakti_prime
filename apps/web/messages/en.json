@@ -1144,6 +1144,7 @@
       "reservationsLapsing": "Stock holds ending within {days} days",
       "purchaseOrdersOverdue": "Purchase orders more than {days} days late",
       "ewayBillsMissing": "Dispatches ready but missing an e-way bill",
+      "vouchersUnlinked": "Tally entries waiting to be matched",
       "oldestSince": "Oldest since {date}",
       "firstEnds": "First ends {date}",
       "noneWaiting": "None waiting"
@@ -1185,6 +1186,7 @@
       "cashHeading": "Money to come in",
       "outstanding": "Still to come in",
       "beyond": "More than {days} days past due",
+      "received": "Received this month",
       "openAgeing": "Open payments due",
       "agentsHeading": "Agents this month",
       "agentsCaption": "Each agent's runs and spending on AI by company",
@@ -1192,6 +1194,8 @@
       "runs": "Runs this month",
       "spendToday": "AI spending today",
       "spendMonth": "AI spending this month",
+      "decided": "Suggestions decided in the last {days} days",
+      "unedited": "Approved without a change",
       "agentsEmpty": "No agent has run this month.",
       "reportsLink": "Open reports"
     }

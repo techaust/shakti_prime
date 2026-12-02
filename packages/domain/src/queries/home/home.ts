@@ -21,11 +21,14 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
-import { moneyFromPaise, toPaise } from '../../money/paise';
+import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { QUOTE_EXPIRY_NOTICE_MS } from '../../notifications/push-plan';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { remindBefore } from '../../stock/reserve';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { shareOf } from '../../ai/shares';
+import { loadPromotionReport } from '../agents/promotion-report';
 import { readAgentSpend } from '../agents/spend';
 import { readAgeing } from '../finance/ageing';
 import { creditStanding } from '../../sales/credit-check';
@@ -409,9 +412,27 @@ export function salesBySegmentGroupTotal(
 }
 
 /**
+ * The money received this month in India per company (TC3's part): the Tally receipts linked to
+ * the company's orders (`payments`, `tally_receipt`), by their voucher dates, a receipt's undoing
+ * (its negative row, dated as the receipt) taken off. A credit note pays a milestone but brings in
+ * no money, so it is left out. Read under `payments_read` (`finance.read` over the order).
+ */
+export function receivedThisMonthSql(entityIds: readonly number[], now: Date) {
+  const monthStart = `${istCalendarDate(now).slice(0, 8)}01`;
+  return sql`
+    select p.entity_id, coalesce(sum(p.amount), 0)::numeric(14, 2)::text as received
+      from payments p
+     where p.entity_id = any(${idList(entityIds)}) and p.source = 'tally_receipt'
+       and p.paid_on >= ${monthStart}::date
+       and p.paid_on < (${monthStart}::date + interval '1 month')::date
+     group by p.entity_id`;
+}
+
+/**
  * Cash and collections per company (the Executive's home): what is still to come in today and
  * the part past the ageing's last bucket, from the ageing view's own totals (`readAgeing`, FN3,
- * under the viewer's `finance.read`), so the home and `/finance/ageing` never disagree.
+ * under the viewer's `finance.read`), so the home and `/finance/ageing` never disagree; and the
+ * money received this month (`receivedThisMonthSql`, TC3).
  */
 export async function homeCash(ctx: Ctx, now: Date = new Date()): Promise<CashHomeDto[]> {
   requirePerson(ctx);
@@ -424,31 +445,46 @@ export async function homeCash(ctx: Ctx, now: Date = new Date()): Promise<CashHo
         outstanding: ageing.totals.total,
         beyond: ageing.totals.beyond,
         beyondDays: ageing.bucketDays[2],
+        receivedThisMonth: '0.00',
       }),
     );
   }
-  return out;
+  const received = (await ctx.tx.execute(receivedThisMonthSql(ctx.entityIds, now))) as unknown as {
+    entity_id: number;
+    received: string;
+  }[];
+  return out.map((c) => ({
+    ...c,
+    receivedThisMonth: received.find((r) => r.entity_id === c.entityId)?.received ?? '0.00',
+  }));
 }
 
 /** The group's cash figures, added in paise. */
 export function cashGroupTotal(companies: readonly CashHomeDto[]): CashTotalDto {
   let outstanding = 0n;
   let beyond = 0n;
+  let received = 0n;
   for (const c of companies) {
     outstanding += toPaise(c.outstanding);
     beyond += toPaise(c.beyond);
+    received += toPaise(c.receivedThisMonth);
   }
   return CashTotalDto.parse({
     outstanding: moneyFromPaise(outstanding),
     beyond: moneyFromPaise(beyond),
     beyondDays: WORKSHOP_DEFAULTS.finance.ageingBucketDays[2],
+    receivedThisMonth: fromPaise(received),
   });
 }
 
 /**
  * Agents this month per company (the Executive's home): each agent's runs and its AI spend today
  * and this month, as Integration health reads them (`readAgentSpend`), under the agent controls'
- * row security: the viewer pauses agents or sets their autonomy for the company.
+ * row security: the viewer pauses agents or sets their autonomy for the company. AU1's part: each
+ * agent's suggestions people decided in the promotion window, those approved as proposed and that
+ * share, added up over its action types from the promotion report (`loadPromotionReport`, called
+ * per company); null where the report does not open for the viewer (it asks an agent control for
+ * every company).
  */
 export async function homeAgents(ctx: Ctx, now: Date = new Date()): Promise<AgentHomeDto[]> {
   requirePerson(ctx);
@@ -463,15 +499,30 @@ export async function homeAgents(ctx: Ctx, now: Date = new Date()): Promise<Agen
     });
   }
   const spend = await readAgentSpend(ctx, now);
-  return spend.byAgent.map((a) =>
-    AgentHomeDto.parse({
+  const reports =
+    hasGrant(perms, 'agents.killswitch', 'all') || hasGrant(perms, 'agents.autonomy.write', 'all')
+      ? await Promise.all(
+          ctx.entityIds.map((entityId) => loadPromotionReport(ctx, { entityId }, { now })),
+        )
+      : null;
+  return spend.byAgent.map((a) => {
+    const rows =
+      reports
+        ?.find((r) => r.entityId === a.entityId)
+        ?.rows.filter((r) => r.agent === `agent:${a.agent}`) ?? null;
+    const decided = rows?.reduce((n, r) => n + r.decided, 0) ?? null;
+    const unedited = rows?.reduce((n, r) => n + r.unedited, 0) ?? null;
+    return AgentHomeDto.parse({
       entityId: a.entityId,
       agent: a.agent,
       runsMonthToDate: a.runsMonthToDate,
       spendToday: a.today,
       spendMonthToDate: a.monthToDate,
-    }),
-  );
+      decided,
+      unedited,
+      uneditedShare: decided === null || unedited === null ? null : shareOf(unedited, decided),
+    });
+  });
 }
 
 /** Every company's agents and the group's spend today and this month, added in paise. */
@@ -484,6 +535,7 @@ export function agentsOverview(agents: readonly AgentHomeDto[]): AgentsOverviewD
   }
   return AgentsOverviewDto.parse({
     agents,
+    decisionDays: AGENT_DEFAULTS.promotion.windowDays,
     spendToday: moneyFromPaise(today),
     spendMonthToDate: moneyFromPaise(month),
   });
@@ -515,7 +567,11 @@ const slaOf = (rows: readonly SlaRow[] | null, entityId: number): SlaFigureDto |
  * - purchase orders past their expected date by `WORKSHOP_DEFAULTS.procurement.overdueAfterDays`;
  * - (D2) dispatches ready above the e-way bill threshold with no e-way bill recorded, the oldest by
  *   when it became ready: `app.dispatch_needs_eway()` answers yes or no without the value (a
- *   transfer's is a cost), for whoever reads the dispatches by their stock or dispatches them.
+ *   transfer's is a cost), for whoever reads the dispatches by their stock or dispatches them;
+ * - (TC3) the Tally vouchers waiting in the review queue (`unlinked_vouchers`: unmatched, or gone
+ *   from Tally and not yet undone), the oldest by when it began to wait, for a holder of
+ *   `finance.read` for the company, under whose rights the view reads the Tally mirror (a purchase
+ *   only with `procurement.rate.read`). A count and a date, never an amount.
  */
 export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<ManagerSlaDto[]> {
   requirePerson(ctx);
@@ -584,6 +640,14 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
          and app.dispatch_needs_eway(d.id)
        group by d.entity_id`,
   );
+  const vouchers = await run(
+    hasGrant(perms, 'finance.read', 'entity'),
+    sql`
+      select v.entity_id, count(*)::int as n, min(v.state_changed_at) as at
+        from unlinked_vouchers v
+       where v.entity_id = any(${ids})
+       group by v.entity_id`,
+  );
   return ctx.entityIds.map((entityId) =>
     ManagerSlaDto.parse({
       entityId,
@@ -593,6 +657,7 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
       reservationsLapsing: slaOf(reservations, entityId),
       purchaseOrdersOverdue: slaOf(orders, entityId),
       ewayBillsMissing: slaOf(eway, entityId),
+      vouchersUnlinked: slaOf(vouchers, entityId),
     }),
   );
 }

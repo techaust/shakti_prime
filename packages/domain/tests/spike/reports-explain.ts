@@ -4,7 +4,8 @@
 // year, 25 callers of one team, 15,000 quotes, 5,000 orders, 3,000 projects with 8 steps each,
 // 2,000 loans and 10,000 callbacks; D2's part: two in three confirmed orders delivered, in full or
 // in part, by a dispatch each, and 300 dispatches ready above the e-way bill threshold, half with a
-// bill) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
+// bill; TC3's: a receipt for each order over the year and 1,000 Tally entries waiting to be
+// matched) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
 // report and home figure runs, as the Executive, the General Manager and the team lead run them,
 // under the policies. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
@@ -22,7 +23,7 @@ import {
   stageId,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import { homeSalesBySegment, homeSlas } from '../../src/queries/home/home';
+import { homeAgents, homeCash, homeSalesBySegment, homeSlas } from '../../src/queries/home/home';
 import {
   readAdRoi,
   readFulfilment,
@@ -78,6 +79,8 @@ async function clean(): Promise<void> {
       await tx`set local session_replication_role = replica`;
       const accounts = tx`select id from accounts where name like ${`${MARK} %`}`;
       const hubs = tx`select id from warehouses where code = ${HUB}`;
+      await tx`delete from payments where account_id in (${accounts})`;
+      await tx`delete from tally_vouchers where tally_company = ${MARK}`;
       await tx`delete from eway_bills where dispatch_id in (select id from dispatches where from_warehouse_id in (${hubs}))`;
       await tx`delete from dispatches where from_warehouse_id in (${hubs})`;
       await tx`delete from warehouses where code = ${HUB}`;
@@ -214,6 +217,21 @@ async function main(): Promise<void> {
                'delivery', so.id, ${hub}, 'ready', 60000, ${exec.id}, ${exec.id}, now() - (r % 10) * interval '1 day'
           from (select so.*, row_number() over () as r from sales_orders so
                  where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed' limit 300) so`;
+      // TC3's part: a receipt for every confirmed order, dated over the year; and 1,000 Tally
+      // entries waiting in the review queue, a fifth of them gone from Tally.
+      await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id, tally_voucher_id,
+                                     reconciliation_link_id, source, amount, paid_on, created_by)
+        select gen_random_uuid(), ${E}, so.account_id, so.id, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
+               'tally_receipt', 500, (so.confirmed_at + interval '3 days')::date, ${exec.id}
+          from sales_orders so where so.so_no like ${`${MARK}/%`} and so.confirmed_at is not null`;
+      await tx`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
+                                           voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json,
+                                           state, state_changed_at, received_at, updated_at, deleted_at)
+        select gen_random_uuid(), ${E}, ${MARK}, gen_random_uuid(), gen_random_uuid()::text, g, 'receipt', 'Receipt',
+               ${`${MARK}-`} || g, current_date - (g % 300), 500, false, false, '{}'::jsonb,
+               case when g % 5 = 0 then 'tombstoned' else 'unlinked' end, now() - (g % 300) * interval '1 day',
+               now() - (g % 300) * interval '1 day', now(), case when g % 5 = 0 then now() end
+          from generate_series(1, 1000) g`;
       await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no,
                                        linked_ref_type, linked_ref, recorded_by)
         select gen_random_uuid(), ${E}, d.id, lpad((100000000000 + r)::text, 12, '0'), now(), now() + interval '1 day',
@@ -264,6 +282,8 @@ async function main(): Promise<void> {
     homeSalesBySegment(c, NOW),
   );
   await explained('service figures, the General Manager', gm, (c) => homeSlas(c, NOW));
+  await explained('cash, the Executive', exec, (c) => homeCash(c, NOW));
+  await explained('agents, the Executive', exec, (c) => homeAgents(c, NOW));
 
   await clean();
   await closeDb();

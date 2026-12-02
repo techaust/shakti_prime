@@ -1,8 +1,11 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { asMigrator, asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { agentPrincipal } from '../../src/ai/runtime';
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readAgeing } from '../../src/queries/finance/ageing';
+import { listReconQueue } from '../../src/queries/finance/reconciliation';
 import { purchaseOrderOverdue } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { remindBefore } from '../../src/stock/reserve';
@@ -30,6 +33,10 @@ const NOW = new Date();
 let data: ReportData;
 /** The ready dispatches the e-way bill figure's test makes, taken away after the file. */
 const ewayDispatches: string[] = [];
+/** The payments, agent runs and Tally entries the TC3 and AU1 tests make, taken away after the file. */
+const madePayments: string[] = [];
+const madeRuns: string[] = [];
+const madeVouchers: string[] = [];
 
 type Ctx = Parameters<typeof homeSlas>[0];
 const as = <T>(who: Principal, read: (ctx: Ctx) => Promise<T>) =>
@@ -48,6 +55,10 @@ afterAll(async () => {
       await tx`delete from purchase_orders where drafted_by = ${data.people.executive.id}`;
       await tx`delete from eway_bills where dispatch_id = any(${ewayDispatches}::uuid[])`;
       await tx`delete from dispatches where id = any(${ewayDispatches}::uuid[])`;
+      await tx`delete from payments where id = any(${madePayments}::uuid[])`;
+      await tx`delete from agent_actions where run_id = any(${madeRuns}::uuid[])`;
+      await tx`delete from agent_runs where id = any(${madeRuns}::uuid[])`;
+      await tx`delete from tally_vouchers where id = any(${madeVouchers}::uuid[])`;
     }),
   );
   await removeReportData(data);
@@ -115,7 +126,7 @@ describe('homeCash', () => {
     for (const who of [data.people.executive, data.people.accounts, data.people.sales_team_lead]) {
       const [cash] = await as(who, (c) => homeCash(c, NOW));
       const ageing = await as(who, (c) => readAgeing(c, { entityId: E }, NOW));
-      expect(cash).toEqual({
+      expect(cash).toMatchObject({
         entityId: E,
         outstanding: ageing.totals.total,
         beyond: ageing.totals.beyond,
@@ -123,10 +134,115 @@ describe('homeCash', () => {
       });
     }
     const total = cashGroupTotal([
-      { entityId: 1, outstanding: '10.05', beyond: '1.00', beyondDays: 90 },
-      { entityId: 2, outstanding: '0.10', beyond: '0.20', beyondDays: 90 },
+      {
+        entityId: 1,
+        outstanding: '10.05',
+        beyond: '1.00',
+        beyondDays: 90,
+        receivedThisMonth: '7.50',
+      },
+      {
+        entityId: 2,
+        outstanding: '0.10',
+        beyond: '0.20',
+        beyondDays: 90,
+        receivedThisMonth: '0.55',
+      },
     ]);
-    expect(total).toEqual({ outstanding: '10.15', beyond: '1.20', beyondDays: 90 });
+    expect(total).toEqual({
+      outstanding: '10.15',
+      beyond: '1.20',
+      beyondDays: 90,
+      receivedThisMonth: '8.05',
+    });
+  });
+
+  it('counts the receipts dated this month, undone ones and credit notes left out (TC3)', async () => {
+    const [o1, , o3] = data.orders;
+    const [lead1, , , lead4] = data.leads;
+    if (o1 === undefined || o3 === undefined || lead1 === undefined || lead4 === undefined) {
+      throw new Error('no order');
+    }
+    const viewers = [data.people.executive, data.people.accounts, data.people.sales_team_lead];
+    const before = await Promise.all(viewers.map((who) => as(who, (c) => homeCash(c, NOW))));
+    const today = istCalendarDate(NOW);
+    const lastMonth = new Date(Date.parse(`${today.slice(0, 8)}01T00:00:00Z`) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    // O1 is team A's lead's order, O3 team B's: a receipt on each this month, a receipt on O3 and
+    // its undoing, a credit note on O1, and a receipt on O1 dated last month.
+    const rows: {
+      order: string;
+      account: string;
+      source: string;
+      amount: string;
+      paidOn: string;
+      reverses?: number;
+    }[] = [
+      {
+        order: o1,
+        account: lead1.accountId,
+        source: 'tally_receipt',
+        amount: '1000.00',
+        paidOn: today,
+      },
+      {
+        order: o3,
+        account: lead4.accountId,
+        source: 'tally_receipt',
+        amount: '500.00',
+        paidOn: today,
+      },
+      {
+        order: o3,
+        account: lead4.accountId,
+        source: 'tally_receipt',
+        amount: '250.00',
+        paidOn: today,
+      },
+      {
+        order: o3,
+        account: lead4.accountId,
+        source: 'tally_receipt',
+        amount: '-250.00',
+        paidOn: today,
+        reverses: 2,
+      },
+      {
+        order: o1,
+        account: lead1.accountId,
+        source: 'tally_credit_note',
+        amount: '200.00',
+        paidOn: today,
+      },
+      {
+        order: o1,
+        account: lead1.accountId,
+        source: 'tally_receipt',
+        amount: '300.00',
+        paidOn: lastMonth,
+      },
+    ];
+    const ids = rows.map(() => newId());
+    madePayments.push(...ids);
+    const by = data.people.executive.id;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [i, r] of rows.entries()) {
+          await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id, tally_voucher_id,
+                                         reconciliation_link_id, source, amount, paid_on, reverses_id, created_by)
+            values (${ids[i] ?? ''}, ${E}, ${r.account}, ${r.order}, ${newId()}, ${newId()}, ${newId()}, ${r.source},
+                    ${r.amount}, ${r.paidOn}, ${r.reverses === undefined ? null : (ids[r.reverses] ?? null)}, ${by})`;
+        }
+      }),
+    );
+    const after = await Promise.all(viewers.map((who) => as(who, (c) => homeCash(c, NOW))));
+    const paise = (v: string | undefined) => Math.round(Number(v ?? '0') * 100);
+    const rise = (i: number) =>
+      paise(after[i]?.[0]?.receivedThisMonth) - paise(before[i]?.[0]?.receivedThisMonth);
+    // The Executive and Accounts read both orders' payments; the team lead only team A's.
+    expect([rise(0), rise(1), rise(2)]).toEqual([150_000, 150_000, 100_000]);
   });
 
   it('is refused without finance.read', async () => {
@@ -141,7 +257,15 @@ describe('homeAgents', () => {
     const exec = data.people.executive;
     const agents = await as(exec, (c) => homeAgents(c, NOW));
     const spend = await as(exec, (c) => readAgentSpend(c, NOW));
-    expect(agents).toEqual(
+    expect(
+      agents.map((a) => ({
+        entityId: a.entityId,
+        agent: a.agent,
+        runsMonthToDate: a.runsMonthToDate,
+        spendToday: a.spendToday,
+        spendMonthToDate: a.spendMonthToDate,
+      })),
+    ).toEqual(
       spend.byAgent.map((a) => ({
         entityId: a.entityId,
         agent: a.agent,
@@ -153,6 +277,57 @@ describe('homeAgents', () => {
     const overview = agentsOverview(agents);
     expect(overview.spendToday).toBe(spend.today);
     expect(overview.spendMonthToDate).toBe(spend.monthToDate);
+    expect(overview.decisionDays).toBe(90);
+  });
+
+  it('adds up each agent’s decisions from the promotion report (AU1)', async () => {
+    const exec = data.people.executive;
+    const runId = newId();
+    madeRuns.push(runId);
+    const copilot = agentPrincipal('agent:copilot', E).id;
+    const facts = 'crm.lead.qualification.set';
+    const at = new Date(NOW.getTime() - 3_600_000);
+    const before = await as(exec, (c) => homeAgents(c, NOW));
+    // A run this month, so the Co-pilot is on the list; then 3 approved as proposed, 1 approved
+    // after a change and 1 rejected, all filed under Needs approval; and 2 left waiting.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+                 values (${runId}, ${E}, 'agent:copilot', ${copilot}, 'record', ${facts}, 'proposed', 'rp1a')`;
+        for (const [n, state, edited] of [
+          [3, 'approved', false],
+          [1, 'approved', true],
+          [1, 'rejected', false],
+        ] as const) {
+          await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state,
+                                              edited, decided_by, decided_at, created_by)
+            select gen_random_uuid(), ${E}, ${runId}, 'agent:copilot', ${facts}, '{}'::jsonb, 'needs_approval',
+                   ${state}, ${edited}, ${exec.id}, ${at}, ${copilot}
+              from generate_series(1, ${n})`;
+        }
+        await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, created_by)
+          select gen_random_uuid(), ${E}, ${runId}, 'agent:copilot', ${facts}, '{}'::jsonb, 'needs_approval',
+                 'proposed', ${copilot}
+            from generate_series(1, 2)`;
+      }),
+    );
+    const agents = await as(exec, (c) => homeAgents(c, NOW));
+    const of = (list: typeof agents) => list.find((a) => a.agent === 'copilot' && a.entityId === E);
+    const mine = of(agents);
+    expect((mine?.decided ?? 0) - (of(before)?.decided ?? 0)).toBe(5);
+    expect((mine?.unedited ?? 0) - (of(before)?.unedited ?? 0)).toBe(3);
+    // Each agent's figures are its rows of the promotion report, added up.
+    const report = await as(exec, (c) => loadPromotionReport(c, { entityId: E }, { now: NOW }));
+    for (const a of agents) {
+      const rows = report.rows.filter((r) => r.agent === `agent:${a.agent}`);
+      const decided = rows.reduce((n, r) => n + r.decided, 0);
+      const unedited = rows.reduce((n, r) => n + r.unedited, 0);
+      expect([a.decided, a.unedited], a.agent).toEqual([decided, unedited]);
+      expect(a.uneditedShare, a.agent).toBe(
+        decided === 0 ? null : Math.round((unedited / decided) * 10_000) / 10_000,
+      );
+    }
   });
 
   it('is refused without the agent controls', async () => {
@@ -314,11 +489,52 @@ describe('homeSlas', () => {
     expect(Date.parse(after?.ewayBillsMissing?.at ?? '')).toBeLessThanOrEqual(readyAt.getTime());
   });
 
+  it('counts the Tally entries waiting in the review queue, with the oldest (TC3)', async () => {
+    const gm = data.people.general_manager;
+    const accounts = data.people.accounts;
+    const [before] = await as(gm, (c) => homeSlas(c, NOW));
+    const [beforeQueue] = await as(accounts, (c) => homeSlas(c, NOW));
+    const since = new Date(NOW.getTime() - 4 * 86_400_000);
+    const states = ['unlinked', 'tombstoned', 'linked'] as const;
+    const ids = states.map(() => newId());
+    madeVouchers.push(...ids);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [i, state] of states.entries()) {
+          await tx`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
+                                               voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json,
+                                               state, state_changed_at, received_at, updated_at, deleted_at)
+            values (${ids[i] ?? ''}, ${E}, 'RPT', ${newId()}, ${newId()}, 1, 'receipt', 'Receipt', ${`RPT-${String(i)}`},
+                    ${istCalendarDate(NOW)}, 100, false, false, '{}'::jsonb, ${state}, ${since}, ${since}, ${since},
+                    ${state === 'tombstoned' ? since : null})`;
+        }
+      }),
+    );
+    const [after] = await as(gm, (c) => homeSlas(c, NOW));
+    const n = (f: { count: number } | null | undefined) => f?.count ?? 0;
+    // The unmatched and the one gone from Tally wait; the linked one does not.
+    expect(n(after?.vouchersUnlinked) - n(before?.vouchersUnlinked)).toBe(2);
+    expect(Date.parse(after?.vouchersUnlinked?.at ?? '')).toBeLessThanOrEqual(since.getTime());
+    // Accounts' figure counts what their review queue lists.
+    const [queue] = await as(accounts, (c) => homeSlas(c, NOW));
+    expect(n(queue?.vouchersUnlinked) - n(beforeQueue?.vouchersUnlinked)).toBe(2);
+    const listed = await as(accounts, (c) => listReconQueue(c, { entityId: E, limit: 100 }));
+    expect(
+      listed.items
+        .filter((v) => ids.includes(v.voucherId))
+        .map((v) => v.state)
+        .sort(),
+    ).toEqual(['tombstoned', 'unlinked']);
+  });
+
   it('leaves out what the viewer’s grants do not read', async () => {
     const [lead] = await as(data.people.sales_team_lead, (c) => homeSlas(c, NOW));
     expect(lead?.reservationsLapsing).toBeNull();
     expect(lead?.purchaseOrdersOverdue).toBeNull();
     expect(lead?.ewayBillsMissing).toBeNull();
+    // The team lead reads no company's Tally entries (finance.read at team scope only).
+    expect(lead?.vouchersUnlinked).toBeNull();
     expect(lead?.callbacksDue).not.toBeNull();
     const [store] = await as(data.people.inventory_manager, (c) => homeSlas(c, NOW));
     expect(store?.callbacksDue).toBeNull();
