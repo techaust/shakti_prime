@@ -661,5 +661,5 @@ Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md
 **For the lead:**
 - Once HR2 has merged, merge `main` into `feat/hr3-incentives`, take `git checkout prep/hr3-incentives -- .` and compare `git rev-parse HEAD^{tree}` with this branch's (`5ac299d32`, the code tree of `d1e432c7e`; the report commit changes only this file).
 - `js-budget.json` is a checks file: the branch adds HR3's two pages and raises no shared page, so the pull request waits for the owner's `checks-ok`.
-- Still open from the previous entry: `incentive-rule-publish` shows the current month in India with no mask or test clock (its pictures stop matching from 1 January 2027), and the phone's picture of it is the dialog's visible part only.
+- At the lead's word, `incentive-rule-publish` masks the dialog's From month and Year (`a6e3cb697`), so its pictures no longer hold the current month; the three were remade on fresh databases with `--update-snapshots=all --grep "publishes an orders rule released on payment"` (`e80d6744f`) and verified on others with nothing changed (20 passed each, the setup included). The phone's picture is still the dialog's visible part only.
 - `main`'s `fail-closed.test.ts` `pin_codes` case is order-sensitive (above); CI's fresh runner has no saved results.
