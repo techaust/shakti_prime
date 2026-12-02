@@ -51,7 +51,13 @@ describe('the QC and Costs tabs', () => {
       'qc',
       'costs',
     ]);
-    expect(visibleProjectTabs(false)).toEqual(['milestones', 'survey', 'documents', 'subsidy', 'qc']);
+    expect(visibleProjectTabs(false)).toEqual([
+      'milestones',
+      'survey',
+      'documents',
+      'subsidy',
+      'qc',
+    ]);
   });
 
   it('reads a quantity above zero with at most three decimals', () => {
