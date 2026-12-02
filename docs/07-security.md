@@ -163,7 +163,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `finance.expense.verify` | all | – | – | – | – | – | – | – | – | entity | – |
 | `hr.employee.write` / `.attendance.manage` / `.leave.approve` / `.incentive.manage` | all | entity (leave) | team (leave) | – | – | – | – | – | – | – | all |
 | `hr.leave.request` | own | own | own | own | own | own | own | own | own | own | own |
-| `hr.incentive.read` (a person's own incentive statement; everyone's at all) | all | own | own | own | own | own | own | own | own | own | all |
+| `hr.incentive.read` | all | own | own | own | own | own | own | own | own | own | all |
 | `hr.attendance.record` | own | own | own | own | own | own | own | own | own | own | own |
 | `hr.export` | all | – | – | – | – | – | – | – | – | all | all |
 | `knowledge.vault.read.staff` | all | all | all | all | all | all | all | all | all | all | all |

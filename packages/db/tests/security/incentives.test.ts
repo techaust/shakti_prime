@@ -62,9 +62,13 @@ const asPerson = (id: string): Principal => ({ ...principalFor('tele_caller_lc',
 
 /** Which of this file's ledger rows `who` reads, on the request pool or the read-only one. */
 async function readsOf(who: Principal, reader: boolean): Promise<string[]> {
-  const rows = (await withRequestContext(who, { reader }, ({ tx }) =>
-    tx.execute(sql`select id from incentive_accruals where id in (${mine}, ${theirs}, ${nil})
-                   order by id`),
+  const rows = (await withRequestContext(
+    who,
+    {},
+    ({ tx }) =>
+      tx.execute(sql`select id from incentive_accruals where id in (${mine}, ${theirs}, ${nil})
+                     order by id`),
+    { reader },
   )) as unknown as { id: string }[];
   return rows.map((r) => r.id);
 }

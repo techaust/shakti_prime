@@ -35,6 +35,8 @@ import {
 } from '../../finance/reconcile';
 import type { OrderLoan } from '../../finance/plan-milestones';
 import { moneyFromPaise, toPaise } from '../../money/paise';
+// HR3
+import { emitOrdersUnpaid, noteOrderUnpaid } from '../../finance/order-unpaid';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { paymentMilestoneMachine } from '../../state-machines/machines/payment-milestone';
@@ -449,17 +451,15 @@ async function undoLink(
   }
   await settleOrder(ctx, link.orderId, actor, voucher.id, null);
   // HR3: an undo that leaves owing again an order that owed nothing tells the incentive engine,
-  // whether or not the order has a commission (`finance.order.unpaid`); its worker withdraws only
-  // what the order's payment had released.
+  // whether or not the order has a commission (`finance.order.unpaid`, emitted by the command);
+  // its worker withdraws only what the order's payment had released.
   if (order.milestones.length > 0 && owedBy(order) === 0n) {
     const after = await readOrder(ctx, link.orderId);
     if (owedBy(after) > 0n) {
-      ctx.emit({
-        type: 'finance.order.unpaid',
+      noteOrderUnpaid(ctx, {
+        orderId: after.orderId,
         entityId: after.entityId,
-        aggregateType: 'sales_order',
-        aggregateId: after.orderId,
-        payload: { voucherId: voucher.id },
+        voucherId: voucher.id,
       });
     }
   }
@@ -656,6 +656,8 @@ export const reconcileVouchers = defineCommand({
       await reverseTombstoned(ctx, actor, id, input.entityId, null);
       outcome.reversed += 1;
     }
+    // HR3: the orders its undos left owing again.
+    emitOrdersUnpaid(ctx);
     return {
       ...outcome,
       more:
@@ -795,6 +797,8 @@ export const unlinkVoucher = defineCommand({
       { actor, now: ctx.now, params: {} },
     );
     await undoLink(ctx, UNLINK_EFFECTS, voucher, 'unlinked');
+    // HR3: the order, if the undo left it owing again.
+    emitOrdersUnpaid(ctx);
     return linkDto(voucher, null);
   },
 });

@@ -387,9 +387,16 @@ describe("a month's close accrues exactly what the slab gives for R1's figures",
     ]);
     expect(rows.map((r) => r.order).sort()).toEqual(orders.map((o) => o.id).sort());
     // A colleague holding the role with no monthly target earns nothing, and the row says why.
-    expect(await accrualsOf(colleague.id, '1996-01')).toEqual([
+    expect(
+      (await accrualsOf(colleague.id, '1996-01')).map((r) => ({
+        outcome: r.outcome,
+        order: r.order,
+        amount: r.amount,
+        measure: r.measure,
+        slab: r.slab,
+      })),
+    ).toEqual([
       {
-        id: expect.any(String),
         outcome: 'no_target',
         order: null,
         amount: '0.00',
@@ -476,7 +483,13 @@ describe("a month's close accrues exactly what the slab gives for R1's figures",
         kw_n: string;
         orders: { orderId: string; kw: string }[];
       }[];
-      expect(asClose.map(({ orders: _orders, ...figures }) => figures)).toEqual(asR1);
+      expect(
+        asClose.map((row) => {
+          const figures: Partial<typeof row> = { ...row };
+          delete figures.orders;
+          return figures;
+        }),
+      ).toEqual(asR1);
       // The orders counted are R1's: their number and their kW's sum.
       for (const row of asClose) {
         expect(row.orders).toHaveLength(row.orders_n);
@@ -680,6 +693,7 @@ describe('a month HR confirms', () => {
     const [part] = await accrualsOf(person.id, '1996-05');
     // An order's payment never releases a part of a rule released when the month is confirmed.
     expect(await stateOf(part?.id ?? '')).toBe('accrued');
+    // Denied without hr.incentive.manage, and for HR of another company.
     expect(
       await failure(accounts, confirmIncentiveMonth, { entityId: E, month: '1996-05' }),
     ).toMatchObject({ code: 'forbidden' });
@@ -708,17 +722,24 @@ describe('a month HR confirms', () => {
   });
 });
 
-describe("the platform's commands are the platform's alone", () => {
+/** The platform's commands, each with a valid input, by name. */
+function platformCommands(): (readonly [string, AnyCommand, unknown])[] {
   const order0 = { entityId: E, orderId: newId(), eventId: newId() };
-  const platform: [AnyCommand, unknown][] = [
-    [closeIncentiveMonth, { entityId: E, month: '1996-08' }],
-    [releaseOrderIncentives, order0],
-    [withdrawOrderIncentives, order0],
-    [cancelOrderIncentives, order0],
-    [copyPartnerIncentive, { entityId: E, commissionAccrualId: newId(), eventId: newId() }],
+  return [
+    ['hr.incentive.close', closeIncentiveMonth, { entityId: E, month: '1996-08' }],
+    ['hr.incentive.release', releaseOrderIncentives, order0],
+    ['hr.incentive.withdraw', withdrawOrderIncentives, order0],
+    ['hr.incentive.cancel_order', cancelOrderIncentives, order0],
+    [
+      'hr.incentive.copy_partner',
+      copyPartnerIncentive,
+      { entityId: E, commissionAccrualId: newId(), eventId: newId() },
+    ],
   ];
+}
 
-  it.each(platform.map(([c, i]) => [c.name, c, i] as const))(
+describe("the platform's commands are the platform's alone", () => {
+  it.each(platformCommands())(
     '%s: refused to a person, the Executive and HR included',
     async (_name, command, input) => {
       for (const who of [exec, hr]) {
@@ -727,7 +748,7 @@ describe("the platform's commands are the platform's alone", () => {
     },
   );
 
-  it.each(platform.map(([c, i]) => [c.name, c, i] as const))(
+  it.each(platformCommands())(
     '%s: refused for a company outside the request',
     async (_name, command, input) => {
       expect(await failure(workers([1]), command, input, [1])).toMatchObject({
