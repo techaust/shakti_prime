@@ -1,6 +1,6 @@
 {
-  "id": "1bbf5f14-fb9a-442d-a96b-ef764830fbd3",
-  "prevId": "068140c3-c1c6-4f96-9b3e-9c4db64db584",
+  "id": "e8606bfc-121c-4f39-bcd6-90fafb7d1f2f",
+  "prevId": "f866aa5c-1f5c-4f57-bdff-42c689f17bb1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -906,6 +906,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "result_id": {
+          "name": "result_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refusal_reason": {
+          "name": "refusal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reversed_at": {
+          "name": "reversed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reversed_by": {
+          "name": "reversed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -938,6 +962,56 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_result_idx": {
+          "name": "agent_actions_result_idx",
+          "columns": [
+            {
+              "expression": "result_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_actions\".\"result_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_executed_idx": {
+          "name": "agent_actions_executed_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "action_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_actions\".\"state\" = 'executed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1092,6 +1166,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "agent_actions_reversed_by_principals_id_fk": {
+          "name": "agent_actions_reversed_by_principals_id_fk",
+          "tableFrom": "agent_actions",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "reversed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "agent_actions_created_by_principals_id_fk": {
           "name": "agent_actions_created_by_principals_id_fk",
           "tableFrom": "agent_actions",
@@ -1165,6 +1252,18 @@
         "agent_actions_input_size_check": {
           "name": "agent_actions_input_size_check",
           "value": "pg_column_size(\"agent_actions\".\"input_json\") <= 4000 and (\"agent_actions\".\"decided_input_json\" is null or pg_column_size(\"agent_actions\".\"decided_input_json\") <= 4000)"
+        },
+        "agent_actions_result_check": {
+          "name": "agent_actions_result_check",
+          "value": "\"agent_actions\".\"result_id\" is null or (\"agent_actions\".\"state\" <> 'proposed' and \"agent_actions\".\"state\" <> 'shadowed' and \"agent_actions\".\"state\" <> 'approved' and \"agent_actions\".\"state\" <> 'rejected' and \"agent_actions\".\"state\" <> 'dismissed')"
+        },
+        "agent_actions_reversed_check": {
+          "name": "agent_actions_reversed_check",
+          "value": "(\"agent_actions\".\"reversed_at\" is null) = (\"agent_actions\".\"reversed_by\" is null) and (\"agent_actions\".\"reversed_at\" is null or \"agent_actions\".\"result_id\" is not null)"
+        },
+        "agent_actions_refusal_check": {
+          "name": "agent_actions_refusal_check",
+          "value": "\"agent_actions\".\"refusal_reason\" is null or (\"agent_actions\".\"autonomy\" <> 'shadow' and \"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"autonomy\" <> 'automatic' and \"agent_actions\".\"refusal_reason\" ~ '^[a-z_]{1,64}$')"
         }
       },
       "isRLSEnabled": false
@@ -1215,6 +1314,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "demoted_at": {
+          "name": "demoted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "demotion_cause": {
+          "name": "demotion_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1292,6 +1403,14 @@
         "agent_configs_agent_check": {
           "name": "agent_configs_agent_check",
           "value": "\"agent_configs\".\"agent\" like 'agent:%'"
+        },
+        "agent_configs_demotion_cause_check": {
+          "name": "agent_configs_demotion_cause_check",
+          "value": "\"agent_configs\".\"demotion_cause\" in ('unedited_share_low', 'reversed')"
+        },
+        "agent_configs_demoted_check": {
+          "name": "agent_configs_demoted_check",
+          "value": "(\"agent_configs\".\"demoted_at\" is null) = (\"agent_configs\".\"demotion_cause\" is null)"
         },
         "agent_configs_autonomy_check": {
           "name": "agent_configs_autonomy_check",
@@ -1463,6 +1582,183 @@
         "agent_evals_score_check": {
           "name": "agent_evals_score_check",
           "value": "\"agent_evals\".\"score\" between 0 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.agent_run_traces": {
+      "name": "agent_run_traces",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agent": {
+          "name": "agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "calls_json": {
+          "name": "calls_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agent_run_traces_entity_created_idx": {
+          "name": "agent_run_traces_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_subject_idx": {
+          "name": "agent_run_traces_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"subject_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_thread_idx": {
+          "name": "agent_run_traces_thread_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"thread_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_run_traces_entity_id_entities_id_fk": {
+          "name": "agent_run_traces_entity_id_entities_id_fk",
+          "tableFrom": "agent_run_traces",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agent_run_traces_run_fk": {
+          "name": "agent_run_traces_run_fk",
+          "tableFrom": "agent_run_traces",
+          "tableTo": "agent_runs",
+          "columnsFrom": [
+            "run_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agent_run_traces_run_unique": {
+          "name": "agent_run_traces_run_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "agent_run_traces_agent_check": {
+          "name": "agent_run_traces_agent_check",
+          "value": "\"agent_run_traces\".\"agent\" like 'agent:%'"
+        },
+        "agent_run_traces_subject_type_check": {
+          "name": "agent_run_traces_subject_type_check",
+          "value": "\"agent_run_traces\".\"subject_type\" in ('opportunity', 'account')"
+        },
+        "agent_run_traces_subject_check": {
+          "name": "agent_run_traces_subject_check",
+          "value": "(\"agent_run_traces\".\"subject_type\" is null) = (\"agent_run_traces\".\"subject_id\" is null)"
+        },
+        "agent_run_traces_calls_check": {
+          "name": "agent_run_traces_calls_check",
+          "value": "jsonb_typeof(\"agent_run_traces\".\"calls_json\") = 'array' and jsonb_array_length(\"agent_run_traces\".\"calls_json\") between 1 and 8 and pg_column_size(\"agent_run_traces\".\"calls_json\") <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -11163,13 +11459,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "bytes_pending": {
-          "name": "bytes_pending",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -11243,28 +11532,6 @@
           ],
           "isUnique": false,
           "where": "\"files\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_bytes_pending_idx": {
-          "name": "files_bytes_pending_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"bytes_pending\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -11417,7 +11684,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'privacy_export')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -11430,10 +11697,6 @@
         "files_account_check": {
           "name": "files_account_check",
           "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
-        },
-        "files_bytes_pending_check": {
-          "name": "files_bytes_pending_check",
-          "value": "not \"files\".\"bytes_pending\" or \"files\".\"deleted_at\" is not null"
         },
         "files_sha256_check": {
           "name": "files_sha256_check",
@@ -16954,7 +17217,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -17153,11 +17416,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -18900,6 +19163,355 @@
         "payment_reminders_amount_check": {
           "name": "payment_reminders_amount_check",
           "value": "\"payment_reminders\".\"amount_due\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.payments": {
+      "name": "payments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_id": {
+          "name": "sales_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_milestone_id": {
+          "name": "payment_milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_voucher_id": {
+          "name": "tally_voucher_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reconciliation_link_id": {
+          "name": "reconciliation_link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_on": {
+          "name": "paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reverses_id": {
+          "name": "reverses_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "payments_link_milestone_unique": {
+          "name": "payments_link_milestone_unique",
+          "columns": [
+            {
+              "expression": "reconciliation_link_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "payment_milestone_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payments\".\"reverses_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_order_idx": {
+          "name": "payments_order_idx",
+          "columns": [
+            {
+              "expression": "sales_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_milestone_idx": {
+          "name": "payments_milestone_idx",
+          "columns": [
+            {
+              "expression": "payment_milestone_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_voucher_idx": {
+          "name": "payments_voucher_idx",
+          "columns": [
+            {
+              "expression": "tally_voucher_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_link_idx": {
+          "name": "payments_link_idx",
+          "columns": [
+            {
+              "expression": "reconciliation_link_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_account_idx": {
+          "name": "payments_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payments_entity_paid_idx": {
+          "name": "payments_entity_paid_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "paid_on",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payments_entity_id_entities_id_fk": {
+          "name": "payments_entity_id_entities_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_account_id_accounts_id_fk": {
+          "name": "payments_account_id_accounts_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_payment_milestone_id_payment_milestones_id_fk": {
+          "name": "payments_payment_milestone_id_payment_milestones_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "payment_milestones",
+          "columnsFrom": [
+            "payment_milestone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_tally_voucher_id_tally_vouchers_id_fk": {
+          "name": "payments_tally_voucher_id_tally_vouchers_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "tally_vouchers",
+          "columnsFrom": [
+            "tally_voucher_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_reconciliation_link_id_reconciliation_links_id_fk": {
+          "name": "payments_reconciliation_link_id_reconciliation_links_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "reconciliation_links",
+          "columnsFrom": [
+            "reconciliation_link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_reverses_id_payments_id_fk": {
+          "name": "payments_reverses_id_payments_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "payments",
+          "columnsFrom": [
+            "reverses_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_created_by_principals_id_fk": {
+          "name": "payments_created_by_principals_id_fk",
+          "tableFrom": "payments",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "payments_order_entity_account_fk": {
+          "name": "payments_order_entity_account_fk",
+          "tableFrom": "payments",
+          "tableTo": "sales_orders",
+          "columnsFrom": [
+            "sales_order_id",
+            "entity_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id",
+            "account_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payments_reverses_unique": {
+          "name": "payments_reverses_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "reverses_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "payments_source_check": {
+          "name": "payments_source_check",
+          "value": "\"payments\".\"source\" in ('tally_receipt', 'tally_credit_note')"
+        },
+        "payments_amount_check": {
+          "name": "payments_amount_check",
+          "value": "\"payments\".\"amount\" <> 0 and (\"payments\".\"reverses_id\" is null) = (\"payments\".\"amount\" > 0)"
         }
       },
       "isRLSEnabled": false
@@ -21002,801 +21614,6 @@
         "principals_kind_check": {
           "name": "principals_kind_check",
           "value": "\"principals\".\"kind\" in ('user', 'agent', 'voice_session', 'system')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.privacy_contacts": {
-      "name": "privacy_contacts",
-      "schema": "",
-      "columns": {
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "privacy_contacts_entity_id_entities_id_fk": {
-          "name": "privacy_contacts_entity_id_entities_id_fk",
-          "tableFrom": "privacy_contacts",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_contacts_created_by_principals_id_fk": {
-          "name": "privacy_contacts_created_by_principals_id_fk",
-          "tableFrom": "privacy_contacts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_contacts_updated_by_principals_id_fk": {
-          "name": "privacy_contacts_updated_by_principals_id_fk",
-          "tableFrom": "privacy_contacts",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "privacy_contacts_name_check": {
-          "name": "privacy_contacts_name_check",
-          "value": "char_length(btrim(\"privacy_contacts\".\"name\")) between 2 and 120"
-        },
-        "privacy_contacts_email_check": {
-          "name": "privacy_contacts_email_check",
-          "value": "char_length(\"privacy_contacts\".\"email\") between 3 and 254 and \"privacy_contacts\".\"email\" ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'"
-        },
-        "privacy_contacts_phone_check": {
-          "name": "privacy_contacts_phone_check",
-          "value": "\"privacy_contacts\".\"phone\" ~ '^\\+[1-9][0-9]{6,14}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.privacy_incidents": {
-      "name": "privacy_incidents",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detected_at": {
-          "name": "detected_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nature": {
-          "name": "nature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "records_affected": {
-          "name": "records_affected",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "board_due_at": {
-          "name": "board_due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "people_due_at": {
-          "name": "people_due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "board_notified_at": {
-          "name": "board_notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "people_notified_at": {
-          "name": "people_notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "steps_json": {
-          "name": "steps_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "privacy_incidents_entity_detected_idx": {
-          "name": "privacy_incidents_entity_detected_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "detected_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "privacy_incidents_entity_id_entities_id_fk": {
-          "name": "privacy_incidents_entity_id_entities_id_fk",
-          "tableFrom": "privacy_incidents",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_incidents_created_by_principals_id_fk": {
-          "name": "privacy_incidents_created_by_principals_id_fk",
-          "tableFrom": "privacy_incidents",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_incidents_updated_by_principals_id_fk": {
-          "name": "privacy_incidents_updated_by_principals_id_fk",
-          "tableFrom": "privacy_incidents",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "privacy_incidents_nature_check": {
-          "name": "privacy_incidents_nature_check",
-          "value": "char_length(btrim(\"privacy_incidents\".\"nature\")) between 3 and 2000"
-        },
-        "privacy_incidents_records_check": {
-          "name": "privacy_incidents_records_check",
-          "value": "\"privacy_incidents\".\"records_affected\" between 0 and 1000000"
-        },
-        "privacy_incidents_due_check": {
-          "name": "privacy_incidents_due_check",
-          "value": "\"privacy_incidents\".\"board_due_at\" >= \"privacy_incidents\".\"detected_at\" and \"privacy_incidents\".\"people_due_at\" >= \"privacy_incidents\".\"detected_at\""
-        },
-        "privacy_incidents_notified_check": {
-          "name": "privacy_incidents_notified_check",
-          "value": "(\"privacy_incidents\".\"board_notified_at\" is null or \"privacy_incidents\".\"board_notified_at\" >= \"privacy_incidents\".\"detected_at\")\n          and (\"privacy_incidents\".\"people_notified_at\" is null or \"privacy_incidents\".\"people_notified_at\" >= \"privacy_incidents\".\"detected_at\")"
-        },
-        "privacy_incidents_steps_check": {
-          "name": "privacy_incidents_steps_check",
-          "value": "jsonb_typeof(\"privacy_incidents\".\"steps_json\") = 'array' and jsonb_array_length(\"privacy_incidents\".\"steps_json\") <= 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.privacy_requests": {
-      "name": "privacy_requests",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_kind": {
-          "name": "subject_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opportunity_id": {
-          "name": "opportunity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_on": {
-          "name": "received_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "handled_by": {
-          "name": "handled_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refused_reason": {
-          "name": "refused_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "export_requested_at": {
-          "name": "export_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "export_requested_file_id": {
-          "name": "export_requested_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "export_file_id": {
-          "name": "export_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "export_expires_at": {
-          "name": "export_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "export_counts": {
-          "name": "export_counts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erased_at": {
-          "name": "erased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erasure_json": {
-          "name": "erasure_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "privacy_requests_list_idx": {
-          "name": "privacy_requests_list_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_entity_received_idx": {
-          "name": "privacy_requests_entity_received_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "received_on",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_opportunity_idx": {
-          "name": "privacy_requests_opportunity_idx",
-          "columns": [
-            {
-              "expression": "opportunity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_requests\".\"opportunity_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_contact_idx": {
-          "name": "privacy_requests_contact_idx",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_requests\".\"contact_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_employee_idx": {
-          "name": "privacy_requests_employee_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_requests\".\"employee_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_export_file_idx": {
-          "name": "privacy_requests_export_file_idx",
-          "columns": [
-            {
-              "expression": "export_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_requests\".\"export_file_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_requests_handled_by_idx": {
-          "name": "privacy_requests_handled_by_idx",
-          "columns": [
-            {
-              "expression": "handled_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_requests\".\"handled_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "privacy_requests_entity_id_entities_id_fk": {
-          "name": "privacy_requests_entity_id_entities_id_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_contact_id_contacts_id_fk": {
-          "name": "privacy_requests_contact_id_contacts_id_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_handled_by_principals_id_fk": {
-          "name": "privacy_requests_handled_by_principals_id_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "handled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_created_by_principals_id_fk": {
-          "name": "privacy_requests_created_by_principals_id_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_updated_by_principals_id_fk": {
-          "name": "privacy_requests_updated_by_principals_id_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_opportunity_fk": {
-          "name": "privacy_requests_opportunity_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "opportunities",
-          "columnsFrom": [
-            "opportunity_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_employee_fk": {
-          "name": "privacy_requests_employee_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_requests_export_file_fk": {
-          "name": "privacy_requests_export_file_fk",
-          "tableFrom": "privacy_requests",
-          "tableTo": "files",
-          "columnsFrom": [
-            "export_file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "privacy_requests_id_entity_unique": {
-          "name": "privacy_requests_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "privacy_requests_kind_check": {
-          "name": "privacy_requests_kind_check",
-          "value": "\"privacy_requests\".\"kind\" in ('access', 'correction', 'erasure', 'grievance', 'consent_withdrawal')"
-        },
-        "privacy_requests_subject_kind_check": {
-          "name": "privacy_requests_subject_kind_check",
-          "value": "\"privacy_requests\".\"subject_kind\" in ('lead', 'contact', 'employee')"
-        },
-        "privacy_requests_subject_check": {
-          "name": "privacy_requests_subject_check",
-          "value": "(\"privacy_requests\".\"subject_kind\" = 'lead') = (\"privacy_requests\".\"opportunity_id\" is not null)\n          and (\"privacy_requests\".\"subject_kind\" = 'contact') = (\"privacy_requests\".\"contact_id\" is not null)\n          and (\"privacy_requests\".\"subject_kind\" = 'employee') = (\"privacy_requests\".\"employee_id\" is not null)"
-        },
-        "privacy_requests_state_check": {
-          "name": "privacy_requests_state_check",
-          "value": "\"privacy_requests\".\"state\" in ('received', 'in_progress', 'answered', 'refused')"
-        },
-        "privacy_requests_details_check": {
-          "name": "privacy_requests_details_check",
-          "value": "char_length(btrim(\"privacy_requests\".\"details\")) between 3 and 2000"
-        },
-        "privacy_requests_due_check": {
-          "name": "privacy_requests_due_check",
-          "value": "\"privacy_requests\".\"due_on\" >= \"privacy_requests\".\"received_on\""
-        },
-        "privacy_requests_answer_check": {
-          "name": "privacy_requests_answer_check",
-          "value": "\"privacy_requests\".\"answer\" is null or char_length(btrim(\"privacy_requests\".\"answer\")) between 3 and 2000"
-        },
-        "privacy_requests_refused_reason_check": {
-          "name": "privacy_requests_refused_reason_check",
-          "value": "\"privacy_requests\".\"refused_reason\" is null or char_length(btrim(\"privacy_requests\".\"refused_reason\")) between 3 and 500"
-        },
-        "privacy_requests_steps_check": {
-          "name": "privacy_requests_steps_check",
-          "value": "(\"privacy_requests\".\"state\" = 'received' or \"privacy_requests\".\"handled_by\" is not null)\n          and ((\"privacy_requests\".\"state\" = 'answered') = (\"privacy_requests\".\"answer\" is not null))\n          and ((\"privacy_requests\".\"state\" = 'refused') = (\"privacy_requests\".\"refused_reason\" is not null))\n          and ((\"privacy_requests\".\"state\" in ('answered', 'refused')) = (\"privacy_requests\".\"closed_at\" is not null))"
-        },
-        "privacy_requests_export_check": {
-          "name": "privacy_requests_export_check",
-          "value": "(\"privacy_requests\".\"kind\" = 'access' or (\"privacy_requests\".\"export_requested_at\" is null and \"privacy_requests\".\"export_file_id\" is null))\n          and ((\"privacy_requests\".\"export_requested_at\" is null) = (\"privacy_requests\".\"export_requested_file_id\" is null))\n          and ((\"privacy_requests\".\"export_file_id\" is null) = (\"privacy_requests\".\"export_expires_at\" is null))\n          and ((\"privacy_requests\".\"export_file_id\" is null) = (\"privacy_requests\".\"export_counts\" is null))\n          and (\"privacy_requests\".\"export_file_id\" is null or \"privacy_requests\".\"export_requested_at\" is not null)"
-        },
-        "privacy_requests_erasure_check": {
-          "name": "privacy_requests_erasure_check",
-          "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))"
         }
       },
       "isRLSEnabled": false
@@ -25311,6 +25128,270 @@
         "quotes_acceptance_check": {
           "name": "quotes_acceptance_check",
           "value": "(\"quotes\".\"state\" <> 'accepted' or \"quotes\".\"accepted_via\" is not null)\n       and (\"quotes\".\"accepted_via\" is null or \"quotes\".\"state\" in ('accepted', 'withdrawn'))\n       and (\"quotes\".\"signed_file_id\" is not null) = (\"quotes\".\"accepted_via\" is not distinct from 'signed_upload')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reconciliation_links": {
+      "name": "reconciliation_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tally_voucher_id": {
+          "name": "tally_voucher_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voucher_alter_id": {
+          "name": "voucher_alter_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_order_id": {
+          "name": "sales_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ref_type": {
+          "name": "ref_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ref_id": {
+          "name": "ref_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied": {
+          "name": "applied",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reverses_id": {
+          "name": "reverses_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undo_reason": {
+          "name": "undo_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "reconciliation_links_reverses_unique": {
+          "name": "reconciliation_links_reverses_unique",
+          "columns": [
+            {
+              "expression": "reverses_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reconciliation_links_voucher_idx": {
+          "name": "reconciliation_links_voucher_idx",
+          "columns": [
+            {
+              "expression": "tally_voucher_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reconciliation_links_order_idx": {
+          "name": "reconciliation_links_order_idx",
+          "columns": [
+            {
+              "expression": "sales_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reconciliation_links_entity_created_idx": {
+          "name": "reconciliation_links_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reconciliation_links_entity_id_entities_id_fk": {
+          "name": "reconciliation_links_entity_id_entities_id_fk",
+          "tableFrom": "reconciliation_links",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reconciliation_links_tally_voucher_id_tally_vouchers_id_fk": {
+          "name": "reconciliation_links_tally_voucher_id_tally_vouchers_id_fk",
+          "tableFrom": "reconciliation_links",
+          "tableTo": "tally_vouchers",
+          "columnsFrom": [
+            "tally_voucher_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reconciliation_links_reverses_id_reconciliation_links_id_fk": {
+          "name": "reconciliation_links_reverses_id_reconciliation_links_id_fk",
+          "tableFrom": "reconciliation_links",
+          "tableTo": "reconciliation_links",
+          "columnsFrom": [
+            "reverses_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reconciliation_links_created_by_principals_id_fk": {
+          "name": "reconciliation_links_created_by_principals_id_fk",
+          "tableFrom": "reconciliation_links",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reconciliation_links_order_entity_fk": {
+          "name": "reconciliation_links_order_entity_fk",
+          "tableFrom": "reconciliation_links",
+          "tableTo": "sales_orders",
+          "columnsFrom": [
+            "sales_order_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reconciliation_links_ref_type_check": {
+          "name": "reconciliation_links_ref_type_check",
+          "value": "\"reconciliation_links\".\"ref_type\" in ('sales_order', 'proforma', 'project')"
+        },
+        "reconciliation_links_method_check": {
+          "name": "reconciliation_links_method_check",
+          "value": "\"reconciliation_links\".\"method\" is null or \"reconciliation_links\".\"method\" in ('buyer_order_no', 'gstin', 'phone', 'manual')"
+        },
+        "reconciliation_links_undo_reason_check": {
+          "name": "reconciliation_links_undo_reason_check",
+          "value": "\"reconciliation_links\".\"undo_reason\" is null or \"reconciliation_links\".\"undo_reason\" in ('unlinked', 'altered', 'tombstoned')"
+        },
+        "reconciliation_links_kind_check": {
+          "name": "reconciliation_links_kind_check",
+          "value": "(\"reconciliation_links\".\"reverses_id\" is null) = (\"reconciliation_links\".\"method\" is not null)\n       and (\"reconciliation_links\".\"reverses_id\" is null) = (\"reconciliation_links\".\"undo_reason\" is null)"
+        },
+        "reconciliation_links_applied_check": {
+          "name": "reconciliation_links_applied_check",
+          "value": "\"reconciliation_links\".\"applied\" >= 0"
+        },
+        "reconciliation_links_alter_id_check": {
+          "name": "reconciliation_links_alter_id_check",
+          "value": "\"reconciliation_links\".\"voucher_alter_id\" >= 0"
         }
       },
       "isRLSEnabled": false

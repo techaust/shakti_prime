@@ -168,6 +168,14 @@ export {
   homeResponseTimes,
   homeSales,
   salesGroupTotal,
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  agentsOverview,
+  cashGroupTotal,
+  homeAgents,
+  homeCash,
+  homeSalesBySegment,
+  homeSlas,
+  salesBySegmentGroupTotal,
 } from './queries/home/home';
 export {
   isPeriodStart,
@@ -353,6 +361,27 @@ export {
   missingDocuments,
   readDocument,
 } from './queries/documents/documents';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
+export {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from './commands/documents/intake';
+export { classifyDocument } from './commands/documents/classify';
+export { setDocumentTrial } from './commands/documents/trial';
+export {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from './commands/documents/queue';
+export {
+  listDocumentQueue,
+  readDocumentSettings,
+  readProjectDocumentAsks,
+} from './queries/documents/queue';
+export { decideFiling } from './documents/filing-decision';
+export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
 export { createCustomerLoan } from './commands/crm/loans-create';
 export { sanctionCustomerLoan } from './commands/crm/loans-sanction';
@@ -845,7 +874,7 @@ export {
 } from './ai/models';
 export {
   AGENT_ACTION_TYPES,
-  AUTOMATIC_AVAILABLE,
+  automaticAvailable,
   automaticEarned,
   isShadowOnly,
 } from './ai/action-types';
@@ -901,6 +930,10 @@ export type { ConciergeRunFacts } from './ai/concierge/facts';
 export type { ConciergeSkip } from './ai/concierge/read-facts';
 export { maskForModel, labelUntrusted } from './privacy/model-text';
 export { recordAgentRun } from './commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+export { signOffPromotion } from './commands/agents/promotion';
+export { checkDemotions, noteReversal } from './commands/agents/demotion';
+export { loadPromotionReport } from './queries/agents/promotion-report';
 export { recordCopilotNote } from './commands/agents/notes';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
@@ -1140,6 +1173,23 @@ export {
 } from './commands/finance/expenses';
 export { lineOverLimit } from './commands/finance/expense-limits';
 export { getMyExpenses } from './queries/finance/expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from './commands/finance/expense-approval';
+export {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from './commands/finance/expense-reimburse';
+export { linePolicyLimit } from './commands/finance/expense-limits';
+export {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from './queries/finance/expense-approval';
 export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,
@@ -1161,7 +1211,19 @@ export {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from './commands/finance/index';
+// TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
+export {
+  searchReconTargets,
+  linkedVouchersQuery,
+  listLinkedVouchers,
+  listReconQueue,
+  reconQueueQuery,
+} from './queries/finance/reconciliation';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1204,6 +1266,12 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { publishChecklist } from './commands/projects/qc-checklist';
+export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
 export {
@@ -1291,3 +1359,53 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+export {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from './commands/projects/subsidy-flow';
+export {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from './commands/projects/subsidy-gates';
+export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export { exportReport } from './commands/reports/export-report';
+export {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+} from './queries/reports/index';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bindVisitOffer } from './commands/projects/visit-bind';
+export { bookVisit } from './commands/projects/visit-book';
+export { offerVisit } from './commands/projects/visit-offer';
+export { proposeVisit } from './commands/projects/visit-propose';
+export { remindVisits } from './commands/projects/visit-remind';
+export { listThreadVisitOffers } from './queries/projects/visit-offers';
+export {
+  pickVisitOffers,
+  visitMilestoneValues,
+  visitOfferLine,
+  visitTimeWords,
+} from './projects/visits';

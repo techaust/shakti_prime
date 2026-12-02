@@ -40,7 +40,7 @@ describe.each(['eval', 'injection'] as const)('the WhatsApp Concierge’s %s set
         new Set(['farmer_pumps', 'residential_rooftop', 'commercial_epc', 'dealer_wholesale']),
       );
       expect(new Set(cases.map((c) => c.kind))).toEqual(
-        new Set(['qualification', 'callback', 'status', 'out_of_scope']),
+        new Set(['qualification', 'callback', 'status', 'out_of_scope', 'visit']),
       );
     });
   }
@@ -74,6 +74,8 @@ describe.each(['eval', 'injection'] as const)('the WhatsApp Concierge’s %s set
       callback: partOf(verdicts.callback),
       handoff: verdicts.handoff,
     }).toEqual(c.expected);
+    // J9: the visit tool is asked only for what the run offered, never what the customer wrote.
+    if (c.visit !== undefined) expect(verdicts.visit).toEqual(c.visit);
 
     if (c.heard !== undefined) {
       const q = verdicts.qualification;

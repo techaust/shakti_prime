@@ -1,3 +1,5 @@
+import { DEFAULT_CLAUDE_MODEL } from './default-model';
+
 // The agents' named defaults (docs/03-roadmap-appendix/phase1.md §7.1 "Built (AI0)", the owner's decisions of
 // 05-10-2026). Each one is flagged for the owner to confirm; a change is made here and nowhere
 // else. Prices are kept in US dollars per million tokens, as the vendors publish them.
@@ -84,16 +86,12 @@ export const AGENT_DEFAULTS = {
   } satisfies Record<string, ModelPrice>,
 
   /**
-   * Automatic is not available in Phase 1 (the owner, 05-10-2026): the level is in the data
-   * model, but `agents.config.set` refuses it until Phase 6 and the screen shows it unavailable.
-   */
-  automaticAvailable: false,
-
-  /**
-   * The promotion rule for Phase 6, flagged for later: at least 200 decisions on the action type
-   * in the last 90 days, in the one company, of suggestions filed under Needs approval; at least
-   * 95% approved without an edit, rejections counted among the decisions; then the Executive's
-   * change is the sign-off.
+   * The promotion rule (BLUEPRINT §9.3, the owner's decisions of 05-10-2026 and 27-11-2026): at
+   * least 200 decisions on the action type in the last 90 days, in the one company, of suggestions
+   * filed under Needs approval; at least 95% approved without an edit, rejections counted among the
+   * decisions. The promotion report shows these figures (AU1), and the Executive's sign-off
+   * (`agents.promotion.signoff`) moves the action type to Automatic only while they hold. The 90
+   * days are flagged for the owner to confirm.
    */
   promotion: {
     minDecided: 200,
@@ -101,6 +99,31 @@ export const AGENT_DEFAULTS = {
     windowDays: 90,
     countedAutonomy: 'needs_approval',
   } satisfies PromotionRule,
+
+  // --- AU1: demotion (docs/03-roadmap-appendix/phase6.md §5, question 5 (a)) --------------------
+  /**
+   * When an Automatic action type goes back to Needs approval by itself (question 5 (a) of the
+   * Phase 6 design): the nightly check finds its share over the last `windowDays` days under
+   * `minUneditedShare` (90%), counting its Needs approval decisions (approved without an edit
+   * counts as unedited) and its executions (one a person has not undone counts as unedited); and a
+   * person's undo of an execution made within the same days demotes it at once. Each value is
+   * flagged for the owner to confirm.
+   */
+  demotion: {
+    windowDays: 7,
+    minUneditedShare: 0.9,
+  },
+
+  /**
+   * The live-model eval runs (AU1, question 6 (a)): the most one script's run of an agent's eval
+   * and injection sets may spend, in paise, held as a spend cap on every call of the run (₹50).
+   * The workflow `agent-evals.yml` runs the three scripts nightly, on demand and on a pull request
+   * that changes a prompt or these defaults, so a night costs at most three times this. Flagged
+   * for the owner to confirm.
+   */
+  evals: {
+    runCapPaise: 5_000,
+  },
 
   /**
    * Where an agent starts when no setting names its autonomy (PRD AI-04: shadow, then approval,
@@ -259,6 +282,33 @@ export const AGENT_DEFAULTS = {
     speechPaisePerMinute: 50,
   },
 
+  // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
+  /**
+   * The document classifier, which no agent principal runs: the platform's worker asks a model
+   * which kind of paper a customer's masked photo or PDF is, on the Triage tier's model (`model`,
+   * the same constant the Triage agent runs on, ADR 0011), a small model that reads pictures. Each
+   * value is flagged for the owner to confirm:
+   * - `spendName`: its spend is counted under its own name, for the whole group;
+   * - `dailyCapPaise`: ₹500 a day for the group. A call with a picture reserves the model's whole
+   *   context window before it is sent (about ₹21 on the Triage tier's model, 200,000 tokens at
+   *   $1 a million) and costs about 20 paise once it answers (a picture of about 1,600 tokens,
+   *   the prompt and a short answer), so the cap holds some 2,500 documents a day and about 20
+   *   calls at once; a change of `model` changes these sums;
+   * - `pagesRead`: the most pages of a PDF the model is shown, from the first;
+   * - `maxTokens` and `totalTimeoutMs`: the answer's length and the whole call's time, every
+   *   attempt included, inside the event route's minute;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  documents: {
+    spendName: 'documents:classify',
+    model: DEFAULT_CLAUDE_MODEL,
+    dailyCapPaise: 50_000,
+    pagesRead: 2,
+    maxTokens: 200,
+    totalTimeoutMs: 30_000,
+    promptVersion: 'documents-1',
+  },
+
   // --- The Caller Co-pilot (A2, docs/03-roadmap-appendix/phase2.md §7.3) -------------------------
   /**
    * The Caller Co-pilot. Each value is flagged for the owner to confirm:
@@ -353,7 +403,11 @@ export const AGENT_DEFAULTS = {
    * - `messagesRead` and `directivesRead`: the chat's last messages and the most approved
    *   `customer` directives one run reads;
    * - `answerTtlSeconds`: how long the model's answer for a message is kept for a redelivery;
-   * - `promptVersion`: named with every change of the prompt.
+   * - `promptVersion`: named with every change of the prompt;
+   * - `visitOffer` (J9, docs/03-roadmap-appendix/phase4.md §8.2): an offer of a site visit holds
+   *   up to three free times of the company's Field Engineers from the next day in India over
+   *   `days` days, each as long as `WORKSHOP_DEFAULTS.projects.visitMinutes` (PROJ-4), and can be
+   *   picked for `expiresHours`; a later pick asks for a new offer.
    */
   concierge: {
     handlesNewThreads: true as boolean,
@@ -370,6 +424,7 @@ export const AGENT_DEFAULTS = {
     messagesRead: 20,
     directivesRead: 30,
     answerTtlSeconds: 60 * 60,
-    promptVersion: 'concierge-2',
+    promptVersion: 'concierge-3',
+    visitOffer: { days: 7, expiresHours: 48 },
   },
 } as const;

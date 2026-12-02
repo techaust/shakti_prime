@@ -26,7 +26,7 @@ const ORDER_NO: Record<ProjectName, { accounts: string; converter: string }> = {
 };
 
 /** A dealer of company 1 held by the converter, with terms that never hold its orders. */
-async function ensureDealer(
+export async function ensureDealer(
   executiveId: string,
   converterId: string,
   name: string,

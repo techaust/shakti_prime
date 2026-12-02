@@ -148,6 +148,8 @@ export * from './commands/webhooks/inbox';
 export * from './procurement/index';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export * from './documents/index';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export * from './documents/collection';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 export * from './commands/tally/ingest';
 export * from './commands/tally/connectors';
@@ -159,3 +161,5 @@ export * from './projects/index';
 export * from './crm/loans';
 // DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
 export * from './privacy/index';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export * from './reports/index';

@@ -312,8 +312,20 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'inventory.reservation.expiring': { ordering: 'every', handle: notify },
   // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
+  // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
+  'projects.visit.booked': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleVisitBooked } = await import('../messaging/milestones');
+      await handleVisitBooked(event, ctx);
+    },
+  },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed': { ordering: 'every', handle: notify },
+  'agents.autonomy.demoted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
@@ -323,6 +335,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'privacy.export.requested': { ordering: 'every', handle: privacyExport },
   // DP1: the bytes of the files an erasure marked deleted; a repeat deletes nothing more.
   'privacy.files.erased': { ordering: 'every', handle: privacyErasedFiles },
+  // J7: a project's ask for documents sent on WhatsApp once; a customer's checked WhatsApp file
+  // taken in, classified and filed or left for a person; a rejected document's copy deleted.
+  'documents.request.created': { ordering: 'every', handle: documentsEvent('requested') },
+  'messaging.media.checked': { ordering: 'every', handle: documentsEvent('media') },
+  'documents.intake.rejected': { ordering: 'every', handle: documentsEvent('rejected') },
+  // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
+  'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
+  'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
 };
 
 /** DP1: an erasure's files lose their bytes. */
@@ -342,6 +362,22 @@ async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): P
     store: requireFileStore(),
     hosted: hostedRuntime(),
   });
+}
+
+/** J7's handlers, loaded on first use so the PDF drawing stays out of every other worker's start. */
+function documentsEvent(kind: 'requested' | 'media' | 'rejected'): EventHandler {
+  return async (event, ctx) => {
+    const handlers = await import('../documents/documents-event');
+    if (kind === 'requested') await handlers.handleDocumentRequestCreated(event, ctx);
+    else if (kind === 'media') await handlers.handleWhatsAppMediaChecked(event, ctx);
+    else await handlers.handleDocumentIntakeRejected(event, ctx);
+  };
+}
+
+/** TC3: Tally vouchers matched to their orders, or their effects undone. */
+async function tallyVouchers(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleTallyVouchers } = await import('../finance/reconcile');
+  await handleTallyVouchers(event, ctx);
 }
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */

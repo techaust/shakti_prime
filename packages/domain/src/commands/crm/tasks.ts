@@ -23,6 +23,7 @@ import {
   type TaskRecord,
 } from '../../state-machines/machines/task';
 import { requireEntity } from './opportunity-shared';
+import { recordReversal } from '../agents/demotion';
 
 type TaskRow = typeof schema.tasks.$inferSelect;
 
@@ -298,6 +299,8 @@ export const cancelTask = defineCommand({
     const row = await lockTask(ctx, input);
     fireTask(ctx, record(row), 'cancel');
     const updated = await writeTask(ctx, row, { state: 'cancelled' });
+    // A person cancelling a task an agent made on its own demotes its action type (AU1).
+    await recordReversal(ctx, 'crm.task.create', row.entityId, row.id);
     ctx.audit({
       aggregateType: 'task',
       aggregateId: row.id,

@@ -127,6 +127,22 @@ export const ReorderWorkerResponse = z
   .strict();
 export type ReorderWorkerResponse = z.infer<typeof ReorderWorkerResponse>;
 
+// --- AU1: the nightly demotion check (docs/03-roadmap-appendix/phase6.md §5) --------------------
+/**
+ * The nightly demotion check (`agents.autonomy.demote_check`, AU1), called by the QStash schedule
+ * `agent-demotion-<environment>` with an empty body: every company in turn, as `system:workers`,
+ * each Automatic action type whose last seven days fall under the rule back to Needs approval.
+ */
+export const AgentDemotionWorkerBody = z.object({}).strict();
+export type AgentDemotionWorkerBody = z.infer<typeof AgentDemotionWorkerBody>;
+
+/** What one run did: the companies and Automatic action types checked, those demoted. */
+export const AgentDemotionWorkerResponse = z
+  .object({ companies: Count, checked: Count, demoted: Count, done: z.boolean() })
+  .strict();
+export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
 /**
  * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
  * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company
@@ -155,6 +171,21 @@ export const ReservationScanWorkerResponse = z
   .object({ lapsed: Count, reminded: Count, filled: Count, done: z.boolean() })
   .strict();
 export type ReservationScanWorkerResponse = z.infer<typeof ReservationScanWorkerResponse>;
+
+/**
+ * J9: the daily visit reminders (`projects.visit.remind`, docs/03-roadmap-appendix/phase4.md
+ * §8.2), called by the QStash schedule `project-reminders-<environment>` with an empty body: every
+ * company in turn, its confirmed visits starting the next day in India reminded once each, each
+ * batch in its own transaction as `system:workers`.
+ */
+export const ProjectRemindersWorkerBody = z.object({}).strict();
+export type ProjectRemindersWorkerBody = z.infer<typeof ProjectRemindersWorkerBody>;
+
+/** What one reminder run did, and whether it reached every company. */
+export const ProjectRemindersWorkerResponse = z
+  .object({ queued: Count, held: Count, notSent: Count, done: z.boolean() })
+  .strict();
+export type ProjectRemindersWorkerResponse = z.infer<typeof ProjectRemindersWorkerResponse>;
 
 /**
  * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the
