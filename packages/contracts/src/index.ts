@@ -37,6 +37,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

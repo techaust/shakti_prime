@@ -2388,6 +2388,20 @@
       "when": 1796170586880,
       "tag": "0340_j4_subsidy_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1796204511673,
+      "tag": "0341_j8_dcr_certificate",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1796204523032,
+      "tag": "0342_j8_dcr_loan_gates_rls",
+      "breakpoints": true
     }
   ]
 }
