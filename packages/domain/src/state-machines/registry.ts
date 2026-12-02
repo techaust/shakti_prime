@@ -28,6 +28,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// HR3 incentives
+import { incentiveAccrualMachine } from './machines/incentive-accrual';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -68,6 +70,8 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // HR3 incentives
+  incentiveAccrualMachine,
 ];
 
 /**
@@ -113,6 +117,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // HR3 incentives
+  'incentive_accrual',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

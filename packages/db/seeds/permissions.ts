@@ -64,6 +64,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',
   'hr.incentive.manage': 'Manage incentives',
+  // HR3 incentives.
+  'hr.incentive.read': 'See incentive statements',
   'hr.export': 'Export salary and incentive sheets',
   'knowledge.vault.read.staff': 'Search staff knowledge',
   'knowledge.vault.read.management': 'Search management knowledge',
@@ -133,6 +135,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
+  // HR3 incentives.
+  'hr.incentives.process': 'Work out incentives when a month closes and release them when confirmed',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

@@ -429,6 +429,16 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // HR3 incentives
+  'hr.incentive.rule.publish': 'incentiveRulePublish',
+  'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.close': 'incentiveClose',
+  'hr.incentive.release': 'incentiveRelease',
+  'hr.incentive.withdraw': 'incentiveWithdraw',
+  'hr.incentive.cancel_order': 'incentiveCancelOrder',
+  'hr.incentive.copy_partner': 'incentiveCopyPartner',
+  'hr.incentive.confirm_month': 'incentiveConfirmMonth',
+  'hr.incentive.cancel': 'incentiveCancel',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -571,6 +581,8 @@ const EVENT_NAMES = {
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
   'finance.order.paid': 'orderPaid',
+  // HR3
+  'finance.order.unpaid': 'orderUnpaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -1299,6 +1311,10 @@ const FIELD_KINDS = [
   ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
+  // HR3 incentives: a month's counts and a rule's slabs counted, never an amount or a rate.
+  ['accrualCount', 'number'],
+  ['releasedCount', 'number'],
+  ['slabCount', 'number'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

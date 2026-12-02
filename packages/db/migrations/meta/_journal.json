@@ -2353,6 +2353,20 @@
       "when": 1796170581880,
       "tag": "0335_fn5_expense_guard_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1796197314975,
+      "tag": "0336_hr3_incentives",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1796197320614,
+      "tag": "0337_hr3_incentives_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -170,6 +170,8 @@ const CLAIM_APPROVERS: Rule = {
     grant('finance.payment.write', 'entity'),
   ],
 };
+/** HR3: incentive rules and everyone's statements (docs/03-roadmap-appendix/phase5.md §8.3). */
+const INCENTIVE_MANAGE = grant('hr.incentive.manage', 'all');
 /** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
 const FINANCE_READ = grant('finance.read', 'own');
 
@@ -623,6 +625,23 @@ const RULES: Record<MatrixTable, TableRule> = {
   stock_valuation_checks: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // FN3: a milestone's reminders with finance.read over the order, as the milestone.
   payment_reminders: { read: FINANCE_READ, leak: otherCompany },
+  // HR3: rules and slabs with hr.incentive.manage; closed months by any statement reader; the
+  // ledger's rows by their person, and everyone's by HR and the Executive. No agent, no team lead,
+  // no Accounts (docs/03-roadmap-appendix/phase5.md §8.3).
+  incentive_rules: { read: INCENTIVE_MANAGE, leak: otherCompany },
+  incentive_rule_slabs: { read: INCENTIVE_MANAGE, leak: otherCompany },
+  incentive_closes: {
+    read: { kind: 'any', rules: [grant('hr.incentive.read', 'own'), INCENTIVE_MANAGE] },
+    leak: otherCompany,
+  },
+  incentive_accruals: {
+    read: CONTEXT,
+    readRow: (row) =>
+      row.hr === 'own'
+        ? grant('hr.incentive.read', 'own')
+        : { kind: 'any', rules: [grant('hr.incentive.read', 'all'), INCENTIVE_MANAGE] },
+    leak: otherCompany,
+  },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

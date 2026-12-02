@@ -1,0 +1,208 @@
+import { z } from 'zod';
+import { MoneySchema } from '../catalogue/enums';
+import { TargetMetricSchema } from '../commands/sales/targets';
+import { StockCheckMonthSchema } from '../finance/stock-valuation';
+import { EntityIdSchema, IdSchema } from '../ids';
+import { StaffRoleKeySchema } from '../roles';
+
+// HR3 the incentive engine (docs/03-roadmap-appendix/phase5.md §8.3, question 8 (a), PRD HR-03):
+// rules as data per company, staff role and R1 metric, worked out when a month closes from R1's
+// own figures; a referral partner's commission copied from S2's accrual. Both are paid out of one
+// append-only ledger, each accrual released only on its confirming event. No rule, rate or slab is
+// seeded or named: the engine ships empty until the company's incentive policy is given (HR-3).
+
+/** A calendar month, `2026-10`. */
+export const IncentiveMonthSchema = StockCheckMonthSchema;
+export type IncentiveMonth = z.infer<typeof IncentiveMonthSchema>;
+
+/**
+ * How a rule's slabs pay: `flat`, the slab the month reached sets the rate of every unit of the
+ * month; `stepped`, each slab's rate applies to the units inside it.
+ */
+export const INCENTIVE_MODES = ['flat', 'stepped'] as const;
+export const IncentiveModeSchema = z.enum(INCENTIVE_MODES);
+export type IncentiveMode = z.infer<typeof IncentiveModeSchema>;
+
+/**
+ * What confirms an accrual: `order_paid`, the order's Tally receipts paying it in full (orders and
+ * kW only); `month_confirmed`, HR confirming the closed month's statement for the company.
+ */
+export const INCENTIVE_RELEASES = ['order_paid', 'month_confirmed'] as const;
+export const IncentiveReleaseSchema = z.enum(INCENTIVE_RELEASES);
+export type IncentiveRelease = z.infer<typeof IncentiveReleaseSchema>;
+
+/** The metrics a Tally receipt confirms, one order at a time. */
+export const ORDER_METRICS = ['orders', 'kw'] as const;
+
+/** One row of the ledger: an accrual made, then each movement of it, never changed. */
+export const INCENTIVE_ENTRY_KINDS = ['accrue', 'release', 'withdraw', 'cancel'] as const;
+export const IncentiveEntryKindSchema = z.enum(INCENTIVE_ENTRY_KINDS);
+export type IncentiveEntryKind = z.infer<typeof IncentiveEntryKindSchema>;
+
+/** An accrual's state, its newest row's (the `incentive-accrual` machine). */
+export const INCENTIVE_ACCRUAL_STATES = ['accrued', 'released', 'withdrawn', 'cancelled'] as const;
+export const IncentiveAccrualStateSchema = z.enum(INCENTIVE_ACCRUAL_STATES);
+export type IncentiveAccrualState = z.infer<typeof IncentiveAccrualStateSchema>;
+
+/**
+ * What a person's month came to under a rule when it closed: `earned` (an amount, which may be
+ * nil), `no_target` (no monthly target in force, or a target of 0) or `below_slab` (short of the
+ * first slab). Only an `earned` accrual moves on.
+ */
+export const INCENTIVE_OUTCOMES = ['earned', 'no_target', 'below_slab'] as const;
+export const IncentiveOutcomeSchema = z.enum(INCENTIVE_OUTCOMES);
+export type IncentiveOutcome = z.infer<typeof IncentiveOutcomeSchema>;
+
+/** The most slabs a rule has: a bound against a typing slip, not a policy. */
+export const INCENTIVE_SLABS_MAX = 12;
+/** The highest share of a target a slab may start at, in percent. */
+export const INCENTIVE_SLAB_PCT_MAX = 1000;
+export const INCENTIVE_REASON_MAX = 500;
+
+/** A percentage with at most two decimals, as text: `0`, `80`, `112.5`. */
+export const SlabPercentSchema = z
+  .string()
+  .regex(/^\d{1,4}(\.\d{1,2})?$/)
+  .refine((v) => Number(v) <= INCENTIVE_SLAB_PCT_MAX);
+
+export const IncentiveSlabSchema = z
+  .object({
+    /** Where the slab starts, as a percentage of the month's target reached. */
+    fromPct: SlabPercentSchema,
+    /** Rupees per call, qualified lead, order or kW inside the slab. */
+    perUnit: MoneySchema,
+  })
+  .strict();
+export type IncentiveSlab = z.infer<typeof IncentiveSlabSchema>;
+
+/**
+ * `hr.incentive.rule.publish`: a new version of a company's rule for a staff role and metric, in
+ * force from the first day of `effectiveFrom`, published whole and never edited. The month is this
+ * one or later. Released on payment only for orders and kW.
+ */
+export const PublishIncentiveRuleInput = z
+  .object({
+    entityId: EntityIdSchema,
+    roleKey: StaffRoleKeySchema,
+    metric: TargetMetricSchema,
+    mode: IncentiveModeSchema,
+    releaseOn: IncentiveReleaseSchema,
+    effectiveFrom: IncentiveMonthSchema,
+    slabs: z.array(IncentiveSlabSchema).min(1).max(INCENTIVE_SLABS_MAX),
+  })
+  .strict()
+  .superRefine((input, ctx) => {
+    if (
+      input.releaseOn === 'order_paid' &&
+      !(ORDER_METRICS as readonly string[]).includes(input.metric)
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['releaseOn'], message: 'incentive_release_metric' });
+    }
+    const starts = input.slabs.map((s) => Number(s.fromPct));
+    if (new Set(starts).size !== starts.length) {
+      ctx.addIssue({ code: 'custom', path: ['slabs'], message: 'incentive_slab_repeated' });
+    }
+  });
+export type PublishIncentiveRuleInput = z.input<typeof PublishIncentiveRuleInput>;
+
+/** `hr.incentive.rule.archive`: a version that pays nothing from `effectiveFrom` on. */
+export const ArchiveIncentiveRuleInput = z
+  .object({
+    entityId: EntityIdSchema,
+    roleKey: StaffRoleKeySchema,
+    metric: TargetMetricSchema,
+    effectiveFrom: IncentiveMonthSchema,
+  })
+  .strict();
+export type ArchiveIncentiveRuleInput = z.input<typeof ArchiveIncentiveRuleInput>;
+
+/** One version of a rule as the commands answer it. */
+export const IncentiveRuleDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    roleKey: StaffRoleKeySchema,
+    metric: TargetMetricSchema,
+    version: z.number().int().min(1),
+    effectiveFrom: IncentiveMonthSchema,
+    archived: z.boolean(),
+    mode: IncentiveModeSchema.nullable(),
+    releaseOn: IncentiveReleaseSchema.nullable(),
+    slabs: z.array(IncentiveSlabSchema),
+  })
+  .strict();
+export type IncentiveRuleDto = z.infer<typeof IncentiveRuleDto>;
+
+/** `hr.incentive.close`: the platform closes one ended month of a company. */
+export const CloseIncentiveMonthInput = z
+  .object({ entityId: EntityIdSchema, month: IncentiveMonthSchema })
+  .strict();
+export type CloseIncentiveMonthInput = z.input<typeof CloseIncentiveMonthInput>;
+
+export const IncentiveCloseOutcome = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    /** False when the month was closed already: nothing was written. */
+    closed: z.boolean(),
+    /** The accruals the close made, nil ones included. */
+    accruals: z.number().int().min(0),
+    /** Of them, the order parts released at once, their orders already paid in full. */
+    released: z.number().int().min(0),
+  })
+  .strict();
+export type IncentiveCloseOutcome = z.infer<typeof IncentiveCloseOutcome>;
+
+/**
+ * `hr.incentive.release` (`finance.order.paid`), `hr.incentive.withdraw` (`finance.order.unpaid`)
+ * and `hr.incentive.cancel_order` (`sales.order.cancelled`): the platform moves an order's parts
+ * as the order now stands. `eventId` is the delivered event's, so an event delivered twice is
+ * applied once.
+ */
+export const IncentiveOrderEventInput = z
+  .object({ entityId: EntityIdSchema, orderId: IdSchema, eventId: IdSchema })
+  .strict();
+export type IncentiveOrderEventInput = z.input<typeof IncentiveOrderEventInput>;
+
+/** `hr.incentive.copy_partner` (`sales.commission.accrued`): a partner's commission copied once. */
+export const CopyPartnerAccrualInput = z
+  .object({ entityId: EntityIdSchema, commissionAccrualId: IdSchema, eventId: IdSchema })
+  .strict();
+export type CopyPartnerAccrualInput = z.input<typeof CopyPartnerAccrualInput>;
+
+/** How many accruals a platform move changed. */
+export const IncentiveMoveOutcome = z.object({ moved: z.number().int().min(0) }).strict();
+export type IncentiveMoveOutcome = z.infer<typeof IncentiveMoveOutcome>;
+
+/** `hr.incentive.confirm_month`: HR confirms a closed month's statement for the company. */
+export const ConfirmIncentiveMonthInput = z
+  .object({ entityId: EntityIdSchema, month: IncentiveMonthSchema })
+  .strict();
+export type ConfirmIncentiveMonthInput = z.input<typeof ConfirmIncentiveMonthInput>;
+
+export const IncentiveMonthConfirmedDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    released: z.number().int().min(0),
+  })
+  .strict();
+export type IncentiveMonthConfirmedDto = z.infer<typeof IncentiveMonthConfirmedDto>;
+
+/**
+ * `hr.incentive.cancel`: HR cancels, with a reason, a referral partner's accrual whose order a
+ * credit note left owing nothing, which no receipt will ever release (question 1 (a)).
+ */
+export const CancelIncentiveInput = z
+  .object({
+    entityId: EntityIdSchema,
+    accrualId: IdSchema,
+    reason: z.string().trim().min(1).max(INCENTIVE_REASON_MAX),
+  })
+  .strict();
+export type CancelIncentiveInput = z.input<typeof CancelIncentiveInput>;
+
+export const IncentiveAccrualMovedDto = z
+  .object({ accrualId: IdSchema, entityId: EntityIdSchema, state: IncentiveAccrualStateSchema })
+  .strict();
+export type IncentiveAccrualMovedDto = z.infer<typeof IncentiveAccrualMovedDto>;

@@ -71,6 +71,9 @@ export const PERMISSION_KEYS = [
   // role submits its own expense claims.
   'hr.leave.request',
   'hr.incentive.manage',
+  // HR3: a person reads their own incentive statement; HR and the Executive every person's and
+  // partner's of the company (docs/03-roadmap-appendix/phase5.md §8.3).
+  'hr.incentive.read',
   'hr.export',
   'knowledge.vault.read.staff',
   'knowledge.vault.read.management',
@@ -226,6 +229,11 @@ export const PERMISSION_KEYS = [
   // only by the platform's worker principal, which reads the due milestones and queues each
   // reminder through narrow definers, nothing more.
   'finance.reminders.process',
+  // HR3: each month's incentives worked out at its close, and each accrual released, withdrawn,
+  // cancelled or copied as its confirming event arrives (docs/03-roadmap-appendix/phase5.md §8.3):
+  // held only by the platform's worker principal, which reads R1's figures and writes the ledger
+  // through narrow definers, nothing more.
+  'hr.incentives.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -338,6 +346,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'agents.autonomy.demote',
   // FN3 collections.
   'finance.reminders.process',
+  // HR3 incentives.
+  'hr.incentives.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -475,6 +485,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   // HR1 people and leave.
   'hr.leave.request': ['own'],
   'hr.incentive.manage': ['all'],
+  // HR3 incentives.
+  'hr.incentive.read': ['own', 'all'],
   'hr.export': ['all'],
   'knowledge.vault.read.staff': ['all'],
   'knowledge.vault.read.management': ['all'],
@@ -548,6 +560,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'agents.autonomy.demote': ['all'],
   // FN3 collections.
   'finance.reminders.process': ['all'],
+  // HR3 incentives.
+  'hr.incentives.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

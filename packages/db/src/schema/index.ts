@@ -158,3 +158,10 @@ export { paymentReminders } from './payment-reminders';
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export {
+  incentiveRules,
+  incentiveRuleSlabs,
+  incentiveCloses,
+  incentiveAccruals,
+} from './incentives';

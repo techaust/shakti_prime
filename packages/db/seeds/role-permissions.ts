@@ -265,6 +265,20 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     hr_admin: 'own',
   },
   'hr.incentive.manage': { ...EXEC, hr_admin: 'all' },
+  // HR3 incentives: every staff role reads its own statement; HR and the Executive everyone's.
+  'hr.incentive.read': {
+    executive: 'all',
+    general_manager: 'own',
+    sales_team_lead: 'own',
+    tele_caller_cc: 'own',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+    inventory_manager: 'own',
+    project_manager: 'own',
+    field_engineer: 'own',
+    accounts: 'own',
+    hr_admin: 'all',
+  },
   'hr.export': { ...EXEC, accounts: 'all', hr_admin: 'all' },
   'knowledge.vault.read.staff': {
     executive: 'all',
@@ -419,6 +433,9 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'agents.autonomy.demote': {},
   // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
   'finance.reminders.process': {},
+  // HR3: the platform's month close and the incentive ledger's movements; no person's role holds
+  // it (SECURITY §3.3).
+  'hr.incentives.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

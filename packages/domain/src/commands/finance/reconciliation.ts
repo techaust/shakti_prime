@@ -448,6 +448,21 @@ async function undoLink(
     });
   }
   await settleOrder(ctx, link.orderId, actor, voucher.id, null);
+  // HR3: an undo that leaves owing again an order that owed nothing tells the incentive engine,
+  // whether or not the order has a commission (`finance.order.unpaid`); its worker withdraws only
+  // what the order's payment had released.
+  if (order.milestones.length > 0 && owedBy(order) === 0n) {
+    const after = await readOrder(ctx, link.orderId);
+    if (owedBy(after) > 0n) {
+      ctx.emit({
+        type: 'finance.order.unpaid',
+        entityId: after.entityId,
+        aggregateType: 'sales_order',
+        aggregateId: after.orderId,
+        payload: { voucherId: voucher.id },
+      });
+    }
+  }
 }
 
 /** The audit keys the reconciliation commands record. */

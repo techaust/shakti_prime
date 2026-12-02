@@ -114,6 +114,11 @@ describe('the event catalogue', () => {
         // TC3: a Tally batch or snapshot's vouchers reconciled.
         'tally.batch.ingested',
         'tally.vouchers.tombstoned',
+        // HR3: an order's incentives released, withdrawn as it owes again, and a partner's
+        // commission copied into the incentive ledger.
+        'finance.order.paid',
+        'finance.order.unpaid',
+        'sales.commission.accrued',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

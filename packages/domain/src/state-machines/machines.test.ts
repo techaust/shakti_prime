@@ -10,6 +10,7 @@ import { expenseClaimMachine } from './machines/expense-claim';
 import { agentActionMachine } from './machines/agent-action';
 import { fileUploadMachine } from './machines/file-upload';
 import { inboxItemMachine } from './machines/inbox-item';
+import { incentiveAccrualMachine } from './machines/incentive-accrual';
 import { knowledgeFileMachine } from './machines/knowledge-file';
 import { leaveRequestMachine } from './machines/leave-request';
 import { opportunityMachine } from './machines/opportunity';
@@ -77,6 +78,12 @@ const FIXTURES: Fixture[] = [
     params: { reason: 'Customer asked to wait' },
   },
   { machine: inboxItemMachine, record: {}, params: {} },
+  // HR3: a partner's accrual a credit note settled, which a person may cancel with a reason.
+  {
+    machine: incentiveAccrualMachine,
+    record: { partner: true, settledByCreditNote: true },
+    params: { reason: 'The partner agreed to forgo it' },
+  },
   // HR1: someone else's leave, which the caller asked for.
   {
     machine: leaveRequestMachine,
@@ -1154,6 +1161,31 @@ const GUARDS: GuardCase[] = [
     actor: platform,
     code: 'conflict',
     reason: 'voucher_in_snapshot',
+  },
+  // HR3: a person cancels only a partner's accrual a credit note settled, and says why.
+  {
+    fixture: 'incentive_accrual',
+    from: 'accrued',
+    event: 'cancel',
+    record: { partner: false },
+    code: 'conflict',
+    reason: 'incentive_cancel_not_settled',
+  },
+  {
+    fixture: 'incentive_accrual',
+    from: 'accrued',
+    event: 'cancel',
+    record: { settledByCreditNote: false },
+    code: 'conflict',
+    reason: 'incentive_cancel_not_settled',
+  },
+  {
+    fixture: 'incentive_accrual',
+    from: 'withdrawn',
+    event: 'cancel',
+    params: { reason: ' ' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   // U2 purchase orders: a line, every rate, not one's own draft, and the limit (question 5 (a)).
   {
