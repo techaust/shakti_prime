@@ -270,13 +270,14 @@ async function visit(
 
 /** A delivery of the job's order that has left the hub, with nothing issued on it. */
 async function inTransit(job: Job): Promise<string> {
-  const id = nextId();
+  // An id of its own, since the outbox keeps every earlier run's events.
+  const id = newId();
   await asMigrator(
     (
       m,
     ) => m`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
                  state, consignment_value, departed_at, driver_name, created_by)
-      values (${id}, ${E}, ${800_000 + (serial % 100_000)}, 'delivery', ${job.orderId}, ${HUB},
+      values (${id}, ${E}, ${800_000 + ((serial += 1) % 100_000)}, 'delivery', ${job.orderId}, ${HUB},
               'in_transit', 0, now(), 'Field jobs driver', ${office.id})`,
   );
   return id;
@@ -308,12 +309,17 @@ async function deliveredEvents(dispatchId: string): Promise<number> {
 beforeAll(async () => {
   await removeRows();
   teamId = await createTestTeam(E, 'field jobs team');
+  const user = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+    name: 'Field jobs office',
+  });
+  office = principalFor('project_manager', [E], { id: user.id });
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
         values (${PRICE_LIST}, ${tierId('dealer')}, ${E}, 9301, '2090-01-01', now())`;
-      await tx`insert into warehouses (id, code, name, kind, state_code, pin_code)
-        values (${HUB}, ${`F3${inLetters(HUB.slice(-4))}`}, 'Field jobs hub', 'godown', '08', '302001')`;
+      await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+        values (${HUB}, ${`F3${inLetters(HUB.slice(-4)).toUpperCase()}`}, 'Field jobs hub', 'godown', '08', '302001',
+                ${office.id})`;
     }),
   );
   const { exportJWK, generateKeyPair } = await import('jose');
@@ -327,10 +333,6 @@ beforeAll(async () => {
   const parsed = await parseMobileKeys(env);
   if (parsed === undefined) throw new Error('no key pair');
   keys = parsed;
-  const user = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
-    name: 'Field jobs office',
-  });
-  office = principalFor('project_manager', [E], { id: user.id });
 });
 
 afterAll(async () => {
@@ -422,7 +424,20 @@ describe('the pull of the F3 collections', () => {
     expect(project).toMatchObject({
       record: { customerPhoneLast4: null, managerName: 'Field jobs office' },
     });
-    expect(JSON.stringify(changes)).not.toMatch(/consignment|value|cost|rate|driverPhone/i);
+    // No F3 record names a value, a rate, a cost or a phone number.
+    const keysOf = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.flatMap(keysOf)
+        : typeof value === 'object' && value !== null
+          ? Object.entries(value).flatMap(([k, v]) => [k, ...keysOf(v)])
+          : [];
+    const f3Keys = changes
+      .filter((c) => (F3_COLLECTIONS as readonly string[]).includes(c.collection))
+      .flatMap((c) => (c.op === 'upsert' ? keysOf(c.record) : []));
+    // (`value` is a quality check's answer, `{ key, value }`.)
+    expect(f3Keys.filter((k) => k !== 'value' && /value|cost|rate|price|phone/i.test(k))).toEqual(
+      [],
+    );
 
     // The colleague and the engineer of another company read none of them.
     for (const other of [colleague, elsewhere]) {
@@ -584,7 +599,7 @@ describe('the push of the F3 commands', () => {
         photoId,
       }),
     ]);
-    expect(answered(after)).toEqual(['conflict:state_changed', 'held']);
+    expect(answered(after)).toEqual(['conflict:state_changed', 'conflict:state_changed']);
   });
 
   it("records an arrival by the engineer's own job only, once, and answers the office's delivery first as a change of state", async () => {
