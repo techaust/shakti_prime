@@ -294,6 +294,11 @@ export const BoardSlotDto = z
     conflicts: z.array(ScheduleConflictDto),
     lat: z.number().nullable(),
     lng: z.number().nullable(),
+    /**
+     * J9: proposed by the WhatsApp assistant from the time its customer picked
+     * (`projects.visit.propose`), for a person to confirm.
+     */
+    byAssistant: z.boolean(),
   })
   .strict();
 export type BoardSlotDto = z.infer<typeof BoardSlotDto>;

@@ -1,4 +1,5 @@
 import {
+  AGENT_PRINCIPAL_IDS,
   CheckVisitInput,
   CrewsDto,
   DomainError,
@@ -111,6 +112,7 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
       state: s.state,
       travelMin: s.travelMin,
       overrideReason: s.overrideReason,
+      proposedBy: s.proposedBy,
     })
     .from(s)
     .innerJoin(p, eq(p.id, s.projectId))
@@ -256,8 +258,10 @@ export async function scheduleBoard(
       point,
     };
     const customer = customers.get(s.projectId);
+    const { proposedBy, ...shown } = s;
     return {
-      ...s,
+      ...shown,
+      byAssistant: proposedBy === AGENT_PRINCIPAL_IDS['agent:concierge'],
       state: s.state as BoardSlotDto['state'],
       startsAt: s.startsAt.toISOString(),
       endsAt: s.endsAt.toISOString(),

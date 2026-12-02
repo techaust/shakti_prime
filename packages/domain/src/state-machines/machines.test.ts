@@ -93,6 +93,8 @@ const FIXTURES: Fixture[] = [
     machine: paymentMilestoneMachine,
     record: { ruleMet: true, loanGate: 'none' },
     params: { reason: 'Settled in person' },
+    // TC3: a payment taken back leaves it due only if it had fallen due.
+    events: { unpay: { record: { fellDue: true } } },
   },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
@@ -168,15 +170,21 @@ const FIXTURES: Fixture[] = [
           },
         },
       },
+      // TC3: an order goes back once its sales voucher is no longer linked.
+      uninvoice: { record: { voucherLinked: false } },
+      reopen: { record: { voucherLinked: false } },
     },
   },
   {
     machine: dispatchMachine,
     record: {
       consignmentValue: '75000.00',
+      ewayRequired: null,
       ewayBillNo: '281234567890',
+      ewayValidFrom: new Date(NOW.getTime() - DAY),
       ewayValidUntil: new Date(NOW.getTime() + DAY),
       vehicleNo: 'MH15AB1234',
+      paymentGateOpen: false,
       loanGateRequired: true,
       loanGateMet: true,
       dcrSerialsRequired: true,
@@ -712,6 +720,43 @@ const GUARDS: GuardCase[] = [
     code: 'conflict',
     reason: 'order_already_dispatched',
   },
+  // TC3: an order taken back by its vouchers; a payment taken back from its milestone.
+  {
+    fixture: 'sales_order',
+    from: 'invoiced',
+    event: 'uninvoice',
+    record: { voucherLinked: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_voucher_linked',
+  },
+  {
+    fixture: 'sales_order',
+    from: 'closed',
+    event: 'reopen',
+    record: { voucherLinked: true, balanceDue: '0.00' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_still_settled',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay',
+    record: { fellDue: false },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_not_due',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'paid',
+    event: 'unpay_pending',
+    record: { fellDue: true },
+    actor: platform,
+    code: 'conflict',
+    reason: 'milestone_fell_due',
+  },
   // Dispatch
   {
     fixture: 'dispatch',
@@ -719,7 +764,7 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { ewayBillNo: null },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'eway_bill_required',
   },
   {
     fixture: 'dispatch',
@@ -727,7 +772,15 @@ const GUARDS: GuardCase[] = [
     event: 'depart',
     record: { vehicleNo: ' ' },
     code: 'conflict',
-    reason: 'eway_bill_missing',
+    reason: 'vehicle_required',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { paymentGateOpen: true },
+    code: 'conflict',
+    reason: 'payment_milestone_open',
   },
   {
     fixture: 'dispatch',
@@ -736,6 +789,14 @@ const GUARDS: GuardCase[] = [
     record: { ewayValidUntil: NOW },
     code: 'conflict',
     reason: 'eway_bill_expired',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'ready',
+    event: 'depart',
+    record: { ewayValidFrom: new Date(NOW.getTime() + 60_000) },
+    code: 'conflict',
+    reason: 'eway_bill_not_yet_valid',
   },
   {
     fixture: 'dispatch',
@@ -1260,7 +1321,7 @@ describe('guards that let some actors through', () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        details: expect.objectContaining({ reason: 'eway_bill_missing' }) as unknown,
+        details: expect.objectContaining({ reason: 'eway_bill_required' }) as unknown,
       }),
     );
   });

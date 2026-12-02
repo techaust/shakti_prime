@@ -50,7 +50,8 @@ jobs:
       # `checks<TAB><path>` or `scripts<TAB><path>` per file to judge, each path's parts
       # %-encoded, so a name prints on one line and goes into the address as it is. The paths
       # that define the checks are kept equal to `checks_path` in automerge.yml
-      # (apps/web/src/merge-workflows.test.ts, which runs these definitions too).
+      # (apps/web/src/merge-workflows.test.ts, which runs these definitions too), the agents'
+      # prompts and live eval files among them (AU1).
       OWN_CHECKS: |
         def checks_path:
           test("^\\.github/")
@@ -60,7 +61,11 @@ jobs:
           or . == ".gitleaksignore"
           or . == "pnpm-workspace.yaml"
           or test("(^|/)js-budget\\.json$")
-          or test("(^|/)lighthouserc\\.json$");
+          or test("(^|/)lighthouserc\\.json$")
+          or test("^packages/domain/src/ai/.+/prompt\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
+          or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
         def judged:
           .[0] as $before
           | .[1] as $after

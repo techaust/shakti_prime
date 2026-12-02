@@ -54,6 +54,7 @@ interface DealerCreditRow {
   oldestUnpaidInvoiceNo: string | null;
   asOf: string | null;
   confirmedUnpaid: string;
+  fromTally: boolean;
 }
 
 /**
@@ -81,7 +82,8 @@ export function dealerCreditQuery(
            p.oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
            p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo",
            p.as_of::text as "asOf",
-           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid"
+           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid",
+           app.dealer_outstanding_from_tally(${input.entityId}::smallint, ${a.id}) as "fromTally"
       from ${a}
       join ${ae} on ${ae.accountId} = ${a.id} and ${ae.entityId} = ${input.entityId}
       cross join lateral app.dealer_credit_position(${input.entityId}::smallint, ${a.id}, null) p
@@ -110,7 +112,12 @@ export async function listDealerCredit(
   )) as unknown as DealerCreditRow[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // TC3: once the company has synced from Tally, its outstanding is Tally's (question 11 (a)).
+  const [synced] = (await ctx.tx.execute(
+    sql`select app.tally_company_synced(${input.entityId}::smallint) as synced`,
+  )) as unknown as { synced: boolean }[];
   return DealerCreditPageDto.parse({
+    fromTally: synced?.synced === true,
     items: page.map((row): DealerCreditRowDto => {
       const standing = creditStanding(
         {
@@ -136,6 +143,7 @@ export async function listDealerCredit(
         asOf: row.asOf,
         confirmedUnpaid: row.confirmedUnpaid,
         exposure: standing.exposure,
+        fromTally: row.fromTally,
       };
     }),
     nextCursor: nextCursor(
