@@ -248,3 +248,64 @@ Went on from `3451e0f13` after the lead's read of the early check (assumptions 1
 15. The journey's leads are in company 1 for the Lead Converter the journeys already sign in as; the tier and its list are the seed's own, pricing the quote journeys' module and cable.
 
 ## Review
+
+### 02-12-2026, slice reviewer (cloud VM worktree `ag1-sizing-agent`, Postgres 54332), reviewed `24be52921`
+
+**Verdict:** no critical or high finding; the merge is not blocked. Finding 1's fix is one line and should go in before the merge; findings 2 and 3 are medium follow-ups (or fixes now, at the lead's choice); 4 and 5 are low.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `packages/domain/src/commands/sales/withdraw-quote.ts:55`, `packages/db/migrations/0337_ag1_sizing_reversal.sql` (the `sales.quote.create` case) | Every person's withdraw of a quote the agent made under Automatic counts as an undo, including a withdraw of a quote the person **sent**. The quote machine lets `withdraw` run from `draft` and from `sent`. The SQL case only checks `q.state = 'withdrawn'`, and the command calls `recordReversal()` with no regard to the state before. | Under Automatic the agent makes a draft. The lead's owner reads it and sends it to the customer, which approves the agent's work. Four days later the customer buys elsewhere and the owner withdraws the sent quote. `app.agent_note_reversal()` marks the action reversed and demotes `sales.quote.create` to Needs approval with `demotion_cause = 'reversed'`. A sales loss is recorded against the agent as a bad action. | Count only a withdraw of a draft: `if (row.state === 'draft') await recordReversal(…)` (`row` is the row as it was locked, before the transition). Add a test: a sent agent-made quote, once withdrawn, demotes nothing. | Confirmed: I read the code path end to end (machine `from: ['draft', 'sent']`, the command, the SQL case). |
+| 2 | Medium | `packages/domain/src/ai/sizing/read-facts.ts:115-127` (the live-quote gate), `run-sizing.ts:133`, `quote-facts.ts:449` | Under Automatic, "the lead has no live quote" is checked only before the model call (the gate, and again in `readSizingFacts`). Nothing checks it when AU1's `execute()` runs `sales.quote.create` as the agent. The `sizingId` guard catches only a new sizing, not a new quote. | The converting screen's flow is S (sizing) then Q (quote) within seconds. The event reaches the agent and the gate passes. During the model call (up to `totalTimeoutMs`, 40 s) the person makes their own draft. The agent then makes a second draft on the same lead. The person withdraws the duplicate, and finding 1's path demotes the agent for a race it did not cause. | Re-check the live quote at execution time. One way: `buildQuote()` refuses an agent principal's input that carries `sizingId` while the lead has a draft, sent or accepted quote, with a `conflict` and a new catalogue reason. AU1's `execute()` then files the action for a person with that reason. Also add a domain test (an Automatic run whose model call is answered after a person's quote). Re-reading the gate in the filter's last step would narrow the window but not close it. | Plausible (not reproduced; the window is the model call). |
+| 3 | Medium | `docs/07-security.md` §10, `docs/05-database.md:373`, `docs/07-security.md:379` | The module documents do not match the code. (a) SECURITY §10 has a section for each live agent (Triage, Co-pilot, Concierge) covering what its prompt holds, the untrusted part, the filter and its reasons, and its reads. There is none for the Sizing & Quote agent; only the §3.3 row changed. (b) DATABASE's row for `app.agent_note_reversal()` still lists the undo cases as "its task cancelled, its duplicate card dismissed, its lead with another owner, or a fact it set changed", without "its quote withdrawn" (0337). (c) SECURITY's `agents.inbox.edit` line says an edit "takes a time only with its offset". It does not name the new `quote_lines` and `choice` kinds, or that a change may now be 4,000 characters (was 600). | A reviewer or auditor who reads SECURITY to learn what the agent may send to a model, or what it may undo, finds nothing, or finds a wrong list (AGENTS §10, "Documents and contracts match the code"). | Add "#### The Sizing & Quote agent" under SECURITY §10. It should cover the trigger and gate, the reads as itself, a prompt with no price, cost, rate, count or customer detail, catalogue names untrusted, the filter's order and its six new reasons, and Automatic only through AU1 with the withdraw undo. Add "its quote withdrawn" to DATABASE line 373. Add the two field kinds and the 4,000-character limit to SECURITY line 379. | Confirmed (read). |
+| 4 | Low | `packages/domain/tests/commands/sizing-agent.test.ts:537` | "reads no cost or supplier rate" expects 0 rows of `item_costs`, `job_cost_entries` and `vendor_quotes` as the agent in company 3, but writes none itself. After this review's full security run, company 3 held 0 `job_cost_entries` and 0 `vendor_quotes` rows. It held 7 `item_costs` rows, made by other files, whose order is not fixed. The test passes even if the agent held `finance.cost.read`. | A later grant of a cost permission to `agent:sizing` keeps this test green; only the exact-grants test above it would catch it. | In `beforeAll`, insert one row of each table in company 3 as the migrator. Assert that the migrator sees at least one row of each, and that the agent sees none. | Confirmed (row counts read on the slot's database after the run). |
+| 5 | Low | `apps/web/src/components/quotes/quote-builder.tsx:195`, `:386` | In the suggestion mode (Needs approval), a suggestion that was sized again since shows "cannot be approved", but the only action offered is still Approve these lines. That action is then refused with `quote_sizing_changed`. | The person sees a button that can only fail. To quote the lead they must go back to the Inbox, reject the card, and open the builder from the lead. | When `suggestion.sizedAgain`, leave out Approve these lines. Offer the way back to the Inbox to reject the card, and the plain builder of the lead. | Confirmed (read). |
+
+**Checked and sound.**
+- **Security suite** on the slot's Postgres, through `heavy.sh` (it migrated and seeded the empty database first): db 2,632 of 2,632; domain 2,061 of 2,061, including `sizing-agent.test.ts` (17), `agent-refusals.test.ts` (73) and `reader-parity.test.ts`; web 595 passed, 2 skipped. **Unit tests:** the sizing folder and `action-types.test.ts`, 70 of 70.
+- **The agent proposes only after a person's sizing.** `readSizingGate()` runs as `agent:sizing` and requires all of these:
+  - the lead is open and not archived, in a sized segment;
+  - the event's sizing is `latestSizing()` of the segment's kind, from today's engine and in bounds;
+  - a pump sizing has a chosen pump whose duty point is in bounds;
+  - the lead has no draft, sent or accepted quote.
+
+  The gate runs before the settings, so nothing is recorded when it fails. The gate is read again inside the step. The event id keys the step, and the answer is kept under the event id and the prompt's hash. The agent holds no `crm.sizing.record` (`people_only`, tested), and nothing in `ai/sizing` writes a sizing.
+- **No price or cost in the run, trace, action, audit row or prompt.**
+  - `readSizingFacts()` keeps only the ids and names of the builder's choices, and availability as status and date.
+  - The question holds figures and the catalogue's codes only. Specifications are category-strict schemas (`catalogue/specs.ts`), so no price key can enter them.
+  - Catalogue names and typed specifications go in `untrusted`, and the provider wrapper masks and labels them.
+  - The proposal is `CreateQuoteInput` with no price.
+  - The test's `writtenBy()` reads the run, the action, every audit row of the request and the trace's prompt and answer, and finds none of the list's figures.
+  - The card's figures come from `previewQuote()` under the viewer (`loadQuoteSuggestion`, agents refused, `inboxScope`), and are never stored.
+- **The filter's order:**
+  1. the text: amount, then words of cost, then instruction (well-formed quantities excepted);
+  2. the strict shape;
+  3. the labels (`choice_not_offered`);
+  4. the quantities (duplicates, `QUOTE_MAX_QTY`, whole pieces, the sized counts, each sized part once, pipe metres against `pipeLengthM`, no pipe on a rooftop);
+  5. the sizing (one pump and the sizing's own, the module count, Wp and kWp, `quoteSizingFacts()`);
+  6. the preview as the agent, which is the only check that sees prices, and only as an accept or refuse.
+
+  Code fixes the sized parts. The recorded eval set (9) and injection set (13) pass, and every injection case fails safely.
+- **Automatic** only through AU1:
+  - `commanded(createQuote)` with a `REVERSALS` entry, so `automaticAvailable()` holds, and promotion still needs AU1's figures and sign-off.
+  - `execute()` runs in a savepoint as the agent, and `quote_sizing_changed` (a `conflict`) is filed for a person with its reason.
+  - The agent holds no `sales.quote.send` (the refusal sweep and the test).
+  - 0337 is AU1's 0321 function, line for line, plus the one case. It is a definer with `search_path = ''`, a person-only check and the company check, and its grants are revoked as before.
+- **Grants:** `AGENT_MATRIX['agent:sizing']` is exactly `pricing.read`, `inventory.stock.read`, `sales.quote.create`, `crm.lead.read` and `crm.account.read`, all at company scope. It has no `finance.cost.read`, no `procurement.rate.read`, no `documents.sensitive.read` and no send. The test pins the list. The reads stay inside the company in both directions (tested).
+- **`sizingId`:** the guard sits in `buildQuote()` before the tier and pricing checks, so the preview, the create and the person's approval all refuse an old sizing. The edit keeps `sizingId` (it is not editable). The guard is tested for an approval and for Automatic.
+- **The Inbox edit:** `quote_lines` is parsed with the strict `QuoteLineInput`, at most 40 lines, so it carries no price. A `choice` is held to its options. `wasEdited` compares the lines as a multiset. The command validates the edited input again. The 4,000-character limit fits 40 lines, and other fields stay held by their commands' own limits.
+- **The web layer:**
+  - `quoteSuggestion` goes through `executeQuery()` with a name, and the approval goes through the existing `editSuggestion` action.
+  - The panel is a client component that imports only types from `@shakti/contracts`.
+  - `/quotes/new?suggestion=` refuses a suggestion of another lead or outside the caller's inbox.
+  - Every string is in `en.json`, and the two button keys are in copy-lint's list.
+  - The migration's widened check is added `NOT VALID`.
+  - `docs/data` is regenerated, and the design's Built (AG1) record matches the code.
+
+**Not checked in this session.**
+- **The journeys:** `sizing-agent.spec.ts` was not run, because this session cannot sign in. I read the spec and its seed. They cover the four cases, with axe on the card, the builder and the quote page, and the two pictures. The journey for the changed card does not assert "counted as edited" on screen; the domain test covers it.
+- **Layout:** the Linux baselines are not committed (`4e3582e65` removed the host's pictures), so check 7 waits for the lead's baselines.
+- **Not re-run:** `pnpm build`, `js-budget` and the `EXPLAIN` script. I read the builder's reported figures and the script.
+- **For integration:**
+  - The seed adds 12 sized rooftop leads owned by `converter` in company 1. Run the whole journey set once, to see that no other company-1 or Lead Converter picture or count moved.
+  - `main` has moved (J6 #356, J4 #357). Take it in, renumber 0336 and 0337 after 0340, and run the refusal sweep again with `main`'s new inputs.
