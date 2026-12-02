@@ -202,3 +202,19 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing fixes
 note: the review of 02-12 (060b219ee) found no high. Fix findings 1 to 4 of its table: 1, the backfill test runs the write path (each of the four kinds and a budget made with the FN6 trigger off, then app.job_costs_backfill() compared with sourcesOf()); 2, snap() for the job list (period line and dates masked), the totals by engineer and the Costs tab's summary (no baselines: the lead's prep makes them); 3, the engineer sentence as the review words it, in en.json, the journey and the Built note; 4, the sheet's roll-up from the same costsLateral sums as the list, the row limit kept only for the rows shown with a line saying when they are cut. Findings 5 (the round-off ledger, FIN-1 at the Tally visit) and 6 (replacement serials, a follow-up) stay as they are; mark them "follow-up" in the Status column. Do not merge main (the lead does at the prep). Then report: fn6-job-costing fixes. The lead reads the fix diff; no re-check.
+
+lane: 358
+role: build
+branch: feat/f3-field-jobs
+run_file: docs/runs/phase4/f3-field-jobs.md
+wait_for: none
+done_when: report: f3-field-jobs done
+note: continue. The lead read the early check (02-12): accepted, decisions 1 to 13 included; on 10 the brief's visit window stands; on 13 keep 0343 as its own migration for now (the lead folds or renumbers at the prep). Go on to the screens lane the report lists (the web's Survey tab, the signature line, the place-and-time lines, the arrival recorder; the app's store version 3, screens, PNG encoder, copy-to-documents with expo-file-system (already in the lockfile, 52a1504a7), the photo id substitution, describe.ts and conflicts.refused.*), the jest tests and FLD-01's offline day, the journeys, js-budget and the documents. Then report: f3-field-jobs done.
+
+lane: 359
+role: prep
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing prepped
+note: FN6's first prep against main (the lead accepted its fix round 62b500a18; no re-check). Take origin/main by a merge commit (slice-integration §5): FN6's migrations move after main's last (0344 once J7 #359 merges, else 0340) with renumber-migrations.mjs and journal times after main's; check every function, check and key FN6 redefines against main's latest (none expected: the review found no D2, R3, J6, TC3, FN5 definer, app.stock_move() or platform_only_permissions() redefined; confirm on the merged tree, and that FN5's checks keep every value); then every integrate.sh part, the journeys (job-costs.spec.ts and qc-costs.spec.ts included) and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: fn6-job-costing prepped.
