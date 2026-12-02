@@ -313,12 +313,15 @@ describe('listRegularisations', () => {
 
 describe('listAttendanceSites', () => {
   it('reads a company’s offices, and refuses a company outside the request', async () => {
-    const site = newId();
+    // One office of this file's own, made once and kept: the field app's pull of company 2
+    // carries every office, so a run never adds another.
+    const site = '01990000-0000-7000-8000-0000e2a70001';
     await asMigrator(
       (m) => m`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m,
                                              created_by)
-               values (${site}, ${E}, ${`hr2q office ${tag}`}, 'office', 28.0229, 73.3119, 200,
-                       ${hr.principal.id})`,
+               values (${site}, ${E}, 'hr2q office', 'office', 28.0229, 73.3119, 200,
+                       ${hr.principal.id})
+               on conflict (id) do nothing`,
     );
     const { sites } = await read(asker.principal, (ctx) =>
       listAttendanceSites(ctx, { entityId: E }),

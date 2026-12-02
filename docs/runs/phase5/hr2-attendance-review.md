@@ -5,8 +5,8 @@
 | Branch | `feat/hr2-attendance-review` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
-| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC (Opus 5.5 at high, seat's own account) |
-| State | early check (02-12-2026): schema, row security, machine, classifier and commands committed with their tests; screens, queries, journeys and measures next |
+| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC, and from 08:45 to done 10:40 UTC (Opus 5.5 at high, seat's own account) |
+| State | done (02-12-2026): built and checked; for review |
 | Next step | the build lane opens once F4 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -329,5 +329,62 @@ Shared registration points take one line or one block each, kept together under 
 12. **A check-in is reviewed with a trigger guard** (`app.attendance_event_reviews_check()`) refusing a check-in not marked for review for any writer, beside the insert policy, since no foreign key can say "only `needs_review`".
 
 **For the lead.** The two migrations' numbers are as of main 0335. 0337 was edited once after it ran on my slot's database (the update policy above); I rolled my own 0337 back by hand as the migrator (dropped its objects and its `__drizzle_migrations` row) and re-applied it, and `db:verify` passes. Nothing else in the slot's database was changed except the three test principals named under Checks.
+
+### 02-12-2026, seat (cloud VM, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54332, app 3032): done
+The early check was accepted with decisions 1 to 12. The branch continues from 3ebe023bf; `main` was not taken in again (it moved to ffba9af06, J6, with no shared file).
+
+**Built (this lane).**
+- Migration 0338 `app.attendance_people(employee_ids)` (decision 13): the people of the review queue and the waiting requests, by id, at most 500, under the same cover as `app.attendance_person()`, with their names and never a phone (a Project Manager reads no `employees` row). DATABASE §4.1 row; in the `app_reader` definer list.
+- Contracts (`packages/contracts/src/hr/attendance-review.ts`): the inputs and DTOs of the six reads, `ATTENDANCE_PAGE_SIZE` 50.
+- Queries (`packages/domain/src/queries/hr/attendance.ts`, exported, in the reader-parity sweep): `readMyAttendanceMonth`, `readTeamAttendanceDay`, `readTeamAttendanceMonth` (a page of 50 by name from the roster), `listCheckInsToReview` (oldest first, office or site, distance, accuracy, `canDecide`, the selfie's id only to `hr.attendance.manage`), `listRegularisations` (`waiting` for a company's deciders with `canDecide`, `mine` for the person with `askedByMe`), `listAttendanceSites`, and `attendanceMonthTotals()`, the one function HR4 calls. A reader at team scope names their people first (the roster), so the planner serves the lists by person.
+- Actions `apps/web/src/actions/attendance.ts`; page helpers `apps/web/src/screens/attendance.ts`; components `components/hr/my-attendance-screen.tsx`, `team-attendance-screen.tsx`, `offices-screen.tsx`, `attendance-text.tsx`.
+- Pages: My attendance `/hr/attendance` (menu `hr.attendance.record:own`; the month by day with totals, Ask to correct a past working day with the times and a reason, the person's corrections with Take back; the note that the photo is seen only by the person, HR and the Executive); Team attendance `/hr/attendance/team` (menu `hr.attendance.read:team`; company, day and month pickers; check-ins to review with Accept, Reject with a note and Accept all shown; corrections to decide with Approve and Turn down with a note; the day and the month's totals; each list a page of 50 at its own cursor; decisions only where `canDecide`, never on one's own row; See photo only for HR and the Executive); HR › Offices `/hr/offices` (`hr.employee.write:all`; list, add, edit, archive and use again through F4's `hr.attendance.site.set`).
+- Copy `hr.attendance.*`, the three menu labels and hints in `en.json`; six button keys in `copy-lint.config.json`.
+- Budgets (`apps/web/js-budget.json`, a checks file: the pull request needs the owner's `checks-ok`): the three new pages at their size plus 5 % (`/hr/attendance` 251, `/hr/attendance/team` 252, `/hr/offices` 250), and thirteen shared pages raised by 1 kB (`/inventory/serials/[id]` by 2) for the shell's three new menu entries; `fix/shell-menu-budget` has not merged, so the raises stay.
+- Journeys `apps/web/e2e/attendance.spec.ts` (3 tests × 3 projects, axe on each screen, two snapshots with every date masked: `attendance-ask-dialog`, `attendance-turn-down-dialog`); seed `apps/web/e2e/setup/attendance.ts` with `e2e/support/attendance.ts` (decision 14), wired into `seed.ts` and `SeededUsers.attendance`.
+- Spike `packages/domain/tests/spike/attendance-review-explain.ts`.
+- Documents: phase5 §7.4 "Built (HR2)", DATABASE §4.1 (`app.attendance_people()`), SECURITY §8 (the F4 sentence names HR2's readers, never the selfie), PRD HR-01's test row; `docs/data` regenerated.
+
+**Tests added (this lane).**
+- `packages/domain/tests/queries/attendance-review.test.ts`, 11 cases on real Postgres: the person's month (statuses, marks, minutes, waiting request, totals), no record and another's record refused; the team lead's team with their own row marked; the GM and the Project Manager the whole company over pages of 50; a reader outside the grant and another company; the review queue (lead decides his team, never his own, no selfie; GM and Project Manager see the company but decide only for their team, the Project Manager for his engineer; HR decides for anyone and alone sees the selfie); the waiting requests and the person's own; the offices.
+- `packages/db/tests/security/attendance-review.test.ts`: one more case (17), `app.attendance_people()`'s cover on both pools.
+- Reader parity: the six queries added. Journeys: 3 tests, 9 runs.
+
+**Checks.**
+- `pnpm test:security` (54332), last run: db `86 files, 2657 passed`; domain `141 files, 2068 passed`; web `1 failed | 594 passed | 2 skipped` — `tests/sync.test.ts` "pages a round…" ("the pull never finished": a Project Manager's pull of company 2 at 3 a page needs more than 99 pages on this database after the journey seed's items and projects; it passed at the early check before any journey ran on it, and no HR2 code is on the sync path; my query test's office is now one fixed row, so it no longer adds one per run). An earlier run of the same suite failed `alert-counts.test.ts` on the journey seed's Co-pilot spend cap of company 3 (`agent_configs`); I removed that seed row from my slot's database, and the next run passed it. Both come from running the journeys on the suites' database; a fresh database for the integration prep clears them.
+- `pnpm lint` (whole repository, through the lock): clean. `pnpm typecheck` per workspace (contracts, db, domain, web): clean. Unit: domain `137 files, 3519 passed`; web `190 files`, all but `nav.test.ts` green on the first run, which I fixed (the page's guard call on one line). `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:generate`: no changes. `db:docs`, `machines:docs`: regenerated.
+- `pnpm build`: passes (the first run failed on the seed's transaction typing, fixed). `pnpm --filter web js-budget`: "Every page is within its budget (105 pages)".
+- Journeys (through the lock, after `e2e:seed`): `playwright test e2e/attendance.spec.ts --ignore-snapshots` `28 passed` (setup and the three projects); the neighbours `hr.spec.ts`, `expense-approval.spec.ts`, `roles.spec.ts`, `access.spec.ts`, `expenses.spec.ts` `76 passed`. No baseline made (the integration prep makes them; `roles` changes with the new grants, and the two new attendance pictures are new).
+
+**EXPLAIN (ANALYZE)** at volume (2,000 people of company 1, 248,237 check-ins over 31 days, 31,130 of them under review, 615 requests; `attendance-review-explain.ts`):
+
+| Plan | Time | Served by |
+|---|---|---|
+| My attendance: a month of check-ins with their decisions | 1.0 ms | `attendance_events_employee_idx` (124 rows) |
+| My attendance: the month's waiting requests | 0.09 ms | `regularisations_employee_idx` |
+| Roster, a page of 50, as the GM / as the team lead | 1.1 / 0.8 ms | the definer; inner statement 0.1 ms on `employees_entity_name_idx` |
+| Team day, a page of 50, as the GM | 1.1 ms | `attendance_events_employee_idx` |
+| Team month, a page of 50, as the GM | 3.8 ms | `attendance_events_employee_idx` (6,200 rows) |
+| Team month, the team lead's 11 people | 30.2 ms | `attendance_events_employee_idx` (1,364 rows); the time is `app.attendance_manages()` per row in `attendance_events_team_read` |
+| Leave definer, a page of 50 | 2.0 ms | the definer |
+| Review queue as HR | 0.3 ms | `attendance_events_review_queue_idx` (51 rows) |
+| Review queue as the team lead | 7.3 ms | `attendance_events_employee_idx` on his people, then the anti-join |
+| Waiting requests as the GM | 0.2 ms | `regularisations_waiting_idx` (51 rows) |
+| The lists' people, a page of 50 | 1.5 ms | the definer |
+
+The reviews' anti-join scans `attendance_event_reviews` sequentially in the spike because it holds 3 rows; with reviews, `attendance_event_reviews_event_unique` serves it.
+
+**Decisions the brief did not settle (this lane).**
+13. **`app.attendance_people(employee_ids)`** (0338), a fifth definer beside decision 1's: the review queue and the waiting requests name people the Project Manager cannot read in `employees`.
+14. **The journeys' seed** puts the asker on a working pattern of its own (09:30 to 18:00, no day off) that is archived, so no list of shifts (and no `hr-shifts` picture) shows it, and the leave journeys count the same days as without a shift. Each project has three days of its own, 2 to 10 days back; every seed removes the check-ins it wrote before (by their selfies' keys, as the table owner), their decisions and the asker's corrections of those days, then writes them again. The team lead gets a check-in of his own waiting on each project's day, for "no decision on his own row".
+15. **Ask to correct** is offered on a past or present working day with nothing waiting (absent, half day, late, present, waiting for review, and today); a check-out time earlier than the check-in time is read as the next morning.
+16. **Approve** runs at once from the row; **Reject** and **Turn down** open a dialog with the note (3 to 300 characters) the person sees.
+17. **The menu** puts My attendance and Team attendance under daily work, Offices under administration; the month pickers offer the last twelve months; Team attendance opens on today in India.
+18. **The month's totals on My attendance** are shown as a line of counts, Days present with a half day as a half.
+
+**Unfinished or uncertain.**
+- `tests/sync.test.ts` fails on this slot's database for the reason above; I expect it green on the integration prep's fresh database.
+- The team lead's month at 50 people of his own would cost about 4 times the 30 ms measured for 11, from the per-row team check in the check-ins' policy; teams are far smaller.
+- The `roles` journey's pictures change with the new grants, and the two new attendance pictures have no baseline yet.
 
 ## Review
