@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 09:03 UTC
+updated: 02-12-2026 09:10 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -146,3 +146,11 @@ run_file: docs/runs/phase5/hr3-incentives.md
 wait_for: none
 done_when: report: hr3-incentives done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 13 included (finance.order.unpaid from TC3's two commands through the helper is right). Go on to the screens (the statements, the rules, HR's month confirmation), the journeys, the measures and the documents of the brief; then report: hr3-incentives done. If J9's visits.test.ts race case fails again in your full security run, name it in the report (it passed alone; a follow-up for the lead).
+
+lane: 337
+role: build
+branch: feat/ag1-sizing-agent
+run_file: docs/runs/phase6/ag1-sizing-agent.md
+wait_for: none
+done_when: report: ag1-sizing-agent done
+note: continue. The lead read the early check (02-12): accepted, assumptions 1 to 11 included. Go on to the Inbox card's quote panel, the builder's suggestion mode, sizing-agent.spec.ts and its seed, and the design's "Built (AG1)" record; then report: ag1-sizing-agent done.
