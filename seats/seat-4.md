@@ -218,3 +218,11 @@ run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates fixes
 note: J8's fix round from the lead's review (111ecc8a4: no critical, high or medium). Fix findings 1 (a badly shaped certificate gets its own sentence, not the serial-number one), 2 (material delivered with no panel sent yet gets its own sentence, not the dispatch's) and 4 (DATABASE §4.1 names the migration number, not "J8"), each with its test where it has one. Finding 3 is decided by the lead: the audit keeps redacting a 12-digit run (it is Aadhaar-shaped, and Aadhaar numbers are never logged); mark it "decided: kept" in the Status column and say so in the Built note. Do not merge main. Run the touched suites through heavy.sh, then report: j8-dcr-loan-gates fixes. The lead reads the diff; no re-check.
+
+lane: 368
+role: prep
+branch: feat/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: report: j8-dcr-loan-gates prepped
+note: J8's first prep against main (the lead accepted its fix round faba4c1c1; no re-check). Take origin/main (e8073244f, RP1a #361, or later) by a merge commit (slice-integration §5): J8's migrations (0341, 0342 on the branch) move after main's last (0344, J7's) with renumber-migrations.mjs and journal times after main's; a fresh snapshot over J7's. Its three redefinitions must keep every line of main's latest body: app.dispatch_gate() (0316 unless later), app.dispatch_depart() (0306 unless later) and app.subsidy_applications_guard() (J4's 0340): diff each against main's latest migration defining it after the merge. Then every integrate.sh part, the journeys (dispatch-gates.spec.ts and J4's subsidy journeys included) and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: j8-dcr-loan-gates prepped.
