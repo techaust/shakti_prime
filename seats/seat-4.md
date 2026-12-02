@@ -226,3 +226,11 @@ run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates prepped
 note: J8's first prep against main (the lead accepted its fix round faba4c1c1; no re-check). Take origin/main (e8073244f, RP1a #361, or later) by a merge commit (slice-integration §5): J8's migrations (0341, 0342 on the branch) move after main's last (0344, J7's) with renumber-migrations.mjs and journal times after main's; a fresh snapshot over J7's. Its three redefinitions must keep every line of main's latest body: app.dispatch_gate() (0316 unless later), app.dispatch_depart() (0306 unless later) and app.subsidy_applications_guard() (J4's 0340): diff each against main's latest migration defining it after the merge. Then every integrate.sh part, the journeys (dispatch-gates.spec.ts and J4's subsidy journeys included) and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: j8-dcr-loan-gates prepped.
+
+lane: 375
+role: prep
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: none
+done_when: report: hp1-help prepped
+note: HP1's prep against today's main (its last prep was after #339). Take origin/main (e8073244f or later) by a merge commit (slice-integration §5); renumber HP1's migrations after main's last if it has any, journal times after main's; check every function, check and key it redefines against main's latest (DP1's review item 12 named HP1 and AU1 redefining the same objects: diff each against main's latest, AU1's included). Add the help files for every screen merged since its brief that the brief's rule covers (RP1a's /reports and /reports/[report] at least, as RP1a's run file left them for HP1), or list what is left out. Then every integrate.sh part, the journeys and the Linux baselines (below md the Help button sits in the account menu), each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: hp1-help prepped.
