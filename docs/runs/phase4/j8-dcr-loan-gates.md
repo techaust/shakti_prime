@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the dispatch gate on a regulated subsidy (PRJ-02) and on a customer's loan (CRM-08), on every path, with definers redefined over D2's and J4's |
 | Usage | brief drafted 01-12-2026 14:30 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54333), Opus 5.5 at high; build lane one 02-12-2026 in the lead's cloud VM (worktree `/home/user/shakti-wt/j8-dcr-loan-gates`, Postgres 54333, app 3033), Opus 5.5 at high, to the early check; build lane two 02-12-2026 (lane 354, the same worktree, its database migrated and seeded afresh), Opus 5.5 at high, to done |
-| State | fixes reported 02-12-2026: review findings 1, 2 and 4 fixed, 3 decided kept |
-| Next step | the integration (Linux baselines of the three new pictures by the seat's prep) |
+| State | prepped 02-12-2026 against `main` `e8073244f`: migrations 0345 and 0346, every `integrate.sh` part green, Linux baselines made and verified in all three projects |
+| Next step | the lead's integration and pull request; see the prep's notes for the lead (D2's dispatch-list picture) |
 
 ## Brief
 Build [phase4 §8.1](../../03-roadmap-appendix/phase4.md#81-j8-dcralmm-and-loan-gates-on-dispatch) as written, with question 5 (a): the item's DCR flag and ALMM reference (C5) say a model qualifies, the serial carries its DCR certificate number, typed or scanned at receipt, and a subsidy project's material is refused at dispatch and at `material.delivered` for a serial missing either. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The acceptance is PRD PRJ-02's first criterion ("a dispatch to a subsidy project with a serial that is not DCR-valid is refused") and CRM-08's first ("a gated dispatch … cannot be released until the loan reaches the configured state"), each by every path. Points the design leaves to you, settled here:
@@ -344,6 +344,53 @@ Opus 5.5 at high, on the review's findings (`111ecc8a4`). `main` not taken in. N
 **Decisions the brief did not settle**
 - The guard `app.subsidy_applications_guard()` still raises `dcr_serials_unvalidated` for a direct write with no panel sent; only the command, which the screen calls, answers `dcr_serials_none`. A migration change for a backstop's reason was not worth redefining J4's guard again.
 - The scan field's own sentence is a function prop rather than a resolver verdict, so `scanOnce()` and U2's and D2's resolvers stay as they are.
+
+### Integration prep, 02-12-2026, the lead's cloud VM (worktree on Postgres 54333, app on 3033)
+Opus 5.5 at high, lane 368, from `faba4c1c1` (the fix round, accepted by the lead). Nothing in the slice's code changed; no Prettier finding.
+
+**Taking `main`** (slice-integration §5)
+- `main` at `e8073244f` (RP1a #361; with J7 #359, #360, #342 Chromium 158 and #358 since the slice's base), taken by the merge commit `374daee66`.
+- Conflicts: `en.json` (`merge-json.py`, no key changed on both sides), `copy-lint.config.json` (`merge-copylint.py`: J8's `dcrRecord` and `dcrChange` kept), `contract-values.ts` (`merge-union.py`, one hunk: J8's DCR constants, then RP1a's report constants), `docs/data/` (`main`'s, then `pnpm db:docs`), the migration journal and snapshots (by the renumbering).
+- `pnpm install --offline --frozen-lockfile`, then `renumber-migrations.mjs origin/main faba4c1c1`: `0341_j8_dcr_certificate` is now **0345** and `0342_j8_dcr_loan_gates_rls` is now **0346**, after J7's 0344. Journal times are 1796204511673 and 1796204523032, after 0344's 1796170590880. The snapshots chain: 0345's `prevId` is 0344's `id`, and 0346's `prevId` is 0345's `id`.
+- `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were run, and nothing was left to commit.
+- DATABASE §4.1's ten J8 rows (the dispatch definers, the dispatch helpers, the eight J8 definers and helpers, the trigger, and the subsidy guards' row) cite 0346 where they cited 0342. No other document cites J8's numbers; this file's earlier reports keep the numbers they used then.
+
+**Redefinitions checked** (each J8 body diffed against `main`'s latest definition after the merge)
+- `app.dispatch_gate()`: `main`'s latest is 0316 (D2's costs). Every line of it is kept. J8 adds the `v_loan` and `v_dcr` declarations and, after FN1's payment gate, the loan gate and the DCR check for a delivery or a collection.
+- `app.dispatch_depart()`: `main`'s latest is 0306. Every line is kept. J8 adds `perform app.dcr_dispatch_stamp(v_d)`.
+- `app.subsidy_applications_guard()`: `main`'s latest is J4's 0340. Every line is kept except one comment, which is reworded ("until J8 checks each serial" became "then each serial that went out (J8)"). J8 adds the `app.dcr_project_check()` refusal in the `material>installation` branch.
+- None of J8's other 14 functions, nor its trigger or check `serials_dcr_certificate_no_check`, exists on `main`. J8 adds no foreign key. J7's 0341 to 0344 redefine none of these.
+- Shared lists: no duplicate key in `en.json`, no duplicate in the copy-lint button pattern (400 names), no duplicate in the command registry (377 entries). J8 adds no permission, journey user or table to the testing lists.
+- `pnpm typecheck` right after the merge (through the lock): 12 tasks successful.
+
+**`integrate.sh` in four parts** (through `heavy.sh`, each in the background, on 54340)
+- Part 1, "install lint format copylint generated typecheck": every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- Part 2, "unit": rc=0. `=== INTEGRATION PARTIAL (unit)`. Counts: tokens 146, copy-lint 17, ui 107, voice 49, voice-agent 23, contracts 349, db 199, tally-connector 68 (1 skipped), domain 3570 (142 files), web 1428 (1 skipped, 195 files).
+- Part 3, "security dbverify": both rc=0. `=== INTEGRATION PARTIAL (security dbverify)`. Counts: db 2801 (89 files), domain 2184 (146 files), web 595 (2 skipped, 52 files). `db:verify`: "every migration is applied as it is on disk".
+- Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. `js-budget`: "Every page is within its budget (107 pages)", so `js-budget.json` is unchanged. Gitleaks: 28 commits, no leaks.
+
+**Journeys and Linux baselines** (each run on a fresh slot database: `fresh-db.sh shakti-pg-j8-dcr-loan-gates 54333`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; 2 workers; every journey, `dispatch-gates.spec.ts` and J4's `subsidy.spec.ts` included)
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light | 329 passed, 1 skipped; 3 new, 5 changed | 329 passed, 1 skipped; nothing written |
+| desktop-dark | 313 passed, 17 skipped; 3 new, 5 changed (a sixth restored, below) | 313 passed, 17 skipped; nothing written |
+| phone | 313 passed, 17 skipped; 3 new, 5 changed | 313 passed, 17 skipped; nothing written |
+
+- New in each project: `dispatch-gates.spec.ts/dispatch-gates-loan.png`, `dispatch-gates-panels.png` and `serial-dcr.png`. These are the slice's own screens: the sheet held by the loan, the sheet held by one panel problem, and the serial page with its certificate number masked.
+- Changed in each project, all from J8's journey seed (`e2e/setup/dispatch-gates.ts`), which adds the items `JRN-GATE-PMP` "Journey gated pump" and `JRN-GATE-PNL` "Journey DCR panel" with their tax rates:
+  - `catalogue.spec.ts`: `catalogue-items.png`, `catalogue-read-only.png`, `tax-rates.png` and `tax-rates-one-company.png`;
+  - `price-master.spec.ts`: `price-master-executive.png`.
+  - Each was compared with its old picture. Only the two rows (cards on phone) are added, in code order, with the rows below moved down. On desktop the tax-rate pictures grow by 80 px. On phone the catalogue and price list grow by 512 px and the tax rates by 392 px.
+- Commits: `315970ec3` (desktop-light), `693bf8f0e` (desktop-dark), `72e205be4` (phone).
+
+**For the lead** (none caused by the merge; none fixed here)
+- D2's `dispatch.spec.ts/dispatch-list.png` (the Ready tab, its rows not masked) can catch J8's panel dispatch while it waits to be sent off. The panel dispatch is ready between `dispatchOrder()` and `sendOff()` in `dispatch-gates.spec.ts`, and so is the loan dispatch until the payout.
+  - The desktop-dark update run did catch it: a second row, "Journey panel rooftop … G012".
+  - I put back `main`'s picture, since the change depends on timing, and the dark verify then passed.
+  - CI's two workers can hit it again. The fix is to scope that picture to D2's own row, or to mask the other rows, in D2's spec or J8's.
+- On phone, `dispatch-gates-panels.png` shows the line table's last column cut at "₹20,000." (D2's sheet table scrolls sideways on a narrow screen), and the serial's mask leaves a sliver of the label beside it.
+- On phone, `serial-dcr.png` keeps its movement card unmasked except the date. It shows only fixed seed data: serial `JDG-R-0103` and the seeded Inventory Manager.
 
 ## Review
 
