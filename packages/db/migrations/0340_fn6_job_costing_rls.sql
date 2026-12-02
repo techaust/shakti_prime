@@ -195,8 +195,8 @@ begin
     from public.sales_orders so
     left join lateral (
       select p.item_id, p.qty,
-             coalesce(pg_catalog.nullif(c.moving_avg_cost, 0),
-                      pg_catalog.nullif(c.last_positive_avg_cost, 0)) as cost
+             coalesce(nullif(c.moving_avg_cost, 0),
+                      nullif(c.last_positive_avg_cost, 0)) as cost
         from (select l.item_id, l.qty
                 from public.sales_order_lines l
                where l.sales_order_id = so.id and l.item_id is not null
@@ -234,43 +234,59 @@ create trigger sales_orders_job_budget after update of state on sales_orders
   execute function app.job_budget_on_confirm();
 --> statement-breakpoint
 
--- 8. The sources made before FN6, by the same rules; a rerun writes nothing twice.
-select app.job_cost_entry_add(
-         m.entity_id, null, d.sales_order_id, 'material', round(m.qty * k.unit_cost, 2),
-         (m.moved_at at time zone 'Asia/Kolkata')::date, 'stock_movement', m.id, m.moved_by)
-  from stock_movements m
-  join stock_movement_costs k on k.movement_id = m.id
-  join dispatches d on d.id = m.ref_id and d.entity_id = m.entity_id
- where m.reason = 'issue' and m.ref_type = 'dispatch' and d.sales_order_id is not null;
+-- 8. The sources made before FN6, by the same rules, and the budgets of the orders confirmed
+--    before it, at the averages of the day it runs, which taken_at shows; a rerun writes nothing
+--    twice. Every order when p_orders is null (this migration), else those orders' sources alone
+--    (the suite's rerun). For this migration and the suite alone: no role may execute it.
+create or replace function app.job_costs_backfill(p_orders uuid[]) returns void
+  language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform app.job_cost_entry_add(
+            m.entity_id, null, d.sales_order_id, 'material', pg_catalog.round(m.qty * k.unit_cost, 2),
+            (pg_catalog.timezone('Asia/Kolkata', m.moved_at))::date, 'stock_movement', m.id,
+            m.moved_by)
+     from public.stock_movements m
+     join public.stock_movement_costs k on k.movement_id = m.id
+     join public.dispatches d on d.id = m.ref_id and d.entity_id = m.entity_id
+    where m.reason = 'issue' and m.ref_type = 'dispatch' and d.sales_order_id is not null
+      and (p_orders is null or d.sales_order_id = any (p_orders));
+  perform app.job_cost_entry_add(
+            l.entity_id, l.project_id, null,
+            case when l.kind = 'other_direct' then 'other' else 'labour' end, l.amount,
+            (pg_catalog.timezone('Asia/Kolkata', l.created_at))::date, 'project_cost_line', l.id,
+            l.created_by)
+     from public.project_cost_lines l
+     join public.projects pr on pr.id = l.project_id and pr.entity_id = l.entity_id
+    where p_orders is null or pr.sales_order_id = any (p_orders);
+  perform app.job_cost_entry_add(
+            w.entity_id, null, o.order_id, 'warranty', w.replacement_cost,
+            (pg_catalog.timezone('Asia/Kolkata', coalesce(r.moved_at, w.updated_at)))::date,
+            'warranty_replacement', w.claim_id, c.updated_by)
+     from public.warranty_claim_costs w
+     join public.warranty_claims c on c.id = w.claim_id
+    cross join lateral (select app.warranty_claim_order(w.claim_id) as order_id) o
+     left join lateral (select m.moved_at from public.stock_movements m
+                         where m.ref_type = 'warranty_claim' and m.ref_id = w.claim_id
+                           and m.reason = 'warranty_replacement'
+                         order by m.moved_at desc limit 1) r on true
+    where w.replacement_cost is not null and o.order_id is not null
+      and (p_orders is null or o.order_id = any (p_orders));
+  perform app.job_cost_entry_add(
+            w.entity_id, null, o.order_id, 'warranty', -w.supplier_credit_amount,
+            (pg_catalog.timezone('Asia/Kolkata', w.updated_at))::date, 'warranty_credit',
+            w.claim_id, c.updated_by)
+     from public.warranty_claim_costs w
+     join public.warranty_claims c on c.id = w.claim_id
+    cross join lateral (select app.warranty_claim_order(w.claim_id) as order_id) o
+    where w.supplier_credit_amount is not null and o.order_id is not null
+      and (p_orders is null or o.order_id = any (p_orders));
+  perform app.job_budget_take(so.id)
+     from public.sales_orders so
+    where so.confirmed_at is not null and (p_orders is null or so.id = any (p_orders));
+end
+$$;
 --> statement-breakpoint
-select app.job_cost_entry_add(
-         l.entity_id, l.project_id, null,
-         case when l.kind = 'other_direct' then 'other' else 'labour' end, l.amount,
-         (l.created_at at time zone 'Asia/Kolkata')::date, 'project_cost_line', l.id, l.created_by)
-  from project_cost_lines l;
+revoke execute on function app.job_costs_backfill(uuid[])
+  from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
-select app.job_cost_entry_add(
-         w.entity_id, null, o.order_id, 'warranty', w.replacement_cost,
-         (coalesce(r.moved_at, w.updated_at) at time zone 'Asia/Kolkata')::date,
-         'warranty_replacement', w.claim_id, c.updated_by)
-  from warranty_claim_costs w
-  join warranty_claims c on c.id = w.claim_id
-  cross join lateral (select app.warranty_claim_order(w.claim_id) as order_id) o
-  left join lateral (select m.moved_at from stock_movements m
-                      where m.ref_type = 'warranty_claim' and m.ref_id = w.claim_id
-                        and m.reason = 'warranty_replacement'
-                      order by m.moved_at desc limit 1) r on true
- where w.replacement_cost is not null and o.order_id is not null;
---> statement-breakpoint
-select app.job_cost_entry_add(
-         w.entity_id, null, o.order_id, 'warranty', -w.supplier_credit_amount,
-         (w.updated_at at time zone 'Asia/Kolkata')::date, 'warranty_credit', w.claim_id,
-         c.updated_by)
-  from warranty_claim_costs w
-  join warranty_claims c on c.id = w.claim_id
-  cross join lateral (select app.warranty_claim_order(w.claim_id) as order_id) o
- where w.supplier_credit_amount is not null and o.order_id is not null;
---> statement-breakpoint
--- Orders confirmed before FN6: their budgets at the averages of the migration's day, which
--- taken_at shows.
-select app.job_budget_take(so.id) from sales_orders so where so.confirmed_at is not null;
+select app.job_costs_backfill(null);
