@@ -5,7 +5,7 @@
 | Branch | `feat/ag1-sizing-agent` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent principal that may create quotes on its own once promoted, new read grants for it, and a filter that keeps every price and cost out of a model |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC; build lane to the early check, Opus 5.5 at high, 02-12-2026 07:20 to 09:10 UTC |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC; build lane to the early check, Opus 5.5 at high, 02-12-2026 07:20 to 09:10 UTC; build lane to done, Opus 5.5 at high, 02-12-2026 09:30 to 11:20 UTC |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, point 7 with edits in the Inbox counted as edited; the eval script line and the workflow line stay with G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 has merged; the builder takes main in by a merge commit first |
 
@@ -215,5 +215,36 @@ Took `main` in by a merge commit first (`c1c446546`, AU1 #351 to FN5 #355). Skil
 11. The eval set's "rooftop with and without a DCR scheme": the agent always proposes `none`, so the cases are a list with DCR modules only and a list with both kinds.
 
 **Not done yet (the screens lane):** the Inbox card's quote panel, the builder's suggestion mode, the journey `sizing-agent.spec.ts` and its seed, and the design's "Built (AG1)" record.
+
+### 02-12-2026, cloud VM worktree `ag1-sizing-agent` (Postgres 54332, app 3032): done
+
+Went on from `3451e0f13` after the lead's read of the early check (assumptions 1 to 11 accepted). `main` was not taken in again (J6 #356 merged since; its migrations are numbered 0336 to 0338 too, so the renumbering moves this slice's two).
+
+**What is built (the screens).**
+- The read behind the card: `loadQuoteSuggestion()` (`packages/domain/src/queries/agents/quote-suggestion.ts`, contract `QuoteSuggestionDto` in `packages/contracts/src/dto/quote-suggestion.ts`, action `quoteSuggestion` in `apps/web/src/actions/agents.ts`). Under the viewer and in their inbox scope: the proposed lines and scheme, the lead's sizing in words (`loadQuoteBuilder`), whether the lead was sized again since and whether it has a live quote, the quote as `sales.quote.preview` works it out now (tier, lines at tier prices, tax, total) and the lines' availability as the viewer may read it (counts only with `inventory.stock.read`). An agent is refused; a suggestion outside the caller's inbox is `inbox_item_missing`.
+- The Inbox card's quote panel, `apps/web/src/components/agents/quote-suggestion-panel.tsx`, loaded with the card (`next/dynamic`). It shows the sizing it rests on, the tier, the scheme once, the lines with their availability, the taxes and the total, "Sized again since…" and "This lead already has a quote."; under Suggest the card offers Open in quote builder and Dismiss; under Needs approval Approve, Change (and the E key) open the builder, and Reject. `inbox-screen.tsx` gains those few lines; the generic summary and fields are hidden for this card.
+- The builder's suggestion mode (`quote-builder.tsx`, `/quotes/new?…&suggestion=<item>`): filled in with the suggested lines and scheme; at Suggest the person makes the quote as from any start (no `sizingId`); under Needs approval its button is Approve these lines, which runs `agents.inbox.edit` with `lines` and `scheme` and returns to the Inbox. A suggestion of another lead or out of the caller's inbox shows the not-found screen. The sizing in words moved into `components/quotes/sizing-summary.tsx`, shared by the builder and the card.
+- `/inbox` now gets the `holds` and `quotes` message groups (`client-namespaces.ts`); copy in `en.json` (`agents.quotePanel.*`, `quotes.builder.suggestion*`, `approveLines`); `approveLines` and `openBuilder` added to the copy-lint button keys.
+- The journey `apps/web/e2e/sizing-agent.spec.ts` and its seed `e2e/setup/sizing-agent.ts` (called from `seed.ts`; names in `support/users.ts` `SIZING_AGENT`). In company 1 the Lead Converter (`converter`, `tele_caller_lc`) owns four sized rooftop leads per project on a tier of the seed's own; the seed files each suggestion through the agent's real run with the fake transport (no model is called), then removes the agent settings it set. Each run withdraws the earlier run's quotes and files again.
+- The design's "Built (AG1)" record in `docs/03-roadmap-appendix/phase6.md` §5. §4's line is left for the lead (text in the early check's report).
+
+**Tests added since the early check.** `sizing-agent.test.ts` 17 (2 more: the panel as the owner sees it, tier prices, no stock counts for a caller without the stock read, sized again and quoted; not found for a colleague and refused to an agent); `reader-parity.test.ts` covers `loadQuoteSuggestion`; the journey, 4 tests on each of the three projects.
+
+**Checks (this lane).**
+- Fresh database (recreated by the seat): `pnpm test:security` db 2,632 of 2,632; domain 2,058 of 2,059, the one failure reader-parity meeting `loadQuoteSuggestion` I added during the run, then passed with it listed; FN5's `expense-approval.test.ts` passed on the fresh database (25 of 25). Web suite on its own: 595 passed, 2 skipped, `sync.test.ts` included. **Both paging failures of the early check were the aged database.**
+- `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test sizing-agent.spec.ts` after `pnpm build`: 31 passed (the 12 journey tests and the sign-in setups), axe on the card, the builder and the quote page. The pictures `sizing-suggestion-card` and `sizing-suggestion-builder` (light, dark, phone) are not committed: the host browser made them; **the lead makes the Linux baselines** in the Playwright image.
+- `pnpm --filter web js-budget`: every page within its budget (102 pages), `/inbox` and `/inventory/serials/[id]` included; no raise is needed from this slice now.
+- `pnpm format:check`: clean. `pnpm copy-lint`: clean. Whole-repository `pnpm lint` (the final check): exit 0. `pnpm typecheck`: 12 of 12 tasks. Unit tests: contracts 349, db 196, domain 3,519, web 1,399 passed (1 skipped).
+
+**For integration (the lead).**
+- Checks lines (under the owner's `checks-ok`): `"eval:sizing": "tsx scripts/eval-sizing.ts"` in `packages/domain/package.json`, and `sizing` in `.github/workflows/agent-evals.yml`'s loop. The slice changes checks files itself (`agent-defaults.ts`, `ai/sizing/prompt.ts`, `tests/fixtures/sizing-sets.ts`, `scripts/eval-sizing.ts`).
+- Migrations `0336_ag1_sizing_filter_reasons` and `0337_ag1_sizing_reversal` (redefines `app.agent_note_reversal()`) move after `main`'s last (J6's 0336 to 0338); check 0337 against the latest definition of that function.
+- The design's §4 line (early check report). The Linux baselines of `sizing-agent.spec.ts`.
+
+**Assumptions added in this lane.**
+12. The panel works the figures out from the lead's newest sizing even when the suggestion was sized again since (`sizingId` left out of the preview), and says so; the approval itself is still refused.
+13. The panel is read with the card by a server action on render, not stored; a viewer who may not make quotes sees the builder's own refusal in the panel.
+14. The builder's Approve these lines returns to the Inbox (the edit answers the decision, not the quote).
+15. The journey's leads are in company 1 for the Lead Converter the journeys already sign in as; the tier and its list are the seed's own, pricing the quote journeys' module and cable.
 
 ## Review
