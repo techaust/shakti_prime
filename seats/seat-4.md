@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 11:08 UTC
+updated: 02-12-2026 11:31 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -170,3 +170,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: review: fn6-job-costing done
 note: Tier A; built on seat 3 (early check read and accepted by the lead). Check above all: every job cost is written once by its source's trigger in its own transaction and no request role writes one, nothing of cost reaches anyone without finance.cost.read on either pool or through a DTO, export, event, audit value or agent, revenue is the linked sales vouchers' taxable value without GST (cancelled and optional vouchers left out, credit notes lowering it), the budget is fixed at confirmation, the engineer rows' sentence, the backfill's correctness.
+
+lane: 348
+role: fix
+branch: feat/hr3-incentives
+run_file: docs/runs/phase5/hr3-incentives.md
+wait_for: none
+done_when: report: hr3-incentives fixes
+note: The one fix round: H1, M1 to M4 and L1 to L3, every one. H1: app.incentive_payees() answers only a payee of the request's company (a referral partner with a ledger row and an account_entities link, or a person with an accrual there), never a phone or any field the statement does not show. M1: "paid" is TC3's rule, a receipt link leaving the order owing nothing (finance.order.paid's own test), never a waiver or a cancelled milestone; a credit note's settlement stays as decided. M2: the close and the workers take the order's lock in the same order as app.recon_link() and app.recon_undo() before reading paid, with a race test. M3: months close from the earliest of a staff rule or a partner commission copy. M4: the close reads each target as it stood at the month's end (set_at before the month's end), with a test. L1 to L3 as the review says. Rerun the security suite, the unit tests, typecheck, eslint, format:check and the journeys you can run; write the fix-round entry; commit "report: hr3-incentives fixes".
