@@ -49,6 +49,7 @@ import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
+import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
@@ -80,6 +81,9 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+// J4 PM Surya Ghar and subsidy gates
+import { ensureSubsidyJourneys } from './subsidy';
+import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -1005,12 +1009,32 @@ await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.acco
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
 
+// J7: the asks for documents and the papers waiting for a person, after the WhatsApp journeys.
+progress('the WhatsApp document journeys');
+await ensureDocumentCollectionJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
+
 // J1 projects
 progress('the project journeys');
 await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J4 PM Surya Ghar and subsidy gates
+progress('the subsidy journeys');
+await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J6 QC checklists and cost lines
+progress('the quality check and cost journeys');
+await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.

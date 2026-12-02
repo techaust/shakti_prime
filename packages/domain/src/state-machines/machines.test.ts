@@ -17,6 +17,7 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { PO_APPROVAL_LIMIT_PAISE, purchaseOrderMachine } from './machines/purchase-order';
+import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
@@ -57,6 +58,8 @@ interface Fixture {
 }
 
 const SERIAL_BIN = newId();
+/** J6: a signer who submitted the inspection themselves. */
+const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
@@ -197,14 +200,16 @@ const FIXTURES: Fixture[] = [
     machine: projectStandardMachine,
     record: {
       milestones: [
-        { code: 'survey', done: true, documentsComplete: true },
-        { code: 'dispatch', done: false, documentsComplete: true },
+        { code: 'survey', done: true, documentsComplete: true, qcSignedOff: true },
+        { code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: true },
       ],
     },
     params: { milestoneCode: 'dispatch', reason: 'waiting for the site' },
     events: {
       complete: {
-        record: { milestones: [{ code: 'survey', done: true, documentsComplete: true }] },
+        record: {
+          milestones: [{ code: 'survey', done: true, documentsComplete: true, qcSignedOff: true }],
+        },
       },
     },
   },
@@ -223,7 +228,7 @@ const FIXTURES: Fixture[] = [
   },
   {
     machine: subsidyGateMachine,
-    record: { missingDocuments: [] },
+    record: { missingDocuments: [], atStage: true, submittedBy: null },
     params: { reason: 'blurred electricity bill' },
   },
   {
@@ -245,8 +250,9 @@ const FIXTURES: Fixture[] = [
     machine: documentFilingMachine,
     record: {
       scanClean: true,
-      senderAccountId: 'acct-1',
+      senderIsCustomer: true,
       targetAccountId: 'acct-1',
+      projectAccountId: 'acct-1',
       needsReview: false,
     },
     params: { reason: 'unreadable' },
@@ -270,6 +276,12 @@ const FIXTURES: Fixture[] = [
     machine: playbookDirectiveMachine,
     record: { checked: true, conflictsWith: [] },
     params: { reason: 'superseded by the new pricing rule' },
+  },
+  // J6: someone other than the submitter decides a complete inspection.
+  {
+    machine: qcInspectionMachine,
+    record: { submittedBy: newId(), answersComplete: true },
+    params: { reason: 'the earthing photo is blurred' },
   },
   {
     machine: tallyVoucherMachine,
@@ -835,9 +847,56 @@ const GUARDS: GuardCase[] = [
     fixture: 'project_standard',
     from: 'active',
     event: 'milestone.complete',
-    record: { milestones: [{ code: 'dispatch', done: false, documentsComplete: false }] },
+    record: {
+      milestones: [{ code: 'dispatch', done: false, documentsComplete: false, qcSignedOff: true }],
+    },
     code: 'validation_failed',
     reason: 'documents_missing',
+  },
+  {
+    fixture: 'project_standard',
+    from: 'active',
+    event: 'milestone.complete',
+    record: {
+      milestones: [{ code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: false }],
+    },
+    code: 'validation_failed',
+    reason: 'qc_not_signed_off',
+  },
+  // QC inspection
+  {
+    fixture: 'qc_inspection',
+    from: null,
+    event: 'submit',
+    record: { answersComplete: false },
+    code: 'validation_failed',
+    reason: 'qc_answers_missing',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'signoff',
+    record: { submittedBy: SUBMITTER.kind === 'principal' ? SUBMITTER.principal.id : null },
+    actor: SUBMITTER,
+    code: 'forbidden',
+    reason: 'qc_signer_is_submitter',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'reject',
+    record: { submittedBy: SUBMITTER.kind === 'principal' ? SUBMITTER.principal.id : null },
+    actor: SUBMITTER,
+    code: 'forbidden',
+    reason: 'qc_signer_is_submitter',
+  },
+  {
+    fixture: 'qc_inspection',
+    from: 'submitted',
+    event: 'reject',
+    params: { reason: null },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   {
     fixture: 'project_standard',
@@ -845,8 +904,8 @@ const GUARDS: GuardCase[] = [
     event: 'complete',
     record: {
       milestones: [
-        { code: 'survey', done: true, documentsComplete: true },
-        { code: 'dispatch', done: false, documentsComplete: true },
+        { code: 'survey', done: true, documentsComplete: true, qcSignedOff: true },
+        { code: 'dispatch', done: false, documentsComplete: true, qcSignedOff: true },
       ],
     },
     code: 'conflict',
@@ -933,6 +992,40 @@ const GUARDS: GuardCase[] = [
     params: { reason: null },
     code: 'validation_failed',
     reason: 'transition_reason_missing',
+  },
+  // J4: an approval asks the stage's documents again.
+  {
+    fixture: 'subsidy_gate',
+    from: 'submitted',
+    event: 'approve',
+    record: { missingDocuments: ['net_meter_certificate'] },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
+  {
+    fixture: 'project_surya_ghar',
+    from: 'net_metering',
+    event: 'net_meter.installed',
+    record: { documentsComplete: false },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
+  // J4: a gate moves only at its project's stage.
+  {
+    fixture: 'subsidy_gate',
+    from: 'pending',
+    event: 'submit',
+    record: { atStage: false },
+    code: 'conflict',
+    reason: 'subsidy_gate_not_at_stage',
+  },
+  {
+    fixture: 'subsidy_gate',
+    from: 'submitted',
+    event: 'approve',
+    record: { atStage: false },
+    code: 'conflict',
+    reason: 'subsidy_gate_not_at_stage',
   },
   // J5 scheduled visit
   {
@@ -1077,6 +1170,15 @@ const GUARDS: GuardCase[] = [
     actor: platform,
     code: 'conflict',
     reason: 'file_needs_review',
+  },
+  {
+    fixture: 'document_filing',
+    from: 'masked',
+    event: 'file',
+    record: { senderIsCustomer: false },
+    actor: platform,
+    code: 'forbidden',
+    reason: 'document_sender_not_customer',
   },
   // Expense claim
   {
@@ -1345,9 +1447,9 @@ describe('guards that let some actors through', () => {
     );
   });
 
-  it('document filing: a person may file a classification the platform could not', () => {
+  it('document filing: a person may file what the platform could not, never for another customer', () => {
     const base = setup(fixtureOf('document_filing'), 'masked', 'file');
-    const record = { ...base.record, needsReview: true };
+    const record = { ...base.record, needsReview: true, senderIsCustomer: false };
     expect(
       transition(documentFilingMachine, record as never, 'file', {
         actor: everything(),
@@ -1355,14 +1457,14 @@ describe('guards that let some actors through', () => {
         params: {},
       }).to,
     ).toBe('ready');
-    const staffUpload = { ...base.record, senderAccountId: null, targetAccountId: 'acct-9' };
-    expect(
-      transition(documentFilingMachine, staffUpload as never, 'file', {
-        actor: platform,
+    const otherCustomer = { ...record, targetAccountId: 'acct-9' };
+    expect(() =>
+      transition(documentFilingMachine, otherCustomer as never, 'file', {
+        actor: everything(),
         now: NOW,
         params: {},
-      }).to,
-    ).toBe('ready');
+      }),
+    ).toThrow(expect.objectContaining({ code: 'forbidden' }));
   });
 
   it('expense claim: nobody approves their own claim, and the Accounts step is a second person', () => {
@@ -1406,6 +1508,42 @@ describe('guards that let some actors through', () => {
         params: {},
       }).to,
     ).toBe('approved');
+  });
+
+  it('subsidy gate: the person who submitted a gate does not approve it; another approver does', () => {
+    const submitter = everything('project_manager');
+    if (submitter.kind !== 'principal') throw new Error('expected a principal');
+    const record = {
+      state: 'submitted',
+      missingDocuments: [],
+      atStage: true,
+      submittedBy: submitter.principal.id,
+    } as const;
+    expect(() =>
+      transition(subsidyGateMachine, record, 'approve', { actor: submitter, now: NOW, params: {} }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'forbidden',
+        details: expect.objectContaining({ reason: 'subsidy_gate_own_submission' }) as unknown,
+      }),
+    );
+    // The submitter may still record the portal's rejection.
+    expect(
+      transition(subsidyGateMachine, record, 'reject', {
+        actor: submitter,
+        now: NOW,
+        params: { reason: 'the bill is blurred' },
+      }).to,
+    ).toBe('rejected');
+    const approver = holding([{ key: 'projects.gate.approve', scope: 'entity' }]);
+    expect(
+      transition(subsidyGateMachine, record, 'approve', { actor: approver, now: NOW, params: {} })
+        .to,
+    ).toBe('approved');
+    const own = holding([{ key: 'projects.gate.approve', scope: 'own' }]);
+    expect(() =>
+      transition(subsidyGateMachine, record, 'approve', { actor: own, now: NOW, params: {} }),
+    ).toThrow(expect.objectContaining({ code: 'forbidden' }));
   });
 
   it('expense claim: the manager step needs approve at team scope, the Accounts step verify', () => {

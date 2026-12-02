@@ -45,6 +45,8 @@ export const PERMISSION_KEYS = [
   'projects.write',
   'projects.gate.approve',
   'projects.qc.signoff',
+  // J6: adding and reversing a project's cost lines (the owner's answer to question 1, (a)).
+  'projects.cost.write',
   'projects.schedule.write',
   'documents.read',
   'documents.write',
@@ -90,6 +92,8 @@ export const PERMISSION_KEYS = [
   'agents.autonomy.write',
   'agents.killswitch',
   'voice.use',
+  // RP1a: the report library (docs/03-roadmap-appendix/phase6.md §5, RPT-01, RPT-02).
+  'reports.read',
   'reports.export',
   'audit.read',
   'imports.write',
@@ -202,6 +206,11 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // J7: a customer's document from WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): held only by
+  // the platform's worker principal, which takes in a file sent on a chat with an open request,
+  // keeps its masked copy, and files it or queues it for a person through narrow definers, nothing
+  // more.
+  'documents.classify',
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §4, §8.2): the WhatsApp Concierge's one
   // narrow tool, held only by the Concierge's own principal for the one chat its run is bound to,
   // which offers the chat's customer free times for a visit to their own project and records the
@@ -287,6 +296,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'crm.sources.write',
   // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
   'procurement.po.approve',
+  // J6: a project's cost lines are a person's charges (phase4 §7.3, question 1 (a)).
+  'projects.cost.write',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -330,6 +341,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // J7 document collection on WhatsApp.
+  'documents.classify',
   // J9 visit reminders.
   'projects.reminders.process',
   // TC3 reconciliation.
@@ -453,6 +466,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.write': ['own', 'entity', 'all'],
   'projects.gate.approve': ['entity', 'all'],
   'projects.qc.signoff': ['entity', 'all'],
+  'projects.cost.write': ['entity', 'all'],
   'projects.schedule.write': ['entity', 'all'],
   'documents.read': ['own', 'entity', 'all'],
   'documents.write': ['own', 'entity', 'all'],
@@ -492,6 +506,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   // AU1: the sign-off, for every company, as the other agent controls.
   'agents.promotion.signoff': ['all'],
   'voice.use': ['all'],
+  // RP1a: the report library.
+  'reports.read': ['team', 'entity', 'all'],
   'reports.export': ['team', 'entity', 'all'],
   'audit.read': ['entity', 'all'],
   'imports.write': ['entity', 'all'],
@@ -538,6 +554,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // J7 document collection on WhatsApp.
+  'documents.classify': ['all'],
   // J9: the Concierge's visit tool, for the one chat its run is bound to.
   'projects.visit.propose': ['own'],
   // J9 visit reminders.

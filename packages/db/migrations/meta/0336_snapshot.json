@@ -1,5 +1,5 @@
 {
-  "id": "7866ab28-9e29-401d-b0fc-7f22cf37da7c",
+  "id": "d764a61c-61ca-4f20-958e-19573ee73162",
   "prevId": "3e1d6f8e-d3c5-4608-986b-8ff77b73d0a7",
   "version": "7",
   "dialect": "postgresql",
@@ -1964,7 +1964,7 @@
         },
         "agent_runs_filter_reason_check": {
           "name": "agent_runs_filter_reason_check",
-          "value": "\"agent_runs\".\"filter_reason\" in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours', 'choice_not_offered', 'quantity_out_of_bounds', 'line_out_of_sizing_bounds', 'amount_in_answer', 'cost_in_answer', 'quote_not_possible')"
+          "value": "\"agent_runs\".\"filter_reason\" in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours')"
         },
         "agent_runs_filtered_check": {
           "name": "agent_runs_filtered_check",

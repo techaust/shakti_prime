@@ -1,4 +1,13 @@
 import type {
+  // RP1a the report library
+  FunnelGroup,
+  QuoteOrderGroup,
+  ReportKey,
+  // J6 QC and cost lines
+  ChecklistItemKind,
+  CostLineKind,
+  QcInspectionState,
+  VendorKind,
   // F4 attendance and expense capture
   AttendanceEventType,
   AttendanceSiteKind,
@@ -357,6 +366,8 @@ export const WHATSAPP_TEMPLATE_PURPOSES = [
   'opt_out_confirmation',
   'acceptance_code',
   'quote_expired',
+  // J7 document collection on WhatsApp
+  'documents_requested',
 ] as const satisfies readonly WhatsAppTemplatePurpose[];
 
 /** The customer milestones a company's WhatsApp number tells (`WHATSAPP_MILESTONES`). */
@@ -1406,6 +1417,34 @@ export const LOAN_DISPATCH_GATES = [
   'sanctioned',
   'none',
 ] as const satisfies readonly LoanDispatchGate[];
+// J6 QC checklists, inspections and cost lines
+/** What a checklist item asks for, in the order the editor offers them. */
+export const CHECKLIST_ITEM_KINDS = [
+  'yes_no',
+  'number',
+  'text',
+  'photo_required',
+] as const satisfies readonly ChecklistItemKind[];
+
+/** A quality check's states. */
+export const QC_INSPECTION_STATES = [
+  'submitted',
+  'signed_off',
+  'rejected',
+] as const satisfies readonly QcInspectionState[];
+
+/** The kinds of a project's charge, in the order the form offers them. */
+export const COST_LINE_KINDS = [
+  'labour',
+  'contractor',
+  'other_direct',
+] as const satisfies readonly CostLineKind[];
+
+/** A vendor's kinds. */
+export const VENDOR_KINDS = ['supplier', 'contractor'] as const satisfies readonly VendorKind[];
+
+/** The most items a checklist holds (`CHECKLIST_ITEMS_MAX`). */
+export const CHECKLIST_ITEMS_MAX_WEB = 40;
 // Q1 labels
 /** What a QR label is for. */
 export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies readonly LabelKind[];
@@ -1466,3 +1505,42 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+
+// RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+/** The library's reports, in the order the library lists them (`REPORT_KEYS`). */
+export const REPORT_KEYS = [
+  'funnel',
+  'ad_roi',
+  'quote_to_order',
+  'fulfilment',
+  'project_cycle',
+  'loan_status',
+  'subsidy_status',
+  'stock_valuation',
+] as const satisfies readonly ReportKey[];
+/** How the funnel groups its leads (`FUNNEL_GROUPS`). */
+export const FUNNEL_GROUPS = [
+  'source',
+  'campaign',
+  'caller',
+] as const satisfies readonly FunnelGroup[];
+/** How quote to order groups its quotes (`QUOTE_ORDER_GROUPS`). */
+export const QUOTE_ORDER_GROUPS = [
+  'segment',
+  'caller',
+] as const satisfies readonly QuoteOrderGroup[];
+/** Every grouping a report offers, as the Activity log names them. */
+export const REPORT_GROUPS = ['source', 'campaign', 'caller', 'segment'] as const;
+/** The longest period a report reads, in days (`REPORT_PERIOD_DAYS_MAX`). */
+export const REPORT_PERIOD_DAYS_MAX = 366;
+/** The most rows each report keeps (`REPORT_ROWS_MAX`). */
+export const REPORT_ROWS_MAX = {
+  funnel: 500,
+  ad_roi: 500,
+  quote_to_order: 500,
+  fulfilment: 10,
+  project_cycle: 200,
+  loan_status: 20,
+  subsidy_status: 20,
+  stock_valuation: 2000,
+} as const satisfies Record<ReportKey, number>;

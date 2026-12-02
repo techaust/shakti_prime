@@ -460,6 +460,11 @@ export const ENTITY_TABLES = [
   'document_requirements',
   'documents',
   'identity_documents',
+  // J7: a project's asks for documents and the documents its customer sent on WhatsApp, read with
+  // the project (projects.read per scope); written by a person who writes the project, and by the
+  // platform's definers (docs/03-roadmap-appendix/phase4.md §7.5)
+  'document_requests',
+  'document_intakes',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',
@@ -548,6 +553,12 @@ export const ENTITY_TABLES = [
   // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
   'lenders',
   'customer_loans',
+  // J6: a company's checklists, read by any holder of projects.read; a project's inspections, read
+  // with it; its cost lines, read only with finance.cost.read for the company
+  // (docs/03-roadmap-appendix/phase4.md §7.3)
+  'checklists',
+  'qc_inspections',
+  'project_cost_lines',
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',
@@ -558,6 +569,12 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
+  // (projects.read for the company, or at `own` scope by a person on it)
+  // (docs/03-roadmap-appendix/phase4.md §7.1)
+  'subsidy_applications',
+  'subsidy_gates',
+  'subsidy_gate_events',
   // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)
@@ -630,6 +647,9 @@ export const CONFIG_TABLES = [
   // F1: feature flags start empty; read with any context, written with admin.flags.write
   // (feature-flags.test.ts).
   'feature_flags',
+  // J7: a company's document settings start empty (in the trial); read with any context in the
+  // company, written by an Executive (document-collection.test.ts).
+  'document_settings',
 ] as const;
 
 /**

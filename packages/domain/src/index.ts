@@ -168,6 +168,14 @@ export {
   homeResponseTimes,
   homeSales,
   salesGroupTotal,
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  agentsOverview,
+  cashGroupTotal,
+  homeAgents,
+  homeCash,
+  homeSalesBySegment,
+  homeSlas,
+  salesBySegmentGroupTotal,
 } from './queries/home/home';
 export {
   isPeriodStart,
@@ -353,6 +361,27 @@ export {
   missingDocuments,
   readDocument,
 } from './queries/documents/documents';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
+export {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from './commands/documents/intake';
+export { classifyDocument } from './commands/documents/classify';
+export { setDocumentTrial } from './commands/documents/trial';
+export {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from './commands/documents/queue';
+export {
+  listDocumentQueue,
+  readDocumentSettings,
+  readProjectDocumentAsks,
+} from './queries/documents/queue';
+export { decideFiling } from './documents/filing-decision';
+export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
 export { createCustomerLoan } from './commands/crm/loans-create';
 export { sanctionCustomerLoan } from './commands/crm/loans-sanction';
@@ -1252,6 +1281,12 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { publishChecklist } from './commands/projects/qc-checklist';
+export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
 export {
@@ -1289,6 +1324,43 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+export {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from './commands/projects/subsidy-flow';
+export {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from './commands/projects/subsidy-gates';
+export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export { exportReport } from './commands/reports/export-report';
+export {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+} from './queries/reports/index';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { bindVisitOffer } from './commands/projects/visit-bind';
 export { bookVisit } from './commands/projects/visit-book';

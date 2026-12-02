@@ -51,7 +51,11 @@ function isRestricted(key: PermissionKey): boolean {
 function needs(command: AnyCommand): PermissionKey[] {
   const own =
     typeof command.permission === 'string' ? [command.permission] : command.permission.keys;
-  return [...own, ...(command.alsoRequires ?? []).map((a) => a.permission)];
+  return [
+    ...own,
+    ...(command.alsoRequires ?? []).map((a) => a.permission),
+    ...(command.alsoRequiresByInput?.keys ?? []),
+  ];
 }
 
 const RESTRICTED: AnyCommand[] = Object.values(commands as Record<string, AnyCommand>)
@@ -140,7 +144,25 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 
+/** J6: a project's cost lines need finance.cost.read, which no agent holds. */
+const J6_COST_INPUTS: Record<string, unknown> = {
+  'projects.cost.add': {
+    entityId: 1,
+    projectId: newId(),
+    kind: 'labour',
+    quantity: '1',
+    rate: '850.00',
+  },
+  'projects.cost.reverse': { entityId: 1, lineId: newId() },
+};
+
 const INPUTS: Record<string, unknown> = {
+  // RP1a: the stock valuation's download names `finance.cost.read`.
+  'reports.report.export': {
+    report: 'stock_valuation',
+    entityId: 1,
+    filters: { asOf: '2031-01-31' },
+  },
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
@@ -405,6 +427,8 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // J6: a project's cost lines (finance.cost.read).
+  ...J6_COST_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
   ...FN4_INPUTS,
   // FN5: Accounts' step of an expense claim needs finance.expense.verify (FIN-07).
@@ -741,6 +765,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     position: 1,
     active: true,
   },
+  // J7: asking a customer for documents, and the company's trial, are people's alone.
+  'documents.request.create': { entityId: 1, projectId: newId(), stepKey: 'survey' },
+  'documents.trial.set': { entityId: 1, trial: false },
+  'documents.intake.file': {
+    entityId: 1,
+    intakeId: newId(),
+    kind: 'electricity_bill',
+    requirementKey: null,
+  },
+  'documents.intake.reject': { entityId: 1, intakeId: newId(), reason: 'Refused reason' },
+  'documents.intake.view': { entityId: 1, intakeId: newId() },
   // U2: purchase orders, goods receipts and reorder rules are changed by people only.
   ...U2_APPROVE_INPUTS,
   'procurement.po.create': {
@@ -827,6 +862,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.recon.unlink': { entityId: 1, voucherId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
+  // RP1a: a report's audited download.
+  'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -861,6 +898,23 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // J6: checklists, quality checks and cost lines are people's work in Phase 4.
+  'projects.checklist.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    stepKey: 'install',
+    items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
+  },
+  'projects.qc.submit': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneKey: 'install',
+    checklistId: newId(),
+    answers: [{ key: 'earthing', value: true }],
+  },
+  'projects.qc.signoff': { entityId: 1, inspectionId: newId() },
+  'projects.qc.reject': { entityId: 1, inspectionId: newId(), reason: 'Blurred photo' },
+  ...J6_COST_INPUTS,
   // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
   'hr.attendance.site.set': {
     entityId: 1,
@@ -908,6 +962,37 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     kind: 'leave',
   },
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
+  // J4 PM Surya Ghar and subsidy gates.
+  'projects.subsidy.open': { entityId: 1, projectId: newId() },
+  'projects.subsidy.application.update': {
+    entityId: 1,
+    projectId: newId(),
+    portalApplicationNo: null,
+    consumerNo: null,
+    discom: null,
+    sanctionedLoadKw: '3',
+    loadEnhancementRequired: false,
+    registeredOn: null,
+    feasibilityApprovedOn: null,
+    netMeterInstalledOn: null,
+    inspectedOn: null,
+  },
+  'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
+  'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
+  'projects.subsidy.load.sanction': { entityId: 1, projectId: newId() },
+  'projects.subsidy.registration.approve': { entityId: 1, projectId: newId() },
+  'projects.subsidy.feasibility.approve': { entityId: 1, projectId: newId() },
+  'projects.subsidy.agreement.sign': { entityId: 1, projectId: newId() },
+  'projects.subsidy.material.deliver': { entityId: 1, projectId: newId() },
+  'projects.subsidy.installation.complete': { entityId: 1, projectId: newId() },
+  'projects.subsidy.qc.signoff': { entityId: 1, projectId: newId() },
+  'projects.subsidy.net_meter.install': { entityId: 1, projectId: newId() },
+  'projects.subsidy.credit': { entityId: 1, projectId: newId(), creditedOn: '2097-03-10' },
+  'projects.subsidy.cancel': { entityId: 1, projectId: newId(), reason: 'customer withdrew' },
+  'projects.subsidy.gate.submit': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,
@@ -1479,6 +1564,28 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
     'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
+    // J7: a customer's WhatsApp document, taken in, kept masked and filed or queued by the
+    // platform alone, and the ask for documents it sends.
+    'documents.request.deliver': { entityId: 1, requestId: newId(), documents: 'Refused words' },
+    'documents.intake.receive': { entityId: 1, fileId: newId() },
+    'documents.intake.scan': { entityId: 1, intakeId: newId() },
+    'documents.intake.mask': {
+      entityId: 1,
+      intakeId: newId(),
+      fileId: newId(),
+      stored: {
+        bucket: 'refused',
+        key: '1/customer_document/x.jpg',
+        contentType: 'image/jpeg',
+        size: 1,
+        sha256: 'a'.repeat(64),
+      },
+    },
+    'documents.intake.classify': {
+      entityId: 1,
+      intakeId: newId(),
+      answer: { kind: 'electricity_bill', confidence: 0.9 },
+    },
     // J9: the visit reminders the day before, the platform's alone.
     'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.

@@ -1,5 +1,15 @@
 import {
+  // RP1a the report library
+  FUNNEL_GROUPS as CONTRACT_FUNNEL_GROUPS,
+  QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
+  REPORT_KEYS as CONTRACT_REPORT_KEYS,
+  REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
+  REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   DOCUMENT_FLOWS,
+  // J7 document collection on WhatsApp
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REQUEST_SEND_OUTCOMES,
+  DOCUMENT_REVIEW_REASONS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEP_KEYS,
@@ -200,6 +210,12 @@ import {
   MilestoneStateSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
+  // J6 QC and cost lines
+  CHECKLIST_ITEMS_MAX,
+  ChecklistItemKindSchema,
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectStateSchema,
   // Q1 labels
   LABEL_REPRINT_MAX,
@@ -209,6 +225,13 @@ import {
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  // RP1a the report library
+  FUNNEL_GROUPS,
+  QUOTE_ORDER_GROUPS,
+  REPORT_GROUPS,
+  REPORT_KEYS,
+  REPORT_PERIOD_DAYS_MAX,
+  REPORT_ROWS_MAX,
   COMMISSION_BASES,
   CONTRASTS,
   FIRST_CONTACT_SLA_MAX,
@@ -390,6 +413,12 @@ import {
   ACTIVE_LOAN_STATE_VALUES,
   CUSTOMER_LOAN_STATES as CUSTOMER_LOAN_STATES_WEB,
   LOAN_DISPATCH_GATES as LOAN_DISPATCH_GATES_WEB,
+  // J6 QC and cost lines
+  CHECKLIST_ITEM_KINDS,
+  CHECKLIST_ITEMS_MAX_WEB,
+  COST_LINE_KINDS,
+  QC_INSPECTION_STATES as QC_INSPECTION_STATES_WEB,
+  VENDOR_KINDS,
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   AGEING_KINDS as AGEING_KINDS_WEB,
@@ -411,6 +440,12 @@ import {
   DOCUMENT_STEPS as DOCUMENT_STEPS_WEB,
   SENSITIVE_DOCUMENT_KINDS as SENSITIVE_DOCUMENT_KINDS_WEB,
 } from './document-values';
+// J7 document collection on WhatsApp
+import {
+  DOCUMENT_INTAKE_STATES as DOCUMENT_INTAKE_STATES_WEB,
+  DOCUMENT_REQUEST_SEND_OUTCOMES as DOCUMENT_REQUEST_SEND_OUTCOMES_WEB,
+  DOCUMENT_REVIEW_REASONS as DOCUMENT_REVIEW_REASONS_WEB,
+} from './document-collection-values';
 import {
   BARCODE_MAX_LENGTH,
   ITEM_SPEC_FIELDS,
@@ -542,6 +577,10 @@ describe('the contract values copied for the browser', () => {
     // J3 customer documents and requirements
     expect(DOCUMENT_KINDS_WEB).toEqual(DOCUMENT_KINDS);
     expect(SENSITIVE_DOCUMENT_KINDS_WEB).toEqual(SENSITIVE_DOCUMENT_KINDS);
+    // J7 document collection on WhatsApp
+    expect(DOCUMENT_INTAKE_STATES_WEB).toEqual(DOCUMENT_INTAKE_STATES);
+    expect(DOCUMENT_REVIEW_REASONS_WEB).toEqual(DOCUMENT_REVIEW_REASONS);
+    expect(DOCUMENT_REQUEST_SEND_OUTCOMES_WEB).toEqual(DOCUMENT_REQUEST_SEND_OUTCOMES);
     expect(DOCUMENT_REQUIREMENT_KEYS_WEB).toEqual(DOCUMENT_REQUIREMENT_KEYS);
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
@@ -596,6 +635,12 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_LOAN_STATES_WEB).toEqual(CONTRACT_CUSTOMER_LOAN_STATES);
     expect(ACTIVE_LOAN_STATE_VALUES).toEqual(CONTRACT_ACTIVE_LOAN_STATES);
     expect(LOAN_DISPATCH_GATES_WEB).toEqual(CONTRACT_LOAN_DISPATCH_GATES);
+    // J6 QC and cost lines
+    expect(CHECKLIST_ITEM_KINDS).toEqual(ChecklistItemKindSchema.options);
+    expect(QC_INSPECTION_STATES_WEB).toEqual(QcInspectionStateSchema.options);
+    expect(COST_LINE_KINDS).toEqual(CostLineKindSchema.options);
+    expect(VENDOR_KINDS).toEqual(VendorKindSchema.options);
+    expect(CHECKLIST_ITEMS_MAX_WEB).toBe(CHECKLIST_ITEMS_MAX);
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);
@@ -671,6 +716,17 @@ describe('the contract values copied for the browser', () => {
       ScoreRuleInput.safeParse({ factor: 'age_days', match: { maxDays: 1 }, points }).success;
     expect([rule(SCORE_POINTS_LIMIT), rule(-SCORE_POINTS_LIMIT)]).toEqual([true, true]);
     expect([rule(SCORE_POINTS_LIMIT + 1), rule(-SCORE_POINTS_LIMIT - 1)]).toEqual([false, false]);
+  });
+
+  it('match the report library’s keys, groupings and limits (RP1a)', () => {
+    expect(REPORT_KEYS).toEqual(CONTRACT_REPORT_KEYS);
+    expect(FUNNEL_GROUPS).toEqual(CONTRACT_FUNNEL_GROUPS);
+    expect(QUOTE_ORDER_GROUPS).toEqual(CONTRACT_QUOTE_ORDER_GROUPS);
+    expect([...REPORT_GROUPS].sort()).toEqual(
+      [...new Set([...CONTRACT_FUNNEL_GROUPS, ...CONTRACT_QUOTE_ORDER_GROUPS])].sort(),
+    );
+    expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
+    expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
   });
 
   it('give each sizing measurement the range the contract accepts', () => {

@@ -999,6 +999,36 @@ export const PROJECT_JOURNEY = {
 } as const;
 
 /**
+ * J6's QC and cost journeys (qc-costs.spec.ts), written by the seed (`e2e/setup/qc-costs.ts`)
+ * afresh each run: in company 1, a quality checklist for the commercial solar step "Installation
+ * check" (a step no other journey's project has), and per journey project a project of a customer
+ * of its own with that step open, run by the Project Manager. The Project Manager fills and submits
+ * its check, the Executive signs it off and adds and reverses a labour charge. Every name and
+ * figure here is a test value for these journeys alone.
+ */
+export const QC_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': 'JRN/PRJ/2098-99/0031',
+    'desktop-dark': 'JRN/PRJ/2098-99/0032',
+    phone: 'JRN/PRJ/2098-99/0033',
+  },
+  ids: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e60200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e60201',
+    phone: '01990000-0000-7000-8000-0000e2e60202',
+  },
+  stepKey: 'jrn_qc_check',
+  stepTitle: 'Installation check',
+  items: {
+    earthing: 'Earthing done',
+    voltage: 'Output voltage',
+    panels: 'Panels from the front',
+  },
+  customer: 'Journey quality check customer',
+} as const;
+
+/**
  * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
@@ -1137,6 +1167,60 @@ export const SCHEDULE_JOURNEY = {
   awayDay: Record<ProjectName, string>;
   [key: string]: unknown;
 };
+
+/**
+ * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
+ * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
+ * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * company has an approved template for asking. Every name and number is a test value.
+ */
+export const DOCUMENT_COLLECTION_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': {
+      projectNo: 'JWD/PRJ/2026-27/0001',
+      customer: 'Journey WhatsApp papers, light',
+      phone: '+919876540061',
+    },
+    'desktop-dark': {
+      projectNo: 'JWD/PRJ/2026-27/0002',
+      customer: 'Journey WhatsApp papers, dark',
+      phone: '+919876540062',
+    },
+    phone: {
+      projectNo: 'JWD/PRJ/2026-27/0003',
+      customer: 'Journey WhatsApp papers, phone',
+      phone: '+919876540063',
+    },
+  },
+  template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+} as const;
+
+/**
+ * J4: per journey project, a PM Surya Ghar project of company 1 whose subsidy flow is at the
+ * feasibility stage (`e2e/setup/subsidy.ts`): the portal registration approved, the sanctioned load
+ * recorded and the load letter filed. The Project Manager sends the feasibility gate, the General
+ * Manager returns it with a reason, the Project Manager sends it again and the General Manager
+ * records the approval, which locks the load. Every name here is a test value for these journeys.
+ */
+export const SUBSIDY_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0141',
+    'desktop-dark': 'JRN/PRJ/2098-99/0142',
+    phone: 'JRN/PRJ/2098-99/0143',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e40100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e40101',
+    phone: '01990000-0000-7000-8000-0000e2e40102',
+  },
+  customer: 'Journey rooftop customer',
+  village: 'Journey village',
+  load: '5.00',
+  returnReason: 'The load letter is not signed by the electricity company',
+} as const;
 
 /**
  * J9 visit booking (visits.spec.ts, setup/visits.ts): per project, in company 1, a customer who

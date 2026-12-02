@@ -266,6 +266,20 @@ import {
   unfileDocument,
   viewDocument,
 } from '../commands/documents/documents';
+// J7 document collection on WhatsApp.
+import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
+import {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from '../commands/documents/intake';
+import { classifyDocument } from '../commands/documents/classify';
+import { setDocumentTrial } from '../commands/documents/trial';
+import {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from '../commands/documents/queue';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 import {
   confirmTallySnapshot,
@@ -327,6 +341,10 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// J6 QC checklists, inspections and cost lines.
+import { publishChecklist } from '../commands/projects/qc-checklist';
+import { rejectQc, signoffQc, submitQc } from '../commands/projects/qc-inspections';
+import { addCostLine, reverseCostLine } from '../commands/projects/cost-lines';
 // F4 attendance and expense capture.
 import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
 import {
@@ -362,6 +380,31 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// J4 PM Surya Ghar and subsidy gates.
+import {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from '../commands/projects/subsidy-flow';
+import {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from '../commands/projects/subsidy-gates';
+// RP1a the report library.
+import { exportReport } from '../commands/reports/export-report';
 // J9 visit booking.
 import { bindVisitOffer } from '../commands/projects/visit-bind';
 import { bookVisit } from '../commands/projects/visit-book';
@@ -626,6 +669,17 @@ export const commands = Object.freeze({
   [unfileDocument.name]: unfileDocument,
   [viewDocument.name]: viewDocument,
   [setDocumentRequirement.name]: setDocumentRequirement,
+  // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+  [requestDocuments.name]: requestDocuments,
+  [deliverDocumentRequest.name]: deliverDocumentRequest,
+  [receiveDocumentIntake.name]: receiveDocumentIntake,
+  [scanDocumentIntake.name]: scanDocumentIntake,
+  [maskDocumentIntake.name]: maskDocumentIntake,
+  [classifyDocument.name]: classifyDocument,
+  [setDocumentTrial.name]: setDocumentTrial,
+  [fileDocumentIntake.name]: fileDocumentIntake,
+  [rejectDocumentIntake.name]: rejectDocumentIntake,
+  [viewDocumentIntake.name]: viewDocumentIntake,
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
   [ingestTallyBatch.name]: ingestTallyBatch,
   [recordTallySnapshot.name]: recordTallySnapshot,
@@ -702,6 +756,13 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+  [publishChecklist.name]: publishChecklist,
+  [submitQc.name]: submitQc,
+  [signoffQc.name]: signoffQc,
+  [rejectQc.name]: rejectQc,
+  [addCostLine.name]: addCostLine,
+  [reverseCostLine.name]: reverseCostLine,
   // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
   [setAttendanceSite.name]: setAttendanceSite,
   [checkIn.name]: checkIn,
@@ -727,6 +788,27 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+  [openSubsidy.name]: openSubsidy,
+  [updateSubsidyApplication.name]: updateSubsidyApplication,
+  [enhanceSubsidyLoad.name]: enhanceSubsidyLoad,
+  [completeSubsidySurvey.name]: completeSubsidySurvey,
+  [sanctionSubsidyLoad.name]: sanctionSubsidyLoad,
+  [approveSubsidyRegistration.name]: approveSubsidyRegistration,
+  [approveSubsidyFeasibility.name]: approveSubsidyFeasibility,
+  [signSubsidyAgreement.name]: signSubsidyAgreement,
+  [deliverSubsidyMaterial.name]: deliverSubsidyMaterial,
+  [completeSubsidyInstallation.name]: completeSubsidyInstallation,
+  [signoffSubsidyQc.name]: signoffSubsidyQc,
+  [installSubsidyNetMeter.name]: installSubsidyNetMeter,
+  [creditSubsidy.name]: creditSubsidy,
+  [cancelSubsidy.name]: cancelSubsidy,
+  [submitSubsidyGate.name]: submitSubsidyGate,
+  [resubmitSubsidyGate.name]: resubmitSubsidyGate,
+  [approveSubsidyGate.name]: approveSubsidyGate,
+  [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+  [exportReport.name]: exportReport,
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
   [bindVisitOffer.name]: bindVisitOffer,
   [bookVisit.name]: bookVisit,
