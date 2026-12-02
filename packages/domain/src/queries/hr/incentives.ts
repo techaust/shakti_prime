@@ -90,9 +90,9 @@ interface AccrualRow extends Record<string, unknown> {
 /**
  * Each earned or nil accrual of a company's month the reader reads, with its state now (its newest
  * row, found on `incentive_accruals_movement_unique`). `payeeAfter` keeps to payees after it, and
- * `payee` to one.
+ * `payee` to one. Exported so the plans can be read (`tests/spike/incentives-explain.ts`).
  */
-function monthAccrualsSql(
+export function monthAccrualsSql(
   entityId: number,
   month: string,
   filter: { payeeAfter?: string; payee?: { kind: IncentivePayeeKind; id: string } },
