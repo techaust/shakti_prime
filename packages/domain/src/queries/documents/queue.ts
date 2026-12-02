@@ -12,9 +12,10 @@ import {
   type ProjectDocumentAsksInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, gt, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { toDocumentRequestDto } from '../../commands/documents/request';
+import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 
 /*
  * J7 Documents waiting for a person and a project's asks (docs/03-roadmap-appendix/phase4.md §7.5
@@ -25,17 +26,18 @@ import { toDocumentRequestDto } from '../../commands/documents/request';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
 
-/** The cursor of a queue item: when it came in and its id. */
-const cursorOf = (at: Date, id: string): string => `${at.toISOString()}|${id}`;
+/** The cursor of a queue item: when it came in, to the microsecond, and its id. */
+const cursorOf = (at: string, id: string): string => `${at}|${id}`;
 
-function parseCursor(cursor: string | null | undefined): { at: Date; id: string } | undefined {
+function parseCursor(cursor: string | null | undefined): { at: SQL; id: string } | undefined {
   if (cursor === null || cursor === undefined) return undefined;
-  const [at, id] = cursor.split('|');
-  const when = new Date(at ?? '');
-  if (id === undefined || Number.isNaN(when.getTime()) || !z.uuid().safeParse(id).success) {
+  const [rawAt, rawId] = cursor.split('|');
+  const at = CursorTimeSchema.safeParse(rawAt);
+  const id = z.uuid().safeParse(rawId);
+  if (!at.success || !id.success) {
     throw new DomainError('validation_failed', 'not a queue cursor');
   }
-  return { at: when, id };
+  return { at: cursorTime(at.data), id: id.data };
 }
 
 /**
@@ -64,6 +66,7 @@ export function documentQueueQuery(ctx: Pick<RequestContext, 'tx'>, input: ListD
       senderIsCustomer: i.senderIsCustomer,
       sensitive: i.sensitive,
       createdAt: i.createdAt,
+      createdKey: microsecondText(i.createdAt),
     })
     .from(i)
     .innerJoin(r, and(eq(r.id, i.requestId), eq(r.entityId, i.entityId)))
@@ -110,7 +113,7 @@ export async function listDocumentQueue(
         receivedAt: row.createdAt.toISOString(),
       }),
     ),
-    next: rows.length > DOCUMENT_QUEUE_PAGE && last ? cursorOf(last.createdAt, last.id) : null,
+    next: rows.length > DOCUMENT_QUEUE_PAGE && last ? cursorOf(last.createdKey, last.id) : null,
     canFileSensitive: sensitiveRead,
   };
 }

@@ -5,6 +5,7 @@ import {
   RequestPurchaseOrderPdfInput,
   GoodsReceiptPageDto,
   hasGrant,
+  IdSchema,
   ListGoodsReceiptsInput,
   ListPurchaseOrdersInput,
   ListReorderRulesInput,
@@ -27,6 +28,7 @@ import { purchaseOrderPdfFileId } from '../../procurement/po-pdf';
 import { purchaseOrderTotals } from '../../procurement/po-totals';
 import { getStoredFile, type StoredFile } from '../files/file-queries';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { readsRates } from './vendor-read';
 
@@ -93,13 +95,15 @@ interface OrderRow extends Record<string, unknown> {
   expectedAt: string | null;
   lineCount: number;
   createdAt: Date | string;
+  /** `created_at` to the microsecond, for the cursor. */
+  createdKey: string;
 }
 
 const ORDER_ROW = sql`
   select p.id, p.entity_id as "entityId", p.po_no as "poNo", v.name as "vendorName",
          w.name as "hubName", p.state, p.source, p.expected_at::text as "expectedAt",
          (select count(*)::int from po_lines l where l.po_id = p.id) as "lineCount",
-         p.created_at as "createdAt"
+         p.created_at as "createdAt", ${microsecondText(sql`p.created_at`)} as "createdKey"
     from purchase_orders p
     join vendors v on v.id = p.vendor_id
     join warehouses w on w.id = p.deliver_to_warehouse_id`;
@@ -120,7 +124,7 @@ function rowOf(row: OrderRow, now: Date): PurchaseOrderRowDto {
   };
 }
 
-const OrderCursor = z.object({ at: z.string(), id: z.string() }).strict();
+const OrderCursor = z.object({ at: CursorTimeSchema, id: IdSchema }).strict();
 
 /**
  * Procurement › Orders: a company's orders in one state, newest first, a page at a time by
@@ -138,7 +142,7 @@ export async function listPurchaseOrders(
   const after = input.cursor === undefined ? undefined : decodeCursor(OrderCursor, input.cursor);
   const rows = (await ctx.tx.execute(sql`${ORDER_ROW}
      where p.entity_id = ${input.entityId} and p.state = ${input.state}
-       ${after === undefined ? sql`` : sql`and (p.created_at, p.id) < (${after.at}::timestamptz, ${after.id}::uuid)`}
+       ${after === undefined ? sql`` : sql`and (p.created_at, p.id) < (${cursorTime(after.at)}, ${after.id}::uuid)`}
      order by p.created_at desc, p.id desc
      limit ${input.limit + 1}`)) as unknown as OrderRow[];
   const alerts = (await ctx.tx.execute(sql`${ORDER_ROW}
@@ -158,7 +162,7 @@ export async function listPurchaseOrders(
     items: page.map((r) => rowOf(r, now)),
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor({ at: new Date(last.createdAt).toISOString(), id: last.id })
+        ? encodeCursor({ at: last.createdKey, id: last.id })
         : null,
     reorderAlerts: alerts.map((r) => rowOf(r, now)),
     counts: Object.fromEntries(
@@ -358,7 +362,7 @@ export async function getReceiveGoods(
   return ReceiveGoodsDto.parse({ order, bins });
 }
 
-const ReceiptCursor = z.object({ at: z.string(), id: z.string() }).strict();
+const ReceiptCursor = z.object({ at: CursorTimeSchema, id: IdSchema }).strict();
 
 /**
  * Procurement › Receipts: a company's goods receipts, newest first, a page at a time by
@@ -375,7 +379,8 @@ export async function listGoodsReceipts(
   const rows = (await ctx.tx.execute(sql`
     select r.id, r.entity_id as "entityId", r.grn_no as "grnNo", r.po_id as "purchaseOrderId",
            p.po_no as "poNo", v.name as "vendorName", w.name as "hubName", r.state,
-           r.received_at as "receivedAt", rb.display_name as "receivedByName",
+           r.received_at as "receivedAt", ${microsecondText(sql`r.received_at`)} as "receivedKey",
+           rb.display_name as "receivedByName",
            r.vendor_invoice_no as "vendorInvoiceNo",
            (select count(*)::int from goods_receipt_lines l where l.receipt_id = r.id) as "lineCount",
            (select count(*)::int from serials s
@@ -388,19 +393,28 @@ export async function listGoodsReceipts(
       left join principals rb on rb.id = r.received_by
      where r.entity_id = ${input.entityId}
        ${input.purchaseOrderId === undefined ? sql`` : sql`and r.po_id = ${input.purchaseOrderId}`}
-       ${after === undefined ? sql`` : sql`and (r.received_at, r.id) < (${after.at}::timestamptz, ${after.id}::uuid)`}
+       ${after === undefined ? sql`` : sql`and (r.received_at, r.id) < (${cursorTime(after.at)}, ${after.id}::uuid)`}
      order by r.received_at desc, r.id desc
      limit ${input.limit + 1}`)) as unknown as (Record<string, unknown> & {
     id: string;
     receivedAt: Date;
+    receivedKey: string;
   })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return GoodsReceiptPageDto.parse({
-    items: page.map((r) => ({ ...r, receivedAt: new Date(r.receivedAt).toISOString() })),
+    items: page.map((r) => {
+      // The cursor's key stays out of the row.
+      const row: Record<string, unknown> = {
+        ...r,
+        receivedAt: new Date(r.receivedAt).toISOString(),
+      };
+      delete row.receivedKey;
+      return row;
+    }),
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor({ at: new Date(last.receivedAt).toISOString(), id: last.id })
+        ? encodeCursor({ at: last.receivedKey, id: last.id })
         : null,
   });
 }
