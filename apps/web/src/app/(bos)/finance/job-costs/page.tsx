@@ -33,9 +33,8 @@ export default async function JobCostsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId, can } = await screenAccess(
-    navRequires('finance-job-costs'),
-  );
+  const guard = screenAccess(navRequires('finance-job-costs'));
+  const { principal, access, activeEntityId, can } = await guard;
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();

@@ -17,7 +17,8 @@ export interface JobCostParams {
   from?: string | undefined;
   to?: string | undefined;
   segment?: Segment | 'none' | undefined;
-  engineerId?: string | 'none' | undefined;
+  /** An engineer's id, or `none` for the jobs no engineer visited. */
+  engineerId?: string | undefined;
   state?: SalesOrderState | undefined;
   cursor?: string | undefined;
 }
