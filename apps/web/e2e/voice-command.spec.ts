@@ -140,8 +140,8 @@ test.describe('as an Executive', () => {
     // The callback is on the lead's customer, for the colleague named.
     const account = seededUsers().voiceCommands.callbackAccounts[project];
     await page.goto(`/customers/${account}?company=${String(J.company.entityId)}`);
-    const tasks = page.locator('#account-tasks');
-    await expect(tasks).toContainText(`for ${J.person}`);
+    const tasks = page.getByRole('region', { name: 'Tasks' });
+    await expect(tasks).toContainText(`For ${J.person}`);
   });
 });
 
