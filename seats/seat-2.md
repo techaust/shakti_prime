@@ -178,3 +178,11 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: report: vc1-voice-command prepped
 note: VC1's first prep against main (the lead accepted its fix round d0e43b1a5; no re-check). Take origin/main (30060024c, J7 #359 merged, or later) by a merge commit (slice-integration §5): VC1's migrations (0336–0339 on the branch) move after main's last (0344) with renumber-migrations.mjs and journal times after main's; DATABASE §6's Built number corrected (review L5). Check every function, check and key VC1 redefines against main's latest (none expected beyond its own; confirm app.platform_only_permissions() is untouched, the lead-anonymise trigger is its own, and VOICE_SESSION_MODES and the agent refusal sweep keep main's entries). Review M2: measure /inventory/serials/[id] after the merge and raise its js-budget by 1 kB only if it is over, with the measure in the reason (checks file). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: vc1-voice-command prepped.
+
+lane: 364
+role: prep
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command prepped
+note: VC1's prep continues (lane 361 blocked at the slice's own journey; parts 1–4 passed on 90471cbba). Fix the three things the prep found, each its own commit: voice-command.spec.ts reads the Tasks section (page.getByRole('region', { name: 'Tasks' }) or the section by aria-labelledby), not its heading; the journey seed's Command sessions leave the Executive's and the General Manager's minutes for today as they were (put each seeded session's minutes back to 0 in the seed's owner transaction, or start them outside today's window), so voice.spec.ts sees 30 minutes left; shrink-0 on the mode radio in voice-screen.tsx (:354, :363). If main has moved past 30060024c, take it in first (renumber after its last). Rerun the parts those fixes touch (lint, typecheck, unit), then the journeys and the Linux baselines, each project on a fresh database, update then verify; voice-start changes only for the third mode. Report: vc1-voice-command prepped.
