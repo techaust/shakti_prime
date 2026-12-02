@@ -230,6 +230,14 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'finance.expense.verify': { ...EXEC, accounts: 'entity' },
   'hr.employee.write': { ...EXEC, hr_admin: 'all' },
   'hr.attendance.manage': { ...EXEC, hr_admin: 'all' },
+  // HR2 attendance review: a team's attendance, or a company's.
+  'hr.attendance.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    project_manager: 'entity',
+    hr_admin: 'all',
+  },
   // F4 attendance: every staff role checks in and out for itself.
   'hr.attendance.record': {
     executive: 'own',

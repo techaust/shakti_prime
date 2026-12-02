@@ -121,6 +121,12 @@ export const attendanceEvents = pgTable(
     // One event per selfie: a push retried under a new id is refused, never recorded twice.
     uniqueIndex('attendance_events_selfie_unique').on(t.selfieFileId),
     index('attendance_events_employee_idx').on(t.employeeId, t.occurredAt.desc(), t.id),
+    // HR2: a review names its check-in with the company; the company's check-ins waiting for
+    // review, oldest first.
+    unique('attendance_events_id_entity_unique').on(t.id, t.entityId),
+    index('attendance_events_review_queue_idx')
+      .on(t.entityId, t.occurredAt, t.id)
+      .where(sql`${t.needsReview}`),
     index('attendance_events_site_idx').on(t.attendanceSiteId),
     index('attendance_events_project_idx').on(t.projectId),
     index('attendance_events_customer_site_idx').on(t.customerSiteId),

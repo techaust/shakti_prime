@@ -58,6 +58,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // HR2 attendance review.
+  'hr.attendance.read': 'See the attendance of their team or company',
   // F4 attendance and expense capture.
   'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',

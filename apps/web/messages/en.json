@@ -5079,6 +5079,7 @@
       "finance_expense_verify": "Give the final Accounts approval of expense claims",
       "hr_employee_write": "Keep employee records",
       "hr_attendance_manage": "Manage attendance",
+      "hr_attendance_read": "See the attendance of their team or company",
       "hr_leave_approve": "Approve leave",
       "hr_incentive_manage": "Manage incentives",
       "hr_export": "Download salary and incentive sheets",

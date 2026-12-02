@@ -148,6 +148,8 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export { regularisations, attendanceEventReviews } from './attendance-review';
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
 export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).

@@ -2353,6 +2353,20 @@
       "when": 1796170581880,
       "tag": "0335_fn5_expense_guard_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1796196683911,
+      "tag": "0336_hr2_attendance_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1796196702058,
+      "tag": "0337_hr2_attendance_review_rls",
+      "breakpoints": true
     }
   ]
 }
