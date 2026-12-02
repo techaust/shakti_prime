@@ -218,6 +218,15 @@ export type ConfirmVoiceCommandInput = z.infer<typeof ConfirmVoiceCommandInput>;
 export const DiscardVoiceCommandInput = z.object({ groupId: IdSchema }).strict();
 export type DiscardVoiceCommandInput = z.infer<typeof DiscardVoiceCommandInput>;
 
+/**
+ * A decision on a `/voice` card (the server actions): the proposal or the group, and the companies
+ * of the group's proposals, which the request then covers.
+ */
+export const VoiceCommandDecisionInput = z
+  .object({ id: IdSchema, entityIds: z.array(EntityIdSchema).min(1).max(32) })
+  .strict();
+export type VoiceCommandDecisionInput = z.infer<typeof VoiceCommandDecisionInput>;
+
 /** A decision on a group: the reading confirmed (none for a discard) and how many were put aside. */
 export const VoiceCommandDecisionDto = z
   .object({

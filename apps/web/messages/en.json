@@ -7499,6 +7499,8 @@
       "askHint": "Shakti answers from the records you can see, and shows where each answer comes from.",
       "teach": "Teach Shakti how we work",
       "teachHint": "Shakti asks you questions, then drafts Playbook rules for you to check and save.",
+      "command": "Tell Shakti what to set up",
+      "commandHint": "Say a callback, a follow-up or who should take a lead. You confirm each one on the screen before it is done.",
       "recording": "May Shakti keep a recording of this talk?",
       "recordingHint": "A recording is kept only for a Teach talk, in the Knowledge Vault, for the Executive only.",
       "recordYes": "Yes, keep a recording",
@@ -7549,6 +7551,28 @@
     "recording": {
       "fileName": "Teach session {date}.wav",
       "title": "Teach session of {date}"
+    },
+    "command": {
+      "heading": "Waiting for you to confirm",
+      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "cardLabel": "Spoken task",
+      "chooseLabel": "Spoken task with a choice",
+      "choose": "Which one did you mean?",
+      "chooseFirst": "Choose one, then tap Confirm.",
+      "confirmCommand": "Confirm",
+      "discard": "Discard",
+      "confirmed": "Confirmed. It is done.",
+      "discarded": "Put aside. Nothing was done.",
+      "expired": "This was not confirmed in time, so nothing was done.",
+      "callback": "A callback",
+      "followUp": "A follow-up",
+      "you": "you",
+      "unknownLead": "a lead you can no longer see",
+      "unknownPerson": "a person you can no longer see",
+      "task": "{kind} for {person} on {customer}'s lead, {day} at {time}.",
+      "taskInVillage": "{kind} for {person} on {customer}'s lead in {village}, {day} at {time}.",
+      "giveLead": "Give {customer}'s lead to {person}.",
+      "assignInVillage": "Give {customer}'s lead in {village} to {person}."
     }
   },
   "procurement": {
