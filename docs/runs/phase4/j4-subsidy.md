@@ -385,3 +385,61 @@ Each picture was measured against its committed one, and I opened crops of every
 - No picture shows today's date or a value that changes from run to run.
 
 **Carried from the earlier prep, still open for the lead:** the return dialog's picture records a stale reason error and the page's masks drawn across the dialog (J4's own picture, the slice's call); and whichever of TC3 and J4 merges second checks `data-docs.test.ts`'s planned example again (it still names `payments` as planned, a table TC3's fixture writes).
+
+### Integration ahead-prep after J6, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/j4-subsidy`, branch `prep/j4-subsidy`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+Opus 5.5 at high. From `8761727f` (the pre-merge commit, saved in `../j4-subsidy-premerge.sha`), two merge commits, as slice-integration §5 and its ahead-prep paragraph say:
+- **`faed7c51`** takes `main` `44b76268` (F4 #349, AU1 #351 and the documents since `c17dedb5`). Conflicts: the command registry through `merge-union.py` (J4's and AU1's blocks, one hunk, read); `en.json` through `merge-json.py` (no key changed on both sides); the copy-lint config through `merge-copylint.py`; `js-budget.json`, the generated data documents, the migration meta and ten pictures took `main`'s side. `pnpm install --offline --frozen-lockfile` after it.
+- **`ec1350a2`** takes `prep/j6-qc-costs` at `318062c43` (AU1, TC3, J9, FN5 and J6; both parents of `main`'s `44b76268` are in it). The copy-lint config's marker was renamed to `>>>>>>> origin/main` before `merge-copylint.py`; `en.json` through `merge-json.py`, which kept FN5's `activity.fields.rejectionReason` ("Reason for rejecting") over J4's ("Why it was returned"), a label that reads right for a returned gate too; 15 lists through `merge-union.py`, every printed hunk read. By hand:
+  - `activity-details.tsx`: the union left J4's `case 'subsidyGateState': {` before TC3's cases; one block now, its comment naming J4.
+  - `client-namespaces.ts`: one `/projects` entry with J6's `files` and J4's `documents` and `subsidy`.
+  - The project page and `screens/projects.ts`: the tabs are Steps, Subsidy, Quality checks, Costs. J6's rule stands (the Costs address is not found without `finance.cost.read`), and J4's (the Subsidy tab only on a PM Surya Ghar project, which opens on it; any other tab falls back to Steps). `writes` is J6's; J4's panel keeps its own grant check.
+  - `audit.ts`: J4 and FN5 each listed `rejectionReason` as `text` in `FIELD_KINDS`; FN5's one line stays, with a note where J4's was.
+  - DATABASE's index list and SECURITY's project section: both sides kept, J6's and J9's first; J4's paragraph now says it signs a flow's QC with `projects.qc.signoff` as J6 does, since J6 is that permission's first user.
+  - Matrix fixture: TC3's `reconciliation_links` and `payments` rows took offsets `0xd0` and `0xd1`, where J4's project and application sat (different tables, so no clash in a table, but two rows on one offset); J4's four rows move to `0xd8` to `0xdb`, used nowhere else.
+- **`.env`:** every URL stays on 54331.
+
+**Migrations:** `pnpm install` first, then `renumber-migrations.mjs 318062c43 8761727f`:
+- 0317_j4_subsidy → **0339**
+- 0318_j4_subsidy_rls → **0340**
+
+Their journal times are 1796170585880 and 1796170586880, after J6's 0338 (1796170584880); the journal has 341 entries in order, no stale `03xx_j4_*` file is left, and both files' SQL is byte for byte the slice's own. `pnpm db:generate` reported "No schema changes, nothing to migrate"; `db:docs` and `machines:docs` were run again. DATABASE's six J4 citations now name 0339 and 0340; F4's own 0317 and 0318 citations are untouched.
+
+**Redefinitions checked against `318062c43`'s latest:**
+- J4's migrations create three tables (`subsidy_applications`, `subsidy_gates`, `subsidy_gate_events`), their foreign keys, indexes, policies and triggers, and five functions (`app.open_subsidy_flow`, `app.subsidy_module_lines`, `app.subsidy_applications_guard`, `app.subsidy_gates_guard`, `app.subsidy_gates_history`). None of these names appears in migrations 0317 to 0338. They alter no table but their own.
+- J4 redefines nothing on the watch list: not `app.platform_only_permissions()` (F4's, AU1's, TC3's, FN5's and J6's latest stand as on `318062c43`), `app.file_purpose_grant()` or `files_purpose_check`, the notice checks, `app.next_document_no()` or `document_sequences_doc_type_check`, `app.role_may_hold()`, or the WhatsApp milestone functions (J9's 0331 stays their latest).
+- The definers J4 calls (`app.project_missing_documents()`, `app.project_is_mine()`, `app.has_perm()`, `app.request_is_person()`, `app.entity_ids()`, `app.user_id()`, `app.set_updated_at()`, `app.raise_append_only()`) are not redefined in 0317 to 0338, and none of those migrations alters `projects`, `project_milestones`, `entities` or `principals`, which J4's keys and functions read. J6's `project_milestones_qc_guard` trigger does not reach J4, which never writes `project_milestones`.
+- Shared lists grepped for a key used twice, none found: the four JSON files by raw parse (`en.json`, the copy-lint config, `js-budget.json`, the journal); the command names (364); `nav.ts` (60 ids, 60 hrefs); the event catalogue (119); the journey users (18 signed-in keys); `FIELD_KINDS` after the change above; the journey numbers (J4's `JRN/PRJ/2098-99/0141` to `0143` and their orders are its own); the fixed-id prefixes (`0000e2e4` is J4's alone; J6 has `e2e6`, J9 `e2e9`). `audit.ts`'s `ACTIONS` lists `catalogue.pump_curve.set` twice, already so on `318062c43`.
+- Typecheck right after the merge: 12 of 12.
+
+**What the merge broke, fixed:**
+- `62b32119`: my resolution of the project page in Prettier's form; and J4's `/projects/subsidy` budget entry (202 kB), which taking `main`'s whole `js-budget.json` in the first merge had dropped.
+- `b316f8f0`: TC3 made `data-docs.test.ts`'s planned-on-built example `subsidy_applications }o--|| projects`, which J4 builds; the example is now F3's `surveys }o--|| projects`.
+- `98680278`: J6's `project-qc.test.ts` pins `visibleProjectTabs()`; its lists now hold J4's Subsidy tab, with a comment that the page leaves it out on a standard project.
+- `2a4177d5`: `/price-master` measured 253.1 kB against 253 with J4's Subsidy approvals menu entry beside FN5's, J9's, TC3's and AU1's, so its budget is 254 kB (1 kB, the menu-share rule). J4's earlier raise of `/inventory/stock/[entityId]/[itemId]` is dropped: it passes without it (252.6 of 253 kB).
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340):
+- **`install lint format copylint generated typecheck`** (on `62b32119`; the first run on `ec1350a2` failed on the page's format above): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. The later test and budget edits were linted by folder and Prettier-checked by file, and `pnpm typecheck` ran again through the lock on `2a4177d5`: 12 of 12.
+- **`unit`** (on `98680278`; the runs on `62b32119` and `b316f8f0` failed on the two tests above): `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 197; domain 3,522; web 1,413 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`** (on `98680278`): `=== INTEGRATION PARTIAL (security dbverify)`. db 87 files, 2,765 tests; domain 141 files, 2,075; web 52 files, 595 (2 skipped, as before). `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`** (on `2a4177d5`; the first run on `98680278` failed on the budget above): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit: "All found vulnerabilities were already reviewed and decided to be ignored" (5 moderate ignored). jsbudget: "Every page is within its budget (104 pages)". gitleaks: 197 commits scanned, no leaks.
+
+**Journeys and Linux baselines** (the build of `2a4177d5`, then per project `fresh-db.sh shakti-pg-j4-subsidy 54331`, `db:migrate`, `db:seed` and `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; the update run with `--update-snapshots=changed`, the verify run without, each on its own fresh database):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 311 passed, 1 skipped; 12 changed | 311 passed, 1 skipped, nothing changed | `d1107a99` |
+| desktop-dark | 295 passed, 17 skipped; 12 changed | 295 passed, 17 skipped, nothing changed | `eef7e57a` |
+| phone | 295 passed, 17 skipped; 3 changed | 295 passed, 17 skipped, nothing changed | `451a29e8` |
+
+- No journey failed or flaked. The skips are as on `318062c43`: J3's `documents.spec.ts:48` upload on desktop-light, and the desktop-light-only journeys on the other two projects.
+- The journeys compare with a fixed `maxDiffPixels: 300`, so a menu entry (thousands of pixels) cannot pass unrecorded under `changed`; the merged slices' other pictures of the Executive, General Manager and Project Manager (`qc-costs` checklists and qc-waiting, `roles`, `whatsapp-templates`) passed with no change.
+
+Each changed picture was measured against its committed one, and I opened crops of every kind of change:
+- **The menu's mask one entry (223 × 34 px, 7,582 pixels) taller**, for Subsidy approvals, in nine pictures per desktop theme, the roles holding `projects.gate.approve`: `admin` design, `agents` admin-agents, `imports` identity-left-out and job, `integrations` health, `inventory` stock-hubs, `pipelines` settings, `schedule` board-day, and `projects` project-page. The project page (a standard project, the Project Manager) also gains J6's Quality checks tab beside Steps; it has no Subsidy tab.
+- **J4's own `subsidy-tab.png`** (44 px taller on desktop, 68 on the phone): the Project Manager's menu mask taller for the entries the merged slices added, J9's "Book a visit for … on the visit schedule" link above the tabs, and J6's Quality checks tab after Steps and Subsidy. The tab itself is unchanged; `subsidy-return-dialog.png` did not change in any project.
+- **The home pages' Where to go cards gain Subsidy approvals** (after Visit schedule for the General Manager, first among the reports for the Executive); the cards after it move along. The Executive's desktop page keeps its length (the last row fills), the General Manager's grows 108 px; on the phone both grow 110 px. These are `targets.spec.ts`'s Executive and General Manager pictures in all three projects.
+- No picture shows today's date or a value that changes from run to run.
+
+**Tree:** the pictures' commit `451a29e8` has the tree `328b109d7336b94fec1e0b75c30e224b8cab3dea`; the tree after this entry is in the commit "report: j4-subsidy ahead-prepped" (`git rev-parse prep/j4-subsidy^{tree}`).
+
+**Open for the lead:** the return dialog's picture still records a stale reason error and the page's masks across the dialog (carried, J4's own picture, the slice's call). J4's `projects.subsidy.qc.signoff` and J6's QC inspections are separate: a Surya Ghar flow's QC stage does not ask for a signed-off J6 inspection, and the design (phase 4 §7.1, §7.3) does not say it should; a question for the lead, not a merge fix.
