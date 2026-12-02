@@ -33,12 +33,14 @@ export function nextMonthStart(month: string): string {
 export const OrderIncentiveFacts = z.object({
   orderId: z.string(),
   state: z.string(),
-  /** Its Tally receipts have paid it in full (a credit note alone never does). */
+  /** A Tally receipt's link left it owing nothing (TC3's `finance.order.paid` moment). */
   paid: z.boolean(),
   accruals: z.array(
     z.object({
       id: z.string(),
       state: IncentiveAccrualStateSchema,
+      /** The events that have moved it already (`released_on_event`), oldest first. */
+      events: z.array(z.string()),
       partner: z.boolean(),
       releaseOn: IncentiveReleaseSchema.nullable(),
       commissionReleased: z.boolean(),

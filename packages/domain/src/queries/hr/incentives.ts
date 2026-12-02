@@ -141,11 +141,15 @@ interface PayeeRow extends Record<string, unknown> {
   id: string;
   name: string | null;
   left_on: string | null;
+  /** The whole number, only to a reader of the partner's customer record. */
   phone: string | null;
-  phone_readable: boolean;
+  phone_last4: string | null;
 }
 
-/** The names the reader may see of these payees (`app.incentive_payees()`). */
+/**
+ * The names the reader may see of these payees (`app.incentive_payees()`), each only if it is a
+ * payee of the company: a partner's phone already as the statement shows it.
+ */
 async function payeesOf(
   ctx: QueryContext,
   entityId: number,
@@ -154,7 +158,7 @@ async function payeesOf(
 ): Promise<Map<string, PayeeRow>> {
   if (people.length === 0 && partners.length === 0) return new Map();
   const rows = (await ctx.tx.execute(sql`
-    select kind, id, name, left_on::text as left_on, phone, phone_readable
+    select kind, id, name, left_on::text as left_on, phone, phone_last4
       from app.incentive_payees(${entityId}::smallint, ${uuidArray(people)},
                                 ${uuidArray(partners)})`)) as unknown as PayeeRow[];
   return new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
@@ -274,19 +278,22 @@ export async function readIncentiveStatement(
       )
       .map((d) => [d.accrual_id, d]),
   );
-  const names = await payeesOf(
-    ctx,
-    input.entityId,
-    payee.kind === 'person' ? [payee.id] : [],
-    payee.kind === 'partner' ? [payee.id] : [],
-  );
+  // A payee is named only on a statement with lines the reader reads.
+  const names =
+    rows.length === 0
+      ? new Map<string, PayeeRow>()
+      : await payeesOf(
+          ctx,
+          input.entityId,
+          payee.kind === 'person' ? [payee.id] : [],
+          payee.kind === 'partner' ? [payee.id] : [],
+        );
   const named = names.get(`${payee.kind}:${payee.id}`);
   const c = schema.incentiveCloses;
   const [close] = await ctx.tx
     .select({ confirmedAt: c.confirmedAt })
     .from(c)
     .where(and(eq(c.entityId, input.entityId), eq(c.month, monthStart(input.month))));
-  const phone = named?.phone ?? null;
   return IncentiveStatementDto.parse({
     entityId: input.entityId,
     month: input.month,
@@ -295,8 +302,8 @@ export async function readIncentiveStatement(
       ...payee,
       name: named?.name ?? null,
       leftOn: named?.left_on ?? null,
-      phone: named?.phone_readable === true ? phone : null,
-      phoneLast4: phone === null ? null : phone.slice(-4),
+      phone: named?.phone ?? null,
+      phoneLast4: named?.phone_last4 ?? null,
     },
     lines: rows.map((r) => {
       const d = details.get(r.id);
@@ -375,7 +382,8 @@ export async function listIncentiveRules(
 
 /**
  * The months a company's daily close still owes, oldest first (`app.incentive_months_due()`, the
- * platform's alone): each ended month from the company's earliest rule on, not closed yet.
+ * platform's alone): each ended month from the company's earliest rule or referral partner's
+ * commission on, not closed yet.
  */
 export async function incentiveMonthsDue(
   ctx: QueryContext,

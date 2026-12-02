@@ -72,12 +72,13 @@ async function ensureRule(executiveId: string, converterId: string): Promise<voi
              and metric = 'orders'`;
         await tx`insert into incentive_rule_slabs (id, entity_id, rule_id, from_pct, per_unit)
           values (${newId()}, ${COMPANY}, ${RULE_ID}, 0, 500.00)`;
+        // Set as June 2025 began in India: the close reads a target as it stood at the month's end.
         await tx`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on,
-                   value, set_by)
+                   value, set_by, set_at)
           select ${newId()}, ${COMPANY}, 'caller', ${converterId},
                  coalesce(r.team_id, (select t.id from teams t where t.entity_id = ${COMPANY}
                                        order by t.id limit 1)),
-                 'orders', 'month', '2025-06-01', 2, ${executiveId}
+                 'orders', 'month', '2025-06-01', 2, ${executiveId}, '2025-06-01T00:00:00+05:30'
             from user_entity_roles r where r.user_id = ${converterId} and r.entity_id = ${COMPANY}`;
       }
       await tx`insert into principals (id, kind, display_name)

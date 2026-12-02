@@ -60,9 +60,12 @@ interface ActualsRow {
  * same counting as `app.target_actuals()`) give the slab and the amount (`planClose()`); an orders
  * or kW accrual is spread over its orders. The month closes once: a second close, even one
  * running at the same moment, records nothing (`closed: false`), and a call logged later for the
- * month is not counted. An order part of a rule released on payment whose order its receipts have
- * paid already is released at once, its confirming event having come first. Audited with the
- * month and counts, never an amount; nothing is audited when nothing was closed.
+ * month is not counted, and each target is read as it stood when the month ended. An order part of
+ * a rule released on payment whose order its receipts have paid already is released at once, its
+ * confirming event having come first; the orders are locked against TC3's links and undoing when
+ * their payment is read (`app.incentive_orders_paid()`), so none is paid or unpaid until the close
+ * commits, and `app.incentive_close_record()` checks the releases again. Audited with the month
+ * and counts, never an amount; nothing is audited when nothing was closed.
  */
 export const closeIncentiveMonth = defineCommand({
   name: 'hr.incentive.close',
@@ -72,7 +75,10 @@ export const closeIncentiveMonth = defineCommand({
   output: IncentiveCloseOutcome,
   auditFields: ['monthEnd', 'accrualCount', 'releasedCount'],
   auditWhen: 'changed',
-  constraintReasons: { incentive_month_open: 'incentive_month_open' },
+  constraintReasons: {
+    incentive_month_open: 'incentive_month_open',
+    incentive_accrual_moved: 'concurrent_change',
+  },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const nothing = {

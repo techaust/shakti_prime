@@ -273,6 +273,8 @@ describe('the platform alone works the ledger', () => {
       sql`select app.incentive_order_facts(${E}::smallint, ${newId()}::uuid)`,
       sql`select app.incentive_copy_partner(${JSON.stringify({ id: newId(), entityId: E, commissionAccrualId: newId() })}::jsonb)`,
       sql`select app.incentive_months_due(${E}::smallint, 12)`,
+      sql`select app.incentive_orders_paid(${E}::smallint, ${`{${newId()}}`}::uuid[])`,
+      sql`select app.incentive_commission_facts(${E}::smallint, ${newId()}::uuid)`,
       sql`select * from app.incentive_actuals(${E}::smallint, now(), now(), '{}'::uuid[])`,
     ]) {
       expect(await failure(asPrincipal(hr, ({ tx }) => tx.execute(statement)))).toMatch(
@@ -282,6 +284,8 @@ describe('the platform alone works the ledger', () => {
     for (const statement of [
       sql`select app.incentive_caller(${E}::smallint)`,
       sql`select app.incentive_order_paid(${newId()}::uuid)`,
+      sql`select app.incentive_order_settlement(${newId()}::uuid)`,
+      sql`select app.incentive_lock_orders(${`{${newId()}}`}::uuid[])`,
       sql`select app.incentive_insert_movement('{}'::jsonb, 'accrued')`,
       sql`select * from app.target_actuals_figures(${E}::smallint, now(), now(), '{}'::uuid[])`,
       sql`select * from app.target_counted_orders(${E}::smallint, now(), now(), '{}'::uuid[])`,

@@ -97,9 +97,10 @@ async function seed(by: string): Promise<string> {
       await tx`insert into incentive_rule_slabs (id, entity_id, rule_id, from_pct, per_unit)
                values (app.uuid_v7(), ${E}, ${ruleId}, 0, 10.00)`;
       await tx`
-        insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
+        insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by,
+                             set_at)
         select app.uuid_v7(), ${E}, 'caller', u.id, (select id from teams order by id limit 1), 'calls',
-               'month', '1990-01-01', 100, ${by}
+               'month', '1990-01-01', 100, ${by}, '1990-01-01T00:00:00+05:30'
           from users u where u.email like 'ehr-%@shakti.test'`;
       await tx`
         insert into incentive_closes (id, entity_id, month, closed_by)
@@ -173,6 +174,8 @@ async function main(): Promise<void> {
     `select u.user_id, (select t.value from targets t
                          where t.entity_id = ${String(E)} and t.scope = 'caller' and t.subject_id = u.user_id
                            and t.period = 'month' and t.metric = 'calls' and t.starts_on <= '${MONTH}-01'
+                           and t.set_at < ('${MONTH}-01'::date + interval '1 month')::timestamp
+                                            at time zone 'Asia/Kolkata'
                          order by t.starts_on desc, t.set_at desc, t.id desc limit 1)
        from user_entity_roles u join roles ro on ro.id = u.role_id
       where u.entity_id = ${String(E)} and ro.key = 'tele_caller_lc'`,

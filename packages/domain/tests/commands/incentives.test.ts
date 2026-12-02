@@ -24,6 +24,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
+import { waiveMilestone } from '../../src/commands/finance/milestones';
 import { linkVoucher, unlinkVoucher } from '../../src/commands/finance/reconciliation';
 import { cancelIncentive, confirmIncentiveMonth } from '../../src/commands/hr/incentives';
 import { closeIncentiveMonth } from '../../src/commands/hr/incentives-close';
@@ -36,6 +37,7 @@ import {
 import { archiveIncentiveRule, publishIncentiveRule } from '../../src/commands/hr/incentives-rules';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
+  incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
   readIncentiveStatement,
@@ -47,8 +49,8 @@ import { periodBounds } from '../../src/sales/targets';
 // confirming event (an order's Tally receipts through TC3's own link command, or HR confirming the
 // month), once per event, withdrawn when the order owes again and cancelled with its order; a
 // partner's commission copied once and released only when TC3 released it; HR's cancel by hand.
-// Company 3's months of 1996 are this file's own: its rules, orders and closes are dated into them
-// as the table owner, and removed at the start. Every rate, target and amount is a synthetic test
+// Company 3's months of 1995 and 1996 are this file's own: its rules, orders and closes are dated
+// into them as the table owner, and removed at the start. Every rate, target and amount is a synthetic test
 // value, never a client figure: the engine ships with no rule (HR-3).
 
 const E = 3;
@@ -85,19 +87,19 @@ async function failure(
   throw new Error('expected the call to fail');
 }
 
-/** Removes every incentive row of company 3's months of 1996, this file's own. */
+/** Removes every incentive row of company 3's months of 1995 and 1996, this file's own. */
 async function removeOwnMonths(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from incentive_accruals a
                 where a.entity_id = ${E}
-                  and (a.month between '1996-01-01' and '1996-12-01'
+                  and (a.month between '1995-01-01' and '1996-12-01'
                        or exists (select 1 from incentive_accruals x
                                    where x.id = a.accrual_id
-                                     and x.month between '1996-01-01' and '1996-12-01'))`;
+                                     and x.month between '1995-01-01' and '1996-12-01'))`;
       await tx`delete from incentive_closes
-                where entity_id = ${E} and month between '1995-12-01' and '1996-12-01'`;
+                where entity_id = ${E} and month between '1995-01-01' and '1996-12-01'`;
       await tx`delete from incentive_rule_slabs s using incentive_rules r
                 where s.rule_id = r.id and r.entity_id = ${E}
                   and r.effective_from between '1996-01-01' and '1996-12-01'`;
@@ -138,13 +140,22 @@ async function rule(
   return id;
 }
 
-/** A monthly caller target for the person, in force from the month. */
-async function target(userId: string, month: string, metric: string, value: string) {
+/**
+ * A monthly caller target for the person, in force from the month, set as the month began in
+ * India unless `setAt` says when.
+ */
+async function target(
+  userId: string,
+  month: string,
+  metric: string,
+  value: string,
+  setAt = `${month}-01T00:00:00+05:30`,
+) {
   await asMigrator(
     (
       m,
-    ) => m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
-      values (${newId()}, ${E}, 'caller', ${userId}, ${team}, ${metric}, 'month', ${`${month}-01`}, ${value}, ${exec.id})`,
+    ) => m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by, set_at)
+      values (${newId()}, ${E}, 'caller', ${userId}, ${team}, ${metric}, 'month', ${`${month}-01`}, ${value}, ${exec.id}, ${setAt})`,
   );
 }
 
@@ -298,8 +309,14 @@ async function accrualsOf(userId: string, month: string) {
 const close = (month: string, who: Principal = workers()) =>
   executeCommand(who, { entityIds: [E] }, closeIncentiveMonth, { entityId: E, month });
 
-/** A referral partner's commission of ₹1 on the order, written straight, as S2 records it. */
-async function commission(o: OrderMade): Promise<string> {
+/**
+ * A referral partner's commission of ₹1 on the order, written straight, as S2 records it on `at`;
+ * with `phone`, the partner's contact has it as their primary number.
+ */
+async function commission(
+  o: OrderMade,
+  options: { at?: string; phone?: string } = {},
+): Promise<string> {
   const [partner, opportunity, ruleId, id] = [newId(), newId(), newId(), newId()];
   const pipeline = PIPELINE_SEED[0];
   if (!pipeline) throw new Error('pipeline seed missing');
@@ -320,10 +337,28 @@ async function commission(o: OrderMade): Promise<string> {
       await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
                  commission_rule_id, basis, rate, measure, amount, created_by, created_at)
         values (${id}, ${E}, ${partner}, ${opportunity}, ${o.id}, ${ruleId}, 'fixed', 1.00, 1, 1.00,
-                ${exec.id}, '1996-04-10T06:00:00Z')`;
+                ${exec.id}, ${options.at ?? '1996-04-10T06:00:00Z'})`;
+      if (options.phone !== undefined) {
+        const contact = newId();
+        await tx`insert into contacts (id, name, created_by) values (${contact}, 'Incentive test partner', ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${partner}, ${contact}, 'owner', ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          values (${newId()}, ${contact}, ${options.phone}, true, ${exec.id})`;
+      }
     }),
   );
   return id;
+}
+
+/** The referral partner of a commission. */
+async function partnerOf(commissionAccrualId: string): Promise<string> {
+  const [row] = await asMigrator(
+    (m) => m<{ partner_id: string }[]>`
+      select partner_id from commission_accruals where id = ${commissionAccrualId}`,
+  );
+  if (!row) throw new Error('no commission');
+  return row.partner_id;
 }
 
 const copy = (commissionAccrualId: string) =>
@@ -851,6 +886,355 @@ describe('a month HR confirms', () => {
       code: 'conflict',
       reason: 'incentive_month_confirmed',
     });
+  });
+});
+
+/** The Executive lets a milestone go, with a reason (FN1's own command). */
+const waive = (milestoneId: string) =>
+  executeCommand(exec, { entityIds: [E] }, waiveMilestone, {
+    entityId: E,
+    milestoneId,
+    reason: 'Agreed with the customer',
+  });
+
+/** The person's part of an order in a month, as the close made it. */
+async function partOf(month: string, o: OrderMade): Promise<string> {
+  const part = (await accrualsOf(person.id, month)).find((r) => r.order === o.id);
+  if (part === undefined) throw new Error('no part for the order');
+  return part.id;
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Whether a promise has settled, without waiting for it. */
+function watch(p: Promise<unknown>): { settled: boolean } {
+  const state = { settled: false };
+  p.then(
+    () => (state.settled = true),
+    () => (state.settled = true),
+  );
+  return state;
+}
+
+describe("paid is TC3's rule: a receipt's link left the order owing nothing", () => {
+  const MONTH = '1996-09';
+  let waivedAfter: OrderMade;
+  let waivedBefore: OrderMade;
+  let allWaived: OrderMade;
+  let paidAtClose: OrderMade;
+  let creditFirst: OrderMade;
+  let outOfOrder: OrderMade;
+  let commissionWaivedAfter: string;
+  let commissionAllWaived: string;
+  let commissionCreditFirst: string;
+  let closed: { released: number };
+
+  beforeAll(async () => {
+    await rule(MONTH, { mode: 'flat', slabs: [['0', '10.00']] });
+    await target(person.id, MONTH, 'orders', '9');
+    waivedAfter = await order(person.id, '1996-09-02');
+    waivedBefore = await order(person.id, '1996-09-03');
+    allWaived = await order(person.id, '1996-09-04');
+    paidAtClose = await order(person.id, '1996-09-05');
+    creditFirst = await order(person.id, '1996-09-06');
+    outOfOrder = await order(person.id, '1996-09-07');
+    commissionWaivedAfter = await commission(waivedAfter);
+    commissionAllWaived = await commission(allWaived);
+    commissionCreditFirst = await commission(creditFirst);
+    // Before the close: a receipt pays the advance and the balance is waived after it; the balance
+    // is waived first and a receipt then pays the advance; every milestone waived, nothing paid;
+    // two receipts pay the order in full.
+    await link(await voucher('receipt', '6000.00'), waivedAfter);
+    await waive(waivedAfter.balance);
+    await waive(waivedBefore.balance);
+    await link(await voucher('receipt', '6000.00'), waivedBefore);
+    await waive(allWaived.advance);
+    await waive(allWaived.balance);
+    await link(await voucher('receipt', '6000.00'), paidAtClose);
+    await link(await voucher('receipt', '4000.00'), paidAtClose);
+    closed = await close(MONTH);
+  });
+
+  it('agrees with finance.order.paid: a waiver after the last receipt never pays an order', async () => {
+    expect(await events(waivedAfter, 'finance.order.paid')).toEqual([]);
+    expect(await events(waivedBefore, 'finance.order.paid')).toHaveLength(1);
+    expect(await events(allWaived, 'finance.order.paid')).toEqual([]);
+    // The orders paid by a receipt's link are released at the close, with no event of their own;
+    // the others wait. (People earlier runs of this file made still hold the role, with their own
+    // orders of the month.)
+    expect(closed.released).toBeGreaterThanOrEqual(2);
+    expect((await ledger(await partOf(MONTH, paidAtClose))).map((r) => [r.kind, r.event])).toEqual(
+      [
+        ['accrue', null],
+        ['release', null],
+      ],
+    );
+    expect(await stateOf(await partOf(MONTH, waivedBefore))).toBe('released');
+    expect(await stateOf(await partOf(MONTH, waivedAfter))).toBe('accrued');
+    expect(await stateOf(await partOf(MONTH, allWaived))).toBe('accrued');
+    expect(await deliver(releaseOrderIncentives, waivedAfter, newId())).toEqual({ moved: 0 });
+    expect(await deliver(releaseOrderIncentives, allWaived, newId())).toEqual({ moved: 0 });
+  });
+
+  it('a waiver is no credit note: the statement says nothing of one, and HR cancels nothing', async () => {
+    await copy(commissionWaivedAfter);
+    await copy(commissionAllWaived);
+    for (const c of [commissionWaivedAfter, commissionAllWaived]) {
+      const copied = await partnerCopy(c);
+      expect(await stateOf(copied)).toBe('accrued');
+      expect(
+        await failure(hr, cancelIncentive, { entityId: E, accrualId: copied, reason: 'Waived' }),
+      ).toEqual({ code: 'conflict', reason: 'incentive_cancel_not_settled' });
+    }
+    const statement = await executeQuery(
+      hr,
+      { entityIds: [E] },
+      (ctx) =>
+        readIncentiveStatement(ctx, {
+          entityId: E,
+          month: MONTH,
+          payeeKind: 'person',
+          payeeId: person.id,
+        }),
+      { name: 'incentiveStatementTest' },
+    );
+    const byOrder = new Map(statement.lines.map((l) => [l.orderId, l]));
+    for (const o of [waivedAfter, allWaived]) {
+      expect(byOrder.get(o.id)).toMatchObject({ state: 'accrued', settledByCreditNote: false });
+    }
+  });
+
+  it('a credit note first and a receipt paying the rest releases, staff and partner', async () => {
+    await copy(commissionCreditFirst);
+    await link(await voucher('credit_note', '1000.00'), creditFirst);
+    expect(await events(creditFirst, 'finance.order.paid')).toEqual([]);
+    await link(await voucher('receipt', '9000.00'), creditFirst);
+    const [event] = await events(creditFirst, 'finance.order.paid');
+    if (event === undefined) throw new Error('no finance.order.paid');
+    expect(await deliver(releaseOrderIncentives, creditFirst, event)).toEqual({ moved: 2 });
+    expect(await stateOf(await partOf(MONTH, creditFirst))).toBe('released');
+    expect(await stateOf(await partnerCopy(commissionCreditFirst))).toBe('released');
+  });
+
+  it('events out of order, or delivered again after a withdrawal, end where the order is', async () => {
+    const part = await partOf(MONTH, outOfOrder);
+    await link(await voucher('receipt', '6000.00'), outOfOrder);
+    const rest = await voucher('receipt', '4000.00');
+    await link(rest, outOfOrder);
+    const [paid1] = await events(outOfOrder, 'finance.order.paid');
+    if (paid1 === undefined) throw new Error('no finance.order.paid');
+    // An unpaid event arriving before the paid one withdraws nothing: the order is paid.
+    expect(await deliver(withdrawOrderIncentives, outOfOrder, newId())).toEqual({ moved: 0 });
+    expect(await deliver(releaseOrderIncentives, outOfOrder, paid1)).toEqual({ moved: 1 });
+    await unlink(rest);
+    const [unpaid] = await events(outOfOrder, 'finance.order.unpaid');
+    if (unpaid === undefined) throw new Error('no finance.order.unpaid');
+    // The paid event again before the unpaid one: it moved the part already.
+    expect(await deliver(releaseOrderIncentives, outOfOrder, paid1)).toEqual({ moved: 0 });
+    expect(await deliver(withdrawOrderIncentives, outOfOrder, unpaid)).toEqual({ moved: 1 });
+    await link(await voucher('receipt', '4000.00'), outOfOrder);
+    const paid2 = (await events(outOfOrder, 'finance.order.paid')).at(-1) ?? '';
+    expect(paid2).not.toBe(paid1);
+    // The first paid event delivered again once the order is paid anew moves nothing, and fails
+    // nothing; the new one releases the part.
+    expect(await deliver(releaseOrderIncentives, outOfOrder, paid1)).toEqual({ moved: 0 });
+    expect(await deliver(releaseOrderIncentives, outOfOrder, paid2)).toEqual({ moved: 1 });
+    expect((await ledger(part)).map((r) => [r.kind, r.event])).toEqual([
+      ['accrue', null],
+      ['release', paid1],
+      ['withdraw', unpaid],
+      ['release', paid2],
+    ]);
+  });
+});
+
+describe("HR3 and TC3 take an order's lock in turn", () => {
+  const MONTH = '1996-10';
+  let paidMeanwhile: OrderMade;
+  let linkedAfter: OrderMade;
+
+  beforeAll(async () => {
+    await rule(MONTH, { mode: 'flat', slabs: [['0', '10.00']] });
+    await target(person.id, MONTH, 'orders', '9');
+    paidMeanwhile = await order(person.id, '1996-10-02');
+    linkedAfter = await order(person.id, '1996-10-03');
+  });
+
+  it('a close waits for a receipt being linked, then releases the part it paid', async () => {
+    const receipt = await voucher('receipt', '10000.00');
+    let pending: { settled: boolean } = { settled: false };
+    let closing: ReturnType<typeof close> | undefined;
+    // Accounts link the receipt through TC3's own definer (app.recon_link(), which locks the order
+    // for update); the close starts while that link is not committed yet.
+    await asPrincipal(accounts, async ({ tx }) => {
+      await tx.execute(sql`select app.recon_link(${JSON.stringify({
+        id: newId(),
+        voucherId: receipt,
+        orderId: paidMeanwhile.id,
+        refType: 'sales_order',
+        refId: paidMeanwhile.id,
+        method: 'manual',
+        applied: '10000.00',
+        payments: [
+          { id: newId(), milestoneId: paidMeanwhile.advance, amount: '6000.00' },
+          { id: newId(), milestoneId: paidMeanwhile.balance, amount: '4000.00' },
+        ],
+        milestones: [
+          { id: paidMeanwhile.advance, state: 'paid' },
+          { id: paidMeanwhile.balance, state: 'paid' },
+        ],
+      })}::jsonb)`);
+      closing = close(MONTH);
+      pending = watch(closing);
+      await pause(800);
+      expect(pending.settled).toBe(false);
+    });
+    expect(await closing).toMatchObject({ closed: true });
+    expect((await ledger(await partOf(MONTH, paidMeanwhile))).map((r) => [r.kind, r.event])).toEqual(
+      [
+        ['accrue', null],
+        ['release', null],
+      ],
+    );
+    expect(await stateOf(await partOf(MONTH, linkedAfter))).toBe('accrued');
+  });
+
+  it("a link waits for a worker that read the order unpaid, and its event then finds the part", async () => {
+    await link(await voucher('receipt', '6000.00'), linkedAfter);
+    const rest = await voucher('receipt', '4000.00');
+    let linking: Promise<void> | undefined;
+    await asPrincipal(workers(), async ({ tx }) => {
+      await tx.execute(
+        sql`select app.incentive_order_facts(${E}::smallint, ${linkedAfter.id}::uuid)`,
+      );
+      linking = link(rest, linkedAfter);
+      const pending = watch(linking);
+      await pause(800);
+      expect(pending.settled).toBe(false);
+    });
+    await linking;
+    const [event] = await events(linkedAfter, 'finance.order.paid');
+    if (event === undefined) throw new Error('no finance.order.paid');
+    expect(await deliver(releaseOrderIncentives, linkedAfter, event)).toEqual({ moved: 1 });
+  });
+});
+
+describe("the close's inputs", () => {
+  it('reads each target as it stood when the month ended', async () => {
+    const MONTH = '1996-11';
+    await rule(MONTH, { mode: 'flat', slabs: [['100', '20.00']] });
+    await target(person.id, MONTH, 'orders', '2');
+    await order(person.id, '1996-11-04');
+    // A lower target for the month set after it ended changes nothing.
+    await target(person.id, MONTH, 'orders', '1', new Date().toISOString());
+    await close(MONTH);
+    const [row] = await asMigrator(
+      (m) => m<{ outcome: string; target: string; amount: string }[]>`
+        select outcome, target::text as target, amount::text as amount from incentive_accruals
+         where entity_id = ${E} and user_id = ${person.id} and month = ${`${MONTH}-01`} and kind = 'accrue'`,
+    );
+    expect(row).toEqual({ outcome: 'below_slab', target: '2.00', amount: '0.00' });
+  });
+
+  it("closes months from a referral partner's first commission, with no staff rule before it", async () => {
+    const o = await order(exec.id, '1995-06-08');
+    const c = await commission(o, { at: '1995-06-10T06:00:00Z' });
+    await copy(c);
+    const due = await executeQuery(
+      workers(),
+      { entityIds: [E] },
+      (ctx) => incentiveMonthsDue(ctx, E, 1),
+      { name: 'incentiveMonthsDueTest' },
+    );
+    expect(due).toEqual(['1995-06']);
+    expect(await close('1995-06')).toMatchObject({ closed: true });
+    const months = await executeQuery(
+      hr,
+      { entityIds: [E] },
+      (ctx) => listIncentiveMonths(ctx, { entityId: E }),
+      { name: 'incentiveStatementTest' },
+    );
+    expect(months.months.map((m) => m.month)).toContain('1995-06');
+    const payeeId = await partnerOf(c);
+    const statement = await executeQuery(
+      hr,
+      { entityIds: [E] },
+      (ctx) =>
+        readIncentiveStatement(ctx, {
+          entityId: E,
+          month: '1995-06',
+          payeeKind: 'partner',
+          payeeId,
+        }),
+      { name: 'incentiveStatementTest' },
+    );
+    expect(statement.lines).toHaveLength(1);
+  });
+});
+
+describe('a payee is named only when it is a payee of the company', () => {
+  const MONTH = '1996-12';
+  let o: OrderMade;
+  let partner: string;
+  const number = `+9198${String(Date.now()).slice(-8)}`;
+
+  beforeAll(async () => {
+    o = await order(person.id, '1996-12-02');
+    const c = await commission(o, { at: '1996-12-03T06:00:00Z', phone: number });
+    await copy(c);
+    partner = await partnerOf(c);
+  });
+
+  const payees = (who: Principal, entityId: number, users: string[], partners: string[]) =>
+    asPrincipal(who, async ({ tx }) => [
+      ...(await tx.execute(sql`select kind, id, name, phone, phone_last4
+                       from app.incentive_payees(${entityId}::smallint, ${`{${users.join(',')}}`}::uuid[],
+                                                 ${`{${partners.join(',')}}`}::uuid[])`)),
+    ]);
+
+  it('answers no customer, partner or person outside the ledger of the company asked', async () => {
+    const customer = await lead(1);
+    // A customer that is no payee, a person with no accrual in the company, and a partner of
+    // company 3 asked for company 1: nothing.
+    expect(await payees(hr, E, [exec.id], [customer.accountId])).toEqual([]);
+    expect(await payees(hr, 1, [person.id], [partner])).toEqual([]);
+    const statement = await executeQuery(
+      hr,
+      { entityIds: [E] },
+      (ctx) =>
+        readIncentiveStatement(ctx, {
+          entityId: E,
+          month: MONTH,
+          payeeKind: 'partner',
+          payeeId: customer.accountId,
+        }),
+      { name: 'incentiveStatementTest' },
+    );
+    expect(statement).toMatchObject({
+      lines: [],
+      payee: { name: null, phone: null, phoneLast4: null },
+    });
+  });
+
+  it("gives a partner's whole number only to a reader of the customer, the last four digits to HR", async () => {
+    expect(await payees(hr, E, [], [partner])).toEqual([
+      {
+        kind: 'partner',
+        id: partner,
+        name: 'Incentive test partner',
+        phone: null,
+        phone_last4: number.slice(-4),
+      },
+    ]);
+    expect(await payees(exec, E, [], [partner])).toEqual([
+      {
+        kind: 'partner',
+        id: partner,
+        name: 'Incentive test partner',
+        phone: number,
+        phone_last4: number.slice(-4),
+      },
+    ]);
   });
 });
 

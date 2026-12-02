@@ -99,7 +99,31 @@ describe('the incentive close run', () => {
       companies: 0,
       months: 0,
       accruals: 0,
+      failed: 0,
       done: false,
     });
   });
+
+  it("goes on past a month whose close fails, to the company's next month and the next company", async () => {
+    const asked: { entityId: number; month: string }[] = [];
+    const result = await runIncentiveClose({
+      // Two months due in every live company; company 1's closes fail.
+      monthsDue: () => Promise.resolve(['2001-01', '2001-02']),
+      closeMonth: (_principal, _scope, input) => {
+        asked.push(input);
+        if (input.entityId === 1) return Promise.reject(new Error('the close of company 1 failed'));
+        return Promise.resolve({ ...input, closed: false, accruals: 0, released: 0 });
+      },
+    });
+    expect(result.done).toBe(true);
+    expect(result.failed).toBe(2);
+    // Company 1's second month was tried after its first failed.
+    expect(asked.filter((a) => a.entityId === 1).map((a) => a.month)).toEqual([
+      '2001-01',
+      '2001-02',
+    ]);
+    // The companies after it were still asked to close theirs.
+    expect(asked.filter((a) => a.entityId > 1)).toHaveLength((result.companies - 1) * 2);
+    expect(result.companies).toBeGreaterThan(1);
+  }, 120_000);
 });

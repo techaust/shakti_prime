@@ -310,25 +310,74 @@ revoke execute on function app.incentive_caller(smallint)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
--- 8. Whether an order is paid by its Tally receipts now (the owner's decision of 01-12-2026 on TC3's
---    finding 8): it owes nothing (app.recon_order_balance()), one of its milestones is paid, and the
---    newest payment still standing came from a receipt, as when app.recon_link() releases a
---    partner's commission. An order a credit note left owing nothing is not paid. For the definers
---    only.
+-- 8. What last left an order owing nothing, as TC3 decides it (the owner's decision of 01-12-2026 on
+--    TC3's finding 8): 'receipt' when a Tally receipt's link did, the moment app.recon_link()
+--    releases a partner's commission and TC3 emits finance.order.paid; 'credit_note' when a credit
+--    note's link did; null while the order owes, when it is cancelled, or when a waiver or a
+--    cancelled payment did rather than a link. The order is open, owes nothing
+--    (app.recon_order_balance()), has a milestone paid and no cancelled one left owing; the newest
+--    payment still standing names the voucher whose link left nothing owed, provided no milestone
+--    was waived after it (a waiver after the last payment is what left nothing owed). For the
+--    definers only.
+create or replace function app.incentive_order_settlement(p_order uuid) returns text
+  language sql stable set search_path = '' as $$
+  select case
+           when so.state = 'cancelled'
+                or not exists (select 1 from public.payment_milestones m
+                                where m.sales_order_id = so.id and m.state = 'paid')
+                or exists (select 1 from public.payment_milestones m
+                            where m.sales_order_id = so.id and m.state = 'cancelled'
+                              and m.paid_amount < m.amount)
+                or app.recon_order_balance(so.id) <> 0 then null
+           else (select case
+                          when exists (select 1 from public.payment_milestones m
+                                        where m.sales_order_id = so.id and m.state = 'waived'
+                                          and m.waived_at > p.created_at) then null
+                          when p.source = 'tally_receipt' then 'receipt'
+                          when p.source = 'tally_credit_note' then 'credit_note'
+                        end
+                   from public.payments p
+                  where p.sales_order_id = so.id and p.reverses_id is null and p.amount > 0
+                    and not exists (select 1 from public.payments r where r.reverses_id = p.id)
+                  order by p.created_at desc, p.id desc
+                  limit 1)
+         end
+    from public.sales_orders so
+   where so.id = p_order
+$$;
+--> statement-breakpoint
+revoke execute on function app.incentive_order_settlement(uuid)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+-- 8a. Whether an order is paid by its Tally receipts now: a receipt's link left it owing nothing
+--     (app.incentive_order_settlement()). For the definers only.
 create or replace function app.incentive_order_paid(p_order uuid) returns boolean
   language sql stable set search_path = '' as $$
-  select exists (select 1 from public.payment_milestones m
-                  where m.sales_order_id = p_order and m.state = 'paid')
-     and app.recon_order_balance(p_order) = 0
-     and coalesce((select p.source = 'tally_receipt'
-                     from public.payments p
-                    where p.sales_order_id = p_order and p.reverses_id is null and p.amount > 0
-                      and not exists (select 1 from public.payments r where r.reverses_id = p.id)
-                    order by p.created_at desc, p.id desc
-                    limit 1), false)
+  select app.incentive_order_settlement(p_order) is not distinct from 'receipt'
 $$;
 --> statement-breakpoint
 revoke execute on function app.incentive_order_paid(uuid)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+-- 8b. The orders named locked against TC3's links and undoing until the transaction ends, in the
+--     order of their ids: app.recon_link() and app.recon_undo() lock the voucher and then the order
+--     (for update), so a payment's link or undo waits for an HR3 move that read the order, and an
+--     HR3 move waits for a link or undo under way and then reads what it committed. HR3 locks no
+--     voucher, so it never holds what TC3 waits on before the order. For the definers only, called
+--     in a statement of its own before the order's payment is read.
+create or replace function app.incentive_lock_orders(p_orders uuid[]) returns void
+  language plpgsql volatile set search_path = '' as $$
+begin
+  perform 1 from public.sales_orders so
+    where so.id = any (coalesce(p_orders, '{}'::uuid[]))
+    order by so.id
+    for share;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.incentive_lock_orders(uuid[])
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
@@ -365,9 +414,10 @@ grant execute on function app.incentive_actuals(smallint, timestamptz, timestamp
 -- 10. What a month's close of a company works from: whether it is closed, the rules in force for
 --     the month (per role and metric the newest version whose month is on or before it, archived
 --     ones left out) with their slabs, and every person holding one of their roles in the company
---     now, with their monthly caller target per metric in force for the month (the newest row whose
---     month is on or before it; 0 is no target). Team, week and day targets are not read. Platform
---     only.
+--     now, with their monthly caller target per metric in force for the month as it stood at the
+--     month's end in India (the newest row whose month is on or before it, set before the month
+--     ended; 0 is no target), so a target set after the month ended never changes its pay. Team,
+--     week and day targets are not read. Platform only.
 create or replace function app.incentive_close_facts(p_entity smallint, p_month date)
   returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
@@ -407,6 +457,8 @@ begin
                                    where t.entity_id = p_entity and t.scope = 'caller'
                                      and t.subject_id = u.user_id and t.period = 'month'
                                      and t.starts_on <= p_month
+                                     and t.set_at < (p_month + interval '1 month')::timestamp
+                                                      at time zone 'Asia/Kolkata'
                                    order by t.metric, t.starts_on desc, t.set_at desc, t.id desc) t),
                           '{}'::jsonb))
                         order by u.user_id)
@@ -423,15 +475,17 @@ revoke execute on function app.incentive_close_facts(smallint, date)
 grant execute on function app.incentive_close_facts(smallint, date) to app_user;
 --> statement-breakpoint
 
--- 11. Which of the orders are paid by their receipts now (app.incentive_order_paid()). Platform
---     only.
+-- 11. Which of the orders are paid by their receipts now (app.incentive_order_paid()), read once
+--     they are locked against TC3 (app.incentive_lock_orders()), so none is paid or unpaid before
+--     the close commits. Platform only.
 create or replace function app.incentive_orders_paid(p_entity smallint, p_orders uuid[])
   returns uuid[]
-  language plpgsql stable security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.incentive_caller(p_entity) <> 'platform' then
     raise exception 'the platform alone reads an order''s payment here' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(p_orders);
   return coalesce((select pg_catalog.array_agg(so.id order by so.id)
                      from public.sales_orders so
                     where so.id = any (p_orders) and so.entity_id = p_entity
@@ -446,8 +500,9 @@ grant execute on function app.incentive_orders_paid(smallint, uuid[]) to app_use
 --> statement-breakpoint
 
 -- 12. The months a company's daily close still owes, oldest first and at most p_limit: each month
---     ended in India, from the month of the company's earliest rule, not closed yet. A company with
---     no rule owes none. Platform only.
+--     ended in India, from the earlier of the month of the company's earliest rule and that of its
+--     earliest referral partner's commission copied into the ledger, not closed yet. A company with
+--     neither owes none. Platform only.
 create or replace function app.incentive_months_due(p_entity smallint, p_limit integer)
   returns date[]
   language plpgsql stable security definer set search_path = '' as $$
@@ -459,8 +514,12 @@ begin
     select pg_catalog.array_agg(d.m order by d.m)
       from (select g::date as m
               from pg_catalog.generate_series(
-                     (select min(r.effective_from) from public.incentive_rules r
-                       where r.entity_id = p_entity)::timestamp,
+                     least(
+                       (select min(r.effective_from) from public.incentive_rules r
+                         where r.entity_id = p_entity),
+                       (select min(a.month) from public.incentive_accruals a
+                         where a.entity_id = p_entity and a.partner_id is not null
+                           and a.kind = 'accrue'))::timestamp,
                      (pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'Asia/Kolkata')
                        - interval '1 month'),
                      interval '1 month') g
@@ -519,8 +578,10 @@ revoke execute on function app.incentive_insert_movement(jsonb, text)
 --     one running at the same moment, records nothing and answers false. The month has ended in
 --     India. Each accrual names a live rule in force for the month, a person holding its role in
 --     the company, and for an order part an order the person confirmed in the month, not cancelled.
---     An order part whose order its receipts have paid already is released at once (`releases`).
---     Answers true.
+--     Every order part of a rule released on payment whose order its receipts have paid already is
+--     released at once (`releases`), and no other: the orders are locked against TC3 first
+--     (app.incentive_lock_orders(), as the close's read of their payment locked them), so a link or
+--     undo waits for the close and its event's worker then finds the accruals. Answers true.
 create or replace function app.incentive_close_record(p jsonb) returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -547,6 +608,10 @@ begin
   if v_n = 0 then
     return false;
   end if;
+  perform app.incentive_lock_orders(
+    (select pg_catalog.array_agg((x ->> 'orderId')::uuid)
+       from pg_catalog.jsonb_array_elements(v_rows) x
+      where (x ->> 'orderId') is not null));
   insert into public.incentive_accruals
     (id, entity_id, seq, kind, state, outcome, user_id, rule_id, month, metric, target, actual,
      slab_pct, rate, measure, sales_order_id, amount, created_by)
@@ -577,16 +642,23 @@ begin
     raise exception 'an accrual names a rule, person or order outside the month''s close'
       using errcode = 'check_violation';
   end if;
+  if (select coalesce(pg_catalog.array_agg(a.id order by a.id), '{}'::uuid[])
+        from public.incentive_accruals a
+        join public.incentive_rules ru on ru.id = a.rule_id
+       where a.entity_id = v_entity and a.month = v_month and a.kind = 'accrue'
+         and a.user_id is not null and a.outcome = 'earned' and ru.release_on = 'order_paid'
+         and app.incentive_order_paid(a.sales_order_id))
+     is distinct from
+     (select coalesce(pg_catalog.array_agg(distinct (x ->> 'accrualId')::uuid
+                                           order by (x ->> 'accrualId')::uuid), '{}'::uuid[])
+        from pg_catalog.jsonb_array_elements(v_releases) x)
+     or (select count(*) from pg_catalog.jsonb_array_elements(v_releases))
+        <> (select count(distinct x ->> 'accrualId')
+              from pg_catalog.jsonb_array_elements(v_releases) x) then
+    raise exception 'the parts released at the close are those of orders their receipts paid'
+      using errcode = '40001', constraint = 'incentive_accrual_moved';
+  end if;
   for r in select * from pg_catalog.jsonb_array_elements(v_releases) loop
-    if not exists (select 1 from public.incentive_accruals a
-                     join public.incentive_rules ru on ru.id = a.rule_id
-                    where a.id = (r ->> 'accrualId')::uuid and a.entity_id = v_entity
-                      and a.month = v_month and a.kind = 'accrue' and a.outcome = 'earned'
-                      and ru.release_on = 'order_paid'
-                      and app.incentive_order_paid(a.sales_order_id)) then
-      raise exception 'only a part of an order its receipts paid is released at the close'
-        using errcode = 'check_violation';
-    end if;
     perform app.incentive_insert_movement(
       pg_catalog.jsonb_build_object('id', r ->> 'id', 'accrualId', r ->> 'accrualId',
                                     'kind', 'release'), 'accrued');
@@ -603,15 +675,19 @@ grant execute on function app.incentive_close_record(jsonb) to app_user;
 
 -- 15. An order's accruals as the order stands now, for the platform's moves on its events: its
 --     state, whether its receipts have paid it (app.incentive_order_paid()), and each earned accrual
---     of it with its newest state, its rule's release, and for a partner's whether TC3 released the
---     commission and whether S2 cancelled it. Null for an order outside the company. Platform only.
+--     of it with its newest state, the events that have moved it already, its rule's release, and
+--     for a partner's whether TC3 released the commission and whether S2 cancelled it. Read once
+--     the order is locked against TC3 (app.incentive_lock_orders()), so a link or undo under way is
+--     read as it committed and one to come waits for the move. Null for an order outside the
+--     company. Platform only.
 create or replace function app.incentive_order_facts(p_entity smallint, p_order uuid)
   returns jsonb
-  language plpgsql stable security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.incentive_caller(p_entity) <> 'platform' then
     raise exception 'the platform alone moves an order''s incentives' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(array[p_order]);
   return (
     select pg_catalog.jsonb_build_object(
              'orderId', so.id, 'state', so.state, 'paid', app.incentive_order_paid(so.id),
@@ -621,6 +697,11 @@ begin
                         'state', (select x.state from public.incentive_accruals x
                                    where x.id = a.id or x.accrual_id = a.id
                                    order by x.seq desc limit 1),
+                        'events', coalesce((select pg_catalog.jsonb_agg(x.released_on_event
+                                                                        order by x.seq)
+                                              from public.incentive_accruals x
+                                             where x.accrual_id = a.id
+                                               and x.released_on_event is not null), '[]'::jsonb),
                         'partner', a.partner_id is not null,
                         'releaseOn', ru.release_on,
                         'commissionReleased', c.released_at is not null,
@@ -643,15 +724,20 @@ grant execute on function app.incentive_order_facts(smallint, uuid) to app_user;
 --> statement-breakpoint
 
 -- 16. A referral partner's commission as S2 recorded it, for its copy into the ledger: whether TC3
---     released it or S2 cancelled it, and its copy if it is copied already. Null for a commission
---     outside the company. Platform only.
+--     released it or S2 cancelled it, and its copy if it is copied already, read once its order is
+--     locked against TC3 (app.incentive_lock_orders()), so TC3's release under way is read as it
+--     committed and one to come waits for the copy. Null for a commission outside the company.
+--     Platform only.
 create or replace function app.incentive_commission_facts(p_entity smallint, p_commission uuid)
   returns jsonb
-  language plpgsql stable security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.incentive_caller(p_entity) <> 'platform' then
     raise exception 'the platform alone copies a commission' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(
+    array(select c.sales_order_id from public.commission_accruals c
+           where c.id = p_commission and c.entity_id = p_entity));
   return (
     select pg_catalog.jsonb_build_object(
              'id', c.id, 'orderId', c.sales_order_id,
@@ -671,7 +757,8 @@ grant execute on function app.incentive_commission_facts(smallint, uuid) to app_
 
 -- 17. A partner's commission copied into the ledger (p: id, entityId, commissionAccrualId), its
 --     partner, order, rate, measure and amount from commission_accruals and its month the one in
---     India it was recorded in, once (a second copy answers false). Platform only.
+--     India it was recorded in, once (a second copy answers false). Its order is locked against
+--     TC3 first. Platform only.
 create or replace function app.incentive_copy_partner(p jsonb) returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -681,6 +768,9 @@ begin
   if app.incentive_caller(v_entity) <> 'platform' then
     raise exception 'the platform alone copies a commission' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(
+    array(select c.sales_order_id from public.commission_accruals c
+           where c.id = (p ->> 'commissionAccrualId')::uuid and c.entity_id = v_entity));
   insert into public.incentive_accruals
     (id, entity_id, seq, kind, state, outcome, partner_id, commission_accrual_id, month, measure,
      rate, sales_order_id, amount, created_by)
@@ -708,7 +798,8 @@ grant execute on function app.incentive_copy_partner(jsonb) to app_user;
 --     - withdraw: a staff part of a rule released on payment once the order owes again; a
 --       partner's once TC3 has withdrawn the commission's release;
 --     - cancel: any part of a cancelled order, or of a commission S2 cancelled.
---     Answers how many moved.
+--     The orders are locked against TC3 first (app.incentive_lock_orders()). Answers how many
+--     moved.
 create or replace function app.incentive_move(p jsonb) returns integer
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -720,6 +811,12 @@ begin
   if app.incentive_caller(v_entity) <> 'platform' then
     raise exception 'the platform alone moves an accrual on its event' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(
+    array(select a.sales_order_id
+            from pg_catalog.jsonb_array_elements(coalesce(p -> 'rows', '[]'::jsonb)) x
+            join public.incentive_accruals a
+              on a.id = (x ->> 'accrualId')::uuid and a.entity_id = v_entity and a.kind = 'accrue'
+           where a.sales_order_id is not null));
   for r in select * from pg_catalog.jsonb_array_elements(coalesce(p -> 'rows', '[]'::jsonb)) loop
     v_ok := null;
     select case r ->> 'kind'
@@ -846,24 +943,27 @@ grant execute on function app.incentive_confirm_month(jsonb) to app_user;
 --> statement-breakpoint
 
 -- 21. One accrual as HR may cancel it by hand: its newest state, whether it is a partner's, and
---     whether its order owes nothing with no receipt having paid it (a credit note settled it).
---     A person with hr.incentive.manage; null for an accrual outside the company.
+--     whether a credit note's link is what left its order owing nothing
+--     (app.incentive_order_settlement()), read once the order is locked against TC3. A person with
+--     hr.incentive.manage; null for an accrual outside the company.
 create or replace function app.incentive_accrual_facts(p_entity smallint, p_accrual uuid)
   returns jsonb
-  language plpgsql stable security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.incentive_caller(p_entity) <> 'person' then
     raise exception 'HR cancels an accrual' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(
+    array(select a.sales_order_id from public.incentive_accruals a
+           where a.id = p_accrual and a.entity_id = p_entity and a.kind = 'accrue'));
   return (
     select pg_catalog.jsonb_build_object(
              'id', a.id,
              'state', (select x.state from public.incentive_accruals x
                         where x.id = a.id or x.accrual_id = a.id order by x.seq desc limit 1),
              'partner', a.partner_id is not null,
-             'settledByCreditNote', a.sales_order_id is not null
-                                    and app.recon_order_balance(a.sales_order_id) = 0
-                                    and not app.incentive_order_paid(a.sales_order_id))
+             'settledByCreditNote', app.incentive_order_settlement(a.sales_order_id)
+                                    is not distinct from 'credit_note')
       from public.incentive_accruals a
      where a.id = p_accrual and a.entity_id = p_entity and a.kind = 'accrue'
        and a.outcome = 'earned');
@@ -876,9 +976,10 @@ revoke execute on function app.incentive_accrual_facts(smallint, uuid)
 grant execute on function app.incentive_accrual_facts(smallint, uuid) to app_user;
 --> statement-breakpoint
 
--- 22. HR cancels a referral partner's accrual a credit note settled, with a reason (p: id,
---     entityId, accrualId, from, reason): the only cancel by hand (question 1 (a)); no accrual is
---     released by hand. A person with hr.incentive.manage.
+-- 22. HR cancels a referral partner's accrual a credit note settled (its link left the order owing
+--     nothing, app.incentive_order_settlement()), with a reason (p: id, entityId, accrualId, from,
+--     reason): the only cancel by hand (question 1 (a)); no accrual is released by hand. The order
+--     is locked against TC3 first. A person with hr.incentive.manage.
 create or replace function app.incentive_cancel(p jsonb) returns void
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -888,11 +989,14 @@ begin
   if app.incentive_caller(v_entity) <> 'person' then
     raise exception 'HR cancels an accrual' using errcode = '42501';
   end if;
+  perform app.incentive_lock_orders(
+    array(select x.sales_order_id from public.incentive_accruals x
+           where x.id = (p ->> 'accrualId')::uuid and x.entity_id = v_entity
+             and x.kind = 'accrue'));
   select * into a from public.incentive_accruals x
    where x.id = (p ->> 'accrualId')::uuid and x.entity_id = v_entity and x.kind = 'accrue';
   if not found or a.partner_id is null or a.outcome <> 'earned'
-     or app.recon_order_balance(a.sales_order_id) <> 0
-     or app.incentive_order_paid(a.sales_order_id) then
+     or app.incentive_order_settlement(a.sales_order_id) is distinct from 'credit_note' then
     raise exception 'only a partner''s accrual a credit note settled is cancelled by hand'
       using errcode = 'check_violation', constraint = 'incentive_cancel_not_settled';
   end if;
@@ -956,16 +1060,18 @@ revoke execute on function app.incentive_rule_publish(jsonb)
 grant execute on function app.incentive_rule_publish(jsonb) to app_user;
 --> statement-breakpoint
 
--- 24. The payees a statement names, for the reader: a person by name, with the day they left the
---     company (HR1's `employees`), answered for the reader themselves (hr.incentive.read) and to
---     holders of hr.incentive.read or hr.incentive.manage for every company; a referral partner by
---     name and the primary phone of their first contact, answered only to holders of
---     hr.incentive.manage, with whether the reader reads the partner's customer record in the
---     company (the screen masks the phone to its last four digits otherwise). Nobody else is
---     answered a payee.
+-- 24. The payees a statement names, for the reader, each only if it is a payee of the company: a
+--     person with an accrual in the company's ledger, by name, with the day they left the company
+--     (HR1's `employees`), answered for the reader themselves (hr.incentive.read) and to holders of
+--     hr.incentive.read or hr.incentive.manage for every company; a referral partner with an
+--     accrual in the company's ledger and a customer of the company (`account_entities`), by name
+--     and the primary phone of their first contact as the statement shows it, answered only to
+--     holders of hr.incentive.manage: the whole number only to a reader of the partner's customer
+--     record in the company, its last four digits to anyone else. Nobody else is answered a payee,
+--     and no other field.
 create or replace function app.incentive_payees(p_entity smallint, p_users uuid[],
                                                 p_partners uuid[])
-  returns table (kind text, id uuid, name text, left_on date, phone text, phone_readable boolean)
+  returns table (kind text, id uuid, name text, left_on date, phone text, phone_last4 text)
   language plpgsql stable security definer set search_path = '' as $$
 declare
   v_manage boolean := app.has_perm('hr.incentive.manage:all');
@@ -976,22 +1082,32 @@ begin
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
   return query
-    select 'person'::text, u.id, u.name, e.left_on, null::text, false
+    select 'person'::text, u.id, u.name, e.left_on, null::text, null::text
       from public.users u
       left join public.employees e on e.user_id = u.id and e.entity_id = p_entity
      where u.id = any (coalesce(p_users, '{}'::uuid[]))
        and (v_all or (u.id = app.user_id() and app.has_perm('hr.incentive.read:own')))
+       and exists (select 1 from public.incentive_accruals x
+                    where x.user_id = u.id and x.entity_id = p_entity and x.kind = 'accrue')
     union all
     select 'partner'::text, a.id, a.name, null::date,
-           (select cp.e164 from public.account_contacts ac
-              join public.contact_phones cp on cp.contact_id = ac.contact_id and cp.is_primary
-             where ac.account_id = a.id
-             order by ac.created_at, ac.contact_id limit 1),
-           exists (select 1 from public.account_entities ae
-                    where ae.account_id = a.id and ae.entity_id = p_entity
-                      and app.scope_ok('crm.account.read', ae.owner_id, ae.team_id))
+           case when ph.readable then ph.e164 end,
+           pg_catalog.right(ph.e164, 4)
       from public.accounts a
-     where v_manage and a.id = any (coalesce(p_partners, '{}'::uuid[]));
+     cross join lateral (
+       select (select cp.e164 from public.account_contacts ac
+                 join public.contact_phones cp on cp.contact_id = ac.contact_id and cp.is_primary
+                where ac.account_id = a.id
+                order by ac.created_at, ac.contact_id limit 1) as e164,
+              exists (select 1 from public.account_entities ae
+                       where ae.account_id = a.id and ae.entity_id = p_entity
+                         and app.scope_ok('crm.account.read', ae.owner_id, ae.team_id)) as readable
+     ) ph
+     where v_manage and a.id = any (coalesce(p_partners, '{}'::uuid[]))
+       and exists (select 1 from public.account_entities ae
+                    where ae.account_id = a.id and ae.entity_id = p_entity)
+       and exists (select 1 from public.incentive_accruals x
+                    where x.partner_id = a.id and x.entity_id = p_entity and x.kind = 'accrue');
 end
 $$;
 --> statement-breakpoint
@@ -1002,8 +1118,9 @@ grant execute on function app.incentive_payees(smallint, uuid[], uuid[]) to app_
 --> statement-breakpoint
 
 -- 25. What a statement shows of the accruals the reader reads (the ledger's own read rule): each
---     one's rule's release, its order's number, and whether a credit note left the order owing
---     nothing with no receipt having paid it (the statement's "Settled with a credit note").
+--     one's rule's release, its order's number, and whether a credit note's link is what left the
+--     order owing nothing (app.incentive_order_settlement(); the statement's "Settled with a credit
+--     note").
 create or replace function app.incentive_accrual_details(p_entity smallint, p_accruals uuid[])
   returns table (accrual_id uuid, release_on text, so_no text, settled_by_credit_note boolean)
   language plpgsql stable security definer set search_path = '' as $$
@@ -1014,9 +1131,7 @@ begin
   end if;
   return query
     select a.id, ru.release_on, so.so_no,
-           a.sales_order_id is not null
-             and app.recon_order_balance(a.sales_order_id) = 0
-             and not app.incentive_order_paid(a.sales_order_id)
+           app.incentive_order_settlement(a.sales_order_id) is not distinct from 'credit_note'
       from public.incentive_accruals a
       left join public.incentive_rules ru on ru.id = a.rule_id
       left join public.sales_orders so on so.id = a.sales_order_id

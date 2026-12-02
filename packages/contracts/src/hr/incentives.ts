@@ -348,6 +348,8 @@ export const IncentiveCloseWorkerResponse = z
     companies: z.number().int().min(0),
     months: z.number().int().min(0),
     accruals: z.number().int().min(0),
+    /** Months whose close failed this run; each is tried again the next day. */
+    failed: z.number().int().min(0),
     done: z.boolean(),
   })
   .strict();

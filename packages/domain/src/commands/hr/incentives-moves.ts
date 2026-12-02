@@ -25,7 +25,9 @@ import {
 // `hr.incentives.process`. Each command reads the order as it stands now
 // (`app.incentive_order_facts()`) and moves only what that confirms, so events delivered twice or
 // out of order end where the order is; `app.incentive_move()` checks every move again, and an
-// event moves an accrual once (`released_on_event`). Audited with ids and states, never an amount.
+// event moves an accrual once (`released_on_event`). The definers lock the order against TC3's
+// links and undoing before reading its payment, so a payment linked or undone meanwhile either
+// waits for the move or is read as it committed. Audited with ids and states, never an amount.
 
 const MOVE_REASONS = { incentive_accrual_moved: 'concurrent_change' };
 
@@ -59,7 +61,9 @@ async function moveOrder(
     platformActor(job),
     input.entityId,
     facts.accruals
-      .filter((a) => pick(facts, a))
+      // An event moves an accrual once: one it moved already is left as it is, even when the
+      // accrual has moved on since (`incentive_accruals_event_unique`).
+      .filter((a) => !a.events.includes(input.eventId) && pick(facts, a))
       .map((a) => ({
         accrualId: a.id,
         kind,
