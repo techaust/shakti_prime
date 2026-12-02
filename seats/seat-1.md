@@ -106,3 +106,11 @@ run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: report: hr2-attendance-review prepped
 note: HR2's first prep against main (the lead accepted its fix round 60d4b67e4; no re-check). Take origin/main by a merge commit (slice-integration §5): HR2's migrations 0337–0339 move after main's last (0340 today, or later if main moves) with renumber-migrations.mjs; check every function, check and key HR2 redefines against main's latest (app.platform_only_permissions() if touched: the latest is J9's 0328, or J7's 0342 once #359 merges; attendance and F4's definers; FN5's guards), then every integrate.sh part, the journeys and the Linux baselines (each project on a fresh database, update then verify), as a seat's prep does. js-budget.json is a checks file: raise only with the measure in the reason. Report: hr2-attendance-review prepped. (Lane 349, HR3's re-check, was withdrawn: the lead runs it.)
+
+lane: 366
+role: prep
+branch: feat/ag1-sizing-agent
+run_file: docs/runs/phase6/ag1-sizing-agent.md
+wait_for: none
+done_when: report: ag1-sizing-agent prepped
+note: AG1's first prep against main (the lead accepted its fix round ee413a674; no re-check). Take origin/main (e8073244f, RP1a #361 merged, or later) by a merge commit (slice-integration §5): AG1's migrations move after main's last (0344) with renumber-migrations.mjs and journal times after main's. AG1's 0337 redefines AU1's app.agent_note_reversal() (0321) plus one case: diff it against main's latest body line by line (AU1's 0321 unless a later migration redefined it) and keep every line. Check the agent refusal sweep and AGENT_MATRIX keep main's entries. Then every integrate.sh part, the journeys (sizing-agent.spec.ts included) and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: ag1-sizing-agent prepped.
