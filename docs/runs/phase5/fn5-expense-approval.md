@@ -5,7 +5,7 @@
 | Branch | `feat/fn5-expense-approval` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money paid to staff, an approval chain that must never let a person approve their own claim, and job costs behind `finance.cost.read` |
-| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check; the screens, journeys, measures and documents lane on 01-12-2026 (Opus 5.5 at high) to its done report |
+| Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check; the screens, journeys, measures and documents lane on 01-12-2026 (Opus 5.5 at high) to its done report; the fix round on 02-12-2026 (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; no approver event) |
 | Next step | the build lane opens once F4 has merged; the builder takes main in by a merge commit first |
 
@@ -290,6 +290,46 @@ Continued from the early check (549737793) after the lead's go-ahead. Everything
 - The db suite's `alert-counts` case on a fresh database.
 - `js-budget.json` is a checks file: the owner's `checks-ok`.
 - Migrations 0320 to 0322 are renumbered at the merge (DATABASE §6.7 cites them).
+
+### 02-12-2026, cloud slot worktree (fixes)
+The one fix round, from b1757d2e0, on all five findings of the review as the lead marked them. Every command ran through `tools/integration/heavy.sh` on the slot's database (54332), migrated first. No fresh database was needed.
+
+**Fixed**
+1. **Finding 1 (high): paying is not deciding.** A new migration, `0323_fn5_expense_guard_steps.sql`, comes after 0322 with a later journal time. It redefines `app.expense_claims_guard()` from FN5's text:
+   - The own-claim check now covers only the manager step, the Accounts step and a rejection.
+   - The reimburse branch keeps its other rules: `finance.payment.write`, a run of the claim's company whose month ended after the approval, `reimbursed` only from `approved`, and the run's columns only in that step.
+   - A write with no signed-in person is still refused at every step, now under a message of its own.
+   - F4's draft → submitted block is word for word (compared with F4's text). The machine is unchanged.
+   - Regression tests: the payer's own approved claim (approved by the GM and the other Accounts person) and another person's claim in the same month are both previewed and both paid, through the command (domain) and through `app.expense_reimburse_month()` as `app_user` (db).
+2. **Finding 2: each decision stamp is bounded** in the same guard:
+   - `manager_approved_at` ≥ `submitted_at`; `approved_at` ≥ `manager_approved_at`; `rejected_at` ≥ the manager step's stamp, or the submission's when there was no manager step; `reimbursed_at` ≥ `approved_at`.
+   - Each stamp is ≤ the database clock plus 2 minutes.
+   - A missing stamp fails closed (`is not true`).
+   - The run's month rule is unchanged.
+   - Tests: as `app_user`, the manager step, a rejection at either step and the Accounts step are refused when stamped before the step they follow or an hour ahead, and accepted in order (db). Through the commands, with the runner's clock a day before the submission or a day ahead, each is refused as `forbidden` (domain).
+   - The journeys' seed sent its claims at 04:30 UTC on India's date. Before 10:00 in India that is in the future, so the manager's approval would have been refused. The seed now sends them in the first seconds of the day in India, in the same order.
+3. **Finding 3:** the seed's take-back of last month's run (both triggers switched off and on, the update and the delete) now runs in one `m.begin()` transaction. This round's seed ran through that path, because the last round's journey had paid that month.
+4. **Finding 4:** `expense-claims-waiting` (the team lead's Waiting for me, the Sent on days masked) and `expense-payments` (Monthly payments before any payment, the years and the Month field masked) are new screenshots. The pictures written on this VM were deleted. The Linux baselines are the lead's, beside `expense-claim-waiting`.
+5. **Finding 5:** in `agent-refusals.test.ts`, FN5's block now sits above J2's comment.
+
+Documents: the guard's line in DATABASE §6.7's `expense_claims` row (which now cites 0323), SECURITY's FN5 line and phase5 §8.1's row-security line; `docs/data` regenerated.
+
+**Tests added:** db `expense-approval.test.ts` +2 (15 in all); domain `expense-approval.test.ts` +2 (25 in all).
+
+**Checks** (all through the lock)
+- `pnpm test:security`: db 82 files, 2546 passed; domain 136 files, 1962 passed; web 50 files, 583 passed, 2 skipped (Tasks 4 successful). The db suite's `alert-counts.test.ts` passed this time.
+- Unit tests: db 191, domain 3367, web 1388 passed (1 skipped).
+- `pnpm typecheck`: 12 tasks successful. `pnpm lint` (whole repository): exit 0. `pnpm format:check`: all files in Prettier's style. `pnpm db:docs`: regenerated (two files).
+- Journeys: `e2e:seed`, then `e2e/expense-approval.spec.ts` on all three projects with the setup: 34 passed. `pnpm build` and `js-budget` were not rerun, because no file under `apps/web/src` changed; the build of the done round served the journeys.
+
+**Decisions the review did not settle**
+20. The allowance ahead of the database clock is 2 minutes. The application stamps each decision with its own clock (the runner's `now`), and hosted clocks are kept in step to well under that.
+21. `reimbursed_at` has the same bound as the decisions (not before the approval, not ahead of the clock), though only the definer writes it.
+22. The new tests' months are chosen among months company 2 has no run for yet: 1981 to 1999 for the domain case and 2000 to 2024 for the db case. The older cases use earlier years, so no pass of either file pays another's claims. The stamp cases leave two approved claims of March and May 2025 in company 2, after every month a test pays.
+
+**For the lead**
+- The Linux baselines `expense-claims-waiting` and `expense-payments` (new), with `expense-claim-waiting` and the full-page pictures the done round named.
+- Migration 0323 is renumbered with 0320 to 0322 at the merge. DATABASE §6.7 cites it.
 
 ## Review
 
