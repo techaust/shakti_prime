@@ -5,7 +5,12 @@
 // company; the attach definer takes only the render worker's ready `discom_pack_pdf` file of the
 // pack's company, once; the pack's file is read only through its pack; and the print definer is
 // the worker's, of its own company, with no identity digit and no price, rate or cost in its JSON.
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal, type RoleKey } from '@shakti/contracts';
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+  type RoleKey,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
@@ -211,7 +216,7 @@ async function act(principal: Principal, statement: SQL): Promise<unknown> {
 
 type PgError = Error & { code?: string; constraint_name?: string };
 const pgOf = (e: unknown): PgError | undefined =>
-  e instanceof Error ? ((e.cause instanceof Error ? e.cause : e) as PgError) : undefined;
+  e instanceof Error ? (e.cause instanceof Error ? e.cause : e) : undefined;
 const codeOf = (e: unknown): string | undefined => pgOf(e)?.code;
 const constraintOf = (e: unknown): string | undefined => pgOf(e)?.constraint_name;
 
@@ -248,7 +253,8 @@ const request = (gate: string, reason = 'prepared'): SQL =>
   sql`select app.request_discom_pack(${gate}::uuid, ${reason}) as id`;
 const attach = (e: number, pack: string, file: string): SQL =>
   sql`select app.attach_discom_pack(${e}::smallint, ${pack}::uuid, ${file}::uuid) as attached`;
-const forPrint = (pack: string): SQL => sql`select app.discom_pack_for_print(${pack}::uuid) as pack`;
+const forPrint = (pack: string): SQL =>
+  sql`select app.discom_pack_for_print(${pack}::uuid) as pack`;
 
 /** A file of company `e` as the migrator writes it: a pack's PDF unless `purpose` says otherwise. */
 async function makeFile(
@@ -257,7 +263,9 @@ async function makeFile(
 ): Promise<string> {
   const file = nextId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${file}, ${e}, ${options.purpose ?? 'discom_pack_pdf'}, 'packs', ${`packs/${file}`},
               'pack suite pack', 'application/pdf', 1, ${'e'.repeat(64)}, ${options.status ?? 'ready'},
@@ -390,16 +398,19 @@ describe('the attach definer', () => {
     // The company must be the request's.
     expect(codeOf(await trial(worker(2), attach(1, pack, file)))).toBe('42501');
     // Another purpose, a file not ready, another company's file, and a pack of another company.
-    expect(await trial(worker(1), attach(1, pack, await makeFile(1, { purpose: 'challan_pdf' })))).toBe(
-      false,
-    );
+    expect(
+      await trial(worker(1), attach(1, pack, await makeFile(1, { purpose: 'challan_pdf' }))),
+    ).toBe(false);
     expect(await trial(worker(1), attach(1, pack, await makeFile(1, { status: 'pending' })))).toBe(
       false,
     );
     const elsewhere = await makeFile(2);
     expect(await trial(worker(1), attach(1, pack, elsewhere))).toBe(false);
     expect(
-      await trial(principalFor('system:workers', [1, 2], { id: SYSTEM_WORKERS_PRINCIPAL_ID }), attach(2, pack, elsewhere)),
+      await trial(
+        principalFor('system:workers', [1, 2], { id: SYSTEM_WORKERS_PRINCIPAL_ID }),
+        attach(2, pack, elsewhere),
+      ),
     ).toBe(false);
     // Attached once; the same file again changes nothing; another file is refused.
     expect(await act(worker(1), attach(1, pack, file))).toBe(true);

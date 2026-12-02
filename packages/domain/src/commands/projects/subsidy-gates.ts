@@ -24,7 +24,7 @@ import {
 import { requireEntity } from '../crm/opportunity-shared';
 import { personActor } from './project-shared';
 // J10 DISCOM packs: the gate's `build_pack`.
-import { requestDiscomPack } from './discom-packs';
+import { requestDiscomPack } from '../../projects/discom-packs';
 import {
   approveSubsidyFeasibility,
   approveSubsidyRegistration,

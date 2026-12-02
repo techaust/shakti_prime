@@ -638,6 +638,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J10: a pack for the electricity company, the render worker's print loader.
+      'app.discom_pack_for_print(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.

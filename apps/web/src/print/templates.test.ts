@@ -442,7 +442,8 @@ describe('the pack for the electricity company (J10)', () => {
     expect(page).toContain(words.requirements.identity_proof);
     // Nothing of an identity number: no group of four digits but the dates, PINs and serials it prints.
     const digits = page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/\b\d{4}\b/g) ?? [];
-    const allowed = new Set(['2026', '0042', '1001', '1002', '0187', '2024', '2027', '0400']);
+    // The dates, the project's and the listing's numbers, the serials, and the diagram's namespace.
+    const allowed = new Set(['2026', '0042', '1001', '1002', '0187', '2024', '2000']);
     expect(digits.filter((d) => !allowed.has(d))).toEqual([]);
     expect(page).not.toContain('₹');
     expect(page).not.toMatch(/\b(price|rate|cost|amount)\b/i);

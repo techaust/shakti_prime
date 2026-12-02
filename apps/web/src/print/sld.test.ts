@@ -62,7 +62,7 @@ describe('the single-line diagram', () => {
     ).value;
     const shown = texts(svg);
     expect(shown.filter((s) => s === words.missing).length).toBeGreaterThanOrEqual(3);
-    expect(shown).toContain(words.sld.loadMissing);
+    expect(shown).toEqual(expect.arrayContaining(['Sanctioned load not', 'recorded yet']));
     expect(shown).toContain('2 batteries');
     expect(svg.match(/sld-missing/g)).toHaveLength(3);
   });
@@ -78,8 +78,8 @@ describe('the single-line diagram', () => {
       'Jaipur Vidyut Vitran',
       'Nigam Limited',
     ]);
-    expect(wrapLines('a b c d e f g h i j k l m n o p q r s t u v w x y z '.repeat(4))).toHaveLength(
-      4,
-    );
+    expect(
+      wrapLines('a b c d e f g h i j k l m n o p q r s t u v w x y z '.repeat(4)),
+    ).toHaveLength(4);
   });
 });

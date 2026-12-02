@@ -89,9 +89,21 @@ export function fixtureDiscomPack(panels = 25): DiscomPackForPrint {
       serialNo: `SP400-26-${(1001 + i).toString()}`,
     })),
     documents: [
-      { requirementKey: 'sanctioned_load_letter', mandatory: true, filedAt: '2026-11-28T06:00:00.000+00:00' },
-      { requirementKey: 'electricity_bill', mandatory: true, filedAt: '2026-11-20T06:00:00.000+00:00' },
-      { requirementKey: 'identity_proof', mandatory: true, filedAt: '2026-11-20T06:10:00.000+00:00' },
+      {
+        requirementKey: 'sanctioned_load_letter',
+        mandatory: true,
+        filedAt: '2026-11-28T06:00:00.000+00:00',
+      },
+      {
+        requirementKey: 'electricity_bill',
+        mandatory: true,
+        filedAt: '2026-11-20T06:00:00.000+00:00',
+      },
+      {
+        requirementKey: 'identity_proof',
+        mandatory: true,
+        filedAt: '2026-11-20T06:10:00.000+00:00',
+      },
       { requirementKey: 'property_papers', mandatory: false, filedAt: null },
       { requirementKey: 'site_photos', mandatory: true, filedAt: '2026-11-21T09:00:00.000+00:00' },
     ],

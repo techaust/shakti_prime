@@ -71,7 +71,10 @@ export const discomPacks = pgTable(
       'discom_packs_gate_check',
       sql`${t.gate} in ('portal_registration', 'feasibility', 'net_metering')`,
     ),
-    check('discom_packs_reason_check', sql`${t.reason} in ('submitted', 'resubmitted', 'prepared')`),
+    check(
+      'discom_packs_reason_check',
+      sql`${t.reason} in ('submitted', 'resubmitted', 'prepared')`,
+    ),
     check('discom_packs_state_check', sql`${t.state} in ('preparing', 'ready')`),
     // A ready pack names its file and when; a pack being prepared names neither.
     check(

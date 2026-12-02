@@ -63,7 +63,14 @@ export function wrapLines(text: string, width = LINE_CHARS): string[] {
 const plain = (n: number) => String(Number(n.toFixed(2)));
 
 /** A component's box: its title and detail lines; dashed when the records name none. */
-function box(x: number, y: number, h: number, title: string, details: string[], missing: boolean): Html {
+function box(
+  x: number,
+  y: number,
+  h: number,
+  title: string,
+  details: string[],
+  missing: boolean,
+): Html {
   const lines = details.flatMap((d) => wrapLines(d));
   return html`<g class="${missing ? 'sld-box sld-missing' : 'sld-box'}">
     <rect x="${x}" y="${y}" width="${BOX_W}" height="${h}" rx="6" />

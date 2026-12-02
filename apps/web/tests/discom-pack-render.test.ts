@@ -220,8 +220,22 @@ beforeAll(async () => {
       const items = [
         ['solar_module', 'Pack render panel 400 Wp', { wp: 400 }, 25, true, 'ALMM-PKR-01'],
         ['inverter', 'Pack render inverter', { kw: 10, phase: 'three' }, 1, false, null],
-        ['structure', 'Pack render structure', { material: 'Galvanised steel', capacityKwp: 10 }, 1, false, null],
-        ['cable', 'Pack render DC cable', { cores: 1, sizeMm2: 4, conductor: 'copper' }, 50, false, null],
+        [
+          'structure',
+          'Pack render structure',
+          { material: 'Galvanised steel', capacityKwp: 10 },
+          1,
+          false,
+          null,
+        ],
+        [
+          'cable',
+          'Pack render DC cable',
+          { cores: 1, sizeMm2: 4, conductor: 'copper' },
+          50,
+          false,
+          null,
+        ],
       ] as const;
       let position = 0;
       for (const [category, name, specs, qty, dcr, almm] of items) {
@@ -372,7 +386,7 @@ async function printEventOf(packId: string): Promise<DeliveredEvent> {
     aggregateType: 'discom_pack',
     aggregateId: packId,
     payload: { ...row.payload_json, v: 1 },
-  } as DeliveredEvent;
+  };
 }
 
 async function fileRow(id: string) {
@@ -385,9 +399,9 @@ async function fileRow(id: string) {
 
 const packsOf = async (): Promise<DiscomPackDto[]> =>
   (
-    (await asPrincipal(manager, (context) =>
+    await asPrincipal<DiscomPackListDto>(manager, (context) =>
       listDiscomPacks(context, { entityId: ENTITY, projectId }),
-    )) as DiscomPackListDto
+    )
   ).packs;
 
 describe('a pack for the electricity company through the render route', () => {

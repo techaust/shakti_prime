@@ -4,12 +4,11 @@ import {
   DiscomPackFileDto,
   DomainError,
   PrepareDiscomPackInput,
-  type DiscomPackReason,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
-import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { requestDiscomPack } from '../../projects/discom-packs';
 import { readDiscomPack } from '../../queries/projects/discom-packs';
 import { readApplication } from '../../queries/projects/subsidy';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -17,53 +16,13 @@ import { assertEntityInScope } from '../imports/shared';
 
 /*
  * J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): the `subsidy_gate`
- * machine's `build_pack`. A pack is asked for when a gate is sent or sent again (J4's commands
- * call `requestDiscomPack()` in their own transaction) and by hand
- * (`projects.subsidy.pack.prepare`); the render worker prints it from the project's records and
- * records it with `projects.subsidy.pack.attach`. Asking only adds a row and an event: a render
- * that fails never undoes the gate's move. Nothing a pack prints comes from a command's input.
+ * machine's `build_pack`. A pack is asked for through `requestDiscomPack()`
+ * (`projects/discom-packs.ts`) when a gate is sent or sent again (J4's commands, in their own
+ * transaction) and by hand (`projects.subsidy.pack.prepare`); the render worker prints it from the
+ * project's records and records it with `projects.subsidy.pack.attach`. Asking only adds a row and
+ * an event: a render that fails never undoes the gate's move. Nothing a pack prints comes from a
+ * command's input.
  */
-
-/** The gate a pack is asked for, as J4's commands and the prepare command hold it. */
-export interface DiscomPackGate {
-  id: string;
-  entityId: number;
-  gate: string;
-}
-
-/**
- * Asks for a new pack of the gate through `app.request_discom_pack()` (a person who writes the
- * project, for a gate of a running PM Surya Ghar flow at its stage), records it and emits
- * `print.document.requested` for the render worker. Answers the pack's id.
- */
-export async function requestDiscomPack(
-  ctx: CommandContext,
-  gate: DiscomPackGate,
-  reason: DiscomPackReason,
-): Promise<string> {
-  const rows = (await ctx.tx.execute(
-    sql`select app.request_discom_pack(${gate.id}::uuid, ${reason}) as id`,
-  )) as unknown as { id: string | null }[];
-  const packId = rows[0]?.id;
-  if (typeof packId !== 'string') {
-    throw new DomainError('internal', 'the DISCOM pack was not added');
-  }
-  ctx.audit({
-    aggregateType: 'discom_pack',
-    aggregateId: packId,
-    entityId: gate.entityId,
-    before: null,
-    after: { gateId: gate.id, subsidyGate: gate.gate },
-  });
-  ctx.emit({
-    type: 'print.document.requested',
-    entityId: gate.entityId,
-    aggregateType: 'discom_pack',
-    aggregateId: packId,
-    payload: { documentType: 'discom_pack', documentId: packId, version: 1 },
-  });
-  return packId;
-}
 
 /** The reasons of the refusals `app.request_discom_pack()` raises by constraint. */
 const PACK_CONSTRAINT_REASONS = {

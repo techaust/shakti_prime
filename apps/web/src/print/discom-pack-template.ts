@@ -146,7 +146,10 @@ function lineFacts(line: Line, t: PrintCopy): Fact[] {
     case 'solar_module':
       return [
         { label: t('discomPack.spec.rating'), value: withUnit(num(s, 'wp'), 'wp') },
-        { label: t('discomPack.spec.dcr'), value: t(line.isDcr ? 'discomPack.yes' : 'discomPack.no') },
+        {
+          label: t('discomPack.spec.dcr'),
+          value: t(line.isDcr ? 'discomPack.yes' : 'discomPack.no'),
+        },
         { label: t('discomPack.spec.almm'), value: line.almmRef },
       ];
     case 'inverter': {
@@ -243,9 +246,7 @@ export function discomPackFacts(data: DiscomPackPrint, t: PrintCopy): DiscomPack
     { label: t('discomPack.gstin'), value: company.gstin },
   ];
   const named = (group: string, facts: Fact[]) =>
-    facts
-      .filter((f) => f.value === null)
-      .map((f) => t('discomPack.gap', { group, fact: f.label }));
+    facts.filter((f) => f.value === null).map((f) => t('discomPack.gap', { group, fact: f.label }));
   const missing = [
     ...named(t('discomPack.installerHeading'), installer),
     ...named(t('discomPack.customerHeading'), customer),
@@ -374,10 +375,7 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
                     </td>
                     <td>
                       ${lineFacts(line, t).map(
-                        (f) =>
-                          html`<div>
-                            ${f.label}: ${f.value ?? missing}
-                          </div>`,
+                        (f) => html`<div>${f.label}: ${f.value ?? missing}</div>`,
                       )}
                     </td>
                     <td class="num">${plainQty(line.qty)}</td>
@@ -405,7 +403,7 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
         {
           label: t('discomPack.suppliedArray'),
           value:
-            array === null || array.kwp === null
+            array?.kwp == null
               ? null
               : t('discomPack.systemValue', { kwp: array.kwp, count: array.modules }),
         },
@@ -501,7 +499,7 @@ function earthingPart(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCop
         {
           label: t('discomPack.suppliedArray'),
           value:
-            array === null || array.kwp === null
+            array?.kwp == null
               ? null
               : t('discomPack.systemValue', { kwp: array.kwp, count: array.modules }),
         },
@@ -554,8 +552,7 @@ function structuralPart(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintC
         },
         {
           label: t('discomPack.spec.material'),
-          value:
-            structures.length === 0 || material.length === 0 ? null : material.join(', '),
+          value: structures.length === 0 || material.length === 0 ? null : material.join(', '),
         },
         {
           label: t('discomPack.structureCapacity'),
@@ -564,7 +561,7 @@ function structuralPart(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintC
         {
           label: t('discomPack.arrayCarried'),
           value:
-            array === null || array.kwp === null
+            array?.kwp == null
               ? null
               : t('discomPack.systemValue', { kwp: array.kwp, count: array.modules }),
         },

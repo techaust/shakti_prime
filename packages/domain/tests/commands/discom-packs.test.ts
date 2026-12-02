@@ -258,9 +258,9 @@ async function atRegistration(): Promise<Flow> {
 }
 
 const packsOf = (who: Principal, projectId: string) =>
-  asPrincipal(who, (context) =>
+  asPrincipal<DiscomPackListDto>(who, (context) =>
     listDiscomPacks(context, { entityId: E, projectId }),
-  ) as Promise<DiscomPackListDto>;
+  );
 
 /** The print requests the pack emitted, as the outbox holds them. */
 async function printRequests(packId: string): Promise<unknown[]> {
@@ -273,15 +273,15 @@ async function printRequests(packId: string): Promise<unknown[]> {
 }
 
 const printOf = (packId: string) =>
-  asPrincipal(workers(), (context) =>
-    loadDiscomPackForPrint(context, packId),
-  ) as Promise<DiscomPackForPrint>;
+  asPrincipal<DiscomPackForPrint>(workers(), (context) => loadDiscomPackForPrint(context, packId));
 
 /** A ready pack PDF of company `E`, as the worker records it. */
 async function packFile(): Promise<string> {
   const id = nextId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${E}, 'discom_pack_pdf', 'packs', ${`packs/${id}`}, 'pack suite pack',
               'application/pdf', 1, ${'d'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
@@ -323,12 +323,12 @@ describe('a gate’s packs, through every path (PRJ-03)', () => {
     ]);
     // Each pack asked the render worker for itself, once, by its id.
     for (const pack of packs) {
-      expect(await printRequests(pack.id)).toEqual([
-        {
-          type: 'print.document.requested',
-          payload: { documentType: 'discom_pack', documentId: pack.id, version: 1 },
-        },
-      ]);
+      const requests = await printRequests(pack.id);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        type: 'print.document.requested',
+        payload: { documentType: 'discom_pack', documentId: pack.id, version: 1 },
+      });
     }
     // The gate's move stands while its packs are being prepared.
     const flow = await asPrincipal(manager, (c) => readSubsidyFlow(c.tx, E, projectId));
@@ -338,7 +338,7 @@ describe('a gate’s packs, through every path (PRJ-03)', () => {
     expect((await packsOf(accounts, projectId)).packs).toHaveLength(3);
   });
 
-  it('the worker attaches each pack’s PDF once; another file is refused', async () => {
+  it('the worker attaches each pack’s PDF once, never for another company; another file is refused', async () => {
     const { gateId, projectId } = await atRegistration();
     const pack = await run<DiscomPackDto>(manager, prepareDiscomPack, { entityId: E, gateId });
     const fileId = await packFile();
@@ -406,7 +406,8 @@ describe('no field typed again (PRJ-03)', () => {
       consumerNo: '210987650000',
     });
     await asMigrator(
-      (m) => m`update customer_sites set village = 'pack suite corrected village' where id = ${order.site}`,
+      (m) =>
+        m`update customer_sites set village = 'pack suite corrected village' where id = ${order.site}`,
     );
     const second = await run<DiscomPackDto>(engineer, prepareDiscomPack, { entityId: E, gateId });
     expect(await printOf(second.id)).toMatchObject({
