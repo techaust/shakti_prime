@@ -83,6 +83,8 @@ import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
 import { ensureQcJourneys } from './qc-costs';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -1021,6 +1023,13 @@ progress('the quality check and cost journeys');
 await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+});
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.
