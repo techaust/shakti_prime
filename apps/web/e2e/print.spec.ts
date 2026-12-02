@@ -68,7 +68,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await snap(tab, 'print-proforma');
   });
 
-  test('the pack for the electricity company, its four parts (J10)', async ({ page: tab }) => {
+  test('the net meter’s pack for the electricity company, its four parts (J10)', async ({ page: tab }) => {
     await show(tab, printPage('discom-pack'), A4);
     await expect(
       tab.getByRole('heading', { name: 'Pack for the electricity company' }),

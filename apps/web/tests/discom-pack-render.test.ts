@@ -42,6 +42,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 import type { PrintRenderer } from '../src/print/renderer';
 
 // J10's pack for the electricity company through the render worker (ADR 0009,
@@ -405,7 +406,7 @@ const packsOf = async (): Promise<DiscomPackDto[]> =>
   ).packs;
 
 describe('a pack for the electricity company through the render route', () => {
-  it('prints the project’s records on four parts, records the file under the pack’s id and attaches it, once', async () => {
+  it('prints the project’s records, records the file under the pack’s id and attaches it, once', async () => {
     const pack = await run<DiscomPackDto>(manager, prepareDiscomPack, {
       entityId: ENTITY,
       gateId,
@@ -454,9 +455,12 @@ describe('a pack for the electricity company through the render route', () => {
     ]) {
       expect({ fact, printed: page.includes(fact) }).toEqual({ fact, printed: true });
     }
-    // The four parts, the diagram drawn inline, and nothing outside the page.
-    expect(page.match(/class="part"/g)).toHaveLength(3);
+    // The portal registration comes before the installation: the cover and the diagram, drawn
+    // inline, and neither declaration; nothing outside the page.
+    expect(page.match(/class="part"/g)).toHaveLength(1);
     expect(page).toContain('<svg');
+    expect(page).not.toContain(en.print.discomPack.earthingHeading);
+    expect(page).not.toContain(en.print.discomPack.structuralHeading);
     expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
     // No price and no identity digit.
     expect(page).not.toContain(LAST4);
