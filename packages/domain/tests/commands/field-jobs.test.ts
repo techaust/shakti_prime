@@ -538,8 +538,11 @@ describe('the engineer’s material (app.job_dispatches())', () => {
       expect.objectContaining({ qty: '1.000', serialNos: [job.serialNo] }),
     ]);
     expect(JSON.stringify(row)).not.toMatch(/value|cost|rate|price|bin|hub/i);
-    const reader = await withRequestContext(eng, { reader: true }, ({ tx }) =>
-      readJobDispatches(tx, [job.projectId]),
+    const reader = await withRequestContext(
+      eng,
+      {},
+      ({ tx }) => readJobDispatches(tx, [job.projectId]),
+      { reader: true },
     );
     expect(reader).toEqual(mine);
     // D2's policies are unchanged: the engineer reads no dispatch row of their own.
