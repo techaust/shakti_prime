@@ -6041,7 +6041,13 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "choice_not_offered": "It named an item or kit that was not offered",
+      "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
+      "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
+      "quote_not_possible": "The quote it proposed could not be made"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
