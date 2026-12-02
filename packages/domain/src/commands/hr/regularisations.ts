@@ -134,7 +134,11 @@ async function assertCorrectable(
     input.checkOutAt !== null &&
     input.checkInAt.getTime() >= input.checkOutAt.getTime()
   ) {
-    refuse('validation_failed', 'the check-out is before the check-in', 'regularisation_times_backwards');
+    refuse(
+      'validation_failed',
+      'the check-out is before the check-in',
+      'regularisation_times_backwards',
+    );
   }
   const { days } = await loadAttendanceDays(ctx.tx, [person], input.onDate, input.onDate, ctx.now, {
     proposed: {
@@ -155,7 +159,11 @@ async function assertCorrectable(
     refuse('validation_failed', 'the day would have no check-in', 'regularisation_needs_check_in');
   }
   if (day.lastOutAt !== null && day.minutesWorked === null) {
-    refuse('validation_failed', 'the check-out is before the check-in', 'regularisation_times_backwards');
+    refuse(
+      'validation_failed',
+      'the check-out is before the check-in',
+      'regularisation_times_backwards',
+    );
   }
 }
 

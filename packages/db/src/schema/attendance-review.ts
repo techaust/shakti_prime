@@ -81,7 +81,10 @@ export const regularisations = pgTable(
       'regularisations_rejected_check',
       sql`(${t.state} = 'rejected') = (${t.decisionNote} is not null)`,
     ),
-    check('regularisations_times_check', sql`${t.checkInAt} is not null or ${t.checkOutAt} is not null`),
+    check(
+      'regularisations_times_check',
+      sql`${t.checkInAt} is not null or ${t.checkOutAt} is not null`,
+    ),
     check(
       'regularisations_order_check',
       sql`${t.checkInAt} is null or ${t.checkOutAt} is null or ${t.checkInAt} < ${t.checkOutAt}`,
@@ -121,7 +124,10 @@ export const attendanceEventReviews = pgTable(
     }),
     // One decision per check-in.
     uniqueIndex('attendance_event_reviews_event_unique').on(t.eventId),
-    check('attendance_event_reviews_decision_check', sql`${t.decision} in ('accepted', 'rejected')`),
+    check(
+      'attendance_event_reviews_decision_check',
+      sql`${t.decision} in ('accepted', 'rejected')`,
+    ),
     check(
       'attendance_event_reviews_note_check',
       sql`${t.note} is null or char_length(${t.note}) between 3 and 300`,

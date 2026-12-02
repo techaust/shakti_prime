@@ -206,7 +206,7 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
     ? 'on_leave'
     : input.holiday
       ? 'holiday'
-      : input.shift !== null && input.shift.weeklyOffDays.includes(isoWeekday(input.date))
+      : input.shift?.weeklyOffDays.includes(isoWeekday(input.date))
         ? 'weekly_off'
         : null;
   if (dayOff !== null) {

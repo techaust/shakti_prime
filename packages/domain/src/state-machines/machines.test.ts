@@ -89,7 +89,10 @@ const FIXTURES: Fixture[] = [
     machine: regularisationMachine,
     record: { employeeUserId: newId(), callerAsked: false },
     params: {},
-    events: { request: { record: { callerAsked: true } }, cancel: { record: { callerAsked: true } } },
+    events: {
+      request: { record: { callerAsked: true } },
+      cancel: { record: { callerAsked: true } },
+    },
   },
   // FN1: a proforma of a confirmed order; a milestone whose rule's moment has come.
   {

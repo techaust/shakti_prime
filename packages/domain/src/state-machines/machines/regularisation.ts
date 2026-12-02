@@ -30,7 +30,9 @@ const notOwnDay: G = {
 const askedByCaller: G = {
   description: 'the caller asked for the correction',
   check: (record) =>
-    record.callerAsked ? undefined : { code: 'forbidden', reason: 'regularisation_cancel_not_yours' },
+    record.callerAsked
+      ? undefined
+      : { code: 'forbidden', reason: 'regularisation_cancel_not_yours' },
 };
 
 /** A request to correct a day of attendance (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01). */
@@ -69,7 +71,10 @@ export const regularisationMachine = defineMachine<
       scope: 'team',
       guard: notOwnDay,
       effects: [
-        { key: 'replace_times', description: 'its times replace the day’s first check-in or last check-out' },
+        {
+          key: 'replace_times',
+          description: 'its times replace the day’s first check-in or last check-out',
+        },
         { key: 'record_decision', description: 'record who approved it and when' },
       ],
       note: 'Without `hr.attendance.manage`, only for the people whose manager is the decider.',
@@ -81,7 +86,9 @@ export const regularisationMachine = defineMachine<
       permission: 'hr.attendance.read',
       scope: 'team',
       guard: notOwnDay,
-      effects: [{ key: 'record_decision', description: 'record who rejected it, when, and the note' }],
+      effects: [
+        { key: 'record_decision', description: 'record who rejected it, when, and the note' },
+      ],
       note: 'Always with a note. Without `hr.attendance.manage`, only for the people whose manager is the decider.',
     },
     {

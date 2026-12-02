@@ -73,7 +73,10 @@ async function person(
 }
 
 /** A check-in of `who`, outside the geofence and marked for review unless said, as the migrator. */
-async function checkIn(who: Person, needsReview = true): Promise<{ event: string; selfie: string }> {
+async function checkIn(
+  who: Person,
+  needsReview = true,
+): Promise<{ event: string; selfie: string }> {
   const [event, selfie] = [newId(), newId()];
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -248,14 +251,19 @@ describe('HR2 definers', () => {
           );
         }
         const ours = [hr, gm, pm, pmReport, lead, asker, stranger].map((x) => x.employee);
-        return rows.map((r) => r.id as string).filter((id) => ours.includes(id)).sort();
+        return rows
+          .map((r) => r.id as string)
+          .filter((id) => ours.includes(id))
+          .sort();
       },
       { reader },
     );
   }
 
   it('the roster answers only the people the caller’s grant covers, never a phone', async () => {
-    const everyone = sorted(...[hr, gm, pm, pmReport, lead, asker, stranger].map((x) => x.employee));
+    const everyone = sorted(
+      ...[hr, gm, pm, pmReport, lead, asker, stranger].map((x) => x.employee),
+    );
     for (const reader of [false, true]) {
       expect(await roster(lead.p, E, reader)).toEqual(sorted(lead.employee, asker.employee));
       expect(await roster(pm.p, E, reader)).toEqual(everyone);
@@ -269,17 +277,21 @@ describe('HR2 definers', () => {
   });
 
   it('the roster pages by name and id', async () => {
-    const first = await asPrincipal(hr.p, async ({ tx }) =>
-      (await tx.execute(
-        sql`select id, name from app.attendance_roster(${E}::smallint, null, null, 2)`,
-      )) as unknown as { id: string; name: string }[],
+    const first = await asPrincipal(
+      hr.p,
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select id, name from app.attendance_roster(${E}::smallint, null, null, 2)`,
+        )) as unknown as { id: string; name: string }[],
     );
     expect(first).toHaveLength(2);
     const last = first[1] as { id: string; name: string };
-    const next = await asPrincipal(hr.p, async ({ tx }) =>
-      (await tx.execute(
-        sql`select id, name from app.attendance_roster(${E}::smallint, ${last.name}, ${last.id}::uuid, 2)`,
-      )) as unknown as { id: string; name: string }[],
+    const next = await asPrincipal(
+      hr.p,
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select id, name from app.attendance_roster(${E}::smallint, ${last.name}, ${last.id}::uuid, 2)`,
+        )) as unknown as { id: string; name: string }[],
     );
     expect(next.map((r) => r.id)).not.toContain(last.id);
     expect(next.map((r) => r.id)).not.toContain(first[0]?.id);
@@ -385,9 +397,7 @@ describe('HR2 decisions, written by hand as app_user', () => {
     const forAsker = await regularisation(asker, '2031-03-10', hr.p.id);
     expect(await decide(asker.p, forAsker, 'cancelled')).toEqual([]);
     expect(await decide(hr.p, forAsker, 'cancelled')).toEqual([forAsker]);
-    expect((await failure(decide(hr.p, forAsker, 'requested'))).message).toMatch(
-      /already decided/,
-    );
+    expect((await failure(decide(hr.p, forAsker, 'requested'))).message).toMatch(/already decided/);
     const own = await regularisation(asker, '2031-03-11');
     expect((await failure(decide(lead.p, own, 'approved', 'hr2 a note'))).message).toMatch(
       /regularisations_rejected_check/,

@@ -153,9 +153,19 @@ beforeAll(async () => {
 
 describe('hr.regularisation.request', () => {
   it('asks for one’s own day, and HR for anyone; nobody else for someone else', async () => {
-    const own = await run<RegularisationDto>(asker.principal, requestRegularisation, ask(asker, '2026-11-02'));
-    expect(own).toMatchObject({ employeeId: asker.employeeId, state: 'requested', decidedAt: null });
-    expect(await failure(asker.principal, requestRegularisation, ask(stranger, '2026-11-02'))).toEqual({
+    const own = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, '2026-11-02'),
+    );
+    expect(own).toMatchObject({
+      employeeId: asker.employeeId,
+      state: 'requested',
+      decidedAt: null,
+    });
+    expect(
+      await failure(asker.principal, requestRegularisation, ask(stranger, '2026-11-02')),
+    ).toEqual({
       code: 'not_found',
       reason: 'employee_missing',
       stage: 'handler',
@@ -165,7 +175,11 @@ describe('hr.regularisation.request', () => {
       reason: 'regularisation_for_someone_else',
       stage: 'handler',
     });
-    const byHr = await run<RegularisationDto>(hr.principal, requestRegularisation, ask(stranger, '2026-11-03'));
+    const byHr = await run<RegularisationDto>(
+      hr.principal,
+      requestRegularisation,
+      ask(stranger, '2026-11-03'),
+    );
     expect(byHr.state).toBe('requested');
   });
 
@@ -174,7 +188,9 @@ describe('hr.regularisation.request', () => {
       'employee_missing',
     );
     const agent = await createTestPrincipal('agent:copilot', [E]);
-    expect((await failure(agent, requestRegularisation, ask(asker, '2026-11-04'))).stage).toBe('guard');
+    expect((await failure(agent, requestRegularisation, ask(asker, '2026-11-04'))).stage).toBe(
+      'guard',
+    );
   });
 
   it('refuses a day to come, a day off, a day before joining and a day with no check-in', async () => {
@@ -202,7 +218,9 @@ describe('hr.regularisation.request', () => {
 
   it('keeps at most one waiting request per day', async () => {
     await run(asker.principal, requestRegularisation, ask(asker, '2026-11-06'));
-    expect(await failure(asker.principal, requestRegularisation, ask(asker, '2026-11-06'))).toMatchObject({
+    expect(
+      await failure(asker.principal, requestRegularisation, ask(asker, '2026-11-06')),
+    ).toMatchObject({
       code: 'conflict',
       reason: 'regularisation_waiting',
     });
@@ -214,7 +232,11 @@ describe('a day changes only once approved', () => {
     // Monday 16-11-2026: nothing recorded, absent.
     const date = '2026-11-16';
     expect((await dayOf(asker.principal, asker, date)).status).toBe('absent');
-    const first = await run<RegularisationDto>(asker.principal, requestRegularisation, ask(asker, date));
+    const first = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, date),
+    );
     expect((await dayOf(asker.principal, asker, date)).status).toBe('absent');
     const rejected = await run<RegularisationDto>(lead.principal, rejectRegularisation, {
       id: first.id,
@@ -222,8 +244,14 @@ describe('a day changes only once approved', () => {
     });
     expect(rejected).toMatchObject({ state: 'rejected', decisionNote: 'You were not in that day' });
     expect((await dayOf(lead.principal, asker, date)).status).toBe('absent');
-    const second = await run<RegularisationDto>(asker.principal, requestRegularisation, ask(asker, date));
-    const approved = await run<RegularisationDto>(lead.principal, approveRegularisation, { id: second.id });
+    const second = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, date),
+    );
+    const approved = await run<RegularisationDto>(lead.principal, approveRegularisation, {
+      id: second.id,
+    });
     expect(approved.state).toBe('approved');
     const day = await dayOf(asker.principal, asker, date);
     expect(day.status).toBe('present');
@@ -249,7 +277,11 @@ describe('a day changes only once approved', () => {
       status: 'late',
       marks: ['late', 'regularised'],
     });
-    const both = await run<RegularisationDto>(asker.principal, requestRegularisation, ask(asker, date));
+    const both = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, date),
+    );
     await run(lead.principal, approveRegularisation, { id: both.id });
     expect(await dayOf(asker.principal, asker, date)).toMatchObject({
       status: 'present',
@@ -260,7 +292,11 @@ describe('a day changes only once approved', () => {
 
   it('audits the person, the day, the times, the reason and the state', async () => {
     const date = '2026-11-18';
-    const asked = await run<RegularisationDto>(asker.principal, requestRegularisation, ask(asker, date));
+    const asked = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, date),
+    );
     await run(lead.principal, approveRegularisation, { id: asked.id });
     const rows = await asMigrator(
       (m) => m<{ command: string; after: Record<string, unknown> }[]>`
@@ -282,27 +318,41 @@ describe('a day changes only once approved', () => {
 
 describe('nobody decides their own day or a request they asked for', () => {
   it('refuses one’s own day and one’s own request', async () => {
-    const own = await run<RegularisationDto>(lead.principal, requestRegularisation, ask(lead, '2026-11-09'));
+    const own = await run<RegularisationDto>(
+      lead.principal,
+      requestRegularisation,
+      ask(lead, '2026-11-09'),
+    );
     expect(await failure(lead.principal, approveRegularisation, { id: own.id })).toMatchObject({
       code: 'forbidden',
       reason: 'regularisation_own_decision',
     });
-    const forAsker = await run<RegularisationDto>(hr.principal, requestRegularisation, ask(asker, '2026-11-09'));
+    const forAsker = await run<RegularisationDto>(
+      hr.principal,
+      requestRegularisation,
+      ask(asker, '2026-11-09'),
+    );
     expect(await failure(hr.principal, approveRegularisation, { id: forAsker.id })).toMatchObject({
       code: 'forbidden',
       reason: 'regularisation_own_request',
     });
     // The person whose day it is did not ask, so does not take it back.
-    expect(await failure(asker.principal, cancelRegularisation, { id: forAsker.id })).toMatchObject({
-      code: 'forbidden',
-    });
-    expect((await run<RegularisationDto>(hr.principal, cancelRegularisation, { id: forAsker.id })).state).toBe(
-      'cancelled',
+    expect(await failure(asker.principal, cancelRegularisation, { id: forAsker.id })).toMatchObject(
+      {
+        code: 'forbidden',
+      },
     );
+    expect(
+      (await run<RegularisationDto>(hr.principal, cancelRegularisation, { id: forAsker.id })).state,
+    ).toBe('cancelled');
   });
 
   it('a team lead decides only for the people they manage; the GM and the Project Manager only for their team; another company’s decider not at all', async () => {
-    const fix = await run<RegularisationDto>(stranger.principal, requestRegularisation, ask(stranger, '2026-11-10'));
+    const fix = await run<RegularisationDto>(
+      stranger.principal,
+      requestRegularisation,
+      ask(stranger, '2026-11-10'),
+    );
     expect(await failure(lead.principal, approveRegularisation, { id: fix.id })).toMatchObject({
       code: 'not_found',
       reason: 'regularisation_missing',
@@ -316,15 +366,23 @@ describe('nobody decides their own day or a request they asked for', () => {
     expect(await failure(otherHr, approveRegularisation, { id: fix.id })).toMatchObject({
       code: 'not_found',
     });
-    expect((await failure(caller.principal, approveRegularisation, { id: fix.id })).stage).toBe('guard');
-    const mine = await run<RegularisationDto>(report.principal, requestRegularisation, ask(report, '2026-11-10'));
-    expect((await run<RegularisationDto>(pm.principal, approveRegularisation, { id: mine.id })).state).toBe(
-      'approved',
+    expect((await failure(caller.principal, approveRegularisation, { id: fix.id })).stage).toBe(
+      'guard',
     );
-    expect((await run<RegularisationDto>(hr.principal, approveRegularisation, { id: fix.id })).state).toBe(
-      'approved',
+    const mine = await run<RegularisationDto>(
+      report.principal,
+      requestRegularisation,
+      ask(report, '2026-11-10'),
     );
-    expect(await failure(hr.principal, rejectRegularisation, { id: fix.id, note: 'Too late now' })).toMatchObject({
+    expect(
+      (await run<RegularisationDto>(pm.principal, approveRegularisation, { id: mine.id })).state,
+    ).toBe('approved');
+    expect(
+      (await run<RegularisationDto>(hr.principal, approveRegularisation, { id: fix.id })).state,
+    ).toBe('approved');
+    expect(
+      await failure(hr.principal, rejectRegularisation, { id: fix.id, note: 'Too late now' }),
+    ).toMatchObject({
       reason: 'regularisation_transition_not_allowed',
     });
   });
@@ -332,7 +390,11 @@ describe('nobody decides their own day or a request they asked for', () => {
 
 describe('hr.regularisation.cancel', () => {
   it('is for the person who asked, never another company’s HR or someone without the grant', async () => {
-    const asked = await run<RegularisationDto>(caller.principal, requestRegularisation, ask(caller, '2026-11-13'));
+    const asked = await run<RegularisationDto>(
+      caller.principal,
+      requestRegularisation,
+      ask(caller, '2026-11-13'),
+    );
     expect(await failure(otherHr, cancelRegularisation, { id: asked.id })).toMatchObject({
       code: 'not_found',
     });
@@ -342,9 +404,10 @@ describe('hr.regularisation.cancel', () => {
     });
     const agent = await createTestPrincipal('agent:copilot', [E]);
     expect((await failure(agent, cancelRegularisation, { id: asked.id })).stage).toBe('guard');
-    expect((await run<RegularisationDto>(caller.principal, cancelRegularisation, { id: asked.id })).state).toBe(
-      'cancelled',
-    );
+    expect(
+      (await run<RegularisationDto>(caller.principal, cancelRegularisation, { id: asked.id }))
+        .state,
+    ).toBe('cancelled');
   });
 });
 
@@ -368,7 +431,11 @@ describe('hr.attendance.review', () => {
     ]);
     expect((await dayOf(asker.principal, asker, date)).status).toBe('present');
     expect(
-      await failure(hr.principal, reviewCheckIns, { eventIds: [inAt], decision: 'rejected', note: 'Not there' }),
+      await failure(hr.principal, reviewCheckIns, {
+        eventIds: [inAt],
+        decision: 'rejected',
+        note: 'Not there',
+      }),
     ).toMatchObject({ code: 'conflict', reason: 'check_in_reviewed' });
 
     // Friday 20-11-2026: rejected, so the day is absent.
@@ -383,29 +450,47 @@ describe('hr.attendance.review', () => {
 
   it('refuses one’s own check-in, someone outside one’s team, another company and a check-in not for review', async () => {
     const leadOwn = await checkIn(lead, '2026-11-11 09:30:00', 'office_in', true);
-    expect(await failure(lead.principal, reviewCheckIns, { eventIds: [leadOwn], decision: 'accepted' })).toMatchObject({
+    expect(
+      await failure(lead.principal, reviewCheckIns, { eventIds: [leadOwn], decision: 'accepted' }),
+    ).toMatchObject({
       code: 'forbidden',
       reason: 'check_in_own_review',
     });
     const strangers = await checkIn(stranger, '2026-11-11 09:30:00', 'office_in', true);
-    expect(await failure(lead.principal, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' })).toMatchObject({
+    expect(
+      await failure(lead.principal, reviewCheckIns, {
+        eventIds: [strangers],
+        decision: 'accepted',
+      }),
+    ).toMatchObject({
       code: 'not_found',
       reason: 'check_in_missing',
     });
     for (const p of [gm.principal, pm.principal]) {
-      expect(await failure(p, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' })).toMatchObject({
+      expect(
+        await failure(p, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' }),
+      ).toMatchObject({
         code: 'forbidden',
         reason: 'check_in_outside_scope',
       });
     }
-    expect(await failure(otherHr, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' })).toMatchObject({
+    expect(
+      await failure(otherHr, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' }),
+    ).toMatchObject({
       code: 'not_found',
     });
-    expect((await failure(caller.principal, reviewCheckIns, { eventIds: [strangers], decision: 'accepted' })).stage).toBe(
-      'guard',
-    );
+    expect(
+      (
+        await failure(caller.principal, reviewCheckIns, {
+          eventIds: [strangers],
+          decision: 'accepted',
+        })
+      ).stage,
+    ).toBe('guard');
     const inside = await checkIn(asker, '2026-11-11 09:30:00');
-    expect(await failure(hr.principal, reviewCheckIns, { eventIds: [inside], decision: 'accepted' })).toMatchObject({
+    expect(
+      await failure(hr.principal, reviewCheckIns, { eventIds: [inside], decision: 'accepted' }),
+    ).toMatchObject({
       code: 'validation_failed',
       reason: 'check_in_not_for_review',
     });

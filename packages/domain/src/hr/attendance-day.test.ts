@@ -143,7 +143,9 @@ describe('classifyAttendanceDay', () => {
     expect(leave.status).toBe('on_leave');
     expect(leave.marks).toEqual(['worked_on_day_off']);
     expect(classifyAttendanceDay(day({ holiday: true, checkIns })).status).toBe('holiday');
-    const sunday = classifyAttendanceDay(day({ date: SUNDAY, checkIns: worked('09:30', '18:00', SUNDAY) }));
+    const sunday = classifyAttendanceDay(
+      day({ date: SUNDAY, checkIns: worked('09:30', '18:00', SUNDAY) }),
+    );
     expect(sunday.status).toBe('weekly_off');
     expect(sunday.marks).toEqual(['worked_on_day_off']);
     expect(classifyAttendanceDay(day({ date: SUNDAY })).status).toBe('weekly_off');
@@ -158,7 +160,9 @@ describe('classifyAttendanceDay', () => {
     const monday = classifyAttendanceDay(day({ shift: NIGHT_SHIFT, checkIns }));
     expect(monday.status).toBe('present');
     expect(monday.minutesWorked).toBe(475);
-    const tuesday = classifyAttendanceDay(day({ date: '2026-11-24', shift: NIGHT_SHIFT, checkIns }));
+    const tuesday = classifyAttendanceDay(
+      day({ date: '2026-11-24', shift: NIGHT_SHIFT, checkIns }),
+    );
     expect(tuesday.status).toBe('absent');
     expect(tuesday.checkInIds).toEqual([]);
   });
@@ -192,7 +196,12 @@ describe('classifyAttendanceDay', () => {
     const corrected = classifyAttendanceDay(
       day({
         regularisations: [
-          { id: 'r1', checkInAt: ist(MONDAY, '09:30'), checkOutAt: ist(MONDAY, '18:00'), decidedAt: ist(MONDAY, '20:00') },
+          {
+            id: 'r1',
+            checkInAt: ist(MONDAY, '09:30'),
+            checkOutAt: ist(MONDAY, '18:00'),
+            decidedAt: ist(MONDAY, '20:00'),
+          },
         ],
       }),
     );
@@ -204,7 +213,12 @@ describe('classifyAttendanceDay', () => {
       day({
         checkIns: worked('09:50', null),
         regularisations: [
-          { id: 'r2', checkInAt: null, checkOutAt: ist(MONDAY, '18:00'), decidedAt: ist(MONDAY, '20:00') },
+          {
+            id: 'r2',
+            checkInAt: null,
+            checkOutAt: ist(MONDAY, '18:00'),
+            decidedAt: ist(MONDAY, '20:00'),
+          },
         ],
       }),
     );
@@ -215,8 +229,18 @@ describe('classifyAttendanceDay', () => {
       day({
         checkIns: worked('09:50', '18:00'),
         regularisations: [
-          { id: 'old', checkInAt: ist(MONDAY, '11:00'), checkOutAt: null, decidedAt: ist(MONDAY, '21:00') },
-          { id: 'new', checkInAt: ist(MONDAY, '09:30'), checkOutAt: null, decidedAt: ist(MONDAY, '22:00') },
+          {
+            id: 'old',
+            checkInAt: ist(MONDAY, '11:00'),
+            checkOutAt: null,
+            decidedAt: ist(MONDAY, '21:00'),
+          },
+          {
+            id: 'new',
+            checkInAt: ist(MONDAY, '09:30'),
+            checkOutAt: null,
+            decidedAt: ist(MONDAY, '22:00'),
+          },
         ],
       }),
     );
@@ -240,9 +264,9 @@ describe('classifyAttendanceDay', () => {
   it('never marks a person with no shift absent; a day they worked is judged by HR1’s day', () => {
     expect(classifyAttendanceDay(day({ shift: null })).status).toBe('not_due');
     expect(classifyAttendanceDay(day({ shift: null, date: SUNDAY })).status).toBe('not_due');
-    expect(classifyAttendanceDay(day({ shift: null, checkIns: worked('09:45', '18:00') })).status).toBe(
-      'late',
-    );
+    expect(
+      classifyAttendanceDay(day({ shift: null, checkIns: worked('09:45', '18:00') })).status,
+    ).toBe('late');
   });
 });
 
@@ -257,7 +281,7 @@ function generator(seed: number): () => number {
 
 describe('classifyAttendanceDay, properties', () => {
   const random = generator(20261123);
-  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T;
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T;
   const hhmm = (minutes: number) =>
     `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
   const dates = datesBetween('2026-11-01', '2026-12-31');
@@ -280,11 +304,15 @@ describe('classifyAttendanceDay, properties', () => {
     const w = attendanceDayWindow(date, shift);
     const span = w.end.getTime() - w.start.getTime();
     const checkIns = Array.from({ length: Math.floor(random() * 5) }, () =>
-      event(pick(['office_in', 'office_out', 'site_in', 'site_out'] as const), new Date(w.start.getTime() + Math.floor(random() * span)), {
-        needsReview: random() < 0.3,
-        withinGeofence: random() < 0.8,
-        review: pick([null, 'accepted', 'rejected'] as const),
-      }),
+      event(
+        pick(['office_in', 'office_out', 'site_in', 'site_out'] as const),
+        new Date(w.start.getTime() + Math.floor(random() * span)),
+        {
+          needsReview: random() < 0.3,
+          withinGeofence: random() < 0.8,
+          review: pick([null, 'accepted', 'rejected'] as const),
+        },
+      ),
     );
     return day({
       date,
@@ -299,8 +327,8 @@ describe('classifyAttendanceDay, properties', () => {
   it('tiles time: each day’s window starts where the day before ends', () => {
     for (let i = 0; i < 200; i += 1) {
       const shift = randomShift();
-      const a = pick(dates.slice(0, -1));
-      const next = dates[dates.indexOf(a) + 1] as string;
+      const i0 = Math.floor(random() * (dates.length - 1));
+      const [a, next] = dates.slice(i0, i0 + 2) as [string, string];
       expect(attendanceDayWindow(a, shift).end.getTime()).toBe(
         attendanceDayWindow(next, shift).start.getTime(),
       );
@@ -311,11 +339,15 @@ describe('classifyAttendanceDay, properties', () => {
     for (let i = 0; i < 500; i += 1) {
       const input = randomDay();
       const w = attendanceDayWindow(input.date, input.shift);
-      const rejected = event(pick(['office_in', 'office_out'] as const), new Date(w.start.getTime() + 1), {
-        needsReview: true,
-        withinGeofence: true,
-        review: 'rejected',
-      });
+      const rejected = event(
+        pick(['office_in', 'office_out'] as const),
+        new Date(w.start.getTime() + 1),
+        {
+          needsReview: true,
+          withinGeofence: true,
+          review: 'rejected',
+        },
+      );
       const before = classifyAttendanceDay(input);
       const after = classifyAttendanceDay({ ...input, checkIns: [...input.checkIns, rejected] });
       expect({ ...after, checkInIds: [] }).toEqual({ ...before, checkInIds: [] });
@@ -355,7 +387,14 @@ describe('classifyAttendanceDay, properties', () => {
     const t = attendanceTotals(days);
     const notDue = days.filter((d) => d.status === 'not_due').length;
     expect(
-      t.present + t.halfDays + t.absent + t.onLeave + t.holidays + t.weeklyOff + t.waitingReview + notDue,
+      t.present +
+        t.halfDays +
+        t.absent +
+        t.onLeave +
+        t.holidays +
+        t.weeklyOff +
+        t.waitingReview +
+        notDue,
     ).toBe(31);
     expect(t.daysPresent).toBe(t.present + t.halfDays / 2);
     expect(t.late).toBeLessThanOrEqual(t.present);

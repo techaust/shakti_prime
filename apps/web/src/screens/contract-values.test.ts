@@ -192,6 +192,14 @@ import {
   EXPENSE_CLAIM_MAX_LINES,
   ExpenseCategorySchema,
   ExpenseClaimStateSchema,
+  // HR2 attendance review and regularisation
+  ATTENDANCE_NOTE_MAX,
+  ATTENDANCE_NOTE_MIN,
+  AttendanceDayMarkSchema,
+  AttendanceDayStatusSchema,
+  CHECK_IN_REVIEW_MAX,
+  CheckInReviewDecisionSchema,
+  RegularisationStateSchema,
   // FN5 expense approval and reimbursement
   ExpenseApprovalViewSchema,
   EXPENSE_REJECTION_REASON_MAX,
@@ -370,6 +378,14 @@ import {
   EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
   EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
   EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
+  // HR2 attendance review and regularisation
+  ATTENDANCE_DAY_MARKS as ATTENDANCE_DAY_MARKS_WEB,
+  ATTENDANCE_DAY_STATUSES as ATTENDANCE_DAY_STATUSES_WEB,
+  ATTENDANCE_NOTE_MAX as ATTENDANCE_NOTE_MAX_WEB,
+  ATTENDANCE_NOTE_MIN as ATTENDANCE_NOTE_MIN_WEB,
+  CHECK_IN_REVIEW_DECISIONS as CHECK_IN_REVIEW_DECISIONS_WEB,
+  CHECK_IN_REVIEW_MAX as CHECK_IN_REVIEW_MAX_WEB,
+  REGULARISATION_STATES as REGULARISATION_STATES_WEB,
   // FN5 expense approval and reimbursement
   EXPENSE_APPROVAL_VIEWS as EXPENSE_APPROVAL_VIEWS_WEB,
   EXPENSE_REJECTION_REASON_MAX as EXPENSE_REJECTION_REASON_MAX_WEB,
@@ -572,6 +588,14 @@ describe('the contract values copied for the browser', () => {
     expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
     expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
     expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
+    // HR2 attendance review and regularisation
+    expect(REGULARISATION_STATES_WEB).toEqual(RegularisationStateSchema.options);
+    expect(CHECK_IN_REVIEW_DECISIONS_WEB).toEqual(CheckInReviewDecisionSchema.options);
+    expect(ATTENDANCE_DAY_STATUSES_WEB).toEqual(AttendanceDayStatusSchema.options);
+    expect(ATTENDANCE_DAY_MARKS_WEB).toEqual(AttendanceDayMarkSchema.options);
+    expect(ATTENDANCE_NOTE_MIN_WEB).toBe(ATTENDANCE_NOTE_MIN);
+    expect(ATTENDANCE_NOTE_MAX_WEB).toBe(ATTENDANCE_NOTE_MAX);
+    expect(CHECK_IN_REVIEW_MAX_WEB).toBe(CHECK_IN_REVIEW_MAX);
     // FN5 expense approval and reimbursement
     expect(EXPENSE_APPROVAL_VIEWS_WEB).toEqual(ExpenseApprovalViewSchema.options);
     expect(EXPENSE_REJECTION_REASON_MIN_WEB).toBe(EXPENSE_REJECTION_REASON_MIN);
