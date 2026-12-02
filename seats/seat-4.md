@@ -234,3 +234,11 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help prepped
 note: HP1's prep against today's main (its last prep was after #339). Take origin/main (e8073244f or later) by a merge commit (slice-integration §5); renumber HP1's migrations after main's last if it has any, journal times after main's; check every function, check and key it redefines against main's latest (DP1's review item 12 named HP1 and AU1 redefining the same objects: diff each against main's latest, AU1's included). Add the help files for every screen merged since its brief that the brief's rule covers (RP1a's /reports and /reports/[report] at least, as RP1a's run file left them for HP1), or list what is left out. Then every integrate.sh part, the journeys and the Linux baselines (below md the Help button sits in the account menu), each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: hp1-help prepped.
+
+lane: 378
+role: prep
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command prepped after the menu
+note: VC1 merges next (it changes no checks file, so it can merge overnight). Re-take against today's main: take origin/main (650f41bb9: RP1a #361, #362, the menu slice #352; or later) by a merge commit (slice-integration §5); its migrations stay after main's last (0344) — renumber only if main has moved past it; check its redefinitions against main's latest as the last prep did (voice_sessions_mode_check, the anonymisation scope's triggers, VOICE_SESSION_MODES, the agent refusal sweep); js-budget must hold with no change (VC1 changes no checks file: if a page fails, stop and report, do not raise). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: vc1-voice-command prepped after the menu. The lead opens its pull request from that head.
