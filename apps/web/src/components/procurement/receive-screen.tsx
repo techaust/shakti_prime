@@ -10,6 +10,7 @@ import { postGoodsReceipt } from '../../actions/purchase-orders';
 import { outstanding, plainQty, unitsToScan } from '../../screens/purchase-orders';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
+import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -18,7 +19,12 @@ interface LineEntry {
   qty: string;
   binId: string;
   serials: string[];
+  /** J8: a DCR item's certificate number, scanned or typed, for every serial of the line. */
+  certificate: string[];
 }
+
+// J8: a certificate number is checked against its shape as it is scanned or typed.
+const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
 
 /**
  * Receive goods against a sent purchase order (docs/03-roadmap-appendix/phase3.md §7.2, INV-04):
@@ -39,7 +45,12 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     Object.fromEntries(
       open.map((l) => [
         l.id,
-        { qty: outstanding(l.qty, l.qtyReceived), binId: receivingBin, serials: [] },
+        {
+          qty: outstanding(l.qty, l.qtyReceived),
+          binId: receivingBin,
+          serials: [],
+          certificate: [],
+        },
       ]),
     ),
   );
@@ -73,6 +84,10 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
         qty: entry.qty.trim(),
         binId: entry.binId === '' ? null : entry.binId,
         ...(line.isSerialTracked ? { serialNos: entry.serials } : {}),
+        // J8: the line's DCR certificate number, when one was given.
+        ...(line.isDcr && line.isSerialTracked && entry.certificate[0] !== undefined
+          ? { dcrCertificateNo: entry.certificate[0] }
+          : {}),
       });
     }
     if (lines.length === 0) {
@@ -164,6 +179,20 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                   }}
                   resolve={resolvers[line.id] ?? newSerialResolver(null)}
                   {...(count === undefined ? {} : { expected: count })}
+                />
+              ) : null}
+              {/* J8: a DCR panel's certificate number, optional, for every serial of the line. */}
+              {line.isDcr && line.isSerialTracked ? (
+                <ScanField
+                  id={`receive-certificate-${line.id}`}
+                  label={t('certificate')}
+                  helper={t('certificateHelper')}
+                  codes={entry.certificate}
+                  onCodesChange={(certificate) => {
+                    setEntry(line.id, { certificate });
+                  }}
+                  resolve={certificateResolver}
+                  expected={1}
                 />
               ) : null}
             </li>

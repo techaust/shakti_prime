@@ -8066,7 +8066,9 @@
       "nothing": "Enter what came in on at least one line.",
       "submit": "Save receipt",
       "back": "Back",
-      "posted": "Goods received under {number}."
+      "posted": "Goods received under {number}.",
+      "certificate": "DCR certificate number",
+      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page."
     },
     "receipts": {
       "title": "Goods received",
@@ -8335,7 +8337,14 @@
       "warrantyUntil": "Warranty to the customer until",
       "supplierWarrantyUntil": "Supplier's warranty until",
       "notSet": "Not set",
-      "movements": "Movements"
+      "movements": "Movements",
+      "dcrCertificate": "DCR certificate number",
+      "dcrNotRecorded": "Not recorded yet",
+      "almmRef": "ALMM reference",
+      "dcrValidatedAt": "Panel check passed",
+      "dcrNotValidated": "Not sent out on a checked dispatch yet",
+      "dcrRecord": "Add certificate number",
+      "dcrChange": "Change certificate"
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -10521,6 +10530,44 @@
       "made": "Dispatch {number} made. Pick it now.",
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
+    },
+    "gates": {
+      "title": "Checks before it leaves",
+      "loanLabel": "Customer's loan",
+      "loan": {
+        "waiting": "Waits for the customer's loan",
+        "rejected": "Waits: the lender turned the loan down",
+        "met": "The loan has reached the agreed stage",
+        "none": "No loan holds this dispatch"
+      },
+      "openLoan": "Open the order's loan",
+      "panelsLabel": "Made-in-India (DCR) panels",
+      "panels": {
+        "notRequired": "Not checked: this order's scheme does not need made-in-India panels.",
+        "ok": "Every panel is ready to go",
+        "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
+        "listLabel": "Panel problems to fix"
+      },
+      "reasons": {
+        "dcr_module_not_dcr": "{item} is not a made-in-India (DCR) panel. Send DCR panels instead.",
+        "dcr_almm_missing": "{item} has no ALMM reference in the catalogue. Ask for it to be added to the item.",
+        "dcr_module_untracked": "{item} is not tracked by serial number, so no certificate can be recorded on it.",
+        "dcr_certificate_missing": "Serial {serial} of {item} has no DCR certificate number yet.",
+        "dcr_serials_none": "No panel has gone out to this site yet."
+      },
+      "record": "Add certificate number",
+      "certificate": {
+        "title": "Add a DCR certificate number",
+        "intro": "Type or scan the number from the panel's DCR certificate. It is kept on every serial you choose here.",
+        "serials": "Serial numbers",
+        "oneSerial": "Serial {serial}",
+        "number": "Certificate number",
+        "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
+        "reason": "Why you are recording it",
+        "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "submit": "Save number",
+        "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      }
     }
   },
   "stockValuation": {

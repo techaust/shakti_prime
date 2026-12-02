@@ -265,8 +265,12 @@ export async function getSerial(
     select s.id, s.entity_id as "entityId", s.item_id as "itemId", s.serial_no as "serialNo",
            s.state, s.bin_id as "binId", b.code as "binCode", w.code as "hubCode",
            s.delivered_at as "deliveredAt", s.warranty_until::text as "warrantyUntil",
-           s.supplier_warranty_until::text as "supplierWarrantyUntil"
+           s.supplier_warranty_until::text as "supplierWarrantyUntil",
+           -- J8: the DCR facts of the panel.
+           i.is_dcr as "isDcr", s.dcr_certificate_no as "dcrCertificateNo",
+           i.almm_ref as "almmRef", s.dcr_validated_at as "dcrValidatedAt"
       from serials s
+      join items i on i.id = s.item_id
       left join bins b on b.id = s.bin_id
       left join warehouses w on w.id = b.warehouse_id
      where s.id = ${input.serialId} and s.entity_id = ${input.entityId}`)) as unknown as {
@@ -281,6 +285,10 @@ export async function getSerial(
     deliveredAt: string | Date | null;
     warrantyUntil: string | null;
     supplierWarrantyUntil: string | null;
+    isDcr: boolean;
+    dcrCertificateNo: string | null;
+    almmRef: string | null;
+    dcrValidatedAt: string | Date | null;
   }[];
   if (!serial) {
     throw new DomainError('not_found', 'serial not found', { reason: 'stock_serial_unknown' });
@@ -304,6 +312,11 @@ export async function getSerial(
     deliveredAt: serial.deliveredAt === null ? null : new Date(serial.deliveredAt).toISOString(),
     warrantyUntil: serial.warrantyUntil,
     supplierWarrantyUntil: serial.supplierWarrantyUntil,
+    isDcr: serial.isDcr,
+    dcrCertificateNo: serial.dcrCertificateNo,
+    almmRef: serial.almmRef,
+    dcrValidatedAt:
+      serial.dcrValidatedAt === null ? null : new Date(serial.dcrValidatedAt).toISOString(),
     movements: rows.map((r) => toMovementDto(ctx, r, now)),
   });
 }

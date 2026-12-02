@@ -306,6 +306,8 @@ export const PurchaseOrderLineDto = z
     itemName: z.string(),
     isSerialTracked: z.boolean(),
     serialPattern: z.string().nullable(),
+    // J8: a DCR item's line takes the DCR certificate number at receipt.
+    isDcr: z.boolean(),
     qty: StockQtySchema,
     purchaseUnit: ItemUnitSchema,
     stockUnit: ItemUnitSchema,

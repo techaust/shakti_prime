@@ -20,12 +20,15 @@ export const DCR_CERTIFICATE_NO_MAX = 80;
  * format of the client's (none is given), and many serials may share one: a manufacturer's
  * certificate usually covers a batch of modules. The column's own check is looser (one line).
  */
+/** The certificate number's shape, as a pattern a scan field checks a code against. */
+export const DCR_CERTIFICATE_PATTERN = '[A-Za-z0-9][A-Za-z0-9/_.-]*';
+
 export const DcrCertificateNoSchema = z
   .string()
   .trim()
   .min(1)
   .max(DCR_CERTIFICATE_NO_MAX)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9/_.-]*$/);
+  .regex(new RegExp(`^${DCR_CERTIFICATE_PATTERN}$`));
 
 /** At most this many serials take one number in one change. */
 export const DCR_SERIALS_MAX = 200;
