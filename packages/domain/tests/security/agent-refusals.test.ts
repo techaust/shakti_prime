@@ -954,6 +954,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
+  // HR2: a correction of a day and a review of check-ins are people's alone.
+  'hr.regularisation.request': {
+    employeeId: newId(),
+    onDate: '2031-03-03',
+    checkInAt: '2031-03-03T04:00:00.000Z',
+    reason: 'Forgot to check in',
+  },
+  'hr.regularisation.approve': { id: newId() },
+  'hr.regularisation.reject': { id: newId(), note: 'Was on leave' },
+  'hr.regularisation.cancel': { id: newId() },
+  'hr.attendance.review': { eventIds: [newId()], decision: 'accepted' },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },

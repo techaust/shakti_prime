@@ -202,6 +202,15 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
+// HR2 attendance review
+import {
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from '../../src/queries/hr/attendance';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -701,6 +710,16 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
+  // HR2 attendance review: company 1's lists and a past month, judged at one moment.
+  readMyAttendanceMonth: (ctx) => readMyAttendanceMonth(ctx, { month: '2026-10' }, QUOTES_AT),
+  readTeamAttendanceDay: (ctx) =>
+    readTeamAttendanceDay(ctx, { entityId: 1, date: '2026-10-05', cursor: null }, QUOTES_AT),
+  readTeamAttendanceMonth: (ctx) =>
+    readTeamAttendanceMonth(ctx, { entityId: 1, month: '2026-10', cursor: null }, QUOTES_AT),
+  listCheckInsToReview: (ctx) => listCheckInsToReview(ctx, { entityId: 1, cursor: null }),
+  listRegularisations: (ctx) =>
+    listRegularisations(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  listAttendanceSites: (ctx) => listAttendanceSites(ctx, { entityId: 1 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>
     readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),

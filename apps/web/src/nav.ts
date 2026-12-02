@@ -59,6 +59,9 @@ import {
   Link2,
   // HR3 incentives
   SlidersHorizontal,
+  // HR2 attendance review
+  CalendarCheck,
+  MapPin,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -479,6 +482,25 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
   },
+  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): My attendance for every staff
+  // role (its own days), Team attendance for the holders of hr.attendance.read (a team or a
+  // company).
+  {
+    id: 'hr-attendance',
+    href: '/hr/attendance',
+    label: 'hrAttendance',
+    icon: CalendarCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
+  },
+  {
+    id: 'hr-attendance-team',
+    href: '/hr/attendance/team',
+    label: 'hrAttendanceTeam',
+    icon: ClipboardCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.read', scope: 'team' }],
+  },
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
   // HR and the Executive everyone's (the ledger's policies decide the rows); the rules with
   // hr.incentive.manage.
@@ -621,6 +643,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/hr/leave-types',
     label: 'hrLeaveTypes',
     icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
+  // HR2: the offices and hubs people check in at (F4's hr.attendance.site.set).
+  {
+    id: 'hr-offices',
+    href: '/hr/offices',
+    label: 'hrOffices',
+    icon: MapPin,
     group: 'admin',
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },

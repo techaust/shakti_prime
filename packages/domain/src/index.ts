@@ -1184,6 +1184,33 @@ export {
   listIncentiveRules,
   readIncentiveStatement,
 } from './queries/hr/incentives';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from './commands/hr/regularisations';
+export { reviewCheckIns } from './commands/hr/check-in-reviews';
+export {
+  attendanceMonthTotals,
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from './queries/hr/attendance';
+export {
+  attendanceDayWindow,
+  attendanceTotals,
+  checkInCounts,
+  classifyAttendanceDay,
+  type AttendanceDay,
+  type AttendanceDayInput,
+  type AttendanceShift,
+  type AttendanceTotals,
+} from './hr/attendance-day';
 export {
   createExpenseClaim,
   submitExpenseClaim,
