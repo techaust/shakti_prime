@@ -162,3 +162,19 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: report: vc1-voice-command fixes
 note: VC1's fix round from seat 4's review (no high). Fix M1 (one confirmed reading per group across every company: a partial unique index for the confirmed state per group and its constraintReasons entry, and lockGroup/discardOthers not relying on the request's companies; a test with a group spanning two companies), L1 (honorifics ji, sahab, bhai, sir, madam dropped in nameAnswers' words(), COMMAND_SYSTEM and the field description told to leave them out, one eval case), L2 (a voice_command_time_past line in TALK_PROMPTS, Hinglish and English, and the mapping), L3 (the Hinglish ready line opens "Screen par aa gaya hai", never "Ho gaya"), L4 (SECURITY §3.4 names Command in both sentences), L6 (commandTypes and command made .default([]) and .optional() for one release, with a test that an older dispatch still parses). Leave M2 and L5 (the lead's at the merge) and L7 (a follow-up) marked so in the Status column. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: vc1-voice-command fixes. The lead reads the diff; no re-check.
+
+lane: 360
+role: fix
+branch: feat/j10-discom-packs
+run_file: docs/runs/phase4/j10-discom-packs.md
+wait_for: none
+done_when: report: j10-discom-packs fixes
+note: J10's fix round from seat 4's review (no high). Fix all five: 1, the earthing and structural declarations only on the gates after installation (none on portal_registration or feasibility packs), with a test per gate; 2, a pack's PDF read only by a person who holds the customer read the pack's own screen needs (no agent principal, no voice session: app.request_is_person() and the customer grant in files_discom_pack_read and discom_packs_read), with denied tests for agent:orchestrator and a voice session; 3, the inverter count in plain copy ("Two inverters of 5 kW each, three phase" or as the copy rules give it, through ICU plural); 4, the diagram's inverter box holds every line it prints (cap and summarise, or grow the box), with a test of three inverters without phase; 5, one read of the project's packs for the tab, split by gate, the cap per gate. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: j10-discom-packs fixes. The lead reads the diff; no re-check.
+
+lane: 361
+role: prep
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command prepped
+note: VC1's first prep against main (the lead accepted its fix round d0e43b1a5; no re-check). Take origin/main (30060024c, J7 #359 merged, or later) by a merge commit (slice-integration §5): VC1's migrations (0336–0339 on the branch) move after main's last (0344) with renumber-migrations.mjs and journal times after main's; DATABASE §6's Built number corrected (review L5). Check every function, check and key VC1 redefines against main's latest (none expected beyond its own; confirm app.platform_only_permissions() is untouched, the lead-anonymise trigger is its own, and VOICE_SESSION_MODES and the agent refusal sweep keep main's entries). Review M2: measure /inventory/serials/[id] after the merge and raise its js-budget by 1 kB only if it is over, with the measure in the reason (checks file). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: vc1-voice-command prepped.
