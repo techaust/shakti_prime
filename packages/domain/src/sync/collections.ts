@@ -448,7 +448,8 @@ const instant = (v: unknown): string | null =>
  * a cancelled one is gone, so neither reaches the phone. A visit joins the set when it is
  * confirmed or comes within the days ahead, whichever is later (its `since`); one leaving it makes
  * the next round a full one, as a finished project does. The person on it marks it done
- * (`projects.slot.done`, rule `state`).
+ * (`projects.slot.done`, rule `state`). The person's own visits are found first, by their indexes
+ * (engineer, crew, project), so the policy's `own` predicate runs for those rows only.
  */
 const scheduleSlots: SyncCollectionSpec = {
   collection: 'schedule_slots',
@@ -471,10 +472,15 @@ const scheduleSlots: SyncCollectionSpec = {
                           - ${WORKSHOP_DEFAULTS.field.finishedProjectDays} * interval '1 day'
        and s.starts_at <= pg_catalog.now()
                           + ${WORKSHOP_DEFAULTS.field.visitDaysAhead} * interval '1 day'
-       and (s.engineer_id = (select app.user_id())
-            or s.crew_id in (select cm.crew_id from public.crew_members cm
-                              where cm.person_id = (select app.user_id()))
-            or s.project_id in (select p.id from (${memberProjects()}) p))`,
+       and s.id in (select x.id from public.schedule_slots x
+                     where x.engineer_id = (select app.user_id())
+                    union all
+                    select x.id from public.schedule_slots x
+                     where x.crew_id in (select cm.crew_id from public.crew_members cm
+                                          where cm.person_id = (select app.user_id()))
+                    union all
+                    select x.id from public.schedule_slots x
+                     where x.project_id in (select p.id from (${memberProjects()}) p))`,
   toRecords: (_tx, rows) =>
     Promise.resolve(
       rows.map((r) => ({
