@@ -20,9 +20,7 @@ import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 // the input names. The PDF opens with `openFile`, which the pack's row security decides.
 
 /** A project's packs, every gate's, newest first. */
-export async function listDiscomPacks(
-  rawInput: unknown,
-): Promise<ActionResult<DiscomPackListDto>> {
+export async function listDiscomPacks(rawInput: unknown): Promise<ActionResult<DiscomPackListDto>> {
   return toResult('listDiscomPacks', async () => {
     const principal = await signedIn();
     const input = parseInput(ListDiscomPacksInput, rawInput);

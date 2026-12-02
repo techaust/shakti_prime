@@ -38,7 +38,8 @@ export function DiscomPacks({
 }) {
   const t = useTranslations('discomPacks');
   const [packs, setPacks] = useState<DiscomPackDto[] | undefined>();
-  const [slow, setSlow] = useState(false);
+  // The pack the card says is taking longer than usual, if any.
+  const [slowId, setSlowId] = useState<string | undefined>();
   const read = useQuery<{ packs: DiscomPackDto[] }>();
   const prepare = useCommand(prepareDiscomPack);
   const file = useOpenFile();
@@ -70,24 +71,22 @@ export function DiscomPacks({
   const newest = packs?.[0];
   useEffect(() => {
     if (newest?.state !== 'preparing' || waiting.current === newest.id) return;
-    const age = Date.now() - new Date(newest.requestedAt).getTime();
-    if (age >= PREPARING_MS) {
-      setSlow(true);
-      return;
-    }
-    waiting.current = newest.id;
-    setSlow(false);
-    void waitForFile(newest.id, () => mounted.current).then((outcome) => {
+    const packId = newest.id;
+    waiting.current = packId;
+    // A pack asked for before the limit is not waited for again.
+    const stale = Date.now() - new Date(newest.requestedAt).getTime() >= PREPARING_MS;
+    void (async () => {
+      const outcome = stale ? 'slow' : await waitForFile(packId, () => mounted.current);
       if (!mounted.current) return;
       if (outcome === 'ready') refresh();
-      else setSlow(true);
-    });
+      else setSlowId(packId);
+    })();
   }, [newest, refresh]);
+  const slow = slowId !== undefined && slowId === newest?.id;
 
   function prepareNow() {
     prepare.run({ entityId, gateId }, (pack) => {
       toast.success(t('prepared'));
-      setSlow(false);
       setPacks((previous) => [pack, ...(previous ?? [])]);
     });
   }
@@ -131,7 +130,7 @@ export function DiscomPacks({
           ))}
         </ul>
       )}
-      {slow && newest?.state === 'preparing' ? (
+      {slow ? (
         <p role="status" className="text-sm">
           {t('slow')}
         </p>
@@ -139,7 +138,7 @@ export function DiscomPacks({
       {canPrepare ? (
         <div>
           <Button variant="secondary" pending={prepare.pending} onClick={prepareNow}>
-            {slow && newest?.state === 'preparing' ? t('prepareAgain') : t('preparePack')}
+            {slow ? t('prepareAgain') : t('preparePack')}
           </Button>
         </div>
       ) : null}

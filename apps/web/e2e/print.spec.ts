@@ -70,8 +70,12 @@ test.describe('the print templates (ADR 0009), light only', () => {
 
   test('the pack for the electricity company, its four parts (J10)', async ({ page: tab }) => {
     await show(tab, printPage('discom-pack'), A4);
-    await expect(tab.getByRole('heading', { name: 'Pack for the electricity company' })).toBeVisible();
-    await expect(tab.getByRole('img', { name: 'Single-line diagram of the solar system' })).toBeVisible();
+    await expect(
+      tab.getByRole('heading', { name: 'Pack for the electricity company' }),
+    ).toBeVisible();
+    await expect(
+      tab.getByRole('img', { name: 'Single-line diagram of the solar system' }),
+    ).toBeVisible();
     await expect(tab.getByRole('heading', { name: 'Earthing declaration' })).toBeVisible();
     await expect(tab.getByRole('heading', { name: 'Structural declaration' })).toBeVisible();
     await snap(tab, 'print-discom-pack');
