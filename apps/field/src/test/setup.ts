@@ -38,11 +38,14 @@ jest.mock('expo-crypto', () => {
     ),
     // F3: the SHA-256 of a drawn signature's bytes, as an ArrayBuffer.
     digest: jest.fn((_algorithm: string, data: Uint8Array) => {
-      const hash = jest.requireActual('node:crypto') as {
-        createHash(algorithm: string): { update(data: Uint8Array): { digest(): Uint8Array } };
-      };
-      const bytes = hash.createHash('sha256').update(data).digest();
-      return Promise.resolve(new Uint8Array(bytes).buffer);
+      const hex = node
+        .createHash('sha256')
+        .update(data as unknown as string)
+        .digest('hex');
+      const bytes = new Uint8Array(hex.length / 2).map((_, i) =>
+        parseInt(hex.slice(i * 2, i * 2 + 2), 16),
+      );
+      return Promise.resolve(bytes.buffer);
     }),
   };
 });

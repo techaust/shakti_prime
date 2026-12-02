@@ -170,11 +170,7 @@ export function localSurvey(records: JobRecords, projectId: string): LocalSurvey
   const project = records.projects.find((p) => p.id === projectId);
   const server = records.surveys.find((s) => s.projectId === projectId);
   const kind = server?.kind ?? (project?.segment === 'farmer_pumps' ? 'pump' : 'rooftop');
-  const saves = waitingFor(
-    records,
-    'projects.survey.save',
-    (w) => w.input.projectId === projectId,
-  );
+  const saves = waitingFor(records, 'projects.survey.save', (w) => w.input.projectId === projectId);
   const answers: Record<string, unknown> = { ...(server?.answers ?? {}) };
   for (const save of saves) {
     const named = save.input.editedAt as Record<string, unknown> | undefined;

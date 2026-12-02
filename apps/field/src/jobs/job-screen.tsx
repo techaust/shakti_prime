@@ -4,14 +4,7 @@ import { Body, Button, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { markStepDone, markVisitDone } from './job-actions';
-import {
-  checklistOf,
-  istDay,
-  istTime,
-  stepsOf,
-  useJobRecords,
-  waitingFor,
-} from './job-records';
+import { checklistOf, istDay, istTime, stepsOf, useJobRecords, waitingFor } from './job-records';
 import { Card, coordinate, Fact, Heading } from './parts';
 import { stepName } from './today-screen';
 

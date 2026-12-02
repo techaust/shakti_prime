@@ -73,7 +73,6 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   slot_not_started: 'conflicts.refused.slot_not_started',
 };
 
-
 const STATES: Readonly<Record<string, MessageKey>> = {
   open: 'conflicts.states.open',
   done: 'conflicts.states.done',

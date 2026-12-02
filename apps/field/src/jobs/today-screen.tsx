@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native';
-import { useSessionState } from '../auth/session-context';
 import { Body, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
@@ -28,13 +27,14 @@ function place(records: JobRecords, projectId: string): string {
  */
 export function TodayScreen({
   onOpenJob,
+  offline = false,
   now = () => new Date(),
 }: {
   onOpenJob: (projectId: string) => void;
+  /** The session could not reach the office (F1's notice). */
+  offline?: boolean;
   now?: () => Date;
 }) {
-  const state = useSessionState();
-  const offline = state.status === 'ready' && state.offline;
   const engine = useSyncEngine();
   const records = useJobRecords(engine);
   const visits = todaysVisits(records, now());
@@ -110,9 +110,7 @@ function JobRow({
     >
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-body-phone font-medium text-text">{title}</Text>
-        {badge === undefined ? null : (
-          <Text className="text-caption text-success">{badge}</Text>
-        )}
+        {badge === undefined ? null : <Text className="text-caption text-success">{badge}</Text>}
       </View>
       {shown.map((line) => (
         <Text key={line} className="text-body-phone text-text-muted">

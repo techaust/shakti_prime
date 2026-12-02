@@ -25,9 +25,12 @@ export function keepFieldPhoto(
     photo: TakenPhoto;
     position: Position | undefined;
     at: string;
+    /** The file is already in the app's documents folder (a drawn signature). */
+    kept?: boolean;
   },
 ): Promise<string> {
   return engine.addPhoto({
+    ...(args.kept === true ? { kept: true } : {}),
     purpose: args.purpose,
     entityId: args.entityId,
     uri: args.photo.uri,
@@ -258,6 +261,7 @@ export async function recordSignature(
     photo: { uri, contentType: 'image/png', size: png.byteLength, sha256: hex(digest) },
     position: args.position,
     at: args.at,
+    kept: true,
   });
   await engine.enqueue({
     recordId: args.handoverStepId,

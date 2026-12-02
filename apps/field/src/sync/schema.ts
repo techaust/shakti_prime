@@ -118,7 +118,11 @@ export const F3_TABLES: readonly TableSchemaSpec[] = [
 ];
 
 /** F3: how far off a photo's position may be, in metres, as the phone read it. */
-export const PHOTO_ACCURACY_COLUMN = { name: 'accuracy_m', type: 'number', isOptional: true } as const;
+export const PHOTO_ACCURACY_COLUMN = {
+  name: 'accuracy_m',
+  type: 'number',
+  isOptional: true,
+} as const;
 
 /** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */
 export const OUTBOX_PHOTOS_COLUMN = { name: 'photos', type: 'string', isOptional: true } as const;

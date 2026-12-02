@@ -205,6 +205,8 @@ export interface NewPhoto {
   lng?: number;
   /** F3: how far off the position may be, in metres. */
   accuracyM?: number;
+  /** F3: the file is already the app's own (a drawn signature), so it is not copied again. */
+  kept?: boolean;
 }
 
 export type SyncOutcome =
@@ -703,7 +705,10 @@ export function createSyncEngine(
     async addPhoto(photo: NewPhoto): Promise<string> {
       const id = uuidv7(now());
       // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
-      const uri = options.files === undefined ? photo.uri : await options.files.keep(photo.uri, `${id}-${photo.name}`);
+      const uri =
+        options.files === undefined || photo.kept === true
+          ? photo.uri
+          : await options.files.keep(photo.uri, `${id}-${photo.name}`);
       await database.write(async () => {
         await photoTable.create((row) => {
           row._raw.id = id;
