@@ -210,3 +210,11 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: none
 done_when: report: dp1-privacy-rights prepped
 note: DP1's prep against today's main (its last prep was after #339; since then D2, F4, AU1, TC3, J9, FN5, J6, J4, J7, RP1a and the lint and chromium changes merged). Take origin/main (e8073244f or later) by a merge commit (slice-integration §5); renumber DP1's migrations after main's last (0344, or later if main moves) with journal times after main's. Its review item 12: AU1 and HP1 redefine the same objects; AU1 has merged, so check every function, check and key DP1 redefines against main's latest (app.platform_only_permissions(): J7's 0342 is the latest; the anonymisation scope and its triggers (AU1's 0323, VC1 not yet merged); the notice checks (AU1's 0322); the audit and export definers) and keep every line of main's latest body. Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: dp1-privacy-rights prepped.
+
+lane: 374
+role: review
+branch: feat/f3-field-jobs
+run_file: docs/runs/phase4/f3-field-jobs.md
+wait_for: none
+done_when: review: f3-field-jobs re-checked
+note: Re-check of F3's fix round (your review 6f6cb034e and 7887bc0b5; the fixes up to "report: f3-field-jobs fixes"). For each of the six findings: fixed as the lead's decision and your fix asked, with a test that would fail without it? Finding 1 above all: F4's rule (status not in pending, rejected) in both commands, both insert policies, app.dispatch_arrive() and J6's projects.qc.submit, nothing looser; app.documents_missing() redefined from main's latest body with every line kept plus the refused-photo clause (diff it against main's latest migration defining it); the fake office refuses what the real office refuses; the web case for a scanning file. Anything new at medium or above? Run the touched suites, the field app's jest suites and the security suite on your slot's database (beside lane 373 is fine: it does not use 54340). Write a Re-check entry under the Review section, then review: f3-field-jobs re-checked.
