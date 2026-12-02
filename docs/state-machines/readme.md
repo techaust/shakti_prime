@@ -35,6 +35,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
+| Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
 
 ## Workshop defaults
 

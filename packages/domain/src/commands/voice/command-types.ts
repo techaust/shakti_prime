@@ -115,7 +115,7 @@ function words(text: string): string[] {
 
 /**
  * Whether a person's name answers to what was heard: every word heard is one of the name's
- * words, or (three letters or more) the start of one, so "Suresh" and "Suresh Ku" find
+ * words, or (three letters or more) the start of one, so "Suresh" and "Suresh Kum" find
  * "Suresh Kumar", and "Su" or "Ramesh" do not.
  */
 export function nameAnswers(heard: string, name: string): boolean {

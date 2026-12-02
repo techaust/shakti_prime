@@ -29,4 +29,4 @@ CREATE INDEX "voice_commands_user_state_created_idx" ON "voice_commands" USING b
 CREATE INDEX "voice_commands_group_idx" ON "voice_commands" USING btree ("group_id");--> statement-breakpoint
 CREATE INDEX "voice_commands_session_idx" ON "voice_commands" USING btree ("session_id");--> statement-breakpoint
 CREATE INDEX "voice_commands_opportunity_idx" ON "voice_commands" USING btree (("input_json" ->> 'opportunityId'));--> statement-breakpoint
-ALTER TABLE "voice_sessions" ADD CONSTRAINT "voice_sessions_mode_check" CHECK ("voice_sessions"."mode" in ('teach', 'ask', 'command'));
+ALTER TABLE "voice_sessions" ADD CONSTRAINT "voice_sessions_mode_check" CHECK ("voice_sessions"."mode" in ('teach', 'ask', 'command')) NOT VALID;

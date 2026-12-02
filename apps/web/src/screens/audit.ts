@@ -295,6 +295,10 @@ const ACTIONS = {
   'voice.session.start': 'voiceSessionStart',
   'voice.session.token': 'voiceSessionToken',
   'voice.session.record': 'voiceSessionRecord',
+  // VC1 Voice Command mode
+  'voice.command.propose': 'voiceCommandPropose',
+  'voice.command.confirm': 'voiceCommandConfirm',
+  'voice.command.discard': 'voiceCommandDiscard',
   // W2 media retention.
   'messaging.media.expire': 'whatsappMediaExpire',
   'messaging.media.record_orphans': 'whatsappMediaOrphansRecord',
@@ -757,6 +761,8 @@ const CODE_GROUPS = [
   'weekday',
   // H2 reservations
   'reservationState',
+  // VC1 Voice Command mode
+  'voiceCommandState',
   // D2 dispatch
   'dispatchState',
   'dispatchKind',
@@ -1185,6 +1191,8 @@ const FIELD_KINDS = [
   // Whole paise, shown as rupees through the money formatter.
   ['costPaise', 'paise'],
   ['turns', 'number'],
+  // VC1 Voice Command mode: how many readings a spoken task was filed as (never the words).
+  ['readings', 'number'],
   // U1 vendors and supplier quotes (never a rate).
   ['vendorName', 'text'],
   ['pan', 'text'],
@@ -1368,6 +1376,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['payment_milestone', 'paymentMilestoneState'],
   // F4 expense claims
   ['expense_claim', 'expenseClaimState'],
+  // VC1 Voice Command mode
+  ['voice_command', 'voiceCommandState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

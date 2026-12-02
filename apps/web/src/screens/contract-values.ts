@@ -280,6 +280,8 @@ export const INBOUND_CALL_SERIES_VALUES = [
 export const VOICE_SESSION_MODE_VALUES = [
   'teach',
   'ask',
+  // VC1 Voice Command mode
+  'command',
 ] as const satisfies readonly VoiceSessionMode[];
 
 /** A company's channels (`ENTITY_CHANNEL_KINDS`), in the order Settings › Companies lists them. */

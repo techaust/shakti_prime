@@ -346,7 +346,7 @@ describe('voice.command.propose: the speaker’s permissions only', () => {
     expect(count?.n).toBe(0);
   });
 
-  it('finds no lead outside the session’s companies', async () => {
+  it('finds no lead of another company, outside the session’s companies', async () => {
     const name = `Dinesh ${newTag()}`;
     await lead(exec.principal, 2, name);
     const { voice } = await commandSession(exec.principal, [1]);
@@ -438,6 +438,15 @@ describe('voice.command.confirm and discard', () => {
     ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'voice_command_missing' } });
     await expect(
       executeCommand(other.principal, { entityIds: [1] }, discardVoiceCommand, {
+        groupId: filed.groupId,
+      }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    // The person acting in another company finds nothing either.
+    await expect(
+      executeCommand(exec.principal, { entityIds: [2] }, confirmVoiceCommand, { commandId }),
+    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'voice_command_missing' } });
+    await expect(
+      executeCommand(exec.principal, { entityIds: [2] }, discardVoiceCommand, {
         groupId: filed.groupId,
       }),
     ).rejects.toMatchObject({ code: 'not_found' });

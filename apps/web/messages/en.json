@@ -533,6 +533,13 @@
     "voice_browser": "This browser cannot talk to Shakti. Open this page in a recent Chrome, Edge, Firefox or Safari.",
     "voice_microphone": "Shakti could not use your microphone. Allow the microphone for this site in your browser, then start again.",
     "voice_connection": "Shakti could not join the talk. Check your network, then start again.",
+    "voice_command_none": "Your role cannot give Shakti spoken tasks. Use Ask or Teach instead.",
+    "voice_command_session_only": "Only a Command talk with Shakti can take a spoken task. Start one from Talk to Shakti.",
+    "voice_command_not_allowed": "Your role cannot do this, so Shakti did not take it. Do it from the screen, or ask your manager.",
+    "voice_command_time_past": "That time has already passed. Say a day and time still to come.",
+    "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
+    "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
+    "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
     "concierge_out_of_time": "The WhatsApp assistant ran short of time on this message. It tries again in a moment.",
     "vendor_gstin_taken": "Another vendor already has this GSTIN. Open that vendor instead, or check the number.",
     "vendor_missing": "This vendor is no longer on the list. Refresh the page to see the current vendors.",
@@ -2301,6 +2308,9 @@
       "voiceSessionStart": "Talk to Shakti started",
       "voiceSessionToken": "Talk to Shakti kept going",
       "voiceSessionRecord": "Talk to Shakti length and spend recorded",
+      "voiceCommandPropose": "Spoken task waiting to be confirmed",
+      "voiceCommandConfirm": "Spoken task confirmed",
+      "voiceCommandDiscard": "Spoken task put aside",
       "whatsappMediaExpire": "Old WhatsApp files removed",
       "whatsappMediaOrphansRecord": "Unused WhatsApp copies removed",
       "vendorCreate": "Vendor added",
@@ -2877,6 +2887,7 @@
       "minutes": "Minutes",
       "costPaise": "Spend",
       "turns": "Turns spoken",
+      "readings": "Readings offered",
       "vendorName": "Vendor name",
       "pan": "PAN",
       "paymentTermsDays": "Payment terms in days",
@@ -3221,7 +3232,8 @@
       },
       "voiceMode": {
         "teach": "Teach",
-        "ask": "Ask"
+        "ask": "Ask",
+        "command": "Command"
       },
       "hubKind": {
         "godown": "Godown",
@@ -3330,6 +3342,11 @@
       "attendanceSiteKind": {
         "office": "Office",
         "hub": "Hub"
+      },
+      "voiceCommandState": {
+        "proposed": "Waiting to be confirmed",
+        "confirmed": "Confirmed",
+        "discarded": "Put aside"
       },
       "expenseClaimState": {
         "draft": "Not sent yet",

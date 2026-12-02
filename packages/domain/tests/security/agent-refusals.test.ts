@@ -609,6 +609,18 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'notifications.push.unsubscribe': { endpoint: 'https://fcm.googleapis.com/fcm/send/refused' },
   // Talk to Shakti is started by the person who speaks (docs/03-roadmap-appendix/phase2.md §7.5).
   'voice.session.start': { mode: 'ask', consentRecording: true },
+  // VC1: a spoken request is filed by the person's own Command session, and confirmed or
+  // discarded only by the person at the screen.
+  'voice.command.propose': {
+    actionType: 'crm.task.create',
+    lead: 'Refused lead',
+    person: 'self',
+    kind: 'callback',
+    date: '2097-03-10',
+    time: '10:00',
+  },
+  'voice.command.confirm': { commandId: newId() },
+  'voice.command.discard': { groupId: newId() },
   // Merges and decisions on duplicates (SECURITY §3.3: an agent only suggests a candidate).
   'crm.customer.merge': { entityId: 1, keptAccountId: newId(), mergedAccountId: newId() },
   'crm.customer.unmerge': { entityId: 1, mergeId: newId() },
@@ -1712,6 +1724,8 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.file.add',
         // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
         'files.upload.begin',
+        // VC1: a Command session files a spoken request as proposals; only the person confirms.
+        'voice.command.propose',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {

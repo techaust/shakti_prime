@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { newId, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -283,5 +285,37 @@ describe('voice_commands', () => {
     );
     expect(await stored(gone)).toBeUndefined();
     expect(await stored(kept)).toBeDefined();
+  });
+});
+
+describe('the VC1 definers in DATABASE §4.1', () => {
+  it('are each a row of the definers table, closed to the reader and reporting', async () => {
+    const doc = readFileSync(
+      fileURLToPath(new URL('../../../../docs/05-database.md', import.meta.url)),
+      'utf8',
+    );
+    const names = [
+      'voice_command_session_ok',
+      'voice_commands_guard',
+      'drop_anonymised_voice_commands',
+    ];
+    const defined = await asMigrator(
+      (m) => m<{ name: string; definer: boolean; reader: boolean }[]>`
+        select p.proname as name, p.prosecdef as definer,
+               has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'app' and p.proname = any(${names})`,
+    );
+    expect(defined.map((d) => d.name).sort()).toEqual([...names].sort());
+    for (const d of defined) {
+      expect({ name: d.name, definer: d.definer, reader: d.reader }).toEqual({
+        name: d.name,
+        definer: true,
+        reader: false,
+      });
+    }
+    for (const name of names) {
+      expect({ name, row: doc.includes(`| \`app.${name}(`) }).toEqual({ name, row: true });
+    }
   });
 });

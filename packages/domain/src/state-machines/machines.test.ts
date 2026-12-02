@@ -29,6 +29,8 @@ import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 import { MACHINE_REASONS, MACHINES } from './registry';
 import { everything, holding, platform } from './test-support';
 
@@ -276,6 +278,12 @@ const FIXTURES: Fixture[] = [
     record: { matchFound: true, inSnapshot: false },
     params: { target: { refType: 'sales_order', refId: newId() } },
     events: { queue: { record: { matchFound: false } } },
+  },
+  // VC1: a proposal decided before it expires.
+  {
+    machine: voiceCommandMachine,
+    record: { expiresAt: new Date(NOW.getTime() + HOUR) },
+    params: {},
   },
 ];
 
