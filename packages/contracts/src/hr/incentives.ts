@@ -206,3 +206,149 @@ export const IncentiveAccrualMovedDto = z
   .object({ accrualId: IdSchema, entityId: EntityIdSchema, state: IncentiveAccrualStateSchema })
   .strict();
 export type IncentiveAccrualMovedDto = z.infer<typeof IncentiveAccrualMovedDto>;
+
+// --- Reads (docs/03-roadmap-appendix/phase5.md §8.3 "Statements") -------------------------------
+// Each read runs under the viewer's own rights: a person reads their own statement, HR and the
+// Executive the company's. Ready for HR4's export and RP1b's statements.
+
+/** Whom an accrual pays: a person on the staff, or a referral partner. */
+export const INCENTIVE_PAYEE_KINDS = ['person', 'partner'] as const;
+export const IncentivePayeeKindSchema = z.enum(INCENTIVE_PAYEE_KINDS);
+export type IncentivePayeeKind = z.infer<typeof IncentivePayeeKindSchema>;
+
+/** The most payees one page of a month lists. */
+export const INCENTIVE_MONTH_PAGE = 50;
+
+/** `listIncentiveMonths`: a company's closed months, newest first. */
+export const ListIncentiveMonthsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ListIncentiveMonthsInput = z.input<typeof ListIncentiveMonthsInput>;
+
+export const IncentiveMonthsDto = z
+  .object({
+    entityId: EntityIdSchema,
+    months: z.array(z.object({ month: IncentiveMonthSchema, confirmed: z.boolean() }).strict()),
+  })
+  .strict();
+export type IncentiveMonthsDto = z.infer<typeof IncentiveMonthsDto>;
+
+/** What a payee's accruals of a month come to, as they stand. */
+export const IncentiveTotalsSchema = z
+  .object({
+    earned: MoneySchema,
+    released: MoneySchema,
+    waiting: MoneySchema,
+    withdrawn: MoneySchema,
+  })
+  .strict();
+export type IncentiveTotals = z.infer<typeof IncentiveTotalsSchema>;
+
+/** `listIncentiveMonth`: a company's payees of a closed month, a page at a time by payee. */
+export const ListIncentiveMonthInput = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(INCENTIVE_MONTH_PAGE).default(INCENTIVE_MONTH_PAGE),
+  })
+  .strict();
+export type ListIncentiveMonthInput = z.input<typeof ListIncentiveMonthInput>;
+
+export const IncentivePayeeRowDto = z
+  .object({
+    kind: IncentivePayeeKindSchema,
+    id: IdSchema,
+    /** Null when the reader may not see the payee's name. */
+    name: z.string().nullable(),
+    leftOn: z.string().nullable(),
+    totals: IncentiveTotalsSchema,
+  })
+  .strict();
+export type IncentivePayeeRowDto = z.infer<typeof IncentivePayeeRowDto>;
+
+export const IncentiveMonthPageDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    rows: z.array(IncentivePayeeRowDto),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+export type IncentiveMonthPageDto = z.infer<typeof IncentiveMonthPageDto>;
+
+/** `readIncentiveStatement`: one payee's statement of a closed month. */
+export const ReadIncentiveStatementInput = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    payeeKind: IncentivePayeeKindSchema,
+    payeeId: IdSchema,
+  })
+  .strict();
+export type ReadIncentiveStatementInput = z.input<typeof ReadIncentiveStatementInput>;
+
+export const IncentiveStatementLineDto = z
+  .object({
+    accrualId: IdSchema,
+    metric: TargetMetricSchema.nullable(),
+    outcome: IncentiveOutcomeSchema,
+    releaseOn: IncentiveReleaseSchema.nullable(),
+    target: z.string().nullable(),
+    actual: z.string().nullable(),
+    slabPct: z.string().nullable(),
+    rate: MoneySchema.nullable(),
+    measure: z.string().nullable(),
+    orderId: IdSchema.nullable(),
+    orderNo: z.string().nullable(),
+    amount: MoneySchema,
+    state: IncentiveAccrualStateSchema,
+    /** The order owes nothing and no receipt paid it: a credit note settled it. */
+    settledByCreditNote: z.boolean(),
+  })
+  .strict();
+export type IncentiveStatementLineDto = z.infer<typeof IncentiveStatementLineDto>;
+
+export const IncentiveStatementDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    /** HR confirmed the month's statement. */
+    confirmed: z.boolean(),
+    payee: z
+      .object({
+        kind: IncentivePayeeKindSchema,
+        id: IdSchema,
+        name: z.string().nullable(),
+        leftOn: z.string().nullable(),
+        /** A partner's phone in full, only for a reader who reads the partner's customer. */
+        phone: z.string().nullable(),
+        phoneLast4: z.string().nullable(),
+      })
+      .strict(),
+    lines: z.array(IncentiveStatementLineDto),
+    totals: IncentiveTotalsSchema,
+  })
+  .strict();
+export type IncentiveStatementDto = z.infer<typeof IncentiveStatementDto>;
+
+/** `listIncentiveRules`: a company's rules, every version, newest first per role and metric. */
+export const ListIncentiveRulesInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ListIncentiveRulesInput = z.input<typeof ListIncentiveRulesInput>;
+
+export const IncentiveRuleListDto = z
+  .object({ entityId: EntityIdSchema, rules: z.array(IncentiveRuleDto) })
+  .strict();
+export type IncentiveRuleListDto = z.infer<typeof IncentiveRuleListDto>;
+
+/** The daily close (`incentive-close`), called by QStash with an empty body. */
+export const IncentiveCloseWorkerBody = z.object({}).strict();
+export type IncentiveCloseWorkerBody = z.infer<typeof IncentiveCloseWorkerBody>;
+
+export const IncentiveCloseWorkerResponse = z
+  .object({
+    companies: z.number().int().min(0),
+    months: z.number().int().min(0),
+    accruals: z.number().int().min(0),
+    done: z.boolean(),
+  })
+  .strict();
+export type IncentiveCloseWorkerResponse = z.infer<typeof IncentiveCloseWorkerResponse>;

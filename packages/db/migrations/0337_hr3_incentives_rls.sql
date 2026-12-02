@@ -953,3 +953,81 @@ revoke execute on function app.incentive_rule_publish(jsonb)
   from public, app_reader, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.incentive_rule_publish(jsonb) to app_user;
+--> statement-breakpoint
+
+-- 24. The payees a statement names, for the reader: a person by name, with the day they left the
+--     company (HR1's `employees`), answered for the reader themselves (hr.incentive.read) and to
+--     holders of hr.incentive.read or hr.incentive.manage for every company; a referral partner by
+--     name and the primary phone of their first contact, answered only to holders of
+--     hr.incentive.manage, with whether the reader reads the partner's customer record in the
+--     company (the screen masks the phone to its last four digits otherwise). Nobody else is
+--     answered a payee.
+create or replace function app.incentive_payees(p_entity smallint, p_users uuid[],
+                                                p_partners uuid[])
+  returns table (kind text, id uuid, name text, left_on date, phone text, phone_readable boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_manage boolean := app.has_perm('hr.incentive.manage:all');
+  v_all boolean := app.has_perm('hr.incentive.manage:all') or app.has_perm('hr.incentive.read:all');
+begin
+  if app.user_id() is null or p_entity is null
+     or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return query
+    select 'person'::text, u.id, u.name, e.left_on, null::text, false
+      from public.users u
+      left join public.employees e on e.user_id = u.id and e.entity_id = p_entity
+     where u.id = any (coalesce(p_users, '{}'::uuid[]))
+       and (v_all or (u.id = app.user_id() and app.has_perm('hr.incentive.read:own')))
+    union all
+    select 'partner'::text, a.id, a.name, null::date,
+           (select cp.e164 from public.account_contacts ac
+              join public.contact_phones cp on cp.contact_id = ac.contact_id and cp.is_primary
+             where ac.account_id = a.id
+             order by ac.created_at, ac.contact_id limit 1),
+           exists (select 1 from public.account_entities ae
+                    where ae.account_id = a.id and ae.entity_id = p_entity
+                      and app.scope_ok('crm.account.read', ae.owner_id, ae.team_id))
+      from public.accounts a
+     where v_manage and a.id = any (coalesce(p_partners, '{}'::uuid[]));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.incentive_payees(smallint, uuid[], uuid[])
+  from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.incentive_payees(smallint, uuid[], uuid[]) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 25. What a statement shows of the accruals the reader reads (the ledger's own read rule): each
+--     one's rule's release, its order's number, and whether a credit note left the order owing
+--     nothing with no receipt having paid it (the statement's "Settled with a credit note").
+create or replace function app.incentive_accrual_details(p_entity smallint, p_accruals uuid[])
+  returns table (accrual_id uuid, release_on text, so_no text, settled_by_credit_note boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or p_entity is null
+     or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return query
+    select a.id, ru.release_on, so.so_no,
+           a.sales_order_id is not null
+             and app.recon_order_balance(a.sales_order_id) = 0
+             and not app.incentive_order_paid(a.sales_order_id)
+      from public.incentive_accruals a
+      left join public.incentive_rules ru on ru.id = a.rule_id
+      left join public.sales_orders so on so.id = a.sales_order_id
+     where a.id = any (coalesce(p_accruals, '{}'::uuid[])) and a.entity_id = p_entity
+       and a.kind = 'accrue'
+       and ((a.user_id = app.user_id() and app.has_perm('hr.incentive.read:own'))
+            or app.has_perm('hr.incentive.read:all')
+            or app.has_perm('hr.incentive.manage:all'));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.incentive_accrual_details(smallint, uuid[])
+  from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.incentive_accrual_details(smallint, uuid[]) to app_user, app_reader;

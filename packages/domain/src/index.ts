@@ -1149,6 +1149,13 @@ export {
 export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
+  incentiveMonthsDue,
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from './queries/hr/incentives';
+export {
   createExpenseClaim,
   submitExpenseClaim,
   updateExpenseClaim,
