@@ -488,6 +488,65 @@ Opus 5.5 at high. `main` `cbff63f3d` (J6 #356, J4 #357, the lint in seven parts 
 - HR2's Team attendance and J6's Checklists share the `ClipboardCheck` icon (in different menu groups).
 - Nothing was found unstable between update and verify: the ask dialog's Reason box is masked (review finding 2, fixed in the fix round), and its picture verified unchanged on all three projects.
 
+### Integration ahead-prep on the menu slice's head, 02-12-2026, prep lane (lead's cloud VM, scratch branch `prep/hr2-attendance-review`, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54351, app 3051; `integrate.sh` on 54340)
+Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) (Ahead-prep) says, from `feat/hr2-attendance-review` `05dd6fce4` (saved in `../hr2-attendance-review-premerge2.sha`), pushed as the new branch `prep/hr2-attendance-review`:
+- **Merged:** `origin/main` `e8073244f` (J7 #359, #360, RP1a #361) by `b17044a6a`; then the menu slice's head `origin/fix/shell-menu-budget` `c0f389533` (#352) by `b70acecea`, with no conflict; then, at the lead's word, `origin/main` `650f41bb9` (#362, the expense list's cursor, and #352 itself, merged meanwhile) by `76c980e65`, which brought only #362's three domain files (`expense-approval.ts`, its test and its timing spike), with no conflict. The branch is now `main` plus HR2.
+- **Conflicts in the first merge:** `en.json` through `merge-json.py` (no key changed on both sides), the copy-lint config through `merge-copylint.py`, `screens/contract-values.ts` and the machine registry through `merge-union.py` (two hunks, each read: RP1a's report types and J7's `documents_requested` purpose beside HR2's attendance types; J7's `document_filing` machine beside HR2's `regularisation`), `docs/02-prd.md` by hand (HR2's HR-01 row and HR-02 to HR-04, then RP1a's RPT-01 and RPT-02 rows), and `main`'s side for the generated data documents, the migration meta, 42 pictures (remade below) and `js-budget.json` (below).
+- **Install:** `pnpm install --offline --frozen-lockfile`: the lockfile is `main`'s, nothing to do. The renumbering ran after it.
+- **`.env`:** every key of the merged `.env.example` is present; every URL stays on 54351.
+
+**Migrations:** `renumber-migrations.mjs origin/main 05dd6fce4` moved HR2's four after J7's 0344 (journal time 1796170590880), each SQL file as written (compared byte for byte), each journal time HR2's own and after `main`'s:
+- 0341_hr2_attendance_review → **0345** (1796196683911)
+- 0342_hr2_attendance_review_rls → **0346** (1796196702058)
+- 0343_hr2_attendance_people → **0347** (1796201249841)
+- 0344_hr2_regularisation_decided_at → **0348** (1796209709731)
+
+`pnpm db:generate`: "No schema changes, nothing to migrate". DATABASE's eight HR2 lines (§4.1's five definers, §6.8's `attendance_events`, `regularisations` and `attendance_event_reviews`) now cite 0345 to 0348; J7's own 0341 lines are unchanged. `db:docs` and `machines:docs` ran after that edit. The code cites no number.
+
+**Redefinitions checked against `main`'s latest:** HR2 redefines nothing of `main`'s.
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| HR2's functions (`app.attendance_manages`, `attendance_covers`, `attendance_roster`, `attendance_leave_days`, `attendance_person`, `attendance_people`, `regularisations_guard`, `attendance_event_reviews_check`), its policies (`attendance_events_team_read`, `regularisations_*`, `attendance_event_reviews_*`), the key `attendance_events_id_entity_unique` and the index `attendance_events_review_queue_idx` | none | No migration on `main` names any of them. 0348 redefines only HR2's own guard. |
+| `app.platform_only_permissions()` | J7's 0342 (J9's list plus `documents.classify`) | Not redefined by HR2 (no platform-only key). |
+| F4's attendance definers and policies (0317, 0318), FN5's expense checks and guards (0335), AU1's notice checks (0322), HR1's `app.hr_manages()` and `app.leave_requests_guard()`, `app.file_purpose_grant()` and `files_purpose_check` | as on `main` | Not redefined; HR2's 0348 only names FN5's two-minute allowance in a comment. |
+| J7's 0341 to 0344 | — | Touch only `document_*`, `whatsapp_templates_purpose_check`, a `files` read policy and `app.platform_only_permissions()`; no attendance, regularisation or employee object. RP1a and #362 have no migration. |
+| Check constraints and foreign keys | — | Only on HR2's own two tables, as in the previous entry. |
+
+**Shared lists, a key used twice:** none. The matrix fixture: HR2's rows keep 0xcb to 0xce, each used once; J7's rows take 0xd0 to 0xd4 (0xd0 and 0xd1 are also TC3's and J6's ids on other tables, `main`'s own). The menu's ids and hrefs, `en.json`, the copy-lint config and `js-budget.json` (parsed for duplicate keys), the permission catalogue, the command and machine registries and the testing lists: each key once. Typecheck right after the merges: clean. The menu slice draws every `NAV_ITEMS` entry from its server sprite, so HR2's three entries (My attendance, Team attendance, Offices) needed no change; its tests (`nav-entries.test.ts`, `nav.test.ts`) pass with them.
+
+**`js-budget.json`** (`78773bb90`): taking `main`'s side of the conflicted file took the whole file, so HR2's earlier raises (on `/admin/activity`, `/admin/agents`, `/admin/integrations`, `/calling`, `/catalogue`, `/converting`, `/customers/[accountId]`, `/imports/[entityId]/[jobId]`, `/imports/new`, the stock card, `/price-master` and the `/leads` document) and its own three pages went with it. The first build on the menu slice's head measured every shared page within the menu slice's budget without HR2's raises (for example `/price-master` 246.7 of 254, `/catalogue` 245.3 of 253, `/admin/integrations` 241.0 of 248, the stock card 246.3 of 254, `/converting` 206.1 of 214), so none is raised again. HR2's own pages are set to their measure plus 5 %, with the measure in the reason: `/hr/attendance` 243 (231.0 kB), `/hr/attendance/team` 244 (231.7 kB), `/hr/offices` 242 (229.6 kB). The `/leads` document stays at `main`'s 51 kB, and `leads.spec.ts`'s document check passed in every journey run below.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, never the e2e step):
+- **`audit build jsbudget gitleaks`**, first on `b70acecea` to measure: `=== INTEGRATION FAILED`, on `jsbudget` alone (HR2's three pages had no budget); then on `78773bb90`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. The audit: "All found vulnerabilities were already reviewed" (5 moderate, ignored); the build 2 tasks, 0 cached; "Every page is within its budget (110 pages)"; gitleaks "no leaks found".
+- **`install lint format copylint generated typecheck`** (on `78773bb90`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0; typecheck 12 of 12 tasks.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`, rc=0, 12 of 12 tasks: contracts 349; db 200; domain 3,613; web 1,460 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` 68.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0: db 89 files, 2,812 passed; domain 147 files, 2,187 passed; web 52 files, 595 passed, 2 skipped. `db:verify`: "every migration is applied as it is on disk".
+- **After #362** (on `76c980e65`), the parts it can touch: `typecheck unit security dbverify`. Typecheck 12 of 12 and the unit tests as above (domain 3,613). The security suite's first run failed one case of `main`'s, `fail-closed.test.ts` "pin_codes returns zero rows when the context has an empty entity scope" (`expected 0 to be greater than 0`): `pin_codes` has no seed rows, so the case counts rows that other files' fixtures (`tests/fixtures/crm.ts`, `pin-codes.test.ts`) insert and delete while it runs; no HR2 or #362 code touches it, and it passed in the run before. Run again with the same order (the failed file first): the same failure. Vitest had put `fail-closed.test.ts` first from its saved results (`packages/db/node_modules/.vite/vitest/…/results.json`), before every file that leaves pin codes behind; with that file removed, as on CI's fresh runner, the order went back (`crm-scope.test.ts` 13th, `fail-closed.test.ts` 84th) and `security dbverify` gave `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0: db 89 files, 2,812 passed; domain 147 files, 2,188 passed (#362's new case); web 52 files, 595 passed, 2 skipped; `db:verify` as above.
+- The build, `jsbudget`, lint and format were not run again for #362: it changes no page and no web file, and `lint` and `format` passed on it in its own CI run.
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, through `heavy.sh`; each run on its own fresh database from `fresh-db.sh shakti-pg-hr2-attendance-review 54351`, the seed migrating and seeding it; the update run with `--update-snapshots=changed`, the verify run on a second fresh database; the build of `78773bb90`, which the later commits do not change but for #362's domain query, which no picture shows):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 327 passed, 1 skipped; 26 changed | 327 passed, 1 skipped, nothing changed | `77c49f8d1` |
+| desktop-dark | 311 passed, 17 skipped; 26 changed | 311 passed, 17 skipped, nothing changed (second run; see below) | `51caa629f` |
+| phone | 311 passed, 17 skipped; 5 changed | 311 passed, 17 skipped, nothing changed | `bff15bde6` |
+
+- **The pictures** were those the merge took from `main` (42 conflicted, HR2's earlier versions dropped) and those J7 and RP1a changed; each was measured against `main`'s picture, and the ones not changed only in the menu's mask were opened:
+  - **The menu's mask only (15 on desktop-light, 17 on desktop-dark):** `design`, `admin-agents`, `integration-health`, `stock-hubs` and `hr-leave-types` (22,746 pixels: three entries), `imports-job` (15,164: two), the three `dispatch-*`, `finance-order-payments-accounts`, `procurement-vendors`, `project-page-engineer`, `qc-engineer` and `warranty-list` (7,582: one); `leads-new-teamLead` (15,164) on desktop-light; `settings-pipelines`, `imports-identity-left-out` and `projects-engineer` on desktop-dark.
+  - **The home pages (4 per project):** `home-executive` (My attendance, Team attendance and Offices), `home-general-manager` and `home-team-lead` (My attendance and Team attendance) and `home-accounts` (My attendance) gain HR2's cards under Where to go; later cards move along, and the page grows by a row (108 pixels on desktop, about 110 a card on the phone).
+  - **`roles`:** the permission counts rise by one for the roles HR2 grants `hr.attendance.read` (84 to 85, 47 to 48, 28 to 29, 25 to 26, 12 to 13).
+  - **The menu's mask and rendering noise beside it, opened:** `documents-to-check` (126 and 132 pixels), `subsidy-tab` (69, 73) and `hr-shifts` (1, 4) on both; `imports-identity-left-out` (83), `settings-pipelines` (27) and `projects-engineer` (21) on desktop-light; `leads-new-teamLead` (7) on desktop-dark: the same text, anti-aliased differently, written because the menu's change failed the comparison.
+- **desktop-dark's first verify run failed one picture, then passed:** `targets.spec.ts:301` `home-executive`, 333 pixels in the AI spending card (₹0.27 and its three agents' amounts in the baseline, ₹0.00 in the run). The run seeded at 18:29 UTC and read the page after 18:30 UTC, midnight in India, so the seed's spending fell on the day before. `main`'s spec, not HR2's; a second run on a fresh database passed with nothing changed. It is a time-of-day edge the journeys' test clock does not cover.
+- The skips are as on `main`.
+
+**For the lead:**
+- Once HR2 is to be integrated, merge `main` into `feat/hr2-attendance-review`, take `git checkout prep/hr2-attendance-review -- .` and compare `git rev-parse HEAD^{tree}` with this branch's (`04a10eb76`, the code tree of `76c980e65`).
+- `js-budget.json` is a checks file: the branch adds HR2's three pages and raises no shared page, so the pull request waits for the owner's `checks-ok`.
+- Two of `main`'s tests are timing-sensitive, neither HR2's: `fail-closed.test.ts`'s `pin_codes` case (above) and `home-executive`'s AI spending card across midnight in India.
+- HR2's Team attendance and J6's Checklists still share the `ClipboardCheck` icon (in different menu groups).
+
 ## Review
 
 ### 02-12-2026, cloud review lane (slice-reviewer, Opus 5.5 at high)
