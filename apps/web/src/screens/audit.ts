@@ -357,6 +357,12 @@ const ACTIONS = {
   'finance.expense.claim.update': 'expenseClaimUpdate',
   'finance.expense.claim.submit': 'expenseClaimSubmit',
   'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -409,6 +415,12 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // J9 visit booking
+  'projects.visit.bind': 'visitBind',
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -553,6 +565,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
@@ -1262,6 +1276,10 @@ const FIELD_KINDS = [
   ['distanceMetres', 'number'],
   ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1318,6 +1336,8 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

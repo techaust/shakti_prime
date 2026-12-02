@@ -156,6 +156,20 @@ const OWN_OR =
   (wider: Rule) =>
   (row: MatrixRow): Rule =>
     row.hr === 'own' ? CONTEXT : wider;
+/**
+ * FN5: a claim past its draft (the fixture's submitted claim of the person the actor manages), with
+ * its lines and their receipts: the company's deciders and payers, and the actor as the person's
+ * manager with finance.expense.approve at team scope (docs/03-roadmap-appendix/phase5.md §8.1).
+ */
+const CLAIM_APPROVERS: Rule = {
+  kind: 'any',
+  rules: [
+    grant('finance.expense.verify', 'all'),
+    grant('finance.expense.approve', 'team'),
+    grant('finance.expense.verify', 'entity'),
+    grant('finance.payment.write', 'entity'),
+  ],
+};
 /** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
 const FINANCE_READ = grant('finance.read', 'own');
 
@@ -362,6 +376,20 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
+  // schedulers and project readers.
+  visit_offers: {
+    read: {
+      kind: 'any',
+      rules: [
+        grant('projects.schedule.write', 'entity'),
+        grant('projects.read', 'entity'),
+        ACCOUNT_READ,
+      ],
+    },
+    throughLead: LEAD_READ,
+    leak: otherCompany,
+  },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
   // group, read by every principal acting in some company.
@@ -378,16 +406,12 @@ const RULES: Record<MatrixTable, TableRule> = {
     readRow: OWN_OR(grant('hr.attendance.manage', 'all')),
     leak: otherCompany,
   },
-  expense_claims: {
-    read: CONTEXT,
-    readRow: OWN_OR(grant('finance.expense.verify', 'all')),
-    leak: otherCompany,
-  },
-  expense_lines: {
-    read: CONTEXT,
-    readRow: OWN_OR(grant('finance.expense.verify', 'all')),
-    leak: otherCompany,
-  },
+  // FN5: a claim past its draft, with its lines, by its approvers and payers too.
+  expense_claims: { read: CONTEXT, readRow: OWN_OR(CLAIM_APPROVERS), leak: otherCompany },
+  expense_lines: { read: CONTEXT, readRow: OWN_OR(CLAIM_APPROVERS), leak: otherCompany },
+  // FN5: job costs only with finance.cost.read; a month's reimbursement with finance.payment.write.
+  job_cost_entries: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
+  expense_reimbursements: { read: grant('finance.payment.write', 'entity'), leak: otherCompany },
   audit_logs: {
     read: grant('audit.read', 'entity'),
     group: grant('audit.read', 'all'),
@@ -398,7 +422,10 @@ const RULES: Record<MatrixTable, TableRule> = {
     readRow: (row) =>
       row.purpose === 'customer_document'
         ? { kind: 'any', rules: [documentRead(row), grant('files.process', 'entity')] }
-        : fileRead(row.purpose),
+        : row.purpose === 'expense_receipt'
+          ? // FN5: a receipt also by whoever reads the line that names it.
+            { kind: 'any', rules: [fileRead(row.purpose), OWN_OR(CLAIM_APPROVERS)(row)] }
+          : fileRead(row.purpose),
     // A supplier's quote document named by a group quote is read with that quote in any company
     // (0234, review M2): no leak of another company's file.
     leak: (e, groupVisible) =>
@@ -660,6 +687,8 @@ const THREAD_BOUND_FOR_AGENTS: ReadonlySet<MatrixTable> = new Set<MatrixTable>([
   'sales_orders',
   'sizings',
   'tasks',
+  // J9: an offer is read with its chat.
+  'visit_offers',
   'whatsapp_messages',
   'whatsapp_threads',
 ]);

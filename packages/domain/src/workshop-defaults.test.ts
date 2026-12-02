@@ -58,6 +58,8 @@ describe('workshop defaults', () => {
           bufferMin: 15,
           workingDay: { startMin: 570, endMin: 1080 },
         },
+        // J9 visit booking
+        visitMinutes: 120,
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
@@ -378,6 +380,8 @@ describe('workshop defaults', () => {
       attendance: { geofenceMetres: 200, selfieDays: 90 },
       expenses: {
         categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+        // FN5: no role's limit until HR-3.
+        roleLimits: {},
       },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {

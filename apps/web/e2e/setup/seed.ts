@@ -75,11 +75,14 @@ import { ensureWarrantyJourneys } from './warranty';
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
+// FN5 expense approval and reimbursement
+import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+import { ensureVisitJourneys } from './visits';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -1003,9 +1006,24 @@ await ensureProjectJourneys({
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
 });
+// FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
+// the projects.
+progress('the expense approval journeys');
+await ensureExpenseApprovalJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+});
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J9 visit booking, after the WhatsApp chats' numbers.
+progress('the visit journeys');
+const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
@@ -1258,6 +1276,7 @@ const seeded: SeededUsers = {
   recordings,
   hr,
   loans,
+  visits,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

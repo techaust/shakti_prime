@@ -1,6 +1,7 @@
 import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
+  asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -179,6 +180,12 @@ import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/d
 import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
+import {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from '../../src/queries/finance/expense-approval';
 // HR1 people and leave
 import {
   getEmployee,
@@ -290,6 +297,7 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -302,6 +310,9 @@ const RINGING = {
 
 /** Ask's seeded records (an item with its cost side, a vault file, two rules), for its reads. */
 let askData: AskData;
+
+/** J9: a chat of company 1 holding two offered times, for the read of its visit offers. */
+const VISIT_CHAT = newId();
 
 /** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
 const labelled = { serialId: '', binId: '' };
@@ -329,9 +340,25 @@ beforeAll(async () => {
   if (serial === undefined) throw new Error('the serial was not made');
   labelled.serialId = serial.id;
   labelled.binId = f.binA;
+  // J9: two times offered on a chat of company 1, so both pools have rows to answer, and to hide
+  // from the callers who read neither the chat nor the company's projects. Ids only: the triggers
+  // are off for the fixture, as no chat or project of its own is needed.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const position of [1, 2]) {
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id,
+                   position, engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${newId()}, 1, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${position},
+                  ${exec.id}, '2099-01-06T04:00:00Z', '2099-01-06T06:00:00Z', '2099-01-07T00:00:00Z',
+                  ${exec.id})`;
+      }
+    }),
+  );
 });
 
 afterAll(async () => {
+  await asMigrator((m) => m`delete from visit_offers where thread_id = ${VISIT_CHAT}`);
   await removeAskData();
   await closeDb();
 });
@@ -584,6 +611,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
   // F4 expense capture
   getMyExpenses: (ctx) => getMyExpenses(ctx),
+  // FN5 expense approval and reimbursement
+  listExpenseClaims: (ctx) =>
+    listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),
+  listExpenseReimbursements: (ctx) => listExpenseReimbursements(ctx, { entityId: 1 }),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
@@ -611,6 +643,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J5 scheduling board
   listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
   listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
+  // J9: the visit times offered on a chat, read by its readers and the company's project readers.
+  listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
 };
@@ -645,6 +679,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // FN5: what paying a month would take.
+  previewExpenseReimbursement: (ctx) =>
+    previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),
   // F1: what GET /me reads for the field app.
   fieldAppProfile: (ctx) => fieldAppProfile(ctx),
   // Ask's cited records' words and an item's cost side (B1), on real records.

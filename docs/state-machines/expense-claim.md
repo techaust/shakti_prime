@@ -27,8 +27,8 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `submit` | `draft` → `submitted` | `finance.expense.submit` | at least one line, each with its receipt photo | – |
 | `manager.approve` | `submitted` → `manager_approved` | `finance.expense.approve` at team scope or wider | the approver is not the claimant | `set_manager`: record the manager approver |
 | `accounts.approve` | `manager_approved` → `approved` | `finance.expense.verify` at entity scope or wider | the approver is not the claimant; the Accounts step: a person other than the manager who approved | `cost_entry`: job cost entry of type `expense` when allocated to a project (restricted) |
-| `reject` *(proposed)* | `submitted`, `manager_approved` → `rejected` | `finance.expense.approve` at team scope or wider | a reason is given; the approver is not the claimant | – |
-| `reimburse` | `approved` → `reimbursed` | `finance.payment.write` or the platform | – | `export_line`: included in the monthly reimbursement export (HR-04) |
+| `reject` | `submitted`, `manager_approved` → `rejected` | `finance.expense.approve` at team scope or wider | a reason is given; the approver is not the claimant | – |
+| `reimburse` | `approved` → `reimbursed` | `finance.payment.write` at entity scope or wider | – | `export_line`: included once in its company's monthly reimbursement, the first month's run after its approval (HR-04) |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `expense_claim_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `expense_claims.state` when the state changes, applies the effects and calls `ctx.audit()`; it emits no event.
 
@@ -36,6 +36,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 
 - `create`: Every staff role holds `finance.expense.submit` at own scope.
 - `accounts.approve`: The GM holds `finance.expense.approve` at entity scope for the manager step; the Accounts step needs `finance.expense.verify`, which only Accounts and the Executive hold.
+- `reject`: Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim.
 
 ## Diagram
 

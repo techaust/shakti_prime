@@ -148,9 +148,13 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { visitOffers } from './visit-offers';

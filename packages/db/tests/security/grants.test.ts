@@ -251,6 +251,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     attendance_events: { i: true, u: false },
     expense_claims: { i: true, u: false },
     expense_lines: { i: true, u: false, d: true },
+    // FN5: job costs and a month's reimbursements are written by their definers alone.
+    job_cost_entries: { i: false, u: false },
+    expense_reimbursements: { i: false, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -297,6 +300,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // J9: an offer is made by the Concierge's tool and picked only through its definer.
+    visit_offers: { i: true, u: false },
   };
 
   /**
@@ -627,6 +632,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
+      // person behind each claim the caller reads (the approvers' lists).
+      'app.expense_claimants(uuid[])',
+      'app.expense_managed_employees()',
+      'app.expense_manages(uuid)',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
@@ -721,6 +731,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_is_active(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
+      'app.visit_projects()',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the
@@ -729,7 +741,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A pressed button's chat, number and payload, read before the platform answers it (S3).
       'app.whatsapp_inbound_facts(uuid)',
       // What a milestone of a quote or an order carries, read before it is queued (S3).
-      'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid)',
+      'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)',
       // What a message carries beyond its values (a quote's buttons and PDF, a code), read before
       // the worker takes it (S3).
       'app.whatsapp_send_extras(uuid)',
