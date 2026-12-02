@@ -162,3 +162,5 @@ export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { discomPacks } from './discom-packs';

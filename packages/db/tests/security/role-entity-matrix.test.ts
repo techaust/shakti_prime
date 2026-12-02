@@ -223,6 +223,9 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
   challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): the project's
+  // readers; the matrix acts as the project's owner.
+  discom_pack_pdf: grant('projects.read', 'own'),
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -386,6 +389,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // J10: a gate's DISCOM packs, with the project.
+  discom_packs: { read: grant('projects.read', 'own'), leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
   // schedulers and project readers.
   visit_offers: {

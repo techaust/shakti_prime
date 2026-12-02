@@ -23,6 +23,8 @@ import {
 } from '../../state-machines/machines/subsidy-gate';
 import { requireEntity } from '../crm/opportunity-shared';
 import { personActor } from './project-shared';
+// J10 DISCOM packs: the gate's `build_pack`.
+import { requestDiscomPack } from './discom-packs';
 import {
   approveSubsidyFeasibility,
   approveSubsidyRegistration,
@@ -148,8 +150,8 @@ async function moveGate(
 
 /**
  * `projects.subsidy.gate.submit`: the gate goes to the portal or the DISCOM, at its stage, with
- * every mandatory document of the stage filed (`documents_missing` names what is missing). The
- * DISCOM pack for it comes with J10.
+ * every mandatory document of the stage filed (`documents_missing` names what is missing), with
+ * the gate's DISCOM pack asked for in the same change (J10).
  */
 export const submitSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.submit',
@@ -174,6 +176,8 @@ export const submitSubsidyGate = defineCommand({
         resubmitted: false,
       },
     });
+    // J10 DISCOM packs: the gate's pack (`build_pack`), asked for in the same change.
+    await requestDiscomPack(ctx, moved.gate, 'submitted');
     return readSubsidyFlow(ctx.tx, moved.gate.entityId, moved.gate.projectId);
   },
 });
@@ -202,6 +206,8 @@ export const resubmitSubsidyGate = defineCommand({
         resubmitted: true,
       },
     });
+    // J10 DISCOM packs: a fresh pack for the gate sent again (`build_pack`).
+    await requestDiscomPack(ctx, moved.gate, 'resubmitted');
     return readSubsidyFlow(ctx.tx, moved.gate.entityId, moved.gate.projectId);
   },
 });

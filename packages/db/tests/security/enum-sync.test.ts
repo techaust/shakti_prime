@@ -183,6 +183,9 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  // J10 DISCOM packs
+  DiscomPackReasonSchema,
+  DiscomPackStateSchema,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -573,6 +576,11 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
+  discom_packs_gate_check: SubsidyGateKeySchema.options,
+  discom_packs_reason_check: DiscomPackReasonSchema.options,
+  discom_packs_state_check: DiscomPackStateSchema.options,
+  discom_packs_ready_check: ['ready'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {
