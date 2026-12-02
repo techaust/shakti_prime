@@ -1,0 +1,811 @@
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+  type StaffRoleKey,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestTeam,
+  createTestUser,
+  inLetters,
+  PIPELINE_SEED,
+  principalFor,
+  stageId,
+  testTag,
+  tierId,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
+import { linkVoucher, unlinkVoucher } from '../../src/commands/finance/reconciliation';
+import { cancelIncentive, confirmIncentiveMonth } from '../../src/commands/hr/incentives';
+import { closeIncentiveMonth } from '../../src/commands/hr/incentives-close';
+import {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from '../../src/commands/hr/incentives-moves';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+} from '../../src/commands/hr/incentives-rules';
+import { istCalendarDate } from '../../src/numbering/financial-year';
+import { periodBounds } from '../../src/sales/targets';
+
+// HR3 the incentive engine on real Postgres (docs/03-roadmap-appendix/phase5.md §8.3, §13): a
+// month's close from R1's own figures, flat and stepped, once; an accrual released only by its
+// confirming event (an order's Tally receipts through TC3's own link command, or HR confirming the
+// month), once per event, withdrawn when the order owes again and cancelled with its order; a
+// partner's commission copied once and released only when TC3 released it; HR's cancel by hand.
+// Company 3's months of 1996 are this file's own: its rules, orders and closes are dated into them
+// as the table owner, and removed at the start. Every rate, target and amount is a synthetic test
+// value, never a client figure: the engine ships with no rule (HR-3).
+
+const E = 3;
+const RUN = testTag(8);
+const ROLE: StaffRoleKey = 'tele_caller_lc';
+
+let exec: Principal;
+let hr: Principal;
+let hrOther: Principal;
+let accounts: Principal;
+let person: { id: string };
+let colleague: { id: string };
+let connectorId: string;
+let team: string;
+const COMPANY = `HR3 ${RUN}`;
+
+const workers = (entityIds: number[] = [E]): Principal => ({
+  ...principalFor('system:workers', entityIds),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+});
+
+async function failure(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+  entityIds: number[] = [E],
+): Promise<{ code: string | undefined; reason: unknown }> {
+  try {
+    await executeCommand(principal, { entityIds }, command, input);
+  } catch (e) {
+    const err = e as { code?: string; details?: { reason?: unknown } };
+    return { code: err.code, reason: err.details?.reason };
+  }
+  throw new Error('expected the call to fail');
+}
+
+/** Removes every incentive row of company 3's months of 1996, this file's own. */
+async function removeOwnMonths(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from incentive_accruals a
+                where a.entity_id = ${E}
+                  and (a.month between '1996-01-01' and '1996-12-01'
+                       or exists (select 1 from incentive_accruals x
+                                   where x.id = a.accrual_id
+                                     and x.month between '1996-01-01' and '1996-12-01'))`;
+      await tx`delete from incentive_closes
+                where entity_id = ${E} and month between '1995-12-01' and '1996-12-01'`;
+      await tx`delete from incentive_rule_slabs s using incentive_rules r
+                where s.rule_id = r.id and r.entity_id = ${E}
+                  and r.effective_from between '1996-01-01' and '1996-12-01'`;
+      await tx`delete from incentive_rules
+                where entity_id = ${E} and effective_from between '1996-01-01' and '1996-12-01'`;
+    }),
+  );
+}
+
+/** A rule of 1996 written as the table owner, its version the next of its role and metric. */
+async function rule(
+  month: string,
+  options: {
+    metric?: 'orders' | 'kw';
+    mode?: 'flat' | 'stepped';
+    releaseOn?: 'order_paid' | 'month_confirmed';
+    slabs?: [string, string][];
+  } = {},
+): Promise<string> {
+  const id = newId();
+  const metric = options.metric ?? 'orders';
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from, mode,
+                 release_on, published_by)
+        select ${id}, ${E}, ${ROLE}, ${metric}, coalesce(max(version), 0) + 1, ${`${month}-01`},
+               ${options.mode ?? 'flat'}, ${options.releaseOn ?? 'order_paid'}, ${exec.id}
+          from incentive_rules where entity_id = ${E} and role_key = ${ROLE} and metric = ${metric}`;
+      for (const [fromPct, perUnit] of options.slabs ?? [
+        ['50', '100.00'],
+        ['100', '200.00'],
+      ]) {
+        await tx`insert into incentive_rule_slabs (id, entity_id, rule_id, from_pct, per_unit)
+          values (${newId()}, ${E}, ${id}, ${fromPct}, ${perUnit})`;
+      }
+    }),
+  );
+  return id;
+}
+
+/** A monthly caller target for the person, in force from the month. */
+async function target(userId: string, month: string, metric: string, value: string) {
+  await asMigrator(
+    (m) => m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
+      values (${newId()}, ${E}, 'caller', ${userId}, ${team}, ${metric}, 'month', ${`${month}-01`}, ${value}, ${exec.id})`,
+  );
+}
+
+interface OrderMade {
+  id: string;
+  soNo: string;
+  advance: string;
+  balance: string;
+}
+
+/**
+ * An order of ₹10,000 confirmed by `by` on `day` with an advance of ₹6,000 due and a balance of
+ * ₹4,000, of a dealer of company 3; on the lead given, for kW.
+ */
+async function order(
+  by: string,
+  day: string,
+  opportunityId: string | null = null,
+  accountId?: string,
+): Promise<OrderMade> {
+  const id = newId();
+  const soNo = `HR3/SO/${RUN}/${inLetters(id.slice(-6))}`.toUpperCase();
+  const [advance, balance] = [newId(), newId()];
+  const account = accountId ?? newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      if (accountId === undefined) {
+        await tx`insert into accounts (id, type, name, created_by)
+          values (${account}, 'dealer', 'Incentive test dealer', ${exec.id})`;
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, ${E}, ${exec.id}, ${exec.id})`;
+      }
+      // A lead's order names its quote; none is needed here, so the checks of keys are left off.
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, account_id, account_type, opportunity_id, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
+                 grand_total, confirmed_at, confirmed_by, created_by)
+        values (${id}, ${E}, ${soNo}, '1996-97', ${opportunityId === null ? null : newId()}, ${account},
+                'dealer', ${opportunityId}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 10000, 0, 0, 0, 0, 0, 10000,
+                ${`${day}T06:00:00Z`}, ${by}, ${by})`;
+      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, due_rule,
+                 due_days, state, due_on, created_by) values
+        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', 6000, 'on_confirmation', null, 'due', ${day}, ${exec.id}),
+        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', 4000, 'before_dispatch', null, 'pending', null, ${exec.id})`;
+    }),
+  );
+  return { id, soNo, advance, balance };
+}
+
+/** A lead of a new customer with a rooftop sizing of `kw` made before its orders. */
+async function lead(kw: number): Promise<{ opportunityId: string; accountId: string }> {
+  const opportunityId = newId();
+  const accountId = newId();
+  const pipeline = PIPELINE_SEED[0];
+  if (!pipeline) throw new Error('pipeline seed missing');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${accountId}, 'dealer', 'Incentive test customer', ${exec.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${accountId}, ${E}, ${exec.id}, ${exec.id})`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
+        values (${opportunityId}, ${E}, ${accountId}, ${pipeline.id}, ${stageId(1, 1)}, ${exec.id}, ${exec.id})`;
+      await tx`insert into sizings (id, entity_id, opportunity_id, kind, inputs_json, result_json, in_bounds,
+                 reasons_json, engine_version, created_by, created_at)
+        values (${newId()}, ${E}, ${opportunityId}, 'rooftop', '{}'::jsonb,
+                ${tx.json({ rooftop: { recommendedKwp: kw } })}, true, '[]'::jsonb, 'test', ${exec.id},
+                '1995-06-01T00:00:00Z')`;
+    }),
+  );
+  return { opportunityId, accountId };
+}
+
+let voucherNo = 0;
+/** A Tally receipt or credit note of company 3 waiting in the review queue. */
+async function voucher(type: 'receipt' | 'credit_note', amount: string): Promise<string> {
+  const id = newId();
+  voucherNo += 1;
+  await asMigrator(
+    (m) => m`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
+               voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json, state, state_changed_at,
+               received_at, updated_at)
+      values (${id}, ${E}, ${COMPANY}, ${connectorId}, ${`${RUN}-${String(voucherNo)}`}, ${voucherNo}, ${type},
+              ${type}, ${`HR3/${String(voucherNo)}`}, '1996-08-01', ${amount}, false, false, '{}'::jsonb,
+              'unlinked', now(), now(), now())`,
+  );
+  return id;
+}
+
+/** Accounts link a voucher to the order by hand (TC3's own command). */
+async function link(voucherId: string, o: OrderMade): Promise<void> {
+  await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+    entityId: E,
+    voucherId,
+    refType: 'sales_order',
+    refId: o.id,
+  });
+}
+
+async function unlink(voucherId: string): Promise<void> {
+  await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+}
+
+/** The ids of the order's events of a type, oldest first. */
+async function events(o: OrderMade, type: string): Promise<string[]> {
+  const rows = await asOutboxPublisher(
+    (p) => p<{ id: string }[]>`
+      select id from outbox_events where aggregate_id = ${o.id} and type = ${type} order by sequence`,
+  );
+  return rows.map((r) => r.id);
+}
+
+const deliver = (command: AnyCommand, o: OrderMade, eventId: string) =>
+  executeCommand(workers(), { entityIds: [E] }, command, { entityId: E, orderId: o.id, eventId });
+
+/** An accrual's rows in the ledger, oldest first. */
+async function ledger(accrualId: string) {
+  return asMigrator(
+    (m) => m<{ kind: string; state: string; seq: number; amount: string; event: string | null }[]>`
+      select kind, state, seq, amount::text as amount, released_on_event as event
+        from incentive_accruals where id = ${accrualId} or accrual_id = ${accrualId} order by seq`,
+  );
+}
+
+const stateOf = async (accrualId: string): Promise<string | undefined> =>
+  (await ledger(accrualId)).at(-1)?.state;
+
+/** The month's accruals of a person, as the close made them. */
+async function accrualsOf(userId: string, month: string) {
+  return asMigrator(
+    (m) => m<
+      {
+        id: string;
+        outcome: string;
+        order: string | null;
+        amount: string;
+        measure: string | null;
+        slab: string | null;
+      }[]
+    >`
+      select id, outcome, sales_order_id as order, amount::text as amount, measure::text as measure,
+             slab_pct::text as slab
+        from incentive_accruals
+       where entity_id = ${E} and user_id = ${userId} and month = ${`${month}-01`} and kind = 'accrue'
+       order by amount, id`,
+  );
+}
+
+const close = (month: string, who: Principal = workers()) =>
+  executeCommand(who, { entityIds: [E] }, closeIncentiveMonth, { entityId: E, month });
+
+/** A referral partner's commission of ₹1 on the order, written straight, as S2 records it. */
+async function commission(o: OrderMade): Promise<string> {
+  const [partner, opportunity, ruleId, id] = [newId(), newId(), newId(), newId()];
+  const pipeline = PIPELINE_SEED[0];
+  if (!pipeline) throw new Error('pipeline seed missing');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${partner}, 'referral_partner', 'Incentive test partner', ${exec.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${partner}, ${E}, ${exec.id}, ${exec.id})`;
+      await tx`insert into referral_partners (account_id, code, created_by)
+        values (${partner}, ${`HR${inLetters(partner.slice(-8))}`.slice(0, 12)}, ${exec.id})`;
+      const [account] = await tx<{ account_id: string }[]>`
+        select account_id from sales_orders where id = ${o.id}`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
+        values (${opportunity}, ${E}, ${account?.account_id ?? ''}, ${pipeline.id}, ${stageId(1, 1)}, ${exec.id}, ${exec.id})`;
+      await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
+        values (${ruleId}, ${partner}, 'fixed', 1.00, '2098-04-01', ${exec.id})`;
+      await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
+                 commission_rule_id, basis, rate, measure, amount, created_by, created_at)
+        values (${id}, ${E}, ${partner}, ${opportunity}, ${o.id}, ${ruleId}, 'fixed', 1.00, 1, 1.00,
+                ${exec.id}, '1996-04-10T06:00:00Z')`;
+    }),
+  );
+  return id;
+}
+
+const copy = (commissionAccrualId: string) =>
+  executeCommand(workers(), { entityIds: [E] }, copyPartnerIncentive, {
+    entityId: E,
+    commissionAccrualId,
+    eventId: newId(),
+  });
+
+async function partnerCopy(commissionAccrualId: string): Promise<string> {
+  const [row] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select id from incentive_accruals where commission_accrual_id = ${commissionAccrualId} and kind = 'accrue'`,
+  );
+  if (!row) throw new Error('no copy');
+  return row.id;
+}
+
+beforeAll(async () => {
+  exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
+  hr = await createTestPrincipal('hr_admin', [1, 2, 3, 4]);
+  hrOther = await createTestPrincipal('hr_admin', [1]);
+  accounts = await createTestPrincipal('accounts', [E]);
+  person = await createTestUser([{ entityId: E, roleKey: ROLE }], { name: 'Incentive person' });
+  colleague = await createTestUser([{ entityId: E, roleKey: ROLE }], { name: 'Incentive colleague' });
+  connectorId = newId();
+  team = await createTestTeam(E, 'Incentive team');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into principals (id, kind, display_name) values (${connectorId}, 'system', ${COMPANY})`;
+      await tx`insert into tally_connectors (id, name, key_sealed, key_hint, created_by)
+        values (${connectorId}, ${COMPANY}, ${tx.json({ v: 1 })}, 'hr03', ${exec.id})`;
+      await tx`insert into tally_connector_companies (connector_id, tally_company, entity_id, created_by)
+        values (${connectorId}, ${COMPANY}, ${E}, ${exec.id})`;
+    }),
+  );
+  await removeOwnMonths();
+});
+
+afterAll(closeDb);
+
+describe("a month's close accrues exactly what the slab gives for R1's figures", () => {
+  /** January's last order, confirmed at 00:30 on 1 February in India: February's. */
+  let late: OrderMade;
+
+  it('flat: the slab reached pays every order, one part per order', async () => {
+    await rule('1996-01', { mode: 'flat' });
+    await target(person.id, '1996-01', 'orders', '2');
+    const orders = [
+      await order(person.id, '1996-01-05'),
+      await order(person.id, '1996-01-12'),
+      await order(person.id, '1996-01-20'),
+    ];
+    // Confirmed in the next month in India (00:30 IST on 1 February): not January's.
+    late = await order(person.id, '1996-01-31');
+    await asMigrator(
+      (m) => m`update sales_orders set confirmed_at = '1996-01-31T19:00:00Z' where id = ${late.id}`,
+    );
+    expect(await close('1996-01')).toMatchObject({ closed: true, released: 0 });
+    const rows = await accrualsOf(person.id, '1996-01');
+    expect(rows.map((r) => [r.outcome, r.amount, r.measure, r.slab])).toEqual([
+      ['earned', '200.00', '1.000', '100.00'],
+      ['earned', '200.00', '1.000', '100.00'],
+      ['earned', '200.00', '1.000', '100.00'],
+    ]);
+    expect(rows.map((r) => r.order).sort()).toEqual(orders.map((o) => o.id).sort());
+    // A colleague holding the role with no monthly target earns nothing, and the row says why.
+    expect(await accrualsOf(colleague.id, '1996-01')).toEqual([
+      { id: expect.any(String), outcome: 'no_target', order: null, amount: '0.00', measure: null, slab: null },
+    ]);
+  });
+
+  it('stepped: each slab pays the orders inside it, the first ones first', async () => {
+    await rule('1996-02', { mode: 'stepped' });
+    await target(person.id, '1996-02', 'orders', '2');
+    const first = await order(person.id, '1996-02-03');
+    const second = await order(person.id, '1996-02-04');
+    const third = await order(person.id, '1996-02-05');
+    await close('1996-02');
+    const rows = await accrualsOf(person.id, '1996-02');
+    const byOrder = new Map(rows.map((r) => [r.order, r.amount]));
+    // Four orders of a target of 2, in the order confirmed: the first reaches 50 % and pays
+    // nothing below it; the second is inside the first slab; the others inside the second.
+    expect([late, first, second, third].map((o) => byOrder.get(o.id))).toEqual([
+      '0.00',
+      '100.00',
+      '200.00',
+      '200.00',
+    ]);
+  });
+
+  it('short of the first slab, or with no rule in force, accrues nothing', async () => {
+    // No rule of 1995: December 1995 closes with nothing for the person.
+    await order(person.id, '1995-12-10');
+    expect(await close('1995-12')).toMatchObject({ closed: true });
+    expect(await accrualsOf(person.id, '1995-12')).toEqual([]);
+    // March 1996 under February's stepped rule, target 10: one order is 10 %.
+    await target(person.id, '1996-03', 'orders', '10');
+    await order(person.id, '1996-03-03');
+    await close('1996-03');
+    expect((await accrualsOf(person.id, '1996-03')).map((r) => [r.outcome, r.amount])).toEqual([
+      ['below_slab', '0.00'],
+    ]);
+  });
+
+  it('closes a month once, even with two runs at once, and never one not ended', async () => {
+    expect(await close('1996-01')).toMatchObject({ closed: false, accruals: 0 });
+    await order(person.id, '1996-07-03');
+    await target(person.id, '1996-07', 'orders', '1');
+    const both = await Promise.all([close('1996-07'), close('1996-07')]);
+    expect(both.filter((b) => b.closed)).toHaveLength(1);
+    expect(await accrualsOf(person.id, '1996-07')).toHaveLength(1);
+    const thisMonth = istCalendarDate(new Date()).slice(0, 7);
+    expect(await failure(workers(), closeIncentiveMonth, { entityId: E, month: thisMonth })).toEqual(
+      { code: 'validation_failed', reason: 'incentive_month_open' },
+    );
+  });
+
+  it("reads R1's figures: app.incentive_actuals() equals app.target_actuals(), orders and kW", async () => {
+    // A lead of 3.275 kW with two orders (its kW counts once) and one of 2 kW, in June 1996.
+    const a = await lead(3.275);
+    const b = await lead(2);
+    await order(person.id, '1996-06-02', a.opportunityId, a.accountId);
+    await order(person.id, '1996-06-03', a.opportunityId, a.accountId);
+    await order(person.id, '1996-06-04', b.opportunityId, b.accountId);
+    const months = ['1996-06', istCalendarDate(new Date()).slice(0, 7)];
+    const users = await asMigrator(
+      (m) => m<{ user_id: string }[]>`select user_id from user_entity_roles where entity_id = ${E}`,
+    );
+    const ids = `{${users.map((u) => u.user_id).join(',')}}`;
+    for (const month of months) {
+      const { from, to } = periodBounds('month', `${month}-01`);
+      const asR1 = await asPrincipal(exec, async ({ tx }) =>
+        tx.execute(sql`select subject_id, calls_n, qualified_n, orders_n, kw_n::text as kw_n
+                         from app.target_actuals(${E}::smallint, ${from.toISOString()}::timestamptz,
+                                                 ${to.toISOString()}::timestamptz, ${ids}::uuid[])
+                        order by subject_id`),
+      );
+      const asClose = (await asPrincipal(workers(), async ({ tx }) =>
+        tx.execute(sql`select subject_id, calls_n, qualified_n, orders_n, kw_n::text as kw_n, orders
+                         from app.incentive_actuals(${E}::smallint, ${from.toISOString()}::timestamptz,
+                                                    ${to.toISOString()}::timestamptz, ${ids}::uuid[])
+                        order by subject_id`),
+      )) as unknown as {
+        subject_id: string;
+        orders_n: number;
+        kw_n: string;
+        orders: { orderId: string; kw: string }[];
+      }[];
+      expect(asClose.map(({ orders: _orders, ...figures }) => figures)).toEqual(asR1);
+      // The orders counted are R1's: their number and their kW's sum.
+      for (const row of asClose) {
+        expect(row.orders).toHaveLength(row.orders_n);
+        // In thousandths, then to two decimals half-up, as R1 rounds its sum.
+        const thousandths = row.orders.reduce((s, o) => s + Math.round(Number(o.kw) * 1000), 0);
+        expect(Math.floor((thousandths + 5) / 10)).toBe(Math.round(Number(row.kw_n) * 100));
+      }
+    }
+    const june = asR1Of(await kwOf(person.id, '1996-06'));
+    expect(june).toEqual({ orders: 3, kw: '5.28' });
+  });
+});
+
+async function kwOf(userId: string, month: string) {
+  const { from, to } = periodBounds('month', `${month}-01`);
+  const [row] = (await asPrincipal(workers(), async ({ tx }) =>
+    tx.execute(sql`select orders_n, kw_n::text as kw_n
+                     from app.incentive_actuals(${E}::smallint, ${from.toISOString()}::timestamptz,
+                                                ${to.toISOString()}::timestamptz,
+                                                ${`{${userId}}`}::uuid[])`),
+  )) as unknown as { orders_n: number; kw_n: string }[];
+  return row;
+}
+
+const asR1Of = (row: { orders_n: number; kw_n: string } | undefined) => ({
+  orders: row?.orders_n,
+  kw: row?.kw_n,
+});
+
+describe('an order part is released only by its order paid in full by receipts', () => {
+  let paid: OrderMade;
+  let credited: OrderMade;
+  let cancelled: OrderMade;
+  let partPaid: string;
+  let partCredited: string;
+  let partCancelled: string;
+  let commissionPaid: string;
+  let commissionCredited: string;
+
+  beforeAll(async () => {
+    await rule('1996-04', { mode: 'flat', slabs: [['0', '50.00']] });
+    await target(person.id, '1996-04', 'orders', '3');
+    paid = await order(person.id, '1996-04-02');
+    credited = await order(person.id, '1996-04-03');
+    cancelled = await order(person.id, '1996-04-04');
+    commissionPaid = await commission(paid);
+    commissionCredited = await commission(credited);
+    await close('1996-04');
+    const parts = new Map((await accrualsOf(person.id, '1996-04')).map((r) => [r.order, r.id]));
+    partPaid = parts.get(paid.id) ?? '';
+    partCredited = parts.get(credited.id) ?? '';
+    partCancelled = parts.get(cancelled.id) ?? '';
+  });
+
+  it('accrues each order unreleased at the close', async () => {
+    for (const part of [partPaid, partCredited, partCancelled]) {
+      expect(await ledger(part)).toEqual([
+        { kind: 'accrue', state: 'accrued', seq: 0, amount: '50.00', event: null },
+      ]);
+    }
+  });
+
+  it("copies a partner's commission once, released only when TC3 released it", async () => {
+    expect(await copy(commissionPaid)).toEqual({ moved: 1 });
+    expect(await copy(commissionPaid)).toEqual({ moved: 0 });
+    await copy(commissionCredited);
+    const copyPaid = await partnerCopy(commissionPaid);
+    expect(await ledger(copyPaid)).toEqual([
+      { kind: 'accrue', state: 'accrued', seq: 0, amount: '1.00', event: null },
+    ]);
+    // A release asked before the order is paid moves nothing.
+    expect(await deliver(releaseOrderIncentives, paid, newId())).toEqual({ moved: 0 });
+  });
+
+  it('a receipt paying part of the order releases nothing; the one paying the rest does, once', async () => {
+    await link(await voucher('receipt', '6000.00'), paid);
+    expect(await events(paid, 'finance.order.paid')).toEqual([]);
+    await link(await voucher('receipt', '4000.00'), paid);
+    const [event] = await events(paid, 'finance.order.paid');
+    if (event === undefined) throw new Error('no finance.order.paid');
+    expect(await deliver(releaseOrderIncentives, paid, event)).toEqual({ moved: 2 });
+    // The event delivered again changes nothing.
+    expect(await deliver(releaseOrderIncentives, paid, event)).toEqual({ moved: 0 });
+    expect((await ledger(partPaid)).map((r) => [r.kind, r.event])).toEqual([
+      ['accrue', null],
+      ['release', event],
+    ]);
+    expect(await stateOf(await partnerCopy(commissionPaid))).toBe('released');
+    // The other orders' parts wait.
+    expect(await stateOf(partCredited)).toBe('accrued');
+  });
+
+  it('an undone receipt withdraws them, and the next payment in full releases them again', async () => {
+    const last = await voucher('receipt', '4000.00');
+    // Paid again on top would be over the balance, so undo the earlier one first: unlink it.
+    const [paidLink] = await asMigrator(
+      (m) => m<{ voucher: string }[]>`
+        select l.tally_voucher_id as voucher from reconciliation_links l
+          join tally_vouchers v on v.id = l.tally_voucher_id
+         where l.sales_order_id = ${paid.id} and v.amount = 4000 and l.reverses_id is null`,
+    );
+    await unlink(paidLink?.voucher ?? '');
+    const [unpaid] = await events(paid, 'finance.order.unpaid');
+    if (unpaid === undefined) throw new Error('no finance.order.unpaid');
+    expect(await deliver(withdrawOrderIncentives, paid, unpaid)).toEqual({ moved: 2 });
+    expect(await deliver(withdrawOrderIncentives, paid, unpaid)).toEqual({ moved: 0 });
+    expect(await stateOf(partPaid)).toBe('withdrawn');
+    expect(await stateOf(await partnerCopy(commissionPaid))).toBe('withdrawn');
+    await link(last, paid);
+    const paidAgain = (await events(paid, 'finance.order.paid')).at(-1) ?? '';
+    expect(await deliver(releaseOrderIncentives, paid, paidAgain)).toEqual({ moved: 2 });
+    expect((await ledger(partPaid)).map((r) => r.kind)).toEqual([
+      'accrue',
+      'release',
+      'withdraw',
+      'release',
+    ]);
+  });
+
+  it('an order a credit note settled releases nothing, staff or partner', async () => {
+    await link(await voucher('receipt', '9000.00'), credited);
+    await link(await voucher('credit_note', '1000.00'), credited);
+    expect(await events(credited, 'finance.order.paid')).toEqual([]);
+    expect(await deliver(releaseOrderIncentives, credited, newId())).toEqual({ moved: 0 });
+    expect(await stateOf(partCredited)).toBe('accrued');
+    expect(await stateOf(await partnerCopy(commissionCredited))).toBe('accrued');
+  });
+
+  it("HR cancels with a reason the partner's accrual a credit note settled, and nothing else", async () => {
+    const copyCredited = await partnerCopy(commissionCredited);
+    expect(
+      await failure(hr, cancelIncentive, { entityId: E, accrualId: partCredited, reason: 'Settled' }),
+    ).toEqual({ code: 'conflict', reason: 'incentive_cancel_not_settled' });
+    expect(
+      await failure(hr, cancelIncentive, {
+        entityId: E,
+        accrualId: await partnerCopy(commissionPaid),
+        reason: 'Paid',
+      }),
+    ).toEqual({ code: 'conflict', reason: 'incentive_accrual_transition_not_allowed' });
+    // Denied without hr.incentive.manage, and for HR of another company.
+    expect(
+      await failure(accounts, cancelIncentive, { entityId: E, accrualId: copyCredited, reason: 'x' }),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(
+        hrOther,
+        cancelIncentive,
+        { entityId: E, accrualId: copyCredited, reason: 'x' },
+        [1],
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await executeCommand(hr, { entityIds: [E] }, cancelIncentive, {
+        entityId: E,
+        accrualId: copyCredited,
+        reason: 'The partner agreed to the credit note',
+      }),
+    ).toEqual({ accrualId: copyCredited, entityId: E, state: 'cancelled' });
+    const [row] = await asMigrator(
+      (m) => m<{ reason: string }[]>`
+        select reason from incentive_accruals where accrual_id = ${copyCredited} and kind = 'cancel'`,
+    );
+    expect(row?.reason).toBe('The partner agreed to the credit note');
+  });
+
+  it('a cancelled order cancels its part not released, and only its own', async () => {
+    expect(await deliver(cancelOrderIncentives, cancelled, newId())).toEqual({ moved: 0 });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update sales_orders set state = 'cancelled', cancel_reason = 'Customer withdrew'
+                  where id = ${cancelled.id}`;
+      }),
+    );
+    expect(await deliver(cancelOrderIncentives, cancelled, newId())).toEqual({ moved: 1 });
+    expect(await stateOf(partCancelled)).toBe('cancelled');
+    expect(await stateOf(partCredited)).toBe('accrued');
+    expect(await deliver(cancelOrderIncentives, cancelled, newId())).toEqual({ moved: 0 });
+  });
+});
+
+describe('a month HR confirms', () => {
+  it("releases the month's accruals of a rule released then, once", async () => {
+    await rule('1996-05', { mode: 'flat', releaseOn: 'month_confirmed', slabs: [['0', '25.00']] });
+    await target(person.id, '1996-05', 'orders', '1');
+    await order(person.id, '1996-05-02');
+    expect(
+      await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' }),
+    ).toEqual({ code: 'validation_failed', reason: 'incentive_month_not_closed' });
+    await close('1996-05');
+    const [part] = await accrualsOf(person.id, '1996-05');
+    // An order's payment never releases a part of a rule released when the month is confirmed.
+    expect(await stateOf(part?.id ?? '')).toBe('accrued');
+    expect(
+      await failure(accounts, confirmIncentiveMonth, { entityId: E, month: '1996-05' }),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(hrOther, confirmIncentiveMonth, { entityId: E, month: '1996-05' }, [1]),
+    ).toMatchObject({ code: 'forbidden' });
+    // Every earned part of May in the company waits for HR: this person's, and those of the people
+    // earlier runs of this file made, who still hold the role.
+    const [waiting] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from incentive_accruals
+         where entity_id = ${E} and month = '1996-05-01' and kind = 'accrue' and outcome = 'earned'`,
+    );
+    expect(waiting?.n).toBeGreaterThanOrEqual(1);
+    expect(
+      await executeCommand(hr, { entityIds: [E] }, confirmIncentiveMonth, {
+        entityId: E,
+        month: '1996-05',
+      }),
+    ).toEqual({ entityId: E, month: '1996-05', released: waiting?.n });
+    expect(await stateOf(part?.id ?? '')).toBe('released');
+    expect(await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' })).toEqual({
+      code: 'conflict',
+      reason: 'incentive_month_confirmed',
+    });
+  });
+});
+
+describe("the platform's commands are the platform's alone", () => {
+  const order0 = { entityId: E, orderId: newId(), eventId: newId() };
+  const platform: [AnyCommand, unknown][] = [
+    [closeIncentiveMonth, { entityId: E, month: '1996-08' }],
+    [releaseOrderIncentives, order0],
+    [withdrawOrderIncentives, order0],
+    [cancelOrderIncentives, order0],
+    [copyPartnerIncentive, { entityId: E, commissionAccrualId: newId(), eventId: newId() }],
+  ];
+
+  it.each(platform.map(([c, i]) => [c.name, c, i] as const))(
+    '%s: refused to a person, the Executive and HR included',
+    async (_name, command, input) => {
+      for (const who of [exec, hr]) {
+        expect(await failure(who, command, input)).toMatchObject({ code: 'forbidden' });
+      }
+    },
+  );
+
+  it.each(platform.map(([c, i]) => [c.name, c, i] as const))(
+    '%s: refused for a company outside the request',
+    async (_name, command, input) => {
+      expect(await failure(workers([1]), command, input, [1])).toMatchObject({
+        code: 'forbidden',
+      });
+    },
+  );
+
+  it('and no definer of the ledger answers a person', async () => {
+    for (const statement of [
+      sql`select app.incentive_close_facts(${E}::smallint, '1996-08-01'::date)`,
+      sql`select app.incentive_close_record(${JSON.stringify({ id: newId(), entityId: E, month: '1996-08-01' })}::jsonb)`,
+      sql`select app.incentive_move(${JSON.stringify({ entityId: E, rows: [] })}::jsonb)`,
+      sql`select * from app.incentive_actuals(${E}::smallint, now(), now(), '{}'::uuid[])`,
+    ]) {
+      await expect(asPrincipal(hr, ({ tx }) => tx.execute(statement))).rejects.toThrow();
+    }
+  });
+});
+
+describe('incentive rules', () => {
+  const thisMonth = (): string => istCalendarDate(new Date()).slice(0, 7);
+  const input = (roleKey: StaffRoleKey, month = thisMonth()) => ({
+    entityId: E,
+    roleKey,
+    metric: 'kw' as const,
+    mode: 'stepped' as const,
+    releaseOn: 'order_paid' as const,
+    effectiveFrom: month,
+    slabs: [
+      { fromPct: '80', perUnit: '500.00' },
+      { fromPct: '100', perUnit: '1000.00' },
+    ],
+  });
+
+  it('HR publishes a version from this month, then archives it', async () => {
+    const published = await executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
+      ...input('store_manager'),
+    });
+    expect(published).toMatchObject({ archived: false, mode: 'stepped', releaseOn: 'order_paid' });
+    const archived = await executeCommand(hr, { entityIds: [E] }, archiveIncentiveRule, {
+      entityId: E,
+      roleKey: 'store_manager',
+      metric: 'kw',
+      effectiveFrom: thisMonth(),
+    });
+    expect(archived).toMatchObject({ archived: true, version: published.version + 1, slabs: [] });
+    expect(
+      await failure(hr, archiveIncentiveRule, {
+        entityId: E,
+        roleKey: 'store_manager',
+        metric: 'kw',
+        effectiveFrom: thisMonth(),
+      }),
+    ).toEqual({ code: 'conflict', reason: 'incentive_rule_missing' });
+    // The audit row names the role, metric, version and slabs counted, never a rate.
+    const [row] = await asMigrator(
+      (m) => m<{ after_json: Record<string, unknown> }[]>`
+        select after_json from audit_logs where aggregate_id = ${published.id}`,
+    );
+    expect(row?.after_json).toEqual({
+      bosRole: 'store_manager',
+      targetMetric: 'kw',
+      version: published.version,
+      startsOn: `${thisMonth()}-01`,
+      slabCount: 2,
+    });
+  });
+
+  it('refuses a month already begun, payment release for calls, and repeated slabs', async () => {
+    expect(await failure(hr, publishIncentiveRule, input('field_engineer', '2020-01'))).toEqual({
+      code: 'validation_failed',
+      reason: 'incentive_rule_month_past',
+    });
+    expect(
+      await failure(hr, publishIncentiveRule, { ...input('field_engineer'), metric: 'calls' }),
+    ).toMatchObject({ code: 'validation_failed' });
+    expect(
+      await failure(hr, publishIncentiveRule, {
+        ...input('field_engineer'),
+        slabs: [
+          { fromPct: '80', perUnit: '1.00' },
+          { fromPct: '80.00', perUnit: '2.00' },
+        ],
+      }),
+    ).toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('is denied without hr.incentive.manage, for another company, and to an agent', async () => {
+    expect(await failure(accounts, publishIncentiveRule, input('accounts'))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(
+      await failure(hrOther, publishIncentiveRule, input('accounts'), [1]),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failure(principalFor('agent:chief', [E]), publishIncentiveRule, input('accounts')),
+    ).toMatchObject({ code: 'forbidden' });
+  });
+});

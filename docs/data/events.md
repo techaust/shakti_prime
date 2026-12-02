@@ -55,7 +55,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-111 types, 43 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+112 types, 46 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -223,7 +223,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`sales.order.credit_held`](#salesordercredit_held) | Confirming a dealer order was held by the credit check (over the limit, an invoice overdue, or no limit set); the Executive may release it. The notify worker tells the Executives who may release it and the person who made the order. | `sales.order.confirm` | `POST /api/v1/workers/outbox/sales.order.credit_held` (QStash URL group `evt-sales.order.credit_held`) |
 | [`sales.order.credit_released`](#salesordercredit_released) | The Executive released the credit hold of a draft order, with a reason, so its next confirmation passes the check once. | `sales.credit.release` | none |
 | [`sales.order.cancelled`](#salesordercancelled) | A draft or confirmed sales order was cancelled with a reason; a confirmed order's commission is cancelled with it. Its project (J1) is cancelled by the platform while none of its steps is done, else kept and its Project Manager told; the platform cancels its live proforma and its waiting payments. | `sales.order.cancel` | `POST /api/v1/workers/outbox/sales.order.cancelled` (QStash URL group `evt-sales.order.cancelled`) |
-| [`sales.commission.accrued`](#salescommissionaccrued) | A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day. | `sales.order.confirm` | none |
+| [`sales.commission.accrued`](#salescommissionaccrued) | A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day. | `sales.order.confirm` | `POST /api/v1/workers/outbox/sales.commission.accrued` (QStash URL group `evt-sales.commission.accrued`) |
 
 ### procurement
 
@@ -252,7 +252,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`finance.milestones.plan_failed`](#financemilestonesplan_failed) | The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned. | `finance.milestone.plan_confirmed` | `POST /api/v1/workers/outbox/finance.milestones.plan_failed` (QStash URL group `evt-finance.milestones.plan_failed`) |
 | [`finance.milestone.waived`](#financemilestonewaived) | The Executive waived a payment milestone of an order, with a reason. | `finance.milestone.waive` | none |
 | [`finance.terms.published`](#financetermspublished) | An Executive published a new version of a company's payment terms for a segment. | `finance.terms.publish` | none |
-| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link` | none |
+| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link` | `POST /api/v1/workers/outbox/finance.order.paid` (QStash URL group `evt-finance.order.paid`) |
+| [`finance.order.unpaid`](#financeorderunpaid) | A reconciled voucher's link was undone and left owing again an order that owed nothing; the platform withdraws the incentives its payment had released. | `finance.recon.match`, `finance.recon.unlink` | `POST /api/v1/workers/outbox/finance.order.unpaid` (QStash URL group `evt-finance.order.unpaid`) |
 
 ### projects
 
@@ -1081,6 +1082,12 @@ No fields apart from `v`.
 | `count` | whole number from 1 |
 
 ### finance.order.paid
+
+| Field | Type |
+|---|---|
+| `voucherId` | id |
+
+### finance.order.unpaid
 
 | Field | Type |
 |---|---|

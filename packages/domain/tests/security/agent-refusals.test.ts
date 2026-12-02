@@ -882,6 +882,24 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // FN5: no agent takes any step of a claim's approval or pays a month.
   ...FN5_INPUTS,
+  // HR3: incentive rules, a month's confirmation and a cancel by hand are HR's.
+  'hr.incentive.rule.publish': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    mode: 'flat',
+    releaseOn: 'order_paid',
+    effectiveFrom: '2099-01',
+    slabs: [{ fromPct: '100', perUnit: '1.00' }],
+  },
+  'hr.incentive.rule.archive': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    effectiveFrom: '2099-01',
+  },
+  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -1483,6 +1501,12 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.
     'agents.autonomy.demote_check': { entityId: 1 },
+    // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
+    'hr.incentive.close': { entityId: 1, month: '2026-01' },
+    'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.withdraw': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.cancel_order': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.copy_partner': { entityId: 1, commissionAccrualId: newId(), eventId: newId() },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {
