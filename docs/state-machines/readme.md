@@ -29,7 +29,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 19 | 15 | [serial.md](serial.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
-| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
@@ -79,6 +79,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `projects.schedule.bufferMin` | 15 |
 | `projects.schedule.workingDay.startMin` | 570 |
 | `projects.schedule.workingDay.endMin` | 1080 |
+| `projects.visitMinutes` | 120 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |

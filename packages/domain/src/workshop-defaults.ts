@@ -102,6 +102,9 @@ export interface WorkshopDefaults {
     readonly standardSteps: readonly string[];
     // J5 scheduling board
     readonly schedule: ScheduleDefaults;
+    // J9 visit booking
+    /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
+    readonly visitMinutes: number;
   };
   // U2 purchase orders
   readonly procurement: {
@@ -476,6 +479,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       bufferMin: 15,
       workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
     },
+    // J9 visit booking
+    /**
+     * Phase 4 design §8.2 (PROJ-4): a visit the WhatsApp assistant offers a customer lasts two
+     * hours, until the project manager gives the usual length of a site visit; a person booking
+     * on the board chooses the length themselves.
+     */
+    visitMinutes: 120,
   },
   // U2 purchase orders
   procurement: {

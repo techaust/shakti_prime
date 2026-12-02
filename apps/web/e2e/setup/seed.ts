@@ -80,6 +80,7 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+import { ensureVisitJourneys } from './visits';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -1010,6 +1011,13 @@ await ensureScheduleJourneys({
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
 });
+// J9 visit booking, after the WhatsApp chats' numbers.
+progress('the visit journeys');
+const visits = await ensureVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
 // F1: the phones of Team members › Phones, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;
@@ -1258,6 +1266,7 @@ const seeded: SeededUsers = {
   recordings,
   hr,
   loans,
+  visits,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

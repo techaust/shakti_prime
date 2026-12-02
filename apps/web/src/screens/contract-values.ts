@@ -378,6 +378,9 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   order_confirmed: 2,
   // D2: the order's number and the challan's.
   dispatched: 2,
+  // J9 visit booking
+  visit_booked: 2,
+  visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;

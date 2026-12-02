@@ -374,7 +374,11 @@ export const AGENT_DEFAULTS = {
    * - `messagesRead` and `directivesRead`: the chat's last messages and the most approved
    *   `customer` directives one run reads;
    * - `answerTtlSeconds`: how long the model's answer for a message is kept for a redelivery;
-   * - `promptVersion`: named with every change of the prompt.
+   * - `promptVersion`: named with every change of the prompt;
+   * - `visitOffer` (J9, docs/03-roadmap-appendix/phase4.md §8.2): an offer of a site visit holds
+   *   up to three free times of the company's Field Engineers from the next day in India over
+   *   `days` days, each as long as `WORKSHOP_DEFAULTS.projects.visitMinutes` (PROJ-4), and can be
+   *   picked for `expiresHours`; a later pick asks for a new offer.
    */
   concierge: {
     handlesNewThreads: true as boolean,
@@ -391,6 +395,7 @@ export const AGENT_DEFAULTS = {
     messagesRead: 20,
     directivesRead: 30,
     answerTtlSeconds: 60 * 60,
-    promptVersion: 'concierge-2',
+    promptVersion: 'concierge-3',
+    visitOffer: { days: 7, expiresHours: 48 },
   },
 } as const;

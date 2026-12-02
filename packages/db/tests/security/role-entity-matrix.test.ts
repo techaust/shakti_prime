@@ -362,6 +362,20 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
+  // schedulers and project readers.
+  visit_offers: {
+    read: {
+      kind: 'any',
+      rules: [
+        grant('projects.schedule.write', 'entity'),
+        grant('projects.read', 'entity'),
+        ACCOUNT_READ,
+      ],
+    },
+    throughLead: LEAD_READ,
+    leak: otherCompany,
+  },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
   // group, read by every principal acting in some company.
@@ -660,6 +674,8 @@ const THREAD_BOUND_FOR_AGENTS: ReadonlySet<MatrixTable> = new Set<MatrixTable>([
   'sales_orders',
   'sizings',
   'tasks',
+  // J9: an offer is read with its chat.
+  'visit_offers',
   'whatsapp_messages',
   'whatsapp_threads',
 ]);

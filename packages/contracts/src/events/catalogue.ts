@@ -718,13 +718,15 @@ const eventCatalogue = {
    */
   'messaging.message.requested': {
     meaning:
-      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
+      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
     emittedBy: [
       'messaging.message.send',
       'messaging.message.queue',
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J9: a visit's reminder the day before.
+      'projects.visit.remind',
       // FN3: a payment reminder queued on the customer's chat.
       'finance.reminder.send',
     ],
@@ -1233,6 +1235,16 @@ const eventCatalogue = {
     emittedBy: ['projects.project.cancel_for_order'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
+  // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit
+  // and confirmed time). The aggregate is the visit; ids and the time only.
+  'projects.visit.booked': {
+    meaning:
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
+    emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.

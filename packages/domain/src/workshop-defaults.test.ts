@@ -58,6 +58,8 @@ describe('workshop defaults', () => {
           bufferMin: 15,
           workingDay: { startMin: 570, endMin: 1080 },
         },
+        // J9 visit booking
+        visitMinutes: 120,
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
