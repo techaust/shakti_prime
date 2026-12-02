@@ -5,6 +5,7 @@ import { DataGrid, EmptyState, StatusBadge, type DataGridColumn } from '@shakti/
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { Route } from 'next';
+import { JOB_COST_SHEET_ENTRIES_MAX } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
 import { entrySourceKey } from '../../screens/job-costs';
 import { JobCostByType, JobFigures } from './job-figures';
@@ -144,6 +145,11 @@ export function JobCostSheet({ sheet }: { sheet: JobCostSheetDto }) {
         <h2 id="job-entries" className="text-h2">
           {t('sheet.entries.title')}
         </h2>
+        {sheet.entriesCut ? (
+          <p className="text-sm">
+            {t('sheet.entries.cut', { count: JOB_COST_SHEET_ENTRIES_MAX })}
+          </p>
+        ) : null}
         <DataGrid
           caption={t('sheet.entries.caption')}
           columns={entryColumns}

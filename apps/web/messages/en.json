@@ -9205,7 +9205,7 @@
         "budgetIncomplete": "Budget incomplete"
       },
       "groupsCaption": "{view} for the orders confirmed in the period",
-      "engineerNote": "A job counts in full under each engineer who visited it, so these rows add up to more than the company's total.",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
       "totals": "All jobs in the period",
       "showJobs": "Show the jobs",
       "tiles": {
@@ -9245,6 +9245,7 @@
           "title": "Costs",
           "caption": "Every cost of this job, oldest first",
           "empty": "No cost has been recorded for this job yet.",
+          "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
           "columns": {
             "day": "Day",
             "type": "Kind of cost",

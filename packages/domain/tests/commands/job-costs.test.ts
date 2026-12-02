@@ -1,4 +1,11 @@
-import { AGENT_ROLE_KEYS, newId, type JobCostSheetDto, type Principal } from '@shakti/contracts';
+import {
+  AGENT_ROLE_KEYS,
+  JOB_COST_SHEET_ENTRIES_MAX,
+  newId,
+  type JobCostPageDto,
+  type JobCostSheetDto,
+  type Principal,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -47,11 +54,13 @@ afterAll(closeDb);
  * FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, §13): each source writes its job cost
  * entry once, in its own transaction, through the sources' own commands (a dispatch's issue, J6's
  * charges and their reversal, R3's replacement and the supplier's credit); a transfer and a serial
- * no dispatch delivered write none; the backfill run again writes nothing twice; every job's
- * entries equal their sources; the budget is taken once, at the first confirmation, a kit by its
- * components and an item with no cost counted; revenue is the taxable value of the standing sales
- * vouchers less the credit notes; and the three queries are refused to everyone without
- * `finance.cost.read` and `finance.read` for the company. Company 2; values are test data.
+ * no dispatch delivered write none; the backfill writes for sources made with FN6's triggers set
+ * aside what the writers would, and run again writes nothing twice; every job's entries equal their
+ * sources; the budget is taken once, at the first confirmation, a kit by its components and an item
+ * with no cost counted; revenue is the taxable value of the standing sales vouchers less the credit
+ * notes; the job sheet's figures count every cost, as the list's do, however many it lists; and the
+ * three queries are refused to everyone without `finance.cost.read` and `finance.read` for the
+ * company. Company 2; values are test data.
  */
 
 const E = 2;
@@ -318,6 +327,265 @@ describe('the budget', () => {
         ),
       ),
     ).rejects.toThrow();
+  });
+});
+
+interface WrittenEntry {
+  type: string;
+  amount: string;
+  soId: string | null;
+  projectId: string | null;
+  incurredOn: string;
+  refType: string;
+  refId: string;
+  createdBy: string;
+}
+
+/** The entries of an order and its projects with every column a writer fills, by source. */
+async function writtenOf(orderId: string): Promise<WrittenEntry[]> {
+  return asMigrator(
+    (m) => m<WrittenEntry[]>`
+      select e.type, e.amount::text as amount, e.so_id as "soId", e.project_id as "projectId",
+             e.incurred_on::text as "incurredOn", e.ref_type as "refType", e.ref_id as "refId",
+             e.created_by as "createdBy"
+        from job_cost_entries e
+       where e.so_id = ${orderId}
+          or e.project_id in (select id from projects where sales_order_id = ${orderId})`,
+  ).then((rows) => rows.sort(bySource));
+}
+
+/** One order for entries and sources alike: each source is one (ref_type, ref_id). */
+function bySource(a: { refType: string; refId: string }, b: { refType: string; refId: string }) {
+  return `${a.refType}:${a.refId}`.localeCompare(`${b.refType}:${b.refId}`);
+}
+
+/**
+ * A draft order of the fixture's customer, then confirmed with every trigger set aside (the
+ * budget's among them), as an order confirmed before FN6 stands. Not in `orders`: its sources are
+ * the test's own.
+ */
+async function orderConfirmedWithoutTriggers(
+  lines: readonly { itemId: string; qty: string }[],
+): Promise<string> {
+  const orderId = newId();
+  const seq = (orderSeq += 1);
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
+                 place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
+                 grand_total, created_by)
+        values (${orderId}, ${E}, ${`JC${f.tag}/${String(seq)}`}, '2098-99', ${f.account}, 'farm',
+                ${f.site}, ${f.tierId}, '08', 'intra', 1000, 0, 0, 0, 0, 0, 1000, ${lc.id})`;
+      for (const [i, line] of lines.entries()) {
+        await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,
+                   description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst,
+                   sgst, igst, line_total)
+          values (${newId()}, ${E}, ${orderId}, ${i + 1}, ${line.itemId}, ${`JL-${f.tag}`},
+                  'job cost test line', 'nos', ${line.qty}, 0, '8413', ${f.taxRate}, 12.00,
+                  ${i === 0 ? '1000.00' : '0.00'}, 0, 0, 0, ${i === 0 ? '1000.00' : '0.00'})`;
+      }
+      await tx`set local session_replication_role = replica`;
+      await tx`update sales_orders set state = 'confirmed', state_changed_at = now(),
+                 confirmed_at = now(), confirmed_by = ${lc.id}
+                where id = ${orderId}`;
+    }),
+  );
+  return orderId;
+}
+
+describe('the backfill', () => {
+  it('writes the entries and the budget of sources made before FN6 as the writers would, and nothing twice', async () => {
+    // Each kind of source, made with FN6's triggers set aside (as the migrator, the sources' own
+    // path guards with them), as the sources made before FN6 stand when its migration runs.
+    const pump = await freshItem(true);
+    const cable = await freshItem();
+    const uncosted = await freshItem();
+    await asMigrator(
+      (m) => m`insert into item_costs (id, item_id, entity_id, moving_avg_cost, last_positive_avg_cost, as_of)
+        values (${newId()}, ${pump}, ${E}, 8000.0000, 8000.0000, now()),
+               (${newId()}, ${cable}, ${E}, 0, 133.3350, now())`,
+    );
+    const orderId = await orderConfirmedWithoutTriggers([
+      { itemId: pump, qty: '1' },
+      { itemId: cable, qty: '3' },
+      { itemId: uncosted, qty: '2' },
+    ]);
+    const projectId = newId();
+    const failed = newId();
+    const replacement = newId();
+    const dispatchId = newId();
+    const dispatchLine = newId();
+    const pumpIssue = newId();
+    const cableIssue = newId();
+    const swap = newId();
+    const charge = newId();
+    const reversal = newId();
+    const contractor = newId();
+    const crane = newId();
+    const claimId = newId();
+    const arrival = await photo(manager);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, site_id,
+                   delivered_at, warranty_until, created_by) values
+          (${failed}, ${E}, ${pump}, ${`JK-${f.tag}-1`}, 'with_customer', ${f.account}, ${f.site}, now(),
+           '2099-03-31', ${exec.id}),
+          (${replacement}, ${E}, ${pump}, ${`JK-${f.tag}-2`}, 'with_customer', ${f.account}, ${f.site},
+           now(), '2099-03-31', ${exec.id})`;
+        // The delivered dispatch: the pump and three lengths of cable left on it, one just before
+        // midnight in India and one just after.
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+                   state, vehicle_no, consignment_value, departed_at, delivered_at, arrival_photo_file_id,
+                   created_by, updated_by)
+          values (${dispatchId}, ${E}, ${900_000 + Math.floor(Math.random() * 99_999)}, 'delivery',
+                  ${orderId}, ${s.hub}, 'delivered', 'RJ14AB1234', 1000, now(), now(), ${arrival},
+                  ${manager.id}, ${manager.id})`;
+        await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, qty_picked,
+                   value, created_by)
+          values (${dispatchLine}, ${E}, ${dispatchId}, 1, ${pump}, 1, 1, 1000, ${manager.id})`;
+        await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id,
+                   created_by)
+          values (${newId()}, ${E}, ${dispatchId}, ${dispatchLine}, ${failed}, ${manager.id})`;
+        await tx`insert into stock_movements (id, entity_id, item_id, serial_id, from_bin_id, qty, reason,
+                   ref_type, ref_id, batch_id, moved_at, moved_by) values
+          (${pumpIssue}, ${E}, ${pump}, ${failed}, ${s.binA}, 1, 'issue', 'dispatch', ${dispatchId},
+           ${pumpIssue}, '2026-11-28T19:00:00Z', ${manager.id}),
+          (${cableIssue}, ${E}, ${cable}, null, ${s.binA}, 3, 'issue', 'dispatch', ${dispatchId},
+           ${pumpIssue}, '2026-11-28T18:00:00Z', ${manager.id})`;
+        await tx`insert into stock_movement_costs (movement_id, entity_id, unit_cost) values
+          (${pumpIssue}, ${E}, 8000.0000), (${cableIssue}, ${E}, 133.3350)`;
+        // J6's charges on the order's project: fitters and their reversal, a contractor, a crane.
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, owner_id, created_by)
+          values (${projectId}, ${E}, ${`JC/PRJ/${f.tag}/B`}, '2098-99', ${orderId}, ${f.account},
+                  'commercial_epc', 'none', 'standard', ${exec.id}, ${exec.id})`;
+        await tx`insert into project_cost_lines (id, entity_id, project_id, kind, vendor_id, quantity, rate,
+                   amount, note, reverses_id, created_at, created_by) values
+          (${charge}, ${E}, ${projectId}, 'labour', null, 2.5, 1200.00, 3000.00, 'Fitters', null,
+           '2026-11-29T20:00:00Z', ${exec.id}),
+          (${reversal}, ${E}, ${projectId}, 'labour', null, -2.5, 1200.00, -3000.00, 'Entered twice',
+           ${charge}, '2026-11-30T05:00:00Z', ${exec.id}),
+          (${contractor}, ${E}, ${projectId}, 'contractor', ${vendor}, 1, 2000.00, 2000.00, null, null,
+           '2026-11-30T05:00:00Z', ${exec.id}),
+          (${crane}, ${E}, ${projectId}, 'other_direct', null, 1, 450.00, 450.00, null, null,
+           '2026-11-30T05:00:00Z', ${exec.id})`;
+        // R3's claim on the delivered pump: replaced, and closed with the supplier's credit.
+        await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id,
+                   reported_fault, state, replacement_serial_id, vendor_id, supplier_rma_ref, settlement,
+                   created_by, updated_by)
+          values (${claimId}, ${E}, ${`WC/JC/${f.tag}`}, ${f.account}, ${f.site}, ${pump}, ${failed},
+                  'The pump trips at start', 'closed', ${replacement}, ${vendor}, ${`RMA-JK-${f.tag}`},
+                  'credit', ${lc.id}, ${lc.id})`;
+        await tx`insert into stock_movements (id, entity_id, item_id, serial_id, from_bin_id, qty, reason,
+                   ref_type, ref_id, batch_id, moved_at, moved_by)
+          values (${swap}, ${E}, ${pump}, ${replacement}, ${s.binA}, 1, 'warranty_replacement',
+                  'warranty_claim', ${claimId}, ${swap}, '2026-11-30T19:30:00Z', ${manager.id})`;
+        await tx`insert into warranty_claim_costs (claim_id, entity_id, replacement_cost,
+                   supplier_credit_amount, updated_at)
+          values (${claimId}, ${E}, 9000.00, 7000.00, '2026-12-01T20:00:00Z')`;
+      }),
+    );
+    // Nothing was written for them: the triggers were set aside.
+    expect(await writtenOf(orderId)).toEqual([]);
+    expect(await budgetOf(orderId)).toBeUndefined();
+
+    await asMigrator((m) => m`select app.job_costs_backfill(${[orderId]}::uuid[])`);
+
+    const written = await writtenOf(orderId);
+    // Each source once, at its signed amount, on its target, dated its day in India, by its actor.
+    const onOrder = { soId: orderId, projectId: null };
+    const onProject = { soId: null, projectId };
+    const labour = { type: 'labour', refType: 'project_cost_line', createdBy: exec.id };
+    expect(written).toEqual(
+      [
+        { ...labour, ...onProject, amount: '3000.00', incurredOn: '2026-11-30', refId: charge },
+        { ...labour, ...onProject, amount: '-3000.00', incurredOn: '2026-11-30', refId: reversal },
+        { ...labour, ...onProject, amount: '2000.00', incurredOn: '2026-11-30', refId: contractor },
+        { ...labour, ...onProject, type: 'other', amount: '450.00', incurredOn: '2026-11-30', refId: crane },
+        {
+          ...onOrder,
+          type: 'material',
+          amount: '8000.00',
+          incurredOn: '2026-11-29',
+          refType: 'stock_movement',
+          refId: pumpIssue,
+          createdBy: manager.id,
+        },
+        {
+          ...onOrder,
+          type: 'material',
+          amount: '400.01',
+          incurredOn: '2026-11-28',
+          refType: 'stock_movement',
+          refId: cableIssue,
+          createdBy: manager.id,
+        },
+        {
+          ...onOrder,
+          type: 'warranty',
+          amount: '9000.00',
+          incurredOn: '2026-12-01',
+          refType: 'warranty_replacement',
+          refId: claimId,
+          createdBy: lc.id,
+        },
+        {
+          ...onOrder,
+          type: 'warranty',
+          amount: '-7000.00',
+          incurredOn: '2026-12-02',
+          refType: 'warranty_credit',
+          refId: claimId,
+          createdBy: lc.id,
+        },
+      ].sort(bySource),
+    );
+    // The same as the sources worked out apart.
+    expect(written.map((e) => ({ refType: e.refType, refId: e.refId, amount: e.amount }))).toEqual(
+      (await sourcesOf([orderId])).sort(bySource),
+    );
+    // The budget at the averages of the day it runs: the pump at ₹8,000, three lengths of cable at
+    // the last average above zero, ₹133.335 (₹400.005), rounded once; the item with no cost counted.
+    expect(await budgetOf(orderId)).toMatchObject({ amount: '8400.01', uncosted: 1 });
+
+    // Run again, it writes nothing twice.
+    const budget = await budgetOf(orderId);
+    await asMigrator((m) => m`select app.job_costs_backfill(${[orderId]}::uuid[])`);
+    expect(await writtenOf(orderId)).toEqual(written);
+    expect(await budgetOf(orderId)).toEqual(budget);
+  });
+});
+
+describe('the job sheet', () => {
+  it('lists the oldest costs up to its limit and says so, its figures counting every cost as the list does', async () => {
+    const orderId = await orderConfirmedWithoutTriggers([{ itemId: await freshItem(), qty: '1' }]);
+    // One more cost than the sheet lists, written as the owner (no source stands behind them).
+    await asMigrator(
+      (m) => m`
+        insert into job_cost_entries (id, entity_id, so_id, type, amount, incurred_on, ref_type, ref_id,
+                                      created_by)
+        select app.uuid_v7(), ${E}, ${orderId}, 'other', 1.25,
+               (now() at time zone 'Asia/Kolkata')::date, 'project_cost_line', app.uuid_v7(), ${exec.id}
+          from generate_series(1, ${JOB_COST_SHEET_ENTRIES_MAX + 1})`,
+    );
+    const sheet = await asPrincipal(accounts, (ctx) => getJobCost(ctx, { entityId: E, orderId }));
+    expect(sheet.entries).toHaveLength(JOB_COST_SHEET_ENTRIES_MAX);
+    expect(sheet.entriesCut).toBe(true);
+    // 2,001 × ₹1.25.
+    expect(sheet.rollup.costs.other).toBe('2501.25');
+    expect(sheet.rollup.totalCost).toBe('2501.25');
+    // The list's row for the job has the same figures.
+    let cursor: string | undefined;
+    let row: JobCostPageDto['items'][number] | undefined;
+    do {
+      const page = await asPrincipal(accounts, (ctx) =>
+        listJobCosts(ctx, { entityId: E, state: 'confirmed', ...(cursor ? { cursor } : {}) }),
+      );
+      row = page.items.find((i) => i.orderId === orderId);
+      cursor = page.nextCursor ?? undefined;
+    } while (row === undefined && cursor !== undefined);
+    expect(row?.rollup).toEqual(sheet.rollup);
   });
 });
 
@@ -704,6 +972,7 @@ describe('the writers', () => {
         budgetIncomplete: false,
       } satisfies JobCostSheetDto['rollup']);
       expect(sheet.entries).toHaveLength(7);
+      expect(sheet.entriesCut).toBe(false);
       expect(
         sheet.entries
           .filter((e) => e.source === 'stock_movement')

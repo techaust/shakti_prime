@@ -1,6 +1,7 @@
 import {
   JOB_COST_GROUPINGS,
   JOB_COST_PERIOD_MAX_DAYS,
+  JOB_COST_SHEET_ENTRIES_MAX,
   JOB_COST_SOURCES,
   JOB_COST_TYPES,
 } from '@shakti/contracts';
@@ -8,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   JOB_COST_GROUPINGS as GROUPINGS_WEB,
   JOB_COST_PERIOD_MAX_DAYS as PERIOD_MAX_WEB,
+  JOB_COST_SHEET_ENTRIES_MAX as ENTRIES_MAX_WEB,
   JOB_COST_SOURCES as SOURCES_WEB,
   JOB_COST_TYPES as TYPES_WEB,
 } from './contract-values';
@@ -27,6 +29,7 @@ describe('the job costs page', () => {
     expect(GROUPINGS_WEB).toEqual(JOB_COST_GROUPINGS);
     expect(SOURCES_WEB).toEqual(JOB_COST_SOURCES);
     expect(PERIOD_MAX_WEB).toBe(JOB_COST_PERIOD_MAX_DAYS);
+    expect(ENTRIES_MAX_WEB).toBe(JOB_COST_SHEET_ENTRIES_MAX);
   });
 
   it('reads what the address asks for, and leaves out what it cannot use', () => {

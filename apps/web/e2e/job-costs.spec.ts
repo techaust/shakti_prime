@@ -23,6 +23,17 @@ import { JOB_COST_JOURNEY as J } from './support/users';
 // No name or figure here is client data.
 
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
+/** The period's line names this month's days. */
+const PERIOD_LINE = /^Orders confirmed from /;
+
+/** What changes with the day on the list and the totals: the period's two dates and its line. */
+function periodMasks(page: Page) {
+  return [
+    page.getByLabel('Confirmed from'),
+    page.getByLabel('Confirmed up to'),
+    page.getByText(PERIOD_LINE),
+  ];
+}
 const SHEET = `/finance/job-costs/${J.orderId}?company=${String(J.entityId)}`;
 
 /** The list of company 1's delivered commercial solar jobs this month, as Accounts chooses it. */
@@ -67,6 +78,10 @@ test.describe('job costs as Accounts', () => {
       await expect(row.getByText(figure, { exact: true }).first()).toBeVisible();
     }
     await expectNoAxeViolations(page);
+    // The list with its filters; another job a journey confirmed this month is masked.
+    await snap(page, 'job-costs-list', {
+      mask: [...periodMasks(page), jobs.locator('tbody tr').filter({ hasNotText: J.soNo })],
+    });
 
     await row.getByRole('link', { name: J.soNo }).click();
     await expect(page.getByRole('heading', { name: J.soNo, level: 1 })).toBeVisible();
@@ -125,13 +140,22 @@ test.describe('job costs as Accounts', () => {
     await expect(page).toHaveURL(/view=engineer/);
     await expect(
       page.getByText(
-        "A job counts in full under each engineer who visited it, so these rows add up to more than the company's total.",
+        "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
       ),
     ).toBeVisible();
     const byEngineer = dataGrid(page, 'Totals by engineer for the orders confirmed in the period');
     const engineer = rowOf(byEngineer, 'Ravi Meena');
     await expect(engineer).toBeVisible();
     await expectNoAxeViolations(page);
+    // The totals with the sentence and the tiles. Every job of the company confirmed this month
+    // counts here, other journeys' among them, so the rows and the tiles' figures are masked.
+    await snap(page, 'job-costs-by-engineer', {
+      mask: [
+        ...periodMasks(page),
+        byEngineer.locator('tbody tr'),
+        page.getByRole('region', { name: 'All jobs in the period' }).locator('dd'),
+      ],
+    });
     // The engineer's row opens the jobs that engineer visited, the seed's among them.
     await engineer.getByRole('link', { name: 'Ravi Meena' }).click();
     await expect(page.getByText('Only the jobs one engineer visited are shown.')).toBeVisible();
@@ -152,6 +176,8 @@ test.describe('the project’s Costs tab as the Executive', () => {
     await expect(summary.getByText(J.figures.revenue, { exact: true })).toBeVisible();
     await expect(summary.getByText(J.figures.margin, { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
+    // The summary alone: J6's charges below it are other journeys' to picture.
+    await snap(page, 'job-costs-tab', { element: summary });
     await summary.getByRole('link', { name: 'Open the job sheet' }).click();
     await expect(page.getByRole('heading', { name: J.soNo, level: 1 })).toBeVisible();
   });

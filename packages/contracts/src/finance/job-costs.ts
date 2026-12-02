@@ -192,6 +192,12 @@ export const JobRevenueVoucherDto = z
   .strict();
 export type JobRevenueVoucherDto = z.infer<typeof JobRevenueVoucherDto>;
 
+/**
+ * The most costs a job sheet lists, oldest first. Its figures count every cost of the job, from
+ * the same sums as the list and the totals; past this many, `entriesCut` says the list is cut.
+ */
+export const JOB_COST_SHEET_ENTRIES_MAX = 2000;
+
 export const JobCostSheetDto = z
   .object({
     orderId: IdSchema,
@@ -213,7 +219,10 @@ export const JobCostSheetDto = z
       })
       .strict()
       .nullable(),
+    /** The oldest `JOB_COST_SHEET_ENTRIES_MAX` costs at most. */
     entries: z.array(JobCostEntryDto),
+    /** True when the job has more costs than `entries` lists; the roll-up counts them all. */
+    entriesCut: z.boolean(),
     vouchers: z.array(JobRevenueVoucherDto),
     rollup: JobCostRollupDto,
   })
@@ -268,7 +277,10 @@ export const JobCostSummaryDto = z
     to: CalendarDateSchema,
     by: JobCostGroupingSchema,
     groups: z.array(JobCostGroupDto),
-    /** Every job of the period once; under engineers the groups add up to more than this. */
+    /**
+     * Every job of the period once; under engineers a job counts in each engineer’s group, so the
+     * groups need not add up to this.
+     */
     total: JobCostGroupDto,
   })
   .strict();

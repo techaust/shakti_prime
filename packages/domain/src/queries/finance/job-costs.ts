@@ -1,6 +1,7 @@
 import {
   DomainError,
   GetJobCostInput,
+  JOB_COST_SHEET_ENTRIES_MAX,
   JOB_COST_TYPES,
   type JobCostGroupDto,
   JobCostPageDto,
@@ -362,11 +363,13 @@ export async function getJobCost(
            to_json(so.confirmed_at)#>>'{}' as confirmed_at, a.name as customer_name,
            ${orderSegmentSql('so')} as segment,
            b.amount::text as budget_amount, b.uncosted_items,
-           to_json(b.taken_at)#>>'{}' as taken_at
+           to_json(b.taken_at)#>>'{}' as taken_at, c.*
       from sales_orders so
       left join accounts a on a.id = so.account_id
       left join job_budgets b on b.sales_order_id = so.id and b.entity_id = so.entity_id
-     where so.id = ${input.orderId} and so.entity_id = ${input.entityId}`)) as unknown as (BudgetColumns & {
+      ${costsLateral('so')}
+     where so.id = ${input.orderId} and so.entity_id = ${input.entityId}`)) as unknown as (CostColumns &
+    BudgetColumns & {
     id: string;
     entity_id: number;
     so_no: string;
@@ -387,7 +390,9 @@ export async function getJobCost(
     project_no: string;
     state: string;
   }[];
-  const entries = (await ctx.tx.execute(sql`
+  // The costs listed, oldest first, one more than shown to tell whether the list is cut; the
+  // figures come from the order's own sums above, as the list and the totals take them.
+  const listed = (await ctx.tx.execute(sql`
     select e.id, e.type, e.amount::text as amount, e.incurred_on::text as incurred_on, e.ref_type,
            e.ref_id, e.project_id, d.dispatch_no, l.kind as charge_kind, l.note as charge_note,
            coalesce(l.reverses_id is not null, false) as reversal, w.claim_no,
@@ -405,19 +410,17 @@ export async function getJobCost(
                                  and w.id = e.ref_id
       left join expense_lines x on e.ref_type = 'expense_line' and x.id = e.ref_id
      order by e.incurred_on, e.created_at, e.id
-     limit 2000`)) as unknown as EntryRow[];
+     limit ${JOB_COST_SHEET_ENTRIES_MAX + 1}`)) as unknown as EntryRow[];
+  const entries = listed.slice(0, JOB_COST_SHEET_ENTRIES_MAX);
   const [vouchers, engineers] = await Promise.all([
     readRevenueVouchers(ctx.tx, [order.id]),
     readEngineers(ctx.tx, [order.id]),
   ]);
-  const rollup = rollupJobCost({
-    entries: entries.map((e) => ({ type: e.type, amount: toPaise(e.amount) })),
-    budget:
-      order.budget_amount === null
-        ? null
-        : { amount: toPaise(order.budget_amount), uncostedItems: order.uncosted_items ?? 0 },
-    revenue: vouchers.map((v) => signedTaxable(v).signed),
-  });
+  const rollup = rollupOf(
+    order,
+    order,
+    vouchers.map((v) => signedTaxable(v).signed),
+  );
   return JobCostSheetDto.parse({
     orderId: order.id,
     entityId: order.entity_id,
@@ -452,6 +455,7 @@ export async function getJobCost(
       expenseClaimId: e.expense_claim_id,
       expenseCategory: e.expense_category,
     })),
+    entriesCut: listed.length > JOB_COST_SHEET_ENTRIES_MAX,
     vouchers: vouchers.map((v) => ({
       id: v.id,
       kind: v.type,
