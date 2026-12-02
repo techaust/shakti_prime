@@ -5,8 +5,8 @@
 | Branch | `feat/hr2-attendance-review` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
-| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; no decision event) |
+| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC (Opus 5.5 at high, seat's own account) |
+| State | early check (02-12-2026): schema, row security, machine, classifier and commands committed with their tests; screens, queries, journeys and measures next |
 | Next step | the build lane opens once F4 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -284,5 +284,50 @@ Shared registration points take one line or one block each, kept together under 
 - `turbo.json` and `.env.example`.
 
 ## Report
+
+### 02-12-2026, seat (cloud VM, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54332): early check
+**Base.** `origin/main` 16f1b2195 (F4 #349, FN5 #355) taken in by a merge commit first; no conflicts. Migrations 0336 (generated) and 0337 (custom), after main's 0335. Skills loaded: `add-table`, `add-command`.
+
+**Built (early-check layer).**
+- Permission `hr.attendance.read` (team, entity, all): catalogue (`packages/contracts/src/permissions.ts`), seed and oracle (`packages/db/seeds/role-permissions.ts`: Executive all, GM entity, Sales Lead team, Project Manager entity, HR all; no agent), description, role editor label (`en.json`), SECURITY §3.2 row. The `roles` journey's pictures change with it (integration prep).
+- Contracts `packages/contracts/src/hr/attendance-review.ts`: states, decisions, day statuses and marks, the inputs and DTOs of the five commands.
+- Schema `packages/db/src/schema/attendance-review.ts`: `regularisations` and `attendance_event_reviews` (append-only); on F4's `attendance_events` (schema file, HR2 lines only): unique `(id, entity_id)` for the reviews' composite key and the partial review-queue index `(entity_id, occurred_at, id) where needs_review`. Migration 0336 is drizzle-kit's, with the unique key moved above the foreign key that needs it.
+- Migration 0337 (row security, all under HR2's header): `app.attendance_manages()`, `attendance_events_team_read` (F4's policies, columns and trigger unchanged), `app.attendance_roster()`, `app.attendance_leave_days()`, `app.attendance_person()` (see decisions), the non-definer helper `app.attendance_covers()` (no request role may call it), the policies of both tables, `app.regularisations_guard()`, the reviews' needs-review trigger and append-only trigger, column grants. HR1's `employees` and leave policies, `app.hr_manages()` and the leave guard are untouched; no `files` policy changes.
+- `packages/domain/src/hr/attendance-day.ts`: `classifyAttendanceDay()`, `attendanceDayWindow()`, `attendanceTotals()` (HR4's month totals), exported from the domain index. `packages/domain/src/hr/attendance-load.ts`: the one loader that reads a span of days for a set of people (check-ins with their decisions, approved requests, holidays, leave through the definer, shifts) and classifies them; the request command uses it, and the queries will.
+- `WORKSHOP_DEFAULTS.hr.missingCheckOut: 'half_day'`.
+- Machine `regularisation` (`MACHINES_IN_USE`), docs regenerated.
+- Commands (people only, registered, in the agent sweep's people-only inputs): `hr.regularisation.request`, `.approve`, `.reject`, `.cancel` (`commands/hr/regularisations.ts`), `hr.attendance.review` (`commands/hr/check-in-reviews.ts`). Deciders go through FN5's shared `assertManagesEmployee()` with `hr.attendance.manage` (held only at `all`), so HR and the Executive decide for anyone and everyone else only for the people they manage. No event.
+- Web (registration only): error sentences (`errors.regularisation_*`, `errors.check_in_*`), Activity log labels and values (`screens/audit.ts`, `activity-details.tsx`), the browser copies of the value lists (`screens/contract-values.ts`).
+- Registration lists: `ENTITY_TABLES`, the role × company fixture (a request per own, managed and unmanaged record; a review of the managed check-in) and `ATTENDANCE_ROW` rule (also now `attendance_events`' rule), `NARROWER`, `enum-sync`, the `app_reader` definer list. DATABASE §6.8 (two rows, `attendance_events` row) and §4.1 (four definers); `docs/data` and `docs/state-machines` regenerated.
+
+**Tests added.**
+- `packages/domain/src/hr/attendance-day.test.ts`, 20 cases: the window (day, night, no shift); on time, late a minute past the grace, half day, no check-out, absent; leave, holiday and weekly off over check-ins; a night shift across midnight; before joining and after leaving; waiting, accepted and rejected check-ins; an approved request replacing the times, the newest of two counting; today so far; no shift; and five seeded property sweeps (windows tile, a rejected check-in never changes a day, a waiting one changes only a day with nothing counted, never absent without a shift or outside the staff days, a month adds up).
+- `packages/db/tests/security/attendance-review.test.ts`, 16 cases on real Postgres: fail closed; own, team and company readers on both pools, the Project Manager never through `employees`; the selfie reaches no team lead, GM or Project Manager; the roster (scope, no phone column, paging), the leave definer (dates only, scope) and `attendance_person()`; hand-written writes as `app_user`: one's own day, one's own request, a team lead outside the team, a GM and a Project Manager outside their team, another company, cancel only by the asker, nothing after a final state, each stamp in its step, column grants, one waiting request per day; reviews: own, outside scope, another company, once only, a note on rejection, only a check-in under review, final.
+- `packages/domain/tests/commands/attendance-review.test.ts`, 13 cases: request (own, HR for anyone, nobody else; another company; agent refused at the guard; future, outside staff days, day off, no check-in, time outside the day, times backwards; one waiting); a day changes only once approved (waiting and rejected leave it absent, approved makes it present and `regularised`), the newest approved counting, the audit; never one's own day or request, a team lead/GM/Project Manager/another company refused; cancel; review counts only once accepted, rejected stays absent, own/outside scope/another company/not for review/already decided refused; the review's audit holds no position or distance.
+- Extended: machine fixture and three guard cases (`machines.test.ts`), workshop defaults, F4's security test (the GM now reads the company's check-ins through `hr.attendance.read`), contract-values copies.
+
+**Checks.**
+- `pnpm test:security` (54332): db `86 files, 2656 passed`; domain `140 files, 2057 passed`; web `52 files, 595 passed | 2 skipped`; `Tasks: 4 successful, 4 total`. (A first run failed `fail-closed.test.ts` on three stored agent principals my command test had made with `createTestPrincipal`; the test now uses `principalFor`, and I removed those three rows from my slot's database.)
+- Unit: domain `3519 passed`; db `197 passed`; contracts `349 passed`; web `audit`, `catalogue`, `i18n`, `errors-catalogue`, `nav`, `contract-values`, `activity` green.
+- `pnpm typecheck` whole repository once (web then failed on the activity lookup's two new groups, fixed), then `@shakti/domain`, `@shakti/db` and `web` typecheck clean.
+- `pnpm exec eslint --max-warnings 0` on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/screens`, `apps/web/src/components/activity`: clean. Whole-repository `pnpm lint` not yet run (the final check).
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:generate`: no changes. `pnpm db:docs`, `machines:docs`: regenerated, their tests green.
+- Not yet: build, `js-budget`, journeys (no screens yet), `EXPLAIN (ANALYZE)` (with the queries).
+
+**Decisions the brief did not settle.**
+1. **`app.attendance_person(employee)`**, a fourth definer: the commands need the person's sign-in and manager to apply the shared team rule and the never-one's-own guard, and the Project Manager reads no `employees` row. It answers the same cover as the leave definer (own record, `hr.attendance.manage`, `hr.attendance.read` for the company, or the people managed at team scope), never a phone.
+2. **The roster takes a fifth argument**, `p_staff_from date default null` (people on the staff on or after that day), so a month's page leaves out people who left before it without short pages. It also answers the caller's own record with the people they manage, so a team lead's own row shows in Team attendance (the journey's "the lead's own row shows no decision").
+3. **The leave definer answers the caller's own record too**, whatever their grant, so My attendance reads leave the same way as the team views.
+4. **The update policy of `regularisations` does not filter on `requested`**: a move on a decided request reaches the guard and the machine (`regularisation_transition_not_allowed`), not a silent "not found". Commands read the request, check the machine and the scope, then lock it and check the machine again on the locked state.
+5. **The machine's record is `{ state, employeeUserId, callerAsked }`**, as the leave machine's, so the fixtures can drive it; the command works `callerAsked` out from `requested_by`.
+6. **Approve carries no note**; only a rejection's note is stored (`regularisations_rejected_check`), as "each stamp only in its own step".
+7. **Today:** a day whose window is still open with a check-in counted or waiting takes the status it has so far (late or present while still at work, with no `no_check_out` mark until the window ends); with nothing recorded it is `not_due`. A waiting check-in today on a day off shows the day off.
+8. **A person with no shift** and only a check-in waiting for review is `waiting_review` (not `not_due`).
+9. **`outside_geofence`** marks a day with any of its check-ins outside the geofence, whatever their decision.
+10. **A regularisation's times may not be ahead of now** (`regularisation_time_ahead`), besides being inside the day's window.
+11. **Uses the person's current shift for every day** (no shift history in HR1), as the brief says.
+12. **A check-in is reviewed with a trigger guard** (`app.attendance_event_reviews_check()`) refusing a check-in not marked for review for any writer, beside the insert policy, since no foreign key can say "only `needs_review`".
+
+**For the lead.** The two migrations' numbers are as of main 0335. 0337 was edited once after it ran on my slot's database (the update policy above); I rolled my own 0337 back by hand as the migrator (dropped its objects and its `__drizzle_migrations` row) and re-applied it, and `db:verify` passes. Nothing else in the slot's database was changed except the three test principals named under Checks.
 
 ## Review
