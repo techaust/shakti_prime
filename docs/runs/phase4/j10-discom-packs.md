@@ -5,8 +5,8 @@
 | Branch | `feat/j10-discom-packs` on GitHub, from `main` `31e56c06` (the brief only); the lead takes `main` into it once J4 has merged, before the build lane opens |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a worker, a machine effect, a new file purpose and definers over customer and site data |
-| Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high; build lane to the early check 02-12-2026 09:50 to 11:25 UTC in the lead's cloud VM (worktree on Postgres 54333, app 3033), Opus 5.5 at high |
+| State | early check (02-12-2026): schema, definers, file purpose, the three paths, attach, loader and template committed with their tests; screens and journeys wait for the lead's go |
 | Next step | the build lane opens once D2 and J4 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -164,5 +164,42 @@ Shared registration points take one line or one block each, kept together under 
 - `turbo.json` and `.env.example`.
 
 ## Report
+
+### 02-12-2026, early check, cloud VM worktree (Postgres 54333)
+`main` (dc34ceeb5, J4 and D2 in) taken in by a merge commit first (56a6e734f), no conflicts. Skills loaded: `add-table`, `add-command`.
+
+**Built (files):**
+- **Schema and migrations:** `packages/db/src/schema/discom-packs.ts` (`discom_packs`); `0341_j10_discom_packs.sql` (the table, its keys and two indexes, `files_purpose_check` with `discom_pack_pdf` added `NOT VALID`, and a unique key `subsidy_gates (id, project_id, entity_id)` for the composite foreign key); `0342_j10_discom_packs_rls.sql` (row security, `app.discom_packs_guard()`, `app.file_purpose_grant()` redefined from J6's 0337 with `discom_pack_pdf`, the policy `files_discom_pack_read`, and the definers `app.request_discom_pack(gate, reason)`, `app.attach_discom_pack(entity, pack, file)` and `app.discom_pack_for_print(pack)`).
+- **Contracts:** `packages/contracts/src/projects/discom-packs.ts` (reasons, states, inputs, DTOs, `DiscomPackForPrintSchema`); `discom_pack_pdf` in `FILE_PURPOSES` and `RENDERED_FILE_PURPOSES`; `discom_pack` in `PDF_DOCUMENT_TYPES`; the three commands in `print.document.requested`'s `emittedBy`.
+- **Domain:** `projects/discom-packs.ts` (`requestDiscomPack()`), `commands/projects/discom-packs.ts` (`projects.subsidy.pack.prepare`, `.attach`), `queries/projects/discom-packs.ts` (`listDiscomPacks`), `queries/projects/discom-pack-print.ts` (`loadDiscomPackForPrint`); the two calls in J4's `subsidy-gates.ts`; `build_pack` in use on `submit` and added on `resubmit` in `subsidy-gate.ts`; the file purpose rule and limit; registry and index.
+- **Web (print):** `print/discom-pack-template.ts`, `print/sld.ts`, `print/fixtures/discom-pack.ts`, `DOCUMENT_TYPES.discom_pack` in `print/documents.ts`; `print.discomPack.*`, three `errors.*` and two Activity log labels in `en.json`.
+- **Lists:** `ENTITY_TABLES`, a fixture row per company (a ready pack with its file), the matrix rules for the table and the file, `NARROWER`, `enum-sync`, the `app_reader` definer list, the agent sweep's input, the reader-parity entries.
+- **Documents:** DATABASE §4.1 (the three definers and the guard), the file purpose list, §6.6 `discom_packs`, §7's indexes and retention; `db:docs` and `machines:docs` regenerated.
+
+**Tests added:** `packages/db/tests/security/discom-packs.test.ts` (7: reads on both pools for the six callers and no context, writes, the request definer's two cases, the attach definer, the print definer's two); `packages/domain/tests/commands/discom-packs.test.ts` (6: submit, resubmit and prepare each one pack with its event; the attach once; no field typed again, two cases; denied, wrong company and no pack for each path; stage and ended flow); `apps/web/tests/discom-pack-render.test.ts` (2: the render, file and attach once, a repeated delivery one file; a failed render leaves the gate sent); `apps/web/src/print/sld.test.ts` (5); `templates.test.ts` (+4: four parts on A4 with the letterhead and light only, escaping, "Not recorded yet" with the cover's list, no identity digit or price).
+
+**Checks:**
+- `pnpm db:generate`: no schema changes. `pnpm db:docs`, `machines:docs`: written.
+- typecheck of `@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `web`: clean.
+- eslint `--max-warnings 0` on `packages/contracts/src`, `packages/db/src`, `packages/db/tests`, `packages/domain/src`, `packages/domain/tests`, `apps/web/src/print`, `apps/web/src/screens`, `apps/web/tests`: clean.
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean.
+- Unit: domain 138 files, 3,522 tests passed; web `src/print` 8 files, 83 passed; contracts 27 files, 349 passed.
+- `pnpm test:security`: db 88 files, 2,776 passed; domain 141 of 142 files passed, the one failure the reader-parity coverage (entries added since); then `reader-parity.test.ts` alone 8 passed and the web suite 53 files, 597 passed, 2 skipped.
+- `EXPLAIN (ANALYZE)` (`tests/spike/discom-packs-explain.ts`, 10,053 packs, 1,043 PDFs): the busy project's 40 packs by `discom_packs_project_gate_idx`, 0.27 ms as the Project Manager and 1.6 ms as the engineer on it; a pack's PDF read through its pack by `discom_packs_file_idx` inside `files_discom_pack_read`, 5.9 ms and 3.0 ms; `listDiscomPacks()` 7, 3 and 3 ms.
+- Not run yet: `pnpm build`, `js-budget`, the journeys (no screen yet).
+
+**Decisions the brief did not settle:**
+1. A unique key `(id, project_id, entity_id)` on J4's `subsidy_gates` (one line in its schema under a J10 comment), so the pack's composite foreign key to the gate with its project and company has a key to point at.
+2. `requestDiscomPack()` is in `packages/domain/src/projects/discom-packs.ts`, not under `commands/`: `event-emitters.test.ts` reads an emitting helper only outside `commands/`.
+3. The request definer also refuses a gate the flow is not at (`subsidy_gate_not_at_stage`), and `submitted` or `resubmitted` unless the gate is sent; it takes `(gate, reason)` and answers the new pack's id.
+4. A pack's audit row names the gate (`gateId`, `subsidyGate`, already in J4's `auditFields`); the reason is the command that asked. Prepare's `auditFields` is `['subsidyGate']`.
+5. `app.discom_packs_guard()` keeps every pack and allows its one change; the attach definer also refuses a file another pack names.
+6. The pack prints the order's solar panels, inverters, structures, cables and batteries only; other lines (a pump, a service) are left out.
+7. The diagram draws a missing array or inverter as a dashed box marked "Not recorded yet", the net meter and the grid always (the scheme's own), and three earthing marks (array, inverter, AC side).
+8. The catalogue never says "DISCOM" (J4 says "electricity company"): the document is "Pack for the electricity company".
+9. `app.discom_pack_for_print()` is granted to `app_reader` too, as D2's `app.challan_for_print()` is, since `executeQuery()` reads on the reader pool by default.
+10. The documents section lists every active requirement of the gate's stage, mandatory and optional.
+
+**Unfinished or open:** J8 is not on `main`: the serial's DCR certificate number is left for J8 (a follow-up). The server action, the tab's list (`discom-packs.tsx` and the line in `subsidy-panel.tsx`), the journeys and the print snapshot, the print budget with real Chromium and its numbers in `print.md`, the design's Built record, `pnpm build` and `js-budget` come in the next lane.
 
 ## Review
