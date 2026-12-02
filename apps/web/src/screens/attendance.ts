@@ -100,10 +100,20 @@ export function hoursAndMinutes(minutes: number): { hours: number; minutes: numb
   return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
 }
 
-/** My attendance for a month, and one of the caller's records in another company. */
-export function myAttendanceHref(month: string, record?: string): Route {
+/**
+ * My attendance for a month, one of the caller's records in another company, and the page of
+ * the caller's corrections after `requestCursor`.
+ */
+export function myAttendanceHref(
+  month: string,
+  record?: string,
+  requestCursor?: string | null,
+): Route {
   const params = new URLSearchParams({ month });
   if (record !== undefined) params.set('record', record);
+  if (requestCursor !== undefined && requestCursor !== null) {
+    params.set('requestCursor', requestCursor);
+  }
   return `/hr/attendance?${params.toString()}` as Route;
 }
 

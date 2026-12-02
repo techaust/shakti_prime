@@ -35,6 +35,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import {
   approveRegularisation,
+  cancelRegularisation,
   rejectRegularisation,
   reviewCheckIns,
 } from '../../actions/attendance';
@@ -81,6 +82,7 @@ export function TeamAttendanceScreen({
   const workedText = useWorkedText();
   const decide = useCommand(reviewCheckIns);
   const approve = useCommand(approveRegularisation);
+  const cancel = useCommand(cancelRegularisation);
   const selfie = useOpenFile();
   const rejectButtons = useFocusTargets<string>();
   const [rejecting, setRejecting] = useState<Rejecting | undefined>();
@@ -259,6 +261,22 @@ export function TeamAttendanceScreen({
               {t('team.turnDown')}
             </Button>
           </span>
+        ) : r.askedByMe && r.state === 'requested' ? (
+          // HR asked for someone else's day; only the asker takes it back.
+          <Button
+            variant="ghost"
+            size="sm"
+            pending={cancel.pending}
+            aria-label={t('team.takeBackLabel', { name: r.employeeName })}
+            onClick={() => {
+              cancel.run({ id: r.id }, () => {
+                toast.success(t('team.takenBack'));
+                router.refresh();
+              });
+            }}
+          >
+            {t('team.takeBack')}
+          </Button>
         ) : null,
     },
   ];
@@ -306,7 +324,9 @@ export function TeamAttendanceScreen({
           </Button>
         </div>
       </form>
-      <FailureMessage failure={decide.failure ?? approve.failure ?? selfie.failure} />
+      <FailureMessage
+        failure={decide.failure ?? approve.failure ?? cancel.failure ?? selfie.failure}
+      />
       <section className="flex flex-col gap-3" aria-labelledby="team-review">
         <h2 id="team-review" className="text-lg font-semibold">
           {t('team.reviewTitle')}

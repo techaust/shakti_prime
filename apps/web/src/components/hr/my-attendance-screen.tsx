@@ -25,6 +25,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { cancelRegularisation, requestRegularisation } from '../../actions/attendance';
@@ -50,16 +51,20 @@ export interface MonthChoice {
 /**
  * My attendance (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01): the caller's month day by
  * day, each as the server decided it, with its totals; asking to correct a past working day with
- * the times and a reason; and the caller's requests, with Take back while one waits.
+ * the times and a reason; and the caller's requests, a page at a time, with Take back while one
+ * waits.
  */
 export function MyAttendanceScreen({
   screen,
   requests,
+  requestsNext,
   months,
   companies,
 }: {
   screen: MyAttendanceMonthDto;
   requests: readonly RegularisationRowDto[];
+  /** The cursor of the next page of the caller's requests, or null on the last. */
+  requestsNext: string | null;
   months: readonly MonthChoice[];
   companies: Readonly<Record<number, string>>;
 }) {
@@ -227,6 +232,15 @@ export function MyAttendanceScreen({
               rowKey={(r) => r.id}
               empty={<EmptyState message={t('mine.noRequests')} />}
             />
+            {requestsNext === null ? null : (
+              <div>
+                <Button asChild variant="secondary" size="sm">
+                  <Link href={myAttendanceHref(screen.month, record, requestsNext)}>
+                    {t('mine.nextPage')}
+                  </Link>
+                </Button>
+              </div>
+            )}
           </section>
         </>
       )}

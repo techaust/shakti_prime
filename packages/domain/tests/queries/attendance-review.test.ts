@@ -15,7 +15,9 @@ import {
   createTestUser,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LEAVE_DAYS_BLOCK } from '../../src/hr/attendance-load';
 import {
+  attendanceMonthTotals,
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
@@ -330,5 +332,49 @@ describe('listAttendanceSites', () => {
     await expect(
       read(asker.principal, (ctx) => listAttendanceSites(ctx, { entityId: 1 })),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('attendanceMonthTotals', () => {
+  it('reads every person’s leave, however many people are asked at once', async () => {
+    // HR4's sheet asks for a whole company. The leave definer answers at most LEAVE_DAYS_BLOCK
+    // people a call, so the asker, last of LEAVE_DAYS_BLOCK + 1, is read in a second block.
+    const type = '01990000-0000-7000-8000-0000e2a70002';
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward,
+                   is_paid, created_by)
+                 values (${type}, ${E}, 'hr2q leave', 12, false, true, ${hr.principal.id})
+                 on conflict (id) do nothing`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                   to_date, days, state, requested_by, decided_by, decided_at)
+                 values (${newId()}, ${E}, ${asker.employeeId}, ${type}, '2026-11-02',
+                         '2026-11-03', 2, 'approved', ${asker.principal.id}, ${hr.principal.id},
+                         now())`;
+      }),
+    );
+    const others = Array.from({ length: LEAVE_DAYS_BLOCK }, () => ({
+      id: newId(),
+      entityId: E,
+      shiftId: shift,
+      joinedOn: '2026-01-01',
+      leftOn: null,
+    }));
+    const mine = {
+      id: asker.employeeId,
+      entityId: E,
+      shiftId: shift,
+      joinedOn: '2026-01-01',
+      leftOn: null,
+    };
+    const totals = await read(hr.principal, (ctx) =>
+      attendanceMonthTotals(ctx.tx, [...others, mine], '2026-11', NOW),
+    );
+    expect(totals.size).toBe(LEAVE_DAYS_BLOCK + 1);
+    expect(totals.get(asker.employeeId)?.onLeave).toBe(2);
+    const alone = await read(hr.principal, (ctx) =>
+      attendanceMonthTotals(ctx.tx, [mine], '2026-11', NOW),
+    );
+    expect(alone.get(asker.employeeId)).toEqual(totals.get(asker.employeeId));
   });
 });

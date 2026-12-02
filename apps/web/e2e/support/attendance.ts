@@ -23,6 +23,8 @@ export const ATTENDANCE_JOURNEY = {
   } satisfies Record<ProjectName, { late: number; absent: number; waiting: number }>,
   /** The selfies' keys, by which the seed finds the check-ins it wrote before. */
   selfieKeyPrefix: 'journey/attendance/',
+  /** The start of the name of each office HR › Offices' journey adds, which the seed removes. */
+  officePrefix: 'Journey office ',
 } as const;
 
 /** Per project, the days the seed wrote (`YYYY-MM-DD`, India). */

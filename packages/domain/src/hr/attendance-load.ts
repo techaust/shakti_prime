@@ -19,6 +19,9 @@ import { clockTime } from './rows';
 // app.attendance_leave_days(), which a Project Manager may call) and their shifts. Shared by the
 // regularisation request and the attendance queries, so a day is decided the same way everywhere.
 
+/** The most people app.attendance_leave_days() answers in one call. */
+export const LEAVE_DAYS_BLOCK = 500;
+
 /** One person's facts for the attendance commands and queries; never a phone number. */
 export interface AttendancePerson {
   id: string;
@@ -126,7 +129,8 @@ export interface LoadOptions {
 
 /**
  * Every day from `fromDate` to `toDate` of each person, classified. People of one company or
- * several; each read is one statement over all of them.
+ * several, any number of them; each read is one statement over all of them, but leave, which is
+ * read a block of `LEAVE_DAYS_BLOCK` people at a time.
  */
 export async function loadAttendanceDays(
   tx: RequestTx,
@@ -228,17 +232,22 @@ export async function loadAttendanceDays(
     regularisationsOf.set(`${p.employeeId}/${p.onDate}`, [p]);
   }
 
-  const leaveRows = (await tx.execute(sql`
-    select employee_id, from_date::text as from_date, to_date::text as to_date
-      from app.attendance_leave_days(string_to_array(${ids.join(',')}, ',')::uuid[],
-                                     ${fromDate}::date, ${toDate}::date)`)) as unknown as {
-    employee_id: string;
-    from_date: string;
-    to_date: string;
-  }[];
+  // app.attendance_leave_days() answers at most LEAVE_DAYS_BLOCK people a call (and nothing for
+  // more), so a company's month for HR4's sheet is read a block at a time.
   const leaveDays = new Set<string>();
-  for (const r of leaveRows) {
-    for (const d of datesBetween(r.from_date, r.to_date)) leaveDays.add(`${r.employee_id}/${d}`);
+  for (let i = 0; i < ids.length; i += LEAVE_DAYS_BLOCK) {
+    const block = ids.slice(i, i + LEAVE_DAYS_BLOCK);
+    const leaveRows = (await tx.execute(sql`
+      select employee_id, from_date::text as from_date, to_date::text as to_date
+        from app.attendance_leave_days(string_to_array(${block.join(',')}, ',')::uuid[],
+                                       ${fromDate}::date, ${toDate}::date)`)) as unknown as {
+      employee_id: string;
+      from_date: string;
+      to_date: string;
+    }[];
+    for (const r of leaveRows) {
+      for (const d of datesBetween(r.from_date, r.to_date)) leaveDays.add(`${r.employee_id}/${d}`);
+    }
   }
 
   const holidaysOf = new Map<number, Set<string>>();

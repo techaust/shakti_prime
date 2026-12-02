@@ -9502,7 +9502,8 @@
         "noRequests": "You have not asked to correct a day yet.",
         "takeBack": "Take back",
         "takeBackLabel": "Take back the correction of {day}",
-        "takenBack": "Your correction was taken back."
+        "takenBack": "Your correction was taken back.",
+        "nextPage": "Older corrections"
       },
       "ask": {
         "title": "Correct {day}",
@@ -9546,6 +9547,9 @@
         "approved": "Correction approved. The day now counts with its times.",
         "turnDown": "Turn down",
         "turnDownLabel": "Turn down {name}'s correction",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back the correction you asked for {name}",
+        "takenBack": "Correction taken back.",
         "dayTitle": "Who came in on {day}",
         "dayCaption": "Each person's day, by name",
         "monthTitle": "{month} in numbers",

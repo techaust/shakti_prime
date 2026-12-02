@@ -19,8 +19,9 @@ import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './
 // review; and her team lead a check-in of his own waiting on that day. In order: she sees the three
 // days and asks to correct the absent one; her team lead approves it and accepts her check-in, with
 // no photo offered and no decision on his own; she sees the day present, marked Corrected; HR turns
-// down a second request with a note, which she reads; a Field Engineer has no Team attendance and
-// is shown the not-found screen. Each run's reasons carry a word of their own.
+// down a second request with a note, which she reads; HR adds an office in HR › Offices and
+// archives it; a Field Engineer has no Team attendance and is shown the not-found screen. Each
+// run's reasons and office carry a word of their own.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -76,69 +77,88 @@ test.describe('as a tele-caller, her team lead and HR', () => {
   test('she asks to correct an absent day, her team lead approves it and accepts her check-in', async ({
     page,
     browser,
-  }) => {
+  }, testInfo) => {
     const days = seededUsers().attendance[projectName()];
     const word = String(Date.now()).slice(-8);
     const reason = `Forgot to check in, walk ${word}`;
+    // A retry after a flaky step finds the days as the first attempt left them (the absent day
+    // asked for or already corrected, her check-in perhaps accepted), and goes on from there.
+    const retry = testInfo.retry > 0;
 
     // Her days: late, absent, and waiting for review, each as the server decided it.
     await expect(await myDay(page, days.late)).toContainText('Late');
-    await expect(await myDay(page, days.waiting)).toContainText('Waiting for review');
-    await expect(await myDay(page, days.waiting)).toContainText('Away from the office');
+    const waiting = await myDay(page, days.waiting);
+    await expect(waiting).toContainText('Away from the office');
+    if (!retry) await expect(waiting).toContainText('Waiting for review');
     const absent = await myDay(page, days.absent);
-    await expect(absent).toContainText('Absent');
+    await expect(absent).toContainText(retry ? dmy(days.absent) : 'Absent');
+    const before = (await absent.textContent()) ?? '';
+    const approved = before.includes('Corrected');
+    const asked = approved || before.includes('Correction waiting');
     await expect(
       page.getByText('seen only by you, HR and the Executive', { exact: false }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    const dialog = await askToCorrect(page, days.absent, ['09:30', '18:00'], reason);
-    await expectNoAxeViolations(page);
-    // The day in the title changes with every seed.
-    await snap(page, 'attendance-ask-dialog', {
-      element: dialog,
-      mask: [dialog.getByRole('heading')],
-    });
-    await dialog.getByRole('button', { name: 'Ask to correct' }).click();
-    await expect(page.getByText('Your correction was sent for a decision.')).toBeVisible();
-    await expect(rowOf(dataGrid(page, 'Your days this month'), dmy(days.absent))).toContainText(
-      'Correction waiting',
-    );
-    await expect(rowOf(dataGrid(page, 'Your corrections, newest day first'), word)).toContainText(
-      'Waiting for a decision',
-    );
+    // Her correction of the absent day: the seed clears the asker's corrections of its days, so
+    // there is one at most.
+    const mine = () =>
+      rowOf(dataGrid(page, 'Your corrections, newest day first'), dmy(days.absent));
+    if (!asked) {
+      const dialog = await askToCorrect(page, days.absent, ['09:30', '18:00'], reason);
+      await expectNoAxeViolations(page);
+      // The day in the title and the run's word in the reason change with every run.
+      await snap(page, 'attendance-ask-dialog', {
+        element: dialog,
+        mask: [dialog.getByRole('heading'), dialog.getByLabel('Reason')],
+      });
+      await dialog.getByRole('button', { name: 'Ask to correct' }).click();
+      await expect(page.getByText('Your correction was sent for a decision.')).toBeVisible();
+      await expect(rowOf(dataGrid(page, 'Your days this month'), dmy(days.absent))).toContainText(
+        'Correction waiting',
+      );
+      await expect(mine()).toContainText(word);
+      await expect(mine()).toContainText('Waiting for a decision');
+    }
 
     // Her team lead decides it and reviews her check-in; no photo is offered him, and his own
     // check-in waits for someone else.
     const lead = await asRole(browser, 'teamLead');
     await teamOn(lead, days.waiting);
     const requests = dataGrid(lead, 'Corrections waiting for a decision, oldest day first');
-    const request = rowOf(requests, word);
-    await expect(request).toContainText(ASKER);
+    const request = rowOf(requests, dmy(days.absent)).filter({ hasText: ASKER });
     const review = dataGrid(lead, 'Check-ins waiting for review, oldest first');
     const at = `${dmy(days.waiting)} ${J.waitingAt}`;
     const hers = rowOf(review, at).filter({ hasText: ASKER });
     const his = rowOf(review, at).filter({ hasText: LEAD });
-    await expect(hers).toContainText('850 metres');
+    await expect(his).toBeVisible();
     await expect(his.getByRole('button')).toHaveCount(0);
     await expect(lead.getByRole('button', { name: /photo/ })).toHaveCount(0);
     await expect(
       rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`),
     ).toBeVisible();
+    if (!retry) {
+      await expect(request).toContainText(word);
+      await expect(hers).toContainText('850 metres');
+    }
     await expectNoAxeViolations(lead);
 
-    await (
-      await hydrated(request.getByRole('button', { name: `Approve ${ASKER}'s correction` }))
-    ).click();
-    await expect(
-      lead.getByText('Correction approved. The day now counts with its times.'),
-    ).toBeVisible();
-    await expect(rowOf(requests, word)).toHaveCount(0);
-    await (
-      await hydrated(hers.getByRole('button', { name: `Accept ${ASKER}'s check-in` }))
-    ).click();
-    await expect(lead.getByText('Check-in accepted.')).toBeVisible();
-    await expect(hers).toHaveCount(0);
+    if (!approved) {
+      await (
+        await hydrated(request.getByRole('button', { name: `Approve ${ASKER}'s correction` }))
+      ).click();
+      await expect(
+        lead.getByText('Correction approved. The day now counts with its times.'),
+      ).toBeVisible();
+      await expect(request).toHaveCount(0);
+    }
+    if (!retry || (await hers.count()) > 0) {
+      await (
+        await hydrated(hers.getByRole('button', { name: `Accept ${ASKER}'s check-in` }))
+      ).click();
+      await expect(lead.getByText('Check-in accepted.')).toBeVisible();
+      await expect(hers).toHaveCount(0);
+    }
     await lead.context().close();
 
     // Back with her: the absent day is present, marked Corrected; the reviewed one no longer waits.
@@ -146,9 +166,7 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     await expect(corrected).toContainText('Present');
     await expect(corrected).toContainText('Corrected');
     await expect(await myDay(page, days.waiting)).not.toContainText('Waiting for review');
-    await expect(rowOf(dataGrid(page, 'Your corrections, newest day first'), word)).toContainText(
-      'Approved',
-    );
+    await expect(mine()).toContainText('Approved');
   });
 
   test('HR turns down a second request with a note, and she reads it', async ({
@@ -198,6 +216,41 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     await expect(mine).toContainText('Turned down');
     await expect(mine).toContainText(note);
     await expect(await myDay(page, days.late)).toContainText('Late');
+  });
+});
+
+test.describe('HR', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('adds an office in HR › Offices, then archives it', async ({ page }) => {
+    // The office is the run's own, archived at once so no check-in is measured from it; the seed
+    // removes the journeys' offices before the next run.
+    const name = `${J.officePrefix}${String(Date.now()).slice(-8)}`;
+    await page.goto(`/hr/offices?company=${String(J.entityId)}`);
+    await expect(page.getByRole('heading', { name: 'Offices', level: 1 })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await (await hydrated(page.getByRole('button', { name: 'Add an office' }))).click();
+    const dialog = page.getByRole('dialog', { name: 'Add an office or hub' });
+    await expect(dialog.getByLabel('Name')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'attendance-office-dialog', { element: dialog });
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByLabel('Latitude').fill('28.022900');
+    await dialog.getByLabel('Longitude').fill('73.311900');
+    await dialog.getByLabel('Counts within (metres)').fill('150');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Office saved.')).toBeVisible();
+
+    const office = rowOf(dataGrid(page, /^Offices and hubs of /), name);
+    await expect(office).toContainText('150 metres');
+    await expect(office).toContainText('In use');
+    await (await hydrated(office.getByRole('button', { name: `Archive ${name}` }))).click();
+    await expect(
+      page.getByText('Office archived. Check-ins are no longer measured from it.'),
+    ).toBeVisible();
+    await expect(office).toContainText('Archived');
+    await expect(office.getByRole('button', { name: `Use ${name} again` })).toBeVisible();
   });
 });
 

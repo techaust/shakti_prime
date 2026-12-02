@@ -463,6 +463,30 @@ describe('HR2 decisions, written by hand as app_user', () => {
     expect(moved.code).toBe('42501');
   });
 
+  it('a decision is never stamped ahead of the database clock', async () => {
+    // The newest approved request of a day counts, by decided_at: one stamped ahead would count
+    // for good over every later decision.
+    const stampedAt = (p: Principal, id: string, state: string, ahead: string) =>
+      asPrincipal(p, async ({ tx }) => {
+        const rows = (await tx.execute(sql`
+          update regularisations
+             set state = ${state}, decided_by = ${p.id},
+                 decided_at = now() + ${ahead}::interval, updated_by = ${p.id}
+           where id = ${id} returning id`)) as unknown as { id: string }[];
+        return rows.map((r) => r.id);
+      });
+    const fix = await regularisation(asker, '2031-03-16');
+    expect((await failure(stampedAt(lead.p, fix, 'approved', '1 day'))).message).toMatch(
+      /ahead of the clock/,
+    );
+    const asked = await regularisation(asker, '2031-03-17');
+    expect((await failure(stampedAt(asker.p, asked, 'cancelled', '10 minutes'))).message).toMatch(
+      /ahead of the clock/,
+    );
+    // The app's clock may run a little ahead of the database's.
+    expect(await stampedAt(lead.p, fix, 'approved', '1 minute')).toEqual([fix]);
+  });
+
   it('asks only for one’s own day, or as HR for anyone on the staff', async () => {
     const ask = (p: Principal, who: Person, onDate: string) =>
       asPrincipal(p, ({ tx }) =>
