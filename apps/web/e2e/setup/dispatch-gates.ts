@@ -162,7 +162,15 @@ export async function ensureDispatchGateJourneys(people: {
 
         // The loan: sanctioned, its dispatch waiting for the payout.
         const farm = await customer(0x0100, g.loanCustomer, 'farm', 'borewell');
-        await order(loanOrder, g.loanOrderNo[project], farm, g.pump.id, g.pump.sku, g.pump.name, '5000.00');
+        await order(
+          loanOrder,
+          g.loanOrderNo[project],
+          farm,
+          g.pump.id,
+          g.pump.sku,
+          g.pump.name,
+          '5000.00',
+        );
         await tx`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name, amount,
                    state, sanctioned_amount, sanctioned_at, created_by)
           values (${id(0x0180 + i)}, ${e}, ${farm.account}, ${loanOrder}, ${g.lender}, 150000.00,
@@ -171,7 +179,15 @@ export async function ensureDispatchGateJourneys(people: {
         // The panels: a PM Surya Ghar project at Material, its order's panel DCR.
         const roof = await customer(0x0200, g.panelCustomer, 'household', 'rooftop');
         const panelOrder = g.panelOrders[project];
-        await order(panelOrder, g.panelOrderNo[project], roof, g.panel.id, g.panel.sku, g.panel.name, '20000.00');
+        await order(
+          panelOrder,
+          g.panelOrderNo[project],
+          roof,
+          g.panel.id,
+          g.panel.sku,
+          g.panel.name,
+          '20000.00',
+        );
         const projectId = g.projects[project];
         await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                    segment, scheme, flow, owner_id, created_by)

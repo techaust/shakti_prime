@@ -1,10 +1,10 @@
-import { hasGrant, type DcrProblemDto, type DispatchSheetDto } from '@shakti/contracts';
+import type { DcrProblemDto, DispatchSheetDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { readDispatchGates } from '../../actions/dispatch-gates';
-import { currentSession } from '../../auth/current-principal';
+import { screenAccess } from '../../screens/access';
 import { LOAN_GATE_TONE } from '../../screens/loans';
 import { firstFailure } from '../../screens/result';
 import { RecordCertificateButton } from '../inventory/serial-dcr';
@@ -27,16 +27,13 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
   if (dispatch.kind === 'transfer') return null;
   const t = await getTranslations('dispatch.gates');
   const result = await readDispatchGates({ entityId: dispatch.entityId, dispatchId: dispatch.id });
-  const session = await currentSession();
-  const grants =
-    session?.access.entities.find((e) => e.entityId === dispatch.entityId)?.grants ??
-    session?.principal?.permissions ??
-    [];
+  // The page checked the screen; the commands check again in the dispatch's company.
+  const { can } = await screenAccess();
   const canRecord =
-    hasGrant(grants, 'inventory.stock.adjust', 'entity') &&
+    can('inventory.stock.adjust', 'entity') &&
     dispatch.state !== 'delivered' &&
     dispatch.state !== 'cancelled';
-  const readsOrder = hasGrant(grants, 'crm.account.read', 'own');
+  const readsOrder = can('crm.account.read', 'own');
   if (!result.ok) {
     return (
       <section aria-labelledby="dispatch-gates" className="flex flex-col gap-2">
@@ -49,7 +46,7 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
   }
   const { loan, dcr, salesOrderId } = result.data;
   // Nothing holds a dispatch with no loan and no DCR scheme: the sheet stays as it was.
-  if ((loan === null || loan.dispatch === 'none') && (dcr === null || !dcr.required)) return null;
+  if ((loan === null || loan.dispatch === 'none') && !dcr?.required) return null;
   const missing = (dcr?.problems ?? []).filter(
     (p): p is DcrProblemDto & { serialId: string; serialNo: string } =>
       p.reason === 'dcr_certificate_missing' && p.serialId !== null && p.serialNo !== null,

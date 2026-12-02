@@ -182,9 +182,7 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
     test.use(signedInAs('projectManager'));
 
     test('records Material delivered', async ({ page }) => {
-      await page.goto(
-        `/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`,
-      );
+      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`);
       await (await hydrated(page.getByRole('button', { name: 'Material delivered' }))).click();
       await expect(page.getByText('The project moved on to its next stage.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Installation done' })).toBeVisible();
@@ -215,7 +213,9 @@ test.describe('made-in-India panels received with their certificate number', () 
     await page.getByRole('link', { name: serial, exact: true }).first().click();
     await expect(page.getByRole('heading', { name: `Serial number ${serial}` })).toBeVisible();
     const fact = (label: string) =>
-      page.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
+      page
+        .locator('dt', { hasText: new RegExp(`^${label}$`) })
+        .locator('xpath=following-sibling::dd[1]');
     await expect(fact('DCR certificate number')).toHaveText(certificate);
     await expect(fact('ALMM reference')).toHaveText(g.panel.almmRef);
     await expect(fact('Panel check passed')).toHaveText('Not sent out on a checked dispatch yet');

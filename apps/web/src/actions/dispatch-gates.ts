@@ -40,12 +40,12 @@ export async function setSerialDcrCertificate(
     const principal = await signedIn();
     const input = parseInput(SetSerialDcrCertificateInput, rawInput);
     const meta = await requestMeta();
-    return (await executeCommand(
+    return executeCommand(
       principal,
       { requestId: meta.requestId },
       setCertificateCommand,
       input,
       commandOptions(meta, idempotencyKey),
-    )) as SerialDcrCertificateSetDto;
+    );
   });
 }
