@@ -5,7 +5,7 @@
 | Branch | `feat/fn6-job-costing` on GitHub, from `main` `31e56c06` (the brief only); the build starts once FN5 (and with it F4), J6, TC3 and D2 have merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every cost and margin behind `finance.cost.read`, writers into a restricted table on other slices' write paths (the stock ledger, J6's charges, R3's claims), and revenue read from Tally |
-| Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high) |
+| Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high); build lane to the early check 02-12-2026 07:50 to 09:55 UTC (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; point 14 settled below) |
 | Next step | the build lane opens once FN5 has merged (with J6, TC3 and D2 on main) and the cap allows; the builder takes main in by a merge commit first |
 
@@ -176,5 +176,63 @@ Whichever of you merges second renumbers its migrations and keeps the other's li
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `turbo.json`, `.env.example`, the WhatsApp milestone values and the import kinds.
 
 ## Report
+
+### 02-12-2026, the early check (build lane, the lead's cloud VM, slot worktree `fn6-job-costing`, Postgres 54332)
+`main` (ffba9af06, with J6, TC3, FN5 and D2) taken in by a merge commit (8320613ce) first; `pnpm install --offline --frozen-lockfile` was enough. Skills loaded: `add-table` (no plugin skills in this session). Stopped here as a Tier A early check: no screen, action, journey or `en.json` change yet.
+
+**Built**
+- Schema (`packages/db/src/schema/job-costing.ts`): `job_budgets` (primary key `sales_order_id`, a composite foreign key with `entity_id` to the order, `amount numeric(14,2) >= 0`, `uncosted_items >= 0`, `taken_at`). On `job_cost_entries` (FN5's file): the new check `job_cost_entries_amount_check` (`amount <> 0`). On `sales_orders`: the partial index `sales_orders_entity_confirmed_idx (entity_id, confirmed_at, id) where confirmed_at is not null` for the job list's keyset.
+- Migrations `0339_fn6_job_costing` (generated) and `0340_fn6_job_costing_rls` (custom), after `main`'s 0338, journal times after `main`'s:
+  - `job_budgets`: row security enabled and forced, read with `finance.cost.read:entity` on both pools, append-only trigger, select only for `app_user` and `app_reader`, nothing for the reporting role.
+  - Writers, all `security definer`, `search_path = ''`, executable by no role: `app.job_cost_entry_add()` (nothing for zero, each source once by `on conflict do nothing`); the triggers `app.job_cost_from_movement()` (after insert on `stock_movement_costs`: a dispatch `issue` of an order, `round(qty × unit_cost, 2)`, `material` on the order), `app.job_cost_from_charge()` (after insert on `project_cost_lines`: `labour`/`contractor` as `labour`, `other_direct` as `other`, on the project) and `app.job_cost_from_warranty()` (after insert or update on `warranty_claim_costs`: the replacement, and the credit as its negative, on the order of the serial's latest delivered dispatch, `app.warranty_claim_order()`); the budget `app.job_budget_take()` with its trigger `app.job_budget_on_confirm()` (after update of `state` on `sales_orders` when it becomes `confirmed` from another state); the backfill `app.job_costs_backfill(order_ids)`, called by the migration with null (every source and every confirmed order).
+  - No definer of D2, R3, J6, TC3, FN5, `app.stock_move()` or `app.platform_only_permissions()` is redefined; no permission, event or platform key is added.
+- `packages/domain/src/finance/job-cost.ts`: `rollupJobCost()`, `rollupJobCosts()`, `marginShareBp()`, `voucherTaxableValue()`, `isGstLedger()`, in paise.
+- `WORKSHOP_DEFAULTS.finance.gstLedgerWords` (`CGST`, `SGST`, `UTGST`, `IGST`, `Cess`), the decision of point 14 (a), with the confirmation added to the workshop pack's FIN-1.
+- `packages/domain/src/queries/finance/job-costs.ts`: `listJobCosts`, `getJobCost`, `readJobCostSummary`; the shared segment rule `orderSegmentSql()` in `packages/domain/src/queries/sales/order-segment.ts` (RP1a calls it, or keeps one of the two, whichever merges second).
+- Contracts `packages/contracts/src/finance/job-costs.ts` (inputs and strict DTOs, amounts as strings).
+- Testing lists: `job_budgets` in `ENTITY_TABLES`, a fixture row per company (the dealer order's budget), the matrix rule (`finance.cost.read:entity`), `NARROWER` (`i: false, u: false`); the fixture's cleanup also removes the entries its own labour charge now makes. No list-valued check is added, so `enum-sync` has no new pair (`ref_type` stays FN5's pattern check).
+- Two merged suites' cleanups now remove the budget of an order they confirm through the command before removing the order (`packages/db/tests/security/sales-orders.test.ts`, `packages/domain/tests/commands/sales-integrity.test.ts`), under a comment naming FN6.
+- Documents: DATABASE §4.1 (the definers), §4.3 (`job_budgets` restricted), §6.7 (`job_budgets`; the writers and the new check on `job_cost_entries`); `docs/data` and `docs/state-machines/readme.md` (the defaults table) regenerated. The phase5 "Built (FN6)" note, SECURITY, PRD FIN-05 and RPT-01 are left for the done stage, with the screens.
+
+**Tests added**
+- `packages/domain/src/finance/job-cost.test.ts`, 12: the property test of `rollupJobCost()` over 500 generated jobs and of `rollupJobCosts()` over 300 jobs in five groups against hand sums (seeded mulberry32, no package); the share null at zero or negative revenue; a hand-worked job; rounding of the share; a job counted in full under each engineer, the engineers' rows exceeding the company's; `voucherTaxableValue()` on CGST with SGST, IGST with a cess, a credit note, a voucher with no GST entry, never below zero; whole-word matching.
+- `packages/domain/tests/commands/job-costs.test.ts`, 13, on real Postgres through the sources' own commands: the budget once at the first confirmation (a kit by its components, an item with no cost counted, a service left out), unchanged when the order returns to `confirmed` after the averages moved, refused to the owner's update and to a request role's insert; a dispatch's departure writing one `material` entry per issue at quantity × unit cost (none before it departs, none more on delivery); a transfer writing none; a J6 charge, its reversal and an other-direct charge (+3,000, −3,000, +450, on the project); R3's replacement (+9,000) and the supplier's credit (−7,000) on the order that delivered the serial; an installed-base serial's claim writing none; the backfill run again for the order and the claim's costs written again writing nothing; a request role's insert refused; every job's entries equal to their sources worked out apart, each once, dated today in India; revenue on the sheet (a sale of ₹20,000 taxable, a credit note of ₹2,000, a tombstoned sale, an undone link and a receipt left out), the full roll-up and the reader pool reading the same; the list filtered by engineer, by "none" and by segment; the summary by engineer counting the job under the engineer and the crew member, and the Executive's summary of every company; a credit note dropping out once its link is undone; the three queries refused (`forbidden`) to the General Manager, the Inventory Manager, the Project Manager, a Lead Converter, `system:workers`, every agent role and a voice session, to Accounts of another company, and every-company summaries to a reader below `all`; a period over a year refused.
+- `packages/db/tests/security/job-costs.test.ts`, 82: the fixture's labour charge written as its project's entry by the trigger; every role × company on both pools reading budgets and job costs only with `finance.cost.read`; nothing without a context; no write privilege on either table for any request role; no request role (nor `public` or reporting) may execute any of the eight FN6 functions; neither table changed or removed even by the owner; a zero entry refused.
+- `packages/domain/tests/queries/reader-parity.test.ts`: the three queries added.
+- `packages/domain/src/workshop-defaults.test.ts`: the new default.
+
+**Checks**
+- `pnpm test:security` (the whole suite, on the slot's Postgres): db 87 files, 2,820 passed; domain 141 files, 2,074 passed; web 52 files, 595 passed, 2 skipped.
+- Unit tests, forced: `@shakti/db` 197 passed, `@shakti/domain` 3,525 passed, `@shakti/contracts` 349 passed.
+- `pnpm --filter <contracts, db, domain> typecheck`: clean. `eslint --max-warnings 0` over every folder and file touched: clean. `pnpm format:check`: clean. `pnpm db:docs` and `machines:docs` regenerated. Not run yet (no web change): `pnpm build`, `js-budget`, `copy-lint`, the whole-repository `pnpm lint`.
+- `.env` checked: every `DATABASE_URL*` on 54332.
+
+**`EXPLAIN (ANALYZE)`** (`packages/domain/tests/spike/job-costs-explain.ts`; 4 companies × 1,000 jobs, 30 entries and 2 vouchers a job, 120,021 entries, 8,015 vouchers; every statement the queries send, through a transaction that explains each one; Accounts of company 1 unless named):
+
+| Read | app_user | app_reader |
+|---|---|---|
+| Job list, a page: orders with costs and budget / their vouchers | 3.7 / 6.0 ms | 3.6 / 8.2 ms |
+| Job list by an engineer | 10.7 / 4.6 ms | 8.9 / 4.8 ms |
+| Job sheet: order, projects, entries with sources, vouchers, engineers | 0.6, 0.05, 1.0, 2.5, 0.2 ms | 1.7, 0.05, 1.0, 2.0, 0.2 ms |
+| Summary of 1,000 jobs by company: costs / vouchers | 30.9 / 53.3 ms | 31.5 / 59.8 ms |
+| by segment | 31.9 / 52.6 ms | 29.1 / 62.1 ms |
+| by engineer (+ the visits read) | 34.3 / 58.7 / 3.6 ms | 31.0 / 70.3 / 3.6 ms |
+| Executive, every company (4,000 jobs) by company | | 132.1 / 240.7 ms |
+| Trigger lookups as the owner: the movement's dispatch / the serial's dispatch | 0.09 / 0.09 ms (by key) | |
+
+No sequential scan on `job_cost_entries`: FN5's `(so_id, incurred_on)` and `(project_id, incurred_on)` serve every job read, so the `(entity_id, so_id)` and `(entity_id, project_id)` indexes of point 3 were not added. The vouchers' read is TC3's link policy, `app.order_finance_readable()` once per link (about 22 µs each); the Executive's four-company summary (370 ms in all at 4,000 jobs) is above the 300 ms warning line for that reason alone.
+
+**Decisions the brief did not settle**
+1. Point 3's checks: FN5 built no amount check and a `ref_type` pattern check that every FN6 value meets, so nothing was widened; `amount <> 0` was added as a new check (all FN5 rows are positive, so it is added valid).
+2. The budget leaves out items with `is_stocked = false` (services carry no material cost), and an average of zero counts as none (falling back to the last average above zero, else uncosted). `uncosted_items` counts distinct items.
+3. `job_budgets` keys on the order (no id column), as `dispatch_costs` and `stock_movement_costs` do.
+4. The budget trigger fires on an update into `confirmed` only (the machine's one path in, `draft → confirmed`); an order inserted already confirmed (only test fixtures do) gets no budget.
+5. The warranty entry's actor is the request's person, else the claim's last editor; the replacement is dated by its movement, the credit by its recording (the costs row's `updated_at` for the backfill). A serial delivered more than once is costed to its latest delivered dispatch.
+6. The backfill is a function (`app.job_costs_backfill(order_ids)`) so the suite can run it again for its own orders; a full rerun would make budgets for other suites' fixture orders, which their cleanups do not expect.
+7. Revenue also leaves out vouchers Tally marks cancelled or optional.
+8. The job list shows each order's live project (else its latest); a period is one to 366 days, this month in India by default; a summary of every company needs `finance.cost.read` and `finance.read` at `all`.
+9. The source of an entry on the sheet is named as far as the viewer's own policies read it (dispatch number, the charge's kind, note and reversal, the warranty claim's number, the expense line's claim and category).
+
+**Unfinished, for the next lane**: the screens (`/finance/job-costs`, the job sheet, the Costs tab's summary), their actions through `executeQuery()`, `en.json`, the menu entry, journeys and their seed, `js-budget`, the help files if HP1 has merged, and the documents named above. R2's return rows stay for whichever of R2 and FN6 merges second.
 
 ## Review

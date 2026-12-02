@@ -13,9 +13,8 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **HR:** [`attendance_events`](#attendance_events), [`attendance_sites`](#attendance_sites), [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
 - **Inventory and logistics:** [`bins`](#bins), [`delivery_challans`](#delivery_challans), [`dispatch_costs`](#dispatch_costs), [`dispatch_lines`](#dispatch_lines), [`dispatch_packages`](#dispatch_packages), [`dispatch_picks`](#dispatch_picks), [`dispatch_serials`](#dispatch_serials), [`dispatches`](#dispatches), [`eway_bills`](#eway_bills), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_count_lines`](#stock_count_lines), [`stock_counts`](#stock_counts), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses), [`warranty_claim_costs`](#warranty_claim_costs), [`warranty_claims`](#warranty_claims)
 - **Projects and field:** [`checklists`](#checklists), [`crew_members`](#crew_members), [`crews`](#crews), [`document_requirements`](#document_requirements), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_cost_lines`](#project_cost_lines), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`qc_inspections`](#qc_inspections), [`schedule_slots`](#schedule_slots), [`unavailability`](#unavailability), [`visit_offers`](#visit_offers)
-- **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`expense_claims`](#expense_claims), [`expense_lines`](#expense_lines), [`expense_reimbursements`](#expense_reimbursements), [`job_cost_entries`](#job_cost_entries), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`payment_reminders`](#payment_reminders), [`payments`](#payments), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`reconciliation_links`](#reconciliation_links), [`stock_valuation_checks`](#stock_valuation_checks), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
+- **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`expense_claims`](#expense_claims), [`expense_lines`](#expense_lines), [`expense_reimbursements`](#expense_reimbursements), [`job_budgets`](#job_budgets), [`job_cost_entries`](#job_cost_entries), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`payment_reminders`](#payment_reminders), [`payments`](#payments), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`reconciliation_links`](#reconciliation_links), [`stock_valuation_checks`](#stock_valuation_checks), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`job_budgets`](#job_budgets)
 - [Planned tables](#planned-tables)
 
 ## Org
@@ -8108,9 +8107,43 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `expense_reimbursements_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.payment.write:entity'))`
 
+### job_budgets
+
+**Catalogue entry** (05-database.md §6.7; created in 0339, 0340; restricted, append-only): `sales_order_id` (the primary key, with `entity_id` a composite foreign key to the order), `amount` (`numeric(14,2)`, the order's bill of materials at cost), `uncosted_items` (the items that had no cost: the budget is then incomplete), `taken_at`; taken once by the trigger on `sales_orders` when the order first reaches `confirmed` (`app.job_budget_take()`), so a reopened order keeps it; orders confirmed before FN6 were given theirs at the averages of the migration's day, which `taken_at` shows; read with `finance.cost.read:entity` on both pools; written by no request role; never changed or removed; the reporting role holds no grant
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `sales_order_id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `amount` | numeric(14, 2) | no |  |  |
+| `uncosted_items` | integer | no |  |  |
+| `taken_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`sales_order_id`)
+
+**Foreign keys**
+
+- `job_budgets_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `job_budgets_order_fk`: (`sales_order_id`, `entity_id`) → `sales_orders` (`id`, `entity_id`)
+
+**Check constraints**
+
+- `job_budgets_amount_check`: `"job_budgets"."amount" >= 0`
+- `job_budgets_uncosted_check`: `"job_budgets"."uncosted_items" >= 0`
+
+**Triggers**
+
+- `job_budgets_append_only`: before update or delete, runs `app.raise_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `job_budgets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.cost.read:entity'))`
+
 ### job_cost_entries
 
-**Catalogue entry** (05-database.md §6.7; created in 0332, 0333; restricted, append-only): `entity_id`, `project_id` or `so_id` (exactly one, each a composite foreign key with the company), `type` (`material`, `labour`, `expense`, `warranty`, `other`), `amount`, `incurred_on` (the spend's day), `ref_type`, `ref_id` (unique together: a source is costed once), `created_at`, `created_by`; read with `finance.cost.read:entity` on both pools; written by no request role: FN5's `app.expense_claim_cost_entries()` writes an approved claim's project lines (`expense`, `ref_type` `expense_line`) in Accounts' step, FN6 the other kinds; `(project_id, incurred_on)` and `(so_id, incurred_on)` serve the roll-up; the reporting role holds no grant
+**Catalogue entry** (05-database.md §6.7; created in 0332, 0333; restricted, append-only): `entity_id`, `project_id` or `so_id` (exactly one, each a composite foreign key with the company), `type` (`material`, `labour`, `expense`, `warranty`, `other`), `amount`, `incurred_on` (the spend's day), `ref_type`, `ref_id` (unique together: a source is costed once), `created_at`, `created_by`; read with `finance.cost.read:entity` on both pools; written by no request role: FN5's `app.expense_claim_cost_entries()` writes an approved claim's project lines (`expense`, `ref_type` `expense_line`) in Accounts' step, FN6's triggers the rest in their sources' own transactions (§4.1): a dispatch's issue of an order's goods (`material`, `stock_movement`, on the order), J6's charges and their reversals (`labour` or `other`, `project_cost_line`, on the project), an R3 replacement and the supplier's credit (`warranty`, `warranty_replacement` and `warranty_credit`, on the order that delivered the failed serial); signed, never zero (`job_cost_entries_amount_check`, FN6); a job is an order with its projects; `(project_id, incurred_on)` and `(so_id, incurred_on)` serve the roll-up and the job reads; the reporting role holds no grant
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9595,42 +9628,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### job_budgets
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `sales_order_id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `amount` | numeric(14, 2) | no |  |  |
-| `uncosted_items` | integer | no |  |  |
-| `taken_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`sales_order_id`)
-
-**Foreign keys**
-
-- `job_budgets_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `job_budgets_order_fk`: (`sales_order_id`, `entity_id`) → `sales_orders` (`id`, `entity_id`)
-
-**Check constraints**
-
-- `job_budgets_amount_check`: `"job_budgets"."amount" >= 0`
-- `job_budgets_uncosted_check`: `"job_budgets"."uncosted_items" >= 0`
-
-**Triggers**
-
-- `job_budgets_append_only`: before update or delete, runs `app.raise_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `job_budgets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('finance.cost.read:entity'))`
 
 ## Planned tables
 

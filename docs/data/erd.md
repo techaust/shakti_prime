@@ -2455,6 +2455,13 @@ erDiagram
     numeric total "(14,2)"
     timestamptz created_at
   }
+  job_budgets {
+    uuid sales_order_id PK, FK
+    smallint entity_id FK
+    numeric amount "(14,2)"
+    integer uncosted_items
+    timestamptz taken_at
+  }
   job_cost_entries {
     uuid id PK
     smallint entity_id FK
@@ -2771,6 +2778,8 @@ erDiagram
   expense_lines }o--o| projects : "project_id, entity_id"
   expense_lines }o--o| files : "receipt_file_id, entity_id"
   expense_reimbursements }o--|| entities : "entity_id"
+  job_budgets }o--|| entities : "entity_id"
+  job_budgets }o--|| sales_orders : "sales_order_id, entity_id"
   job_cost_entries }o--|| entities : "entity_id"
   job_cost_entries }o--o| projects : "project_id, entity_id"
   job_cost_entries }o--o| sales_orders : "so_id, entity_id"
@@ -3022,21 +3031,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  job_budgets {
-    uuid sales_order_id PK, FK
-    smallint entity_id FK
-    numeric amount "(14,2)"
-    integer uncosted_items
-    timestamptz taken_at
-  }
-  job_budgets }o--|| entities : "entity_id"
-  job_budgets }o--|| sales_orders : "sales_order_id, entity_id"
 ```
 
 ## Planned tables
