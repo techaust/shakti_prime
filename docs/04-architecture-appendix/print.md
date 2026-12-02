@@ -51,7 +51,7 @@ Windows 11 laptop, Node 24.19, playwright-core 1.63 with `chromium-headless-shel
 
 Where the time goes, for the 1-page quotation: loading the page with the inlined fonts about 0.3 s, Chromium's PDF step about 0.55 s with any font, plus about 0.2 s because Chromium draws the variable Inter font as Type 3 glyphs (it cannot embed a variable font as TrueType). The footer's own copy of the font costs nothing measurable.
 
-J10's pack for the electricity company (`apps/web/scripts/spike/discom-pack-print.ts`): a 10 kWp project of 25 panels with their 25 serials and every document of the stage listed, the four parts on 5 A4 pages and 35 KB, rendered on the lead's Linux cloud VM (02-12-2026, Node 24, playwright-core 1.64 with the headless shell, other builders running): 344 ms cold (the browser launched for it), then 169, 176 and 195 ms warm, inside the render route's 60 s (`maxDuration`).
+J10's pack for the electricity company (`apps/web/scripts/spike/discom-pack-print.ts`): a 10 kWp project of 25 panels with their 25 serials and five documents listed, the net meter's pack (the largest, with both declarations), the four parts on 5 A4 pages and 35 KB, rendered on the lead's Linux cloud VM (02-12-2026, Node 24, playwright-core 1.64 with the headless shell, other builders running): 344 ms cold (the browser launched for it), then 169, 176 and 195 ms warm, inside the render route's 60 s (`maxDuration`).
 
 ## Against the blueprint and docs/08-design-system.md
 | Expectation | Status |

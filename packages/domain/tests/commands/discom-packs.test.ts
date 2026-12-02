@@ -1,4 +1,5 @@
 import {
+  DISCOM_PACK_LIST_LIMIT,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DiscomPackDto,
   type DiscomPackForPrint,
@@ -357,6 +358,39 @@ describe('a gate’s packs, through every path (PRJ-03)', () => {
     ).toMatchObject({ code: 'conflict', reason: 'discom_pack_mismatch' });
     const [ready] = (await packsOf(manager, projectId)).packs;
     expect(ready).toMatchObject({ id: pack.id, state: 'ready', fileId });
+  });
+});
+
+describe('the Subsidy tab’s one read of the packs', () => {
+  it('lists every gate’s packs at once, newest first, at most the limit of each gate', async () => {
+    const { projectId, gateId } = await atRegistration();
+    const [feasibility] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id::text as id from subsidy_gates
+        where project_id = ${projectId} and gate = 'feasibility'`,
+    );
+    if (!feasibility) throw new Error('no feasibility gate');
+    // One feasibility pack, older than every one of the portal registration's, which outnumber
+    // the limit: a cap across the gates would push the feasibility pack out of its card.
+    const over = DISCOM_PACK_LIST_LIMIT + 1;
+    await asMigrator(
+      (m) => m`insert into discom_packs (id, entity_id, project_id, gate_id, gate, reason, state,
+                                         requested_by, requested_at)
+        select gen_random_uuid(), ${E}, ${projectId}, ${feasibility.id}, 'feasibility', 'prepared',
+               'preparing', ${manager.id}, now() - interval '1 day'
+        union all
+        select gen_random_uuid(), ${E}, ${projectId}, ${gateId}, 'portal_registration', 'prepared',
+               'preparing', ${manager.id}, now() - make_interval(secs => n)
+          from generate_series(1, ${over}) as n`,
+    );
+    const { packs } = await packsOf(engineer, projectId);
+    const ofGate = (id: string) => packs.filter((p) => p.gateId === id);
+    expect(ofGate(gateId)).toHaveLength(DISCOM_PACK_LIST_LIMIT);
+    expect(ofGate(feasibility.id)).toHaveLength(1);
+    expect(packs).toHaveLength(DISCOM_PACK_LIST_LIMIT + 1);
+    // Newest first, the oldest of the portal registration's left out.
+    const times = packs.map((p) => Date.parse(p.requestedAt));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(packs.at(-1)?.gateId).toBe(feasibility.id);
   });
 });
 

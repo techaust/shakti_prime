@@ -1,11 +1,12 @@
 // Structure tests for the print templates. They run without Chromium; the rendered PDFs,
 // page counts and QR scans are checked by `pnpm spike:print`.
 import QRCode from 'qrcode';
+import { SUBSIDY_GATE_KEYS, type SubsidyGateKey } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { bankBlock, companyBlock, imageSource } from './company';
 import { printCopy } from './copy';
-import { discomPackFacts, renderDiscomPack } from './discom-pack-template';
+import { declaresInstalled, discomPackFacts, renderDiscomPack } from './discom-pack-template';
 import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
 import { spikeCompany, spikeLabels, spikeProforma, spikeQuote } from './fixtures/spike-documents';
 import { formatRupees } from './format';
@@ -390,6 +391,57 @@ describe('the pack for the electricity company (J10)', () => {
     expect(page).toContain(words.nothingMissing);
     expect(options.footerTemplate).toContain(data.company.brandName);
     expect(options.footerTemplate).toContain(data.pack.projectNo);
+  });
+
+  it('declares the earthing and the structure only on a gate after the installation', () => {
+    const parts = (gate: SubsidyGateKey) => {
+      const { html: page } = renderDiscomPack(fixtureDiscomPackPrint(2, gate));
+      return {
+        gate,
+        newPages: page.match(/class="part"/g)?.length ?? 0,
+        diagram: page.includes(words.sldHeading),
+        earthing: page.includes(words.earthingHeading) || page.includes(words.earthingDeclaration),
+        structural:
+          page.includes(words.structuralHeading) || page.includes(words.structuralDeclaration),
+      };
+    };
+    // Before anything is installed: the cover and the diagram only.
+    expect(parts('portal_registration')).toEqual({
+      gate: 'portal_registration',
+      newPages: 1,
+      diagram: true,
+      earthing: false,
+      structural: false,
+    });
+    expect(parts('feasibility')).toEqual({
+      gate: 'feasibility',
+      newPages: 1,
+      diagram: true,
+      earthing: false,
+      structural: false,
+    });
+    // The net meter comes after the installation: both declarations, each signed.
+    expect(parts('net_metering')).toEqual({
+      gate: 'net_metering',
+      newPages: 3,
+      diagram: true,
+      earthing: true,
+      structural: true,
+    });
+    expect(SUBSIDY_GATE_KEYS.filter((gate) => declaresInstalled(gate))).toEqual(['net_metering']);
+  });
+
+  it('says how many inverters of what rating in plain words', () => {
+    const data = fixtureDiscomPackPrint(2);
+    const inverter = data.pack.lines.find((l) => l.category === 'inverter');
+    if (!inverter) throw new Error('no inverter');
+    inverter.qty = '2.000';
+    inverter.specs = { kw: 5, phase: 'three' };
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain('2 inverters of 5 kW each, three phase');
+    expect(page).not.toContain('2 of 5 kW');
+    inverter.qty = '1.000';
+    expect(renderDiscomPack(data).html).toContain('5 kW, three phase');
   });
 
   it('escapes what the records hold instead of running it', () => {

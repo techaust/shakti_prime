@@ -59,19 +59,42 @@ export function wrapLines(text: string, width = LINE_CHARS): string[] {
   return kept;
 }
 
+/** How many detail lines a box of height `h` holds under its title (four in a component's box). */
+export const linesHeld = (h: number): number => Math.floor((h - 48) / 16) + 1;
+
+/**
+ * A box's detail lines, each wrapped: `details` when they fit in `held` lines, else `summary`
+ * (which says where the rest is), so no line ever runs below the box.
+ */
+export function fitLines(
+  details: readonly string[],
+  summary: readonly string[],
+  held = MAX_LINES,
+): string[] {
+  const lines = details.flatMap((d) => wrapLines(d));
+  return lines.length <= held ? lines : summary.flatMap((d) => wrapLines(d));
+}
+
 /** A plain number as printed: `5`, `5.5`, `13.25`. */
 const plain = (n: number) => String(Number(n.toFixed(2)));
 
-/** A component's box: its title and detail lines; dashed when the records name none. */
+/**
+ * A component's box: its title and detail lines; dashed when the records name none. It draws
+ * only the lines its height holds, the last cut short with "…" (`fitLines` keeps a box's details
+ * within it first).
+ */
 function box(
   x: number,
   y: number,
   h: number,
   title: string,
-  details: string[],
+  details: readonly string[],
   missing: boolean,
 ): Html {
-  const lines = details.flatMap((d) => wrapLines(d));
+  const wrapped = details.flatMap((d) => wrapLines(d));
+  const held = linesHeld(h);
+  const lines = wrapped.slice(0, held);
+  if (wrapped.length > held) lines[held - 1] = `${lines[held - 1] ?? ''}…`;
   return html`<g class="${missing ? 'sld-box sld-missing' : 'sld-box'}">
     <rect x="${x}" y="${y}" width="${BOX_W}" height="${h}" rx="6" />
     <text x="${x + BOX_W / 2}" y="${y + 22}" class="sld-title">${title}</text>
@@ -119,15 +142,27 @@ export function singleLineDiagram(facts: SldFacts, t: PrintCopy): Html {
             : t('discomPack.sld.modulesMixed', { count: array.modules }),
           array.kwp === null ? missing : t('discomPack.sld.kwp', { kwp: array.kwp }),
         ];
+  // Each inverter line of the order, or, when they need more lines than the box holds, how many
+  // and their kW in all, with each one listed on the cover.
   const inverterDetails =
     facts.inverters.length === 0
       ? [missing]
-      : facts.inverters.map((inv) =>
-          t('discomPack.sld.inverter', {
-            count: inv.count,
-            kw: plain(inv.kw),
-            phase: inv.phase ?? 'none',
-          }),
+      : fitLines(
+          facts.inverters.map((inv) =>
+            t('discomPack.sld.inverter', {
+              count: inv.count,
+              kw: plain(inv.kw),
+              phase: inv.phase ?? 'none',
+            }),
+          ),
+          [
+            t('discomPack.sld.invertersInAll', {
+              count: facts.inverters.reduce((sum, inv) => sum + inv.count, 0),
+              kw: plain(facts.inverters.reduce((sum, inv) => sum + inv.count * inv.kw, 0)),
+            }),
+            t('discomPack.sld.invertersOnCover'),
+          ],
+          linesHeld(BOX_H),
         );
   const gridDetails = [
     facts.discom ?? missing,

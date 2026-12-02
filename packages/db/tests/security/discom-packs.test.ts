@@ -1,5 +1,6 @@
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): a gate's packs are read
-// with the project on both pools; no request role inserts, updates or removes one; the request
+// with the project on both pools, by a person who reads the customer (never an agent or a voice
+// session); no request role inserts, updates or removes one; the request
 // definer takes a person who writes the project, for a gate of a running PM Surya Ghar flow at its
 // stage, and refuses an agent, the platform, a standard project, an ended flow and another
 // company; the attach definer takes only the render worker's ready `discom_pack_pdf` file of the
@@ -58,6 +59,13 @@ const manager = (e = 1) => actingAs('project_manager', e, MANAGER);
 const engineer = (e = 1) => actingAs('field_engineer', e, ENGINEER);
 const worker = (e = 1): Principal =>
   principalFor('system:workers', [e], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+/** A voice session of the Project Manager (docs/07-security.md §3.4). */
+const VOICE = id(0x0005);
+const voiceOf = (person: Principal): Principal => ({
+  ...person,
+  kind: 'voice_session',
+  voiceSessionId: VOICE,
+});
 
 async function removeFixture(): Promise<void> {
   await asMigrator((m) =>
@@ -93,6 +101,9 @@ beforeAll(async () => {
         await tx`insert into principals (id, kind, display_name)
           values (${who}, 'user', ${name}) on conflict (id) do nothing`;
       }
+      await tx`insert into principals (id, kind, display_name, created_by)
+        values (${VOICE}, 'voice_session', 'pack suite voice session', ${MANAGER})
+        on conflict (id) do nothing`;
       for (const e of [1, 2]) {
         // A copy of the matrix's dealer order of the company, so the project is the order's only one.
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
@@ -318,6 +329,17 @@ describe('reads', () => {
       expect(await visible(actingAs('field_engineer', 1, STRANGER), reader)).toEqual([0, 0]);
       expect(await visible(actingAs('tele_caller_cc', 1, STRANGER), reader)).toEqual([0, 0]);
       expect(await visible(manager(2), reader)).toEqual([1, 0]);
+      // The pack names the customer and the site: never an agent (the orchestrator holds
+      // projects.read with no customer grant, the chief holds both), never a voice session of
+      // the project's own manager, and never a project reader without the customer read.
+      expect(await visible(principalFor('agent:orchestrator', [1]), reader)).toEqual([0, 0]);
+      expect(await visible(principalFor('agent:chief', [1]), reader)).toEqual([0, 0]);
+      expect(await visible(voiceOf(manager(1)), reader)).toEqual([0, 0]);
+      const noCustomer: Principal = {
+        ...manager(1),
+        permissions: manager(1).permissions.filter((g) => g.key !== 'crm.account.read'),
+      };
+      expect(await visible(noCustomer, reader)).toEqual([0, 0]);
     }
     // The worker reads every pack file of its company, attached or not.
     expect((await visible(worker(1), false))[1]).toBe(2);

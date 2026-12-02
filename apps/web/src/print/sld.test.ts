@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { printCopy } from './copy';
-import { singleLineDiagram, wrapLines, type SldFacts } from './sld';
+import { fitLines, linesHeld, singleLineDiagram, wrapLines, type SldFacts } from './sld';
 
 // J10's single-line diagram (docs/03-roadmap-appendix/phase4.md §8.3): drawn from the records
 // only, with the earthing marks, and no rating the records do not hold.
@@ -65,6 +65,60 @@ describe('the single-line diagram', () => {
     expect(shown).toEqual(expect.arrayContaining(['Sanctioned load not', 'recorded yet']));
     expect(shown).toContain('2 batteries');
     expect(svg.match(/sld-missing/g)).toHaveLength(3);
+  });
+
+  it('says how many inverters of what rating in plain words', () => {
+    const shown = texts(
+      singleLineDiagram({ ...FACTS, inverters: [{ kw: 5, phase: 'three', count: 2 }] }, t).value,
+    );
+    expect(shown).toEqual(expect.arrayContaining(['2 inverters of 5 kW', 'each, three phase']));
+    expect(shown.join(' ')).not.toContain(' of 5 kW, ');
+  });
+
+  it('keeps every line of the inverter box inside it: three inverters with no phase recorded', () => {
+    const svg = singleLineDiagram(
+      {
+        ...FACTS,
+        inverters: [
+          { kw: 5, phase: null, count: 1 },
+          { kw: 3, phase: null, count: 2 },
+          { kw: 10, phase: null, count: 1 },
+        ],
+      },
+      t,
+    ).value;
+    // The inverter box is the second column's (x 220, 160 wide); its lines are centred at 300.
+    const inverterLines = [
+      ...svg.matchAll(/<text x="300" y="(\d+)" class="sld-detail">\s*([^<]*?)\s*<\/text>/g),
+    ].map((m) => ({ y: Number(m[1]), line: m[2] ?? '' }));
+    // Six lines would not fit: how many and their kW in all, and where each one is listed.
+    expect(inverterLines.map((l) => l.line).join(' ')).toBe(
+      '4 inverters, 21 kW in all Each one is listed on the cover',
+    );
+    expect(inverterLines.length).toBeLessThanOrEqual(linesHeld(100));
+    // Every line ends above the box's bottom edge (y 70 + 100), clear of the earthing mark.
+    for (const { y } of inverterLines) expect(y).toBeLessThanOrEqual(170 - 6);
+    // Two lines that fit are drawn as they are.
+    const two = texts(
+      singleLineDiagram(
+        {
+          ...FACTS,
+          inverters: [
+            { kw: 5, phase: 'single', count: 1 },
+            { kw: 3, phase: 'single', count: 1 },
+          ],
+        },
+        t,
+      ).value,
+    );
+    expect(two).toEqual(expect.arrayContaining(['5 kW, single phase', '3 kW, single phase']));
+  });
+
+  it('fits a box’s details or its summary, and draws no more lines than a box holds', () => {
+    expect(linesHeld(100)).toBe(4);
+    expect(linesHeld(70)).toBe(2);
+    expect(fitLines(['one', 'two'], ['summary'])).toEqual(['one', 'two']);
+    expect(fitLines(['a', 'b', 'c', 'd', 'e'], ['summary'])).toEqual(['summary']);
   });
 
   it('escapes what the records hold', () => {

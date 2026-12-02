@@ -3,13 +3,13 @@
 import type { DiscomPackDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { listDiscomPacks, prepareDiscomPack } from '../../actions/discom-packs';
+import { useEffect, useRef, useState } from 'react';
+import { prepareDiscomPack } from '../../actions/discom-packs';
 import { formatDateTime } from '../../screens/format';
 import { waitForFile } from '../files/wait-for-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand } from '../screens/use-command';
 
 /** How long a pack may be in preparation before the card says it is taking longer than usual. */
 const PREPARING_MS = 90_000;
@@ -21,26 +21,29 @@ const PREPARING_MS = 90_000;
  * being prepared is waited for as the labels dialog waits for its sheet (the pack's id is its
  * file's id), with a time limit; after it the card says the pack is taking longer than usual and
  * offers Prepare again. Loaded on demand from J4's gate card, so the project page's script stays
- * within its budget. `version` changes when the gate moves, so a pack its sending asked for shows.
+ * within its budget. The tab reads the project's packs once for every card (`useDiscomPacks()`):
+ * `packs` are this gate's, `onPrepared` shows a pack just prepared, and `onReady` reads again once
+ * a pack being prepared is ready.
  */
 export function DiscomPacks({
   entityId,
-  projectId,
   gateId,
+  packs,
   canPrepare,
-  version,
+  onPrepared,
+  onReady,
 }: {
   entityId: number;
-  projectId: string;
   gateId: string;
+  /** The gate's packs, newest first; undefined until the tab's read answers. */
+  packs: readonly DiscomPackDto[] | undefined;
   canPrepare: boolean;
-  version: string;
+  onPrepared: (pack: DiscomPackDto) => void;
+  onReady: () => void;
 }) {
   const t = useTranslations('discomPacks');
-  const [packs, setPacks] = useState<DiscomPackDto[] | undefined>();
   // The pack the card says is taking longer than usual, if any.
   const [slowId, setSlowId] = useState<string | undefined>();
-  const read = useQuery<{ packs: DiscomPackDto[] }>();
   const prepare = useCommand(prepareDiscomPack);
   const file = useOpenFile();
   const mounted = useRef(true);
@@ -53,20 +56,6 @@ export function DiscomPacks({
     };
   }, []);
 
-  const { load } = read;
-  const refresh = useCallback(() => {
-    load(
-      () => listDiscomPacks({ entityId, projectId }),
-      (data) => {
-        if (mounted.current) setPacks(data.packs.filter((p) => p.gateId === gateId));
-      },
-    );
-  }, [load, entityId, projectId, gateId]);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh, version]);
-
   // The newest pack being prepared is waited for, once, until its file is ready or the limit.
   const newest = packs?.[0];
   useEffect(() => {
@@ -78,16 +67,16 @@ export function DiscomPacks({
     void (async () => {
       const outcome = stale ? 'slow' : await waitForFile(packId, () => mounted.current);
       if (!mounted.current) return;
-      if (outcome === 'ready') refresh();
+      if (outcome === 'ready') onReady();
       else setSlowId(packId);
     })();
-  }, [newest, refresh]);
+  }, [newest, onReady]);
   const slow = slowId !== undefined && slowId === newest?.id;
 
   function prepareNow() {
     prepare.run({ entityId, gateId }, (pack) => {
       toast.success(t('prepared'));
-      setPacks((previous) => [pack, ...(previous ?? [])]);
+      onPrepared(pack);
     });
   }
 
@@ -141,7 +130,7 @@ export function DiscomPacks({
           </Button>
         </div>
       ) : null}
-      <FailureMessage failure={read.failure ?? prepare.failure ?? file.failure} />
+      <FailureMessage failure={prepare.failure ?? file.failure} />
     </section>
   );
 }

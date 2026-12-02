@@ -2,12 +2,12 @@ import { z } from 'zod';
 import { ItemSpecsSchema } from '../catalogue/specs';
 import { DocumentRequirementKeySchema } from '../documents/index';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { SubsidyGateKeySchema } from './subsidy';
+import { SUBSIDY_GATE_KEYS, SubsidyGateKeySchema } from './subsidy';
 
 /*
  * J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): the one PDF a PM Surya
- * Ghar gate goes to the DISCOM with (a cover, the single-line diagram, the earthing and the
- * structural declarations), printed by the render worker from the project's records only. Each
+ * Ghar gate goes to the DISCOM with (a cover and the single-line diagram, and on a gate after the
+ * installation the earthing and the structural declarations), printed by the render worker from the project's records only. Each
  * request is a new pack; earlier ones stay. Nothing a pack prints is typed into a command: the
  * inputs are ids.
  */
@@ -59,17 +59,29 @@ export const DiscomPackDto = z
   .strict();
 export type DiscomPackDto = z.infer<typeof DiscomPackDto>;
 
-/** The most packs a project's Subsidy tab lists, newest first. */
+/** The most packs a project's Subsidy tab lists for each gate, newest first. */
 export const DISCOM_PACK_LIST_LIMIT = 100;
 
-/** `projects.subsidy.packs`: a project's packs, every gate's. */
+/** `projects.subsidy.packs`: a project's packs, every gate's, at most the limit of each. */
 export const ListDiscomPacksInput = z
   .object({ entityId: EntityIdSchema, projectId: IdSchema })
   .strict();
 export type ListDiscomPacksInput = z.input<typeof ListDiscomPacksInput>;
 
 export const DiscomPackListDto = z
-  .object({ packs: z.array(DiscomPackDto).max(DISCOM_PACK_LIST_LIMIT) })
+  .object({
+    packs: z
+      .array(DiscomPackDto)
+      .max(DISCOM_PACK_LIST_LIMIT * SUBSIDY_GATE_KEYS.length)
+      .refine(
+        (packs) => {
+          const perGate = new Map<string, number>();
+          for (const p of packs) perGate.set(p.gateId, (perGate.get(p.gateId) ?? 0) + 1);
+          return [...perGate.values()].every((n) => n <= DISCOM_PACK_LIST_LIMIT);
+        },
+        { message: 'at most the limit of packs for each gate' },
+      ),
+  })
   .strict();
 export type DiscomPackListDto = z.infer<typeof DiscomPackListDto>;
 

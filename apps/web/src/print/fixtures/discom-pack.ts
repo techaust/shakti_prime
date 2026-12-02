@@ -1,8 +1,8 @@
 // Test and print-budget data for the DISCOM pack template (J10): a 10 kWp PM Surya Ghar rooftop
-// system of 25 panels, delivered with their 25 serials, with every document of the feasibility
-// stage listed. Used by the print tests and the print budget's measurement; never on a document.
+// system of 25 panels, delivered with their 25 serials, with five documents listed. The net
+// meter's pack by default, the one that prints all four parts. Used by the print tests and the print budget's measurement; never on a document.
 // The customer, site and numbers are made up.
-import type { DiscomPackForPrint, DiscomPackReason } from '@shakti/contracts';
+import type { DiscomPackForPrint, DiscomPackReason, SubsidyGateKey } from '@shakti/contracts';
 import type { DiscomPackPrint } from '../discom-pack-template';
 import { spikeCompany } from './spike-documents';
 
@@ -14,13 +14,16 @@ const CABLE = '01990000-0000-7000-8000-00000000c004';
 const SENT: DiscomPackReason = 'submitted';
 
 /** The pack's records as `app.discom_pack_for_print()` reads them. */
-export function fixtureDiscomPack(panels = 25): DiscomPackForPrint {
+export function fixtureDiscomPack(
+  panels = 25,
+  gate: SubsidyGateKey = 'net_metering',
+): DiscomPackForPrint {
   return {
     id: '01990000-0000-7000-8000-00000000c000',
     entityId: 3,
     projectId: '01990000-0000-7000-8000-00000000c010',
     projectNo: 'ASH/PRJ/2026-27/0042',
-    gate: 'feasibility',
+    gate,
     reason: SENT,
     requestedAt: '2026-11-30T05:30:00.000+00:00',
     customerName: 'Ramesh Kumar Sharma',
@@ -113,6 +116,9 @@ export function fixtureDiscomPack(panels = 25): DiscomPackForPrint {
 }
 
 /** The pack as its template prints it, on the spike company's letterhead. */
-export function fixtureDiscomPackPrint(panels = 25): DiscomPackPrint {
-  return { pack: fixtureDiscomPack(panels), company: spikeCompany(), printedOn: '2026-11-30' };
+export function fixtureDiscomPackPrint(
+  panels = 25,
+  gate: SubsidyGateKey = 'net_metering',
+): DiscomPackPrint {
+  return { pack: fixtureDiscomPack(panels, gate), company: spikeCompany(), printedOn: '2026-11-30' };
 }

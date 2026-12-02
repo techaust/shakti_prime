@@ -2,12 +2,12 @@
 // §8.3, PRD PRJ-03): one A4 PDF on the company's letterhead in four parts, each starting a new
 // page: the cover (the installer, the project, the customer and site, the connection, the system
 // supplied beside the system sized, the installed serials, the stage's documents and what is not
-// recorded yet), the single-line diagram (`sld.ts`), the earthing declaration and the structural
-// declaration. Every value comes from the project's records as `app.discom_pack_for_print()` reads
+// recorded yet), the single-line diagram (`sld.ts`), and, for a gate after the installation only
+// (`declaresInstalled()`), the earthing declaration and the structural declaration. Every value comes from the project's records as `app.discom_pack_for_print()` reads
 // them; a fact they lack prints "Not recorded yet" and is listed on the cover. No price, rate,
 // cost or value, and a document by its requirement's name and the day it was filed only. Light
 // theme, Inter embedded. Only the render worker prints it (ADR 0009).
-import type { DiscomPackForPrint } from '@shakti/contracts';
+import { SUBSIDY_STAGES, type DiscomPackForPrint, type SubsidyGateKey } from '@shakti/contracts';
 import { companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
 import { printCopy, type PrintCopy } from './copy';
 import { formatDate } from './format';
@@ -65,6 +65,16 @@ svg.sld{display:block;width:100%;height:auto;margin:12px 0;}
 .sld .sld-note{font-size:11px;fill:var(--text-muted);}
 .sld-missing text{fill:var(--text-muted);}
 `;
+
+/**
+ * Whether a gate's pack carries the earthing and structural declarations: only a gate whose stage
+ * comes after the installation (the net meter), since both declare a system installed at the
+ * site. The portal registration and the feasibility come before anything is installed, so their
+ * packs print the cover and the diagram only.
+ */
+export function declaresInstalled(gate: SubsidyGateKey): boolean {
+  return SUBSIDY_STAGES.indexOf(gate) > SUBSIDY_STAGES.indexOf('installation');
+}
 
 /** A stored quantity as printed: `5.000` becomes `5`. */
 const plainQty = (qty: string) => (qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty);
@@ -573,7 +583,10 @@ function structuralPart(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintC
   </section>`;
 }
 
-/** The pack's PDF: the cover, the diagram and the two declarations, each on a new page. */
+/**
+ * The pack's PDF: the cover and the diagram, and the two declarations on a gate after the
+ * installation, each part on a new page.
+ */
 export function renderDiscomPack(
   data: DiscomPackPrint,
   options: TemplateOptions = {},
@@ -595,8 +608,12 @@ export function renderDiscomPack(
         </style>
       </head>
       <body>
-        ${cover(data, facts, t)} ${diagramPart(data, t)} ${earthingPart(data, facts, t)}
-        ${structuralPart(data, facts, t)}
+        ${cover(data, facts, t)} ${diagramPart(data, t)}
+        ${
+          declaresInstalled(data.pack.gate)
+            ? html`${earthingPart(data, facts, t)} ${structuralPart(data, facts, t)}`
+            : ''
+        }
       </body>
     </html>`;
   const fonts = options.fonts === 'viewer' ? '' : (interFontFaces().split('\n')[0] ?? '');
