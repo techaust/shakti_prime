@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -25,6 +25,11 @@ import { JOB_COST_JOURNEY as J } from './support/users';
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 /** The period's line names this month's days. */
 const PERIOD_LINE = /^Orders confirmed from /;
+
+/** Every row of a table, or every card of its list on a phone. */
+function rowsOf(grid: Locator): Locator {
+  return grid.locator('tbody tr').or(grid.getByRole('listitem'));
+}
 
 /** What changes with the day on the list and the totals: the period's two dates and its line. */
 function periodMasks(page: Page) {
@@ -80,7 +85,7 @@ test.describe('job costs as Accounts', () => {
     await expectNoAxeViolations(page);
     // The list with its filters; another job a journey confirmed this month is masked.
     await snap(page, 'job-costs-list', {
-      mask: [...periodMasks(page), jobs.locator('tbody tr').filter({ hasNotText: J.soNo })],
+      mask: [...periodMasks(page), rowsOf(jobs).filter({ hasNotText: J.soNo })],
     });
 
     await row.getByRole('link', { name: J.soNo }).click();
@@ -152,7 +157,7 @@ test.describe('job costs as Accounts', () => {
     await snap(page, 'job-costs-by-engineer', {
       mask: [
         ...periodMasks(page),
-        byEngineer.locator('tbody tr'),
+        rowsOf(byEngineer),
         page.getByRole('region', { name: 'All jobs in the period' }).locator('dd'),
       ],
     });
