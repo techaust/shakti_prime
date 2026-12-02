@@ -133,18 +133,16 @@ async function main(): Promise<void> {
   await asMigrator(async (m) => {
     print(
       'the solar module lines of one dispatch of 200 serials (as the definers run it)',
-      (await m.unsafe(
-        `explain (analyze, buffers, costs off) ${pickLines([big.dispatchId])}`,
-      )) as unknown as Record<string, string>[],
+      await m.unsafe(`explain (analyze, buffers, costs off) ${pickLines([big.dispatchId])}`),
     );
     print(
       "the project's departed dispatches (20), as app.dcr_project_check() picks them",
-      (await m.unsafe(
+      await m.unsafe(
         `explain (analyze, buffers, costs off)
            select d.id from public.dispatches d
             where d.sales_order_id = '${order}' and d.entity_id = ${String(E)}
               and d.kind <> 'transfer' and d.state in ('in_transit', 'delivered')`,
-      )) as unknown as Record<string, string>[],
+      ),
     );
     // The tables of a fresh database hold a few hundred rows, which a scan reads fastest; the
     // same statements with scans set aside show the indexes a full database would use.
@@ -152,25 +150,21 @@ async function main(): Promise<void> {
       await tx.unsafe('set local enable_seqscan = off');
       print(
         'the same 200 serials with scans set aside (the indexes at scale)',
-        (await tx.unsafe(
-          `explain (analyze, buffers, costs off) ${pickLines([big.dispatchId])}`,
-        )) as unknown as Record<string, string>[],
+        await tx.unsafe(`explain (analyze, buffers, costs off) ${pickLines([big.dispatchId])}`),
       );
       print(
         "the project's departed dispatches with scans set aside",
-        (await tx.unsafe(
+        await tx.unsafe(
           `explain (analyze, buffers, costs off)
              select d.id from public.dispatches d
               where d.sales_order_id = '${order}' and d.entity_id = ${String(E)}
                 and d.kind <> 'transfer' and d.state in ('in_transit', 'delivered')`,
-        )) as unknown as Record<string, string>[],
+        ),
       );
     });
     print(
       "the solar module lines of the project's 20 departed dispatches",
-      (await m.unsafe(
-        `explain (analyze, buffers, costs off) ${pickLines(departed)}`,
-      )) as unknown as Record<string, string>[],
+      await m.unsafe(`explain (analyze, buffers, costs off) ${pickLines(departed)}`),
     );
   });
 
