@@ -40,6 +40,7 @@ import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/co
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
+import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
 import { fakeEmbedding } from '../../src/ai/transport';
 import {
   approvedPlaybook,
@@ -502,6 +503,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), existingCustomer: false },
       new Date(NOW),
     ),
+  // AG1: the Sizing & Quote agent's gate and facts of a sized lead.
+  readSizingGate: (ctx) =>
+    readSizingGate(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }),
+  readSizingFacts: (ctx) =>
+    readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
