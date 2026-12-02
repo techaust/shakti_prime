@@ -5,9 +5,9 @@
 | Branch | `feat/j8-dcr-loan-gates` on GitHub, from `main` `31e56c06` (the brief only); the lead takes `main` into it once D2 and J4 have merged, before the build lane opens |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the dispatch gate on a regulated subsidy (PRJ-02) and on a customer's loan (CRM-08), on every path, with definers redefined over D2's and J4's |
-| Usage | brief drafted 01-12-2026 14:30 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54333), Opus 5.5 at high; build lane one 02-12-2026 in the lead's cloud VM (worktree `/home/user/shakti-wt/j8-dcr-loan-gates`, Postgres 54333, app 3033), Opus 5.5 at high, to the early check |
-| State | early check reported 02-12-2026 (schema, definers, redefinitions, the pure check, the commands and their suites); the screens, journeys and EXPLAIN wait for the lead's continue |
-| Next step | the lead reads the early-check diff and opens the second build lane (screens, journeys, EXPLAIN, the design's Built record and the PRD trace) |
+| Usage | brief drafted 01-12-2026 14:30 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54333), Opus 5.5 at high; build lane one 02-12-2026 in the lead's cloud VM (worktree `/home/user/shakti-wt/j8-dcr-loan-gates`, Postgres 54333, app 3033), Opus 5.5 at high, to the early check; build lane two 02-12-2026 (lane 354, the same worktree, its database migrated and seeded afresh), Opus 5.5 at high, to done |
+| State | done reported 02-12-2026: screens, journeys, EXPLAIN and documents built on the accepted early check |
+| Next step | the lead's review and integration (Linux baselines of the three new pictures by the seat's prep) |
 
 ## Brief
 Build [phase4 §8.1](../../03-roadmap-appendix/phase4.md#81-j8-dcralmm-and-loan-gates-on-dispatch) as written, with question 5 (a): the item's DCR flag and ALMM reference (C5) say a model qualifies, the serial carries its DCR certificate number, typed or scanned at receipt, and a subsidy project's material is refused at dispatch and at `material.delivered` for a serial missing either. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The acceptance is PRD PRJ-02's first criterion ("a dispatch to a subsidy project with a serial that is not DCR-valid is refused") and CRM-08's first ("a gated dispatch … cannot be released until the loan reaches the configured state"), each by every path. Points the design leaves to you, settled here:
@@ -255,5 +255,66 @@ Skills loaded: `add-command`, `add-table`. `main` (`dc34ceeb5`, J4 #357, D2 and 
 - `app.serial_dcr_set()` also requires the reason (3 to 300 characters, `dcr_certificate_reason`).
 - Error sentences added: `dcr_certificate_invalid`, `dcr_certificate_reason`, `dcr_certificate_not_dcr_item`, `dcr_certificate_kept`, `dcr_certificate_missing`, `dcr_serials_count`, `dcr_serial_missing`.
 - The local database was migrated in place with the J8 migrations; the lead recreates it at integration as usual.
+
+### Done, 02-12-2026, the lead's cloud VM (worktree on Postgres 54333, app on 3033)
+Built on the early check as the lead accepted it (63ab1e0a2). The database the seat restarted was empty; it was migrated and seeded first.
+
+**Built in this lane**
+- Screens:
+  - The dispatch sheet's checks (`apps/web/src/components/dispatch/dispatch-gates.tsx`), rendered by one line in D2's `dispatch-sheet.tsx`. It shows "Checks before it leaves" with the customer's loan (its answer as a badge, never an amount, a lender or a reference; "Open the order's loan" for a reader of the order) and the made-in-India panels (not checked, ready, or each problem in plain words). "Add certificate number" is offered for `inventory.stock.adjust` on the serials missing one. Send off stays offered and its refusal shows the catalogue's sentence.
+  - The certificate form (`apps/web/src/components/inventory/serial-dcr.tsx`, `RecordCertificateButton`): one number with a reason for the serials chosen, all chosen at first, through `inventory.serial.dcr_certificate.set`.
+  - The serial page: one block in H1's `serial-screen.tsx` and one prop in its page. For a DCR item's serial it shows the DCR certificate number (or "Not recorded yet"), the ALMM reference and "Panel check passed", with "Add certificate number" or "Change certificate" for `inventory.stock.adjust`. `SerialDto` gains `isDcr`, `dcrCertificateNo`, `almmRef` and `dcrValidatedAt`; `getSerial()` reads them.
+  - The receive screen: one block in U2's `receive-screen.tsx`, a DCR certificate number scan field (U2's `ScanField`, one code, checked against the certificate's shape) for a tracked DCR line, optional. `PurchaseOrderLineDto` gains `isDcr`, read by U2's order query.
+  - J4's Subsidy tab: unchanged; Material delivered refused shows `errors.dcr_serials_unvalidated`.
+- Actions: `apps/web/src/actions/dispatch-gates.ts` (`readDispatchGates` through `executeQuery()`, `setSerialDcrCertificate` through `executeCommand()`).
+- Copy: `dispatch.gates.*`, the serial page's and the receive screen's keys, in `en.json`; the button keys `dcrRecord` and `dcrChange` added to copy-lint's button list. The browser's values (`DCR_CERTIFICATE_PATTERN`, `DCR_CERTIFICATE_NO_MAX`, `DCR_SERIALS_MAX`, `DCR_PROJECT_REASONS`) are in `contract-values.ts`, held equal by its test. `DCR_CERTIFICATE_PATTERN` is in the contract too.
+- Journeys: `apps/web/e2e/dispatch-gates.spec.ts` with its seed `apps/web/e2e/setup/dispatch-gates.ts` (wired in `seed.ts`) and its constants `apps/web/e2e/dispatch-gates-fixtures.ts`. The spec cannot import the seed, which reaches the database through `@shakti/db/testing`, and Playwright's loader then fails on the contracts' JSON import. The orders are `JRN/SO/2098-99/G00n` and `G01n`, the projects `JRN/PRJ/2098-99/018n`, the purchase orders `JRN/PO/2026-27/018n`, and the ids use the prefix `…0000e2e8`.
+  - The loan: the Inventory Manager is refused Send off with the loan's sentence. The General Manager records the payout on the order's Loan section, and the dispatch leaves.
+  - The panels: the Inventory Manager is refused for the serial without its number, records it from the checks, and the dispatch leaves. The Project Manager then records Material delivered.
+  - The receipt: the Inventory Manager receives a DCR panel with its certificate number scanned, and the serial's page shows it with the ALMM reference.
+  - Axe on each screen and dialog. Pictures: `dispatch-gates-loan`, `dispatch-gates-panels` and `serial-dcr`, with the headings, times, challan and serial numbers masked.
+- EXPLAIN: `packages/domain/tests/spike/dcr-gates-explain.ts`.
+- Documents: the design's Built record under §8.1; the PRD trace for CRM-08 (now J8) and PRJ-02 (J4, J8).
+
+**Changed beside them**
+- The sheet's section shows only when something holds the dispatch (a loan not `none`, or a DCR scheme). D2's sheet and its `dispatch-sheet` picture are unchanged for an order with neither.
+- `purchaseOrderForPrint()` (one block in U2's `order-queries.ts`) defaults `isDcr` to false on the lines of `app.purchase_order_for_print()`, which the PDF never prints, rather than redefining U2's definer.
+- `apps/web/src/print/purchase-order-template.test.ts` gains `isDcr: false` in its fixture line.
+
+**Tests and checks** (all through `heavy.sh`)
+- Journeys: `pnpm --filter web e2e:seed` then `playwright test dispatch-gates.spec.ts --ignore-snapshots` (the seat's prep makes the Linux baselines).
+  - desktop-light and phone passed every step.
+  - desktop-dark failed axe on the order's loan link (colour contrast 4.24 in dark). The link now uses `text-accent-text`. That project's fixture rows were reset by hand, then build, seed and a desktop-dark run: 25 passed.
+- `pnpm build`: passed.
+- `pnpm --filter web js-budget`: every page within budget (104 pages). The J8 pages: `/inventory/dispatch/[id]` 218.5 kB of 228, `/inventory/serials/[id]` 238.4 of 246, `/procurement/orders/[id]/receive` 216.1 of 222. No budget changed.
+- `pnpm lint` (whole repository, the final check): exit 0, after the spike's five unnecessary assertions were fixed. `pnpm typecheck`: 12 of 12 tasks. `pnpm format:check`: clean. `pnpm copy-lint`: clean.
+- Unit tests: web 193 files, 1413 passed and 1 skipped; domain 139 files, 3532 passed.
+- `pnpm test:security`, after the journeys' seed on the same database:
+  - db: 87 of 88 files. `alert-counts.test.ts` hit `agent_configs_scope_unique` against a row the journeys' seed left; run alone afterwards, 8 passed.
+  - domain: one failure, `purchase-orders.test.ts` (the print loader's lines had no `isDcr`), fixed as above. After the fix: 142 files, 2097 passed.
+  - web: 51 of 52 files. `sync.test.ts` "pages a round" ran past its 100-page cap: the journeys' seed leaves about 400 active catalogue items, read 3 per page. It passed in the early-check run before the seed. Both of these failures come from the seeded database, not the slice. A fresh database settles them, and I may not make one.
+- EXPLAIN (local database, under the policies for the reads, as the definers' owner for their statements):
+  - one dispatch of 200 module serials, its module lines built in 1.3 ms. On a database of a few hundred rows the planner scans `serials` and `items`; with scans set aside it uses `dispatch_picks_dispatch_idx`, `serials_pkey` and `items_pkey` (1.4 ms).
+  - the project's 20 departed dispatches: 0.03 ms (`dispatches_entity_state_idx` with scans set aside), and their 200 serials' lines in 1.2 ms.
+  - `readDispatchGates()`'s own read: an index scan on `dispatches_id_entity_unique` under the policies, 1.2 ms.
+  - Timed over three runs: `app.dispatch_dcr_problems()` 4 to 8 ms as the Inventory Manager, `readDispatchGates()` 10 to 18 ms, `app.project_dcr_problems()` over 20 dispatches 4 to 5 ms as the Project Manager.
+
+**Review checklist**
+- A DCR dispatch with a serial that is not DCR-valid is refused by the screen (the journey), the command, a direct `app.dispatch_depart()` and a direct `app.dispatch_gate()` (the suites), and the agent sweep (people only).
+- A loan-gated dispatch waits; a turned-down one is held until replaced or waived; no answer holds it.
+- `material.delivered` refuses the same serials by the command and the guard.
+- The three redefinitions carry every line of `main`'s bodies.
+- The certificate is written by its two definers alone, each with its grant and company.
+- `app.dcr_schemes()` equals the workshop default.
+- No gate DTO, refusal detail, audit value or event carries an amount, lender or reference.
+- D2's suites pass unchanged; J4's two `material` cases gained one block each, as accepted.
+
+**Decisions this lane took**
+- The gates panel reads the viewer's grants through `screenAccess()`: browser-code lint forbids a contracts value import in `components/`. They are the grants of the companies the person views, as the menu's, and the command checks again in the dispatch's company.
+- The loan line links to the order's Loan section (`#order-loan`) for a holder of `crm.account.read`, the orders screen's own grant.
+- Certificate scanning reuses U2's scan field with one expected code; its "wrong shape" sentence is the scan field's own, worded for serials.
+- No new page or menu entry; J10 reads `serials.dcr_certificate_no` once J8 is on `main`.
+- Main moved during the lane (#358, #360, lint fixes). It was not taken in; the lead takes it at integration.
+- An earlier `git checkout` of `origin/main` in this worktree, by mistake, was undone at once: the tree was clean and nothing was lost.
 
 ## Review
