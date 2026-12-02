@@ -5,7 +5,7 @@
 | Branch | `feat/ag1-sizing-agent` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent principal that may create quotes on its own once promoted, new read grants for it, and a filter that keeps every price and cost out of a model |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:20 UTC; build lane to the early check, Opus 5.5 at high, 02-12-2026 07:20 to 09:10 UTC |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, point 7 with edits in the Inbox counted as edited; the eval script line and the workflow line stay with G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 has merged; the builder takes main in by a merge commit first |
 
@@ -160,5 +160,60 @@ Phase 6's RP1a, AG2, AG3 and VC1 are briefed in the same push. AG2, AG3 and VC1 
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, `AGENT_DEFAULTS`, `AGENT_MATRIX`, `AGENT_ACTION_TYPES`, `REVERSALS`, `AGENT_FILTER_REASONS`, the permission catalogue and seed, the event catalogue and worker registry, the agent refusal sweep's inputs, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `nav.ts`, `tools/copy-lint/copy-lint.config.json`'s button keys, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 02-12-2026, seat (cloud VM worktree `ag1-sizing-agent`, Postgres 54332): early check
+
+Took `main` in by a merge commit first (`c1c446546`, AU1 #351 to FN5 #355). Skills: the brief names none; none loaded.
+
+**What is built (the layer below the screens).**
+- The agent, `packages/domain/src/ai/sizing/`: `facts.ts`, `read-facts.ts` (the gate of point 1 and the facts of point 3, read as `agent:sizing`), `prompt.ts`, `filter.ts` (point 5), `evaluate.ts`, `run-sizing.ts` (one `runAgentStep()` per event, the model's answer kept for a redelivery as Triage keeps its own).
+- The worker `apps/web/src/workers/sizing/sizing-event.ts`, registered for `crm.sizing.recorded`, now `subscribed: true`.
+- Grants: `crm.lead.read:entity` and `crm.account.read:entity` in `AGENT_MATRIX` (the seed reads it); SECURITY §3.3's row corrected.
+- The action type `sales.quote.create` for `agent:sizing` (`action-types.ts`): about the lead, summary `scheme` (code), editable `lines` (new kind `quote_lines`) and `scheme` (new kind `choice` over `SubsidySchemeSchema`); `applyEdits()`, `editableFields()` and `wasEdited()` read the two kinds (lines compared as a set of item or kit, quantity and works contract mark).
+- `sizingId` on `CreateQuoteInput`; `buildQuote()` refuses with `conflict` / `quote_sizing_changed` unless it is the lead's newest sizing of the segment's kind (`errors.quote_sizing_changed` in `en.json`).
+- `REVERSALS['sales.quote.create']` (withdraw, `sales.quote.send:own`) and the `recordReversal()` line in `withdraw-quote.ts`.
+- `AGENT_DEFAULTS.sizing`, six `AGENT_FILTER_REASONS` with their `agents.filterReason.*` sentences, and the web lists that name them (`screens/agents.ts`, `screens/contract-values.ts`, `agents.actionTypes.quoteCreate`, `agents.fields.lines` and `.scheme`, `agents.inbox.summary.scheme`).
+- Migrations: `0336_ag1_sizing_filter_reasons` (generated; the widened check added `NOT VALID`) and `0337_ag1_sizing_reversal` (custom: `app.agent_note_reversal()` redefined from AU1's `0321` with one more case, a quote withdrawn). **For integration:** at the renumbering, check 0337 against `main`'s latest version of `app.agent_note_reversal()` (AG2, AG3 and VC1 may add cases too).
+- Sets and the live eval: `packages/domain/tests/fixtures/sizing-sets.ts` (9 eval cases, 13 injection cases) and `packages/domain/scripts/eval-sizing.ts`.
+- `EXPLAIN` script: `packages/domain/tests/spike/sizing-explain.ts`.
+
+**No policy or definer needed fixing for the agent:** under Automatic, `quotes_insert`, `app.hold_quote_lead()`, the quote series (`app.next_document_no()`) and `app.preview_availability()` all accept `agent:sizing` with the two new reads (the Automatic test makes a draft as the agent).
+
+**Tests added.**
+- Unit (`packages/domain/src/ai/sizing/`): `filter.test.ts` 17, `sizing-sets.test.ts` 24 (the eval and injection sets on recorded answers; every injection case fails safely), `prompt.test.ts` 5, `action-type.test.ts` 7.
+- Postgres, `packages/domain/tests/commands/sizing-agent.test.ts` 15: one Suggest proposal in the lead owner's inbox with no price in the run, trace, action or audit rows; a redelivery records nothing twice and asks the model once; a rooftop's sized modules proposed, and a filtered run for a pipe line; nothing runs or is recorded for an out-of-bounds, stale, quoted, other-kind, no-longer-newest or closed lead's sizing; stopped with no cap and when switched off; the grants exactly; reads its company's lead and customer and nothing of another company; no `item_costs`, `job_cost_entries` or `vendor_quotes` row; cannot send a quote or record a sizing; approved makes a draft at the list's prices as the person; an approval after the lead was sized again is refused with `quote_sizing_changed`; an edit of the lines counts as edited; rejected makes nothing; Automatic makes a draft as the agent, emits `agents.action.executed` for the lead's owner (notice `agent_acted`), and a person's withdraw demotes it; a person's own quote withdrawn demotes nothing.
+- Changed: `reader-parity.test.ts` covers `readSizingGate` and `readSizingFacts`; `catalogue.test.ts` lists `crm.sizing.recorded`; three security tests that used `agent:sizing` as "a principal with no lead or customer read" use `agent:orchestrator` now (`activities`, `customer-search-candidates`, `customer-read-through-leads`), and a comment in `dispatch.test.ts` names the new read.
+
+**Checks.**
+- `pnpm --filter @shakti/domain typecheck`, `pnpm --filter web typecheck`: clean.
+- `pnpm exec eslint --max-warnings 0` on `packages/domain/src`, `packages/domain/tests`, `packages/domain/scripts`, `packages/contracts/src`, `packages/db/src/schema`, `packages/db/tests/security`, `apps/web/src/workers`, `apps/web/src/screens`: clean.
+- Unit tests: contracts 349 passed; db 196 passed; domain 3,519 passed; web 1,399 passed, 1 skipped.
+- `pnpm test:security` on the slot's Postgres: db 2,632 of 2,632 passed. Domain 2,058 of 2,059: the one failure is FN5's `expense-approval.test.ts` "pages the waiting list by its cursor, each claim once" (72 distinct of 73 seen), which passed on the second of my three runs and fails alone on this database, aged by three full suite runs. Web (run on its own) 594 passed, 2 skipped, 1 failed: `sync.test.ts` "pages a round…", the pull never ending within 100 pages of 3; the sync pull carries `expense_claims`, which the FN5 suite adds to on every run. Neither touches this slice. **A fresh database is needed to see both green**; the lead may recreate the slot's database before the screens lane.
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:docs`: regenerated (`docs/data`). `machines:docs`: no machine changed.
+- `pnpm build`: passes. `pnpm --filter web js-budget`: every page within its budget but one, `/inventory/serials/[id]` at 245.0 kB against 245 (measured 244.3 kB on 01-12-2026 before the merges since; the `errors.*` catalogue reaches the browser, and this slice adds `errors.quote_sizing_changed`). `js-budget.json` is a checks file: **the lead raises that page to 246 kB** at integration, as for the earlier slices' menu entries, unless the screens lane moves it again.
+
+**EXPLAIN (ANALYZE, BUFFERS) as the agent, under its policies** (`sizing-explain.ts`: a price list of 3,000 made-up items, 30,000 made-up expired quotes over 10,000 made-up leads of company 3):
+- The candidates (the builder's item read of the list): bitmap index scan on `price_list_items_list_kit_unique`, hash join to `items`, top-N sort to 500; 4.2 ms.
+- The gate's check for a quote that still stands: index scan on `quotes_opportunity_idx`, the lead's 3 quotes filtered out; 0.09 ms.
+
+**For integration (the lead, under the owner's `checks-ok`).**
+- The checks lines this slice may not make: `"eval:sizing": "tsx scripts/eval-sizing.ts"` in `packages/domain/package.json` (beside `eval:triage`), and `sizing` in the loop of `.github/workflows/agent-evals.yml`. The slice itself changes AU1's checks files (`agent-defaults.ts`, `ai/sizing/prompt.ts`, `tests/fixtures/sizing-sets.ts`, `scripts/eval-sizing.ts`), so its pull request waits for `checks-ok`.
+- The design's §4 line: "`agent:sizing` keeps `pricing.read`, `inventory.stock.read`, `sales.quote.create` (entity) and gains `crm.lead.read` and `crm.account.read` (entity), to read the lead it quotes and the lead's customer, which the quote reads with the lead (no `crm.opportunity.read` permission exists)."
+- QStash's group `evt-crm.sizing.recorded` is made by the publisher on the first event (`ensureUrlGroups`); nothing by hand.
+
+**Assumptions (decisions the brief left open).**
+1. The gate runs before the settings: a sizing the agent may not quote from records nothing even with no cap; one it may quote from with no cap or a switch off is recorded as stopped (`cap_reached`, `switched_off`) with no model call.
+2. When no candidate fills a sized part (the pump or the modules not on the list), the run is recorded as `nothing_to_do` and the model is not asked.
+3. The candidates: the sizing's pump only (no other pump), modules of the sizing's Wp only, kits that hold the sizing's pump exactly once and/or exactly the sized modules (a kit with any other pump, modules of another Wp or another count, a motor or a battery is left out), and items of the six chosen categories (controller, inverter, structure, cable, pipe, other); motors and batteries are not offered. Order: the pump's, the modules', then by category and name; capped at `candidatesOffered` (60).
+4. Specifications that are words a person typed (`material`, `pipeClass`) go with the name in the untrusted part; numbers and the catalogue's codes (`phase`, `pumpType`, `conductor`) go in the question.
+5. The filter's order: the answer's text first (amount, then words of cost, then instruction, with each well-formed quantity left out of the amount check so a 1,200-metre cable run is not read as money), then its strict shape (`unreadable_answer`, text outside the JSON or a fence closed early included), then labels, quantities, the sizing, and the preview last. Words of cost include price, rupee, lakh and crore besides the brief's list. A label named twice, part of a piece for an item sold by `nos` or `set`, a sized part filled twice, and a pipe whose length cannot be told (not sold by the metre and no `pieceLengthM`) are `quantity_out_of_bounds`; a rooftop carries no pipe.
+6. Every proposed line has `worksContract: false`; a person may mark one in the edit.
+7. `scheme` is both the summary code and an editable choice, as points 6 and 7 say; the quote panel will show it once.
+8. `agents.inbox.edit`'s change values may be up to 4,000 characters (was 600), so 40 quote lines fit as JSON; `InboxFieldDto` gains an optional `options` for a choice.
+9. `quote_sizing_changed` is a `conflict`; the guard compares with the newest sizing of the segment's kind, as `buildQuote()` reads it.
+10. `AGENT_DEFAULTS.sizing`: effort `low`, `maxTokens` 2,000, `totalTimeoutMs` 40,000, `candidatesOffered` 60, answer kept an hour; each flagged for the owner.
+11. The eval set's "rooftop with and without a DCR scheme": the agent always proposes `none`, so the cases are a list with DCR modules only and a list with both kinds.
+
+**Not done yet (the screens lane):** the Inbox card's quote panel, the builder's suggestion mode, the journey `sizing-agent.spec.ts` and its seed, and the design's "Built (AG1)" record.
 
 ## Review
