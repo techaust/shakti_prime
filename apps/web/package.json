@@ -44,7 +44,7 @@
     "@shakti/tokens": "workspace:*",
     "@shakti/ui": "workspace:*",
     "@shakti/voice": "workspace:*",
-    "@sparticuz/chromium": "^153.0.0",
+    "@sparticuz/chromium": "^158.0.0",
     "@upstash/qstash": "^2.13.0",
     "@upstash/redis": "^1.41.1",
     "better-auth": "^1.7.28",
