@@ -5,8 +5,8 @@
 | Branch | `feat/f3-field-jobs` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once F4, J6 and D2 have merged |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's offline writes and their sync, a new transition on the dispatch machine, a new permission |
-| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high; build lane (early check) 02-12-2026 in the lead's cloud VM (worktree slot, Postgres 54333), Opus 5.5 at high |
-| State | early check reported 02-12-2026 (schema, migrations, definers, the `arrive` event, the commands and the six sync collections, with their suites); the screens wait for the lead's continue |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high; build lane (early check) 02-12-2026 in the lead's cloud VM (worktree slot, Postgres 54333), Opus 5.5 at high; screens lane 02-12-2026, same VM, Opus 5.5 at high |
+| State | done 02-12-2026 (early check accepted by the lead 02-12-2026; the screens lane built the web, the app, the journeys and the documents); for review |
 | Next step | once F4, J6 and D2 are on main: the lead takes main in and adds `expo-file-system` to `apps/field` (the owner's yes, 01-12-2026), then the build lane |
 
 ## Brief
@@ -248,5 +248,58 @@ Shared registration points take one line or one block each, kept together under 
 13. `0343_f3_field_jobs_guards` corrects the three guards of 0342 (they refused the table owner's own statements, which the fixtures need), because 0342 was already applied to this slot's database; the lead may fold it into 0342 when renumbering on a fresh database.
 
 **Left for the screens lane:** the web's Survey tab, the signature line on the Steps tab, the place-and-time line in J6's QC tab and on D2's arrival photo, the arrival recorder on D2's sheet; the app's store version 3, screens, PNG encoder, copy-to-documents with `expo-file-system`, the photo id substitution inside a QC answer, `describe.ts` and `conflicts.refused.*`; the jest tests and FLD-01's offline day; the documents (API §3.2a, SECURITY §8, phase4 §8.4 Built, the workshop pack's `visitDaysAhead` line under PROJ-4); `EXPLAIN` evidence; journeys.
+
+### 02-12-2026, done (lead's cloud VM, worktree slot, Postgres 54333, app 3033)
+
+**Built in this lane** (on top of the early check, 07c457cd9):
+- **The web:**
+  - The project page's Survey tab (one line in `PROJECT_TABS`, read-only; `components/projects/survey-panel.tsx`): the answers in the sizing form's words, the remarks, the photos with their place and time (or "no position recorded"; "No place or time recorded" for one with no reading), "Counts as a site photo", Open photo for those the viewer reads, and who submitted it and when.
+  - The handover signature beside the handover step (`handover-signature.tsx`, a `stepExtras` prop on J1's `MilestonesPanel`): who signed, when, who recorded it, its place and time, Open signature.
+  - A photo's place and time under each photo in J6's QC tab (a context in `qc-panel.tsx`, the captures read by the page) and, on D2's sheet, "Arrival recorded in the field app by" with the photo's place and time (`dispatch-sheet.tsx`).
+  - The reads `readProjectSurvey()`, `readHandoverSignature()`, `readPhotoCaptures()` and `readArrivalRecord()` (`packages/domain/src/queries/projects/field-records.ts`) with their contracts and the actions `apps/web/src/actions/field-jobs.ts`; the copy (`projects.survey`, `projects.signature`, `fieldPhotos`, two lines of `dispatch.sheet`); the namespaces sent to `/projects` and `/inventory`.
+- **The app** (`apps/field`):
+  - The store's version 3 (`schema.ts`, `migrations.ts`, `models.ts`): the six collections' tables, `project_signatures` (the phone's own), and a photo's accuracy; the engine taught the six collections, the field photos' `capture` sent with `/files/presign`, the survey's save merged by field (`edited`), and a photo kept in the app's documents folder when taken and deleted once `complete` answered (`src/jobs/photo-files.ts` on `expo-file-system`, for F4's photos too; a drawn signature is written there directly).
+  - The screens (`src/jobs/`, routes under `app/` and `app/job/`, hidden from the tabs): Today (the day's visits in time order with the project, customer, village and step, then the other live jobs; F1's offline notice kept), the job (the customer's phone as its last four digits, "To call the customer, ask the office", the Project Manager's name, the site's place and map point, the visits with Mark visit done, the steps with Mark done for the next one, and a comment marking where F5's navigation button goes), the survey, each step's checklist, the material with Record arrival, and the signature pad.
+  - The PNG encoder (`png.ts`: greyscale, stored deflate blocks, CRC-32, Adler-32) and the pad (`PanResponder`, each segment a thin rotated View).
+  - The photo id substitution: F4's `withPhotos()` replaces a local id wherever the input names it, inside a checklist answer's list included; proved by the offline day.
+  - `describe.ts`: the eight new commands' titles, every new refusal's sentence under `conflicts.refused.*`, and the survey's fields beside the office's on a `field_newer_on_server`.
+- **The journeys:** `apps/web/e2e/field-jobs.spec.ts` with its seed `e2e/setup/field-jobs.ts` (`FIELD_JOBS_JOURNEY` in `support/users.ts`, projects `JRN/PRJ/2098-99/0161`–`0163`).
+- **The documents:** API §3.2 (the six collections) and §3.2a (`capture`), SECURITY §2 (the phone's last four digits) and a Field jobs block after J6's, DATABASE (four definers, the `site_photos` clause, the plans), the design's §8.4 Built record, the workshop pack's PROJ-4 line (`visitDaysAhead` 14).
+- **A change to the early check's sync:** the `schedule_slots` source finds the person's own visits by their indexes first (engineer, crew, project), as `memberProjects()` does; the first version scanned the company's visits in the window under the policy (113 to 168 ms for the engineer).
+
+**Tests** (added in this lane): app jest 85 in 19 files (new: `png.test.ts` 6, `offline-day.test.ts` 2, `job-screens.test.tsx` 7, `store.test.ts` 2); `field-jobs.test.ts` (domain) 14 (one added for the web's reads); reader parity takes the five new reads; the web's unit tests for the tab list; the journey 2 tests × 3 projects.
+
+**Checks** (each through the lock):
+- `pnpm typecheck`: every task successful. `pnpm lint` (whole repository, final): clean. `pnpm format:check`: clean. `pnpm copy-lint`: clean (both catalogues).
+- `pnpm exec turbo run test --force`: 12 of 12 tasks successful (the app's jest 85 passed).
+- `pnpm test:security`: db 2,776 of 2,777 with `alert-counts.test.ts` failing on `agent_configs_scope_unique` while other files ran beside it; rerun alone, 8 passed (a race between suite files, not F3's). domain 2,088 of 2,089 with reader parity missing the four web reads; after adding them, reader parity and `field-jobs.test.ts` rerun: 22 passed. web 599 passed, 2 skipped (53 files).
+- `pnpm build`: successful. `pnpm --filter web js-budget`: every page within budget (104 pages); the project page 229.9 kB of 242, the dispatch sheet 218.9 of 228, so `js-budget.json` is unchanged.
+- Journeys (`e2e:seed`, then `field-jobs.spec.ts`, `qc-costs.spec.ts` and `dispatch.spec.ts`): `field-jobs.spec.ts` passed in all three projects with axe. `qc-costs.spec.ts` and `dispatch.spec.ts` failed only on screenshots against the committed baselines (this VM's Chromium is not the Playwright image), and the dispatch journey's retry on its first run's dispatch. The pictures the run wrote were deleted, so no baseline is committed. The lead's prep makes the Linux baselines: `field-survey` and `field-signature` are new, and `qc-engineer` and `qc-waiting` change (the new Survey tab, and the place line under a QC photo).
+- `EXPLAIN (ANALYZE)` (`tests/spike/sync-explain.ts`, now with a visit and a survey of each of 35,045 projects): every F3 collection's membership, full page and hour's changes ran in 0.3 to 20 ms for a Field Engineer on 12 projects and a Project Manager running 200 (visits 6 to 11 ms for the engineer after the fix above).
+- `pnpm db:docs` and `machines:docs`: current.
+
+**Decisions in this lane:**
+1. The Survey tab reuses the sizing form's labels (`sizing.pump`, `sizing.rooftop`) rather than copying them.
+2. Whether an arrival was recorded in the app is read from its photo: only the app sends a place and time, and both arrival paths take the recorder's own photo. No column was added to D2's tables.
+3. A photo the viewer may not open (another engineer's, at `own` scope) shows no place and time and says "Taken by someone else".
+4. A survey photo can be added once the survey has an answer saved (the office refuses a photo of a survey not started); the screen says so.
+5. Today takes `offline` from its route, so the screen is testable outside the session provider.
+6. The jest test types (`src/test/jest-globals.d.ts`) gain four matchers, and the setup mocks `expo-file-system` and `expo-crypto`'s `digest`.
+
+**Unfinished or uncertain:**
+- The app runs only in jest here: the native build is CI's `android` job, and the owner's phone check is below.
+- `0343_f3_field_jobs_guards` stays its own migration, as the lead asked.
+- The docs link check reports 10 problems, all in other slices' run files (line references), none from F3.
+
+**For the owner's phone check** (after integration, from CI's APK, on an Android phone; recorded in §11's F1–F5 row, not a gate for the merge):
+1. Sign in as a seeded Field Engineer with a visit booked for today.
+2. Turn on airplane mode. On Today, open the visit's job; check the phone shows only the customer's last four digits and the Project Manager's name.
+3. Fill the survey, save it, take two photos (one marked as a site photo) and submit it.
+4. Fill a step's checklist with a photo and send it for sign-off.
+5. Record an arrival with its photo, once with location turned off, to check it is kept with its time and "no position".
+6. Take the customer's signature on the pad (check how it feels), type the name and accept.
+7. Mark the visit done.
+8. Turn the network back on. Check that Changes to check is empty, and that the web shows each record once with each photo's place and time (Survey tab, Steps tab, QC tab, the dispatch sheet).
+9. Check the camera and location permission prompts.
 
 ## Review
