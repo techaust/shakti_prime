@@ -653,6 +653,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
+      // HR3: what a statement shows of the accruals the reader reads, and the payees it names.
+      'app.incentive_accrual_details(smallint,uuid[])',
+      'app.incentive_payees(smallint,uuid[],uuid[])',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',

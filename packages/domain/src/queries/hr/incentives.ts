@@ -160,7 +160,7 @@ async function payeesOf(
   return new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
 }
 
-const MonthCursor = z.object({ payee: z.string().uuid() }).strict();
+const MonthCursor = z.object({ payee: z.uuid() }).strict();
 
 /**
  * A company's payees of a closed month the reader reads, with what each one's accruals come to; a

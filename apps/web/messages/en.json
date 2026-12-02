@@ -9187,7 +9187,7 @@
       "publishIntro": "A rule pays a role for one measure against each person's monthly target. It starts on the first day of the month you choose, this month or later, and replaces that role's rule for the measure from then on.",
       "role": "Role",
       "metric": "Counts",
-      "mode": "How slabs pay",
+      "modeLabel": "How slabs pay",
       "releaseOn": "Released",
       "fromMonth": "From month",
       "fromYear": "Year",

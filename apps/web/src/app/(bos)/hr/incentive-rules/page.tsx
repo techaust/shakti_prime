@@ -32,9 +32,8 @@ export default async function IncentiveRulesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(
-    navRequires('hr-incentive-rules'),
-  );
+  const guard = screenAccess(navRequires('hr-incentive-rules'));
+  const { principal, access, activeEntityId } = await guard;
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();

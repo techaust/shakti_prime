@@ -25,7 +25,6 @@ import {
   type DataGridColumn,
   type StatusTone,
 } from '@shakti/ui';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -97,7 +96,7 @@ export function IncentivesScreen({
     router.push(
       (company !== entityId || chosen === ''
         ? `/hr/incentives?company=${String(company)}`
-        : incentivesHref(company, chosen)) as Route,
+        : incentivesHref(company, chosen)),
     );
   }
 
@@ -200,7 +199,7 @@ function PayeesTable({
           <Link
             className="text-primary underline"
             href={
-              incentivesHref(entityId, month.month, { payee: { kind: r.kind, id: r.id } }) as Route
+              incentivesHref(entityId, month.month, { payee: { kind: r.kind, id: r.id } })
             }
           >
             {r.name ?? t('unnamed')}
@@ -254,7 +253,7 @@ function PayeesTable({
         {firstPage ? (
           <Link
             className="text-primary underline"
-            href={incentivesHref(entityId, month.month) as Route}
+            href={incentivesHref(entityId, month.month)}
           >
             {t('firstPage')}
           </Link>
@@ -262,7 +261,7 @@ function PayeesTable({
         {page.nextCursor === null ? null : (
           <Link
             className="text-primary underline"
-            href={incentivesHref(entityId, month.month, { cursor: page.nextCursor }) as Route}
+            href={incentivesHref(entityId, month.month, { cursor: page.nextCursor })}
           >
             {t('nextPage')}
           </Link>

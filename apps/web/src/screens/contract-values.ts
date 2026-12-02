@@ -19,7 +19,6 @@ import type {
   IncentiveMode,
   IncentiveRelease,
   StaffRoleKey,
-  TargetMetric,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest

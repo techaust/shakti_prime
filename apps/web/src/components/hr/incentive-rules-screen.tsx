@@ -367,7 +367,7 @@ function PublishDialog({
                 ))}
               </Select>
             </Field>
-            <Field id="rule-mode" label={t('rules.mode')} error={fieldError('mode')}>
+            <Field id="rule-mode" label={t('rules.modeLabel')} error={fieldError('mode')}>
               <Select name="mode" defaultValue="flat">
                 {INCENTIVE_MODES.map((mode) => (
                   <option key={mode} value={mode}>

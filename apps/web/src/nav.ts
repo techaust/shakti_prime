@@ -55,7 +55,6 @@ import {
   // TC3 reconciliation
   Link2,
   // HR3 incentives
-  BadgeIndianRupee,
   SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
@@ -453,7 +452,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-incentives',
     href: '/hr/incentives',
     label: 'hrIncentives',
-    icon: BadgeIndianRupee,
+    icon: HandCoins,
     group: 'work',
     requires: [],
     anyOf: [

@@ -19,10 +19,11 @@ import {
   testTag,
   tierId,
 } from '@shakti/db/testing';
+import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { linkVoucher, unlinkVoucher } from '../../src/commands/finance/reconciliation';
 import { cancelIncentive, confirmIncentiveMonth } from '../../src/commands/hr/incentives';
 import { closeIncentiveMonth } from '../../src/commands/hr/incentives-close';
@@ -34,6 +35,11 @@ import {
 } from '../../src/commands/hr/incentives-moves';
 import { archiveIncentiveRule, publishIncentiveRule } from '../../src/commands/hr/incentives-rules';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import {
+  listIncentiveMonth,
+  listIncentiveMonths,
+  readIncentiveStatement,
+} from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
 
 // HR3 the incentive engine on real Postgres (docs/03-roadmap-appendix/phase5.md §8.3, §13): a
@@ -677,6 +683,120 @@ describe('an order part is released only by its order paid in full by receipts',
     expect(await stateOf(partCancelled)).toBe('cancelled');
     expect(await stateOf(partCredited)).toBe('accrued');
     expect(await deliver(cancelOrderIncentives, cancelled, newId())).toEqual({ moved: 0 });
+  });
+});
+
+describe("the statements, under each reader's own rights", () => {
+  const asPerson = (): Principal => principalFor(ROLE, [E], { id: person.id });
+  const read = <T>(who: Principal, query: (ctx: RequestContext) => Promise<T>): Promise<T> =>
+    executeQuery(who, { entityIds: [E] }, query, { name: 'incentiveStatementTest' });
+
+  it("HR reads the month's payees with what each earned, a page at a time", async () => {
+    const months = await read(hr, (ctx) => listIncentiveMonths(ctx, { entityId: E }));
+    expect(months.months.map((m) => m.month)).toEqual(
+      expect.arrayContaining(['1996-04', '1996-01']),
+    );
+    const rows = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 50; i += 1) {
+      const page = await read(hr, (ctx) =>
+        listIncentiveMonth(ctx, {
+          entityId: E,
+          month: '1996-04',
+          limit: 5,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+      rows.push(...page.rows);
+      if (page.nextCursor === null) break;
+      cursor = page.nextCursor;
+    }
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+    // The paid order's part released, the credited one's waiting, the cancelled one's left out.
+    expect(rows.find((r) => r.id === person.id)).toEqual({
+      kind: 'person',
+      id: person.id,
+      name: 'Incentive person',
+      leftOn: null,
+      totals: { earned: '100.00', released: '50.00', waiting: '50.00', withdrawn: '0.00' },
+    });
+    expect(rows.filter((r) => r.kind === 'partner').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a person reads only their own month and statement', async () => {
+    const page = await read(asPerson(), (ctx) =>
+      listIncentiveMonth(ctx, { entityId: E, month: '1996-04' }),
+    );
+    expect(page.rows.map((r) => r.id)).toEqual([person.id]);
+    const own = await read(asPerson(), (ctx) =>
+      readIncentiveStatement(ctx, {
+        entityId: E,
+        month: '1996-04',
+        payeeKind: 'person',
+        payeeId: person.id,
+      }),
+    );
+    expect(own.payee).toMatchObject({ name: 'Incentive person', phone: null });
+    expect(own.lines.map((l) => l.state).sort()).toEqual(['accrued', 'cancelled', 'released']);
+    expect(own.lines.every((l) => l.metric === 'orders' && l.releaseOn === 'order_paid')).toBe(
+      true,
+    );
+    expect(own.lines.every((l) => l.orderNo?.startsWith('HR3/SO/') === true)).toBe(true);
+    // The credited order's part says a credit note settled it.
+    expect(own.lines.filter((l) => l.settledByCreditNote)).toHaveLength(1);
+    // A colleague's statement answers nothing to the person, not even a name.
+    const theirs = await read(asPerson(), (ctx) =>
+      readIncentiveStatement(ctx, {
+        entityId: E,
+        month: '1996-01',
+        payeeKind: 'person',
+        payeeId: colleague.id,
+      }),
+    );
+    expect(theirs).toMatchObject({ lines: [], payee: { name: null } });
+  });
+
+  it("names a partner, with the phone's last four digits, only to HR", async () => {
+    const page = await read(hr, (ctx) =>
+      listIncentiveMonth(ctx, { entityId: E, month: '1996-04' }),
+    );
+    const partner = page.rows.find((r) => r.kind === 'partner');
+    if (partner === undefined) throw new Error('no partner on the first page');
+    const statement = await read(hr, (ctx) =>
+      readIncentiveStatement(ctx, {
+        entityId: E,
+        month: '1996-04',
+        payeeKind: 'partner',
+        payeeId: partner.id,
+      }),
+    );
+    expect(statement.payee.name).toBe('Incentive test partner');
+    expect(statement.lines.map((l) => l.metric)).toEqual([null]);
+    const asPersonToo = await read(asPerson(), (ctx) =>
+      readIncentiveStatement(ctx, {
+        entityId: E,
+        month: '1996-04',
+        payeeKind: 'partner',
+        payeeId: partner.id,
+      }),
+    );
+    expect(asPersonToo).toMatchObject({ lines: [], payee: { name: null, phoneLast4: null } });
+  });
+
+  it('refuses a reader without hr.incentive.read, and a company outside the request', async () => {
+    await expect(
+      read(principalFor('agent:chief', [E]), (ctx) => listIncentiveMonths(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      executeQuery(
+        hrOther,
+        { entityIds: [1] },
+        (ctx) => listIncentiveMonths(ctx, { entityId: E }),
+        {
+          name: 'incentiveStatementTest',
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 
