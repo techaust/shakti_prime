@@ -1,6 +1,6 @@
 import { isDomainError, type Principal, type ScreenPopDto } from '@shakti/contracts';
 import type { KeyValue } from '@shakti/domain';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { logger } from '../log';
 import { incomingRequestId } from '../request-id';
 import { claimRinging, peekRinging } from './ringing';
@@ -91,7 +91,7 @@ export async function ringingRoute(request: Request, deps: RingingRouteDeps): Pr
       providerCallId: pop.providerCallId,
       customers: pop.customers.length,
     });
-    return Response.json(pop, { headers });
+    return apiJson(pop, { headers });
   } catch (error) {
     if (isDomainError(error) && error.code === 'forbidden') {
       return apiFailure('forbidden', requestId);

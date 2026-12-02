@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
+    "./password-input": "./src/password-input.tsx",
     "./class-rules": "./src/class-rules.ts"
   },
   "scripts": {

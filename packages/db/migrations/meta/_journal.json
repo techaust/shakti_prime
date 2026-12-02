@@ -2416,6 +2416,34 @@
       "when": 1796170590880,
       "tag": "0344_j7_review_fixes_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1796170591880,
+      "tag": "0345_sr1_user_grants_own",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1796170592880,
+      "tag": "0346_sr1_realtime_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1796170593880,
+      "tag": "0347_sr1_own_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1796170594880,
+      "tag": "0348_sr1_session_reason",
+      "breakpoints": true
     }
   ]
 }

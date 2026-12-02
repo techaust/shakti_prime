@@ -260,6 +260,7 @@ import {
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
+import { listOwnSignIns } from '../../src/queries/profile/sign-ins';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
   homeAgents,
@@ -500,6 +501,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),
   listSavedViews: (ctx) => listSavedViews(ctx, { screen: 'leads' }),
+  // SR1 hardening: a person's own sign-ins
+  listOwnSignIns: (ctx) => listOwnSignIns(ctx, undefined, new Date()),
   getFile: (ctx) => getFile(ctx, newId()),
   getStoredFile: (ctx) => getStoredFile(ctx, newId()),
   listCompanyFiles: (ctx) => listCompanyFiles(ctx, ['entity_logo', 'letterhead']),

@@ -102,6 +102,7 @@ export * from './commands/field/devices';
 export * from './commands/profile/set-theme';
 export * from './commands/profile/set-contrast';
 export * from './commands/profile/saved-views';
+export * from './commands/profile/sign-ins';
 export * from './commands/realtime/issue-token';
 export * from './commands/platform/probe';
 export * from './commands/print/print';

@@ -1,4 +1,10 @@
-import { newId, type IngestKeyDto, type IngestSourceDto, type Principal } from '@shakti/contracts';
+import {
+  ErrorEnvelope,
+  newId,
+  type IngestKeyDto,
+  type IngestSourceDto,
+  type Principal,
+} from '@shakti/contracts';
 import { closeWebhookDb } from '@shakti/db/webhooks';
 import {
   asMigrator,
@@ -509,6 +515,22 @@ describe('the website route', () => {
           join contact_phones cp on cp.contact_id = c.contact_id
          where cp.e164 = ${phone} order by c.channel`,
     );
+
+  it('answers 415 to a body that does not say it is JSON, and records no lead (SR1-L9)', async () => {
+    const phone = `+91${testPhone()}`;
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
+      const response = await ingestLeadRoute(post(enquiry(phone), { 'content-type': type }), deps);
+      expect(response.status).toBe(415);
+      expect(response.headers.get('content-disposition')).toBe('attachment');
+      expect(ErrorEnvelope.parse(await response.json()).error.details?.reason).toBe(
+        'content_type_not_json',
+      );
+    }
+    expect(await purposesOf(phone)).toEqual([]);
+    const taken = await ingestLeadRoute(post(enquiry(phone)), deps);
+    expect(taken.status).toBe(200);
+    expect(taken.headers.get('content-disposition')).toBe('attachment');
+  });
 
   it('records a consent only for a ticked box, with the purpose and channels of the key’s site', async () => {
     const unticked = `+91${testPhone()}`;

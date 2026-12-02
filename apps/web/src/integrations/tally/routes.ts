@@ -23,7 +23,7 @@ import {
   type TallyConnectorAuth,
   type TallyConnectorCompany,
 } from '@shakti/domain';
-import { apiFailure } from '../../api-failure';
+import { apiFailure, apiJson } from '../../api-failure';
 import { clientMeta } from '../../auth/client-address';
 import { addressKey, countRequest, type CapRule } from '../../auth/request-cap';
 import { logger } from '../../log';
@@ -101,7 +101,7 @@ function fail(code: ErrorCode, requestId: string, reason?: string): Response {
 }
 
 function answer(body: unknown, requestId: string): Response {
-  return Response.json(body, {
+  return apiJson(body, {
     headers: { 'cache-control': 'no-store', 'x-request-id': requestId },
   });
 }
