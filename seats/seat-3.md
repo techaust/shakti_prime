@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 02-12-2026 07:42 UTC
+updated: 02-12-2026 08:38 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -170,3 +170,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing early check
 note: Tier A; stop at the early check. The brief is final (the lead read it; point 14 settled). Take origin/main into the branch by a merge commit first: J6 (#356), TC3 (#353), FN5 (#355, job_cost_entries) and D2 are all on main. R2 is not: its returns row is added by whichever of R2 and FN6 merges second, as the brief says. On the critical path (FN6 → RP1b).
+
+lane: 334
+role: ahead
+branch: prep/j7-whatsapp-documents
+run_file: docs/runs/phase4/j7-whatsapp-documents.md
+wait_for: none
+done_when: report: j7-whatsapp-documents ahead-prepped
+note: J7 merges right after J4 (#357, head ee4ac67c5; use exactly that commit, which holds main ffba9af06). J7 was prepped on c17dedb5 (D2): take origin/feat/j4-subsidy at ee4ac67c5, then renumber J7's migrations after J4's 0340; delete any stale 03xx_j7_* file and check the journal. Carry every line of the latest version in each of J7's redefinitions: app.platform_only_permissions() (J9's 0328 is the latest: TC3's list plus projects.reminders.process; J7 adds documents.classify), app.file_purpose_grant() and files_purpose_check (J6's 0337), the notice checks (AU1's 0322), the WhatsApp milestone functions if J7 touches them (J9's 0331). Drop J7's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j7-whatsapp-documents ahead-prepped".
