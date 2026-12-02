@@ -139,6 +139,8 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { checklists, qcInspections, projectCostLines } from './project-qc';
 // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1).
 export { reconciliationLinks, payments } from './reconciliation';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).

@@ -80,6 +80,7 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
+import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -1005,6 +1006,12 @@ await ensureProjectJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J6 QC checklists and cost lines
+progress('the quality check and cost journeys');
+await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.

@@ -45,6 +45,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // does not, so it is refused here; documents.test.ts covers its writers.
   // Q1: a sheet of QR labels, stored by the render worker.
   label_sheet: { key: 'files.process', scope: 'entity' },
+  // J6: a quality check's photo, taken by whoever writes the project.
+  qc_photo: { key: 'projects.write', scope: 'own' },
   // U2: a purchase order's PDF, stored by the render worker.
   purchase_order_pdf: { key: 'files.process', scope: 'entity' },
   // FN1: a proforma's PDF.
@@ -73,6 +75,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   vendor_quote: 'procurement.rate.read',
   // Q1: a sheet of QR labels.
   label_sheet: 'inventory.stock.move',
+  // J6: a quality check's photo, read with the project.
+  qc_photo: 'projects.read',
   // U2: a purchase order's PDF prints its rates.
   purchase_order_pdf: 'procurement.rate.read',
   // FN1: a proforma's PDF.
@@ -208,6 +212,8 @@ describe('a file is read by its purpose (0062)', () => {
         'expense_receipt@1',
         'quote_pdf@1',
         'signed_quote@1',
+        // J6: a Lead Converter reads projects at `own` scope, so the QC photos they took.
+        'qc_photo@1',
       ].sort(),
     );
   });
