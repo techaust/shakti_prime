@@ -238,3 +238,60 @@ The lead accepted the early check (decisions 1 to 10). `main` (c23c630e4, the li
 **Open:** J8's DCR certificate number per serial waits for J8 (a follow-up, or J8 adds it if it merges first).
 
 ## Review
+
+### 02-12-2026, slice reviewer (Tier A checklist), commit 5c2085dc7
+Read: the brief, phase4 §8.3, `git diff origin/main...feat/j10-discom-packs` (70 files), the two migrations end to end, the contracts, commands, queries, the template and diagram, the screen, the action, the three suites and the journeys. `main` has moved since the build (#342 `@sparticuz/chromium` 158 and the lint parts, no migration and no file of this slice): the lead takes it in at integration.
+
+**Findings** (none critical or high; nothing blocks the merge):
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `apps/web/src/print/discom-pack-template.ts` 482-576 (`earthingPart`, `structuralPart`), `apps/web/messages/en.json` 3967 and 3971 | Every pack prints both declarations, and their sentences say the system and the structure "installed at this site" are earthed and fixed to the roof. Packs are made for all three gates, and two of them (`portal_registration`, `feasibility`) come before `material` and `installation` in `SUBSIDY_STAGES`. | The Project Manager sends the portal registration. The pack it asks for carries a signatory block under "We declare that ... the system installed at this site are earthed" for a site where nothing is installed. Signed in ink, the company has declared something untrue to the electricity company. | The lead's call (the brief left "one PDF" to the lead to confirm): print the two declarations only on the `net_metering` gate's pack (cover and diagram for the earlier gates), or give each stage its own wording ("to be installed"). Add a `templates.test.ts` case for each gate. | confirmed |
+| 2 | Low | `packages/db/migrations/0342_j10_discom_packs_rls.sql` 107-111 (`files_discom_pack_read`) with `discom_packs_read` | A pack's PDF is read by every holder of `projects.read`, and `agent:orchestrator` holds `projects.read:entity` with no customer grant (`agent-principals.ts`). A voice session of a person with `projects.read` reads it as well. The PDF names the customer, the site address, the coordinates and the consumer number. D2 removed this exact access for `challan_pdf` (0314 `files_dispatch_people`, "an agent and a voice session never read a challan's PDF, which names the customer and the site"). | No agent tool or voice tool opens a file today, so only the file's row is reachable (its name holds the project number and the gate). The first agent or voice tool that opens a readable file would hand the orchestrator a customer's address that it cannot read in `customer_sites`. | Add `discom_pack_pdf` to a restrictive select policy of J10's own, in the same form as `files_dispatch_people`: the worker, or `app.role` not `agent:%` or `system:%` and no voice session. Add a line to `discom-packs.test.ts` showing that `agent:orchestrator` reads `[n, 0]`. | confirmed (read path); impact plausible |
+| 3 | Low | `apps/web/messages/en.json` 3920 and 3953 (`discomPack.inverterValue`, `discomPack.sld.inverter`) | Two inverters of 5 kW print as "2 of 5 kW, three phase". That reads as "two out of five kW", which is not plain copy (`docs/08-design-system.md` §11). | An order with two 5 kW inverters prints "2 of 5 kW" on the cover, the earthing declaration and the diagram, and the electricity company reads the inverter capacity wrongly. | Use "{count} inverters of {kw} kW each" (and "{kw} kW" for one). | confirmed |
+| 4 | Low | `apps/web/src/print/sld.ts` 35 and 80 (`BOX_H = 100`, one line every 16 px from `y + 42`) | Each inverter line wraps to up to four lines (`wrapLines`), and the box holds four lines in all. | An order with three inverter items whose phase is not recorded makes six lines of about 33 characters each. The last lines run below the box and over the inverter's earthing mark. | Cap the box at four lines in all (for example "3 inverters, see the cover"), or grow the box with its lines and move the earthing marks down. | confirmed (by the geometry; not rendered) |
+| 5 | Low | `apps/web/src/components/projects/discom-packs.tsx` 58-63 | Each gate card reads every pack of the project and keeps only its own gate's. The tab therefore makes three identical reads on load and three more on every move of a gate, and the read's 100-row cap (`DISCOM_PACK_LIST_LIMIT`) covers all the gates together. | A gate prepared many times (more than 100 packs on the project) pushes the other gates' packs out of their cards. Every load costs three times the read it needs. | Either the panel reads once and passes each card its packs, or `ListDiscomPacksInput` takes the `gateId`, which the index's second column already serves. | plausible |
+
+**Checked and sound:**
+- **Data isolation:**
+  - `discom_packs` is in `ENTITY_TABLES`, with a fixture row per company, the matrix rules (table and file purpose), `NARROWER` `{ i: false, u: false }` and `enum-sync` for the gate, reason, state and ready checks.
+  - Row security is forced, and the policy fails closed: it uses `app.entity_ids()` and `has_perm`, which is false with no settings (the test reads 0 with no context).
+  - `app_reader` is on the select policies and on `app.project_is_mine()` and `app.discom_pack_for_print()`.
+  - Grants are select only. The composite foreign keys tie a pack to its gate, its project and its company, and its file to the company.
+  - The guard keeps each pack and allows its one change. The pack's PDF is read only through its pack, and the J4 project readers are the only readers on both pools (`discom-packs.test.ts` reads).
+- **Definers:**
+  - All three check their permission in the body, set `search_path = ''`, and revoke execute from `public` and `readonly_reporter`. Request and attach run on `app_user` only; print runs on `app_user` and `app_reader`, as documented in DATABASE §4.1.
+  - Request refuses an agent, the platform and a voice session (`app.request_is_person()`), another company, another project for an `own` caller, a standard project, an ended flow and a gate the flow is not at.
+  - Attach takes only a ready `discom_pack_pdf` of the pack's company that no other pack names. It holds the pack `for update`, and the same file again is a no-op.
+  - Print reads only through `files.process:entity` and the request's company. It expands kits as `app.subsidy_module_lines()` does, without calling it. Its documents rule is J3's `app.documents_missing()` rule.
+  - The definer selects no price, rate, cost or last four, and the strict contract would reject an added field.
+- **Commands:**
+  - Prepare: `projects.write` own, people only, strict ids-only input, `auditFields ['subsidyGate']`. Attach: `files.process` entity.
+  - `requestDiscomPack()` audits each pack and emits only the catalogued `print.document.requested` (ids and a code; `emittedBy` lists the three commands).
+  - Submit and resubmit ask for the pack in their own transaction (a failed render leaves the gate sent, as `discom-pack-render.test.ts` shows). J4's submit and resubmit already hold the same permission and are people only, so the definer refuses no one they used to accept.
+  - The denied, wrong-company and happy-path cases exist for all three paths and assert the code and the reason. Prepare is in the agent refusal sweep (`INPUTS`). One idempotency key per form (`useCommand`). Cost permissions are untouched.
+- **Races and money:** each request is a new row (no lost update). Attach locks the pack. A repeated delivery records one file under the pack's id (render test). The slice has no money.
+- **Web layer:** reads go through `executeQuery()` with names (`listDiscomPacks`, `print.discom_pack.load`), the write goes through `executeCommand()`, and there is no new page or menu entry. The component imports only types from `@shakti/contracts` and is loaded with `next/dynamic`. Nothing connects at import.
+- **Copy:**
+  - Every printed and screen word is in `en.json`, with the three button keys added to the copy lint. Error reasons map to `errors.*`. The copy never says "DISCOM".
+  - The signatory block names no person. The pack invents no form, number or format the client or the electricity company must give (question 4 (a), generic templates).
+- **Masking:** a document is printed by its requirement's label and the day it was filed only. No identity digit or price appears in the loader's JSON (db test with a real `last4` and a priced line) or on the page (render and template tests). The letterhead comes from `loadCompanyLetterhead()`, never the bank.
+- **Print:**
+  - The PDF is light only (light tokens, `color-scheme:light`, no `prefers-color-scheme`), A4, with each part on a new page and nothing loaded from outside the page (CSP `default-src 'none'`). Record values are escaped (template test).
+  - Dates print in IST through `formatDate()`. The sizing path `result_json -> 'rooftop'` and the spec keys match `sizeRooftop()` and `catalogue/specs.ts`.
+  - Print budget: 5 pages, 344 ms cold and under 200 ms warm, against 60 s.
+- **Performance:** the EXPLAIN spike runs under the policies (10,053 packs), with indexes on `(project_id, gate_id, requested_at desc)` and `file_id`. The page's script is 229.1 of 242 kB (builder's run).
+- **Migrations:**
+  - `app.file_purpose_grant()` is J6's 0337 plus one line, and `files_purpose_check` carries every purpose of `main` plus `discom_pack_pdf` (`NOT VALID`, as D2 and F4 did). `main` has added no migration since.
+  - The new unique key on `subsidy_gates (id, project_id, entity_id)` is one line under a J10 comment.
+  - The e2e reset of J4 removes its packs under `session_replication_role = replica`, so the guard and the foreign key do not block it.
+- **Documents:** DATABASE §4.1, §6.6, §7 (indexes and retention beside J1's projects), SECURITY, the Built (J10) record, `print.md`'s Numbers, `db:docs` and `machines:docs` (`build_pack` in use on submit and resubmit) match the code.
+
+**Security suite on this slot's database (Postgres 54331, migrated and seeded by the suite):** see the line below.
+
+**Not checked:**
+- The journeys and the print snapshot: this session cannot sign in. I read `discom-packs.spec.ts` and the `print.spec.ts` case, and I did not run either.
+- The Linux baselines (`discom-packs-card` on three projects, `print-discom-pack`) and J4's changed `subsidy-tab` baselines are not on the branch. The integration prep makes them and the lead looks at them for layout.
+- `pnpm build` and `js-budget` were not run again.
+
+**Notes (not findings):** `packages/db/tests/security/files.test.ts` 59 carries the J10 comment on the `challan_pdf` line instead of above `discom_pack_pdf`. `app.attach_discom_pack()` could also require `p_file = p_pack`, since the worker names the file after the pack (defence in depth; only the worker calls it). The design's "files it as the gate's document" and "the customer's masked documents" are replaced by the brief's own table and labels-only documents, and the Built record says so. J8's DCR certificate number is a named follow-up.
