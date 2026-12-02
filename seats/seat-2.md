@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 02-12-2026 08:46 UTC
+updated: 02-12-2026 09:10 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -122,3 +122,11 @@ run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: report: hr2-attendance-review done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 12 included. Go on to the screens (My attendance, the team and company views, the review queue, regularisation, HR › Offices), the journeys, the measures and the documents of the brief; then report: hr2-attendance-review done.
+
+lane: 338
+role: build
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command done
+note: continue. The lead read the early check (02-12): accepted, its decisions included. Go on to the route POST /api/v1/voice/command and its voice-token entry, the server actions, the card and mode picker on /voice, VoiceRoomMessage command, the worker (commandResponder, COMMAND_SYSTEM, the tool use in packages/voice), the journey and the documents of the brief; then report: vc1-voice-command done. No live vendor call in any test.
