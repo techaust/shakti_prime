@@ -2449,14 +2449,42 @@
       "idx": 349,
       "version": "7",
       "when": 1796209710731,
-      "tag": "0349_ag1_sizing_filter_reasons",
+      "tag": "0349_vc1_voice_command",
       "breakpoints": true
     },
     {
       "idx": 350,
       "version": "7",
       "when": 1796209711731,
-      "tag": "0350_ag1_sizing_reversal",
+      "tag": "0350_vc1_voice_command_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1796215094535,
+      "tag": "0351_vc1_voice_command_one_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1796215104589,
+      "tag": "0352_vc1_voice_command_group_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796215105589,
+      "tag": "0353_ag1_sizing_filter_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796215106589,
+      "tag": "0354_ag1_sizing_reversal",
       "breakpoints": true
     }
   ]

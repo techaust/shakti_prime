@@ -73,6 +73,7 @@ function grantFor(principal: Principal, over: Partial<VoiceSessionGrant> = {}): 
     notAfter: new Date(NOW.getTime() + 15 * 60_000).toISOString(),
     limits: { minutesRemainingToday: 30, paiseRemainingToday: 20_000, maxSessionMinutes: 15 },
     endedSessionIds: [],
+    commandTypes: [],
     ...over,
   };
 }
