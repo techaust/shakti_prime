@@ -36,6 +36,7 @@ import {
   AGENT_FILTER_REASON_VALUES,
   AGENT_ROLES,
   AGENT_RUN_OUTCOME_VALUES,
+  AGENT_DEMOTION_CAUSE_VALUES,
   agentNameKey,
   KNOWLEDGE_FILE_STATE_VALUES,
   KNOWLEDGE_SENSITIVITY_VALUES,
@@ -780,6 +781,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'agentFilterReason':
         return oneOf(AGENT_FILTER_REASON_VALUES, value)
           ? agents(`filterReason.${value}`)
+          : wordsOf(value);
+      case 'agentDemotionCause':
+        return oneOf(AGENT_DEMOTION_CAUSE_VALUES, value)
+          ? agents(`demotionCause.${value}`)
           : wordsOf(value);
       case 'knowledgeState':
         return oneOf(KNOWLEDGE_FILE_STATE_VALUES, value)

@@ -52,6 +52,10 @@ describe('the event catalogue', () => {
   it('subscribes only the types a worker handles (apps/web/src/workers/events/registry.ts)', () => {
     expect(EVENT_TYPES.filter(isSubscribed).sort()).toEqual(
       [
+        // AU1: an agent acted on its own, told to the person it was for; an agent went back to
+        // asking for approval, told to every Executive.
+        'agents.action.executed',
+        'agents.autonomy.demoted',
         // The Caller Co-pilot's brief on demand and the summary of an ended dial (A2).
         'agents.brief.requested',
         'calls.dial.completed',

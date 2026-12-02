@@ -76,6 +76,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
       agent: a.agent,
       actionType: a.actionType,
       autonomy: a.autonomy,
+      refusalReason: a.refusalReason,
       input: a.inputJson,
       accountName: sql<string | null>`coalesce(${acc.name}, ${subjectAccount.name})`,
       accountId: sql<string | null>`coalesce(${acc.id}, ${subjectAccount.id})`,
@@ -149,6 +150,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         subjectName: r.accountName,
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
+        refusalReason: r.refusalReason,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),

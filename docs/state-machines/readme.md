@@ -154,3 +154,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.askDays` | 90 |
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
+| `retention.agentTraceDays` | 30 |
