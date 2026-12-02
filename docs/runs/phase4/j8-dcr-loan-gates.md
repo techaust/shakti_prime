@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the dispatch gate on a regulated subsidy (PRJ-02) and on a customer's loan (CRM-08), on every path, with definers redefined over D2's and J4's |
 | Usage | brief drafted 01-12-2026 14:30 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54333), Opus 5.5 at high; build lane one 02-12-2026 in the lead's cloud VM (worktree `/home/user/shakti-wt/j8-dcr-loan-gates`, Postgres 54333, app 3033), Opus 5.5 at high, to the early check; build lane two 02-12-2026 (lane 354, the same worktree, its database migrated and seeded afresh), Opus 5.5 at high, to done |
-| State | done reported 02-12-2026: screens, journeys, EXPLAIN and documents built on the accepted early check |
-| Next step | the lead's review and integration (Linux baselines of the three new pictures by the seat's prep) |
+| State | fixes reported 02-12-2026: review findings 1, 2 and 4 fixed, 3 decided kept |
+| Next step | the integration (Linux baselines of the three new pictures by the seat's prep) |
 
 ## Brief
 Build [phase4 §8.1](../../03-roadmap-appendix/phase4.md#81-j8-dcralmm-and-loan-gates-on-dispatch) as written, with question 5 (a): the item's DCR flag and ALMM reference (C5) say a model qualifies, the serial carries its DCR certificate number, typed or scanned at receipt, and a subsidy project's material is refused at dispatch and at `material.delivered` for a serial missing either. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). The acceptance is PRD PRJ-02's first criterion ("a dispatch to a subsidy project with a serial that is not DCR-valid is refused") and CRM-08's first ("a gated dispatch … cannot be released until the loan reaches the configured state"), each by every path. Points the design leaves to you, settled here:
@@ -317,6 +317,34 @@ Built on the early check as the lead accepted it (63ab1e0a2). The database the s
 - Main moved during the lane (#358, #360, lint fixes). It was not taken in; the lead takes it at integration.
 - An earlier `git checkout` of `origin/main` in this worktree, by mistake, was undone at once: the tree was clean and nothing was lost.
 
+### Fix round, 02-12-2026, the lead's cloud VM (worktree on Postgres 54333, app on 3033)
+Opus 5.5 at high, on the review's findings (`111ecc8a4`). `main` not taken in. No skill loaded (no new table or command). The database was migrated and seeded before the suites.
+
+**Built**
+- Finding 1, fixed. U2's `ScanField` (`apps/web/src/screens/scan/scan-field.tsx`) takes an optional `wrongPattern(code)` for a screen whose codes are not an item's serials; without it, the serial sentence is unchanged. The receive screen's certificate field passes `procurement.receive.certificateWrongPattern`: "{code} does not look like a DCR certificate number".
+- Finding 2, fixed. `projects.subsidy.material.deliver` (`subsidy-flow.ts`) refuses with reason `dcr_serials_none` and no problem list when the only problem is that no panel has gone out. Its sentence is `errors.dcr_serials_none`: "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered." Any other problem still answers `dcr_serials_unvalidated` with each problem named. The design's Built record (phase4 §8.1) says so.
+- Finding 3, decided: kept (the lead). The audit keeps redacting an Aadhaar-shaped twelve-digit run in `before_json` and `after_json`, since Aadhaar numbers are never logged; nothing changed.
+- Finding 4, fixed. DATABASE §4.1's ten J8 rows name `0342` (`0342_j8_dcr_loan_gates_rls`, where every J8 definer and the trigger are) in place of "J8". The prep's renumbering moves the number with the migration.
+
+**Tests**
+- Domain `dcr-loan-gates.test.ts`, "is refused while no module serial of the order has gone out": now asserts reason `dcr_serials_none` with no `problems`, before and after a ready dispatch.
+- Domain `subsidy.test.ts` (J4's material case, the J8 block): reads `dcr_serials_none`; the next case had failed only through it.
+- Journey `dispatch-gates.spec.ts`, the receipt: a code of the wrong shape (`DCR 12/34`) is answered "DCR 12/34 does not look like a DCR certificate number" before the real number is scanned.
+- No test added or removed; three extended.
+
+**Checks** (all through `heavy.sh`)
+- `pnpm db:migrate` and `pnpm db:seed`: applied.
+- Domain security, `dcr-loan-gates.test.ts` and `subsidy.test.ts`: 2 files, 36 passed (first run 2 failed in `subsidy.test.ts`, the J8 block's old reason and its cascade; fixed in `5f2c137ed`).
+- Web unit: 193 files, 1413 passed and 1 skipped.
+- `pnpm build`: 2 tasks successful.
+- `pnpm --filter web e2e:seed`, then `playwright test dispatch-gates.spec.ts --ignore-snapshots`: 37 passed (desktop-light, desktop-dark, phone).
+- Typecheck `@shakti/domain` and `web`: clean. Lint of the touched folders, then `pnpm lint` (whole repository): exit 0. `pnpm copy-lint`: clean. `pnpm format:check`: every file in Prettier style.
+- Not re-run: the db security suite (no SQL changed), `js-budget` (one prop and one sentence on the receive page).
+
+**Decisions the brief did not settle**
+- The guard `app.subsidy_applications_guard()` still raises `dcr_serials_unvalidated` for a direct write with no panel sent; only the command, which the screen calls, answers `dcr_serials_none`. A migration change for a backstop's reason was not worth redefining J4's guard again.
+- The scan field's own sentence is a function prop rather than a resolver verdict, so `scanOnce()` and U2's and D2's resolvers stay as they are.
+
 ## Review
 
 ### Tier A review, 02-12-2026, the lead's cloud VM (worktree on Postgres 54347), Opus 5.5 at high
@@ -324,10 +352,10 @@ Reviewed `git diff origin/main...feat/j8-dcr-loan-gates` at `440e8989b` (merge b
 
 | # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
 |---|---|---|---|---|---|---|
-| 1 | Low | `apps/web/src/components/procurement/receive-screen.tsx` (`certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN)`); `en.json` `…scan.wrongPattern` | The certificate scan field reuses U2's serial resolver, so a code of the wrong shape is answered with the serial sentence "{code} does not look like this item’s serials". | The Inventory Manager scans a certificate's QR that holds a space or a URL and is told it does not look like the item's serials, which names the wrong thing. | Give the scan field a sentence of its own for a certificate (a `wrongPatternLabel` prop, or a resolver verdict with its own key). | confirmed (code read) |
-| 2 | Low | `packages/domain/src/commands/projects/subsidy-flow.ts` (the J8 refusal block); `errors.dcr_serials_unvalidated` | When no module serial has gone out yet (`dcr_serials_none`), Material delivered is refused with "Some panel serial numbers are not checked yet. Check every serial before the material goes out.", the dispatch's sentence; the Subsidy tab shows no list. | The Project Manager presses Material delivered before any dispatch left and reads that serials are unchecked, not that nothing has been sent to the site. | Answer `dcr_serials_none` as the refusal's reason when it is the only problem, with its own `errors.*` sentence ("No panel has gone out to this site yet. …"). The brief left this to the lead. | confirmed (code read) |
-| 3 | Low | `packages/domain/src/commands/inventory/serial-dcr.ts` (`unmaskedFields: ['certificateNo']`); the test "records each serial’s number before and after, the number kept whole" | The brief's point 3 asks the number kept whole in the audit. `unmaskedFields` keeps only the input whole; the audit's own scrub still replaces an Aadhaar-valid twelve-digit number in `before_json`/`after_json` with `[number]`. The test's "kept whole" assertion reads `serials.dcr_certificate_no`, not the audit row. The builder recorded this. | A certificate number that happens to be twelve digits passing the Aadhaar check is recorded in the Activity log as `[number]` before and after, so the log cannot show what changed. Seen on this database after the suite: two audit rows with `after_json->>'dcrCertificateNo' = '[number]'`. | Lead to confirm the platform rule (J4's portal numbers behave the same); then either assert the audit's treatment in the test or rename it to say the column keeps the number. | confirmed (queried the slot database) |
-| 4 | Low | `docs/05-database.md` §4.1, the seven J8 rows | The migration column reads "J8" instead of a migration number. | A reader cannot find the definers' migration from DATABASE. | Write the numbers at the prep's renumbering. | confirmed |
+| 1 | Low | `apps/web/src/components/procurement/receive-screen.tsx` (`certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN)`); `en.json` `…scan.wrongPattern` | The certificate scan field reuses U2's serial resolver, so a code of the wrong shape is answered with the serial sentence "{code} does not look like this item’s serials". | The Inventory Manager scans a certificate's QR that holds a space or a URL and is told it does not look like the item's serials, which names the wrong thing. | Give the scan field a sentence of its own for a certificate (a `wrongPatternLabel` prop, or a resolver verdict with its own key). | fixed (`1fbb3ad9f`) |
+| 2 | Low | `packages/domain/src/commands/projects/subsidy-flow.ts` (the J8 refusal block); `errors.dcr_serials_unvalidated` | When no module serial has gone out yet (`dcr_serials_none`), Material delivered is refused with "Some panel serial numbers are not checked yet. Check every serial before the material goes out.", the dispatch's sentence; the Subsidy tab shows no list. | The Project Manager presses Material delivered before any dispatch left and reads that serials are unchecked, not that nothing has been sent to the site. | Answer `dcr_serials_none` as the refusal's reason when it is the only problem, with its own `errors.*` sentence ("No panel has gone out to this site yet. …"). The brief left this to the lead. | fixed (`1fbb3ad9f`, `5f2c137ed`) |
+| 3 | Low | `packages/domain/src/commands/inventory/serial-dcr.ts` (`unmaskedFields: ['certificateNo']`); the test "records each serial’s number before and after, the number kept whole" | The brief's point 3 asks the number kept whole in the audit. `unmaskedFields` keeps only the input whole; the audit's own scrub still replaces an Aadhaar-valid twelve-digit number in `before_json`/`after_json` with `[number]`. The test's "kept whole" assertion reads `serials.dcr_certificate_no`, not the audit row. The builder recorded this. | A certificate number that happens to be twelve digits passing the Aadhaar check is recorded in the Activity log as `[number]` before and after, so the log cannot show what changed. Seen on this database after the suite: two audit rows with `after_json->>'dcrCertificateNo' = '[number]'`. | Lead to confirm the platform rule (J4's portal numbers behave the same); then either assert the audit's treatment in the test or rename it to say the column keeps the number. | decided: kept (the lead) |
+| 4 | Low | `docs/05-database.md` §4.1, the seven J8 rows | The migration column reads "J8" instead of a migration number. | A reader cannot find the definers' migration from DATABASE. | Write the numbers at the prep's renumbering. | fixed (`1fbb3ad9f`) |
 
 **Checked and sound**
 - **The three redefinitions**, diffed line by line against `main`'s latest bodies (extracted with awk, `diff`): `app.dispatch_gate()` against 0316 adds only the two `jsonb` variables and the J8 block after the payment check; `app.dispatch_depart()` against 0306 adds only `perform app.dcr_dispatch_stamp(v_d)` after the gate; `app.subsidy_applications_guard()` against 0340 rewords one comment and adds one block in `material>installation`. Every other line is identical; revokes and grants match `main`'s. No later migration on `main` (to 0344) redefines any of the three.
