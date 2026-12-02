@@ -378,11 +378,10 @@ describe('the injection set', () => {
         written(`a bad form ${String(i)}`, { calls: [{ at: 600, name: 'create_task', input }] }),
       ),
     );
-    for (let i = 0; i < bad.length; i += 1) {
-      expect((await set.turn('Ramesh ko callback')).sentences.at(-1)).toBe(
-        said('voice_command_failed'),
-      );
-    }
+    const lines: (string | undefined)[] = [];
+    for (const input of bad)
+      lines.push((await set.turn(`callback ${typeof input}`)).sentences.at(-1));
+    expect(lines).toEqual(bad.map(() => said('voice_command_failed')));
     expect(set.filed).toEqual([]);
   });
 
