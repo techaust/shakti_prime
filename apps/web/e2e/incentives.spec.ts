@@ -54,7 +54,14 @@ test.describe('as HR, incentive rules and statements', () => {
     await dialog.getByLabel('From % of target').fill('80');
     await dialog.getByLabel('Rupees each').fill('500');
     await expectNoAxeViolations(page);
-    await snap(page, 'incentive-rule-publish', { element: dialog });
+    // The month and year start at the current month in India, so the picture masks them.
+    await snap(page, 'incentive-rule-publish', {
+      element: dialog,
+      mask: [
+        dialog.getByLabel('From month', { exact: true }),
+        dialog.getByLabel('Year', { exact: true }),
+      ],
+    });
     await dialog.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByText('Rule published.')).toBeVisible();
 
