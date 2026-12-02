@@ -194,3 +194,11 @@ run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates done
 note: continue. The lead read the early check (63ab1e0a2): accepted as built, with its decisions (J4's two material cases gaining one block each, D2's departDispatch reading the gates, the reference shape of the certificate, the reason on app.serial_dcr_set()). Go on to the screens (the dispatch's gates panel, the receipt's certificate field, the correction, the subsidy panel), their actions through executeCommand()/executeQuery(), en.json and copy-lint's button keys, the journeys and their seed, js-budget, the EXPLAIN spike and the documents; the whole-repository lint and build last. Then report: j8-dcr-loan-gates done.
+
+lane: 357
+role: review
+branch: feat/j10-discom-packs
+run_file: docs/runs/phase4/j10-discom-packs.md
+wait_for: none
+done_when: review: j10-discom-packs done
+note: Tier A review of J10 (built by seat 2), with the slice-reviewer's checklist, the phase4 design's J10 section and the brief: the DISCOM packs built only from J4's subsidy application and J3's checked documents, identity and bank papers only to those who may see them (documents.sensitive.read) and masked in every pack, each pack's PDF rendered light by headless Chromium from an HTML template, every generation a command with its audit row, nothing invented that the client or DISCOM must give (forms, numbering). Run the security suite on your slot's database. Write the findings into the run file's Review section, then review: j10-discom-packs done.
