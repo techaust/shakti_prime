@@ -92,7 +92,7 @@ function arrivalRecord(state: DispatchState, photo: string): DispatchRecord {
 /**
  * `inventory.dispatch.arrive` (F3, docs/03-roadmap-appendix/phase4.md §4 and §8.4; Phase 3's
  * question 7): the field engineer records that the material of a delivery for their own job
- * arrived, with the photo they took at the site (their own checked `arrival_photo`). The
+ * arrived, with the photo they took at the site (their own `arrival_photo`, its upload completed and not refused by its checks). The
  * dispatch machine's `arrive`, a field engineer's `deliver`: `app.dispatch_arrive()` checks the
  * grant and the own-scope rule again (a direct call included), refuses a transfer or a collection
  * and a dispatch not in transit, and runs the delivery body D2's deliver runs, so the order moves

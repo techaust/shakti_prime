@@ -217,11 +217,14 @@ export function siteRecord(accountId: string): Record<string, unknown> {
 
 const ok = <T>(data: T): ApiResult<T> => ({ ok: true, data });
 
-/** F4: an upload as the office's `files` row holds it. */
+/**
+ * F4: an upload as the office's `files` row holds it: `pending` until `complete`, then `scanning`
+ * while its checks run, then `ready`, or `rejected` when the checks refuse it.
+ */
 interface Upload {
   fileId: string;
   photo: PhotoUpload;
-  status: 'pending' | 'scanning';
+  status: 'pending' | 'scanning' | 'ready' | 'rejected';
   /** The store holds the bytes the upload declared. */
   stored: boolean;
   /** The idempotency key of the `complete` that was applied. */
@@ -249,10 +252,19 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   const checkIns = new Map<string, Record<string, unknown>>();
   /** F3: the customers' signatures recorded, by the phone's id. */
   const signatures = new Map<string, Record<string, unknown>>();
-  /** The files usable in a command: those whose upload was completed. */
+  /**
+   * The files usable in a command, as the office's commands and policies take them (F4's
+   * `assertOwnUpload()`, F3's commands): those whose upload completed and whose checks have not
+   * refused them, the checks still running or not.
+   */
   const fileIds = () =>
-    new Set([...uploads.values()].filter((u) => u.status === 'scanning').map((u) => u.fileId));
+    new Set(
+      [...uploads.values()]
+        .filter((u) => u.status !== 'pending' && u.status !== 'rejected')
+        .map((u) => u.fileId),
+    );
   let loseNextComplete = false;
+  let failNextPresign = false;
   let spoilNextSend = false;
   let online = true;
   let loseNextAnswer = false;
@@ -392,7 +404,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       output,
     });
     const refused = (
-      code: 'validation_failed' | 'not_found',
+      code: 'validation_failed' | 'not_found' | 'conflict',
       reason: string,
     ): SyncCommandResult => ({
       ...base,
@@ -510,6 +522,14 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         return applied();
       }
       case 'projects.qc.submit': {
+        // J6's own refusal, answered with its reason (`SyncCommandSpec.refusals`): a newer
+        // version of the step's checklist was published since the phone pulled it.
+        const newest = [...records.values()]
+          .filter((r) => r.collection === 'checklists' && r.record.stepKey === input.milestoneKey)
+          .map((r) => r.record.checklistId);
+        if (newest.length > 0 && !newest.includes(input.checklistId)) {
+          return refused('conflict', 'qc_checklist_changed');
+        }
         const answers = (input.answers ?? []) as { key: string; value: unknown }[];
         const photos = answers.flatMap((a) =>
           Array.isArray(a.value) ? (a.value as string[]) : [],
@@ -682,6 +702,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** F4: `/files/presign`, keyed by the photo's local id: the same file, a fresh address. */
   function presign(photo: PhotoUpload): ApiResult<SignedUpload> {
     if (!online) return { ok: false, reason: 'offline' };
+    if (failNextPresign) {
+      failNextPresign = false;
+      return { ok: false, reason: 'internal', status: 503 };
+    }
     const upload = uploads.get(photo.localId) ?? {
       fileId: officeId(),
       photo,
@@ -719,7 +743,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     if (!online) return { ok: false, reason: 'offline' };
     const upload = [...uploads.values()].find((u) => u.fileId === fileId);
     if (upload === undefined) return { ok: false, reason: 'file_missing', status: 404 };
-    if (upload.status === 'scanning') {
+    if (upload.status !== 'pending') {
       return upload.completeKey === key
         ? ok({ fileId })
         : { ok: false, reason: 'file_upload_transition_not_allowed', status: 409 };
@@ -781,6 +805,16 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     /** F4: the next `complete` is applied here but its answer never reaches the phone. */
     loseNextComplete() {
       loseNextComplete = true;
+    },
+    /** F3: `/files/presign` answers the next call with a server error (503), as on a bad day. */
+    failNextPresign() {
+      failNextPresign = true;
+    },
+    /** F3: a file's checks finish, passing it (`ready`) or refusing it (`rejected`). */
+    checkFile(fileId: string, outcome: 'ready' | 'rejected') {
+      const upload = [...uploads.values()].find((u) => u.fileId === fileId);
+      if (upload?.status !== 'scanning') throw new Error('no upload being checked');
+      upload.status = outcome;
     },
     /** F4: the next bytes sent land other than declared (a PUT cut short), so `complete` refuses. */
     spoilNextSend() {

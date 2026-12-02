@@ -5,8 +5,9 @@ import {
   type ProjectSignatureDto as ProjectSignature,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, notInArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { UNUSABLE_UPLOAD_STATUSES } from '../../files/own-upload';
 import { lockProject } from './project-shared';
 
 type SignatureRow = typeof schema.projectSignatures.$inferSelect;
@@ -27,7 +28,7 @@ function signatureDto(row: SignatureRow): ProjectSignature {
 /**
  * `projects.handover.sign` (F3, docs/03-roadmap-appendix/phase4.md §8.4, docs/runs/phase4/
  * f3-field-jobs.md point 7): the customer's signature at handover, drawn on the phone and uploaded
- * as a PNG (file purpose `signature`, the person's own checked upload), with the signer's name, on
+ * as a PNG (file purpose `signature`, the person's own upload, completed and not refused by its checks), with the signer's name, on
  * the project's `handover` step, by whoever writes the project (a Field Engineer on their own job).
  * Append-only: a new signature replaces the old one for display, and both are kept. Whether the
  * step needs one to be done is J11's; this records it and guards nothing. People only. The audit
@@ -69,14 +70,14 @@ export const signHandover = defineCommand({
           eq(f.id, input.fileId),
           eq(f.entityId, project.entityId),
           eq(f.purpose, 'signature'),
-          eq(f.status, 'ready'),
+          notInArray(f.status, [...UNUSABLE_UPLOAD_STATUSES]),
           eq(f.createdBy, ctx.principal.id),
           isNull(f.deletedAt),
         ),
       )
       .limit(1);
     if (!file) {
-      throw new DomainError('validation_failed', 'not the person’s own checked signature', {
+      throw new DomainError('validation_failed', 'not the person’s own usable signature', {
         reason: 'signature_file',
       });
     }

@@ -2,11 +2,13 @@
 // the table owner, afresh each run: per journey project, in company 1, a confirmed order of a
 // customer of its own with its farmer-pumps project run by the Project Manager, the Field Engineer
 // on it; the survey the engineer filled and submitted on the field app, with a site photo taken at
-// a place and one with no position; and the customer's signature on the handover step. The photos'
-// places and times are what the phone would have read. Fixed ids, so a run replaces the last.
+// a place and one with no position; the customer's signature on the handover step; and a delivery
+// of the order whose arrival the engineer recorded in the app, with a photo taken at the site, from
+// the stock journeys' godown. The photos' places and times are what the phone would have read.
+// Fixed ids, so a run replaces the last.
 // Every name and figure here is a test value for these journeys alone.
 import { asMigrator, tierId } from '@shakti/db/testing';
-import { FIELD_JOBS_JOURNEY, PROJECTS } from '../support/users';
+import { FIELD_JOBS_JOURNEY, PROJECTS, STOCK_JOURNEY } from '../support/users';
 
 const P = '01990000-0000-7000-8000-0000e2f3';
 const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
@@ -47,10 +49,14 @@ export async function ensureFieldJobJourneys(people: {
       await tx`delete from surveys where project_id in (${projects})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`delete from dispatches where id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
       await tx`delete from files where id::text like ${like}`;
       await tx`set local session_replication_role = origin`;
+      const [hub] = await tx<{ id: string }[]>`
+        select id from warehouses where code = ${STOCK_JOURNEY.hub.code}`;
+      if (hub === undefined) throw new Error('the stock journeys make the godown first');
       await tx`insert into accounts (id, type, name, created_by)
         values (${ACCOUNT}, 'farm', ${FIELD_JOBS_JOURNEY.customer}, ${people.executive})
         on conflict (id) do nothing`;
@@ -67,6 +73,7 @@ export async function ensureFieldJobJourneys(people: {
         const survey = id(0x0500 + i);
         const handover = id(0x0400 + i);
         const [placed, unplaced, signed] = [id(0x0600 + i), id(0x0700 + i), id(0x0800 + i)];
+        const arrived = id(0x0c00 + i);
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
                    tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                    tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
@@ -89,7 +96,17 @@ export async function ensureFieldJobJourneys(people: {
           (${unplaced}, ${e}, 'survey_photo', 'journey', ${`journey/${unplaced}.jpg`}, 'site.jpg',
            'image/jpeg', 1, ${SHA}, 'ready', '2098-03-10T05:35:00Z', null, null, null, ${engineer}),
           (${signed}, ${e}, 'signature', 'journey', ${`journey/${signed}.png`}, 'signature.png',
-           'image/png', 1, ${SHA}, 'ready', '2098-03-12T09:00:00Z', 26.91234, 75.78765, 12, ${engineer})`;
+           'image/png', 1, ${SHA}, 'ready', '2098-03-12T09:00:00Z', 26.91234, 75.78765, 12, ${engineer}),
+          (${arrived}, ${e}, 'arrival_photo', 'journey', ${`journey/${arrived}.jpg`}, 'arrival.jpg',
+           'image/jpeg', 1, ${SHA}, 'ready', '2098-03-11T07:15:00Z', 26.91234, 75.78765, 6, ${engineer})`;
+        // The delivery the engineer recorded as arrived in the app; its number is the company's next.
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+                   state, vehicle_no, driver_name, consignment_value, departed_at, delivered_at,
+                   arrival_photo_file_id, created_by)
+          select ${FIELD_JOBS_JOURNEY.dispatchIds[project]}, ${e}, coalesce(max(d.dispatch_no), 0) + 1,
+                 'delivery', ${order}, ${hub.id}, 'delivered', 'RJ01JR1234', 'Journey driver', 0,
+                 '2098-03-11T04:30:00Z', '2098-03-11T07:16:00Z', ${arrived}, ${people.projectManager}
+            from dispatches d where d.entity_id = ${e}`;
         await tx`insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, state,
                    submitted_at, submitted_by, created_by)
           values (${survey}, ${e}, ${projectId}, 'pump', ${engineer}, ${tx.json(ANSWERS)}, 'submitted',

@@ -27,7 +27,8 @@ import { uuidv7 } from './uuid';
  *   answer lost on a weak signal is answered again from the server's record of it and nothing
  *   happens twice. It leaves the outbox only once the server applied it (or had already).
  * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
- *   they choose on the Conflicts screen. A later command for the same record waits behind it.
+ *   they choose on the Conflicts screen. A later command for the same record waits behind it,
+ *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
  * - Each command is the person's who made it. On a shared phone another person's sign-in empties
@@ -36,6 +37,15 @@ import { uuidv7 } from './uuid';
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
+
+/**
+ * F3: the phone's own rows a command carries until the office has it (the customer's signature,
+ * with its signer's name), by the column naming the command's photo; they leave the phone with
+ * the command, applied or discarded by the person.
+ */
+const KEPT_UNTIL_SENT: Readonly<Record<string, { table: string; photoColumn: string }>> = {
+  'projects.handover.sign': { table: SYNC_TABLES.signatures, photoColumn: 'photo_id' },
+};
 
 /** Each collection's table, and the columns the screens look its records up by. */
 const COLLECTION_TABLES = {
@@ -247,6 +257,12 @@ interface CommandBase<N extends string> {
    * command waits in the outbox until each is uploaded, and is sent with the office's ids.
    */
   photos?: readonly string[];
+  /**
+   * F3: the record the command belongs to (a survey photo's survey). While it is in the outbox,
+   * waiting for its photo, sent and not yet answered, or held for the person, that record's later
+   * commands wait behind it: the survey's submit is never sent ahead of its photos.
+   */
+  parentId?: string;
 }
 
 /**
@@ -441,10 +457,25 @@ export function createSyncEngine(
     return new Map(Object.values(COLLECTION_TABLES).map(({ table }) => [table, new Set<string>()]));
   }
 
-  /** Records with a conflict or a refusal waiting for the person: their later commands wait. */
+  /**
+   * Records with a conflict or a refusal waiting for the person: their later commands wait, and
+   * so do those of the record each belongs to (F3: a survey behind a refused photo of it).
+   */
   async function heldRecords(): Promise<Set<string>> {
     const rows = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetch();
-    return new Set(rows.map((r) => r.recordId));
+    return new Set(
+      rows.flatMap((r) => (r.parentId === null ? [r.recordId] : [r.recordId, r.parentId])),
+    );
+  }
+
+  /** F3: the phone's own rows a command carries (`KEPT_UNTIL_SENT`), to leave with it. */
+  async function keptUntilSent(row: OutboxModel): Promise<Model[]> {
+    const kept = KEPT_UNTIL_SENT[row.name];
+    if (kept === undefined || row.photos.length === 0) return [];
+    return database
+      .get<Model>(kept.table)
+      .query(Q.where(kept.photoColumn, Q.oneOf(row.photos)))
+      .fetch();
   }
 
   /** Settles a batch by its answers; says whether one was a refusal for now. */
@@ -462,6 +493,9 @@ export function createSyncEngine(
         if (row === undefined) continue;
         if (result.status === 'applied' || result.status === 'replayed') {
           operations.push(row.prepareDestroyPermanently());
+          for (const own of await keptUntilSent(row)) {
+            operations.push(own.prepareDestroyPermanently());
+          }
         } else if (result.status === 'conflict') {
           operations.push(
             row.prepareUpdate((r) => {
@@ -604,7 +638,12 @@ export function createSyncEngine(
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
-        if (held.has(row.recordId) || tried.has(row.id)) continue;
+        const blocked = held.has(row.recordId) || tried.has(row.id);
+        // F3: while a command of a record that belongs to another is in the outbox (a survey's
+        // photo waiting for its upload, or sent in this round and not yet answered), the other's
+        // later commands wait: the office holds a batch's commands only by their own record.
+        if (row.parentId !== null) held.add(row.parentId);
+        if (blocked) continue;
         const input = await withPhotos(row);
         if (input === 'offline') return { kind: 'offline' };
         if (input === 'missing') {
@@ -692,6 +731,7 @@ export function createSyncEngine(
           if (command.photos !== undefined && command.photos.length > 0) {
             row._setRaw('photos', JSON.stringify(command.photos));
           }
+          if (command.parentId !== undefined) row._setRaw('parent_id', command.parentId);
         });
       });
       await refreshStatus();
@@ -801,9 +841,13 @@ export function createSyncEngine(
               editedAt: Object.fromEntries(Object.keys(editedAt).map((f) => [f, clientTime])),
             }
           : input;
+      const own = await keptUntilSent(row);
       await database.write(async () => {
         if (choice === 'theirs' || row.status === 'rejected') {
-          await row.destroyPermanently();
+          await database.batch(
+            row.prepareDestroyPermanently(),
+            ...own.map((r) => r.prepareDestroyPermanently()),
+          );
           return;
         }
         await row.update((r) => {

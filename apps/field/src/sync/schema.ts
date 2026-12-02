@@ -127,6 +127,16 @@ export const PHOTO_ACCURACY_COLUMN = {
 /** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */
 export const OUTBOX_PHOTOS_COLUMN = { name: 'photos', type: 'string', isOptional: true } as const;
 
+/**
+ * F3: the record an outbox command belongs to (a survey photo's survey): while the command is in
+ * the outbox, that record's later commands wait behind it (the survey's submit behind its photos).
+ */
+export const OUTBOX_PARENT_COLUMN = {
+  name: 'parent_id',
+  type: 'string',
+  isOptional: true,
+} as const;
+
 export const fieldSchema = appSchema({
   version: 3,
   tables: [
@@ -163,6 +173,7 @@ export const fieldSchema = appSchema({
         { name: 'kept', type: 'string', isOptional: true },
         { name: 'attempts', type: 'number' },
         OUTBOX_PHOTOS_COLUMN,
+        OUTBOX_PARENT_COLUMN,
       ],
     }),
     // Version 2's tables as F4 made them; F3 adds the photo's accuracy (version 3).

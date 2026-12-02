@@ -12,8 +12,10 @@ import { FIELD_JOBS_JOURNEY } from './support/users';
 // project page's Survey tab shows the survey a Field Engineer filled and submitted on the field
 // app, its answers in the sizing form's words, and its photos with where and when each was taken
 // (one with no position, said plainly); the Steps tab shows the customer's signature beside the
-// handover step with its place and time. The seed writes the survey and the signature as the app
-// would have sent them (`e2e/setup/field-jobs.ts`). No name or figure here is client data.
+// handover step with its place and time; D2's dispatch sheet names who recorded a delivery's
+// arrival in the app, with its photo's place and time. The seed writes the survey, the signature
+// and the arrival as the app would have sent them (`e2e/setup/field-jobs.ts`). No name or figure
+// here is client data.
 
 function href(tab: 'milestones' | 'survey'): string {
   return `/projects/${String(FIELD_JOBS_JOURNEY.entityId)}/${FIELD_JOBS_JOURNEY.ids[projectName()]}?tab=${tab}`;
@@ -61,6 +63,36 @@ test.describe('a survey and a signature from the field app, read by the Project 
     await expect(page.getByRole('button', { name: 'Open signature' })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'field-signature');
+  });
+});
+
+test.describe('a delivery whose arrival was recorded in the field app, read by the office', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('names who recorded the arrival in the app, with where and when its photo was taken', async ({
+    page,
+  }) => {
+    await page.goto(`/inventory/dispatch/${FIELD_JOBS_JOURNEY.dispatchIds[projectName()]}`);
+    await expect(page.getByText('Delivered', { exact: true }).first()).toBeVisible();
+    const arrival = page
+      .locator('dt', { hasText: /^Arrival recorded in the field app by$/ })
+      .locator('xpath=following-sibling::dd[1]');
+    await expect(arrival).toBeVisible();
+    await expect(
+      arrival.getByText(/^Taken .+ at 26\.91234, 75\.78765, within 6 metres$/),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    // The dispatch's number is the company's next when the seed ran, and it was made then, so its
+    // number and times are masked.
+    await snap(page, 'field-arrival', {
+      mask: [
+        page.getByRole('heading', { level: 1 }),
+        page.locator('time'),
+        page
+          .locator('dt', { hasText: /^Challan number$/ })
+          .locator('xpath=following-sibling::dd[1]'),
+      ],
+    });
   });
 });
 

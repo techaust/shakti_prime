@@ -117,6 +117,8 @@ export async function addSurveyPhoto(
       ...(args.sitePhoto ? { requirementCode: 'site_photos' } : {}),
     },
     photos: [local],
+    // The survey's submit waits until the photo has joined it (or the person has seen why not).
+    parentId: args.surveyId,
   });
   return photoId;
 }
@@ -130,6 +132,7 @@ export function removeSurveyPhoto(
     collection: 'survey_photos',
     name: 'projects.survey.photo.remove',
     input: { ...args },
+    parentId: args.surveyId,
   });
 }
 

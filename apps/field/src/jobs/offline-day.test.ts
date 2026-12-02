@@ -241,6 +241,9 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       [false, true],
     ]);
     expect(todaysVisits(offline, new Date(office.now()))[0]?.done).toBe(true);
+    // The signature with its signer's name stays on the phone only until it is sent.
+    const signatures = engine.database.get(SYNC_TABLES.signatures);
+    expect(await signatures.query().fetchCount()).toBe(1);
     expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
     expect(office.effects).toEqual([]);
     // Every photo was copied out of the camera's cache; the signature written there.
@@ -274,6 +277,8 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       'survey_photo',
       'survey_photo',
     ]);
+    // Each command was applied while its photo's checks were still running, as the office's rule
+    // takes it (a file whose upload completed and that its checks have not refused).
     for (const u of uploads) expect(u.status).toBe('scanning');
     const arrival = uploads.find((u) => u.photo.purpose === 'arrival_photo');
     expect(arrival?.photo.capture).toEqual({
@@ -294,9 +299,10 @@ describe("an engineer's day with no signal (FLD-01)", () => {
     // Each copy in the documents folder is deleted once the office has the photo.
     expect(files.dropped).toHaveLength(5);
 
-    // Nothing waits, and another sync sends nothing again.
+    // Nothing waits, the signature's row has left the phone, and another sync sends nothing again.
     const pushes = office.pushes.length;
     expect(await engine.waitingCommands()).toEqual([]);
+    expect(await signatures.query().fetchCount()).toBe(0);
     expect(await engine.syncOnce()).toMatchObject({ kind: 'done', sent: 0 });
     expect(office.pushes).toHaveLength(pushes);
     const after = await records(engine);
@@ -398,5 +404,228 @@ describe('two phones editing one survey', () => {
       mine: { text: '29' },
       office: { text: '32' },
     });
+  });
+});
+
+/** A pump survey answered in full on the phone, offline, with two photos, then submitted. */
+async function surveyOffline(engine: SyncEngine, office: FakeOffice, j: Job): Promise<string> {
+  const surveyId = engine.newRecordId();
+  await saveSurveyAnswers(engine, {
+    entityId: 2,
+    projectId: j.projectId,
+    surveyId,
+    answers: ANSWERS,
+    edited: Object.keys(ANSWERS),
+  });
+  for (const [i, sitePhoto] of [true, false].entries()) {
+    await addSurveyPhoto(engine, {
+      entityId: 2,
+      projectId: j.projectId,
+      surveyId,
+      photo: photo(`survey-${String(i)}`),
+      position: HERE,
+      at: new Date(office.now()).toISOString(),
+      sitePhoto,
+    });
+  }
+  await submitSurvey(engine, { entityId: 2, projectId: j.projectId, surveyId });
+  return surveyId;
+}
+
+/** A command waiting for the person, as the Conflicts screen describes it. */
+async function firstToCheck(engine: SyncEngine) {
+  const [item] = await engine.toCheck();
+  if (item === undefined) throw new Error('nothing to check');
+  return {
+    item,
+    view: describeConflict({
+      name: item.name,
+      status: item.status,
+      reason: item.reason,
+      input: item.input,
+      server: item.server,
+      kept: item.kept,
+    }),
+  };
+}
+
+describe('a survey whose photo cannot be uploaded at first', () => {
+  it('sends the submit only after every photo has joined the survey', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await surveyOffline(engine, office, j);
+    office.setOnline(true);
+    // The first photo's upload address is refused once (a server error); the second goes.
+    office.failNextPresign();
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'projects.survey.save',
+      'projects.survey.photo.add',
+      'projects.survey.photo.add',
+      'projects.survey.submit',
+    ]);
+    // Never in the same push as a photo of it, so the office never holds one behind the other.
+    const submitted = office.pushes.find((batch) =>
+      batch.some((c) => c.name === 'projects.survey.submit'),
+    );
+    expect(submitted?.map((c) => c.name)).toEqual(['projects.survey.submit']);
+    const photos = [...office.records.values()].filter((r) => r.collection === 'survey_photos');
+    expect(photos).toHaveLength(2);
+  });
+
+  it('keeps the submit waiting while a photo of it waits for the person', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await surveyOffline(engine, office, j);
+    const [first] = await engine
+      .waitingCommands()
+      .then((rows) => rows.filter((r) => r.name === 'projects.survey.photo.add'));
+    // The phone lost the first photo (its folder emptied) before it was sent.
+    const kept = await engine.database
+      .get(SYNC_TABLES.photos)
+      .find(String(first?.photos[0]))
+      .then((p) => String(p._getRaw('uri')));
+    office.loseOnPhone(kept);
+    office.setOnline(true);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 1 });
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'projects.survey.save',
+      'projects.survey.photo.add',
+    ]);
+    expect((await firstToCheck(engine)).view.why).toBe('conflicts.refused.photo_missing');
+    // The person has seen it and lets it go: the submit goes with the next sync.
+    const { item } = await firstToCheck(engine);
+    await engine.resolve(item.id, 'theirs');
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(office.effects.at(-1)?.name).toBe('projects.survey.submit');
+  });
+});
+
+describe('a photo the office’s checks refused', () => {
+  it('refuses the command naming it, and shows why to check', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await recordArrival(engine, {
+      entityId: 2,
+      projectId: j.projectId,
+      dispatchId: j.dispatchId,
+      photo: photo('arrival'),
+      position: HERE,
+      at: new Date(office.now()).toISOString(),
+    });
+    office.setOnline(true);
+    // The upload completes at the office, but its answer is lost; the checks then refuse the file.
+    office.loseNextComplete();
+    expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
+    const [upload] = [...office.uploads.values()];
+    office.checkFile(String(upload?.fileId), 'rejected');
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 1 });
+    expect(office.effects).toEqual([]);
+    const { view } = await firstToCheck(engine);
+    expect(view).toMatchObject({
+      title: 'conflicts.commands.arrive',
+      why: 'conflicts.refused.arrival_photo_missing',
+    });
+  });
+
+  it('takes a photo whose checks passed, as one still being checked', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await recordArrival(engine, {
+      entityId: 2,
+      projectId: j.projectId,
+      dispatchId: j.dispatchId,
+      photo: photo('arrival'),
+      position: HERE,
+      at: new Date(office.now()).toISOString(),
+    });
+    office.setOnline(true);
+    office.loseNextComplete();
+    expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
+    const [upload] = [...office.uploads.values()];
+    office.checkFile(String(upload?.fileId), 'ready');
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(office.effects.map((e) => e.name)).toEqual(['inventory.dispatch.arrive']);
+  });
+});
+
+describe('a checklist the office replaced', () => {
+  it('is refused with its own reason, which the person reads in plain words', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const engine = phone(office);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await submitChecklist(engine, {
+      entityId: 2,
+      projectId: j.projectId,
+      milestoneId: j.installStep,
+      milestoneKey: 'install',
+      checklistId: j.checklistId,
+      answers: [{ key: 'earthing', value: true }],
+    });
+    // The office publishes a newer version of the step's checklist before the phone has signal.
+    const newer = [...office.records.values()].find((r) => r.collection === 'checklists');
+    if (newer === undefined) throw new Error('no checklist');
+    office.put('checklists', newer.id, { ...newer.record, checklistId: officeId(), version: 2 });
+    office.setOnline(true);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 1 });
+    const { view } = await firstToCheck(engine);
+    expect(view).toMatchObject({
+      title: 'conflicts.commands.submitChecklist',
+      why: 'conflicts.refused.qc_checklist_changed',
+    });
+  });
+});
+
+describe('a signature the office refused', () => {
+  it('leaves the phone with its command once the person has seen it', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const files = memoryFiles();
+    const engine = phone(office, files);
+    await engine.syncOnce();
+    office.setOnline(false);
+    await recordSignature(engine, files, {
+      entityId: 2,
+      projectId: j.projectId,
+      handoverStepId: j.handoverStep,
+      strokes: [
+        [
+          { x: 10, y: 10 },
+          { x: 90, y: 40 },
+        ],
+      ],
+      pad: { width: 100, height: 50 },
+      signerName: 'Bhanwar Lal',
+      position: HERE,
+      at: new Date(office.now()).toISOString(),
+      owner: '',
+    });
+    office.setOnline(true);
+    office.loseNextComplete();
+    expect(await engine.syncOnce()).toEqual({ kind: 'offline' });
+    const [upload] = [...office.uploads.values()];
+    office.checkFile(String(upload?.fileId), 'rejected');
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 1 });
+    const signatures = engine.database.get(SYNC_TABLES.signatures);
+    // Still on the phone while the person has not seen the refusal.
+    expect(await signatures.query().fetchCount()).toBe(1);
+    const { item, view } = await firstToCheck(engine);
+    expect(view.why).toBe('conflicts.refused.signature_file');
+    await engine.resolve(item.id, 'theirs');
+    expect(await signatures.query().fetchCount()).toBe(0);
   });
 });
