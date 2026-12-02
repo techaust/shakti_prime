@@ -425,6 +425,45 @@ Found by the new Offices journey and fixed: on the phone, axe failed `label-cont
 - None of the round's findings is left. The aged-database failures of the done report did not recur in this round's suite run; they remain possible on this slot's database after more journey seeds, and the integration prep's fresh database clears them.
 - The empty commit `358cf132f` marks the point where the round's checks were green; its changes are in `d8669e543` and `d2cc58b77`.
 
+### Integration prep, 02-12-2026, prep lane (cloud VM, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54331, app 3031; `integrate.sh` on 54340)
+Opus 5.5 at high. `main` `cbff63f3d` (J6 #356, J4 #357, the lint in seven parts #358, Chromium 158 #342) was taken in by the merge commit `8e3cb23dc`, from the pre-merge commit `60d4b67e4` (saved in `../hr2-attendance-review-premerge.sha`), as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says. The lead's fix round `60d4b67e4` was not checked again.
+- **Conflicts:** twelve. `en.json` went through `merge-json.py` (no key changed on both sides), the copy-lint config through `merge-copylint.py`, and the machine registry and `screens/contract-values.ts` through `merge-union.py` (three hunks, each read: HR2's `regularisation` machine beside J6's `qc_inspection` and J4's `project_surya_ghar` and `subsidy_gate`; HR2's and J6's contract types). The generated data documents and the migration meta took `main`'s side, then `renumber-migrations.mjs` and `db:docs` rewrote them.
+- **`js-budget.json`:** three hunks, where HR2 and J6 or J4 had each raised `/admin/integrations`, `/price-master`, `/inventory/hubs` and `/inventory/serials/[id]` by 1 kB from the same base. `main`'s side was kept, then the merged build measured (below).
+- **Install:** `pnpm install --offline --frozen-lockfile` failed (`ERR_PNPM_NO_OFFLINE_META` for `@anthropic-ai/sdk`: the VM's store lacks its metadata), so `pnpm install --frozen-lockfile` ran, as `integrate.sh`'s install step does. The lockfile is `main`'s; only `@sparticuz/chromium` moved (153 to 158). The renumbering ran again after the install.
+- **`.env`:** every key of the merged `.env.example` is present; every URL stays on 54331.
+
+**Migrations:** `renumber-migrations.mjs origin/main 60d4b67e4` moved HR2's four after J4's 0340 (journal time 1796170586880), each SQL file as written (compared byte for byte):
+- 0336_hr2_attendance_review → **0341** (1796196683911)
+- 0337_hr2_attendance_review_rls → **0342** (1796196702058)
+- 0338_hr2_attendance_people → **0343** (1796201249841)
+- 0339_hr2_regularisation_decided_at → **0344** (1796209709731)
+
+`pnpm db:generate`: "No schema changes, nothing to migrate". DATABASE's eight HR2 lines (§4.1's five definers, §6.8's `attendance_events`, `regularisations` and `attendance_event_reviews`) now cite 0341 to 0344; `db:docs` ran after that edit. The code cites no number.
+
+**Redefinitions checked against `main`'s latest:**
+
+| Object | `main`'s latest | Result |
+|---|---|---|
+| HR2's functions: `app.attendance_manages`, `attendance_covers`, `attendance_roster`, `attendance_leave_days`, `attendance_person` (0342), `attendance_people` (0343), `app.regularisations_guard` (0342, again in 0344), `app.attendance_event_reviews_check` (0342) | none | New names; no migration on `main` defines any of them. 0344 redefines only HR2's own guard. |
+| `app.platform_only_permissions()` | J9's 0328 | Not redefined by HR2 (no platform-only key). |
+| F4's attendance definers and policies (0317, 0318), FN5's expense guards (0335), HR1's `app.hr_manages()` and `app.leave_requests_guard()` | as on `main` | Not redefined. HR2 adds the policy `attendance_events_team_read` beside F4's and the key `attendance_events_id_entity_unique`; neither name is used on `main`. |
+| `app.file_purpose_grant()`, `files_purpose_check` | J6's 0337 (`qc_photo`) | Not redefined by HR2; no `files` policy changes. |
+| Check constraints | — | Only on HR2's own two tables (`regularisations_*`, `attendance_event_reviews_*`). |
+| Foreign keys | — | Only on HR2's own two tables, to entities, principals, employees `(id, entity_id)` and attendance events `(id, entity_id)`; none on a customer or lead. J6's and J4's migrations (0336 to 0340) touch no HR table. |
+
+**Shared lists, a key used twice:**
+- **Fixed, the matrix fixture's offsets** (`e012d547d`): HR2's three regularisations and its review used `per(e, 0xd8)` to `0xdb`, which J4's project, application, gate and event use too. They are other tables, so nothing failed, but it is T1's clash: HR2's rows now use the free 0xcb to 0xce, with a comment.
+- **Fixed, the typecheck right after the merge** (`e012d547d`): `nav.ts` imported `ClipboardCheck` twice (HR2's Team attendance and J6's Checklists, no conflict marker), `TS2300`. HR2's import was removed; both entries keep the icon (one in the work group, one in admin), which the lead may want to tell apart.
+- None found in: `en.json`, the copy-lint config and `js-budget.json` (parsed for duplicate keys); the menu's ids and hrefs; the permission catalogue, its seed and the role grants (each key no more often than on either side); the command and machine registries; the testing lists; the audit labels and field kinds (`screens/audit.ts`: HR2's seven fields once each; `catalogue.pump_curve.set` twice is `main`'s, in two maps); the journey users (HR2 adds none; its seed's ids come from `newId()`).
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, never the e2e step):
+- **`install lint format copylint generated typecheck`** (on `e012d547d`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`. contracts 27 files, 349; db 16 files, 198; domain 139 files, 3,575; web 194 files, 1,425 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 88 files, 2,791 passed; domain 143 files, 2,100 passed; web 52 files, 595 passed, 2 skipped. `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`:** the first run ended `=== INTEGRATION FAILED`, on `jsbudget` alone: `/price-master` 254.2 of 254 kB and `/admin/integrations` 248.4 of 248 kB, the shared menu carrying HR2's three entries beside J6's Checklists and J4's Subsidy approvals. Both raised by 1 kB with the measure in the reason (`fbd506222`). Run again: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit: "All found vulnerabilities were already reviewed" (5 moderate, ignored), nothing new. jsbudget: "Every page is within its budget (107 pages)"; closest to their budgets `/price-master` 254.2 of 255, `/admin/integrations` 248.4 of 249, `/leads` 251.8 of 252, `/converting` 213.8 of 214. gitleaks: 26 commits scanned, no leaks.
+
+**Journeys and Linux baselines:** in progress.
+
 ## Review
 
 ### 02-12-2026, cloud review lane (slice-reviewer, Opus 5.5 at high)
