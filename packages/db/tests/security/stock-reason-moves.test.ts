@@ -174,6 +174,48 @@ const U2_MOVES: (MoveRow & { reverses_reason: string })[] = [
   },
 ];
 
+/**
+ * D2's opening of `pick` and `issue` (d2-dispatch): a pick from storage to the hub's dispatch bin
+ * (the serial `picked`), put back by its own reversal; an issue out of the company on a delivery's
+ * departure (the serial `in_transit`) or into the transit hub's bin on a transfer's (the serial in
+ * stock there). Only the dispatch definers post them (`app.dispatch_movement_check()`), so their
+ * behaviour is tested through the dispatch, in packages/domain/tests/commands/dispatch.test.ts.
+ */
+const D2_MOVES: (MoveRow & { reverses_reason: string })[] = [
+  {
+    reason: 'issue',
+    direction: 'out',
+    reverses_reason: '',
+    from_states: ['picked'],
+    creates: false,
+    to_state: 'in_transit',
+  },
+  {
+    reason: 'issue',
+    direction: 'transfer',
+    reverses_reason: '',
+    from_states: ['picked'],
+    creates: false,
+    to_state: 'in_stock',
+  },
+  {
+    reason: 'pick',
+    direction: 'transfer',
+    reverses_reason: '',
+    from_states: ['in_stock', 'reserved'],
+    creates: false,
+    to_state: 'picked',
+  },
+  {
+    reason: 'reversal',
+    direction: 'transfer',
+    reverses_reason: 'pick',
+    from_states: ['picked'],
+    creates: false,
+    to_state: 'in_stock',
+  },
+];
+
 const LONG_AGO = '2020-01-01T00:00:00Z';
 
 /** A list of states as a Postgres array literal (states hold no comma, quote or brace). */
@@ -408,6 +450,18 @@ describe('app.stock_reason_moves, the directions and serial rules', () => {
         to_state: r.to_state,
       }));
     expect(u2).toEqual(U2_MOVES);
+    // D2's, as its opening wrote them.
+    const d2 = rows
+      .filter((r) => r.opened_by === 'd2-dispatch')
+      .map((r) => ({
+        reason: r.reason,
+        direction: r.direction,
+        reverses_reason: r.reverses_reason,
+        from_states: r.from_states,
+        creates: r.creates,
+        to_state: r.to_state,
+      }));
+    expect(d2).toEqual(D2_MOVES);
   });
 
   it('refuses a row the ledger could never post', async () => {

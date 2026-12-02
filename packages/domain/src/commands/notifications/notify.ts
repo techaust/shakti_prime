@@ -105,6 +105,24 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `order_credit_held:${input.eventId}`,
       }));
     }
+    case 'inventory.eway.alert': {
+      // D2: the dispatch's maker and the company's Inventory Managers, while it is on the road;
+      // one notice a stage of each bill (the watch marks the stage, an extension is a new bill).
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_eway_people(${input.entityId}::smallint, ${input.dispatchId}::uuid,
+                                          ${input.createdBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      const type = input.stage === 'lapsed' ? 'eway_bill_lapsed' : 'eway_bill_lapsing';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'dispatch',
+        subjectId: input.dispatchId,
+        payload: {},
+        dedupeKey: `${type}:${input.ewayBillId}`,
+      }));
+    }
     case 'inventory.reservation.expiring': {
       // The order's owner and the company's Inventory Managers, while the order is open; one
       // notice per reminder (an extension's reminder is a new event).
@@ -305,6 +323,40 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `loan_rejected:${input.loanId}`,
         },
       ];
+    }
+    case 'agents.action.executed': {
+      // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
+      // owner now; once an action. A proposal about a customer has no lead to point at and is
+      // never run on its own (`REVERSALS`), so it tells no one.
+      if (input.subjectType !== 'opportunity') return [];
+      const lead = await leadNow(ctx, input.entityId, input.subjectId);
+      const userId = input.assigneeId ?? lead?.ownerId ?? null;
+      if (lead === undefined || userId === null) return [];
+      return [
+        {
+          userId,
+          type: 'agent_acted',
+          subjectType: 'opportunity',
+          subjectId: input.subjectId,
+          payload: { accountId: lead.accountId, opportunityId: input.subjectId },
+          dedupeKey: `agent_acted:${input.actionId}`,
+        },
+      ];
+    }
+    case 'agents.autonomy.demoted': {
+      // AU1: an action type went back to asking for approval: every Executive of the company,
+      // once a demotion.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_executives(${input.entityId}::smallint)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'agent_demoted',
+        subjectType: 'agent_config',
+        subjectId: input.configId,
+        payload: { agent: input.agent, actionType: input.actionType },
+        dedupeKey: `agent_demoted:${input.eventId}`,
+      }));
     }
   }
 }

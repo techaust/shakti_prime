@@ -10,6 +10,7 @@ import {
   Building2,
   // HR1 people and leave
   CalendarDays,
+  ReceiptText,
   CalendarRange,
   Clock,
   IdCard,
@@ -51,6 +52,8 @@ import {
   Wallet,
   Warehouse,
   Workflow,
+  // TC3 reconciliation
+  Link2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -306,6 +309,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
   },
+  // D2: Inventory › Dispatch, beside U2's Procurement (docs/03-roadmap-appendix/phase3.md §8.1).
+  {
+    id: 'inventory-dispatch',
+    href: '/inventory/dispatch',
+    label: 'inventoryDispatch',
+    // An icon the menu already ships, so the shell every page loads grows by no icon.
+    icon: Boxes,
+    group: 'work',
+    // listDispatches reads a company's dispatches with inventory.stock.read or
+    // inventory.dispatch.write for the company; every dispatcher reads stock too.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
   {
     id: 'inventory-stock',
@@ -381,6 +396,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
   },
+  // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
+  // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
+  // monthly payments (finance.payment.write); listExpenseClaims reads under the claims' policies.
+  {
+    id: 'finance-expenses',
+    href: '/finance/expenses',
+    label: 'financeExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'finance.expense.approve', scope: 'team' },
+      { key: 'finance.expense.verify', scope: 'entity' },
+      { key: 'finance.payment.write', scope: 'entity' },
+    ],
+  },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
     id: 'inventory-warranty',
@@ -411,6 +442,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
+  // claims its own expenses.
+  {
+    id: 'my-expenses',
+    href: '/expenses',
+    label: 'myExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',
@@ -560,6 +601,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: BookCheck,
     group: 'work',
     // tally.snapshot.confirm
+    requires: [{ key: 'finance.recon.write', scope: 'entity' }],
+  },
+  // TC3: the Tally records waiting for Accounts (finance.recon.link and .unlink).
+  {
+    id: 'reconciliation',
+    href: '/finance/reconciliation',
+    label: 'reconciliation',
+    icon: Link2,
+    group: 'work',
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end

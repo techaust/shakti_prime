@@ -64,7 +64,10 @@ jobs:
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
       # (owner, 13-10-2026): `checks_path` below, kept equal to the one in checks-ok-lapse.yml
       # (apps/web/src/merge-workflows.test.ts), and the `scripts` of any package.json, so a
-      # dependency bump still merges on green.
+      # dependency bump still merges on green. The agents' prompts, their eval and injection sets,
+      # their defaults, the model wrapper and models, and the live eval scripts are among them
+      # (AU1, phase 6 question 6 (a)): such a change waits for the owner, who reads the live
+      # evals (agent-evals.yml) first.
       MERGE_RULE: |
         def major: ltrimstr("v") | split(".")[0];
         def same_major:
@@ -78,7 +81,11 @@ jobs:
           or . == ".gitleaksignore"
           or . == "pnpm-workspace.yaml"
           or test("(^|/)js-budget\\.json$")
-          or test("(^|/)lighthouserc\\.json$");
+          or test("(^|/)lighthouserc\\.json$")
+          or test("^packages/domain/src/ai/.+/prompt\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
+          or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
           + [$scripts[] | "\(.) (scripts)"]

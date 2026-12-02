@@ -18,16 +18,24 @@ export const CheckInRequest = z
     type: AttendanceEventTypeSchema,
     at: z.iso.datetime(),
     geo: GeoPointSchema,
-    /** A `selfie` file already completed through `/files/:id/complete`. */
+    /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,
+    /** A site check-in: the customer site of the visit, and its project the person is on. */
     siteId: IdSchema.optional(),
     projectId: IdSchema.optional(),
   })
   .strict()
-  .refine((v) => !v.type.startsWith('site_') || v.siteId !== undefined, {
-    message: 'a site check-in names the site',
-    path: ['siteId'],
-  });
+  .refine(
+    (v) =>
+      v.type.startsWith('site_')
+        ? v.siteId !== undefined && v.projectId !== undefined
+        : v.siteId === undefined && v.projectId === undefined,
+    {
+      message:
+        'a site check-in names the project and site of the visit; an office one names neither',
+      path: ['siteId'],
+    },
+  );
 export type CheckInRequest = z.infer<typeof CheckInRequest>;
 
 /**

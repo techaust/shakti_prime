@@ -9,6 +9,9 @@ import {
   SetAgentConfigInput,
   SetKillSwitchInput,
   ShadowReportInput,
+  SignOffPromotionInput,
+  AgentSettingsInput,
+  type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
   type InboxCountDto,
@@ -31,6 +34,7 @@ import {
   setAgentConfig as setAgentConfigCommand,
   setKillSwitch as setKillSwitchCommand,
   loadShadowReport as shadowReportQuery,
+  signOffPromotion as signOffPromotionCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { inboxCountKey, inboxCounts } from './inbox-count-cache';
@@ -131,14 +135,21 @@ export async function dismissSuggestion(
   return decide('dismissSuggestion', InboxItemRefInput, dismissCommand, rawInput, idempotencyKey);
 }
 
-/** The agents at the level being viewed: the company chosen, or the group. */
-export async function agentSettings(): Promise<ActionResult<AgentSettingsDto>> {
+/**
+ * The agents at the level being viewed: the company chosen, or the group; or one company the
+ * caller works in, named by `entityId` (AU1: a demotion notice opens its company).
+ */
+export async function agentSettings(rawInput?: unknown): Promise<ActionResult<AgentSettingsDto>> {
   return toResult('agentSettings', async () => {
     const principal = await signedIn();
+    const input = parseInput(AgentSettingsInput, rawInput ?? {});
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => loadAgentSettingsQuery(context), {
-      name: 'agentSettings',
-    });
+    return executeQuery(
+      principal,
+      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+      (context) => loadAgentSettingsQuery(context),
+      { name: 'agentSettings' },
+    );
   });
 }
 
@@ -210,6 +221,28 @@ export async function setKillSwitch(
     rawInput,
     idempotencyKey,
   );
+}
+
+/**
+ * AU1: the Executive's sign-off that one agent's action type runs on its own in one company, in a
+ * request for that company; the command counts the figures again and refuses below the rule.
+ */
+export async function signOffPromotion(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PromotionSignoffDto>> {
+  return toResult('signOffPromotion', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SignOffPromotionInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      signOffPromotionCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
 }
 
 /** Routed work the person has dealt with leaves their inbox. */
