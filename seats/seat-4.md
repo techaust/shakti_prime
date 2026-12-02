@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 09:10 UTC
+updated: 02-12-2026 09:35 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -154,3 +154,11 @@ run_file: docs/runs/phase6/ag1-sizing-agent.md
 wait_for: none
 done_when: report: ag1-sizing-agent done
 note: continue. The lead read the early check (02-12): accepted, assumptions 1 to 11 included. Go on to the Inbox card's quote panel, the builder's suggestion mode, sizing-agent.spec.ts and its seed, and the design's "Built (AG1)" record; then report: ag1-sizing-agent done.
+
+lane: 339
+role: build
+branch: feat/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: report: j8-dcr-loan-gates early check
+note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): J4 (#357), D2 and J2 are on main.

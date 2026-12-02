@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 02-12-2026 08:38 UTC
+updated: 02-12-2026 09:35 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -178,3 +178,11 @@ run_file: docs/runs/phase4/j7-whatsapp-documents.md
 wait_for: none
 done_when: report: j7-whatsapp-documents ahead-prepped
 note: J7 merges right after J4 (#357, head ee4ac67c5; use exactly that commit, which holds main ffba9af06). J7 was prepped on c17dedb5 (D2): take origin/feat/j4-subsidy at ee4ac67c5, then renumber J7's migrations after J4's 0340; delete any stale 03xx_j7_* file and check the journal. Carry every line of the latest version in each of J7's redefinitions: app.platform_only_permissions() (J9's 0328 is the latest: TC3's list plus projects.reminders.process; J7 adds documents.classify), app.file_purpose_grant() and files_purpose_check (J6's 0337), the notice checks (AU1's 0322), the WhatsApp milestone functions if J7 touches them (J9's 0331). Drop J7's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j7-whatsapp-documents ahead-prepped".
+
+lane: 340
+role: build
+branch: feat/f3-field-jobs
+run_file: docs/runs/phase4/f3-field-jobs.md
+wait_for: none
+done_when: report: f3-field-jobs early check
+note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4, J6 and D2 are on main. Before you build, add expo-file-system to apps/field at the SDK's version (58.0.15, already in the tree under expo) as its own commit (the owner's yes of 01-12-2026, DECISIONS): pnpm --filter @shakti/field add expo-file-system@58.0.15, then pnpm install --frozen-lockfile must pass; that is the only package change. Device builds cannot run in a seat: the brief's point 13 says what CI and the owner's phone check cover.
