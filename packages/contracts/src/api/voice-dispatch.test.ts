@@ -5,11 +5,15 @@ import { VoiceDispatchMetadata } from './voice';
 // review, L6): a worker deployed before its BOS still reads the older BOS's dispatch, which has no
 // Command settings and no offered types, so Ask and Teach keep working until the BOS follows.
 
+/** A token of the BOS's shape (ES256); its signature is never checked here. */
+const part = (json: unknown) => Buffer.from(JSON.stringify(json)).toString('base64url');
+const TOKEN = `${part({ alg: 'ES256', typ: 'JWT' })}.${part({ aud: 'shakti-voice' })}.c2ln`;
+
 /** A dispatch as the BOS sent it before VC1. */
 const OLDER = {
   sessionId: '01a00000-0000-7000-8000-000000000001',
   apiBase: 'https://bos.shakti.test/api/v1',
-  bosToken: { token: 'a.b.c', expiresAt: '2026-12-02T10:05:00.000Z' },
+  bosToken: { token: TOKEN, expiresAt: '2026-12-02T10:05:00.000Z' },
   mode: 'ask',
   consentRecording: false,
   notAfter: '2026-12-02T10:15:00.000Z',
