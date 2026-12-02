@@ -142,7 +142,9 @@ async function seed(by: string): Promise<{ lead: string; claim: string; run: str
 
 /** `listExpenseClaims`' read of one state for the waiting list, oldest first. */
 function waiting(state: string, extra: SQL = sql``): SQL {
-  return sql`select c.id, c.entity_id, c.employee_id, c.state, c.submitted_at, c.total
+  return sql`select c.id, c.entity_id, c.employee_id, c.state, c.submitted_at,
+                    to_char(c.submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+                    c.total
                from expense_claims c
               where c.entity_id = 1 and c.state = ${state} ${extra}
               order by c.submitted_at, c.id limit ${LIMIT}`;
@@ -180,6 +182,24 @@ async function main(): Promise<void> {
     waiting(
       'manager_approved',
       sql`and c.manager_approved_by is distinct from ${accounts.id}::uuid`,
+    ),
+  );
+  // The page after a cursor that ends inside a group of claims sent in the same microsecond (the
+  // seed sends each person's nth claim at one instant): the cursor carries the microseconds.
+  const [edge] = await asMigrator(
+    (m) => m<{ at: string; id: string }[]>`
+      select to_char(submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
+             id::text as id
+        from expense_claims where entity_id = 1 and state = 'submitted'
+       order by submitted_at, id offset ${LIMIT - 2} limit 1`,
+  );
+  if (edge === undefined) throw new Error('no cursor row');
+  await explain(
+    'Accounts waiting: submitted, the page after a cursor',
+    accounts,
+    waiting(
+      'submitted',
+      sql`and (c.submitted_at, c.id) > (${edge.at}::text::timestamptz, ${edge.id}::uuid)`,
     ),
   );
   await explain('GM waiting: submitted', gm, waiting('submitted'));
