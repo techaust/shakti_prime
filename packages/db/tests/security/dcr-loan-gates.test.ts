@@ -71,15 +71,21 @@ async function order(entityId = E, quoteScheme?: string): Promise<string> {
             from quotes q where q.entity_id = ${entityId} and q.id::text like ${MX} limit 1`;
         quotes.push(quote);
       }
-      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, account_id, account_type, site_id, tier_id,
-                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
-                 grand_total, confirmed_at, confirmed_by, created_by)
-        select ${id}, so.entity_id, ${`J8${tag}/SO/${String(seq)}`}, '2098-99', ${quote}, so.account_id,
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
+                 site_id, tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                 tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        select ${id}, so.entity_id, ${`J8${tag}/SO/${String(seq)}`}, '2098-99', ${quote},
+               (select q.opportunity_id from quotes q where q.id = ${quote}), so.account_id,
                so.account_type, so.site_id, so.tier_id, so.place_of_supply_state, so.supply_kind, 'confirmed',
                0, 0, 0, 0, 0, 0, 0, now(), ${exec.id}, ${exec.id}
           from sales_orders so
          where so.entity_id = ${entityId} and so.quote_id is null and so.id::text like ${MX}
          limit 1`;
+      // Its payment taken on confirmation, so FN1's gate is clear.
+      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                 paid_amount, due_rule, state, created_by)
+        values (${newId()}, ${entityId}, ${id}, 1, 'advance', 'Advance', 1.00, 1.00, 'on_confirmation',
+                'paid', ${exec.id})`;
     }),
   );
   orders.push(id);
@@ -152,7 +158,9 @@ async function gate(
     const failure = e as { constraint_name?: string; code?: string; detail?: string };
     return {
       refusal: failure.constraint_name ?? failure.code ?? String(e),
-      ...(failure.detail === undefined ? {} : { detail: JSON.parse(failure.detail) as unknown }),
+      ...(failure.detail === undefined || failure.detail === '{}'
+        ? {}
+        : { detail: JSON.parse(failure.detail) as unknown }),
     };
   }
 }
@@ -211,6 +219,7 @@ afterAll(async () => {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from customer_loans where sales_order_id = any (${orders}::uuid[])`;
+      await tx`delete from payment_milestones where sales_order_id = any (${orders}::uuid[])`;
       await tx`delete from lenders where id = ${lenderId}`;
       await tx`delete from projects where id = any (${projects}::uuid[])`;
       await tx`delete from sales_orders where id = any (${orders}::uuid[])`;
@@ -448,7 +457,7 @@ describe('the panels, by a direct call of app.dispatch_gate()', () => {
 
   it('refuses a PM Surya Ghar dispatch for each of the four reasons, naming each serial', async () => {
     const cases: [DcrModuleSpec, string][] = [
-      [{ ...valid(), isDcr: false }, 'dcr_module_not_dcr'],
+      [{ ...valid([null]), isDcr: false }, 'dcr_module_not_dcr'],
       [{ ...valid(), almmRef: null }, 'dcr_almm_missing'],
       [{ isDcr: true, almmRef: 'ALMM-J8-SUITE', tracked: false }, 'dcr_module_untracked'],
       [valid([null]), 'dcr_certificate_missing'],
