@@ -226,3 +226,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing prepped
 note: continue FN6's prep (lane 359 reported blocked, a05fa01aa). The lead's decision: targets.spec.ts stays as it is (it guards the home against any margin text); FN6's menu description nav.financeJobCosts becomes "What each job cost against its budget, and what it earned." (no "margin" or "profit"), with any test or journey that quotes it. Then take origin/main 30060024c (J7 #359) in by a merge commit: FN6's migrations move to 0345 and 0346 with journal times after J7's 0344; recheck the redefinitions against J7's 0341–0344 (J7 redefines app.platform_only_permissions() and whatsapp_templates_purpose_check, neither FN6's), rerun every integrate.sh part, then the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: fn6-job-costing prepped.
+
+lane: 369
+role: prep
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing prepped
+note: continue FN6's prep (lane 362 blocked on phone: the sheet's last two cards swap). The lead's decision: the order is the product's, not only the seed's: getJobCostSheet (and any list of entries FN6 shows: the sheet, the Costs tab's lines, the export if any) orders by e.incurred_on, e.created_at, the entry's type, e.amount, then e.id, so rows that could still swap look the same; a domain test with three entries in one transaction asserting the order. Leave the seed as it is (it is the case to cover). If main has moved past 30060024c (RP1a #361 merged at e8073244f; the menu slice #352 may merge), take it in first. Rerun the parts the change touches (typecheck, unit, the domain job-costs tests), then remake the sheet's pictures and verify all three projects, each on a fresh database (desktop-light and dark again too, since the same rows sit in their tables). Report: fn6-job-costing prepped.
