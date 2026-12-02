@@ -66,7 +66,7 @@ async function order(entityId = E, quoteScheme?: string): Promise<string> {
                    price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                    sgst, igst, tax_total, round_off, grand_total, created_by)
           select ${quote}, q.entity_id, ${`J8${tag}/Q/${String(seq)}`}, q.fy, q.opportunity_id, q.account_id,
-                 q.site_id, q.tier_id, q.price_list_id, ${quoteScheme}, q.place_of_supply_state, q.supply_kind,
+                 q.site_id, q.tier_id, q.price_list_id, ${quoteScheme ?? 'none'}, q.place_of_supply_state, q.supply_kind,
                  q.valid_until, 0, 0, 0, 0, 0, 0, 0, q.created_by
             from quotes q where q.entity_id = ${entityId} and q.id::text like ${MX} limit 1`;
         quotes.push(quote);
@@ -126,7 +126,7 @@ async function loan(
       select ${newId()}, so.entity_id, so.account_id, so.id, ${lenderId}, 100000.00, ${state},
              ${sanctioned ? '100000.00' : null}, ${sanctioned ? new Date() : null},
              ${state === 'disbursed' ? new Date() : null},
-             ${state === 'rejected' ? 'J8 suite turned down' : null}, ${{ dispatch: 'disbursed' }},
+             ${state === 'rejected' ? 'J8 suite turned down' : null}, '{"dispatch":"disbursed"}'::jsonb,
              ${waived ? new Date() : null}, ${waived ? exec.id : null},
              ${waived ? 'J8 suite pays in cash' : null}, ${exec.id}
         from sales_orders so where so.id = ${orderId}`,

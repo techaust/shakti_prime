@@ -14,17 +14,18 @@ import { EntityIdSchema, IdSchema } from '../ids';
 export const DCR_CERTIFICATE_NO_MAX = 80;
 
 /**
- * A DCR certificate number as people type or scan it: trimmed, 1 to 80 characters, on one line
- * (no line break or other control character).
- * It carries no format of the client's (none is given), and many serials may share one: a
- * manufacturer's certificate usually covers a batch of modules.
+ * A DCR certificate number as people type or scan it: trimmed, 1 to 80 letters, digits and
+ * `/ _ . -`, beginning with a letter or a digit, as a reference is written (J2's loan reference).
+ * Kept whole by the Aadhaar masking (`unmaskedFields`), so it takes no free text. It carries no
+ * format of the client's (none is given), and many serials may share one: a manufacturer's
+ * certificate usually covers a batch of modules. The column's own check is looser (one line).
  */
 export const DcrCertificateNoSchema = z
   .string()
   .trim()
   .min(1)
   .max(DCR_CERTIFICATE_NO_MAX)
-  .refine((value) => !/\p{Cc}/u.test(value), { message: 'one line, no control character' });
+  .regex(/^[A-Za-z0-9][A-Za-z0-9/_.-]*$/);
 
 /** At most this many serials take one number in one change. */
 export const DCR_SERIALS_MAX = 200;

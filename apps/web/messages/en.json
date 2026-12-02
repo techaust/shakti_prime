@@ -851,7 +851,7 @@
     "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
     "milestone_fell_due": "This payment was already due, so it goes back to due.",
     "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally.",
-    "dcr_certificate_invalid": "A certificate number is one line of up to 80 characters. Check the number and try again.",
+    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
     "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
     "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
     "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
