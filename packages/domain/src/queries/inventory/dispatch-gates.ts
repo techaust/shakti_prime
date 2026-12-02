@@ -76,7 +76,7 @@ export async function dispatchGateFacts(
   const loan = dispatch.salesOrderId === null ? null : await loanGateOf(ctx, dispatch.salesOrderId);
   const dcr = await dispatchDcrOf(ctx, dispatch.id);
   return {
-    loanGateRequired: loan === null || loan.dispatch !== 'none',
+    loanGateRequired: loan?.dispatch !== 'none',
     loanGateMet: loan !== null && loan.dispatch === 'met',
     loanRejected: loan?.reason === 'loan_rejected',
     // A dispatch the caller does not see is refused before this; no answer counts as unchecked.

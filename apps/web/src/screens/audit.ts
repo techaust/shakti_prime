@@ -174,6 +174,8 @@ const ACTIONS = {
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
+  // J8 DCR gates
+  'inventory.serial.dcr_certificate.set': 'serialDcrCertificateSet',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',

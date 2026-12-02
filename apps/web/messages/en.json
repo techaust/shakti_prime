@@ -856,6 +856,7 @@
     "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
     "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
     "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
+    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
     "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again."
   },
   "auth": {
@@ -2477,6 +2478,7 @@
       "dispatchDepart": "Dispatch left the hub",
       "dispatchDeliver": "Dispatch delivered",
       "dispatchCancel": "Dispatch cancelled",
+      "serialDcrCertificateSet": "Panel certificate number recorded",
       "ewayWatch": "E-way bills on the road checked",
       "challanPdfAttach": "Delivery challan printed",
       "countStart": "Stock count started",
