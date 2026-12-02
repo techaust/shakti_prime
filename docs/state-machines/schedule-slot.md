@@ -2,9 +2,9 @@
 
 <!-- Generated from packages/domain/src/state-machines by `pnpm --filter @shakti/domain machines:docs`. Do not edit by hand. -->
 
-`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler or the Orchestrator; booked only when a person confirms it.
+`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.
 
-Sources: docs/03-roadmap-appendix/phase4.md §7.2; PRD PRJ-04; docs/03-roadmap-appendix/phase4.md §2 question 6.
+Sources: docs/03-roadmap-appendix/phase4.md §7.2; PRD PRJ-04; docs/03-roadmap-appendix/phase4.md §2 question 6; docs/03-roadmap-appendix/phase4.md §8.2.
 
 Items marked *proposed* are not named in the governing documents; they were chosen for this specification and need review.
 
@@ -22,6 +22,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | Event | From → To | Permitted actor | Guard | Effects |
 |---|---|---|---|---|
 | `propose` | (new) → `proposed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts; save over them only with a reason, audited with them; `travel_min`: record the travel from the visit before |
+| `choose` | (new) → `proposed` | `projects.visit.propose` | the visit starts now or later | `check_conflicts`: name the conflicts; never saved over them, since an agent gives no reason; `travel_min`: record the travel from the visit before |
 | `confirm` | `proposed` → `confirmed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts again; save over them only with a reason |
 | `move` *(proposed)* | `proposed` → `proposed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts; save over them only with a reason |
 | `move` *(proposed)* | `confirmed` → `confirmed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts; save over them only with a reason |
@@ -33,6 +34,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 ## Notes
 
 - `propose`: The Orchestrator may propose (`projects.schedule.write`); every later event is a person’s.
+- `choose`: J9: the WhatsApp Concierge records the time the chat's customer picked from its offer (`projects.visit.propose`), for their own project; a person confirms it.
 - `confirm`: People only, never an agent (PRJ-04).
 - `move`: Another time, engineer or crew: dragged on the board, or moved with the keyboard. People only.
 - `move`: A confirmed visit moved by a person stays confirmed. People only.
@@ -44,6 +46,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 ```mermaid
 stateDiagram-v2
   [*] --> proposed : propose
+  [*] --> proposed : choose
   proposed --> confirmed : confirm
   proposed --> proposed : move
   confirmed --> confirmed : move

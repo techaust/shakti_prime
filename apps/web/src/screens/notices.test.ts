@@ -34,6 +34,16 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         subjectId: subject,
       }),
     ).toBe('/inbox');
+    // AU1: Admin › Agents at the company whose agent went back to asking for approval.
+    expect(
+      noticeHref({
+        type: 'agent_demoted',
+        entityId: 3,
+        accountId: null,
+        quoteId: null,
+        subjectId: subject,
+      }),
+    ).toBe('/admin/agents?company=3');
     expect(
       noticeHref({
         type: 'order_credit_held',

@@ -58,6 +58,8 @@ describe('workshop defaults', () => {
           bufferMin: 15,
           workingDay: { startMin: 570, endMin: 1080 },
         },
+        // J9 visit booking
+        visitMinutes: 120,
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
@@ -374,6 +376,13 @@ describe('workshop defaults', () => {
         syncCursorDays: 30,
         finishedProjectDays: 7,
       },
+      // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
+      attendance: { geofenceMetres: 200, selfieDays: 90 },
+      expenses: {
+        categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+        // FN5: no role's limit until HR-3.
+        roleLimits: {},
+      },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
         unqualifiedLeadMonths: 24,
@@ -385,6 +394,7 @@ describe('workshop defaults', () => {
         askDays: 90,
         callRecordingMonths: 12,
         projectYears: 8,
+        agentTraceDays: 30,
       },
     });
   });

@@ -3,6 +3,18 @@ import type {
   FunnelGroup,
   QuoteOrderGroup,
   ReportKey,
+  // J6 QC and cost lines
+  ChecklistItemKind,
+  CostLineKind,
+  QcInspectionState,
+  VendorKind,
+  // F4 attendance and expense capture
+  AttendanceEventType,
+  AttendanceSiteKind,
+  ExpenseCategory,
+  ExpenseClaimState,
+  // FN5 expense approval and reimbursement
+  ExpenseApprovalView,
   // D2 dispatch
   DispatchKind,
   DispatchState,
@@ -45,6 +57,7 @@ import type {
   AgentFilterReason,
   AgentRoleKey,
   AgentRunOutcome,
+  AgentDemotionCause,
   AgentSettingSource,
   CommissionAccrualState,
   CopilotFact,
@@ -376,6 +389,9 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   order_confirmed: 2,
   // D2: the order's number and the challan's.
   dispatched: 2,
+  // J9 visit booking
+  visit_booked: 2,
+  visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
@@ -544,6 +560,12 @@ export const AGENT_FILTER_REASON_VALUES = [
   'reply_not_fixed_form',
   'callback_outside_hours',
 ] as const satisfies readonly AgentFilterReason[];
+
+/** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */
+export const AGENT_DEMOTION_CAUSE_VALUES = [
+  'unedited_share_low',
+  'reversed',
+] as const satisfies readonly AgentDemotionCause[];
 
 /** The kinds of proposal the Triage agent makes, each named under `agents.shadow.kinds`. */
 export const TRIAGE_PROPOSAL_KIND_VALUES = [
@@ -981,6 +1003,9 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // F4: a check-in's selfie and an expense line's receipt.
+  'attendance_selfie',
+  'expense_receipt',
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
@@ -1244,6 +1269,57 @@ export const LEAVE_MOVEMENT_KINDS = [
 /** The ISO days of the week, Monday (1) to Sunday (7). */
 export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
+// F4 attendance and expense capture
+/** A check-in's types: at the office or hub, or at a visit's site. */
+export const ATTENDANCE_EVENT_TYPES = [
+  'office_in',
+  'office_out',
+  'site_in',
+  'site_out',
+] as const satisfies readonly AttendanceEventType[];
+
+/** The kinds of place people check in at. */
+export const ATTENDANCE_SITE_KINDS = [
+  'office',
+  'hub',
+] as const satisfies readonly AttendanceSiteKind[];
+
+/** What an expense line is for. */
+export const EXPENSE_CATEGORIES = [
+  'travel',
+  'fuel',
+  'food',
+  'site_purchase',
+] as const satisfies readonly ExpenseCategory[];
+
+/** The states of an expense claim, in the order the machine moves through them. */
+export const EXPENSE_CLAIM_STATES = [
+  'draft',
+  'submitted',
+  'manager_approved',
+  'approved',
+  'rejected',
+  'reimbursed',
+] as const satisfies readonly ExpenseClaimState[];
+
+/** The most lines a claim carries (`EXPENSE_CLAIM_MAX_LINES`). */
+export const EXPENSE_CLAIM_MAX_LINES = 30;
+
+// FN5 expense approval and reimbursement
+/** The approvers' views of a company's claims (`EXPENSE_APPROVAL_VIEWS`). */
+export const EXPENSE_APPROVAL_VIEWS = [
+  'waiting',
+  'submitted',
+  'manager_approved',
+  'approved',
+  'rejected',
+  'reimbursed',
+] as const satisfies readonly ExpenseApprovalView[];
+
+/** A rejection's reason, 3 to 300 characters (`EXPENSE_REJECTION_REASON_MIN` and `_MAX`). */
+export const EXPENSE_REJECTION_REASON_MIN = 3;
+export const EXPENSE_REJECTION_REASON_MAX = 300;
+
 // H2 reservations and availability
 /** The states of a reservation. */
 export const RESERVATION_STATES = [
@@ -1332,6 +1408,34 @@ export const LOAN_DISPATCH_GATES = [
   'sanctioned',
   'none',
 ] as const satisfies readonly LoanDispatchGate[];
+// J6 QC checklists, inspections and cost lines
+/** What a checklist item asks for, in the order the editor offers them. */
+export const CHECKLIST_ITEM_KINDS = [
+  'yes_no',
+  'number',
+  'text',
+  'photo_required',
+] as const satisfies readonly ChecklistItemKind[];
+
+/** A quality check's states. */
+export const QC_INSPECTION_STATES = [
+  'submitted',
+  'signed_off',
+  'rejected',
+] as const satisfies readonly QcInspectionState[];
+
+/** The kinds of a project's charge, in the order the form offers them. */
+export const COST_LINE_KINDS = [
+  'labour',
+  'contractor',
+  'other_direct',
+] as const satisfies readonly CostLineKind[];
+
+/** A vendor's kinds. */
+export const VENDOR_KINDS = ['supplier', 'contractor'] as const satisfies readonly VendorKind[];
+
+/** The most items a checklist holds (`CHECKLIST_ITEMS_MAX`). */
+export const CHECKLIST_ITEMS_MAX_WEB = 40;
 // Q1 labels
 /** What a QR label is for. */
 export const LABEL_KINDS = ['serial', 'bin', 'package'] as const satisfies readonly LabelKind[];

@@ -256,8 +256,8 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 
 **PROJ-4 · Field days: travel time and days without signal** — Project manager
 - *Context:* the scheduling board warns when two visits are too close together to travel between, and the field app must keep working where there is no mobile data.
-- *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it.
-- *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
+- *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it. A site visit the WhatsApp assistant offers a customer is taken to last 2 hours (`WORKSHOP_DEFAULTS.projects.visitMinutes`).
+- *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), how long a site visit usually takes, and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
 
 ### B7. Finance and Tally (FIN) — the Tally visit is needed before the Tally test and Phase 5
 

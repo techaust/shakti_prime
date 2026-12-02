@@ -9,6 +9,9 @@ import {
   rejectInboxItem,
 } from '../commands/agents/inbox';
 import { recordAgentRun } from '../commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+import { signOffPromotion } from '../commands/agents/promotion';
+import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
@@ -312,6 +315,10 @@ import {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from '../commands/finance/index';
 // J2 customer loans.
 import { createCustomerLoan } from '../commands/crm/loans-create';
@@ -320,6 +327,27 @@ import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
 import { rejectCustomerLoan } from '../commands/crm/loans-reject';
 import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// J6 QC checklists, inspections and cost lines.
+import { publishChecklist } from '../commands/projects/qc-checklist';
+import { rejectQc, signoffQc, submitQc } from '../commands/projects/qc-inspections';
+import { addCostLine, reverseCostLine } from '../commands/projects/cost-lines';
+// F4 attendance and expense capture.
+import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
+import {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from '../commands/finance/expenses';
+// FN5 expense approval and reimbursement.
+import {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from '../commands/finance/expense-approval';
+import {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
 import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
 // FN3 collections.
@@ -340,6 +368,12 @@ import {
 } from '../commands/projects/schedule-unavailability';
 // RP1a the report library.
 import { exportReport } from '../commands/reports/export-report';
+// J9 visit booking.
+import { bindVisitOffer } from '../commands/projects/visit-bind';
+import { bookVisit } from '../commands/projects/visit-book';
+import { offerVisit } from '../commands/projects/visit-offer';
+import { proposeVisit } from '../commands/projects/visit-propose';
+import { remindVisits } from '../commands/projects/visit-remind';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -641,6 +675,10 @@ export const commands = Object.freeze({
   [planMilestonesByHand.name]: planMilestonesByHand,
   [planConfirmedMilestones.name]: planConfirmedMilestones,
   [waiveMilestone.name]: waiveMilestone,
+  // TC3 reconciliation.
+  [reconcileVouchers.name]: reconcileVouchers,
+  [linkVoucher.name]: linkVoucher,
+  [unlinkVoucher.name]: unlinkVoucher,
   [publishPaymentTerms.name]: publishPaymentTerms,
   [attachProformaPdf.name]: attachProformaPdf,
   [settleCancelledOrder.name]: settleCancelledOrder,
@@ -670,6 +708,26 @@ export const commands = Object.freeze({
   [waiveLoanGates.name]: waiveLoanGates,
   [createLender.name]: createLender,
   [updateLender.name]: updateLender,
+  // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+  [publishChecklist.name]: publishChecklist,
+  [submitQc.name]: submitQc,
+  [signoffQc.name]: signoffQc,
+  [rejectQc.name]: rejectQc,
+  [addCostLine.name]: addCostLine,
+  [reverseCostLine.name]: reverseCostLine,
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+  [setAttendanceSite.name]: setAttendanceSite,
+  [checkIn.name]: checkIn,
+  [createExpenseClaim.name]: createExpenseClaim,
+  [updateExpenseClaim.name]: updateExpenseClaim,
+  [submitExpenseClaim.name]: submitExpenseClaim,
+  [expireAttendanceSelfie.name]: expireAttendanceSelfie,
+  // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+  [managerApproveExpenseClaim.name]: managerApproveExpenseClaim,
+  [accountsApproveExpenseClaim.name]: accountsApproveExpenseClaim,
+  [rejectExpenseClaim.name]: rejectExpenseClaim,
+  [reimburseExpenses.name]: reimburseExpenses,
+  [exportExpenseReimbursement.name]: exportExpenseReimbursement,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,
@@ -684,6 +742,16 @@ export const commands = Object.freeze({
   [removeUnavailability.name]: removeUnavailability,
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
   [exportReport.name]: exportReport,
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+  [bindVisitOffer.name]: bindVisitOffer,
+  [bookVisit.name]: bookVisit,
+  [offerVisit.name]: offerVisit,
+  [proposeVisit.name]: proposeVisit,
+  [remindVisits.name]: remindVisits,
+  // AU1 promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5).
+  [signOffPromotion.name]: signOffPromotion,
+  [checkDemotions.name]: checkDemotions,
+  [noteReversal.name]: noteReversal,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

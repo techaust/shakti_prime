@@ -17,7 +17,7 @@ import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext } from './context';
-import type { Command } from './define-command';
+import type { Command, Requirement } from './define-command';
 
 export interface RunOptions {
   /** The open request context from `withRequestContext()`. */
@@ -205,7 +205,16 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
   if (needed === null) {
     throw new DomainError('forbidden', `${command.name} is not open for this input`);
   }
+  checkRequirement(principal, needed, command.name);
+}
+
+/**
+ * One requirement: its permission at its scope, and, when it is for people only, a person as
+ * `checkPerson` asks (no agent, voice session or system principal), with the same reason.
+ */
+function checkRequirement(principal: Principal, needed: Requirement, commandName: string): void {
   checkPermission(principal, needed.permission, needed.minScope);
+  if (needed.peopleOnly === true) checkPerson(principal, commandName);
 }
 
 /** SQLSTATE classes a handler may hit; anything else is an internal error, never a leak. */
@@ -321,10 +330,10 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
     }
     guardPermission(principal, command, data);
     for (const also of command.alsoRequires ?? []) {
-      checkPermission(principal, also.permission, also.minScope);
+      checkRequirement(principal, also, command.name);
     }
     for (const also of command.alsoRequiresByInput?.of(data) ?? []) {
-      checkPermission(principal, also.permission, also.minScope);
+      checkRequirement(principal, also, command.name);
     }
     if (command.peopleOnly === true && isAgent(principal)) {
       throw new DomainError('forbidden', `${command.name} is for people, not agents`, {

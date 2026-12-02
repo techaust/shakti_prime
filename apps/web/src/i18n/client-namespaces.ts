@@ -79,6 +79,8 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   '/hr': ['common', 'hr'],
+  // F4: My expenses, with the receipt uploader's words.
+  '/expenses': ['expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -112,8 +114,9 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
-  // FN3: the ageing view; FN4: the month-end stock check.
-  '/finance': ['collections', 'common', 'stockValuation'],
+  // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
+  // FN5: the expense claims, their payments and the months' names.
+  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
@@ -125,13 +128,15 @@ export const CLIENT_SCOPES = {
   '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  // J5: the scheduling board's words beside the project screens'.
-  '/projects': ['common', 'projects', 'schedule'],
+  // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
+  '/projects': ['common', 'files', 'projects', 'schedule'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   // RP1a the report library: a loan's state and a project step by their own names.
   '/reports': ['loans', 'projects', 'reports'],
   '/settings': [
     'activity',
+    // J6: Settings › Checklists.
+    'checklists',
     'common',
     'companies',
     // J3: Settings › Document requirements.

@@ -2,6 +2,7 @@ import type { PermissionGrant } from '@shakti/contracts';
 import {
   AudioLines,
   BookCheck,
+  ClipboardCheck,
   Bot,
   Boxes,
   Calculator,
@@ -10,6 +11,7 @@ import {
   Building2,
   // HR1 people and leave
   CalendarDays,
+  ReceiptText,
   CalendarRange,
   Clock,
   IdCard,
@@ -53,6 +55,8 @@ import {
   Wallet,
   Warehouse,
   Workflow,
+  // TC3 reconciliation
+  Link2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -405,6 +409,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'reports.read', scope: 'team' }],
   },
+  // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
+  // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
+  // monthly payments (finance.payment.write); listExpenseClaims reads under the claims' policies.
+  {
+    id: 'finance-expenses',
+    href: '/finance/expenses',
+    label: 'financeExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'finance.expense.approve', scope: 'team' },
+      { key: 'finance.expense.verify', scope: 'entity' },
+      { key: 'finance.payment.write', scope: 'entity' },
+    ],
+  },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
     id: 'inventory-warranty',
@@ -435,6 +455,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
+  // claims its own expenses.
+  {
+    id: 'my-expenses',
+    href: '/expenses',
+    label: 'myExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',
@@ -586,6 +616,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // tally.snapshot.confirm
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
+  // TC3: the Tally records waiting for Accounts (finance.recon.link and .unlink).
+  {
+    id: 'reconciliation',
+    href: '/finance/reconciliation',
+    label: 'reconciliation',
+    icon: Link2,
+    group: 'work',
+    requires: [{ key: 'finance.recon.write', scope: 'entity' }],
+  },
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end
   // stock check, Accounts'. Its values are read with finance.cost.read and recorded with
   // finance.recon.write (finance.stock_valuation.record and .revise).
@@ -606,6 +645,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/project-steps',
     label: 'settingsProjectSteps',
     icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // J6: the quality checklist of each step, published by the Executive (projects.checklist.publish).
+  {
+    id: 'settings-checklists',
+    href: '/settings/checklists',
+    label: 'settingsChecklists',
+    icon: ClipboardCheck,
     group: 'admin',
     requires: [{ key: 'projects.write', scope: 'all' }],
   },

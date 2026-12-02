@@ -718,13 +718,15 @@ const eventCatalogue = {
    */
   'messaging.message.requested': {
     meaning:
-      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
+      'A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it.',
     emittedBy: [
       'messaging.message.send',
       'messaging.message.queue',
       'messaging.milestone.send',
       'messaging.answer.queue',
       'messaging.template.request',
+      // J9: a visit's reminder the day before.
+      'projects.visit.remind',
       // FN3: a payment reminder queued on the customer's chat.
       'finance.reminder.send',
     ],
@@ -781,6 +783,46 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ requestedById: IdSchema }).strict(),
   },
+  // --- AU1: Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) ----------------------
+  /**
+   * An agent ran a proposal on its own under Automatic, through the action type's command as its
+   * own principal (`agents.run.record`); the aggregate is the agent action. The person the work
+   * was for, or the lead's owner, is told.
+   */
+  'agents.action.executed': {
+    meaning:
+      'An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told.',
+    emittedBy: ['agents.run.record'],
+    subscribed: true,
+    payload: z
+      .object({
+        agent: Code,
+        actionType: Code,
+        subjectType: z.enum(['opportunity', 'account']),
+        subjectId: IdSchema,
+        assigneeId: IdSchema.nullable(),
+      })
+      .strict(),
+  },
+  /**
+   * An action type left Automatic for Needs approval by itself: its unedited share over the last
+   * days fell under the rule, or a person reversed what it did. The aggregate is the setting; every
+   * Executive is told.
+   */
+  'agents.autonomy.demoted': {
+    meaning:
+      'An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told.',
+    emittedBy: ['agents.autonomy.demote_check', 'agents.reversal.note'],
+    subscribed: true,
+    payload: z
+      .object({
+        agent: Code,
+        actionType: Code,
+        cause: z.enum(['unedited_share_low', 'reversed']),
+      })
+      .strict(),
+  },
+  // --- End of AU1 ---------------------------------------------------------------------------------
   'calls.dial.completed': {
     meaning:
       'A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line.',
@@ -1194,6 +1236,16 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
+  // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit
+  // and confirmed time). The aggregate is the visit; ids and the time only.
+  'projects.visit.booked': {
+    meaning:
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
+    emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
+  },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.
   'crm.loan.created': {
@@ -1259,6 +1311,50 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // J6 QC inspections (docs/03-roadmap-appendix/phase4.md §7.3): ids only. A cost line raises
+  // no event, so no cost value ever leaves for the queue (PRD PRJ-05).
+  'projects.qc.submitted': {
+    meaning: "A project's quality checklist for a step was filled and submitted for sign-off.",
+    emittedBy: ['projects.qc.submit'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.qc.signed_off': {
+    meaning:
+      "A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done.",
+    emittedBy: ['projects.qc.signoff'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  'projects.qc.rejected': {
+    meaning:
+      "A project's submitted quality check was turned down with what to put right; a new one is submitted for the step.",
+    emittedBy: ['projects.qc.reject'],
+    subscribed: false,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
+  'tally.batch.ingested': {
+    meaning:
+      "A Tally connector's batch stored new or changed sales, receipts or credit notes of a company (`vouchers` of them); the platform reconciles them.",
+    emittedBy: ['tally.batch.ingest'],
+    subscribed: true,
+    payload: z.object({ vouchers: z.number().int().min(1) }).strict(),
+  },
+  'tally.vouchers.tombstoned': {
+    meaning:
+      "Vouchers of a company gone from Tally's daily list became tombstones (`count` of them); the platform undoes what they did.",
+    emittedBy: ['tally.snapshot.record', 'tally.snapshot.confirm'],
+    subscribed: true,
+    payload: z.object({ count: z.number().int().min(1) }).strict(),
+  },
+  'finance.order.paid': {
+    meaning:
+      "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.link'],
+    subscribed: false,
+    payload: z.object({ voucherId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
 

@@ -6,6 +6,13 @@ import type { CommandContext } from './context';
 export interface Requirement {
   permission: PermissionKey;
   minScope: Scope;
+  /**
+   * This requirement is a person's work: the guard refuses an agent, a voice session and a system
+   * principal whatever they hold, as `Command.peopleOnly` does (`people_only`). Honoured for a
+   * permission by input and in `alsoRequires` (J6: a quality check's photo, which an agent holding
+   * `projects.write` would otherwise pass).
+   */
+  peopleOnly?: true;
 }
 
 /**
