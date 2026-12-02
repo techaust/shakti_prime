@@ -112,8 +112,8 @@ async function seed(by: string): Promise<{ lead: string; person: string; personE
       await tx`
         insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
                                      requested_by)
-        select app.uuid_v7(), 1, e.id, date '1990-01-01' + (n % 28),
-               timestamptz '1990-01-01 09:30:00+05:30' + make_interval(days => n % 28),
+        select app.uuid_v7(), 1, e.id, date '1990-01-01' + (n % 28)::int,
+               timestamptz '1990-01-01 09:30:00+05:30' + make_interval(days => (n % 28)::int),
                'EHR forgot', e.user_id
           from (select id, user_id, row_number() over (order by id) as n
                   from employees where name like ${`${NAME}%`}) e
