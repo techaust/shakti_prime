@@ -228,7 +228,7 @@ const FIXTURES: Fixture[] = [
   },
   {
     machine: subsidyGateMachine,
-    record: { missingDocuments: [] },
+    record: { missingDocuments: [], atStage: true, submittedBy: null },
     params: { reason: 'blurred electricity bill' },
   },
   {
@@ -992,6 +992,40 @@ const GUARDS: GuardCase[] = [
     code: 'validation_failed',
     reason: 'transition_reason_missing',
   },
+  // J4: an approval asks the stage's documents again.
+  {
+    fixture: 'subsidy_gate',
+    from: 'submitted',
+    event: 'approve',
+    record: { missingDocuments: ['net_meter_certificate'] },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
+  {
+    fixture: 'project_surya_ghar',
+    from: 'net_metering',
+    event: 'net_meter.installed',
+    record: { documentsComplete: false },
+    code: 'validation_failed',
+    reason: 'documents_missing',
+  },
+  // J4: a gate moves only at its project's stage.
+  {
+    fixture: 'subsidy_gate',
+    from: 'pending',
+    event: 'submit',
+    record: { atStage: false },
+    code: 'conflict',
+    reason: 'subsidy_gate_not_at_stage',
+  },
+  {
+    fixture: 'subsidy_gate',
+    from: 'submitted',
+    event: 'approve',
+    record: { atStage: false },
+    code: 'conflict',
+    reason: 'subsidy_gate_not_at_stage',
+  },
   // J5 scheduled visit
   {
     fixture: 'schedule_slot',
@@ -1464,6 +1498,42 @@ describe('guards that let some actors through', () => {
         params: {},
       }).to,
     ).toBe('approved');
+  });
+
+  it('subsidy gate: the person who submitted a gate does not approve it; another approver does', () => {
+    const submitter = everything('project_manager');
+    if (submitter.kind !== 'principal') throw new Error('expected a principal');
+    const record = {
+      state: 'submitted',
+      missingDocuments: [],
+      atStage: true,
+      submittedBy: submitter.principal.id,
+    } as const;
+    expect(() =>
+      transition(subsidyGateMachine, record, 'approve', { actor: submitter, now: NOW, params: {} }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'forbidden',
+        details: expect.objectContaining({ reason: 'subsidy_gate_own_submission' }) as unknown,
+      }),
+    );
+    // The submitter may still record the portal's rejection.
+    expect(
+      transition(subsidyGateMachine, record, 'reject', {
+        actor: submitter,
+        now: NOW,
+        params: { reason: 'the bill is blurred' },
+      }).to,
+    ).toBe('rejected');
+    const approver = holding([{ key: 'projects.gate.approve', scope: 'entity' }]);
+    expect(
+      transition(subsidyGateMachine, record, 'approve', { actor: approver, now: NOW, params: {} })
+        .to,
+    ).toBe('approved');
+    const own = holding([{ key: 'projects.gate.approve', scope: 'own' }]);
+    expect(() =>
+      transition(subsidyGateMachine, record, 'approve', { actor: own, now: NOW, params: {} }),
+    ).toThrow(expect.objectContaining({ code: 'forbidden' }));
   });
 
   it('expense claim: the manager step needs approve at team scope, the Accounts step verify', () => {
