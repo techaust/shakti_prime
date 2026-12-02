@@ -413,3 +413,47 @@ Reviewed `feat/vc1-voice-command` at `101fb5b9d` against `origin/main` `c23c630e
 - **Layout (check 7).** There are no screenshots yet: the Linux baselines are the lead's to make.
 - **Not re-run.** `pnpm build`, `js-budget` (see M2), the whole-repository `pnpm lint`, `pnpm format:check` and the `EXPLAIN (ANALYZE)` figures, which I accepted from the builder's report.
 - **The live model.** A run of the sets against the model and the live latency belong to G6 and the final phase, by the brief.
+
+## Integration
+
+### Integration prep against `main` `30060024c`, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/vc1-voice-command`, Postgres 54331, app 3031; `integrate.sh` on 54340): blocked at the slice's own journey
+- **Merged:** `90471cbba` takes `origin/main` `30060024c` (J7 #359 merged; `main` had not moved at the end of this lane) into the branch tip `d0e43b1a5` (saved in `../vc1-voice-command-premerge.sha`) by a merge commit.
+- **Install:** `pnpm install --offline --frozen-lockfile` stopped (`ERR_PNPM_NO_OFFLINE_META` for `@anthropic-ai/sdk`, not in the VM's metadata cache), so `pnpm install --frozen-lockfile` from the registry, as `setup-worktree.sh` and `integrate.sh` fall back; the lockfile is `main`'s, unchanged by the install.
+- **Migrations:** `renumber-migrations.mjs origin/main d0e43b1a5` moved `0336_vc1_voice_command` to `0345`, `0337_vc1_voice_command_rls` to `0346`, `0338_vc1_voice_command_one_confirmed` to `0347` and `0339_vc1_voice_command_group_lock` to `0348`, after J7's 0344, with journal times after it (`1796196690665` and on, against 0344's `1796170590880`). Each moved SQL file is byte for byte the slice's own; no stale `03xx_vc1_*` file is left; the journal has no repeated tag and rises in time; the snapshots chain (0345's `prevId` is 0344's `id`), and 0336 to 0344's snapshots are `main`'s. `pnpm db:generate`: "No schema changes, nothing to migrate". DATABASE §6's `voice_commands` row now says "Built (0345)" (review L5); `pnpm db:docs` and `machines:docs` ran after it (the data dictionary says "created in 0345"). The earlier reports' 0336 to 0339 are left as written.
+- **Conflicts:** `en.json` (`merge-json.py`: no key both sides changed; every key of both sides present with its own value); the copy-lint config (`merge-copylint.py`; every button name of both sides kept, `confirmCommand` with J4's and J7's); the machine registry (`merge-union.py`: VC1's `voice_command`, then J7's `document_filing` and J4's `project_surya_ghar`, `subsidy_gate`); the journal, the four clashing snapshots, `erd.md` and `data-dictionary.md` taken from `main`, then renumbered and regenerated. Everything else merged with no marker.
+- **Redefinitions checked against `main`'s latest:**
+  - `voice_sessions_mode_check` (0345): `main`'s only definition is V2's 0189, `('teach', 'ask')`; 0345 keeps both and adds `command`. Nothing lost.
+  - `app.platform_only_permissions()`: not touched by VC1's migrations (no line names it).
+  - The lead anonymisation: `app.lead_anonymise_scope` is still 0142's table on `main`; VC1's trigger `lead_anonymise_scope_drop_voice_commands` and its function `app.drop_anonymised_voice_commands()` are its own, beside AU1's `lead_anonymise_scope_drop_traces` (0323); no shared function is redefined.
+  - Every other name VC1 defines (`app.voice_command_confirm_minutes()`, `app.voice_command_session_ok()`, `app.voice_commands_guard()`, `app.voice_command_group_lock()`, `voice_commands_group_confirmed_idx`, the table and its policies) appears nowhere on `main`. Its foreign keys go to `entities`, `voice_sessions` and `principals`, which the merge does not change.
+  - `VOICE_SESSION_MODES` is `main`'s `['teach', 'ask']` plus `'command'`; the agent refusal sweep keeps every entry of `main` and adds VC1's three inputs and `voice.command.propose` to the voice session's list.
+- **Keys used twice:** none the merge made. `en.json` read raw for a key repeated in one object (none); the registry, the machine list, `testing/index.ts`, `grants.test.ts`, `enum-sync.test.ts` (none); `role-entity-matrix.test.ts` and `agent-refusals.test.ts` (the same repeats as `main`, none new). The matrix fixture: VC1's `0xa9` and `0xaa` are used once each; `0x70` and `0x71` are `main`'s voice sessions, which VC1's rows name on purpose.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`; lint 7m44s with no heap error; no Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 355 (29 files); db 198 (16 files); domain 3606 (142 files); web 1423 passed, 1 skipped (195 files);
+  - ui 107; tokens 146; copy-lint 17; voice 51; voice-agent 36; tally-connector 68 passed, 1 skipped.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`:
+  - db 2798 passed (89 files); domain 2129 passed (143 files); web 595 passed, 2 skipped (52 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: audit rc=0 (5 moderate, already reviewed and ignored); build rc=0; jsbudget "Every page is within its budget (105 pages)"; gitleaks rc=0 (25 commits scanned, no leaks found); `.env` back in place.
+- **Review M2:** `/inventory/serials/[id]` measures 233.7 kB after the merge against its budget of 246 kB (`main` had already raised it), so it is not raised and the branch changes no checks file.
+- **Journeys, desktop-light** (fresh database, `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed`): 314 passed, 2 failed, 1 skipped (12.3m). Both failures are the slice's own journey code, not the merge, so the prep stops here: desktop-dark and phone were not run, no verify ran, and no picture is committed (the run's pictures were put back).
+  1. **`voice-command.spec.ts:91` "as an Executive › confirms a callback, chooses one of two readings, discards one and sees one expired"** (the spec's first run). Every card step passed and its two pictures were written; it failed at the last check:
+     ```
+     Error: expect(locator).toContainText(expected) failed
+     Locator: locator('#account-tasks')
+     Expected substring: "for Neha Saini"
+     Received string:    "Tasks"
+       > 144 |     await expect(tasks).toContainText(`for ${J.person}`);
+     ```
+     `#account-tasks` is the section's `<h2>` (`account-screen.tsx`'s `Section` puts the id on the heading and `aria-labelledby` on the `<section>`), so the locator reads only "Tasks". `account-screen.tsx` is the same before and after the merge. The retry then failed at line 111 (`twins.getByRole('radio')`, expected 2, received 0), since the first try had already decided the seeded proposals. A locator on the section (`page.getByRole('region', { name: 'Tasks' })` or `section[aria-labelledby="account-tasks"]`) would read its tasks. The General Manager's case (`:151`) passed.
+  2. **`voice.spec.ts:123` (V2) "as an Executive › answers the recording question, talks, sees captions and cards, and saves a Teach draft"**, on both tries:
+     ```
+     Error: expect(locator).toBeVisible() failed
+     Locator: getByText('30 minutes left today')
+       > 255 |     await expect(page.getByText('30 minutes left today')).toBeVisible();
+     ```
+     The page showed "27 minutes left today". VC1's journey seed (`e2e/setup/voice-command.ts`, `fileAs`) opens a Command session per project for the Executive and the General Manager and ends it with `minutes: 0`, but V2's `app.record_voice_session()` (0194, on `main` long before VC1) records the most of the minutes given and the elapsed time rounded up, so each session ended 0.1 s after it opened counts 1 minute. On the slot database after the run: six Command sessions (Arvind Mehta and Sanjay Rathi, three each), each with `minutes` 1. The seed runs for all three projects, so the Executive starts every journey with 27 minutes, and `voice-start.png` (V2) was rewritten with "27 minutes left today" beside VC1's third mode. Not the merge: 0194, `voice.spec.ts` and VC1's seed are all as they were on `d0e43b1a5`.
+- **Pictures looked at** (not committed): `voice-command-cards` (four cards: a follow-up, an expired callback, the choice of two Ummed Jhajharia leads, a callback for Neha Saini) and `voice-command-gm` (a lead given to Neha Saini, confirmed) read as the brief says. `voice-start` changes on purpose with VC1's third mode, "Tell Shakti what to set up", but also with the leaked minutes; and that mode's radio sits about 2 px left of the other two, because its long hint wraps and the radio, with no `shrink-0` in its `flex` label (`voice-screen.tsx:354`, `:363`), shrinks.
+- **For the fix lane:** the spec's `#account-tasks` locator; the seed's sessions counting a minute each (for example, the seed's owner transaction putting each Command session's `minutes` back to 0, or the seed's sessions started outside today's window), so `voice.spec.ts` sees 30 minutes; and, if the lead agrees, `shrink-0` on the mode radio. Then the prep runs again from the journeys: each project on a fresh database, update and verify.
