@@ -2,8 +2,9 @@
 // leads of `VOICE_COMMAND_JOURNEY` (two of one name for the choice), and the spoken requests filed
 // as the Executive's and the General Manager's own Command sessions through
 // `voice.command.propose`, exactly as the voice worker files them, so no model is called. Each
-// session is then ended with no minutes counted, so the day's minutes the other voice journeys
-// read stay whole. The owner then moves each proposal's filing back two hours (so no reload of
+// session is then ended, and the owner puts its minutes back to 0 (an ended session counts at least
+// the minute it started in), so the day's minutes the other voice journeys read stay whole. The
+// owner then moves each proposal's filing back two hours (so no reload of
 // `/voice` lists it: the journeys reach each one by its group, as the room names it) and gives it
 // twelve hours to be decided, or, for the expired one, an expiry an hour ago; the journeys run
 // long after the seed, past the fifteen minutes a proposal is open for.
@@ -75,8 +76,8 @@ async function ensureLeads(
 }
 
 /**
- * Files spoken requests as the person's own Command session, then ends the session with no
- * minutes counted. Throws when a request is not filed as the journey expects.
+ * Files spoken requests as the person's own Command session, then ends the session and puts its
+ * minutes back to 0. Throws when a request is not filed as the journey expects.
  */
 async function fileAs(
   person: { id: string; roleKey: RoleKey; entityIds: readonly number[] },
@@ -113,6 +114,10 @@ async function fileAs(
       endedAt: new Date().toISOString(),
       minutes: 0,
     });
+    // `app.record_voice_session()` counts an ended session's elapsed time rounded up to the
+    // minute, so this one would take a minute of the person's day per project; the owner gives it
+    // back, so `voice.spec.ts` sees the day's 30 minutes whole.
+    await asMigrator((m) => m`update voice_sessions set minutes = 0 where id = ${grant.sessionId}`);
   }
   return groups;
 }
