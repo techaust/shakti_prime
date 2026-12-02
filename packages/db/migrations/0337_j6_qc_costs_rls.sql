@@ -10,9 +10,10 @@
 -- written only by a person who also writes the project; it never changes once written, and a
 -- correction is a reversal line.
 
--- 1. The file purposes: the latest list (D2's, with Q1's label_sheet, FN1's proforma_pdf, U2's
+-- 1. The file purposes: the latest list (F4's, with Q1's label_sheet, FN1's proforma_pdf, U2's
 --    purchase_order_pdf, J3's customer_document writer, whose file is read with its document, so
---    the read side names none, and D2's arrival_photo and challan_pdf) kept,
+--    the read side names none, D2's arrival_photo and challan_pdf, and F4's attendance_selfie and
+--    expense_receipt) kept,
 --    qc_photo added: uploaded by whoever writes a project (projects.write, the engineer's `own`
 --    included) and read with projects.read (the company's for a holder at entity scope, the
 --    uploader's own otherwise).
@@ -35,6 +36,8 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'customer_document' then 'documents.write:own'
       when 'arrival_photo' then 'inventory.dispatch.write:entity'
       when 'challan_pdf' then 'files.process:entity'
+      when 'attendance_selfie' then 'hr.attendance.record:own'
+      when 'expense_receipt' then 'finance.expense.submit:own'
       when 'qc_photo' then 'projects.write:own'
     end
     when 'read' then case p_purpose
@@ -51,6 +54,8 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'purchase_order_pdf' then 'procurement.rate.read'
       when 'arrival_photo' then 'inventory.stock.read'
       when 'challan_pdf' then 'inventory.stock.read'
+      when 'attendance_selfie' then 'hr.attendance.record'
+      when 'expense_receipt' then 'finance.expense.submit'
       when 'qc_photo' then 'projects.read'
     end
   end

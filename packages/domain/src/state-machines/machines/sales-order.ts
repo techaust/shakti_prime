@@ -22,6 +22,8 @@ export type SalesOrderEvent =
   | 'dispatch.complete'
   | 'invoice'
   | 'close'
+  | 'uninvoice'
+  | 'reopen'
   | 'cancel';
 
 export interface SalesOrderRecord {
@@ -94,6 +96,20 @@ const paymentsSettled: G = {
       : { code: 'conflict', reason: 'order_payments_outstanding' },
 };
 
+const voucherUnlinked: G = {
+  description: 'no Tally sales voucher is linked any more',
+  check: (record) =>
+    record.voucherLinked ? { code: 'conflict', reason: 'order_voucher_linked' } : undefined,
+};
+
+const notSettled: G = {
+  description: 'payments are no longer settled, or no Tally sales voucher is linked any more',
+  check: (record) =>
+    toPaise(record.balanceDue) !== 0n || !record.voucherLinked
+      ? undefined
+      : { code: 'conflict', reason: 'order_still_settled' },
+};
+
 const nothingDispatched: G = {
   description: 'nothing is dispatched (no dispatch other than a cancelled one)',
   check: (record) =>
@@ -124,7 +140,7 @@ export const salesOrderMachine = defineMachine<
   ],
   states: SALES_ORDER_STATES,
   initial: 'draft',
-  terminal: ['closed', 'cancelled'],
+  terminal: ['cancelled'],
   stored: { table: 'sales_orders', stateColumn: 'state', changedAtColumn: 'state_changed_at' },
   stateNotes: {
     partially_dispatched: 'Some lines delivered; backorders stay open.',
@@ -233,7 +249,29 @@ export const salesOrderMachine = defineMachine<
       event: 'close',
       to: 'closed',
       permission: 'sales.order.confirm',
+      system: true,
       guard: paymentsSettled,
+      note: 'The platform closes an invoiced order as its last payment is reconciled (TC3).',
+    },
+    {
+      from: ['invoiced'],
+      event: 'uninvoice',
+      to: 'dispatched',
+      permission: null,
+      system: true,
+      guard: voucherUnlinked,
+      note: 'Its last sales voucher was unlinked, or changed or removed in Tally (TC3).',
+      proposed: true,
+    },
+    {
+      from: ['closed'],
+      event: 'reopen',
+      to: 'invoiced',
+      permission: null,
+      system: true,
+      guard: notSettled,
+      note: 'A payment or the sales voucher it was closed on was undone (TC3); the platform then takes it back further when the voucher went.',
+      proposed: true,
     },
     {
       from: ['draft', 'confirmed'],

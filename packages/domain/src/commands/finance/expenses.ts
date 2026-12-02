@@ -17,7 +17,8 @@ import { ownEmployee } from '../../hr/own-employee';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { transition } from '../../state-machines/define-machine';
 import { expenseClaimMachine } from '../../state-machines/machines/expense-claim';
-import { lineOverLimit } from './expense-limits';
+import { applyPolicyLimits } from './expense-approval-limits';
+import { lineOverLimit, linePolicyLimit } from './expense-limits';
 
 /**
  * Expense claims (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): a person's own claim,
@@ -143,6 +144,8 @@ async function checkLineRefs(
 }
 
 function lineValues(line: ExpenseClaimLineInput) {
+  // FN5: a draft's line carries its category's limit for anyone; `submit` sets the person's own.
+  const policyLimit = linePolicyLimit(line.category, []);
   return {
     category: line.category,
     spentOn: line.spentOn,
@@ -150,7 +153,8 @@ function lineValues(line: ExpenseClaimLineInput) {
     description: line.description,
     receiptFileId: line.receiptFileId,
     projectId: line.projectId,
-    overLimit: lineOverLimit(line.category, line.amount),
+    policyLimit,
+    overLimit: lineOverLimit(line.amount, policyLimit),
   };
 }
 
@@ -335,12 +339,15 @@ export const submitExpenseClaim = defineCommand({
         reason: 'expense_claim_missing',
       });
     }
-    const lines = await claimLines(ctx, claim);
-    transition(expenseClaimMachine, machineRecord(claim, claimantId, lines), 'submit', {
+    const drafted = await claimLines(ctx, claim);
+    transition(expenseClaimMachine, machineRecord(claim, claimantId, drafted), 'submit', {
       actor: { kind: 'principal', principal: ctx.principal },
       now: ctx.now,
       params: {},
     });
+    // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): each line's policy limit from the person's
+    // roles in the claim's company now, kept on the line with its flag.
+    const lines = await applyPolicyLimits(ctx, claim.entityId, drafted);
     const c = schema.expenseClaims;
     const [after] = await ctx.tx
       .update(c)

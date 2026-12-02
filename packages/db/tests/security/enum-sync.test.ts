@@ -1,4 +1,8 @@
 import {
+  PAYMENT_SOURCES,
+  RECONCILIATION_METHODS,
+  RECONCILIATION_REF_TYPES,
+  RECONCILIATION_UNDO_REASONS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -9,6 +13,7 @@ import {
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
   AGENT_RUN_OUTCOMES,
+  AGENT_DEMOTION_CAUSES,
   COPILOT_NOTE_KINDS,
   INBOX_ITEM_KINDS,
   INBOX_ITEM_STATES,
@@ -172,6 +177,8 @@ import {
   ATTENDANCE_SITE_KINDS,
   EXPENSE_CATEGORIES,
   EXPENSE_CLAIM_STATES,
+  // FN5 expense approval and reimbursement
+  JOB_COST_TYPES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -188,10 +195,14 @@ const PAIRS: Record<string, readonly string[]> = {
   agent_actions_state_check: AGENT_ACTION_STATES,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
+  // AU1
+  agent_configs_demotion_cause_check: AGENT_DEMOTION_CAUSES,
   agent_runs_filter_reason_check: AGENT_FILTER_REASONS,
   inbox_items_kind_check: INBOX_ITEM_KINDS,
   inbox_items_state_check: INBOX_ITEM_STATES,
   inbox_items_subject_type_check: INBOX_SUBJECT_TYPES,
+  // AU1: what a run's trace is about.
+  agent_run_traces_subject_type_check: INBOX_SUBJECT_TYPES,
   inbox_items_segment_check: SegmentSchema.options,
   inbox_items_consent_channel_check: ConsentChannelSchema.options,
   // Only routed work carries the channel of a consent that came with the enquiry.
@@ -465,6 +476,18 @@ const PAIRS: Record<string, readonly string[]> = {
   expense_claims_state_check: EXPENSE_CLAIM_STATES,
   expense_claims_submitted_check: ['draft'],
   expense_lines_category_check: EXPENSE_CATEGORIES,
+  // FN5: each step's stamp with the states that carry it; a cost entry's kind.
+  expense_claims_manager_step_check: [
+    'manager_approved',
+    'approved',
+    'reimbursed',
+    'draft',
+    'submitted',
+  ],
+  expense_claims_approved_check: ['approved', 'reimbursed'],
+  expense_claims_rejected_check: ['rejected'],
+  expense_claims_reimbursed_check: ['reimbursed'],
+  job_cost_entries_type_check: JOB_COST_TYPES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
@@ -518,6 +541,11 @@ const PAIRS: Record<string, readonly string[]> = {
   project_cost_lines_kind_check: CostLineKindSchema.options,
   project_cost_lines_vendor_check: ['contractor'],
   vendors_kind_check: VendorKindSchema.options,
+  // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
+  reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
+  reconciliation_links_method_check: RECONCILIATION_METHODS,
+  reconciliation_links_undo_reason_check: RECONCILIATION_UNDO_REASONS,
+  payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a

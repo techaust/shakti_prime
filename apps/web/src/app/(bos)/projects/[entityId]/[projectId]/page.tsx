@@ -280,6 +280,18 @@ export default async function ProjectPage({
       {project.flow === 'surya_ghar' ? (
         <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
+      {/* J9: its visits are booked on the visit schedule, from the steps waiting for a visit. */}
+      {project.state === 'active' &&
+      hasGrant(principal.permissions, 'projects.schedule.write', 'entity') ? (
+        <p>
+          <Link
+            href={`/projects/schedule?company=${String(entityId)}&tab=queue` as Route}
+            className="text-accent-text hover:underline"
+          >
+            {t('page.visitScheduleLink', { projectNo: project.projectNo })}
+          </Link>
+        </p>
+      ) : null}
       <nav aria-label={t('tabs.label')} className="border-border flex gap-1 border-b">
         {tabs.map((key) => (
           <Link

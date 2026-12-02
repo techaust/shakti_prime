@@ -79,3 +79,29 @@ describe('conciergeFilterFacts', () => {
     ]);
   });
 });
+
+describe('the site visit lines (J9)', () => {
+  it('lists the projects a visit can be offered for and the open offer by number, never its times', () => {
+    const facts = baseFacts('residential_rooftop', [said('Can someone come to see the roof?')], {
+      visitProjects: [
+        { label: 'P1', projectId: '01990000-0000-7000-8000-0000000000b1', stepKey: 'survey' },
+      ],
+      openOffer: [
+        { offerId: '01990000-0000-7000-8000-0000000000c1', position: 1 },
+        { offerId: '01990000-0000-7000-8000-0000000000c2', position: 2 },
+      ],
+    });
+    const { question, system } = buildConciergePrompt(facts);
+    expect(question).toContain('a site visit can be offered for: P1 (step survey)');
+    expect(question).toContain('times offered to the customer: numbers 1, 2');
+    expect(question).not.toContain('01990000-0000-7000-8000-0000000000b1');
+    expect(question).not.toContain('01990000-0000-7000-8000-0000000000c1');
+    expect(system).toContain('"visit":{"offer":"P1"}|{"pick":1}|null');
+  });
+
+  it('says none when no visit can be offered and no time was offered', () => {
+    const { question } = buildConciergePrompt(baseFacts('farmer_pumps', [said('Hello')]));
+    expect(question).toContain('a site visit can be offered for: none');
+    expect(question).toContain('times offered to the customer: none');
+  });
+});

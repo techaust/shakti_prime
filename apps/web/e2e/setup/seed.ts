@@ -51,6 +51,7 @@ import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureReconciliationJourneys } from './reconciliation';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -74,18 +75,23 @@ import { ensureWarrantyJourneys } from './warranty';
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
+// FN5 expense approval and reimbursement
+import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+import { ensureVisitJourneys } from './visits';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
 import { ensureLabelJourneys } from './labels';
 import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
+// AU1 the sign-off journey.
+import { ensureAutonomyJourney } from './autonomy';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -939,6 +945,9 @@ const orders = await ensureOrderJourneys(ids.executive ?? '');
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
 const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC3: the reconciliation journeys' receipts waiting in the review queue.
+progress('the reconciliation journeys');
+const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
@@ -1004,9 +1013,24 @@ await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
 });
+// FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
+// the projects.
+progress('the expense approval journeys');
+await ensureExpenseApprovalJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+});
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// J9 visit booking, after the WhatsApp chats' numbers.
+progress('the visit journeys');
+const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
@@ -1219,6 +1243,8 @@ await ensureConciergeJourneys(ids.teleCaller ?? '');
 
 progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
+// AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
+await ensureAutonomyJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');
@@ -1250,12 +1276,14 @@ const seeded: SeededUsers = {
   whatsappQuotes,
   orders,
   finance,
+  reconciliation,
   collections,
   uat,
   reservations,
   recordings,
   hr,
   loans,
+  visits,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

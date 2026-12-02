@@ -113,12 +113,16 @@ export function DealerCreditScreen({
       numeric: true,
       cell: (r) =>
         r.outstanding === null || r.asOf === null ? (
-          t('notEntered')
+          initial.fromTally ? (
+            t('noLedger')
+          ) : (
+            t('notEntered')
+          )
         ) : (
           <span className="flex flex-col items-end">
             <span>{formatRupees(r.outstanding)}</span>
             <span className="text-text-muted text-xs">
-              {t('asOf', { date: formatDate(r.asOf) })}
+              {t(r.fromTally ? 'asOfTally' : 'asOf', { date: formatDate(r.asOf) })}
             </span>
           </span>
         ),
@@ -166,13 +170,16 @@ export function DealerCreditScreen({
             >
               {t('setTerms')}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                ask('outstanding', r);
-              }}
-            >
-              {t('enterOutstanding')}
-            </DropdownMenuItem>
+            {/* TC3: a dealer whose ledger Tally holds takes its outstanding from Tally (question 11). */}
+            {r.fromTally ? null : (
+              <DropdownMenuItem
+                onSelect={() => {
+                  ask('outstanding', r);
+                }}
+              >
+                {t('enterOutstanding')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() => {
                 ask('history', r);
@@ -207,6 +214,7 @@ export function DealerCreditScreen({
           </Field>
         </div>
       ) : null}
+      {initial.fromTally ? <p className="text-sm text-text-muted">{t('fromTally')}</p> : null}
       <FailureMessage failure={failure} />
       <DataGrid
         caption={t('caption')}
