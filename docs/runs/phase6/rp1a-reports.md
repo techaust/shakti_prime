@@ -412,3 +412,50 @@ The cure is a dependency bump or an `auditConfig.ignoreGhsas` line in `pnpm-work
 1. The unlinked-voucher figure is shown with `finance.read` at entity, so the General Manager sees it. The review queue itself needs `finance.recon.write`, which the General Manager does not hold. It counts the view under the viewer's own rights, a count and a date only, and equals Accounts' queue.
 2. The cash received counts Tally receipts only, by their voucher date in Tally (`paid_on`), not when the BOS linked them.
 3. The agents' decisions use the promotion report's 90-day window, not the calendar month, and are added up over each agent's action types. An agent with decisions but no run this month is not listed, since the list is Integration health's.
+
+### 02-12-2026, J4's parts added (a subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345)
+`main` `c23c630e4` (J4 #357, the lint runner #358) was merged in by the lead at `5f2d5f24c`. J4's parts of point 10 were then added in `5c6774728` to `0116f728e`. No J4 table, definer, policy or machine was touched, and no grant was widened.
+
+**Built:**
+- **Subsidy status** (`subsidy_status`, `/reports/subsidy_status`, the library's entry after the customer loans):
+  - Contracts: `REPORT_KEYS`, `REPORT_ROWS_MAX.subsidy_status` (20, one row per stage), `SubsidyStatusFilters`, `SubsidyStatusInput`, `SubsidyStatusDto` (strict), and the export and `ReportDto` unions.
+  - The query `readSubsidyStatus` (`packages/domain/src/queries/reports/subsidy-status.ts`): the PM Surya Ghar applications (`subsidy_applications`) opened in the period, by the stage each is at now (the `project_surya_ghar` machine's order), with the count and the oldest's whole days at that stage (`state_changed_at`).
+  - The grant: `projects.read` at own, the grant J4's own reads check (`getSubsidyFlow`, `listSubsidyQueue`), in `REPORT_GRANT`, the library's entry and the export's guard. Row security decides the applications (`subsidy_applications_read`).
+  - The dispatcher `readReport`, the domain's exports, the screen's table and file, `en.json` (`reports.entries.subsidy_status`, its caption and columns, the Activity log's name), and the `/reports` client scope gains `subsidy` for the stage and gate names. No new button, so no copy-lint key.
+- **The gates' days in project cycle:** `ProjectCycleDto.gates` (strict, at most the three gates). For each J4 gate (`subsidy_gates`) of the period's projects (started in the period, not cancelled, as the steps), in the gates' order:
+  - how many are approved, returned (`rejected`), waiting for an answer (`submitted`) and not sent yet (`pending`);
+  - the median days from the gate's last sending (`submitted_at`) to its answer (`decided_at`).
+  - Gates without an answer are counted and left out of the median, as open steps are.
+  - The page shows them as a second table under the steps ("Days for each subsidy approval"), and the file has them after an empty line. The export's `rowCount` counts the steps and the gates (`reportRowCount`).
+
+**Tests:**
+- The fixture (`tests/fixtures/report-data.ts`): P2 and the cancelled P3 become PM Surya Ghar projects, and P4 (the dealer's order's project, no steps) is new. Each has an application and its three gates. `removeReportData()` takes the applications and gates away, since the subsidy queue lists them whatever their date.
+- `reports.test.ts`, 24 to 25 cases.
+  - The per-role loop (9 roles) checks subsidy status against each project's Subsidy tab (`getSubsidyFlow`) and against the subsidy queue (`listSubsidyQueue`: its fixture gates per gated stage). It checks the gates in project cycle against the Subsidy tabs' gates (counts and median), and refuses the roles without `projects.read`.
+  - Fixed figures: the gates (registration 2 approved, median 2; feasibility 1 approved and 1 returned, median 3.5; net meter 1 waiting and 1 not sent) with 3 projects, and subsidy status (feasibility 1 at 6 days, net meter 1 at 4, cancelled 1 at 2; none in an earlier period).
+  - The gates: refused without `reports.read`, without `projects.read`, and for another company. The key scan covers `SubsidyStatusDto` and the gates' keys.
+- `reports-export.test.ts`, 12 to 14 cases:
+  - subsidy status downloaded as its screen reads it, audited `{ report, from, to, rowCount: 3 }`, and refused at the guard with `projects.read` to a Sales Team Lead;
+  - project cycle's download audited with `rowCount` 6 (3 steps, 3 gates).
+- `reader-parity.test.ts`: `readSubsidyStatus`. The web `screens/reports.test.ts`, 9 to 11 cases: subsidy status's table and file, and project cycle's gates as a second table in the file.
+- `reports.spec.ts`, 8 to 9 journeys: the General Manager opens Subsidy applications by stage from the library (axe, `snap('reports-subsidy')` of the filters form with the dates masked, as `reports-funnel`), then project cycle's "Days for each subsidy approval" table with the portal registration (axe). J4's journey seed (`e2e/setup/subsidy.ts`) already makes the rows, so no seed was added. **Not run here**, and no baseline made.
+
+**Checks** (each through `heavy.sh`):
+- `pnpm --filter @shakti/contracts --filter @shakti/domain --filter web typecheck`: clean.
+- ESLint (`--max-warnings 0`) on every file and folder touched: clean. Prettier on them: clean.
+- `pnpm copy-lint`: "catalogues and templates are clean".
+- Unit tests: contracts 349 passed (27 files) and domain 3522 passed (138 files). Web: 1426 passed and 1 skipped (194 files). Its first run failed one case, `client-namespaces.test.ts` for `/reports`, which lacked `subsidy`; fixed in `0116f728e`.
+- On the slot's Postgres (54345): `reports.test.ts` and `reports-export.test.ts` 39 passed; `reader-parity.test.ts`, `home-reports.test.ts` and `agent-refusals.test.ts` 94 passed. The whole `pnpm test:security` was not run in this stage.
+
+**`EXPLAIN (ANALYZE)` at volume** (`tests/spike/reports-explain.ts`, now with one in three of its 3,000 projects under PM Surya Ghar: 1,000 applications at eight stages, 3,000 gates):
+- Subsidy status over a year: 0.40 ms for the General Manager and 0.36 ms for the Project Manager. It scans the 1,000 applications (986 in the year) under the policy; the table holds one row per rooftop project, so no index is needed.
+- Project cycle over a year, Project Manager: the gates 5.1 ms (a hash join of the period's 2,957 projects and the 3,000 gates); the steps 67.8 ms and the project count 0.8 ms, as before.
+- No index, so no migration.
+
+**Baselines for the lead's integration:** `reports-subsidy` is new in each project. `reports-library` changes (a ninth entry, Subsidy applications by stage, after the customer loans). No home picture changes.
+
+**Decisions the brief did not settle:**
+1. Subsidy status is its own report (`subsidy_status`), as the early check said, with the loans' period rule: applications opened in the period, by the stage they are at now.
+2. A gate's days run from its last sending to its answer, approved or returned. A gate returned, sent again and then approved counts only its last round, since the gate row keeps only that round (every round stays in `subsidy_gate_events`). A returned gate is counted as returned until it is sent again.
+3. The gates are read for the period's projects as the steps are, so a cancelled project's gates are left out. Its application still counts under "Cancelled" in subsidy status.
+4. Both parts need `projects.read` at own, the grant J4's Subsidy tab and queue read with, not `projects.gate.approve`, which the queue's menu entry asks for.
