@@ -11,7 +11,7 @@
 // inside its trigger, as the table owner runs it: the movement's dispatch and the serial's
 // dispatch. Removes what it made at the end. Local database only (prepareDatabase refuses any
 // other host). Not part of CI.
-import type { Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { withRequestContext } from '@shakti/db';
 import {
@@ -139,7 +139,7 @@ async function seed(by: string, engineers: Map<number, string>): Promise<string>
           select app.uuid_v7(), so.entity_id,
                  case when g % 2 = 0 then p.id end, case when g % 2 = 1 then so.id end,
                  (array['material', 'labour', 'expense', 'warranty', 'other'])[1 + g % 5],
-                 100 + g, (so.confirmed_at)::date, 'spike_' || (g % 5)::text, app.uuid_v7(), ${by}
+                 100 + g, (so.confirmed_at)::date, (array['stock_movement', 'project_cost_line', 'expense_line', 'warranty_replacement', 'warranty_credit'])[1 + g % 5], app.uuid_v7(), ${by}
             from sales_orders so join projects p on p.sales_order_id = so.id,
                  generate_series(1, ${ENTRIES}::int) g
            where so.entity_id = ${e} and so.so_no like ${`${MARK}%`}`;
@@ -239,6 +239,17 @@ async function main(): Promise<void> {
   );
 
   // The writers' lookups, as the table owner runs them inside their triggers.
+  // Real rows when the database holds any (an issue of a dispatch, a claim on a serial), else ids
+  // of none: either way the lookups go by their keys.
+  const [probe] = await asMigrator(
+    (m) => m<{ movement: string | null; claim: string | null }[]>`
+      select (select m.id from stock_movements m where m.reason = 'issue' and m.ref_type = 'dispatch'
+               order by m.moved_at desc limit 1) as movement,
+             (select c.id from warranty_claims c where c.serial_id is not null
+               order by c.created_at desc limit 1) as claim`,
+  );
+  const movement = probe?.movement ?? newId();
+  const claim = probe?.claim ?? newId();
   await asMigrator(async (m) => {
     print(
       'material: the movement’s dispatch (app.job_cost_from_movement)',
@@ -247,7 +258,7 @@ async function main(): Promise<void> {
         select m.id, m.entity_id, m.qty, m.moved_at, m.moved_by, d.sales_order_id
           from stock_movements m
           join dispatches d on d.id = m.ref_id and d.entity_id = m.entity_id
-         where m.id = app.uuid_v7() and m.reason = 'issue' and m.ref_type = 'dispatch'
+         where m.id = ${movement}::uuid and m.reason = 'issue' and m.ref_type = 'dispatch'
            and d.sales_order_id is not null`,
     );
     print(
@@ -258,7 +269,7 @@ async function main(): Promise<void> {
           from warranty_claims c
           join dispatch_serials ds on ds.serial_id = c.serial_id and ds.entity_id = c.entity_id
           join dispatches d on d.id = ds.dispatch_id and d.entity_id = ds.entity_id
-         where c.id = app.uuid_v7() and d.state = 'delivered' and d.sales_order_id is not null
+         where c.id = ${claim}::uuid and d.state = 'delivered' and d.sales_order_id is not null
          order by d.delivered_at desc, d.id desc
          limit 1`,
     );
