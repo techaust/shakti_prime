@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 02-12-2026 09:35 UTC
+updated: 02-12-2026 09:48 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -186,3 +186,11 @@ run_file: docs/runs/phase4/f3-field-jobs.md
 wait_for: chore(field): expo-file-system 58.0.15 (the owner's yes, 01-12-2026)
 done_when: report: f3-field-jobs early check
 note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4, J6 and D2 are on main. The lead adds expo-file-system to apps/field on this branch as its own commit (chore(field): expo-file-system); do not install anything: wait_for is that commit. Device builds cannot run in a seat: the brief's point 13 says what CI and the owner's phone check cover.
+
+lane: 342
+role: build
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing done
+note: continue. The lead read the early check (02-12): accepted, decisions 1 to 9 included. Go on to /finance/job-costs, the job sheet, the Costs tab's summary, their actions through executeQuery(), en.json, the menu entry, the journeys and their seed, js-budget, and the documents of the brief; then report: fn6-job-costing done.
