@@ -117,8 +117,15 @@ import {
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
   LEAVE_REQUEST_STATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CLAIM_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // D2 dispatch
+  DISPATCH_KINDS,
+  DISPATCH_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -709,10 +716,27 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
           : wordsOf(value);
       case 'weekday':
         return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
+      // F4 attendance and expense capture
+      case 'attendanceType':
+        return oneOf(ATTENDANCE_EVENT_TYPES, value)
+          ? t(`values.attendanceType.${value}`)
+          : wordsOf(value);
+      case 'attendanceSiteKind':
+        return oneOf(ATTENDANCE_SITE_KINDS, value)
+          ? t(`values.attendanceSiteKind.${value}`)
+          : wordsOf(value);
+      case 'expenseClaimState':
+        return oneOf(EXPENSE_CLAIM_STATES, value)
+          ? t(`values.expenseClaimState.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
           : wordsOf(value);
+      case 'dispatchState':
+        return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);
+      case 'dispatchKind':
+        return oneOf(DISPATCH_KINDS, value) ? t(`values.dispatchKind.${value}`) : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':

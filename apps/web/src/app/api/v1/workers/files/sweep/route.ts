@@ -3,6 +3,7 @@ import { logger } from '../../../../../../log';
 import { readTextWithin, WORKER_BODY_MAX_BYTES } from '../../../../../../request-body';
 import { incomingRequestId } from '../../../../../../request-id';
 import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
+import { expireSelfies } from '../../../../../../workers/files/expire-selfies';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
 // DP1 the removal of expired privacy exports.
@@ -31,9 +32,12 @@ const IMPORT_PURGE_BUDGET_MS = 30_000;
 /** How long the calls' upkeep keeps starting companies after the purge (`sweepCalls`). */
 const CALLS_SWEEP_BUDGET_MS = 10_000;
 
+/** How long the selfies' retention keeps starting companies after the calls (`expireSelfies`). */
+const SELFIES_BUDGET_MS = 5_000;
+
 /**
  * The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6),
- * then the import purge (audit SEC-1: import files deleted once their job ends or after a week,
+ * then the import purge, the calls' upkeep and the selfies' retention (F4) (audit SEC-1: import files deleted once their job ends or after a week,
  * rows cleared after the reconciliation period; `purgeImports`). Only the QStash
  * schedule calls it, every hour: every call must carry a valid signature for this route and body.
  * The schedule asks for no retries, so a run that fails answers 500 and is not tried again; that
@@ -73,8 +77,13 @@ export async function POST(request: Request): Promise<Response> {
     const privacyExports = await sweepPrivacyExports({ store, requestId });
     // DP1: the files an erasure deleted whose bytes the store refused before.
     const erasedFiles = await sweepErasedFiles({ store, requestId });
+    // F4: check-in selfies past their days removed (phase 4 design §8.5).
+    const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
-    return Response.json({ ...swept, imports, calls, privacyExports, erasedFiles }, { headers });
+    return Response.json(
+      { ...swept, imports, calls, privacyExports, erasedFiles, selfies },
+      { headers },
+    );
   } catch (error) {
     logger.log('error', 'files.sweep_failed', { requestId, error });
     await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });

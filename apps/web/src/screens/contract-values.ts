@@ -1,4 +1,18 @@
 import type {
+  // F4 attendance and expense capture
+  AttendanceEventType,
+  AttendanceSiteKind,
+  ExpenseCategory,
+  ExpenseClaimState,
+  // D2 dispatch
+  DispatchKind,
+  DispatchState,
+  // H3 stock counts
+  StockCountLineState,
+  StockCountScope,
+  StockCountState,
+  // FN4 stock valuation reconciliation
+  StockCheckTallySource,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest
@@ -368,6 +382,8 @@ export const WHATSAPP_MILESTONES = [
 export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   quote_sent: 3,
   order_confirmed: 2,
+  // D2: the order's number and the challan's.
+  dispatched: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
@@ -975,6 +991,12 @@ export const FILE_PURPOSES = [
   'proforma_pdf',
   // DP1: a person's export.
   'privacy_export',
+  // F4: a check-in's selfie and an expense line's receipt.
+  'attendance_selfie',
+  'expense_receipt',
+  // D2: a dispatch's arrival photo and its challan's PDF.
+  'arrival_photo',
+  'challan_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1115,6 +1137,30 @@ export const STOCK_ADJUSTMENTS = [
   'damage',
 ] as const satisfies readonly StockAdjustment[];
 
+// H3 stock counts
+/** A stock count's states (the `stock-count` machine), in the order a count moves. */
+export const STOCK_COUNT_STATES = [
+  'open',
+  'counting',
+  'review',
+  'posted',
+  'cancelled',
+] as const satisfies readonly StockCountState[];
+
+/** What a count covers. */
+export const STOCK_COUNT_SCOPES = [
+  'hub',
+  'bins',
+  'items',
+] as const satisfies readonly StockCountScope[];
+
+/** Where an item in a bin stands for its counter. */
+export const STOCK_COUNT_LINE_STATES = [
+  'to_count',
+  'counted',
+  'recount',
+] as const satisfies readonly StockCountLineState[];
+
 // R3 warranty claims
 /** The states of a warranty claim, in the order its steps run. */
 export const WARRANTY_CLAIM_STATES = [
@@ -1211,6 +1257,42 @@ export const LEAVE_MOVEMENT_KINDS = [
 /** The ISO days of the week, Monday (1) to Sunday (7). */
 export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
+// F4 attendance and expense capture
+/** A check-in's types: at the office or hub, or at a visit's site. */
+export const ATTENDANCE_EVENT_TYPES = [
+  'office_in',
+  'office_out',
+  'site_in',
+  'site_out',
+] as const satisfies readonly AttendanceEventType[];
+
+/** The kinds of place people check in at. */
+export const ATTENDANCE_SITE_KINDS = [
+  'office',
+  'hub',
+] as const satisfies readonly AttendanceSiteKind[];
+
+/** What an expense line is for. */
+export const EXPENSE_CATEGORIES = [
+  'travel',
+  'fuel',
+  'food',
+  'site_purchase',
+] as const satisfies readonly ExpenseCategory[];
+
+/** The states of an expense claim, in the order the machine moves through them. */
+export const EXPENSE_CLAIM_STATES = [
+  'draft',
+  'submitted',
+  'manager_approved',
+  'approved',
+  'rejected',
+  'reimbursed',
+] as const satisfies readonly ExpenseClaimState[];
+
+/** The most lines a claim carries (`EXPENSE_CLAIM_MAX_LINES`). */
+export const EXPENSE_CLAIM_MAX_LINES = 30;
+
 // H2 reservations and availability
 /** The states of a reservation. */
 export const RESERVATION_STATES = [
@@ -1219,6 +1301,23 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// D2 dispatch, challans and the e-way bill gate
+/** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */
+export const DISPATCH_KINDS = [
+  'delivery',
+  'collect',
+  'transfer',
+] as const satisfies readonly DispatchKind[];
+
+/** A dispatch's states, in the order it moves through them. */
+export const DISPATCH_STATES = [
+  'draft',
+  'ready',
+  'in_transit',
+  'delivered',
+  'cancelled',
+] as const satisfies readonly DispatchState[];
 
 /** A line's availability: in stock, partly in stock, or on order. */
 export const AVAILABILITY_STATUSES = [
@@ -1421,3 +1520,11 @@ export const PRIVACY_ERASED_RECORDS = [
   'qualifications',
   'sizings',
 ] as const;
+// FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
+// limits.
+export const STOCK_CHECK_TALLY_SOURCES = [
+  'entered',
+  'connector',
+] as const satisfies readonly StockCheckTallySource[];
+export const STOCK_CHECK_NOTE_MAX = 500;
+export const STOCK_CHECK_REASON_MAX = 300;

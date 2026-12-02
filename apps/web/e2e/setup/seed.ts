@@ -61,15 +61,21 @@ import { ensureQuoteJourneys } from './quotes';
 import { ensureProcurementJourneys } from './procurement';
 // U2 purchase orders.
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
+// D2 dispatch.
+import { ensureDispatchJourneys } from './dispatch';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
+// H3 stock counts
+import { ensureStockCountJourneys } from './stock-counts';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
 // DP1 privacy rights
 import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// F4 attendance and expense capture.
+import { ensureExpenseJourneys } from './expenses';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -949,6 +955,10 @@ const loans = await ensureLoanJourneys(ids.executive ?? '');
 progress('the stock journeys');
 await ensureStockJourneys(ids.executive ?? '');
 
+// H3 stock counts
+progress('the stock count journeys');
+await ensureStockCountJourneys(ids.executive ?? '');
+
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
@@ -965,6 +975,10 @@ await ensurePrivacyJourneys(ids.executive ?? '');
 progress('the purchase orders');
 await ensurePurchaseOrderJourneys(ids.executive ?? '');
 
+// D2: the orders the dispatch journeys send, with their stock held, after the hubs.
+progress('the dispatches');
+await ensureDispatchJourneys(ids.executive ?? '');
+
 // HR1 people and leave
 progress('the staff and leave journeys');
 const hr = await ensureHrJourneys({
@@ -974,6 +988,9 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+// F4: the office person on the staff list, for her own expense claims.
+progress('the expense journeys');
+await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.accounts ?? '' });
 
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');

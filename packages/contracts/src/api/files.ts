@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { FileStatusSchema } from '../imports/enums';
 
 /**
  * Uploads (docs/06-api.md §3.2, docs/04-architecture.md §9). File bytes never pass through the API: the
@@ -52,6 +53,14 @@ export const FILE_PURPOSES = [
   // DP1: the export of a person's records for their access request, a ZIP the worker builds; read
   // only with privacy.read, through its request, until it expires.
   'privacy_export',
+  // F4: a check-in's selfie, kept 90 days and read by the person and HR alone; an expense line's
+  // receipt, read by the person who claims (docs/03-roadmap-appendix/phase4.md §8.5).
+  'attendance_selfie',
+  'expense_receipt',
+  // D2: the photo of a dispatch's material at the site, taken by whoever records its arrival, and
+  // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
+  'arrival_photo',
+  'challan_pdf',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;
@@ -150,6 +159,10 @@ export function withUploadRules<
       message: 'a signature is a PNG',
       path: ['contentType'],
     })
+    .refine((v) => v.purpose !== 'attendance_selfie' || v.contentType.startsWith('image/'), {
+      message: 'a selfie is a photo',
+      path: ['contentType'],
+    })
     .refine(
       (v) =>
         v.purpose !== 'import' ||
@@ -223,11 +236,14 @@ export const FileCompleteParams = z.object({ id: IdSchema }).strict();
 export const FileCompleteRequest = z.object({ purpose: FilePurposeSchema }).strict();
 export type FileCompleteRequest = z.infer<typeof FileCompleteRequest>;
 
-/** `files.status` after the call; the record is usable when a later read shows `ready`. */
+/**
+ * `files.status` after the call (`scanning`); the record is usable when a later read shows
+ * `ready`. The uploader's repeat of a complete already made answers the file's status as it stands.
+ */
 export const FileCompleteResponse = z
   .object({
     fileId: IdSchema,
-    status: z.literal('scanning'),
+    status: FileStatusSchema,
   })
   .strict();
 export type FileCompleteResponse = z.infer<typeof FileCompleteResponse>;

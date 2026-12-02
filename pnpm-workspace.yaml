@@ -24,6 +24,12 @@ minimumReleaseAge: 1440
 
 auditConfig:
   ignoreGhsas:
+    # minimatch.escape() output (GHSA-c859-jr93-m5j4, moderate, >=7.4.0 <=11.0.7) has a patched
+    # release only in the 11.x line, which the override below gives our 11.x paths; the 9.x and
+    # 10.x copies reach us only through @expo/fingerprint (the field app's build-time fingerprint)
+    # and jest's coverage tooling (test-exclude), which match the repository's own globs and never
+    # escape outside input. Remove this entry when those lines have a patched release.
+    - GHSA-c859-jr93-m5j4
     # esbuild's development server (GHSA-67mh-4wv8-2f99) reaches us only through drizzle-kit,
     # a build tool linked from the workspace; it is never run as a server nor shipped (AUDIT M46).
     - GHSA-67mh-4wv8-2f99
@@ -72,3 +78,10 @@ overrides:
   # source-map-js before 1.2.2 (GHSA-68fv-2mgg-jv7q) reaches us through postcss, vite and
   # magicast; 1.2.2 is the patch release of the same API.
   source-map-js: ^1.2.2
+  # minimatch 11.0.0 to 11.0.6 (GHSA-cf2h-pxjq-68xw, high) reaches us through @sentry/nextjs and
+  # typescript-eslint on 11.0.5; 11.0.7 and later are patch releases of the same API.
+  'minimatch@>=11.0.0 <11.0.7': ^11.0.7
+  # cross-spawn before 7.1.0 (GHSA-ghv9-86vm-4v8m, critical: command injection on Windows when
+  # spawning batch files) reaches us through the field app's Expo, Metro and jest tooling on 7.0.6;
+  # 7.1.x is a minor release of the same API, inside every caller's range.
+  cross-spawn: ^7.1.2

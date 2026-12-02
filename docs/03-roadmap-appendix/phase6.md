@@ -26,10 +26,11 @@ Date: 27-11-2026. Status: approved by the owner on 27-11-2026, with every questi
 | Wave | Slice | Needs | Tier | Requirements |
 |---|---|---|---|---|
 | 1 | AU1 Promotion, Automatic, demotion, evals and traces | — | A | AI-04, AI-05 |
-| 1 | RP1 Executive P&L home and the report library | FN6 | A | RPT-01, RPT-02 |
+| 1 | RP1a The report library, its audited exports and the Executive home without margins (RP1 split, owner 01-12-2026) | — | A | RPT-01, RPT-02 |
+| 2 | RP1b Margins, job-cost variance and incentive statements | RP1a, FN6, HR3 | A | RPT-01 (margins) |
 | 2 | AG1 Sizing & Quote agent | AU1, H2 | A | BLUEPRINT §9.3 agent 4 |
 | 2 | AG2 Project Orchestrator | AU1, J5, J7 | A | agent 5, PRJ-04 |
-| 2 | AG3 Chief of Staff | AU1, RP1 | A | agent 6 |
+| 2 | AG3 Chief of Staff | AU1, RP1a | A | agent 6 |
 | 3 | VC1 Voice Command mode | AU1 | A | AI-03 (Command) |
 | 3 | G6 Phase 6 exit pack | all | A | the exit gate's engineering items |
 

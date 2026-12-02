@@ -47,6 +47,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
       return projectHref(notice.entityId, notice.subjectId);
+    // D2: the dispatch whose e-way bill lapses on the road.
+    case 'eway_bill_lapsing':
+    case 'eway_bill_lapsed':
+      return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     case 'quote_expiring':

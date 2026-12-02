@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger's one write path and its grants |
 | Usage | briefed at lead 5h 1 %, 27-11-2026 14:30 UTC; built and fixed on Opus 5.5 at high, on the seat's own account (start and end) |
-| State | fixed (report: fixes) |
-| Next step | the lead reads the fix diff and integrates |
+| State | merged (#298, 27-11-2026) |
+| Next step | none |
 
 ## Brief
 `app.stock_move()` (H1, migration 0231) maps each movement reason to the permission it needs in a `case` inside a 300-line function. Every reason except H1's own is refused with `stock_reason_not_open`. Wave 2 opens reasons in three slices at once: U2 opens `receipt`, R3 opens `warranty_replacement`, and later D2 and R2 open theirs. If each slice redefined the function, a later migration's full redefinition would silently drop an earlier slice's reason ([slice-integration §10](../../runbooks/slice-integration.md#10-lessons)). This slice moves the mapping into data, so later slices open a reason with one insert and never redefine the function.

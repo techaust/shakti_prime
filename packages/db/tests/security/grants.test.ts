@@ -200,6 +200,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     stock_movement_costs: { i: false, u: false },
     stock_balances: { i: false, u: false },
     item_costs: { i: false, u: false },
+    // H3: a count changes only its state and stamps (column grants); its lines are written only
+    // by the count's definers, and no request role selects their expected quantity
+    // (stock-counts.test.ts).
+    stock_counts: { i: true, u: false },
+    stock_count_lines: { i: false, u: false },
     // J3: a requirement changes only its settings, a document only its unfiling (column grants);
     // an identity document is written once with its document and never changed.
     document_requirements: { i: true, u: false },
@@ -243,6 +248,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     leave_types: { i: true, u: false },
     leave_requests: { i: true, u: false },
     leave_balances: { i: true, u: false },
+    // F4: updates column by column, so a row keeps its company and person; a check-in is
+    // append-only; a draft's line is removed by its person.
+    attendance_sites: { i: true, u: false },
+    attendance_events: { i: true, u: false },
+    expense_claims: { i: true, u: false },
+    expense_lines: { i: true, u: false, d: true },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -256,6 +267,15 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // owner (reservations.test.ts).
     reservation_needs: { i: false, u: false },
     reservations: { i: false, u: false },
+    // D2: every dispatch row is written by the dispatch definers alone (dispatch.test.ts).
+    dispatches: { i: false, u: false },
+    dispatch_lines: { i: false, u: false },
+    dispatch_picks: { i: false, u: false },
+    dispatch_serials: { i: false, u: false },
+    dispatch_packages: { i: false, u: false },
+    delivery_challans: { i: false, u: false },
+    eway_bills: { i: false, u: false },
+    dispatch_costs: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
@@ -267,6 +287,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
     customer_loans: { i: true, u: false },
+    // FN4: a stock valuation check is never changed; a correction is its next version.
+    stock_valuation_checks: { i: true, u: false },
     // J5: a crew changes only its name, lead and archive, a visit only its people, times, state
     // and reasons (column grants); a crew's members and a person's time away are added and
     // removed, never edited (schedule.test.ts).
@@ -280,7 +302,13 @@ describe('app_user role (docs/05-database.md §3)', () => {
    * Tables selected column by column: `entities`, whose sealed bank account no request role may
    * select (the test below).
    */
-  const COLUMN_SELECT: ReadonlySet<string> = new Set(['entities', 'ingest_sources', 'ingest_keys']);
+  const COLUMN_SELECT: ReadonlySet<string> = new Set([
+    'entities',
+    'ingest_sources',
+    'ingest_keys',
+    // H3: every column of a count's line but its expected quantity.
+    'stock_count_lines',
+  ]);
 
   it.each(RLS_TABLES)('may select, insert and update %s but never delete', async (table) => {
     const [row] = await withoutContext<{ s: boolean; i: boolean; u: boolean; d: boolean }>(sql`
@@ -579,6 +607,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // page lists the people of a manager's scope (0125).
       'app.caller_profile_manages(uuid,smallint)',
       'app.caller_profile_people(smallint)',
+      // D2: the delivery challan's print loader of the render worker.
+      'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
       'app.customer_search_ids(text,text,integer)',
@@ -586,6 +616,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
+      'app.dispatch_needs_eway(uuid)',
+      // D2: the order a dispatch is for and where it goes, read by its dispatchers.
+      'app.dispatch_order_facts(uuid[])',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
       'app.documents_missing(smallint,uuid,uuid,text,text)',
       // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
@@ -667,6 +701,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
+      // Manager, each checking its grant (stock-counts.test.ts).
+      'app.stock_count_bins(uuid)',
+      // H3: the blind-counting policies on the stock tables (owner, question B).
+      'app.stock_count_hidden(smallint,uuid,uuid)',
+      'app.stock_count_hides(smallint,uuid)',
+      'app.stock_count_hub(uuid)',
+      'app.stock_count_progress(uuid)',
+      'app.stock_count_review(uuid)',
+      'app.stock_count_sheet(uuid)',
       // F2: the sites of the projects in the field app's working set, read by the pull.
       'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a

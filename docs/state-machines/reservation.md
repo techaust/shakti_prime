@@ -13,7 +13,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | State | Kind | Notes |
 |---|---|---|
 | `active` | initial | Held for the order line in its bin until it lapses, is picked, released or moved. |
-| `picked` | terminal | Taken into the hub's dispatch bin for a dispatch (D2). |
+| `picked` | – | Taken into the hub's dispatch bin for a dispatch (D2); it ends there once the dispatch departs, or is active again if the dispatch is cancelled first. |
 | `released` | terminal | Freed by a person, by the order’s cancellation, or moved to another hub. |
 | `lapsed` | terminal | Freed when its hold ran out; the quantity is back on order. |
 
@@ -28,7 +28,8 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `order_cancel` | `active` → `released` | `sales.order.cancel` at entity scope or wider | a reason is given | `unreserve`: the quantity leaves its bin's `qty_reserved` (`app.stock_unreserve()`), and is back on order unless the order was cancelled | – |
 | `move` | `active` → `released` | `inventory.stock.adjust` at entity scope or wider | – | `unreserve`: the quantity leaves its bin's `qty_reserved` (`app.stock_unreserve()`), and is back on order unless the order was cancelled; `reserve_elsewhere`: new reservations in the other hub | `inventory.reservation.moved` |
 | `lapse` | `active` → `lapsed` | the platform only | – | `unreserve`: the quantity leaves its bin's `qty_reserved` (`app.stock_unreserve()`), and is back on order unless the order was cancelled | `inventory.reservation.lapsed` |
-| `pick` *(proposed)* | `active` → `picked` | `inventory.dispatch.write` at entity scope or wider | – | – | – |
+| `pick` *(proposed)* | `active` → `picked` | `inventory.dispatch.write` at entity scope or wider | – | `unreserve_for_pick`: the quantity leaves its bin's `qty_reserved` and moves to the dispatch bin (`pick`); it stays off the backorder | – |
+| `unpick` *(proposed)* | `picked` → `active` | `inventory.dispatch.write` at entity scope or wider | – | `rereserve`: the quantity is back in its bin's `qty_reserved` | – |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `reservation_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `reservations.state` and the time to `reservations.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
 
@@ -40,7 +41,8 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `order_cancel`: The order's cancellation (the sales order machine's `release_reservations`): nothing of it stays backordered.
 - `move`: Reserved instead from another hub's free stock, whole or not at all, held to the same date (`app.reservation_move()`).
 - `lapse`: The daily scan lapses a reservation past `expires_at`; the next backorder in the queue takes its stock (`inventory.reservation.scan`).
-- `pick`: D2: picked by scan into the hub's dispatch bin.
+- `pick`: D2: picked by scan into the hub's dispatch bin (`app.dispatch_pick()`); a pick of part of a reservation leaves the rest active and makes the part a picked reservation of its own.
+- `unpick`: D2: the dispatch is cancelled before it departs (`app.dispatch_cancel()`): the pick goes back to its bin and the reservation holds it again, or is released with the order's cancellation if the order was cancelled.
 
 ## Diagram
 
@@ -54,7 +56,7 @@ stateDiagram-v2
   active --> released : move
   active --> lapsed : lapse
   active --> picked : pick
-  picked --> [*]
+  picked --> active : unpick
   released --> [*]
   lapsed --> [*]
 ```

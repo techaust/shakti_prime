@@ -2106,49 +2106,189 @@
       "idx": 300,
       "version": "7",
       "when": 1796078177417,
-      "tag": "0300_dp1_privacy",
+      "tag": "0300_fn4_stock_valuation",
       "breakpoints": true
     },
     {
       "idx": 301,
       "version": "7",
       "when": 1796078178417,
-      "tag": "0301_dp1_privacy_rls",
+      "tag": "0301_fn4_stock_valuation_rls",
       "breakpoints": true
     },
     {
       "idx": 302,
       "version": "7",
       "when": 1796078179417,
-      "tag": "0302_dp1_privacy_erasure",
+      "tag": "0302_h3_stock_counts",
       "breakpoints": true
     },
     {
       "idx": 303,
       "version": "7",
       "when": 1796078180417,
-      "tag": "0303_dp1_privacy_export_sweep",
+      "tag": "0303_h3_stock_counts_rls",
       "breakpoints": true
     },
     {
       "idx": 304,
       "version": "7",
       "when": 1796078181417,
-      "tag": "0304_dp1_privacy_fixes",
+      "tag": "0304_h3_count_availability",
       "breakpoints": true
     },
     {
       "idx": 305,
       "version": "7",
       "when": 1796078182417,
-      "tag": "0305_dp1_erased_files",
+      "tag": "0305_d2_dispatch",
       "breakpoints": true
     },
     {
       "idx": 306,
       "version": "7",
       "when": 1796078183417,
-      "tag": "0306_dp1_erased_files_rls",
+      "tag": "0306_d2_dispatch_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1796078184417,
+      "tag": "0307_d2_dispatch_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1796078185417,
+      "tag": "0308_d2_dispatch_order_from",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1796078186417,
+      "tag": "0309_d2_dispatch_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1796078187417,
+      "tag": "0310_d2_dispatch_watch",
+      "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1796078188417,
+      "tag": "0311_d2_dispatch_order_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1796078189417,
+      "tag": "0312_d2_dispatch_eway_no",
+      "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1796078190417,
+      "tag": "0313_d2_dispatch_transfer_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1796078191417,
+      "tag": "0314_d2_dispatch_files_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1796078192417,
+      "tag": "0315_d2_dispatch_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1796078193417,
+      "tag": "0316_d2_dispatch_costs_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1796078194417,
+      "tag": "0317_f4_attendance_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1796078195417,
+      "tag": "0318_f4_attendance_expenses_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1796078196417,
+      "tag": "0319_f4_selfie_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1796078197417,
+      "tag": "0320_dp1_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1796078198417,
+      "tag": "0321_dp1_privacy_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1796078199417,
+      "tag": "0322_dp1_privacy_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1796078200417,
+      "tag": "0323_dp1_privacy_export_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1796078201417,
+      "tag": "0324_dp1_privacy_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1796078202417,
+      "tag": "0325_dp1_erased_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1796078203417,
+      "tag": "0326_dp1_erased_files_rls",
       "breakpoints": true
     }
   ]

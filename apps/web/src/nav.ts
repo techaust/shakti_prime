@@ -10,6 +10,7 @@ import {
   Building2,
   // HR1 people and leave
   CalendarDays,
+  ReceiptText,
   CalendarRange,
   Clock,
   IdCard,
@@ -40,6 +41,8 @@ import {
   Palette,
   Percent,
   Plug,
+  // FN4 stock valuation reconciliation
+  Scale,
   ScrollText,
   Shuffle,
   Store,
@@ -74,6 +77,12 @@ export interface NavItem {
    * command run (docs/07-security.md §3.2). Empty: everyone who is signed in.
    */
   requires: readonly PermissionGrant[];
+  /**
+   * When set, the screen also needs at least one of these grants (a screen two kinds of user
+   * open, as the stock counts are for a reader of stock and for a counter). The page checks it
+   * with `navAnyOf()`.
+   */
+  anyOf?: readonly PermissionGrant[];
 }
 
 /**
@@ -300,6 +309,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
   },
+  // D2: Inventory › Dispatch, beside U2's Procurement (docs/03-roadmap-appendix/phase3.md §8.1).
+  {
+    id: 'inventory-dispatch',
+    href: '/inventory/dispatch',
+    label: 'inventoryDispatch',
+    // An icon the menu already ships, so the shell every page loads grows by no icon.
+    icon: Boxes,
+    group: 'work',
+    // listDispatches reads a company's dispatches with inventory.stock.read or
+    // inventory.dispatch.write for the company; every dispatcher reads stock too.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
   {
     id: 'inventory-stock',
@@ -318,6 +339,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Hubs and bins are read with inventory.stock.read; changes need it for every company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
+  // H3 stock counts: Inventory › Stock counts.
+  {
+    id: 'inventory-counts',
+    href: '/inventory/counts',
+    label: 'inventoryCounts',
+    icon: Warehouse,
+    group: 'work',
+    // listStockCounts reads a company's counts with inventory.stock.read or
+    // inventory.count.record for the company, so a counter who does not read stock opens it too;
+    // counting needs inventory.count.record and the review inventory.stock.adjust, which their
+    // screens ask for.
+    requires: [],
+    anyOf: [
+      { key: 'inventory.stock.read', scope: 'entity' },
+      { key: 'inventory.count.record', scope: 'entity' },
+    ],
   },
   // J1 projects: the company's projects, or an engineer's and a Lead Converter's own.
   {
@@ -388,6 +426,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
+  // claims its own expenses.
+  {
+    id: 'my-expenses',
+    href: '/expenses',
+    label: 'myExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',
@@ -539,6 +587,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // tally.snapshot.confirm
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end
+  // stock check, Accounts'. Its values are read with finance.cost.read and recorded with
+  // finance.recon.write (finance.stock_valuation.record and .revise).
+  {
+    id: 'stock-valuation-checks',
+    href: '/finance/stock-valuation',
+    label: 'stockValuationChecks',
+    icon: Scale,
+    group: 'work',
+    requires: [
+      { key: 'finance.recon.write', scope: 'entity' },
+      { key: 'finance.cost.read', scope: 'entity' },
+    ],
+  },
   // J1: the steps new projects follow, published by the Executive (projects.template.publish).
   {
     id: 'settings-project-steps',
@@ -588,6 +650,13 @@ export function navRequires(id: string): readonly PermissionGrant[] {
   const item = NAV_ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no menu item ${id}`);
   return item.requires;
+}
+
+/** The grants of which a menu screen needs at least one (`NavItem.anyOf`); empty when none. */
+export function navAnyOf(id: string): readonly PermissionGrant[] {
+  const item = NAV_ITEMS.find((i) => i.id === id);
+  if (item === undefined) throw new Error(`no menu item ${id}`);
+  return item.anyOf ?? [];
 }
 
 /** The menu item a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */

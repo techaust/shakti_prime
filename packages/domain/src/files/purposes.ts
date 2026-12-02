@@ -83,6 +83,25 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // DP1: a person's export is stored by the worker alone (as `files.process`, recording it with
   // `privacy.export.record`), never uploaded, and read with its request until it expires.
   privacy_export: { write: null, read: 'privacy_request' },
+  // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
+  // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
+  attendance_selfie: {
+    write: needs('hr.attendance.record', 'own'),
+    read: 'hr.attendance.record',
+  },
+  // F4: an expense line's receipt, uploaded and read by the person who claims.
+  expense_receipt: {
+    write: needs('finance.expense.submit', 'own'),
+    read: 'finance.expense.submit',
+  },
+  // D2: the photo of a dispatch's material at the site, uploaded by whoever records its arrival
+  // (question 7 (a)), and the delivery challan's PDF, stored by the render worker; both read with
+  // the stock.
+  arrival_photo: {
+    write: needs('inventory.dispatch.write', 'entity'),
+    read: 'inventory.stock.read',
+  },
+  challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

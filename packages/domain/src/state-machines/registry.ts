@@ -19,6 +19,8 @@ import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
 import { serialMachine } from './machines/serial';
+// H3 stock counts
+import { stockCountMachine } from './machines/stock-count';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
@@ -55,6 +57,8 @@ export const MACHINES: readonly AnyMachine[] = [
   knowledgeFileMachine,
   // H1 stock ledger
   serialMachine,
+  // H3 stock counts
+  stockCountMachine,
   // J5 scheduling board
   scheduleSlotMachine,
   // U2 purchase orders
@@ -88,6 +92,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'playbook_directive',
   // H1 stock ledger
   'serial',
+  // H3 stock counts
+  'stock_count',
   // R3 warranty claims
   'warranty_claim',
   // TC2 Tally ingest
@@ -105,6 +111,10 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'project_standard',
   // J2 customer loans
   'customer_loan',
+  // F4 attendance and expense capture
+  'expense_claim',
+  // D2 dispatch
+  'dispatch',
   // J5 scheduling board
   'schedule_slot',
   // DP1 privacy rights
