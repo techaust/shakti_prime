@@ -535,3 +535,63 @@ Typecheck right after the merge: 12 of 12.
   - the `JRN-JOB-PUMP` item in `catalogue-items`, `catalogue-read-only`, `tax-rates`, `tax-rates-one-company` and `price-master-executive`;
   - the `JRNJOBHUB` hub in `stock-hubs` (+237 px desktop, +462 phone);
   - the closed claim `JRN/WC/0901` in `warranty-list`'s masked list (one row).
+
+### Integration prep against `main` `e8073244f`, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/fn6-job-costing`, Postgres 54332, app 3032; `integrate.sh` on 54340): prepped
+Opus 5.5 at high. This continues the entry above, on the lead's decision: the job sheet's order is the product's, and the seed stays as it is.
+- **`main` has moved since** to `1ae04fd5a` (#362, FN5's expense list cursor: `expense-approval.ts`, its test and its spike, with no migration and no file FN6 touches). I finished on the `main` I took.
+
+**The merge:** `main` `e8073244f` (RP1a #361) was taken in by the merge commit `586984d27`, from `febfa9362` (saved in `../fn6-job-costing-premerge.sha`).
+- `en.json` went through `merge-json.py`, with no key changed on both sides.
+- `nav.ts` and `contract-values.ts` went through `merge-union.py`, both entries kept (FN6's Job costs and RP1a's Reports; FN6's `JOB_COST_*` values and RP1a's `REPORT_*` values). I read both hunks.
+- `docs/02-prd.md`: RPT-01 names "R1, FN6, RP1a", with RP1a's tests and FN6's margin queries; RPT-02 is RP1a's.
+- `js-budget.json`: both sides had raised `/converting`, `/catalogue` and the item stock page by the same 1 kB, for their own menu entries; `main`'s reasons were kept, and the measures below show both entries fit.
+- Eight pictures took `main`'s side and were made again below.
+- RP1a adds no migration. `renumber-migrations.mjs` left FN6's at **0345** and **0346**, with journal times after J7's 0344. `pnpm db:generate` reported "No schema changes, nothing to migrate"; `db:docs` was run again.
+
+**Redefinitions and shared lists against RP1a:**
+- RP1a has no SQL, so no function, check or key is redefined.
+- `orderSegmentSql()` is FN6's own (`queries/sales/order-segment.ts`), and RP1a does not call it. RP1a's quote-to-order report groups by the lead's pipeline segment (`pl.segment`), not the order's. No code clashes; the two reports read a segment from different places.
+- RP1a's `REPORT_KEYS` and its `reports.export` command do not include FN6's job costs, which stay for RP1b.
+- `nav.ts`: 63 ids and hrefs, with no repeat. RP1a's one new permission is `reports.read`.
+- Typecheck right after the merge: 12 of 12.
+
+**The order (`99e06733b`):** `getJobCostSheet` now orders by `e.incurred_on, e.created_at, e.type, e.amount, e.id`, with a comment saying why. The sheet is the only list of entries FN6 shows: the Costs tab shows its figures and links to the sheet, J6's charge lines keep their own order, and FN6 has no export.
+- **The test:** `job-costs.test.ts` › "the job sheet" › "lists the costs one transaction wrote by kind, then amount, whatever their ids". It writes three entries in one statement, so they share their time, with ids sorted opposite to the order expected.
+- With the old order it failed ("expected [ [ 'other', '1200.00' ], …(2) ] to deeply equal [ [ 'labour', '-3000.00' ], …(2) ]"). With the fix the file passes: 16 tests.
+- The sheet now reads the same on every run: Expenses ₹850, Labour −₹3,000 (Charge taken back), Labour ₹3,000, Material ₹30,000, Other costs ₹1,200, Warranty −₹25,000, Warranty ₹28,000. A reversal shows above its charge when both fall on the same day.
+
+**What the merge broke, fixed (`259cab90a`):** with FN6's menu entry beside RP1a's Reports, `/admin/integrations` measured 248.0 kB against 248 and `/admin/activity` 243.1 against 243. Each takes 1 kB, with the measure in the reason. `js-budget.json` is a checks file, so the pull request needs the owner's `checks-ok`.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340):
+- **`install lint format copylint generated typecheck`** (`99e06733b`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`** (`99e06733b`): `=== INTEGRATION PARTIAL (unit)`.
+  - Counts: contracts 349; db 199; domain 3,572; web 1,433 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`** (`99e06733b`): `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db 89 files, 2,872 tests; domain 146 files, 2,178; web 52 files, 595 (2 skipped).
+  - `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`** (`259cab90a`; the run on `99e06733b` failed on the two budgets above): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored).
+  - jsbudget: "Every page is within its budget (109 pages)". Pages close to their limit: `/price-master` 253.7 of 254, `/inventory/stock/[entityId]/[itemId]` 253.3 of 254, `/catalogue` 252.3 of 253, `/converting` 213.2 of 214, `/leads` 251.4 of 252.
+  - gitleaks: 28 commits, no leaks.
+
+**Journeys and Linux baselines** (each run on its own fresh database from `fresh-db.sh shakti-pg-fn6-job-costing 54332`, through `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, on `259cab90a`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 329 passed, 1 skipped; 10 changed | 329 passed, 1 skipped, nothing changed | `cca17e7fa` |
+| desktop-dark | 313 passed, 17 skipped; 10 changed | 313 passed, 17 skipped, nothing changed | `21c85e13f` |
+| phone | 313 passed, 17 skipped; 10 changed, 4 new | 313 passed, 17 skipped, nothing changed | `5abfab906` |
+
+**Pictures looked at** (each changed one measured against its old one; the sheet and the new ones opened):
+- **The sheet's order:** `job-cost-sheet` (all three projects) shows the costs in the order above.
+- **The menu entry beside RP1a's Reports:**
+  - `design`, `admin-agents`, `integration-health`, `settings-pipelines` and `finance-order-payments-accounts`: one row of the masked menu, now at y 2210 to 2243 under RP1a's entry (desktop only).
+  - `home-executive` and `home-accounts` gain the Job costs card next to RP1a's Reports card, with no margin text.
+- **FN6's journey seed rows,** remade because the merge took `main`'s side:
+  - the `JRNJOBHUB` hub in `stock-hubs`;
+  - the closed claim in `warranty-list`'s masked list.
+- **Phone, made for the first time since FN6** (the old ones were `main`'s):
+  - the four job-costs pictures;
+  - `costs-tab` (FN6's summary);
+  - the `JRN-JOB-PUMP` item in the catalogue, tax rates and price master pictures;
+  - `stock-hubs`, `warranty-list`, and the two homes (+110 px each, the Job costs card).
