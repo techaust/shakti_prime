@@ -19,6 +19,8 @@ export const RENDERED_FILE_PURPOSES = [
   'label_sheet',
   'purchase_order_pdf',
   'proforma_pdf',
+  // D2: a dispatch's delivery challan.
+  'challan_pdf',
 ] as const;
 export const RenderedFilePurposeSchema = z.enum(RENDERED_FILE_PURPOSES);
 export type RenderedFilePurpose = z.infer<typeof RenderedFilePurposeSchema>;

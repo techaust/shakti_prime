@@ -9,6 +9,7 @@ import {
   notifyEvent,
   readMilestoneSubject,
   sendWhatsAppMilestone,
+  visitMilestoneValues,
   type Logger,
   type MilestoneSubject,
 } from '@shakti/domain';
@@ -22,14 +23,17 @@ import { deliverNoticeBatch } from '../notify/deliver-notices';
  * WA-01): a quote sent by WhatsApp (`sales.quote.sent` with the channel `whatsapp`) and an order
  * confirmed (`sales.order.confirmed`) each send the company's mapped template once per subject,
  * through `messaging.milestone.send` as the platform. A milestone whose template is not approved
- * is held, not sent. Later phases add their event's handler here and nothing else.
+ * is held, not sent. Later phases add their event's handler here and nothing else: J9 a visit's
+ * confirmation (`visit_booked`); its reminder goes from the daily job (`project-reminders.ts`).
  */
 
-type LiveMilestone = 'quote_sent' | 'order_confirmed';
+type LiveMilestone = 'quote_sent' | 'order_confirmed' | 'dispatched';
 
 /** The template's values of a milestone, in the order `WHATSAPP_MILESTONE_VALUES` names them. */
 export function milestoneValues(milestone: LiveMilestone, subject: MilestoneSubject): string[] {
-  const total = formatRupees(subject.grandTotal);
+  // D2: a dispatch's order number and its delivery challan number, never an amount.
+  if (milestone === 'dispatched') return [subject.ref, subject.detailRef ?? ''];
+  const total = formatRupees(subject.grandTotal ?? '0.00');
   if (milestone === 'order_confirmed') return [subject.ref, total];
   return [subject.ref, total, subject.validUntil === null ? '' : formatDate(subject.validUntil)];
 }
@@ -121,6 +125,59 @@ export async function handleQuoteSent(
   return outcome;
 }
 
+/**
+ * J9 (docs/03-roadmap-appendix/phase4.md §8.2): `projects.visit.booked`, a visit a person
+ * confirmed or moved once confirmed, goes to the customer as the `visit_booked` milestone of its
+ * project: who comes and when (`visitMilestoneValues()`), once per visit and confirmed time. The
+ * values are made from the visit as it stands; a visit moved since its event is not due here, and
+ * its own move tells the customer. A cancelled visit sends nothing.
+ */
+export async function handleVisitBooked(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  log: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found'> {
+  const projectId = typeof event.payload.projectId === 'string' ? event.payload.projectId : null;
+  if (projectId === null) return 'not_found';
+  const slotId = event.aggregateId;
+  const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
+  const subject = await executeQuery(
+    ctx.principal,
+    scope,
+    (tx) =>
+      readMilestoneSubject(tx, {
+        entityId: event.entityId,
+        milestone: 'visit_booked',
+        subjectKind: 'project',
+        subjectId: projectId,
+        threadId: null,
+        slotId,
+      }),
+    { name: 'messaging.milestone.subject' },
+  );
+  if (subject?.visit == null) return 'not_found';
+  const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
+    entityId: event.entityId,
+    milestone: 'visit_booked',
+    subjectKind: 'project',
+    subjectId: projectId,
+    threadId: null,
+    values: visitMilestoneValues(subject.visit),
+    requestedBy: null,
+    slotId,
+    visitAt: subject.visit.startsAt.toISOString(),
+    // Who the name was read for: a visit given to another meanwhile is not due here.
+    visitWho: subject.visit.who,
+  });
+  log.log('info', 'messaging.milestone', {
+    requestId: ctx.requestId,
+    milestone: 'visit_booked',
+    subjectId: projectId,
+    outcome: sent.outcome,
+  });
+  return sent.outcome;
+}
+
 /** `sales.order.confirmed`: the `order_confirmed` milestone on the customer's chat. */
 export async function handleOrderConfirmed(
   event: DeliveredEvent,
@@ -128,4 +185,19 @@ export async function handleOrderConfirmed(
   logger: Logger = appLogger,
 ): Promise<WhatsAppMilestoneOutcome | 'not_found'> {
   return sendMilestone(event, ctx, 'order_confirmed', 'sales_order', null, logger);
+}
+
+/**
+ * `inventory.dispatch.departed` (D2, docs/03-roadmap-appendix/phase3.md §8.1): a delivery that left
+ * its hub sends the `dispatched` milestone on its customer's chat, once for each dispatch (a repeat
+ * delivery of the event finds it already sent); a collection at the hub or a transfer sends
+ * nothing. Its values are the order's number and the challan's, never a cost or a rate.
+ */
+export async function handleDispatchDeparted(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  logger: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_delivery'> {
+  if (event.payload.kind !== 'delivery') return 'not_delivery';
+  return sendMilestone(event, ctx, 'dispatched', 'dispatch', null, logger);
 }

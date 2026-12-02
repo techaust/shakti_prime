@@ -39,11 +39,24 @@ export const agentConfigs = pgTable(
     autonomy: text('autonomy'),
     dailySpendCapPaise: bigint('daily_spend_cap_paise', { mode: 'number' }),
     enabled: boolean('enabled').notNull().default(true),
+    // AU1 (docs/03-roadmap-appendix/phase6.md §5): when an action type last left Automatic by
+    // itself in the company, and why. Written only by the demotion definers; kept when an
+    // Executive changes the autonomy afterwards, so the agents screen shows the last demotion.
+    demotedAt: timestamp('demoted_at', { withTimezone: true }),
+    demotionCause: text('demotion_cause'),
     ...timestamps,
     ...actorsRequired,
   },
   (t) => [
     check('agent_configs_agent_check', sql`${t.agent} like 'agent:%'`),
+    check(
+      'agent_configs_demotion_cause_check',
+      sql`${t.demotionCause} in ('unedited_share_low', 'reversed')`,
+    ),
+    check(
+      'agent_configs_demoted_check',
+      sql`(${t.demotedAt} is null) = (${t.demotionCause} is null)`,
+    ),
     check(
       'agent_configs_autonomy_check',
       sql`${t.autonomy} in ('shadow', 'suggest', 'needs_approval', 'automatic')`,
@@ -141,6 +154,17 @@ export const agentActions = pgTable(
     decidedInputJson: jsonb('decided_input_json'),
     decidedBy: uuid('decided_by').references(() => principals.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    // AU1 (docs/03-roadmap-appendix/phase6.md §5). What an execution under Automatic made or
+    // changed (the task, the lead, the duplicate card), from the command's answer; only on an
+    // executed action, so a person's undo of it can be found.
+    resultId: uuid('result_id'),
+    // Why the command refused to run a proposal under Automatic, as a catalogue reason: the
+    // proposal was filed for approval instead, and never retried on its own.
+    refusalReason: text('refusal_reason'),
+    // A person undid what the execution made, within the demotion window (the reversal definer
+    // alone writes these, once).
+    reversedAt: timestamp('reversed_at', { withTimezone: true }),
+    reversedBy: uuid('reversed_by').references(() => principals.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by')
       .notNull()
@@ -186,7 +210,30 @@ export const agentActions = pgTable(
       'agent_actions_input_size_check',
       sql`pg_column_size(${t.inputJson}) <= 4000 and (${t.decidedInputJson} is null or pg_column_size(${t.decidedInputJson}) <= 4000)`,
     ),
+    // AU1: a result only on an executed action, a reversal only of one, and a refusal only on a
+    // proposal filed for approval. Not-equal tests only, so the enum pairing does not read them
+    // as value lists.
+    check(
+      'agent_actions_result_check',
+      sql`${t.resultId} is null or (${t.state} <> 'proposed' and ${t.state} <> 'shadowed' and ${t.state} <> 'approved' and ${t.state} <> 'rejected' and ${t.state} <> 'dismissed')`,
+    ),
+    check(
+      'agent_actions_reversed_check',
+      sql`(${t.reversedAt} is null) = (${t.reversedBy} is null) and (${t.reversedAt} is null or ${t.resultId} is not null)`,
+    ),
+    check(
+      'agent_actions_refusal_check',
+      sql`${t.refusalReason} is null or (${t.autonomy} <> 'shadow' and ${t.autonomy} <> 'suggest' and ${t.autonomy} <> 'automatic' and ${t.refusalReason} ~ '^[a-z_]{1,64}$')`,
+    ),
     index('agent_actions_run_idx').on(t.runId, t.entityId),
+    // AU1: the execution a person's undo names, by what it made.
+    index('agent_actions_result_idx')
+      .on(t.resultId)
+      .where(sql`${t.resultId} is not null`),
+    // AU1: an action type's Automatic executions in the demotion window, per company.
+    index('agent_actions_executed_idx')
+      .on(t.entityId, t.agent, t.actionType, t.createdAt)
+      .where(sql`${t.state} = 'executed'`),
     // The decisions the promotion rule counts, per company, in its window (agents' defaults).
     index('agent_actions_record_idx')
       .on(t.entityId, t.agent, t.actionType, t.decidedAt)
@@ -285,6 +332,68 @@ export const inboxItems = pgTable(
     index('inbox_items_subject_idx').on(t.subjectId),
   ],
 );
+
+// --- AU1: run traces (docs/03-roadmap-appendix/phase6.md §2 question 7, §5) ---------------------
+/**
+ * What one agent run sent the model and what the model answered (AU1), so an Executive can see why
+ * an agent did what it did: each model call of the run, as the provider wrapper sent it, with
+ * identity numbers already masked, and its answer masked the same way (`calls_json`: an array of
+ * `{ model, system, prompt, answer }`). Written once by the agent's own principal in the run's own
+ * transaction (`agents.run.record`); read only with `audit.read` in the company; never updated;
+ * removed `WORKSHOP_DEFAULTS.retention.agentTraceDays` (30) after it was written by the database's
+ * daily sweep (`agent-run-traces-purge`).
+ */
+export const agentRunTraces = pgTable(
+  'agent_run_traces',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    runId: uuid('run_id').notNull(),
+    agent: text('agent').notNull(),
+    // What the run was about, when it says (the lead or customer of its step or its proposal),
+    // and the WhatsApp chat its run was bound to: the lead anonymisation removes the traces of
+    // what it anonymises by these.
+    subjectType: text('subject_type'),
+    subjectId: uuid('subject_id'),
+    threadId: uuid('thread_id'),
+    callsJson: jsonb('calls_json').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'agent_run_traces_run_fk',
+      columns: [t.runId, t.entityId],
+      foreignColumns: [agentRuns.id, agentRuns.entityId],
+    }),
+    // One trace a run; also the index of the run's foreign key.
+    unique('agent_run_traces_run_unique').on(t.runId, t.entityId),
+    check('agent_run_traces_agent_check', sql`${t.agent} like 'agent:%'`),
+    check(
+      'agent_run_traces_subject_type_check',
+      sql`${t.subjectType} in ('opportunity', 'account')`,
+    ),
+    check(
+      'agent_run_traces_subject_check',
+      sql`(${t.subjectType} is null) = (${t.subjectId} is null)`,
+    ),
+    check(
+      'agent_run_traces_calls_check',
+      sql`jsonb_typeof(${t.callsJson}) = 'array' and jsonb_array_length(${t.callsJson}) between 1 and 8 and pg_column_size(${t.callsJson}) <= 1000000`,
+    ),
+    // A company's traces by time: the reads on screen and the daily sweep.
+    index('agent_run_traces_entity_created_idx').on(t.entityId, t.createdAt),
+    // The anonymisation's removal of a lead's or customer's traces, and of a chat's.
+    index('agent_run_traces_subject_idx')
+      .on(t.subjectId)
+      .where(sql`${t.subjectId} is not null`),
+    index('agent_run_traces_thread_idx')
+      .on(t.threadId)
+      .where(sql`${t.threadId} is not null`),
+  ],
+);
+// --- End of AU1 ---------------------------------------------------------------------------------
 
 /**
  * A scored run of an eval set for one agent's prompt version (docs/05-database.md §6.9, BLUEPRINT
