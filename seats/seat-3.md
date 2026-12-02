@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 01-12-2026 21:51 UTC
+updated: 02-12-2026 00:12 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -130,3 +130,11 @@ run_file: docs/runs/phase5/fn5-expense-approval.md
 wait_for: none
 done_when: report: fn5-expense-approval done
 note: continue. The lead read the early check (01-12 22:00 UTC): accepted, decisions 1 to 12 included. Go on to the screens (Finance › Expense claims, the claim page, Reimbursements, F4's My expenses addition), the journeys, the measures and the documents of the brief; then report: fn5-expense-approval done.
+
+lane: 321
+role: fix
+branch: feat/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: none
+done_when: report: fn5-expense-approval fixes
+note: The one fix round, all five findings. Finding 1 (high), the lead's fix: the own-claim rule applies to the decision steps (manager, Accounts, reject) and never to reimburse: a claim reaches a run only after two other people approved it, and a run pays the whole month. Take the own-claim check off the guard's reimburse branch (keep its other rules: reimbursed only with a run's id, only from approved, the run's month ended after the approval), keep the machine as it is, and add the regression test from the review (a run that holds the payer's own approved claim pays it, on both the command and the definer as app_user). Finding 2: bound each decision stamp (not before submitted_at, not after the database clock plus a small allowance, and the run's month rule as now), with tests. Findings 3, 4, 5 as the review says. Rerun the security suite, the domain and web unit tests, typecheck, eslint, format:check, the journeys you can run; write the fix-round entry; commit "report: fn5-expense-approval fixes".

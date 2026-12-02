@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 02-12-2026 00:00 UTC
+updated: 02-12-2026 00:12 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 279
@@ -106,3 +106,11 @@ run_file: docs/runs/phase5/fn5-expense-approval.md
 wait_for: none
 done_when: review: fn5-expense-approval done
 note: Tier A; built on seat 3 (early check read and accepted by the lead). The brief's review checklist first: nobody approves or rejects their own claim on any path, the Accounts step never by the manager approver, a team approver only for the people they manage, drafts reach no approver (the Executive's read through F4's policy is the brief's choice), each approved claim in exactly one month's run under a race, job cost entries once per project line and no cost without finance.cost.read anywhere, receipts only for the claim's readers, app.expense_claims_guard() keeps F4's submit rule word for word, no agent takes any step. Also the shared runner and policies it touched.
+
+lane: 322
+role: review
+branch: feat/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: report: fn5-expense-approval fixes
+done_when: review: fn5-expense-approval re-checked
+note: The re-check of FN5's fix round (your finding 1 was high): read only the fix diff and its report; confirm the run pays a month holding the payer's own approved claim, the decision steps still refuse one's own claim on every path, the stamps are bounded, and findings 3 to 5 are fixed. Write a "Re-check" entry and commit "review: fn5-expense-approval re-checked".
