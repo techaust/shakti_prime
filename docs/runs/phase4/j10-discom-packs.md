@@ -5,8 +5,8 @@
 | Branch | `feat/j10-discom-packs` on GitHub, from `main` `31e56c06` (the brief only); the lead takes `main` into it once J4 has merged, before the build lane opens |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a worker, a machine effect, a new file purpose and definers over customer and site data |
-| Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high; build lane to the early check 02-12-2026 09:50 to 11:25 UTC in the lead's cloud VM (worktree on Postgres 54333, app 3033), Opus 5.5 at high |
-| State | early check (02-12-2026): schema, definers, file purpose, the three paths, attach, loader and template committed with their tests; screens and journeys wait for the lead's go |
+| Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high; build lane to the early check 02-12-2026 09:50 to 11:25 UTC and lane 350 to done 11:40 to 13:20 UTC in the lead's cloud VM (worktree on Postgres 54333, app 3033), Opus 5.5 at high |
+| State | done (02-12-2026): built with its screen, journeys and documents; waits for review |
 | Next step | the build lane opens once D2 and J4 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -201,5 +201,40 @@ Shared registration points take one line or one block each, kept together under 
 10. The documents section lists every active requirement of the gate's stage, mandatory and optional.
 
 **Unfinished or open:** J8 is not on `main`: the serial's DCR certificate number is left for J8 (a follow-up). The server action, the tab's list (`discom-packs.tsx` and the line in `subsidy-panel.tsx`), the journeys and the print snapshot, the print budget with real Chromium and its numbers in `print.md`, the design's Built record, `pnpm build` and `js-budget` come in the next lane.
+
+### 02-12-2026, done, cloud VM worktree (Postgres 54333, app 3033)
+The lead accepted the early check (decisions 1 to 10). `main` (c23c630e4, the lint in parts) taken in by a merge commit (bd1a16db6), no conflicts.
+
+**Built in this lane (files):**
+- `apps/web/src/actions/discom-packs.ts`: `listDiscomPacks` (`executeQuery`, both pools) and `prepareDiscomPack` (`executeCommand`, one idempotency key per form).
+- `apps/web/src/components/projects/discom-packs.tsx`: each gate card's packs, newest first, with who asked for them and when, Being prepared or Open the pack (`useOpenFile`, so `openFile` and the pack's row security decide). Prepare the pack is offered to whoever writes the project at the gate's stage. A pack being prepared is waited for with `waitForFile()` (the labels' wait, 90 s); after that the card says the pack is taking longer than usual and offers Prepare again. A pack older than the limit is not waited for again.
+- J4's `subsidy-panel.tsx`, one block under a J10 comment: the component loaded on demand (`next/dynamic`), and the gate card given the project's id (two lines). `discomPacks` in the `/projects` client namespaces; the three button keys in `copy-lint.config.json`.
+- Journeys: `apps/web/e2e/discom-packs.spec.ts` and `e2e/setup/discom-packs.ts` (its own projects `JRN/PRJ/2098-99/0151` to `0153`), `DISCOM_PACK_JOURNEY`, the seed's call. The pack's pages in `print.spec.ts` (`print-discom-pack`, from `e2e/setup/print-pages.ts`). One J10 line in J4's `e2e/setup/subsidy.ts` removes the packs its sendings ask for before it writes its gates again.
+- The print budget: `apps/web/scripts/spike/discom-pack-print.ts`, run with `pnpm exec tsx` from `apps/web` (no `package.json` script).
+- Documents: SECURITY (the packs' paragraph beside PM Surya Ghar's), the design's Built (J10) record, `print.md`'s Numbers. DATABASE was done at the early check.
+
+**The print budget** (real Chromium headless shell, playwright-core 1.64, Linux VM, other builders running): the 10 kWp pack with 25 panels, 25 serials and every document listed prints on 5 A4 pages, 35 KB. Cold run (the browser launched for it) 344 ms; warm 169, 176 and 195 ms; the render route allows 60 s.
+
+**Checks (all through the lock):**
+- Typecheck of `web`: clean. eslint `--max-warnings 0` on the folders touched: clean. The final whole-repository `pnpm lint`: exit 0.
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean.
+- Web unit tests: 194 files, 1,422 passed, 1 skipped.
+- The whole domain security suite again, as asked: 142 files, 2,082 passed. The db suite (88 files, 2,776) and the web suite (53 files, 597 passed, 2 skipped) passed at the early check; no schema or definer changed since.
+- `pnpm --filter web build`: exit 0. `js-budget`: every page within its budget, no raise; `/projects/[entityId]/[projectId]` 229.1 of 242 kB.
+- Journeys after `e2e:seed`, with `--ignore-snapshots` (this VM is not the Playwright image): `discom-packs.spec.ts`, `subsidy.spec.ts` and `print.spec.ts` on the three projects, 54 passed, 16 skipped (the print pages run on the light project only). The last run, after the last change, of `discom-packs.spec.ts` and `subsidy.spec.ts`: 43 passed.
+- A run comparing screenshots here failed only on pictures: every print baseline (this VM draws them differently from the image), J4's `subsidy-tab` (now taller: each gate card lists its packs), and `proof-dialog` on the phone. None of these baselines was written or committed here.
+
+**For the integration prep:**
+- New Linux baselines: `discom-packs-card` (three projects) and `print-discom-pack` (light).
+- J4's `subsidy-tab` baselines change on every project, because each gate card now shows its packs.
+
+**Decisions in this lane:**
+1. The gate card passes the project's id to the packs (two more lines in J4's panel than the one render line), since J4's gate DTO names no project. The list reads the project's packs once per card and keeps its gate's.
+2. A pack's line masks only its time in the pictures (`<time>`), not who asked for it or why.
+3. The diagram's last box is called "Electricity grid"; "Electricity company grid" was wider than its box.
+
+**Review checklist (checked):** every printed value comes from a record, and the commands take ids only. No identity digit, price, rate or cost appears on the pack, in its loader's output or in a log. The pack and its file are read only by the project's readers, on both pools. The print definer refuses without `files.process` and for another company. Submit and resubmit each make one pack, and a repeated delivery makes one file. A failed render leaves the gate's move intact. The pack is light, A4, on the letterhead, and well inside the print budget. `app.file_purpose_grant()` and `files_purpose_check` carry every purpose of `main`'s latest (J6's 0337; `main` has added none since).
+
+**Open:** J8's DCR certificate number per serial waits for J8 (a follow-up, or J8 adds it if it merges first).
 
 ## Review
