@@ -337,3 +337,7 @@ Tier A review. One finding blocks the merge (1, high). The database side is soun
 - **Performance:** the visits source now finds a person's visits through their own indexes first, and DATABASE records the plan evidence.
 
 **Not checked here:** the journeys (no sign-in on a seat; `field-jobs.spec.ts` was read and covers the Survey tab and the signature line with axe in all three projects); the Linux screenshot baselines, which do not exist yet (`field-survey` and `field-signature` are new; `qc-engineer` and `qc-waiting` change), so no layout was looked at; `pnpm build` and `js-budget`; the Android build and the owner's phone check.
+
+**Run (slot database 54332, through the lock):**
+- `pnpm test:security` (it migrates and seeds first): db 2,777 passed (87 files); domain 2,089 passed (142 files), with `field-jobs.test.ts` 14 passed; web 599 passed and 2 skipped (53 files), with `field-jobs.test.ts` 4 passed.
+- `pnpm --filter @shakti/field test`: 85 passed (19 suites). These pass because of finding 1's fake office.
