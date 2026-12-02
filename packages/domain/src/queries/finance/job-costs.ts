@@ -2,9 +2,9 @@ import {
   DomainError,
   GetJobCostInput,
   JOB_COST_TYPES,
-  JobCostGroupDto,
+  type JobCostGroupDto,
   JobCostPageDto,
-  JobCostRollupDto,
+  type JobCostRollupDto,
   JobCostSheetDto,
   JobCostSummaryDto,
   JobCostSummaryInput,
@@ -117,7 +117,10 @@ interface RevenueRow {
  * stands (no later row undoes it), neither tombstoned nor reversed, cancelled or optional in
  * Tally. A receipt is never revenue; a purchase or debit note is not in this table.
  */
-async function readRevenueVouchers(tx: RequestTx, orderIds: readonly string[]): Promise<RevenueRow[]> {
+async function readRevenueVouchers(
+  tx: RequestTx,
+  orderIds: readonly string[],
+): Promise<RevenueRow[]> {
   if (orderIds.length === 0) return [];
   return (await tx.execute(sql`
     select l.sales_order_id, v.id, v.type, v.voucher_no, v.voucher_date::text as voucher_date,
@@ -171,7 +174,11 @@ async function readEngineers(
   }[];
 }
 
-function rollupOf(costs: CostColumns, budget: BudgetColumns, revenue: readonly bigint[]): JobCostRollup {
+function rollupOf(
+  costs: CostColumns,
+  budget: BudgetColumns,
+  revenue: readonly bigint[],
+): JobCostRollup {
   return rollupJobCost({
     entries: JOB_COST_TYPES.map((type) => ({ type, amount: toPaise(costs[type]) })),
     budget:
@@ -375,7 +382,11 @@ export async function getJobCost(
   const projects = (await ctx.tx.execute(sql`
     select pr.id, pr.project_no, pr.state from projects pr
      where pr.sales_order_id = ${order.id} and pr.entity_id = ${order.entity_id}
-     order by pr.created_at, pr.id`)) as unknown as { id: string; project_no: string; state: string }[];
+     order by pr.created_at, pr.id`)) as unknown as {
+    id: string;
+    project_no: string;
+    state: string;
+  }[];
   const entries = (await ctx.tx.execute(sql`
     select e.id, e.type, e.amount::text as amount, e.incurred_on::text as incurred_on, e.ref_type,
            e.ref_id, e.project_id, d.dispatch_no, l.kind as charge_kind, l.note as charge_note,
@@ -520,7 +531,10 @@ export async function readJobCostSummary(
 }
 
 function emptyGroup(key: string): JobCostGroup {
-  const costs = Object.fromEntries(JOB_COST_TYPES.map((t) => [t, 0n])) as Record<JobCostType, bigint>;
+  const costs = Object.fromEntries(JOB_COST_TYPES.map((t) => [t, 0n])) as Record<
+    JobCostType,
+    bigint
+  >;
   return {
     key,
     jobs: 0,

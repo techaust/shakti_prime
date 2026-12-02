@@ -1,4 +1,4 @@
-import { JOB_COST_TYPES, type JobCostType } from '@shakti/contracts';
+import { JOB_COST_TYPES } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   isGstLedger,
@@ -38,7 +38,7 @@ function amount(random: () => number, negativeShare = 0.2): bigint {
 
 function job(random: () => number): JobCostInput {
   const entries = Array.from({ length: draw(random, 30) }, () => ({
-    type: JOB_COST_TYPES[draw(random, JOB_COST_TYPES.length)] as JobCostType,
+    type: JOB_COST_TYPES[draw(random, JOB_COST_TYPES.length)] ?? 'material',
     amount: amount(random),
   }));
   const budget =
@@ -68,7 +68,9 @@ describe('rollupJobCost', () => {
       expect(r.revenue).toBe(revenue);
       expect(r.margin).toBe(revenue - total);
       expect(r.budget).toBe(input.budget?.amount ?? null);
-      expect(r.variance).toBe(input.budget === null ? null : r.costs.material - input.budget.amount);
+      expect(r.variance).toBe(
+        input.budget === null ? null : r.costs.material - input.budget.amount,
+      );
       expect(r.noRevenue).toBe(revenue <= 0n);
       expect(r.budgetIncomplete).toBe(input.budget === null || input.budget.uncostedItems > 0);
       if (revenue > 0n) {
@@ -180,7 +182,11 @@ describe('rollupJobCosts', () => {
       budget: null,
       revenue: [5_000n],
     });
-    const two = rollupJobCost({ entries: [{ type: 'material', amount: 2_000n }], budget: null, revenue: [] });
+    const two = rollupJobCost({
+      entries: [{ type: 'material', amount: 2_000n }],
+      budget: null,
+      revenue: [],
+    });
     const byEngineer = rollupJobCosts([
       { rollup: one, groups: ['asha', 'ravi', 'asha'] },
       { rollup: two, groups: ['ravi'] },

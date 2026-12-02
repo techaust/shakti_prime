@@ -63,8 +63,7 @@ async function visible(principal: Principal, pool: Pool): Promise<Seen> {
   );
 }
 
-const actingAs = (role: RoleKey, e: number): Principal =>
-  principalFor(role, [e], { id: OWNER });
+const actingAs = (role: RoleKey, e: number): Principal => principalFor(role, [e], { id: OWNER });
 
 describe('the trigger on J6’s charges', () => {
   it('wrote the fixture’s labour charge as its project’s labour entry, as the table owner sees it', async () => {
@@ -141,7 +140,9 @@ describe('job_budgets and job_cost_entries: written by their triggers alone, nev
 
   it('refuse a change or a removal even by the table owner', async () => {
     await expect(
-      asMigrator((m) => m`update job_budgets set amount = amount where sales_order_id = ${dealerOrder(1)}`),
+      asMigrator(
+        (m) => m`update job_budgets set amount = amount where sales_order_id = ${dealerOrder(1)}`,
+      ),
     ).rejects.toThrow();
     await expect(
       asMigrator((m) => m`delete from job_budgets where sales_order_id = ${dealerOrder(1)}`),
@@ -154,7 +155,9 @@ describe('job_budgets and job_cost_entries: written by their triggers alone, nev
   it('refuse an entry of zero', async () => {
     await expect(
       asMigrator(
-        (m) => m`insert into job_cost_entries (id, entity_id, so_id, type, amount, incurred_on, ref_type,
+        (
+          m,
+        ) => m`insert into job_cost_entries (id, entity_id, so_id, type, amount, incurred_on, ref_type,
                    ref_id, created_by)
           values (${per(1, 0xfe)}, 1, ${dealerOrder(1)}, 'other', 0, '2098-01-01', 'manual',
                   ${per(1, 0xfe)}, ${OWNER})`,

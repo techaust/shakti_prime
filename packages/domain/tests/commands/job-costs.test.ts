@@ -35,6 +35,7 @@ import {
   getJobCost,
   listJobCosts,
   readJobCostSummary,
+  type JobCostReadContext,
 } from '../../src/queries/finance/job-costs';
 import { stockMove } from '../../src/stock/move';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
@@ -147,7 +148,9 @@ async function confirmedOrder(
 async function photo(by: Principal): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                 status, created_by)
       values (${id}, ${E}, 'arrival_photo', 'test', ${`test/${id}`}, 'arrival.jpg', 'image/jpeg', 1,
               ${'c'.repeat(64)}, 'ready', ${by.id})`,
@@ -206,7 +209,9 @@ async function budgetOf(
  * Every source of the orders, by FN6's rules, worked out apart from the triggers: what the
  * entries of the orders must equal.
  */
-async function sourcesOf(orderIds: string[]): Promise<{ refType: string; refId: string; amount: string }[]> {
+async function sourcesOf(
+  orderIds: string[],
+): Promise<{ refType: string; refId: string; amount: string }[]> {
   return asMigrator(
     (m) => m<{ refType: string; refId: string; amount: string }[]>`
       select 'stock_movement' as "refType", mv.id as "refId",
@@ -330,7 +335,11 @@ describe('the writers', () => {
     pumpSerial = `JP-${f.tag}-1`;
     await gain(pumpItem, '1', '8000.00', pumpSerial);
     await gain(cableItem, '2', '150.25');
-    orderId = await confirmedOrder([{ itemId: pumpItem }, { itemId: cableItem }], ['1', '2'], '20000.00');
+    orderId = await confirmedOrder(
+      [{ itemId: pumpItem }, { itemId: cableItem }],
+      ['1', '2'],
+      '20000.00',
+    );
     expect(await budgetOf(orderId)).toMatchObject({ amount: '8300.50', uncosted: 0 });
     const made = await run<{ dispatchId: string }>(manager, createDispatch, {
       entityId: E,
@@ -377,7 +386,12 @@ describe('the writers', () => {
     });
     const [line] = await linesOf(made.dispatchId);
     if (!line) throw new Error('no line');
-    await run(manager, pickDispatch, { entityId: E, dispatchId: made.dispatchId, lineId: line.id, qty: '3.000' });
+    await run(manager, pickDispatch, {
+      entityId: E,
+      dispatchId: made.dispatchId,
+      lineId: line.id,
+      qty: '3.000',
+    });
     await run(manager, readyDispatch, { entityId: E, dispatchId: made.dispatchId });
     await run(manager, departDispatch, { entityId: E, dispatchId: made.dispatchId });
     const [count] = await asMigrator(
@@ -426,7 +440,10 @@ describe('the writers', () => {
 
   it('write a warranty replacement and the supplier’s credit on the order that delivered the failed serial', async () => {
     const [failed] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from serials where item_id = ${pumpItem} and serial_no = ${pumpSerial}`,
+      (m) =>
+        m<
+          { id: string }[]
+        >`select id from serials where item_id = ${pumpItem} and serial_no = ${pumpSerial}`,
     );
     if (!failed) throw new Error('no serial');
     const claim = await run<{ id: string }>(manager, raiseWarrantyClaim, {
@@ -483,7 +500,11 @@ describe('the writers', () => {
       serialId: failed,
       reportedFault: 'No water flow',
     });
-    await run(manager, identifyWarrantySerial, { entityId: E, claimId: claim.id, serialId: failed });
+    await run(manager, identifyWarrantySerial, {
+      entityId: E,
+      claimId: claim.id,
+      serialId: failed,
+    });
     await gain(item, '1', '6000.00', `JB-${f.tag}-2`);
     await run(manager, replaceWarranty, {
       entityId: E,
@@ -498,7 +519,10 @@ describe('the writers', () => {
     );
     expect(cost?.c).toBe('6000.00');
     const [count] = await asMigrator(
-      (m) => m<{ n: number }[]>`select count(*)::int as n from job_cost_entries where ref_id = ${claim.id}`,
+      (m) =>
+        m<
+          { n: number }[]
+        >`select count(*)::int as n from job_cost_entries where ref_id = ${claim.id}`,
     );
     expect(count?.n).toBe(0);
   });
@@ -527,9 +551,7 @@ describe('the writers', () => {
   });
 
   it('give every job entries equal to its sources, each once', async () => {
-    const entries = (
-      await Promise.all(orders.map((o) => entriesOf(o)))
-    ).flat();
+    const entries = (await Promise.all(orders.map((o) => entriesOf(o)))).flat();
     const fromSources = await sourcesOf(orders);
     expect(
       entries
@@ -557,7 +579,9 @@ describe('the writers', () => {
       const id = newId();
       alter += 1;
       await asMigrator(
-        (m) => m`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type,
+        (
+          m,
+        ) => m`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type,
                    type_name, voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json, state,
                    state_changed_at, received_at, updated_at, deleted_at)
           values (${id}, ${E}, ${company()}, ${connector}, ${`${id}-${String(alter)}`}, ${alter}, ${type},
@@ -571,13 +595,17 @@ describe('the writers', () => {
     async function link(voucherId: string, undo = false): Promise<void> {
       const id = newId();
       await asMigrator(
-        (m) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+        (
+          m,
+        ) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
                    sales_order_id, ref_type, ref_id, method, applied, created_by)
           values (${id}, ${E}, ${voucherId}, 1, ${orderId}, 'sales_order', ${orderId}, 'manual', 0, ${exec.id})`,
       );
       if (undo) {
         await asMigrator(
-          (m) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+          (
+            m,
+          ) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
                      sales_order_id, ref_type, ref_id, applied, reverses_id, undo_reason, created_by)
             values (${newId()}, ${E}, ${voucherId}, 2, ${orderId}, 'sales_order', ${orderId}, 0, ${id},
                     'unlinked', ${exec.id})`,
@@ -618,7 +646,10 @@ describe('the writers', () => {
       await link(
         await voucher('sales', '5900.00', [{ ledgerName: party, amount: '5900.00' }], 'tombstoned'),
       );
-      await link(await voucher('sales', '1180.00', [{ ledgerName: party, amount: '1180.00' }]), true);
+      await link(
+        await voucher('sales', '1180.00', [{ ledgerName: party, amount: '1180.00' }]),
+        true,
+      );
       await link(await voucher('receipt', '9999.00', [{ ledgerName: party, amount: '9999.00' }]));
       // Visits: the engineer alone, the crew with the mate in it, and a cancelled one by a third
       // engineer, which counts nobody.
@@ -649,9 +680,7 @@ describe('the writers', () => {
     });
 
     it('is the taxable value of the standing sales vouchers less the credit notes, on the job sheet', async () => {
-      const sheet = await asPrincipal(accounts, (ctx) =>
-        getJobCost(ctx, { entityId: E, orderId }),
-      );
+      const sheet = await asPrincipal(accounts, (ctx) => getJobCost(ctx, { entityId: E, orderId }));
       expect(sheet.vouchers.map((v) => [v.kind, v.taxableValue])).toEqual([
         ['sales', '20000.00'],
         ['credit_note', '2000.00'],
@@ -675,15 +704,24 @@ describe('the writers', () => {
         budgetIncomplete: false,
       } satisfies JobCostSheetDto['rollup']);
       expect(sheet.entries).toHaveLength(7);
-      expect(sheet.entries.filter((e) => e.source === 'stock_movement').every((e) => e.dispatchNo !== null)).toBe(true);
-      expect(sheet.entries.find((e) => e.source === 'warranty_credit')?.warrantyClaimNo).toMatch(/WC/);
+      expect(
+        sheet.entries
+          .filter((e) => e.source === 'stock_movement')
+          .every((e) => e.dispatchNo !== null),
+      ).toBe(true);
+      expect(sheet.entries.find((e) => e.source === 'warranty_credit')?.warrantyClaimNo).toMatch(
+        /WC/,
+      );
       expect(sheet.entries.filter((e) => e.reversal)).toHaveLength(1);
       expect(sheet.projects.map((p) => p.id)).toEqual([projectId]);
       expect(sheet.engineers.map((e) => e.id).sort()).toEqual([engineer.id, crewMate.id].sort());
       expect(sheet.segment).toBe('commercial_epc');
       // The reader pool reads the same.
-      const onReader = await withRequestContext(accounts, { reader: true, readOnly: true }, (ctx) =>
-        getJobCost(ctx, { entityId: E, orderId }),
+      const onReader = await withRequestContext(
+        accounts,
+        {},
+        (ctx) => getJobCost(ctx, { entityId: E, orderId }),
+        { reader: true, readOnly: true },
       );
       expect(onReader).toEqual(sheet);
     });
@@ -734,7 +772,9 @@ describe('the writers', () => {
                                    where tally_voucher_id = ${sale.id} and reverses_id is null`,
       );
       await asMigrator(
-        (m) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+        (
+          m,
+        ) => m`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
                    sales_order_id, ref_type, ref_id, applied, reverses_id, undo_reason, created_by)
           values (${newId()}, ${E}, ${sale.id}, 3, ${orderId}, 'sales_order', ${orderId}, 0,
                   ${standing?.id ?? ''}, 'tombstoned', ${exec.id})`,
@@ -746,13 +786,11 @@ describe('the writers', () => {
   });
 
   describe('every query', () => {
-    const queries = (entityId: number) =>
-      [
-        (ctx: Parameters<typeof getJobCost>[0]) => getJobCost(ctx, { entityId, orderId }),
-        (ctx: Parameters<typeof getJobCost>[0]) => listJobCosts(ctx, { entityId }),
-        (ctx: Parameters<typeof getJobCost>[0]) =>
-          readJobCostSummary(ctx, { entityId, by: 'segment' }),
-      ] as const;
+    const queries = (entityId: number): ((ctx: JobCostReadContext) => Promise<unknown>)[] => [
+      (ctx: JobCostReadContext) => getJobCost(ctx, { entityId, orderId }),
+      (ctx: JobCostReadContext) => listJobCosts(ctx, { entityId }),
+      (ctx: JobCostReadContext) => readJobCostSummary(ctx, { entityId, by: 'segment' }),
+    ];
 
     it('is refused without finance.cost.read and finance.read for the company, before reading', async () => {
       const refused: Principal[] = [
