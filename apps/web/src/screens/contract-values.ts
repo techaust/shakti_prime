@@ -1,4 +1,7 @@
 import type {
+  // F3 field jobs in the app
+  SurveyKind,
+  SurveyState,
   // J6 QC and cost lines
   ChecklistItemKind,
   CostLineKind,
@@ -1492,3 +1495,20 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+// F3 field jobs in the app: the fields a survey of each kind answers, in the order the Survey tab
+// shows them, and a survey's states.
+export const SURVEY_FIELDS_WEB = {
+  pump: [
+    'pumpType',
+    'drive',
+    'pipeMaterial',
+    'staticLevelM',
+    'drawdownM',
+    'deliveryHeightM',
+    'pipeLengthM',
+    'pipeInnerDiameterMm',
+    'flowLph',
+  ],
+  rooftop: ['monthlyUnitsKwh', 'roofAreaSqm', 'sanctionedLoadKw'],
+} as const satisfies Record<SurveyKind, readonly string[]>;
+export const SURVEY_STATES_WEB = ['open', 'submitted'] as const satisfies readonly SurveyState[];

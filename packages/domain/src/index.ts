@@ -1246,6 +1246,12 @@ export { addSurveyPhoto, removeSurveyPhoto } from './commands/projects/survey-ph
 export { signHandover } from './commands/projects/handover-sign';
 export { arriveDispatch } from './commands/inventory/dispatch-arrive';
 export { readJobDispatches } from './queries/inventory/job-dispatches';
+export {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from './queries/projects/field-records';
 export { surveyMachine } from './state-machines/machines/survey';
 export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
 export { listChecklists, getProjectQc } from './queries/projects/qc-queries';

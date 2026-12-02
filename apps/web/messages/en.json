@@ -8968,6 +8968,7 @@
     "tabs": {
       "label": "Project sections",
       "milestones": "Steps",
+      "survey": "Survey",
       "subsidy": "Subsidy",
       "qc": "Quality checks",
       "costs": "Costs"
@@ -9120,6 +9121,32 @@
       "reverseCharge": "Reverse charge",
       "reversedToast": "Charge reversed.",
       "cut": "Showing the newest {shown} of {count} charges. The total covers every charge."
+    },
+    "survey": {
+      "empty": "No survey yet. The engineer fills it in on the field app at the site.",
+      "states": {
+        "open": "Being filled in",
+        "submitted": "Submitted"
+      },
+      "startedBy": "Started by {name}",
+      "submittedBy": "Submitted on {date} by {name}",
+      "someone": "someone",
+      "answers": "Survey answers",
+      "notAnswered": "Not answered yet",
+      "remarks": "Remarks",
+      "noRemarks": "No remarks",
+      "photos": "Site photos",
+      "noPhotos": "No photos yet.",
+      "photoNumber": "Photo {number}",
+      "sitePhoto": "Counts as a site photo",
+      "openPhoto": "Open photo",
+      "photoNotYours": "Taken by someone else"
+    },
+    "signature": {
+      "signedBy": "Signed by {signer} on {date}, recorded by {name}",
+      "someone": "someone",
+      "earlier": "{count, plural, one {# earlier signature kept} other {# earlier signatures kept}}",
+      "open": "Open signature"
     }
   },
   "projectSteps": {
@@ -10458,7 +10485,9 @@
       "ewayBills": "E-way bills",
       "noEwayBills": "No e-way bill is recorded yet.",
       "latest": "the one in use",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "arrivalInApp": "Arrival recorded in the field app by",
+      "arrivalSomeone": "Someone on the job"
     },
     "actions": {
       "pick": "Pick",
@@ -10780,5 +10809,11 @@
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
     "findNone": "No order or proforma of this company has that number."
+  },
+  "fieldPhotos": {
+    "taken": "Taken {time} at {lat}, {lng}, within {metres} metres",
+    "takenAt": "Taken {time} at {lat}, {lng}",
+    "noPosition": "Taken {time}, with no position recorded",
+    "noPlace": "No place or time recorded"
   }
 }

@@ -212,6 +212,9 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  // F3 field jobs in the app
+  SURVEY_FIELDS,
+  SURVEY_STATES,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -413,6 +416,9 @@ import {
   STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
+  // F3 field jobs in the app
+  SURVEY_FIELDS_WEB,
+  SURVEY_STATES_WEB,
 } from './contract-values';
 // J3 customer documents and requirements
 import {
@@ -635,6 +641,9 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
     expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
     expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
+    // F3 field jobs in the app
+    expect(SURVEY_FIELDS_WEB).toEqual(SURVEY_FIELDS);
+    expect(SURVEY_STATES_WEB).toEqual(SURVEY_STATES);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);

@@ -38,6 +38,12 @@ import { addSurveyPhoto, removeSurveyPhoto } from '../../src/commands/projects/s
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readJobDispatches } from '../../src/queries/inventory/job-dispatches';
+import {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from '../../src/queries/projects/field-records';
 import { stockMove } from '../../src/stock/move';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
@@ -959,5 +965,121 @@ describe('a field photo’s place and time (FLD-01)', () => {
                   1, ${'e'.repeat(64)}, 'ready', now(), 26.9, ${eng.id})`,
       ),
     ).rejects.toMatchObject({ constraint_name: 'files_captured_check' });
+  });
+});
+
+describe('the web’s reads of the field records', () => {
+  it('show the survey, its photos with their place and time, the signature and the app’s arrival, to those who read them', async () => {
+    const job = await deliveryOf();
+    const ref = { entityId: E, projectId: job.projectId };
+    // Nothing yet.
+    expect(await asPrincipal(pm, (ctx) => readProjectSurvey(ctx, ref))).toEqual({
+      survey: null,
+      photos: [],
+      engineerName: null,
+      submittedByName: null,
+    });
+    expect(await asPrincipal(pm, (ctx) => readHandoverSignature(ctx, ref))).toEqual({
+      signature: null,
+      count: 0,
+    });
+    const surveyId = newId();
+    await run(eng, saveSurvey, {
+      ...ref,
+      surveyId,
+      answers: { drive: 'solar', remarks: 'Borewell beside the gate' },
+      editedAt: { drive: new Date().toISOString(), remarks: new Date().toISOString() },
+    });
+    const placed = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, captured_at, captured_lat, captured_lng, captured_accuracy_m,
+                                  created_by)
+        values (${placed}, ${E}, 'survey_photo', 'test', ${`test/${placed}`}, 'site.jpg', 'image/jpeg', 1,
+                ${'c'.repeat(64)}, 'ready', '2026-11-30T05:30:00Z', 26.9, 75.8, 7, ${eng.id})`,
+    );
+    await run(eng, addSurveyPhoto, {
+      ...ref,
+      surveyId,
+      photoId: newId(),
+      fileId: placed,
+      requirementCode: 'site_photos',
+    });
+    const office = await asPrincipal(pm, (ctx) => readProjectSurvey(ctx, ref));
+    expect(office.survey).toMatchObject({ id: surveyId, state: 'open' });
+    expect(office.photos).toEqual([
+      expect.objectContaining({
+        fileId: placed,
+        requirementCode: 'site_photos',
+        canOpen: true,
+        capture: { capturedAt: '2026-11-30T05:30:00.000Z', lat: 26.9, lng: 75.8, accuracyM: 7 },
+      }),
+    ]);
+    // Another engineer on the job reads the survey, but not the photo's file.
+    await asMigrator(
+      (m) => m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${job.projectId}, ${eng2.id}, ${pm.id})`,
+    );
+    const colleague = await asPrincipal(eng2, (ctx) => readProjectSurvey(ctx, ref));
+    expect(colleague.photos).toEqual([expect.objectContaining({ canOpen: false, capture: null })]);
+    await expect(asPrincipal(stranger, (ctx) => readProjectSurvey(ctx, ref))).rejects.toMatchObject(
+      { code: 'not_found' },
+    );
+    expect(
+      await asPrincipal(pm, (ctx) => readPhotoCaptures(ctx, { entityId: E, fileIds: [placed] })),
+    ).toEqual({
+      captures: [
+        {
+          fileId: placed,
+          capture: { capturedAt: '2026-11-30T05:30:00.000Z', lat: 26.9, lng: 75.8, accuracyM: 7 },
+        },
+      ],
+    });
+
+    await run(eng, signHandover, {
+      ...ref,
+      signatureId: newId(),
+      fileId: await file(eng, 'signature'),
+      signerName: 'Customer at the site',
+    });
+    const signed = await asPrincipal(pm, (ctx) => readHandoverSignature(ctx, ref));
+    expect(signed).toMatchObject({
+      count: 1,
+      signature: { signerName: 'Customer at the site', canOpen: true },
+    });
+
+    // The arrival, recorded in the app with a photo carrying its place and time.
+    const photo = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, captured_at, created_by)
+        values (${photo}, ${E}, 'arrival_photo', 'test', ${`test/${photo}`}, 'site.jpg', 'image/jpeg', 1,
+                ${'c'.repeat(64)}, 'ready', now(), ${eng.id})`,
+    );
+    await arrive(eng, job, photo);
+    const record = await asPrincipal(manager, (ctx) =>
+      readArrivalRecord(ctx, { entityId: E, dispatchId: job.dispatchId }),
+    );
+    expect(record).toMatchObject({
+      recordedInApp: true,
+      recordedByName: 'field jobs suite field_engineer',
+      capture: { lat: null, lng: null },
+    });
+    // The office's own arrival, with a photo from the website: not recorded in the app.
+    const office2 = await deliveryOf();
+    await run(manager, deliverDispatch, {
+      entityId: E,
+      dispatchId: office2.dispatchId,
+      arrivalPhotoFileId: await file(manager, 'arrival_photo'),
+    });
+    expect(
+      await asPrincipal(manager, (ctx) =>
+        readArrivalRecord(ctx, { entityId: E, dispatchId: office2.dispatchId }),
+      ),
+    ).toEqual({ recordedInApp: false, recordedByName: null, capture: null });
   });
 });

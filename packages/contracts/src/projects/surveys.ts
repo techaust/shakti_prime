@@ -228,6 +228,77 @@ export const SIGNATURE_REFUSALS = [
   'signature_project_not_active',
 ] as const;
 
-/** A survey photo with its place and time, as the project page's Survey tab shows it. */
-export const SurveyPhotoViewDto = SurveyPhotoDto.extend({ capture: PhotoCaptureDto });
+/**
+ * A survey photo with its place and time, as the project page's Survey tab shows it. `canOpen` is
+ * whether the viewer reads the file itself (a holder of `projects.read` for the company every one,
+ * a person at `own` scope those they took); the place and time come with it, else null.
+ */
+export const SurveyPhotoViewDto = SurveyPhotoDto.extend({
+  capture: PhotoCaptureDto.nullable(),
+  canOpen: z.boolean(),
+}).strict();
 export type SurveyPhotoViewDto = z.infer<typeof SurveyPhotoViewDto>;
+
+/** The project page's reads of F3's records: a project of a company. */
+export const ProjectFieldInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type ProjectFieldInput = z.input<typeof ProjectFieldInput>;
+
+/** The Survey tab: the survey (none until an engineer starts it), its photos not removed. */
+export const ProjectSurveyViewDto = z
+  .object({
+    survey: SurveyDto.nullable(),
+    photos: z.array(SurveyPhotoViewDto),
+    engineerName: z.string().nullable(),
+    submittedByName: z.string().nullable(),
+  })
+  .strict();
+export type ProjectSurveyViewDto = z.infer<typeof ProjectSurveyViewDto>;
+
+/** The Steps tab's handover line: the newest signature, and how many were recorded in all. */
+export const HandoverSignatureViewDto = z
+  .object({
+    signature: ProjectSignatureDto.extend({
+      recordedByName: z.string().nullable(),
+      capture: PhotoCaptureDto.nullable(),
+      canOpen: z.boolean(),
+    })
+      .strict()
+      .nullable(),
+    count: z.number().int().min(0),
+  })
+  .strict();
+export type HandoverSignatureViewDto = z.infer<typeof HandoverSignatureViewDto>;
+
+/** The place and time of the field photos named that the viewer reads. */
+export const PhotoCapturesInput = z
+  .object({ entityId: EntityIdSchema, fileIds: z.array(IdSchema).max(200) })
+  .strict();
+export type PhotoCapturesInput = z.input<typeof PhotoCapturesInput>;
+
+export const PhotoCapturesDto = z
+  .object({
+    captures: z.array(z.object({ fileId: IdSchema, capture: PhotoCaptureDto }).strict()),
+  })
+  .strict();
+export type PhotoCapturesDto = z.infer<typeof PhotoCapturesDto>;
+
+/** D2's sheet: a dispatch's arrival, when the engineer recorded it in the field app. */
+export const ArrivalRecordInput = z
+  .object({ entityId: EntityIdSchema, dispatchId: IdSchema })
+  .strict();
+export type ArrivalRecordInput = z.input<typeof ArrivalRecordInput>;
+
+/**
+ * Whether the arrival was recorded in the field app (its photo carries the phone's place and time,
+ * which only the app sends), who recorded it, and the photo's place and time.
+ */
+export const ArrivalRecordDto = z
+  .object({
+    recordedInApp: z.boolean(),
+    recordedByName: z.string().nullable(),
+    capture: PhotoCaptureDto.nullable(),
+  })
+  .strict();
+export type ArrivalRecordDto = z.infer<typeof ArrivalRecordDto>;
