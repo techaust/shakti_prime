@@ -550,6 +550,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // J8: a serial's DCR certificate number is corrected by a person.
+  'inventory.serial.dcr_certificate.set': {
+    entityId: 1,
+    serialIds: [newId()],
+    certificateNo: 'DCR/REFUSED/1',
+    reason: 'Refused correction',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
