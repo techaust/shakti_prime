@@ -51,6 +51,7 @@ import {
   VoiceTokenRequest,
   VoiceTokenResponse,
 } from './voice';
+import { VoiceCommandProposalDto, VoiceCommandRequest } from '../commands/voice/commands';
 import {
   ExotelCallStatusWebhook,
   ExotelIncomingParams,
@@ -272,6 +273,16 @@ export const API_ENDPOINTS = {
     request: VoiceRecordingCompleteRequest,
     response: VoiceRecordingCompleteResponse,
     errors: ['validation_failed', ...AUTHED, 'not_found', 'conflict', 'integration_unavailable'],
+  },
+  // VC1: a Command session's spoken request, filed as proposals the person confirms on screen.
+  'voice.command': {
+    method: 'POST',
+    path: '/voice/command',
+    auth: 'bearer',
+    idempotencyKey: true,
+    request: VoiceCommandRequest,
+    response: VoiceCommandProposalDto,
+    errors: ['validation_failed', ...AUTHED, 'conflict', 'integration_unavailable'],
   },
   'sync.pull': {
     method: 'GET',

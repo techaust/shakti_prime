@@ -1,6 +1,6 @@
 {
-  "id": "ed4e3481-9a13-4d9d-94fd-30ec0063e5ab",
-  "prevId": "3258dc7b-fb31-41ee-bf9f-98b5dd1a5d15",
+  "id": "aa230ca2-6d7e-4d90-a53a-8c20345f87cb",
+  "prevId": "9d4445b8-ed14-4334-a92f-d08aaad99030",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30753,12 +30753,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "dcr_certificate_no": {
-          "name": "dcr_certificate_no",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30998,10 +30992,6 @@
         "serials_state_check": {
           "name": "serials_state_check",
           "value": "\"serials\".\"state\" in ('in_stock', 'reserved', 'picked', 'in_transit', 'with_customer', 'faulty', 'with_supplier', 'scrapped')"
-        },
-        "serials_dcr_certificate_no_check": {
-          "name": "serials_dcr_certificate_no_check",
-          "value": "\"serials\".\"dcr_certificate_no\" is null or (\"serials\".\"dcr_certificate_no\" = btrim(\"serials\".\"dcr_certificate_no\") and char_length(\"serials\".\"dcr_certificate_no\") between 1 and 80 and \"serials\".\"dcr_certificate_no\" !~ '[[:cntrl:]]')"
         },
         "serials_serial_no_check": {
           "name": "serials_serial_no_check",
