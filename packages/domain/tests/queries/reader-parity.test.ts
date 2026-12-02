@@ -89,6 +89,12 @@ import {
   missingDocuments,
   readDocument,
 } from '../../src/queries/documents/documents';
+// J7 document collection on WhatsApp.
+import {
+  listDocumentQueue,
+  readDocumentSettings,
+  readProjectDocumentAsks,
+} from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -258,12 +264,28 @@ import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
+  homeAgents,
   homeCaller,
+  homeCash,
   homeCredit,
   homePipeline,
   homeResponseTimes,
   homeSales,
+  homeSalesBySegment,
+  homeSlas,
 } from '../../src/queries/home/home';
+// RP1a the report library.
+import {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+} from '../../src/queries/reports/index';
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
@@ -420,6 +442,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
+  // J7: the documents waiting for a person and a project's asks.
+  listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
+  readProjectDocumentAsks: (ctx) =>
+    readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
+  readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>
@@ -552,6 +579,29 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
+  // RP1a the report library: each report of company 1 over a year to the clock.
+  readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  readAdRoi: (ctx) => readAdRoi(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  readQuoteToOrder: (ctx) =>
+    readQuoteToOrder(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01', groupBy: 'caller' }),
+  // D2's part: order fulfilment time.
+  readFulfilment: (ctx) =>
+    readFulfilment(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  readProjectCycle: (ctx) =>
+    readProjectCycle(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  readLoanStatus: (ctx) =>
+    readLoanStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  // J4's part: subsidy status.
+  readSubsidyStatus: (ctx) =>
+    readSubsidyStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  readStockValuationReport: (ctx) =>
+    readStockValuationReport(ctx, { entityId: 1, asOf: '2026-12-01' }),
+  readReport: (ctx) =>
+    readReport(
+      ctx,
+      { report: 'funnel', entityId: 1, filters: { groupBy: 'campaign' } },
+      new Date(NOW),
+    ),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
@@ -732,6 +782,11 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeResponseTimes: (ctx) => homeResponseTimes(ctx, new Date(NOW)),
   homeSales: (ctx) => homeSales(ctx, new Date(NOW)),
   homeCredit: (ctx) => homeCredit(ctx),
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  homeSalesBySegment: (ctx) => homeSalesBySegment(ctx, new Date(NOW)),
+  homeCash: (ctx) => homeCash(ctx, new Date(NOW)),
+  homeAgents: (ctx) => homeAgents(ctx, new Date(NOW)),
+  homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.

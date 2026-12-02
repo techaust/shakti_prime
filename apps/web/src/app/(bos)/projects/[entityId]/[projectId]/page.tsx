@@ -11,7 +11,9 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { loadProjectDocumentAsks } from '../../../../../actions/document-collection';
 import { getProject } from '../../../../../actions/projects';
+import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
 import { CostsPanel } from '../../../../../components/projects/costs-panel';
 import { QcPanel } from '../../../../../components/projects/qc-panel';
@@ -55,6 +57,26 @@ interface PanelProps {
   principal: Principal;
   /** The viewer writes this project (a manager of the company, or one on it at `own` scope). */
   writes: boolean;
+  /** J7: may ask the customer on WhatsApp for a step's papers (writes the project, live). */
+  canAsk: boolean;
+}
+
+/** J7: the Documents tab, read on the server with the project's asks. */
+async function ProjectDocumentsTab({
+  entityId,
+  projectId,
+  canAsk,
+}: {
+  entityId: number;
+  projectId: string;
+  canAsk: boolean;
+}) {
+  const asks = await loadProjectDocumentAsks({ entityId, projectId });
+  return asks.ok ? (
+    <ProjectDocuments initial={asks.data} canAsk={canAsk} />
+  ) : (
+    <FailureMessage failure={firstFailure(asks)} />
+  );
 }
 
 /**
@@ -62,6 +84,14 @@ interface PanelProps {
  * each, beside its tab.
  */
 const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
+  // J7: the papers each step still needs, and Ask on WhatsApp.
+  documents: ({ view, canAsk }) => (
+    <ProjectDocumentsTab
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      canAsk={canAsk}
+    />
+  ),
   milestones: ({ view, names, canStep }) => (
     <MilestonesPanel
       entityId={view.project.entityId}
@@ -347,7 +377,14 @@ export default async function ProjectPage({
           </Link>
         ))}
       </nav>
-      {TAB_PANELS[tab]({ view, names, canStep, principal, writes })}
+      {TAB_PANELS[tab]({
+        view,
+        names,
+        canStep,
+        principal,
+        writes,
+        canAsk: (project.state === 'active' || project.state === 'on_hold') && writes,
+      })}
     </Page>
   );
 }

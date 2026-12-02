@@ -19,6 +19,8 @@ import {
   Combine,
   Contact,
   FileCheck,
+  // RP1a the report library
+  FileChartColumn,
   FileText,
   FileUp,
   Handshake,
@@ -376,6 +378,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
+  // projects.
+  {
+    id: 'projects-documents',
+    href: '/projects/documents',
+    label: 'projectsDocuments',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.write', scope: 'own' }],
+  },
   // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
   {
     id: 'projects-subsidy',
@@ -405,6 +417,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
+  // own data grant, and the library lists only the reports the viewer reads.
+  {
+    id: 'reports',
+    href: '/reports',
+    label: 'reports',
+    icon: FileChartColumn,
+    group: 'work',
+    requires: [{ key: 'reports.read', scope: 'team' }],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
   // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
