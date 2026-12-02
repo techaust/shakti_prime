@@ -7,7 +7,8 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * Postgres compares the two, so they cannot drift apart.
  *
  * `write` is the permission, at its narrowest scope, that may upload the file; null when no request
- * may (the field photos wait for their modules). `read` is the permission that reads it: a holder
+ * may (the field photos wait for their modules); one marked `peopleOnly` refuses an agent whatever
+ * it holds. `read` is the permission that reads it: a holder
  * at entity scope reads every such file of the company, a narrower holder the files they uploaded;
  * `company` lets every principal of the company read it (a logo and a letterhead print on every
  * document); `vault` reads it with its Knowledge Vault file, by that file's sensitivity, and its
@@ -32,7 +33,6 @@ const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
 export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> = {
   job_photo: { write: null, read: null },
   survey_photo: { write: null, read: null },
-  qc_photo: { write: null, read: null },
   receipt: { write: null, read: null },
   signature: { write: null, read: null },
   selfie: { write: null, read: null },
@@ -67,6 +67,12 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   },
   // Q1: a sheet of QR labels, printed by the render worker and opened by whoever handles stock.
   label_sheet: { write: needs('files.process', 'entity'), read: 'inventory.stock.move' },
+  // J6: a quality check's photo, taken by whoever writes the project (the engineer on it at `own`
+  // scope) and read with the project's QC tab (docs/03-roadmap-appendix/phase4.md §7.3).
+  qc_photo: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   // U2: a purchase order's PDF prints its rates, so it is stored by the render worker alone and
   // read only with procurement.rate.read, as a supplier's quote document is.
   purchase_order_pdf: {

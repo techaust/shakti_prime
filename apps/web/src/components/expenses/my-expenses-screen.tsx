@@ -3,6 +3,7 @@
 import type {
   ExpenseCategory,
   ExpenseClaimDto,
+  ExpenseClaimProgressDto,
   ExpenseClaimState,
   MyExpensesDto,
 } from '@shakti/contracts';
@@ -128,6 +129,7 @@ export function MyExpensesScreen({
     });
   }
 
+  const progressOf = new Map(screen.progress.map((p) => [p.claimId, p]));
   const columns: DataGridColumn<ExpenseClaimDto>[] = [
     {
       id: 'started',
@@ -155,6 +157,12 @@ export function MyExpensesScreen({
       id: 'state',
       header: t('columns.state'),
       cell: (c) => <StatusBadge tone={STATE_TONE[c.state]}>{t(`states.${c.state}`)}</StatusBadge>,
+    },
+    // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): each step's day, and a rejection's reason.
+    {
+      id: 'progress',
+      header: t('progress.column'),
+      cell: (c) => <ClaimProgress progress={progressOf.get(c.id)} />,
     },
     {
       id: 'actions',
@@ -228,6 +236,35 @@ export function MyExpensesScreen({
         />
       )}
     </div>
+  );
+}
+
+/** FN5: a claim's steps past its draft, each with its day, and a rejection with its reason. */
+function ClaimProgress({ progress }: { progress: ExpenseClaimProgressDto | undefined }) {
+  const t = useTranslations('expenses.progress');
+  if (progress === undefined) return null;
+  const steps = [
+    progress.managerApprovedAt === null
+      ? null
+      : t('managerApproved', { date: formatDate(progress.managerApprovedAt) }),
+    progress.approvedAt === null ? null : t('approved', { date: formatDate(progress.approvedAt) }),
+    progress.rejectedAt === null
+      ? null
+      : t('rejected', {
+          date: formatDate(progress.rejectedAt),
+          reason: progress.rejectionReason ?? '',
+        }),
+    progress.reimbursedAt === null
+      ? null
+      : t('reimbursed', { date: formatDate(progress.reimbursedAt) }),
+  ].filter((step): step is string => step !== null);
+  if (steps.length === 0) return null;
+  return (
+    <ul className="flex flex-col text-sm">
+      {steps.map((step) => (
+        <li key={step}>{step}</li>
+      ))}
+    </ul>
   );
 }
 

@@ -1,6 +1,7 @@
 import { COPILOT_FACTS, type CopilotFact } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
+import { visitProjects } from '../../commands/projects/visit-shared';
 import { approvedPlaybook } from '../../queries/knowledge/playbook';
 import { AGENT_DEFAULTS } from '../agent-defaults';
 import { maskAmounts } from '../copilot/amounts';
@@ -140,8 +141,9 @@ export async function readConciergeChat(ctx: Ctx, job: ConciergeJob): Promise<Co
  * What one run of the WhatsApp Concierge reads once its switches and caps let it run, as the agent
  * itself in a run bound to the chat (`app.agent_thread_id`), under its own grants and row security
  * (docs/03-roadmap-appendix/phase2.md §7.2): the chat's last messages, its customer's name, the
- * lead's segment, stage and recorded facts, the lead's open callbacks, the company's own numbers
- * and the approved `customer` directives. Nothing else: no other customer, no note, no price
+ * lead's segment, stage and recorded facts, the lead's open callbacks, the company's own numbers,
+ * the approved `customer` directives, and (J9) the customer's projects a site visit may be offered
+ * for and the chat's open offer by place. Nothing else: no other customer, no note, no price
  * list, no cost. A newer customer message since the first read is a skip.
  */
 export async function readConciergeFacts(
@@ -256,6 +258,47 @@ export async function readConciergeFacts(
     text: r.text,
   }));
 
+  // J9: the projects a site visit may be offered for, and the chat's open offer, by place.
+  const visitProjectRows = await visitProjects(tx);
+  const o = schema.visitOffers;
+  const [latest] = await tx
+    .select({ batchId: o.batchId, actionId: o.actionId })
+    .from(o)
+    .where(and(eq(o.threadId, job.threadId), eq(o.entityId, job.entityId)))
+    .orderBy(desc(o.createdAt), desc(o.id))
+    .limit(1);
+  // An offer is open to a pick only once the reply carrying it was sent to the customer and did
+  // not fail (in Shadow it never is): the customer can only pick what they were shown.
+  const shown =
+    latest?.actionId == null
+      ? []
+      : await tx
+          .select({ id: m.id })
+          .from(m)
+          .where(
+            and(
+              eq(m.threadId, job.threadId),
+              eq(m.entityId, job.entityId),
+              eq(m.direction, 'outbound'),
+              eq(m.draftedByAgentActionId, latest.actionId),
+              notInArray(m.status, ['failed', 'refused']),
+            ),
+          )
+          .limit(1);
+  const offered =
+    latest === undefined || shown.length === 0
+      ? []
+      : await tx
+          .select({ id: o.id, position: o.position, expiresAt: o.expiresAt, chosenAt: o.chosenAt })
+          .from(o)
+          .where(eq(o.batchId, latest.batchId))
+          .orderBy(asc(o.position));
+  const openOffer = offered.some((r) => r.chosenAt !== null)
+    ? []
+    : offered
+        .filter((r) => r.expiresAt > job.now)
+        .map((r) => ({ offerId: r.id, position: r.position }));
+
   return {
     kind: 'facts',
     facts: {
@@ -272,6 +315,12 @@ export async function readConciergeFacts(
       directives,
       messages: messageLines(rows, job.now),
       companyNumbers: numbers.map((n) => n.number_e164),
+      visitProjects: visitProjectRows.map((p, i) => ({
+        label: `P${String(i + 1)}`,
+        projectId: p.projectId,
+        stepKey: p.stepKey,
+      })),
+      openOffer,
     },
   };
 }

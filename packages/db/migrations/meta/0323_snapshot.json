@@ -1,6 +1,6 @@
 {
-  "id": "6719e706-a048-491d-b252-fce2f7d27aec",
-  "prevId": "eb774131-bf80-420b-beda-941a2391a9ff",
+  "id": "ad90fe50-94ff-4797-823c-0ffecbc09ee0",
+  "prevId": "aadba8af-3b80-4650-92e2-f5ef3194f640",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -906,6 +906,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "result_id": {
+          "name": "result_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refusal_reason": {
+          "name": "refusal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reversed_at": {
+          "name": "reversed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reversed_by": {
+          "name": "reversed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -938,6 +962,56 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_result_idx": {
+          "name": "agent_actions_result_idx",
+          "columns": [
+            {
+              "expression": "result_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_actions\".\"result_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_executed_idx": {
+          "name": "agent_actions_executed_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "action_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_actions\".\"state\" = 'executed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1092,6 +1166,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "agent_actions_reversed_by_principals_id_fk": {
+          "name": "agent_actions_reversed_by_principals_id_fk",
+          "tableFrom": "agent_actions",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "reversed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "agent_actions_created_by_principals_id_fk": {
           "name": "agent_actions_created_by_principals_id_fk",
           "tableFrom": "agent_actions",
@@ -1165,6 +1252,18 @@
         "agent_actions_input_size_check": {
           "name": "agent_actions_input_size_check",
           "value": "pg_column_size(\"agent_actions\".\"input_json\") <= 4000 and (\"agent_actions\".\"decided_input_json\" is null or pg_column_size(\"agent_actions\".\"decided_input_json\") <= 4000)"
+        },
+        "agent_actions_result_check": {
+          "name": "agent_actions_result_check",
+          "value": "\"agent_actions\".\"result_id\" is null or (\"agent_actions\".\"state\" <> 'proposed' and \"agent_actions\".\"state\" <> 'shadowed' and \"agent_actions\".\"state\" <> 'approved' and \"agent_actions\".\"state\" <> 'rejected' and \"agent_actions\".\"state\" <> 'dismissed')"
+        },
+        "agent_actions_reversed_check": {
+          "name": "agent_actions_reversed_check",
+          "value": "(\"agent_actions\".\"reversed_at\" is null) = (\"agent_actions\".\"reversed_by\" is null) and (\"agent_actions\".\"reversed_at\" is null or \"agent_actions\".\"result_id\" is not null)"
+        },
+        "agent_actions_refusal_check": {
+          "name": "agent_actions_refusal_check",
+          "value": "\"agent_actions\".\"refusal_reason\" is null or (\"agent_actions\".\"autonomy\" <> 'shadow' and \"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"autonomy\" <> 'automatic' and \"agent_actions\".\"refusal_reason\" ~ '^[a-z_]{1,64}$')"
         }
       },
       "isRLSEnabled": false
@@ -1215,6 +1314,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "demoted_at": {
+          "name": "demoted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "demotion_cause": {
+          "name": "demotion_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1292,6 +1403,14 @@
         "agent_configs_agent_check": {
           "name": "agent_configs_agent_check",
           "value": "\"agent_configs\".\"agent\" like 'agent:%'"
+        },
+        "agent_configs_demotion_cause_check": {
+          "name": "agent_configs_demotion_cause_check",
+          "value": "\"agent_configs\".\"demotion_cause\" in ('unedited_share_low', 'reversed')"
+        },
+        "agent_configs_demoted_check": {
+          "name": "agent_configs_demoted_check",
+          "value": "(\"agent_configs\".\"demoted_at\" is null) = (\"agent_configs\".\"demotion_cause\" is null)"
         },
         "agent_configs_autonomy_check": {
           "name": "agent_configs_autonomy_check",
@@ -1463,6 +1582,183 @@
         "agent_evals_score_check": {
           "name": "agent_evals_score_check",
           "value": "\"agent_evals\".\"score\" between 0 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.agent_run_traces": {
+      "name": "agent_run_traces",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agent": {
+          "name": "agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "calls_json": {
+          "name": "calls_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agent_run_traces_entity_created_idx": {
+          "name": "agent_run_traces_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_subject_idx": {
+          "name": "agent_run_traces_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"subject_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_run_traces_thread_idx": {
+          "name": "agent_run_traces_thread_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_run_traces\".\"thread_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_run_traces_entity_id_entities_id_fk": {
+          "name": "agent_run_traces_entity_id_entities_id_fk",
+          "tableFrom": "agent_run_traces",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agent_run_traces_run_fk": {
+          "name": "agent_run_traces_run_fk",
+          "tableFrom": "agent_run_traces",
+          "tableTo": "agent_runs",
+          "columnsFrom": [
+            "run_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agent_run_traces_run_unique": {
+          "name": "agent_run_traces_run_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "agent_run_traces_agent_check": {
+          "name": "agent_run_traces_agent_check",
+          "value": "\"agent_run_traces\".\"agent\" like 'agent:%'"
+        },
+        "agent_run_traces_subject_type_check": {
+          "name": "agent_run_traces_subject_type_check",
+          "value": "\"agent_run_traces\".\"subject_type\" in ('opportunity', 'account')"
+        },
+        "agent_run_traces_subject_check": {
+          "name": "agent_run_traces_subject_check",
+          "value": "(\"agent_run_traces\".\"subject_type\" is null) = (\"agent_run_traces\".\"subject_id\" is null)"
+        },
+        "agent_run_traces_calls_check": {
+          "name": "agent_run_traces_calls_check",
+          "value": "jsonb_typeof(\"agent_run_traces\".\"calls_json\") = 'array' and jsonb_array_length(\"agent_run_traces\".\"calls_json\") between 1 and 8 and pg_column_size(\"agent_run_traces\".\"calls_json\") <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -11388,7 +11684,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'role_guide')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -12038,92 +12334,6 @@
         "goods_receipts_invoice_check": {
           "name": "goods_receipts_invoice_check",
           "value": "\"goods_receipts\".\"vendor_invoice_no\" is null or char_length(\"goods_receipts\".\"vendor_invoice_no\") between 1 and 40"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_feedback": {
-      "name": "help_feedback",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "screen": {
-          "name": "screen",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "help_feedback_entity_id_entities_id_fk": {
-          "name": "help_feedback_entity_id_entities_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "help_feedback_author_id_principals_id_fk": {
-          "name": "help_feedback_author_id_principals_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_feedback_screen_check": {
-          "name": "help_feedback_screen_check",
-          "value": "\"help_feedback\".\"screen\" ~ '^[a-z][a-z0-9-]{0,59}$'"
-        },
-        "help_feedback_body_check": {
-          "name": "help_feedback_body_check",
-          "value": "char_length(\"help_feedback\".\"body\") between 1 and 1000"
         }
       },
       "isRLSEnabled": false
@@ -17007,7 +17217,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'feedback_received')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -17206,11 +17416,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'feedback_received')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'feedback')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",

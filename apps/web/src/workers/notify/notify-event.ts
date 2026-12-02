@@ -1,4 +1,5 @@
 import {
+  AgentRoleKeySchema,
   DomainError,
   NotifyJob,
   type DeliveredEvent,
@@ -94,6 +95,24 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
       };
     case 'projects.project.order_cancelled':
       return { ...base, event: 'projects.project.order_cancelled', projectId: event.aggregateId };
+    // AU1: an agent acted on its own; an agent went back to asking for approval.
+    case 'agents.action.executed':
+      return {
+        ...base,
+        event: 'agents.action.executed',
+        actionId: event.aggregateId,
+        subjectType: p.subjectType === 'account' ? 'account' : 'opportunity',
+        subjectId: String(p.subjectId),
+        assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
+      };
+    case 'agents.autonomy.demoted':
+      return {
+        ...base,
+        event: 'agents.autonomy.demoted',
+        configId: event.aggregateId,
+        agent: AgentRoleKeySchema.parse(p.agent),
+        actionType: String(p.actionType),
+      };
     case 'crm.loan.rejected':
       return {
         ...base,

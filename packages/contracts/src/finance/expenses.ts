@@ -121,11 +121,30 @@ export type ExpenseProjectOptionDto = z.infer<typeof ExpenseProjectOptionDto>;
  * are on the staff list); and the jobs they may claim against.
  */
 export const MY_EXPENSES_LIMIT = 100;
+
+/**
+ * FN5 (docs/03-roadmap-appendix/phase5.md §8.1): a claim's progress past its draft, which My
+ * expenses shows beside it: each step's day and a rejection's reason.
+ */
+export const ExpenseClaimProgressDto = z
+  .object({
+    claimId: IdSchema,
+    managerApprovedAt: z.iso.datetime().nullable(),
+    approvedAt: z.iso.datetime().nullable(),
+    rejectedAt: z.iso.datetime().nullable(),
+    rejectionReason: z.string().nullable(),
+    reimbursedAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type ExpenseClaimProgressDto = z.infer<typeof ExpenseClaimProgressDto>;
+
 export const MyExpensesDto = z
   .object({
     claims: z.array(ExpenseClaimDto),
     companies: z.array(EntityIdSchema),
     projects: z.array(ExpenseProjectOptionDto),
+    // FN5: each listed claim's progress past its draft.
+    progress: z.array(ExpenseClaimProgressDto),
   })
   .strict();
 export type MyExpensesDto = z.infer<typeof MyExpensesDto>;

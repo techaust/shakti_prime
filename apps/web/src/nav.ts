@@ -2,6 +2,7 @@ import type { PermissionGrant } from '@shakti/contracts';
 import {
   AudioLines,
   BookCheck,
+  ClipboardCheck,
   Bot,
   Boxes,
   Calculator,
@@ -18,6 +19,8 @@ import {
   Combine,
   Contact,
   FileCheck,
+  // RP1a the report library
+  FileChartColumn,
   FileText,
   FileUp,
   Handshake,
@@ -52,6 +55,8 @@ import {
   Wallet,
   Warehouse,
   Workflow,
+  // TC3 reconciliation
+  Link2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -373,6 +378,25 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
+  // projects.
+  {
+    id: 'projects-documents',
+    href: '/projects/documents',
+    label: 'projectsDocuments',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.write', scope: 'own' }],
+  },
+  // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
+  {
+    id: 'projects-subsidy',
+    href: '/projects/subsidy',
+    label: 'projectsSubsidy',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -393,6 +417,32 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
+  // own data grant, and the library lists only the reports the viewer reads.
+  {
+    id: 'reports',
+    href: '/reports',
+    label: 'reports',
+    icon: FileChartColumn,
+    group: 'work',
+    requires: [{ key: 'reports.read', scope: 'team' }],
+  },
+  // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
+  // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
+  // monthly payments (finance.payment.write); listExpenseClaims reads under the claims' policies.
+  {
+    id: 'finance-expenses',
+    href: '/finance/expenses',
+    label: 'financeExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'finance.expense.approve', scope: 'team' },
+      { key: 'finance.expense.verify', scope: 'entity' },
+      { key: 'finance.payment.write', scope: 'entity' },
+    ],
   },
   // R3: Inventory › Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5).
   {
@@ -585,6 +635,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // tally.snapshot.confirm
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
+  // TC3: the Tally records waiting for Accounts (finance.recon.link and .unlink).
+  {
+    id: 'reconciliation',
+    href: '/finance/reconciliation',
+    label: 'reconciliation',
+    icon: Link2,
+    group: 'work',
+    requires: [{ key: 'finance.recon.write', scope: 'entity' }],
+  },
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end
   // stock check, Accounts'. Its values are read with finance.cost.read and recorded with
   // finance.recon.write (finance.stock_valuation.record and .revise).
@@ -605,6 +664,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/project-steps',
     label: 'settingsProjectSteps',
     icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // J6: the quality checklist of each step, published by the Executive (projects.checklist.publish).
+  {
+    id: 'settings-checklists',
+    href: '/settings/checklists',
+    label: 'settingsChecklists',
+    icon: ClipboardCheck,
     group: 'admin',
     requires: [{ key: 'projects.write', scope: 'all' }],
   },

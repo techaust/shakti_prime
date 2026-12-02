@@ -28,6 +28,7 @@ describe('file purposes', () => {
         'signed_quote',
         'vendor_quote',
         'label_sheet',
+        'qc_photo',
         'purchase_order_pdf',
         // HP1: a role's one-page guide (the render worker's, as the other printed files).
         'role_guide',
@@ -66,6 +67,7 @@ describe('file purposes', () => {
         'inventory.dispatch.write',
         'knowledge.vault.write',
         'procurement.rate.read',
+        'projects.write',
         'sales.quote.send',
       ].sort(),
     );
