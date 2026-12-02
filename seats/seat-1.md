@@ -122,3 +122,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: none
 done_when: report: tc4-connector-updates prepped
 note: TC4's prep against today's main (its last prep was after #339; since then D2, F4, AU1, TC3, J9, FN5, J6, J4, J7, RP1a and the lint and chromium changes merged). Take origin/main (e8073244f or later) by a merge commit (slice-integration §5); renumber TC4's migrations after main's last (0344) if it has any, journal times after main's; check every function, check and key it redefines against main's latest (TC3's tally tables and definers from 0324–0326 above all, app.platform_only_permissions() if touched: J7's 0342 is the latest). Its release workflow is a checks file (.github/): keep it as built, and say in the report exactly which checks files the branch changes. Then every integrate.sh part, the Tally connector's own tests (Windows-only steps are CI's), the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: tc4-connector-updates prepped.
+
+lane: 377
+role: prep
+branch: feat/sr1-hardening
+run_file: docs/runs/phase7/sr1-security-review.md
+wait_for: none
+done_when: report: sr1-security-review prepped after the menu
+note: SR1 part two's re-take against today's main (PR #348, label hold, the lead's; its last prep was after D2). Take origin/main (650f41bb9, the menu slice #352 merged, or later) by a merge commit (slice-integration §5): its migrations move after main's last (0344) with renumber-migrations.mjs and journal times after main's. Check every function, check, policy and key it redefines against main's latest (app.platform_only_permissions(): J7's 0342 is the latest; the realtime.messages policies; the auth and session definers), every line of main's latest body kept. With the menu slice merged, drop any budget raise SR1-2 added to a shared page where the page passes without it. Review item 10 (the ASVS rows in docs/04-architecture-appendix/asvs-l2.md) current with the merged slices. Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Do not touch the PR or its label. Report: sr1-security-review prepped after the menu.
