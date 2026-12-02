@@ -7232,7 +7232,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### document_intakes
 
-**Catalogue entry** (05-database.md §6.6; created in 0317): `entity_id`, `request_id`, `project_id`, `account_id` (the project's customer), `thread_id`, `message_id`, `source_file_id` (the `whatsapp_media` file, unique), `state` (machine `document_filing`), `sender_is_customer`, `scan_clean`, `masked_file_id` (the masked copy kept as a `customer_document` of the customer), `sensitive`, `suggested_kind`, `confidence`, `classified_at`, `review_reason`, `document_id` once filed, `reject_reason`, `decided_by`; read with the project; written only by definers: the platform's with `documents.classify` (receive, scan, mask, classify) and a person's from the queue with `projects.write` over the project (`app.document_intake_file_by_person()`, `app.document_intake_reject()`, which marks the masked copy removed, 0297); the masked copy of one waiting for a person is read by whoever writes its project, an identity paper only with `documents.sensitive.read` (`files_document_intake_read`, 0296)
+**Catalogue entry** (05-database.md §6.6; created in 0341): `entity_id`, `request_id`, `project_id`, `account_id` (the project's customer), `thread_id`, `message_id`, `source_file_id` (the `whatsapp_media` file, unique), `state` (machine `document_filing`), `sender_is_customer`, `scan_clean`, `masked_file_id` (the masked copy kept as a `customer_document` of the customer), `sensitive`, `suggested_kind`, `confidence`, `classified_at`, `review_reason`, `document_id` once filed, `reject_reason`, `decided_by`; read with the project; written only by definers: the platform's with `documents.classify` (receive, scan, mask, classify) and a person's from the queue with `projects.write` over the project (`app.document_intake_file_by_person()`, `app.document_intake_reject()`, which marks the masked copy removed, 0297); the masked copy of one waiting for a person is read by whoever writes its project, an identity paper only with `documents.sensitive.read` (`files_document_intake_read`, 0296)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -7315,7 +7315,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### document_requests
 
-**Catalogue entry** (05-database.md §6.6; created in 0317): `entity_id`, `project_id` (composite key to `projects`), `account_id` (the project's customer when asked), `step_key`, `requirement_keys` (the step's mandatory keys not yet filed when asked), `requested_on` (the day in India; unique per project and step), `requested_at`, `requested_by`, `send_outcome` (`queued`, `no_template`, `template_not_approved`, `no_chat`, `opted_out`, `no_consent`) with `thread_id`, `message_id` and `sent_at` once sent, `closed_at` and `close_reason` (`replaced`, `fulfilled`); read with the project (`projects.read` per scope); made by a person who writes the project, for its own live customer (`documents.request.create`), closed by a person only as replaced; sent once and closed as fulfilled by the platform's definers (0296)
+**Catalogue entry** (05-database.md §6.6; created in 0341): `entity_id`, `project_id` (composite key to `projects`), `account_id` (the project's customer when asked), `step_key`, `requirement_keys` (the step's mandatory keys not yet filed when asked), `requested_on` (the day in India; unique per project and step), `requested_at`, `requested_by`, `send_outcome` (`queued`, `no_template`, `template_not_approved`, `no_chat`, `opted_out`, `no_consent`) with `thread_id`, `message_id` and `sent_at` once sent, `closed_at` and `close_reason` (`replaced`, `fulfilled`); read with the project (`projects.read` per scope); made by a person who writes the project, for its own live customer (`documents.request.create`), closed by a person only as replaced; sent once and closed as fulfilled by the platform's definers (0296)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -7434,7 +7434,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### document_settings
 
-**Catalogue entry** (05-database.md §6.6; created in 0317): `entity_id` (key), `trial` (every document from WhatsApp waits for a person; a company with no row is in the trial), `updated_by`; read in the company, written only with `documents.write:all` (`documents.trial.set`) (0296)
+**Catalogue entry** (05-database.md §6.6; created in 0341): `entity_id` (key), `trial` (every document from WhatsApp waits for a person; a company with no row is in the trial), `updated_by`; read in the company, written only with `documents.write:all` (`documents.trial.set`) (0296)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
