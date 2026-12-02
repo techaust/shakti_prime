@@ -1250,6 +1250,20 @@ export {
   monthEndOf,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  isGstLedger,
+  marginShareBp,
+  rollupJobCost,
+  rollupJobCosts,
+  voucherTaxableValue,
+  type GroupedJob,
+  type JobCostGroup,
+  type JobCostInput,
+  type JobCostRollup,
+} from './finance/job-cost';
+export { orderSegmentSql } from './queries/sales/order-segment';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export {
   cancelSlot,
