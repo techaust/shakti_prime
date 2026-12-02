@@ -557,3 +557,49 @@ Read `git diff 2d35fbc9e 203aa9def` (`878941558`, `a52befcab`, `203aa9def`) and 
 **Not checked:** the journeys and the Linux baselines (the lead's prep), `build` and `js-budget` (unchanged in this round), and a re-run of the `EXPLAIN` spike.
 
 **Verdict:** nothing blocks the merge.
+
+## Integration
+
+### Integration prep, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/hr3-incentives`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+Took `main` `30060024c` (J7 #359) into the branch from `ec9fd4d95` (saved in `../hr3-incentives-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `4ad308c17`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile` stopped on missing registry metadata (`ERR_PNPM_NO_OFFLINE_META`, `@anthropic-ai/sdk`); `pnpm install --frozen-lockfile` from the registry worked, as `integrate.sh`'s own install step does. `main` changed `apps/web/package.json` and the lockfile; the branch changed neither.
+- **Migrations:** `renumber-migrations.mjs origin/main ec9fd4d95` moved `0336_hr3_incentives` to `0345` and `0337_hr3_incentives_rls` to `0346`, with journal times after `main`'s 0344 (J7's review fixes). `pnpm db:generate` printed "No schema changes, nothing to migrate". `05-database.md`'s sixteen HR3 rows now cite 0345 and 0346 (`main`'s 0336 and 0337 are J6's, left as they were); `pnpm db:docs` ran after that last edit.
+- **How the conflicts were settled:**
+  - Joined (`merge-union.py`, each hunk read): `screens/audit.ts` (J7's and J6's actions beside HR3's), `workers/events/registry.ts` (J7's `documentsEvent` beside HR3's `incentives`; a blank line put back between the two functions), `enum-sync.test.ts` (J4's checks beside HR3's) and the machine registry (J7's `document_filing`, J4's `project_surya_ghar` and `subsidy_gate` beside `incentive_accrual`).
+  - `en.json` and the copy-lint config: their helpers; no key changed by both sides.
+  - By hand: `docs/05-database.md` (J6's longer Projects retention line, then HR3's Incentives line), `docs/07-security.md` (the platform-only list is `main`'s with `hr.incentives.process` added; both matrix rows kept) and `js-budget.json` (`main`'s reasons, then the raise below).
+  - The migration journal and snapshots and the data documents: `main`'s, then renumbered and regenerated.
+- **Redefinitions checked against `main`'s latest:**
+  - **`app.platform_only_permissions()`: fixed.** 0346 was J9's list plus `hr.incentives.process`, so it dropped J7's `documents.classify` (`0342_j7_document_collection_rls`, `main`'s latest). 0346 now has J7's list line for line plus `hr.incentives.process`: `diff` against J7's function shows the one added key, and both keys are in `PLATFORM_ONLY_PERMISSIONS`, `PERMISSION_SCOPES` and the system principal's grants. Its comment names J7's migration.
+  - `app.target_actuals()`: `main`'s latest is still 0127's; 0346 is the only redefinition.
+  - TC3's `app.recon_link()`, `app.recon_undo()` and `app.recon_commission()` (0325) and `settleOrder`: HR3 redefines none of them (it reads TC3's moment through its own `app.incentive_order_settlement()`). FN5's checks and AU1's notice checks (0322): HR3 alters no table but its own four and adds no notice kind. Of the 24 functions `main`'s migrations since the branch point define, `app.platform_only_permissions()` is the only one HR3's migrations name.
+  - Foreign keys: HR3's go to `entities`, `principals`, `users`, `commission_accruals`, `referral_partners(account_id)` (no action, as `commission_accruals`' own key; a customer merge refuses a partner's account, 0113) and composite keys to `sales_orders` and its own tables; `main` altered none of those tables since the branch point.
+- **Keys used twice:** none. Checked `en.json` and the copy-lint config for raw duplicate keys and repeated list entries, the exported lists of `testing/index.ts`, `permissions.ts`, `system-principal.ts` and the event catalogue, the events registry's keys, the journey users' keys, the job schedules, the menu's ids and links, and the matrix fixture's offsets (HR3 0xf0 to 0xf5; `main`'s new J6 0xa0 to 0xa2, J7 0xd0 to 0xd4, J4 0xd8 to 0xdb).
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `4ad308c17`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. No Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, none cached:
+  - contracts 349 (27 files); db 200 (16 files); domain 3602 (142 files); web 1415 passed, 1 skipped (194 files);
+  - ui 107; tokens 146; copy-lint 17; voice 49; voice-agent 23; tally-connector 68 passed, 1 skipped; field 68 (15 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`:
+  - db 2833 passed (89 files); domain 2151 passed (143 files); web 602 passed, 2 skipped (53 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): the first run ended `=== INTEGRATION FAILED` on jsbudget alone (audit, build and gitleaks rc=0): four routes 0.1 kB over, `/inventory/stock/[entityId]/[itemId]` 253.3 of 253, `/catalogue` 252.3 of 252, `/admin/integrations` 248.1 of 248, `/admin/activity` 243.1 of 243. The merge caused it: HR3 and J6 (or FN5) had each raised these routes by 1 kB from the same base, and git kept one raise. Each is raised by 1 kB with this run's measure in its reason (`320aa430b`). The second run: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build rc=0 (forced, `.env` aside and back); gitleaks rc=0 (21 commits scanned, no leaks found);
+  - jsbudget: "Every page is within its budget (107 pages)". **`js-budget.json` is a checks file (`checks-ok`).**
+- **Journeys and Linux baselines.** Each project ran on a fresh database (`fresh-db.sh shakti-pg-hr3-incentives 54331`, then `pnpm db:migrate && pnpm db:seed`) with `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; a second fresh database then ran the same without updating. No journey failed.
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 317 passed, 1 skipped (11.4m): 49 changed, 3 new | 317 passed, 1 skipped (11.0m), nothing changed |
+  | desktop-dark | 301 passed, 17 skipped (11.1m): 49 changed, 3 new | 301 passed, 17 skipped (10.1m), nothing changed |
+  | phone | 301 passed, 17 skipped (8.8m): 9 changed, 3 new | 301 passed, 17 skipped (8.8m), nothing changed |
+
+  The allowance is an absolute 300 pixels (`maxDiffPixels`), and one menu entry differs by 7,582, so no menu change stays unrecorded under `--update-snapshots=changed`. The pictures are in `5930c42ee`, `229785420` and `6968031cc`; `25f512245` ("test(e2e): hr3-incentives's Linux baselines") names them, since the `wip:` commits were already pushed.
+- **The pictures that changed** (each measured against its old one; the homes, the notification centre, the roles list and HR3's own opened). All are HR3's own changes:
+  - Desktop, light and dark alike (49 each): the masked menu one entry (34 px) longer with Incentives (every role now holds `hr.incentive.read`) on 35 staff pictures, and two entries (68 px, with Incentive rules) on the Executive's and HR Admin's (`design`, `admin-agents`, `integration-health`, `stock-hubs`, `settings-pipelines`, `hr-leave-types`, `hr-shifts`); the homes gain the Incentives card in "Where to go" (a callers', the Executive's and the notification centre's caller home 108 px taller, Accounts' 20 px as its cards reflow, the GM's and the team lead's cards moved within the same height); `roles` counts one more permission for every role.
+  - Phone (9): the same home cards (110 px taller each; the Executive's 220 px with both cards), the notification centre's caller home, and `roles`. The phone has no side menu.
+  - New in each project: `incentive-rule-publish`, `incentive-statement-hr` and `incentive-statement-own`.
+- **For the lead, outside the merge (not changed here):**
+  - `incentive-rule-publish` shows the dialog's From month and Year as the current month in India (December 2026), with no test clock and no mask, so the three pictures stop matching from 1 January 2027. A mask on the two fields or the journeys' test clock (`e2e/support/clock.ts`) would hold them.
+  - The phone's `incentive-rule-publish` is the dialog's visible part only: its heading and its Cancel and Publish buttons are cut off by the scrolling dialog.
+- **`main` moved during the prep:** it is now `e8073244f` (RP1a #361, with #360), which adds the Reports menu entry, raises budgets on the same routes and remakes the same desktop pictures. This branch needs `main` taken in again (and its pictures and budgets remade) before its pull request.
