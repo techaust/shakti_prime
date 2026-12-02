@@ -120,5 +120,9 @@ export function fixtureDiscomPackPrint(
   panels = 25,
   gate: SubsidyGateKey = 'net_metering',
 ): DiscomPackPrint {
-  return { pack: fixtureDiscomPack(panels, gate), company: spikeCompany(), printedOn: '2026-11-30' };
+  return {
+    pack: fixtureDiscomPack(panels, gate),
+    company: spikeCompany(),
+    printedOn: '2026-11-30',
+  };
 }

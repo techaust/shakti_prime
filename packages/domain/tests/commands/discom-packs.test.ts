@@ -375,12 +375,13 @@ describe('the Subsidy tab’s one read of the packs', () => {
     await asMigrator(
       (m) => m`insert into discom_packs (id, entity_id, project_id, gate_id, gate, reason, state,
                                          requested_by, requested_at)
-        select gen_random_uuid(), ${E}, ${projectId}, ${feasibility.id}, 'feasibility', 'prepared',
-               'preparing', ${manager.id}, now() - interval '1 day'
+        select app.uuid_v7(), ${E}::smallint, ${projectId}::uuid, ${feasibility.id}::uuid,
+               'feasibility', 'prepared', 'preparing', ${manager.id}::uuid, now() - interval '1 day'
         union all
-        select gen_random_uuid(), ${E}, ${projectId}, ${gateId}, 'portal_registration', 'prepared',
-               'preparing', ${manager.id}, now() - make_interval(secs => n)
-          from generate_series(1, ${over}) as n`,
+        select app.uuid_v7(), ${E}::smallint, ${projectId}::uuid, ${gateId}::uuid,
+               'portal_registration', 'prepared', 'preparing', ${manager.id}::uuid,
+               now() - make_interval(secs => n)
+          from generate_series(1, ${over}::int) as n`,
     );
     const { packs } = await packsOf(engineer, projectId);
     const ofGate = (id: string) => packs.filter((p) => p.gateId === id);
