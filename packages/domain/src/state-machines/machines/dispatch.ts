@@ -6,7 +6,7 @@ import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine
 export { DISPATCH_STATES };
 export type DispatchMachineState = DispatchState;
 export type DispatchEvent =
-  'create' | 'pick' | 'eway.record' | 'ready' | 'depart' | 'deliver' | 'cancel';
+  'create' | 'pick' | 'eway.record' | 'ready' | 'depart' | 'deliver' | 'arrive' | 'cancel';
 
 export interface DispatchRecord {
   state: DispatchMachineState | null;
@@ -217,6 +217,21 @@ export const dispatchMachine = defineMachine<
         },
       ],
       note: "Question 7 (a): whoever holds `inventory.dispatch.write` records the arrival with its photo until the field app (Phase 4). A transfer arrives in the receiving hub's receiving bin and fires nothing on an order.",
+    },
+    {
+      from: ['in_transit'],
+      event: 'arrive',
+      to: 'delivered',
+      permission: 'inventory.dispatch.arrive',
+      emits: 'inventory.dispatch.delivered',
+      guard: arrivalPhoto,
+      effects: [
+        {
+          key: 'advance_order',
+          description: 'fire `dispatch.partial` or `dispatch.complete` on the sales order',
+        },
+      ],
+      note: "F3 (phase 4 §8.4): the field engineer's `deliver`, from the app, for a delivery of their own job's order (`own`: `app.project_is_mine()`), with the photo they took at the site; never a transfer or a collection. `app.dispatch_arrive()` runs the same body as `deliver`.",
     },
     {
       from: ['draft', 'ready'],

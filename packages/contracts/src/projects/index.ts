@@ -10,3 +10,5 @@ export * from './schedule';
 export * from './subsidy';
 // J9 visit booking
 export * from './visits';
+// F3 field jobs in the app: surveys, survey photos and the handover signature.
+export * from './surveys';

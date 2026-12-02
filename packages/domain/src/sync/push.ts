@@ -172,7 +172,7 @@ export async function syncPush(
       server = await serverRecord(collection, command.id, entityIds);
     } else {
       server = await serverRecord(collection, command.id, entityIds);
-      answer = answerFailure(failure, collection.conflict, server !== null);
+      answer = answerFailure(failure, spec.conflict ?? collection.conflict, server !== null);
       if (answer.status === 'rejected' && answer.code === 'internal' && !isDomainError(failure)) {
         options.execute.logger?.log('error', 'sync.push_command_failed', {
           requestId,

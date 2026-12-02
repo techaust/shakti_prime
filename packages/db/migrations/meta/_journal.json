@@ -2388,6 +2388,20 @@
       "when": 1796170586880,
       "tag": "0340_j4_subsidy_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1796204689546,
+      "tag": "0341_f3_field_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1796204705327,
+      "tag": "0342_f3_field_jobs_rls",
+      "breakpoints": true
     }
   ]
 }

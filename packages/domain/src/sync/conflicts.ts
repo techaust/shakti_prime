@@ -20,7 +20,8 @@ export type SyncConflictReason =
  * - `state`: transitions are the server's; a move the record's state no longer allows is
  *   `state_changed`.
  * - `fields`: an edit merges field by field by `clientTime`; a field someone else changed on the
- *   server after the engineer did is `field_newer_on_server`, and the others apply.
+ *   server after the engineer did is `field_newer_on_server`, and the others apply; an edit the
+ *   record's state no longer allows (a survey submitted since) is `state_changed`.
  * - `stock`: a movement the stock cannot cover is `stock_short`.
  * - `none`: the collection takes no command (reference data).
  */
@@ -182,7 +183,9 @@ export function answerFailure(
   if (isRecordRemoved(error, recordStillReadable)) {
     return { status: 'conflict', reason: 'record_removed' };
   }
-  if (rule === 'state' && isStateChanged(error))
+  // F3: a record whose edits merge by field may also have moved on in its state (a survey
+  // submitted since), which no edit may change.
+  if ((rule === 'state' || rule === 'fields') && isStateChanged(error))
     return { status: 'conflict', reason: 'state_changed' };
   if (rule === 'stock' && isStockShort(error)) return { status: 'conflict', reason: 'stock_short' };
   if (!isDomainError(error)) return { status: 'rejected', code: 'internal' };

@@ -162,3 +162,5 @@ export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { surveys, surveyPhotos, projectSignatures } from './field-jobs';

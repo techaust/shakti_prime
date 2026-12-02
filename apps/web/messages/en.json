@@ -5183,6 +5183,7 @@
       "inventory_stock_move": "Move stock",
       "inventory_stock_adjust": "Adjust stock with a reason",
       "inventory_dispatch_write": "Create and update dispatches",
+      "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
       "inventory_eway_write": "Enter e-way bill details",
       "inventory_warranty_write": "Handle warranty claims",
       "procurement_po_write": "Create purchase orders",

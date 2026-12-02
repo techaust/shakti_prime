@@ -143,6 +143,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `inventory.stock.move` / `.adjust` | all | – | – | – | – | – | entity | – | own (move) | – | – |
 | `inventory.count.record` | all | – | – | – | – | entity | entity | – | – | – | – |
 | `inventory.dispatch.write` | all | entity | – | – | – | – | entity | entity | – | – | – |
+| `inventory.dispatch.arrive` | all | entity | – | – | – | – | entity | entity | own | – | – |
 | `inventory.eway.write` | all | – | – | – | – | – | entity | – | – | entity | – |
 | `inventory.warranty.write` | all | – | – | – | – | – | entity | – | – | – | – |
 | `procurement.po.write` / `.grn.write` | all | – | – | – | – | – | entity | – | – | – | – |

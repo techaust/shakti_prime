@@ -362,7 +362,7 @@ export const departDispatch = defineCommand({
  * the state the definer moved the order from. Neither transition has a guard, so the record's
  * other facts are the neutral ones `salesOrderRecordOf()` gives.
  */
-function advanceOrder(
+export function advanceOrder(
   from: string,
   event: 'dispatch.partial' | 'dispatch.complete',
   now: Date,
