@@ -254,6 +254,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // HR2: a request changes column by column (its decision), so it keeps its person, day, times
+    // and reason; a decision on a check-in is append-only.
+    regularisations: { i: true, u: false },
+    attendance_event_reviews: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -607,6 +611,12 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
+      // HR2: the approved leave days, a person's facts, whether a team reader manages a person (the
+      // check-ins', requests' and reviews' policies) and the roster of the team views.
+      'app.attendance_leave_days(uuid[],date,date)',
+      'app.attendance_manages(uuid)',
+      'app.attendance_person(uuid)',
+      'app.attendance_roster(smallint,text,uuid,integer,date)',
       // A customer's opt-out by the dial rules, for the queue, the leads list and Show number (E1).
       'app.call_opt_out(uuid)',
       // A caller profile is read by its person and by whoever manages them, and the converters

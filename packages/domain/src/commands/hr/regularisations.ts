@@ -216,15 +216,15 @@ export const requestRegularisation = defineCommand({
   },
 });
 
-interface Locked {
+interface Found {
   row: RegularisationRow;
   person: AttendancePerson;
 }
 
-/** The request with its person, locked for a decision. */
-async function lockRequest(ctx: CommandContext, id: string): Promise<Locked> {
+/** The request with its person, as the caller reads them. */
+async function findRequest(ctx: CommandContext, id: string): Promise<Found> {
   const r = schema.regularisations;
-  const [row] = await ctx.tx.select().from(r).where(eq(r.id, id)).limit(1).for('update');
+  const [row] = await ctx.tx.select().from(r).where(eq(r.id, id)).limit(1);
   if (!row) {
     throw new DomainError('not_found', `regularisation ${id} is not readable`, {
       reason: 'regularisation_missing',
@@ -238,32 +238,47 @@ async function lockRequest(ctx: CommandContext, id: string): Promise<Locked> {
   return { row, person: await personOf(ctx, row.employeeId) };
 }
 
-/** Fires a move on a locked request and writes it. */
+/** Fires a move on a request and writes it, the request locked. */
 async function decide(
   ctx: CommandContext,
-  locked: Locked,
+  found: Found,
   event: Exclude<RegularisationEvent, 'request'>,
   note: string | null,
 ): Promise<RegularisationRow> {
-  const { to } = transition(
-    regularisationMachine,
-    {
-      state: locked.row.state as RegularisationState,
-      employeeUserId: locked.person.userId,
-      requestedBy: locked.row.requestedBy,
-    },
-    event,
-    { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
-  );
+  const fire = (state: string) =>
+    transition(
+      regularisationMachine,
+      {
+        state: state as RegularisationState,
+        employeeUserId: found.person.userId,
+        requestedBy: found.row.requestedBy,
+      },
+      event,
+      { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
+    );
+  fire(found.row.state);
   if (event !== 'cancel') {
     // The shared team rule: HR and the Executive decide for anyone; anyone else only for the
     // people whose manager is their own record, in post.
-    await assertManagesEmployee(ctx, 'hr.attendance.manage', locked.person.managerId, {
+    await assertManagesEmployee(ctx, 'hr.attendance.manage', found.person.managerId, {
       message: 'the regularisation is outside the decider scope',
       reason: 'regularisation_outside_scope',
     });
   }
   const r = schema.regularisations;
+  const [locked] = await ctx.tx
+    .select({ state: r.state })
+    .from(r)
+    .where(eq(r.id, found.row.id))
+    .limit(1)
+    .for('update');
+  if (!locked) {
+    throw new DomainError('forbidden', 'the regularisation is outside the decider scope', {
+      reason: 'regularisation_outside_scope',
+    });
+  }
+  // Decided meanwhile: the move is checked again against the state it has now.
+  const { to } = fire(locked.state);
   const [row] = await ctx.tx
     .update(r)
     .set({
@@ -273,14 +288,14 @@ async function decide(
       decisionNote: note,
       updatedBy: ctx.principal.id,
     })
-    .where(eq(r.id, locked.row.id))
+    .where(eq(r.id, found.row.id))
     .returning();
   if (!row) throw new DomainError('internal', 'regularisation update returned no row');
   ctx.audit({
     aggregateType: 'regularisation',
     aggregateId: row.id,
     entityId: row.entityId,
-    before: audited(locked.row),
+    before: audited(found.row),
     after: audited(row),
   });
   return row;
@@ -296,7 +311,7 @@ export const approveRegularisation = defineCommand({
   output: RegularisationDto,
   auditFields: AUDIT_FIELDS,
   async handler(ctx, input) {
-    return toDto(await decide(ctx, await lockRequest(ctx, input.id), 'approve', null));
+    return toDto(await decide(ctx, await findRequest(ctx, input.id), 'approve', null));
   },
 });
 
@@ -310,7 +325,7 @@ export const rejectRegularisation = defineCommand({
   output: RegularisationDto,
   auditFields: AUDIT_FIELDS,
   async handler(ctx, input) {
-    return toDto(await decide(ctx, await lockRequest(ctx, input.id), 'reject', input.note));
+    return toDto(await decide(ctx, await findRequest(ctx, input.id), 'reject', input.note));
   },
 });
 
@@ -324,6 +339,6 @@ export const cancelRegularisation = defineCommand({
   output: RegularisationDto,
   auditFields: AUDIT_FIELDS,
   async handler(ctx, input) {
-    return toDto(await decide(ctx, await lockRequest(ctx, input.id), 'cancel', null));
+    return toDto(await decide(ctx, await findRequest(ctx, input.id), 'cancel', null));
   },
 });

@@ -170,6 +170,22 @@ const CLAIM_APPROVERS: Rule = {
     grant('finance.payment.write', 'entity'),
   ],
 };
+/**
+ * HR2: a check-in, a request to correct a day and a decision on a check-in: the person's own
+ * whatever their role; someone they manage with hr.attendance.read at team scope; anyone of the
+ * company with it for the company, or with hr.attendance.manage (HR, the Executive)
+ * (docs/03-roadmap-appendix/phase5.md §7.4).
+ */
+const ATTENDANCE_ROW = (row: MatrixRow): Rule =>
+  row.hr === 'own'
+    ? CONTEXT
+    : {
+        kind: 'any',
+        rules: [
+          grant('hr.attendance.manage', 'all'),
+          grant('hr.attendance.read', row.hr === 'managed' ? 'team' : 'entity'),
+        ],
+      };
 /** FN1: proformas, milestones and payment terms (docs/03-roadmap-appendix/phase5.md §4). */
 const FINANCE_READ = grant('finance.read', 'own');
 
@@ -401,17 +417,17 @@ const RULES: Record<MatrixTable, TableRule> = {
   leave_types: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   // F4: offices by every principal acting in the company; check-ins and claims by OWN_OR.
   attendance_sites: { read: CONTEXT, leak: otherCompany },
-  attendance_events: {
-    read: CONTEXT,
-    readRow: OWN_OR(grant('hr.attendance.manage', 'all')),
-    leak: otherCompany,
-  },
+  // HR2: with the team and company readers of hr.attendance.read.
+  attendance_events: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
   // FN5: a claim past its draft, with its lines, by its approvers and payers too.
   expense_claims: { read: CONTEXT, readRow: OWN_OR(CLAIM_APPROVERS), leak: otherCompany },
   expense_lines: { read: CONTEXT, readRow: OWN_OR(CLAIM_APPROVERS), leak: otherCompany },
   // FN5: job costs only with finance.cost.read; a month's reimbursement with finance.payment.write.
   job_cost_entries: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   expense_reimbursements: { read: grant('finance.payment.write', 'entity'), leak: otherCompany },
+  // HR2: requests to correct a day and the decisions on check-ins, by ATTENDANCE_ROW.
+  regularisations: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
+  attendance_event_reviews: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
   audit_logs: {
     read: grant('audit.read', 'entity'),
     group: grant('audit.read', 'all'),

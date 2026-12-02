@@ -882,6 +882,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // FN5: no agent takes any step of a claim's approval or pays a month.
   ...FN5_INPUTS,
+  // HR2: a correction of a day and a review of check-ins are people's alone.
+  'hr.regularisation.request': {
+    employeeId: newId(),
+    onDate: '2031-03-03',
+    checkInAt: '2031-03-03T04:00:00.000Z',
+    reason: 'Forgot to check in',
+  },
+  'hr.regularisation.approve': { id: newId() },
+  'hr.regularisation.reject': { id: newId(), note: 'Was on leave' },
+  'hr.regularisation.cancel': { id: newId() },
+  'hr.attendance.review': { eventIds: [newId()], decision: 'accepted' },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },

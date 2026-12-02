@@ -506,6 +506,11 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // HR2: requests to correct a day and the decisions on check-ins under review, read by the
+  // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
+  // (docs/03-roadmap-appendix/phase5.md §7.4)
+  'regularisations',
+  'attendance_event_reviews',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)

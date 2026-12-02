@@ -175,6 +175,9 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  // HR2 attendance review and regularisation
+  CHECK_IN_REVIEW_DECISIONS,
+  REGULARISATION_STATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -472,6 +475,12 @@ const PAIRS: Record<string, readonly string[]> = {
   expense_claims_state_check: EXPENSE_CLAIM_STATES,
   expense_claims_submitted_check: ['draft'],
   expense_lines_category_check: EXPENSE_CATEGORIES,
+  // HR2: a request's state, decided outside `requested`, with a note when rejected; a decision
+  // on a check-in.
+  regularisations_state_check: REGULARISATION_STATES,
+  regularisations_decided_check: ['requested'],
+  regularisations_rejected_check: ['rejected'],
+  attendance_event_reviews_decision_check: CHECK_IN_REVIEW_DECISIONS,
   // FN5: each step's stamp with the states that carry it; a cost entry's kind.
   expense_claims_manager_step_check: [
     'manager_approved',

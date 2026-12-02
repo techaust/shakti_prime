@@ -164,6 +164,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // FN5 expense approval and reimbursement.
   job_cost_entries: 'x.id::text',
   expense_reimbursements: 'x.id::text',
+  // HR2 attendance review and regularisation.
+  regularisations: 'x.id::text',
+  attendance_event_reviews: 'x.id::text',
   // FN1 proformas and payment milestones.
   proformas: 'x.id::text',
   proforma_lines: 'x.id::text',
@@ -332,6 +335,11 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
       await tx`delete from expense_reimbursements where id::text like ${like}`;
       await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
+      // HR2: a decision on a check-in is append-only and names it; a request names its employee.
+      await tx`alter table attendance_event_reviews disable trigger attendance_event_reviews_append_only`;
+      await tx`delete from attendance_event_reviews where id::text like ${like}`;
+      await tx`alter table attendance_event_reviews enable trigger attendance_event_reviews_append_only`;
+      await tx`delete from regularisations where id::text like ${like}`;
       await tx`alter table attendance_events disable trigger attendance_events_append_only`;
       await tx`delete from attendance_events where id::text like ${like}`;
       await tx`alter table attendance_events enable trigger attendance_events_append_only`;
@@ -681,6 +689,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     expense_lines: [],
     job_cost_entries: [],
     expense_reimbursements: [],
+    // HR2 attendance review and regularisation.
+    regularisations: [],
+    attendance_event_reviews: [],
     // FN1 proformas and payment milestones.
     proformas: [],
     proforma_lines: [],
@@ -1674,6 +1685,27 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${run}, ${e}, '2098-01-31', 1, 1.00, ${ownerId})`;
         rows.job_cost_entries.push({ key: cost, entities: only });
         rows.expense_reimbursements.push({ key: run, entities: only });
+        // HR2: a request to correct a day of the owner's own record, of the person the owner
+        // manages and of the person nobody manages; the decision on the managed check-in.
+        const [unmanaged, ownFix, managedFix, unmanagedFix, review] = [
+          per(e, 0xb5),
+          per(e, 0xd8),
+          per(e, 0xd9),
+          per(e, 0xda),
+          per(e, 0xdb),
+        ];
+        await tx`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, check_out_at, reason, state, requested_by, decided_by, decided_at, decision_note) values
+          (${ownFix}, ${e}, ${own}, '2098-02-02', '2098-02-02 04:00:00+00', null, 'matrix forgot', 'requested', ${ownerId}, null, null, null),
+          (${managedFix}, ${e}, ${managed}, '2098-02-02', '2098-02-02 04:00:00+00', '2098-02-02 12:30:00+00', 'matrix forgot', 'approved', ${otherUserId}, ${ownerId}, now(), null),
+          (${unmanagedFix}, ${e}, ${unmanaged}, '2098-02-02', null, '2098-02-02 12:30:00+00', 'matrix forgot', 'rejected', ${ownerId}, ${ownerId}, now(), 'matrix no')`;
+        await tx`insert into attendance_event_reviews (id, entity_id, event_id, decision, note, decided_by)
+          values (${review}, ${e}, ${managedEvent}, 'accepted', null, ${ownerId})`;
+        rows.regularisations.push(
+          { key: ownFix, entities: only, hr: 'own' },
+          { key: managedFix, entities: only, hr: 'managed' },
+          { key: unmanagedFix, entities: only, hr: 'unmanaged' },
+        );
+        rows.attendance_event_reviews.push({ key: review, entities: only, hr: 'managed' });
       }
 
       // J2: each company's lender, and a loan on its dealer order, read with the customer there.
