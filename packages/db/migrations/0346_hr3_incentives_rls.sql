@@ -15,8 +15,8 @@
 --    migration (W2's nineteen, J1's projects.draft, H2's inventory.reservations.process, FN1's
 --    finance.milestones.process, U2's procurement.reorder.draft and procurement.po.print, TC2's
 --    tally.connector.sync, FN3's finance.reminders.process, D2's inventory.eway.watch, AU1's
---    agents.autonomy.demote, TC3's finance.recon.match and J9's projects.reminders.process),
---    kept, and this one.
+--    agents.autonomy.demote, TC3's finance.recon.match and J9's projects.reminders.process) and
+--    J7's documents.classify (j7_document_collection_rls, main's latest), kept, and this one.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -42,6 +42,8 @@ create or replace function app.platform_only_permissions() returns text[]
                'finance.recon.match',
                -- J9 visit reminders
                'projects.reminders.process',
+               -- J7 a customer's document from WhatsApp
+               'documents.classify',
                -- HR3 the incentive close and ledger
                'hr.incentives.process']::text[]
 $$;

@@ -96,11 +96,19 @@ import {
   SubsidySchemeSchema,
   // J1 projects
   MilestoneStateSchema,
+  // J6 QC and cost lines
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
   ProjectStateSchema,
   // J5 scheduling board
   ScheduleSlotStateSchema,
+  SubsidyGateEventKindSchema,
+  SubsidyGateKeySchema,
+  SubsidyGateStateSchema,
+  SubsidyStageSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -152,6 +160,11 @@ import {
   DOCUMENT_REQUIREMENT_KEYS,
   IDENTITY_DOCUMENT_KINDS,
   SENSITIVE_DOCUMENT_KINDS,
+  // J7 document collection on WhatsApp
+  DOCUMENT_INTAKE_STATES,
+  DOCUMENT_REQUEST_CLOSE_REASONS,
+  DOCUMENT_REQUEST_SEND_OUTCOMES,
+  DOCUMENT_REVIEW_REASONS,
   // TC2 Tally ingest
   TALLY_COMPANY_PROBLEMS,
   TALLY_PURCHASE_VOUCHER_TYPES,
@@ -420,6 +433,19 @@ const PAIRS: Record<string, readonly string[]> = {
   documents_confidence_check: DOCUMENT_FILED_BY_KINDS,
   identity_documents_kind_check: IDENTITY_DOCUMENT_KINDS,
   files_account_check: ['customer_document'],
+  // J7: an ask's keys, how its sending went (a queued one names its chat and message) and why it
+  // closed; a document taken in's state (the masked copy from masked on, the document once
+  // filed, the reason once rejected), its suggested kind and why it waits for a person.
+  document_requests_requirement_keys_check: DOCUMENT_REQUIREMENT_KEYS,
+  document_requests_send_outcome_check: DOCUMENT_REQUEST_SEND_OUTCOMES,
+  document_requests_sent_check: ['queued', 'queued'],
+  document_requests_close_reason_check: DOCUMENT_REQUEST_CLOSE_REASONS,
+  document_intakes_state_check: DOCUMENT_INTAKE_STATES,
+  document_intakes_suggested_kind_check: DOCUMENT_KINDS,
+  document_intakes_review_reason_check: DOCUMENT_REVIEW_REASONS,
+  document_intakes_masked_check: ['masked', 'ready'],
+  document_intakes_filed_check: ['ready'],
+  document_intakes_rejected_check: ['rejected'],
   // R3: a claim's state and settlement; each step keeps what its guard asked for (a serial from
   // identification, the replacement from the replacement, the vendor and RMA from the RMA, the
   // settlement only when closed, the reason only when rejected, the supplier's serial only with
@@ -536,6 +562,15 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // J6: a checklist's segment; an inspection's states, a decided one saying when and by whom and
+  // a turned-down one why; a cost line's kinds, a contractor's naming the vendor; a vendor's kind.
+  checklists_segment_check: ProjectSegmentSchema.options,
+  qc_inspections_state_check: QcInspectionStateSchema.options,
+  qc_inspections_decided_check: ['submitted'],
+  qc_inspections_reject_reason_check: ['rejected'],
+  project_cost_lines_kind_check: CostLineKindSchema.options,
+  project_cost_lines_vendor_check: ['contractor'],
+  vendors_kind_check: VendorKindSchema.options,
   // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
   reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
   reconciliation_links_method_check: RECONCILIATION_METHODS,
@@ -566,6 +601,20 @@ const PAIRS: Record<string, readonly string[]> = {
   incentive_accruals_reason_check: ['cancel'],
   incentive_accruals_sequence_check: ['accrue', 'accrue'],
   incentive_accruals_order_check: ['accrue', 'earned', ...ORDER_METRICS],
+  // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
+  // pending says who submitted it, a decided one who decided, a rejected one why; the history's
+  // moves, the states they leave and reach, and a rejection's reason.
+  subsidy_applications_state_check: SubsidyStageSchema.options,
+  subsidy_applications_cancel_reason_check: ['cancelled'],
+  subsidy_gates_gate_check: SubsidyGateKeySchema.options,
+  subsidy_gates_state_check: SubsidyGateStateSchema.options,
+  subsidy_gates_submitted_check: ['pending'],
+  subsidy_gates_decided_check: ['approved', 'rejected'],
+  subsidy_gates_rejection_check: ['rejected'],
+  subsidy_gate_events_event_check: SubsidyGateEventKindSchema.options,
+  subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
+  subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
+  subsidy_gate_events_reason_check: ['reject'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

@@ -63,7 +63,8 @@ export type AiSpender =
   | (typeof AGENT_DEFAULTS.knowledge)['indexName']
   | (typeof AGENT_DEFAULTS.knowledge)['searchName']
   | (typeof AGENT_DEFAULTS.playbook)['spendName']
-  | (typeof AGENT_DEFAULTS.ask)['spendName'];
+  | (typeof AGENT_DEFAULTS.ask)['spendName']
+  | (typeof AGENT_DEFAULTS.documents)['spendName'];
 
 interface CallBase {
   agent: AiSpender;

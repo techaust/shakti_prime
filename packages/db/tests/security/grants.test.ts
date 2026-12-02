@@ -212,6 +212,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     document_requirements: { i: true, u: false },
     documents: { i: true, u: false },
     identity_documents: { i: true, u: false },
+    // J7: an ask closes only as replaced (column grants); a document taken in is written only by
+    // the platform's definers.
+    document_requests: { i: true, u: false },
+    document_intakes: { i: false, u: false },
     // R3: a claim changes only its step columns (column grants); its costs are written only by
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
@@ -297,6 +301,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // sanction, the disbursal, the reference and the rejection (column grants).
     lenders: { i: true, u: false },
     customer_loans: { i: true, u: false },
+    // J6: a published checklist and a cost line never change (a correction is a reversal line);
+    // an inspection changes only in its decision (column grants; project-qc-costs.test.ts).
+    checklists: { i: true, u: false },
+    qc_inspections: { i: true, u: false },
+    project_cost_lines: { i: true, u: false },
     // FN4: a stock valuation check is never changed; a correction is its next version.
     stock_valuation_checks: { i: true, u: false },
     // J5: a crew changes only its name, lead and archive, a visit only its people, times, state
@@ -306,6 +315,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // J4: an application and its gates are opened only by app.open_subsidy_flow() and change only
+    // in their stage, the portal's facts and the decisions (column grants); a gate's history is
+    // written only by its trigger and never changed (subsidy.test.ts).
+    subsidy_applications: { i: false, u: false },
+    subsidy_gates: { i: false, u: false },
+    subsidy_gate_events: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
   };
@@ -634,6 +649,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
+      // J7: what the platform's worker reads of a document taken in, between its steps.
+      'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
       'app.documents_missing(smallint,uuid,uuid,text,text)',
       // An Executive's bank account form and the print loader.
@@ -694,6 +711,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.project_customers(uuid[])',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
+      // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
+      'app.project_qc_signed_off(uuid,text)',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

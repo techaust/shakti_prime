@@ -2,6 +2,7 @@ import type { PermissionGrant } from '@shakti/contracts';
 import {
   AudioLines,
   BookCheck,
+  ClipboardCheck,
   Bot,
   Boxes,
   Calculator,
@@ -377,6 +378,25 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
+  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
+  // projects.
+  {
+    id: 'projects-documents',
+    href: '/projects/documents',
+    label: 'projectsDocuments',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.write', scope: 'own' }],
+  },
+  // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
+  {
+    id: 'projects-subsidy',
+    href: '/projects/subsidy',
+    label: 'projectsSubsidy',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -657,6 +677,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/project-steps',
     label: 'settingsProjectSteps',
     icon: ListChecks,
+    group: 'admin',
+    requires: [{ key: 'projects.write', scope: 'all' }],
+  },
+  // J6: the quality checklist of each step, published by the Executive (projects.checklist.publish).
+  {
+    id: 'settings-checklists',
+    href: '/settings/checklists',
+    label: 'settingsChecklists',
+    icon: ClipboardCheck,
     group: 'admin',
     requires: [{ key: 'projects.write', scope: 'all' }],
   },
