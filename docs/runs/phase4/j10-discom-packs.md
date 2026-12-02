@@ -237,6 +237,40 @@ The lead accepted the early check (decisions 1 to 10). `main` (c23c630e4, the li
 
 **Open:** J8's DCR certificate number per serial waits for J8 (a follow-up, or J8 adds it if it merges first).
 
+### 02-12-2026, fix round, cloud VM worktree (Postgres 54333, app 3033)
+The five findings of the review of 5c2085dc7, all marked to fix by the lead. `main` not taken in, as asked. Commits a19eb900d and the two after it.
+
+**Fixed (files):**
+1. **Declarations only after the installation.** `declaresInstalled(gate)` in `apps/web/src/print/discom-pack-template.ts` (a gate whose stage comes after `installation` in `SUBSIDY_STAGES`: the net meter only). The portal registration's and the feasibility's packs print the cover and the diagram; the net meter's adds the earthing and structural declarations. The fixture takes a gate, the net meter by default (`fixtures/discom-pack.ts`), so the print page and the print budget still measure the full pack.
+2. **Who reads a pack and its PDF.** A new migration `0343_j10_review_fixes.sql` redefines `discom_packs_read` and `files_discom_pack_read` (0342's lines, with `(select app.request_is_person())` and `(select app.has_perm('crm.account.read:own'))` added) and grants `app.request_is_person()` to `app_reader`, which could not execute it (the reader pool's pack read failed with "permission denied" before the grant). The matrix's rule for the table and the file is `DISCOM_PACK_READ` (projects read, customer read, a person).
+3. **Plain inverter copy.** `print.discomPack.inverterValue` and `sld.inverter`: `{count, plural, one {{kw} kW} other {# inverters of {kw} kW each}}, <phase>`, so two 5 kW three-phase inverters print "2 inverters of 5 kW each, three phase", one prints "5 kW, three phase".
+4. **The diagram's inverter box.** `sld.ts`: `linesHeld(h)` (4 lines in a 100 px box, 2 in the battery's 70 px box) and `fitLines(details, summary)`; when the order's inverter lines need more lines than the box holds, the box says "4 inverters, 21 kW in all" and "Each one is listed on the cover" (two new keys, `sld.invertersInAll` and `sld.invertersOnCover`). `box()` also never draws more lines than its height holds.
+5. **One read for the tab, capped per gate.** `discomPacksQuery()` ranks each gate's packs (`row_number() over (partition by gate_id ...)`) and keeps at most `DISCOM_PACK_LIST_LIMIT` (100) of each gate; `DiscomPackListDto` allows the limit times the three gates and refines each gate to the limit. The new client hook `apps/web/src/components/projects/use-discom-packs.ts` reads once for J4's `Flow` (again when any gate moves, or when a card's waited pack is ready) and splits by gate; `discom-packs.tsx` takes its gate's `packs`, `onPrepared` and `onReady`. J4's `subsidy-panel.tsx` (J10 lines): the hook in `Flow`, one `FailureMessage` for the read under the gate list, and the gate card passes `packs.ofGate(gate.id)` (the `projectId` prop replaced by `packs`).
+- Documents: phase4 §8.3's Built (J10) record (parts by gate, the readers, the per-gate read), DATABASE (`discom_packs` and `discom_pack_pdf` readers, `app.request_is_person()` on `app_reader`), SECURITY (the packs' readers), `print.md` (the measured pack is the net meter's).
+
+**Tests added or changed:**
+- `packages/db/tests/security/discom-packs.test.ts` (7, the reads case widened): on both pools `agent:orchestrator`, `agent:chief`, a voice session of the project's own manager and a project reader without `crm.account.read` each read `[0, 0]`.
+- `role-entity-matrix.test.ts`: `discom_packs` and `discom_pack_pdf` under `DISCOM_PACK_READ`.
+- `packages/domain/tests/commands/discom-packs.test.ts` (6 to 7): one read lists every gate's packs, at most 100 of each gate (101 portal registration packs and an older feasibility pack: 100 and 1).
+- `apps/web/src/print/sld.test.ts` (5 to 8): two inverters in plain words; three inverters with no phase recorded keep every line inside the box, summarised, at or above y 164; `fitLines` and `linesHeld`.
+- `templates.test.ts` (+2): the parts per gate (portal registration and feasibility one new page, no declaration; net meter three, both declarations); the inverter copy on the cover.
+- `apps/web/tests/discom-pack-render.test.ts` (2, assertions): the portal registration's pack prints the cover and diagram, neither declaration.
+
+**Checks (all through the lock):**
+- `pnpm db:migrate`: applied (0343). Typecheck of `@shakti/db`, `@shakti/contracts`, `@shakti/domain`, `web`: clean. eslint `--max-warnings 0` on every folder touched: clean. The final whole-repository `pnpm lint`: exit 0. `pnpm copy-lint`: clean. `pnpm format:check`: clean after formatting two files.
+- Web print unit tests: 8 files, 88 passed.
+- `pnpm test:security`: db 88 files, 2,776 passed; domain 141 of 142 files passed, the failure this round's new case (a `union all` of untyped parameters, then ids not v7); fixed, and `discom-packs.test.ts` alone 7 passed. The web suite, which turbo then skipped, run alone: 53 files, 597 passed, 2 skipped. The pack, matrix, files and grants suites together: 4 files, 508 passed.
+- `pnpm --filter web build`: exit 0. Journeys after `e2e:seed`, `--ignore-snapshots`: `discom-packs.spec.ts` and `subsidy.spec.ts`, 43 passed; `print.spec.ts -g "electricity company"`, 20 passed, 2 skipped.
+- `EXPLAIN (ANALYZE)` (`tests/spike/discom-packs-explain.ts`, 10,041 packs, 1,070 PDFs): the busy project's 40 packs, ranked by gate, by `discom_packs_project_gate_idx` with an incremental sort, 1.4 ms as the Project Manager and 2.4 ms as the engineer on it; a pack's PDF through its pack by `discom_packs_file_idx`, 5.2 and 3.6 ms; `listDiscomPacks()` 8, 4 and 4 ms.
+
+**Decisions this round:**
+1. "The customer read" is `crm.account.read` at any scope, held: every seeded role with `projects.read` holds it, so no seeded person loses a pack; a customised role without it, every agent and a voice session do.
+2. The grant of `app.request_is_person()` to `app_reader` (an invoker function reading `principals`, which `app_reader` selects). It also lets D2's `files_dispatch_people` evaluate on the reader pool for a challan's PDF, which would have failed the same way.
+3. For one inverter the copy prints only "{kw} kW" (the row's label already says Inverter); for more, numerals through the ICU plural, as the catalogue's other counts do.
+4. The tab's read lives in J4's `Flow`, not in the card, through a hook in its own small module, so `discom-packs.tsx` stays loaded on demand.
+
+**For the integration prep:** `print-discom-pack` is now the net meter's pack (four parts, "Net meter" in its heading). No baseline was made here.
+
 ## Review
 
 ### 02-12-2026, slice reviewer (Tier A checklist), commit 5c2085dc7
