@@ -12,10 +12,9 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **AI and voice:** [`agent_actions`](#agent_actions), [`agent_configs`](#agent_configs), [`agent_evals`](#agent_evals), [`agent_run_traces`](#agent_run_traces), [`agent_runs`](#agent_runs), [`ask_conversations`](#ask_conversations), [`ask_messages`](#ask_messages), [`copilot_notes`](#copilot_notes), [`inbox_items`](#inbox_items), [`knowledge_chunks`](#knowledge_chunks), [`knowledge_files`](#knowledge_files), [`playbook_conflict_checks`](#playbook_conflict_checks), [`playbook_directives`](#playbook_directives), [`voice_sessions`](#voice_sessions)
 - **HR:** [`attendance_events`](#attendance_events), [`attendance_sites`](#attendance_sites), [`employees`](#employees), [`holidays`](#holidays), [`leave_balances`](#leave_balances), [`leave_requests`](#leave_requests), [`leave_types`](#leave_types), [`shifts`](#shifts)
 - **Inventory and logistics:** [`bins`](#bins), [`delivery_challans`](#delivery_challans), [`dispatch_costs`](#dispatch_costs), [`dispatch_lines`](#dispatch_lines), [`dispatch_packages`](#dispatch_packages), [`dispatch_picks`](#dispatch_picks), [`dispatch_serials`](#dispatch_serials), [`dispatches`](#dispatches), [`eway_bills`](#eway_bills), [`goods_receipt_line_rates`](#goods_receipt_line_rates), [`goods_receipt_lines`](#goods_receipt_lines), [`goods_receipts`](#goods_receipts), [`item_vendors`](#item_vendors), [`po_line_rates`](#po_line_rates), [`po_lines`](#po_lines), [`purchase_orders`](#purchase_orders), [`reorder_rules`](#reorder_rules), [`reservation_needs`](#reservation_needs), [`reservations`](#reservations), [`serials`](#serials), [`stock_balances`](#stock_balances), [`stock_count_lines`](#stock_count_lines), [`stock_counts`](#stock_counts), [`stock_movement_costs`](#stock_movement_costs), [`stock_movements`](#stock_movements), [`vendor_contacts`](#vendor_contacts), [`vendor_quotes`](#vendor_quotes), [`vendors`](#vendors), [`warehouses`](#warehouses), [`warranty_claim_costs`](#warranty_claim_costs), [`warranty_claims`](#warranty_claims)
-- **Projects and field:** [`checklists`](#checklists), [`crew_members`](#crew_members), [`crews`](#crews), [`document_requirements`](#document_requirements), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_cost_lines`](#project_cost_lines), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`projects`](#projects), [`qc_inspections`](#qc_inspections), [`schedule_slots`](#schedule_slots), [`subsidy_applications`](#subsidy_applications), [`subsidy_gate_events`](#subsidy_gate_events), [`subsidy_gates`](#subsidy_gates), [`survey_photos`](#survey_photos), [`surveys`](#surveys), [`unavailability`](#unavailability), [`visit_offers`](#visit_offers)
+- **Projects and field:** [`checklists`](#checklists), [`crew_members`](#crew_members), [`crews`](#crews), [`document_requirements`](#document_requirements), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_cost_lines`](#project_cost_lines), [`project_flow_templates`](#project_flow_templates), [`project_milestones`](#project_milestones), [`project_signatures`](#project_signatures), [`projects`](#projects), [`qc_inspections`](#qc_inspections), [`schedule_slots`](#schedule_slots), [`subsidy_applications`](#subsidy_applications), [`subsidy_gate_events`](#subsidy_gate_events), [`subsidy_gates`](#subsidy_gates), [`survey_photos`](#survey_photos), [`surveys`](#surveys), [`unavailability`](#unavailability), [`visit_offers`](#visit_offers)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`expense_claims`](#expense_claims), [`expense_lines`](#expense_lines), [`expense_reimbursements`](#expense_reimbursements), [`job_cost_entries`](#job_cost_entries), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`payment_reminders`](#payment_reminders), [`payments`](#payments), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`reconciliation_links`](#reconciliation_links), [`stock_valuation_checks`](#stock_valuation_checks), [`tally_connector_companies`](#tally_connector_companies), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`project_signatures`](#project_signatures)
 - [Planned tables](#planned-tables)
 
 ## Org
@@ -3459,7 +3458,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### files
 
-**Catalogue entry** (05-database.md §6.10; created in 0040): `entity_id` (not null), `purpose` (`job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `proforma_pdf`, `purchase_order_pdf`, `arrival_photo`, `challan_pdf`, `attendance_selfie`, `expense_receipt`), `bucket`, `key`, `name`, `content_type`, `size`, `sha256`, `status` (`pending`, `scanning`, `scanned`, `not_scanned`, `masked`, `ready`, `rejected`), `scan_result`, `deleted_at` (when the bytes were deleted from the store and the row kept for the trail: an import file once its job no longer needs it; written only by `app.record_import_files_deleted()`, and a deleted file is never opened or read), `account_id` (the customer a `customer_document` is uploaded for, and only that purpose names one, J3, 0292; partial index where set); index `(entity_id, purpose, created_at desc)` for a company's current logo and letterhead, and the partial index `(entity_id, created_at) where status = 'pending'` for the sweep of abandoned uploads (§4.4), and `(entity_id, created_at) where purpose = 'import' and deleted_at is null` for the import purge
+**Catalogue entry** (05-database.md §6.10; created in 0040): `entity_id` (not null), `purpose` (`job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `proforma_pdf`, `purchase_order_pdf`, `arrival_photo`, `challan_pdf`, `attendance_selfie`, `expense_receipt`), `bucket`, `key`, `name`, `content_type`, `size`, `sha256`, `status` (`pending`, `scanning`, `scanned`, `not_scanned`, `masked`, `ready`, `rejected`), `scan_result`, `deleted_at` (when the bytes were deleted from the store and the row kept for the trail: an import file once its job no longer needs it; written only by `app.record_import_files_deleted()`, and a deleted file is never opened or read), `account_id` (the customer a `customer_document` is uploaded for, and only that purpose names one, J3, 0292; partial index where set); `captured_at`, `captured_lat`, `captured_lng`, `captured_accuracy_m` (F3, 0341: when and where a field photo was taken, as the phone read them, set when the upload begins and never changed; only on `survey_photo`, `qc_photo`, `arrival_photo` and `signature`, `files_captured_check`; a photo with no position has its time alone); index `(entity_id, purpose, created_at desc)` for a company's current logo and letterhead, and the partial index `(entity_id, created_at) where status = 'pending'` for the sweep of abandoned uploads (§4.4), and `(entity_id, created_at) where purpose = 'import' and deleted_at is null` for the import purge
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -7549,6 +7548,56 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `project_milestones_read` (select, to app_user, app_reader): using `exists (select 1 from projects p where p.id = project_milestones.project_id)`
 - `project_milestones_update` (update, to app_user): using `exists (select 1 from projects p where p.id = project_milestones.project_id and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id))))`; with check `exists (select 1 from projects p where p.id = project_milestones.project_id and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id))))`
 
+### project_signatures
+
+**Catalogue entry** (05-database.md §6.6; created in 0341; append-only): `id` (the phone's own), `entity_id`, `project_id` (composite foreign key), `milestone_id` (the project's `handover` step), `file_id` (a `signature` PNG, the recorder's own checked upload, once), `signer_name` (1 to 120 characters), `recorded_by`, `created_at`; a new signature replaces the old one for display and both are kept; read with the project; inserted by whoever writes the project, on a project in progress, by a person only (`app.project_signatures_guard()`)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `project_id` | uuid | no |  |  |
+| `milestone_id` | uuid | no |  | → `project_milestones.id` |
+| `file_id` | uuid | no |  |  |
+| `signer_name` | text | no |  |  |
+| `recorded_by` | uuid | no |  | → `principals.id` |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `project_signatures_file_unique`: (`file_id`)
+
+**Foreign keys**
+
+- `project_signatures_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `project_signatures_file_fk`: (`file_id`, `entity_id`) → `files` (`id`, `entity_id`)
+- `project_signatures_milestone_id_project_milestones_id_fk`: (`milestone_id`) → `project_milestones` (`id`)
+- `project_signatures_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
+- `project_signatures_recorded_by_principals_id_fk`: (`recorded_by`) → `principals` (`id`)
+
+**Check constraints**
+
+- `project_signatures_signer_check`: `char_length("project_signatures"."signer_name") between 1 and 120`
+
+**Indexes**
+
+- `project_signatures_milestone_idx` (btree): `milestone_id`
+- `project_signatures_project_idx` (btree): `project_id, created_at`
+
+**Triggers**
+
+- `project_signatures_append_only`: before update or delete, runs `app.raise_append_only()`
+- `project_signatures_guard`: before insert, runs `app.project_signatures_guard()`
+
+**Row-level security:** enabled and forced; 2 policies.
+
+- `project_signatures_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and recorded_by = (select app.user_id()) and exists (select 1 from projects p join project_milestones m on m.project_id = p.id where p.id = project_signatures.project_id and p.entity_id = project_signatures.entity_id and p.state = 'active' and m.id = project_signatures.milestone_id and m.key = 'handover' and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id)))) and exists (select 1 from files f where f.id = project_signatures.file_id and f.entity_id = project_signatures.entity_id and f.purpose = 'signature' and f.status = 'ready' and f.deleted_at is null and f.created_by = (select app.user_id()))`
+- `project_signatures_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from projects p where p.id = project_signatures.project_id)`
+
 ### projects
 
 **Catalogue entry** (05-database.md §6.6; created in 0253): `entity_id`, `project_no` (series `project`, `PRJ`), `fy`, `sales_order_id` (a composite foreign key to the order's `(id, entity_id)`; one project not cancelled per order), `account_id`, `site_id null`, `segment` (`farmer_pumps`, `residential_rooftop`, `commercial_epc`), `scheme` (`none`, `pm_surya_ghar`, `pm_kusum`), `flow` (`standard`, or `surya_ghar` exactly for PM Surya Ghar), `template_version_id null` (the checklist copied; null for the default steps or none), `state` (the `project_standard` machine), `state_changed_at`, `owner_id null` (the Project Manager), `sanctioned_load_kw null`, `hold_reason` (exactly when on hold), `cancel_reason` (exactly when cancelled), `handed_over_at`; read with `projects.read` for the company or at `own` scope through `app.project_is_mine()`; made only by `app.create_project()`; updated in its state, reasons and owner only (column grants)
@@ -7952,7 +8001,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### survey_photos
 
-**Catalogue entry** (05-database.md §6.6): `survey_id`, `entity_id`, `file_id`, `geo`, `taken_at` (the device's time of capture), `requirement_code null`
+**Catalogue entry** (05-database.md §6.6; created in 0341): `id` (the phone's own), `entity_id`, `survey_id` (composite foreign key), `project_id` (composite foreign key), `file_id` (a `survey_photo`, the adder's own checked upload, once), `requirement_code null` (only `site_photos`, which meets J3's requirement of the survey step in `app.documents_missing()`), `added_by`, `added_at`, `removed_at`/`removed_by` (removed only while the survey is open, and kept); the place and time of the photo are the file's (`files.captured_*`), not columns here; read with the project; added and removed by a person only (`app.survey_photos_guard()`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -8006,7 +8055,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### surveys
 
-**Catalogue entry** (05-database.md §6.6): `entity_id`, `project_id`, `engineer_id`, `answers_json` (merged field by field on sync), `state`, `submitted_at`
+**Catalogue entry** (05-database.md §6.6; created in 0341): `id` (the phone's own), `entity_id`, `project_id` (composite foreign key; one survey per project, `surveys_project_unique`), `kind` (`pump` for `farmer_pumps`, `rooftop` for the rooftop segments), `engineer_id` (who started it), `answers_json` (the sizing inputs of the kind, each optional until submitted, and `remarks`; merged field by field on sync), `field_changed_at` (when each answer last changed and by whom, kept by `app.surveys_stamp_fields()`), `state` (the `survey` machine: `open`, `submitted`), `state_changed_at`, `submitted_at`/`submitted_by` (exactly when submitted); read with the project by `app_user` and `app_reader`; started and edited while open by whoever writes the project (a Field Engineer on their own job), on a project in progress, by a person only (`app.surveys_guard()`); a submitted survey is final (column grants; no delete)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9895,58 +9944,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### project_signatures
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `project_id` | uuid | no |  |  |
-| `milestone_id` | uuid | no |  | → `project_milestones.id` |
-| `file_id` | uuid | no |  |  |
-| `signer_name` | text | no |  |  |
-| `recorded_by` | uuid | no |  | → `principals.id` |
-| `created_at` | timestamp with time zone | no | `now()` |  |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `project_signatures_file_unique`: (`file_id`)
-
-**Foreign keys**
-
-- `project_signatures_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `project_signatures_file_fk`: (`file_id`, `entity_id`) → `files` (`id`, `entity_id`)
-- `project_signatures_milestone_id_project_milestones_id_fk`: (`milestone_id`) → `project_milestones` (`id`)
-- `project_signatures_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
-- `project_signatures_recorded_by_principals_id_fk`: (`recorded_by`) → `principals` (`id`)
-
-**Check constraints**
-
-- `project_signatures_signer_check`: `char_length("project_signatures"."signer_name") between 1 and 120`
-
-**Indexes**
-
-- `project_signatures_milestone_idx` (btree): `milestone_id`
-- `project_signatures_project_idx` (btree): `project_id, created_at`
-
-**Triggers**
-
-- `project_signatures_append_only`: before update or delete, runs `app.raise_append_only()`
-- `project_signatures_guard`: before insert, runs `app.project_signatures_guard()`
-
-**Row-level security:** enabled and forced; 2 policies.
-
-- `project_signatures_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and recorded_by = (select app.user_id()) and exists (select 1 from projects p join project_milestones m on m.project_id = p.id where p.id = project_signatures.project_id and p.entity_id = project_signatures.entity_id and p.state = 'active' and m.id = project_signatures.milestone_id and m.key = 'handover' and ((select app.has_perm('projects.write:entity')) or ((select app.has_perm('projects.write:own')) and app.project_is_mine(p.id)))) and exists (select 1 from files f where f.id = project_signatures.file_id and f.entity_id = project_signatures.entity_id and f.purpose = 'signature' and f.status = 'ready' and f.deleted_at is null and f.created_by = (select app.user_id()))`
-- `project_signatures_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from projects p where p.id = project_signatures.project_id)`
 
 ## Planned tables
 

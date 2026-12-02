@@ -2255,6 +2255,16 @@ erDiagram
     uuid done_by FK "null"
     timestamptz created_at
   }
+  project_signatures {
+    uuid id PK
+    smallint entity_id FK
+    uuid project_id FK
+    uuid milestone_id FK
+    uuid file_id FK, UK
+    text signer_name
+    uuid recorded_by FK
+    timestamptz created_at
+  }
   projects {
     uuid id PK
     smallint entity_id FK
@@ -2448,6 +2458,11 @@ erDiagram
   project_milestones }o--o| principals : "done_by"
   project_milestones }o--|| entities : "entity_id"
   project_milestones }o--|| projects : "project_id, entity_id"
+  project_signatures }o--|| entities : "entity_id"
+  project_signatures }o--|| files : "file_id, entity_id"
+  project_signatures }o--|| project_milestones : "milestone_id"
+  project_signatures }o--|| projects : "project_id, entity_id"
+  project_signatures }o--|| principals : "recorded_by"
   projects }o--|| accounts : "account_id"
   projects }o--|| entities : "entity_id"
   projects }o--o| principals : "owner_id"
@@ -3124,27 +3139,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  project_signatures {
-    uuid id PK
-    smallint entity_id FK
-    uuid project_id FK
-    uuid milestone_id FK
-    uuid file_id FK, UK
-    text signer_name
-    uuid recorded_by FK
-    timestamptz created_at
-  }
-  project_signatures }o--|| entities : "entity_id"
-  project_signatures }o--|| files : "file_id, entity_id"
-  project_signatures }o--|| project_milestones : "milestone_id"
-  project_signatures }o--|| projects : "project_id, entity_id"
-  project_signatures }o--|| principals : "recorded_by"
 ```
 
 ## Planned tables

@@ -42,9 +42,9 @@ const iso = (v: Date | string | null): string | null =>
 /** A row as the field app's `material_issues` record. */
 export function materialIssueOf(row: JobDispatchRow): MaterialIssue {
   return SyncMaterialIssueRecord.parse({
-    entityId: Number(row.entity_id),
+    entityId: row.entity_id,
     projectId: row.project_id,
-    dispatchNo: Number(row.dispatch_no),
+    dispatchNo: row.dispatch_no,
     challanNo: row.challan_no,
     state: row.state,
     departedAt: iso(row.departed_at),
@@ -77,8 +77,8 @@ export async function readJobDispatches(
   return rows.map((r) => ({
     id: r.dispatch_id,
     projectId: r.project_id,
-    entityId: Number(r.entity_id),
-    dispatchNo: Number(r.dispatch_no),
+    entityId: r.entity_id,
+    dispatchNo: r.dispatch_no,
     challanNo: r.challan_no,
     state: DispatchStateSchema.parse(r.state),
     arrivalRecorded: r.arrival_recorded,
