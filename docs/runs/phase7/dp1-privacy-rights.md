@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal data leaves the system as an export, and erasure |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 06:47 UTC; early check reported 09:55 UTC; done reported 12:50 UTC, on Opus 5.5 at high; fix round from 13:20 UTC, reported 14:58 UTC, on Opus 5.5 at high; second fix round from 15:10 UTC, reported 16:15 UTC, on Opus 5.5 at high |
-| State | prepped after #339 (main `e66c3a26`, migrations 0300 to 0306, every check and the Linux baselines of all three projects done) |
-| Next step | the lead, to integrate and open the pull request (`checks-ok` for `js-budget.json`) |
+| State | prepped after F4 (main `7e0c3bd8`, migrations 0320 to 0326, every check and the Linux baselines of all three projects done) |
+| Next step | the lead: a light re-take after AU1, TC3, J9 and FN5 (review item 12 with it), then the pull request (`checks-ok` for `js-budget.json`) |
 
 ## Brief
 Build [phase7 §4 DP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) as written, with question 4 as decided. BLUEPRINT §7.5 and SECURITY §5 are its sources; DATABASE §7 plans the two tables. Points settled here:
@@ -337,3 +337,25 @@ Took `main` `7e0c3bd8` (since `e66c3a26`: #341, FN4 #337, #344, H3 #343, #345, #
   - The budget: `/inventory/stock/[entityId]/[itemId] loads 252.0 kB of JavaScript (gzip), over its budget of 252 kB` and `/catalogue loads 251.0 kB of JavaScript (gzip), over its budget of 251 kB`: the shell's Privacy entry beside D2's Dispatch and F4's My expenses entries. Each raised by 1 kB in the file's pattern (commit `88872ed5`); every other page passes, so no other DP1 raise is kept.
   - Run again in full: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, each rc=0; gitleaks "41 commits scanned", "no leaks found".
   - Two pages pass within 0.1 kB of their budget and were left as they are, as the lane asks: `/inventory/serials/[id]` (245.0 of 245) and `/converting` (212.9 of 213). `main`'s notes say CI measures slightly more; if CI's budget job fails on either, it needs the same 1 kB.
+- **Journeys and Linux baselines** (`e2e:snap` in the Playwright image, each run on a fresh slot database from `fresh-db.sh shakti-pg-dp1-privacy-rights 54331`, on the build of part 4). Before each project's update run, its pictures both sides had changed (9 desktop-light, 9 desktop-dark, 3 phone; `main`'s side, without the Privacy entry) were deleted so the run wrote them anew. The comparison allows 300 pixels (`maxDiffPixels`), and a menu row is 7,582, so `--update-snapshots=changed` cannot keep a picture without the entry.
+
+  | Project | Update (`--update-snapshots=changed`) | Verify |
+  |---|---|---|
+  | desktop-light | 297 passed, 1 skipped; 11 pictures written | 296 passed, 1 flaky, 1 skipped; nothing changed |
+  | desktop-dark | 282 passed, 16 skipped; 11 pictures written | 282 passed, 16 skipped; nothing changed |
+  | phone | 282 passed, 16 skipped; 4 pictures written | 282 passed, 16 skipped; nothing changed |
+
+  - `privacy.spec.ts`'s 6 journeys passed in each of the six runs.
+  - The one flaky case is `procurement.spec.ts:33` (adds a vendor … compares it), the same as in the last prep: its first try fails the accessibility check (`label-content-name-mismatch`), its retry passes. DP1 touches no procurement screen; not the merge's, not fixed here.
+  - Every new picture was opened and measured against `main`'s and against DP1's before the merge. Each changed by the slice alone:
+    - The menu's mask one row taller for the Privacy entry, nothing else (the same 7,582 px block, x 8 to 230, against `main`'s), desktop only: `design`, `admin-agents`, `imports-job`, `imports-identity-left-out`, `integration-health`, `settings-pipelines`, and `stock-hubs` (D2 made it a full page, so it took no conflict, and the run caught the missing row).
+    - `roles`: the Executive's 81 permissions to 83 and the General Manager's 46 to 47 (`privacy.read`, `privacy.write`), in each project.
+    - `home-executive` and `home-general-manager`: the Privacy card before Design preview (and the mask's row on desktop); on phone both pages are identical down to the card and 110 px taller.
+    - `privacy-case-copy-ready` (DP1's own, in each project): only its two unmasked texts, below.
+  - `sign-in`, `landing` and DP1's other pictures were unchanged against the branch, so none was written.
+  - The pictures went in by project, each pushed after its update run: `wip: dp1-privacy-rights's desktop-light Linux baselines after f4` (`29ff4c7f`), `… desktop-dark …` (`cf060e36`) and `… phone …` (`8f1e72c8`), in place of one `test(e2e)` commit, so that none was left unpushed.
+- **For the lead, not changed here:**
+  - `privacy-case-copy-ready` shows two texts that change and are not masked: the case's question ends in a six-digit tail from the clock (`privacy.spec.ts:53`, `String(Date.now()).slice(-6)`), which changes on every run, and "Due by" is the received day plus the working period, which changes every day (31-12-2026 in the last prep's picture, 01-01-2027 in today's). Counted without Playwright's colour tolerance they are 526 and 652 pixels; each verify run passed under the 300-pixel allowance, but CI on another day can fail on this picture. SLICE-INTEGRATION §7 asks for such text to be masked (`snap(page, name, { mask })`): a follow-up for the slice, before its pull request.
+  - Two pages pass within 0.1 kB of their budget and were not raised (above): `/inventory/serials/[id]` (245.0 of 245) and `/converting` (212.9 of 213).
+  - Review item 12 (AU1 and HP1 redefine `app.platform_only_permissions()`, `app.role_may_hold()` and `files_purpose_check`) is for the final re-take, as the lane says.
+  - Besides J3's and FN3's tables (the last prep's note), the erasure and the copy name none of D2's and F4's: an employee's `attendance_events` with their `attendance_selfie` files and `expense_claims` and `expense_lines` with their `expense_receipt` files, and the dispatches' `arrival_photo` files. Whether a person's case erases, keeps with a reason or lists them is for the lead or the owner, then a slice of its own.
