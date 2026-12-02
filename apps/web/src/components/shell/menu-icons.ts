@@ -1,0 +1,91 @@
+import { createHash } from 'node:crypto';
+import type { LucideIcon, LucideIconData, LucideIconNode } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { NAV_ITEMS, type NavItem } from '../../nav';
+
+// The menu's icons as one SVG sprite, read on the server only: `app/menu-icons.svg/route.ts`
+// serves it, and the shell draws each entry's icon with `<use href="…#<entry id>">`
+// (`MenuIcon`), so neither the browser's JavaScript nor a page's HTML carries an icon's drawing.
+
+/** Where the sprite is served (`app/menu-icons.svg/route.ts`). */
+export const MENU_ICONS_PATH = '/menu-icons.svg';
+
+/**
+ * Lucide's own stroke, as its icons draw it (its default attributes): set once per symbol, so
+ * the icons look as they did when lucide drew each one inline.
+ */
+const STROKE =
+  'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+
+/**
+ * An icon's drawing as lucide holds it. A lucide icon is a component that hands its data to
+ * lucide's shared `Icon`; calling its render function, as React would, returns that element
+ * without drawing anything.
+ */
+function iconData(icon: LucideIcon): LucideIconData {
+  const render = (icon as unknown as { render?: (props: object, ref: null) => unknown }).render;
+  const element = render?.({}, null) as ReactElement<{ icon?: LucideIconData }> | undefined;
+  const data = element?.props.icon;
+  if (data === undefined || !Array.isArray(data.node)) {
+    throw new Error(`no drawing for the menu icon ${String(icon.displayName)}`);
+  }
+  return data;
+}
+
+function escapeAttribute(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+/** One shape of an icon as SVG markup; React's `key` is not an attribute. */
+function shape([tag, attributes, children]: LucideIconNode): string {
+  const attrs = Object.entries(attributes as Record<string, unknown>)
+    .flatMap(([name, value]) =>
+      name !== 'key' && (typeof value === 'string' || typeof value === 'number')
+        ? [` ${name}="${escapeAttribute(String(value))}"`]
+        : [],
+    )
+    .join('');
+  const inner = (children ?? []).map(shape).join('');
+  return `<${tag}${attrs}>${inner}</${tag}>`;
+}
+
+/** The sprite of these entries' icons: one `<symbol>` per entry, named by the entry's id. */
+export function buildMenuSprite(items: readonly Pick<NavItem, 'id' | 'icon'>[]): string {
+  const symbols = items.map(({ id, icon }) => {
+    const data = iconData(icon);
+    const width = data.size ?? data.width ?? 24;
+    const height = data.size ?? data.height ?? 24;
+    return `<symbol id="${escapeAttribute(id)}" viewBox="0 0 ${String(width)} ${String(height)}"><g ${STROKE}>${data.node.map(shape).join('')}</g></symbol>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join('')}</svg>`;
+}
+
+/** The sprite's address with its version, a hash of its markup, so a changed menu gets a new one. */
+export function menuSpriteHref(sprite: string): string {
+  const version = createHash('sha256').update(sprite).digest('hex').slice(0, 12);
+  return `${MENU_ICONS_PATH}?v=${version}`;
+}
+
+let built: { sprite: string; href: string } | undefined;
+
+function menuIcons(): { sprite: string; href: string } {
+  if (built === undefined) {
+    const sprite = buildMenuSprite(NAV_ITEMS);
+    built = { sprite, href: menuSpriteHref(sprite) };
+  }
+  return built;
+}
+
+/** The sprite of every menu entry's icon, built once per server. */
+export function menuIconSprite(): string {
+  return menuIcons().sprite;
+}
+
+/** The versioned address the shell draws the menu's icons from. */
+export function menuIconsHref(): string {
+  return menuIcons().href;
+}
