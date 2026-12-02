@@ -5,8 +5,8 @@
 | Branch | `feat/hr2-attendance-review` on GitHub, from `main` `31e56c06` (the brief only); the build starts after F4 merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
-| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC, and from 08:45 to done 10:40 UTC (Opus 5.5 at high, seat's own account) |
-| State | done (02-12-2026): built and checked; for review |
+| Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC, and from 08:45 to done 10:40 UTC; fix round from 11:00 to 12:40 UTC (Opus 5.5 at high, seat's own account) |
+| State | fixes (02-12-2026): the review's eight findings fixed and checked; for the integration prep |
 | Next step | the build lane opens once F4 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -386,6 +386,44 @@ The reviews' anti-join scans `attendance_event_reviews` sequentially in the spik
 - `tests/sync.test.ts` fails on this slot's database for the reason above; I expect it green on the integration prep's fresh database.
 - The team lead's month at 50 people of his own would cost about 4 times the 30 ms measured for 11, from the per-row team check in the check-ins' policy; teams are far smaller.
 - The `roles` journey's pictures change with the new grants, and the two new attendance pictures have no baseline yet.
+
+### 02-12-2026, seat (cloud VM, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54332, app 3032): fixes
+The one fix round, from `73ca42bfb`, on the lead's note: all eight findings as the review proposes. `main` was not taken in. Skills: none new (the recipes were loaded at the build).
+
+**Fixed.**
+1. **HR4's totals for any number of people** (`packages/domain/src/hr/attendance-load.ts`): `loadAttendanceDays()` reads leave through `app.attendance_leave_days()` a block of `LEAVE_DAYS_BLOCK` (500, exported) people at a time, so `attendanceMonthTotals()` counts every person's leave for a company of any size. The definer is unchanged (it still answers nothing past 500).
+2. **The ask dialog's picture** masks the Reason box beside the heading (`e2e/attendance.spec.ts`).
+3. **The seed in one transaction** (`e2e/setup/attendance.ts`): the days are worked out first, then everything (the shift, the triggers' disable, delete and enable, the check-ins) runs in one `m.begin()`, so a seed stopped halfway leaves no append-only trigger off and no day half written. The helpers take the transaction's type (`Tx`, from `Sql.begin`'s callback), which is what had failed the build before.
+4. **The first journey is safe to retry**: on `testInfo.retry > 0` it reads the absent day as the first attempt left it (asked for, or already corrected) and her check-in (accepted or not), and goes on from there; the request and her correction are found by the day, not the run's word. The phone project's retry in the first run below passed this way.
+5. **HR › Offices journey**: HR opens `/hr/offices?company=1`, axe, opens Add an office, axe and the picture `attendance-office-dialog` (the empty form, nothing that changes), adds the run's own office, sees it in use, archives it and sees Use again. The seed removes the journeys' offices (`Journey office ` and no check-in naming one) in its transaction. **Unit tests** `apps/web/src/screens/attendance.test.ts`, 12 cases: `canAskToCorrect()` (working days, days off and leave, today and days to come, a correction waiting), `instantOf()` (India time, a check-out on the next day across a month and a year, refused times), the three addresses with their cursors, `dateParam()`, `attendanceCursor()`, the twelve months and `hoursAndMinutes()`.
+6. **A decision never ahead of the database clock**: a new custom migration, `0339_hr2_regularisation_decided_at.sql`, redefines `app.regularisations_guard()` as 0337 has it plus one rule: `decided_at` no later than `now()` and FN5's two minutes for the app's clock, for every move (approve, reject, cancel). A new migration rather than an edit of 0337, since 0337 has run on this slot's database and the migrator checks each applied file's hash. The lead may fold it into 0337 at the renumbering. DATABASE §6.8's row (and `docs/data`) and phase5 §7.4's Built note say so. The optional check of the window again at approve is not added: times are fixed after the request (column grants), and a shift change between request and approval is HR4's question with shift history.
+7. **HR takes back a correction it asked for**: Team attendance's waiting list offers Take back on a row the caller asked for (`askedByMe`, still waiting), through `hr.regularisation.cancel`; copy `hr.attendance.team.takeBack`, `takeBackLabel`, `takenBack`.
+8. **My attendance pages the person's corrections**: the page reads `?requestCursor=`, and the list shows Older corrections (`hr.attendance.mine.nextPage`) while there are more; `myAttendanceHref()` takes the cursor.
+
+Found by the new Offices journey and fixed: on the phone, axe failed `label-content-name-mismatch` on an archived office's Use again button ("Use {name} again" did not hold the visible text); the label is now "Use again: {name}".
+
+**Tests added (this round).**
+- `packages/domain/tests/queries/attendance-review.test.ts`: one case (12), `attendanceMonthTotals()` for 501 people, the asker last, reads her two approved leave days (as for her alone).
+- `packages/db/tests/security/attendance-review.test.ts`: one case (18), a decision stamped a day ahead and a cancel 10 minutes ahead refused, one a minute ahead accepted.
+- `apps/web/src/screens/attendance.test.ts`: 12 cases (new file).
+- Journeys: one more test (4 tests, 12 runs).
+
+**Checks (each through the lock).**
+- `pnpm test:security` (54332): db `86 files, 2658 passed`; domain `141 files, 2069 passed`; web `52 files, 595 passed | 2 skipped`; `Tasks: 4 successful, 4 total`. Neither earlier failure recurred: `tests/sync.test.ts` and `alert-counts.test.ts` passed (this suite ran before this round's journey seeds; the slot's database is still the aged one, so they may come back after more seeds there, as the done report says).
+- Typecheck: `@shakti/domain`, `@shakti/db`, `web`: clean. ESLint `--max-warnings 0` on `packages/domain/src/hr`, `packages/domain/tests/queries`, `packages/db/tests/security`, `apps/web/e2e`, `apps/web/src/screens`, `apps/web/src/components/hr`, `apps/web/src/app/(bos)/hr`: clean; whole-repository `pnpm lint` (final): clean.
+- Unit: web `191 files, 1411 passed | 1 skipped`; domain `137 files, 3519 passed`; db `16 files, 197 passed`.
+- `pnpm copy-lint`: clean. `pnpm format:check`: "All matched files use Prettier code style". `pnpm db:docs`: regenerated (the 0339 snapshot and the §6.8 row).
+- `pnpm build`: passes. `pnpm --filter web js-budget`: "Every page is within its budget (105 pages)"; `js-budget.json` unchanged.
+- Journeys (`e2e:seed`, then `playwright test … --ignore-snapshots`): first run `e2e/attendance.spec.ts` 29 passed, 1 failed (the phone's Offices axe, above), 1 not run; after the fix, `e2e/attendance.spec.ts e2e/hr.spec.ts` `43 passed`. No baseline made: `attendance-office-dialog` is a new picture for the integration prep, beside the two attendance pictures and the `roles` pictures.
+
+**Decisions (this round).**
+19. Finding 6 is a new migration (0339), not an edit of 0337, for the reason under 6.
+20. The journeys' offices are named `Journey office <run word>` and archived at once, so no check-in in company 1 is measured from them; the seed deletes them only when no check-in names one.
+21. The restore button's label is "Use again: {name}", so the spoken name starts with the visible text.
+
+**Unfinished or uncertain.**
+- None of the round's findings is left. The aged-database failures of the done report did not recur in this round's suite run; they remain possible on this slot's database after more journey seeds, and the integration prep's fresh database clears them.
+- The empty commit `358cf132f` marks the point where the round's checks were green; its changes are in `d8669e543` and `d2cc58b77`.
 
 ## Review
 
