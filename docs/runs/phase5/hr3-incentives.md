@@ -181,4 +181,104 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 02-12-2026, early check (lead's cloud session, slice builder)
+Skills loaded: `add-table`, `add-command`. `main` (TC3 #353, J9 #354, FN5 #355) was taken in first by a merge commit (`8b61b525d`). Migrations are numbered 0336 and 0337, after `main`'s 0335.
+
+**What is built (the data layer, the definers, the machine, the commands, the close and the event workers):**
+- Schema `packages/db/src/schema/incentives.ts`, with the generated migration `0336_hr3_incentives.sql` and the custom one `0337_hr3_incentives_rls.sql`:
+  - `incentive_rules` and `incentive_rule_slabs`: typed columns and slab rows, as point 2 says.
+  - `incentive_closes`: the close's key, unique per company and month, holding HR's confirmation (`confirmed_at`, `confirmed_by`).
+  - `incentive_accruals`: the append-only ledger of point 4. Each row has a `seq` and the `state` it leaves the accrual in, so the newest row gives the state. An accrual has an `outcome` (`earned`, `no_target` or `below_slab`) so the statement can say why it pays nothing.
+  - Row security is forced on all four tables and read on both pools as point 8 says. No request role writes them (`NARROWER`). They have append-only triggers, plus `app.incentive_closes_guard()` (a close changes once, by its confirmation) and `app.incentive_accruals_guard()` (rows follow the machine's order and carry only their accrual's payee, order and amount).
+  - `app.platform_only_permissions()` is redefined with J9's thirty keys plus `hr.incentives.process`.
+  - R1's counting is moved into `app.target_counted_orders()` and `app.target_actuals_figures()`, which no role can execute. `app.target_actuals()` keeps its checks word for word and returns the helper's rows.
+  - Definers, all `search_path = ''`, revoked from `public` and `readonly_reporter`, none granted to `app_reader`:
+    - internal: `app.incentive_caller()`; `app.incentive_order_paid()` (no milestone open, one paid, the newest standing payment a receipt: TC3's moment of release); `app.incentive_insert_movement()`;
+    - platform: `app.incentive_actuals()`, `app.incentive_close_facts()`, `app.incentive_orders_paid()`, `app.incentive_months_due()` (for the daily job to come), `app.incentive_close_record()`, `app.incentive_order_facts()`, `app.incentive_commission_facts()`, `app.incentive_copy_partner()`, `app.incentive_move()`;
+    - person: `app.incentive_month_facts()`, `app.incentive_confirm_month()`, `app.incentive_accrual_facts()`, `app.incentive_cancel()`, `app.incentive_rule_publish()`.
+- Contracts:
+  - `packages/contracts/src/hr/incentives.ts`.
+  - Permission `hr.incentive.read` (own and all): seeded at own for every staff role and at all for the Executive and the HR Admin, with its SECURITY row and role label.
+  - The platform-only `hr.incentives.process`, in `SYSTEM_MATRIX` and the seed.
+  - Events: `finance.order.unpaid` is new; `finance.order.paid` and `sales.commission.accrued` are now subscribed.
+- Pure functions `packages/domain/src/hr/incentives.ts`: `slabAmount()`, `splitByOrder()` and `planClose()`.
+- Machine `incentive-accrual`, in `MACHINES_IN_USE`; `docs/state-machines/incentive-accrual.md` regenerated.
+- Commands (audited with ids, `monthEnd`, states and counts, never an amount, rate or slab):
+  - people only, with `hr.incentive.manage`: `hr.incentive.rule.publish`, `.rule.archive`, `.confirm_month` and `.cancel`;
+  - platform, with `hr.incentives.process` and `auditWhen: 'changed'`: `hr.incentive.close`, `.release`, `.withdraw`, `.cancel_order` and `.copy_partner`.
+- `finance.order.unpaid` (see decision 1): `packages/domain/src/finance/order-unpaid.ts`, plus three HR3-marked lines in TC3's `reconciliation.ts`.
+- Event workers in `apps/web/src/workers/hr/incentives.ts`, registered in `events/registry.ts`: `finance.order.paid`, `finance.order.unpaid` and `sales.commission.accrued`, plus an incentives step on `sales.order.cancelled`.
+- Registration points:
+  - `ENTITY_TABLES`, the matrix fixture and rules, `NARROWER`, the `enum-sync` pairs and the refusal sweep's inputs;
+  - `audit.ts` and `en.json`: actions, the event, three fields, error sentences and permission labels;
+  - DATABASE §6.8 rows, the SECURITY §3.1 to §3.3 rows and an HR3 paragraph;
+  - `pnpm db:docs` and `machines:docs` re-run.
+
+**Tests added:**
+- `packages/domain/src/hr/incentives.test.ts`, 13 unit tests: flat; stepped; slab edges; no target; below the slab; nothing counted; the split; the remainder; `planClose`; and a seeded 2,000-case check that the parts always sum to the accrual (`fast-check` is not a dependency of `@shakti/domain`).
+- `packages/domain/tests/commands/incentives.test.ts`, 27 tests on real Postgres. Company 3's months of 1996 belong to this file and are cleared at its start.
+  - Flat and stepped closes. An order confirmed at 00:30 IST on the 1st counts in the new month.
+  - `app.incentive_actuals()` equals `app.target_actuals()` for every person of company 3, in June 1996 (kW on a lead counted once) and in the current month. The orders it returns match R1's count and kW sum.
+  - No accrual without a rule; nil accruals for no target and for short of the first slab.
+  - A month closes once, including with two runs at once; a month that has not ended is refused.
+  - A part is released only by its order's `finance.order.paid` (raised through TC3's own `finance.recon.link`), and once when the event is delivered twice. It is withdrawn by `finance.order.unpaid` (through TC3's `finance.recon.unlink`) and released again by the next full payment.
+  - An order settled by a credit note releases nothing, staff or partner.
+  - A partner's commission is copied once and released only when TC3 released it.
+  - HR's cancel by hand works only for a partner's accrual a credit note settled.
+  - A cancelled order cancels only its own part not yet released.
+  - HR confirms a month once.
+  - Rules: publish and archive; a past month refused; release on payment refused for calls; repeated slabs refused.
+  - Every command has its denied, wrong-company and happy-path cases.
+- `packages/db/tests/security/incentives.test.ts`, 31 tests:
+  - every role key, on both pools; a person's own rows; another company; the reporting role; no context;
+  - no request role writes; append-only even to the owner; the machine's order of rows and the payee and amount it carries;
+  - `hr.incentives.process` held by no person or agent role, and none may hold it;
+  - a person reaches no platform definer, the platform no HR definer, an agent neither; the internal helpers are executable by no role; `app.target_actuals()` still refuses the platform.
+- Additions to existing tests: the machine's fixture and three guard refusals (`machines.test.ts`), the four tables in the role × company matrix, the catalogue's subscribed list, the `enum-sync` pairs, the refusal sweep's nine inputs, and `NARROWER`.
+
+**Checks run** (all through `tools/integration/heavy.sh`):
+- `pnpm --filter <ws> typecheck` for contracts, db, domain and web: clean.
+- `pnpm exec eslint --max-warnings 0` on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/workers` and `apps/web/src/screens`: clean, after two fixes in the domain test.
+- Unit tests:
+  - contracts: 27 files, 349 tests passed;
+  - db: 16 files, 198 tests passed;
+  - domain: `src/command`, `src/state-machines` and `src/hr` passed after the fixes (`refusal-coverage` and `event-emitters` included). The whole domain unit run before those fixes: 3 failed, 3,505 passed. All three failures are now fixed.
+  - web: 190 files, 1,399 passed, 1 skipped.
+- `pnpm test:security`:
+  - db: 86 files, 2,679 tests passed;
+  - domain: 140 files, 2,070 passed and 1 failed. The failure is J9's race test `visits.test.ts` ("takes one of two picks of different places made at once"). Run alone with `incentives.test.ts`, both files passed (50 tests). It is not HR3's.
+  - web (`pnpm --filter web test:security`, run on its own because turbo stopped after the domain failure): 52 files, 595 passed, 2 skipped.
+- `pnpm format:check` on the changed files: clean.
+- Not run yet (the screens' stage): `copy-lint`, the whole-repository `pnpm lint`, `build`, `js-budget` and the journeys. Only the error sentences and labels are in `en.json` so far.
+
+**Decisions the brief did not settle, or where I had to differ from it:**
+1. **Where `finance.order.unpaid` is emitted (TC3's file).** The brief asked for one block in `settleOrder()`. `event-emitters.test.ts` refuses an emit outside a command's own source, and `settleOrder()` and `undoLink()` sit before the first command. So:
+   - `undoLink()` notes the order (`noteOrderUnpaid()`) when the undo leaves owing an order that owed nothing;
+   - `finance.recon.match` and `finance.recon.unlink` each call `emitOrdersUnpaid()` once at the end;
+   - the helper lives in `packages/domain/src/finance/order-unpaid.ts`;
+   - in TC3's file that is one import and three HR3-marked lines; the catalogue's `emittedBy` names both commands.
+
+   The condition is wider than "a receipt had paid it in full": it also fires for an order a credit note completed. The worker withdraws only what a payment released, so in that case it moves nothing.
+2. **The workers act on the order as it stands, not on the event alone.** A release needs the order paid by receipts now. A withdrawal needs it not paid now. A partner's copy follows TC3's `released_at`. Events delivered twice or out of order (TC3 can emit paid and unpaid in one transaction) therefore end where the order is. `released_on_event` still applies each event once.
+3. **A part whose order is already paid at the close is released at the close.** Its confirming event came before the accrual existed. That release row has no `released_on_event`.
+4. **A copy that arrives late.** If TC3 has already released the commission, or S2 cancelled it, before the copy arrives, the copy is released or cancelled in the same transaction. The release records the copy event's id.
+5. **A partner's month** is the month in India the commission was recorded.
+6. **"Two roles with rules on the same metric" cannot happen.** `user_entity_roles` is unique per person and company, so a person holds one role per company, and a rule is per company, role and metric. I built no "not applied" outcome. If a person could later hold several roles, `planClose()` is where it would go.
+7. **Nil accruals.** A person holding the rule's role gets one nil accrual for "no monthly target" or "short of the first slab", so the statement can say why. A month with nothing counted pays nothing even when a slab starts at 0 %.
+8. **A rule starts this month or later, never in a month that has begun before.** The brief said "never a month already closed"; this is stricter. With it, a new rule never pays back in time. The daily job will close the months from a company's earliest rule onwards.
+9. **Rounding.** Units are kept in thousandths: an order's kW to three decimals, the month's kW as R1 rounds it to two. Amounts round half-up to the paisa. In the split, each order's cumulative paise is rounded down and the last order takes the remainder, so the parts always sum to the accrual.
+10. **The cancel by hand is held in two places,** the machine's guard and the definer. Only a partner's accrual whose order owes nothing and was not paid by a receipt can be cancelled. Cancelling a released one is refused by the machine.
+11. **Who reads `incentive_closes`:** every reader of a statement, since a close row carries no figure.
+12. **Local database.** To re-apply my own two migrations after editing them (they are not on `main`), I removed the four HR3 tables and their two `drizzle.__drizzle_migrations` rows from this slot's own database with a local, untracked script, then migrated again. I touched nothing else in the database.
+13. **DATABASE §6.8 cites "Built (0336, 0337)"**, because `data-docs.test.ts` requires the creating migration's number there. The lead renumbers at the merge.
+
+**Still to build (after this check):**
+- The daily job: the route `/api/v1/workers/hr/incentives/close`, the `incentive-close` entry in `JOB_SCHEDULES` (`0 19 * * *`), and its worker test.
+- The queries `listIncentiveMonth` and `readIncentiveStatement`, with `reader-parity` and `EXPLAIN (ANALYZE)` evidence for both and for the close's reads.
+- The partner name and phone definer.
+- The two screens, the menu entries, the copy and the button keys.
+- The journeys.
+- The retention line.
+- The design's "Built (HR3)" record and the DATABASE §4.1 definer rows.
+
 ## Review
