@@ -603,3 +603,63 @@ Took `main` `30060024c` (J7 #359) into the branch from `ec9fd4d95` (saved in `..
   - `incentive-rule-publish` shows the dialog's From month and Year as the current month in India (December 2026), with no test clock and no mask, so the three pictures stop matching from 1 January 2027. A mask on the two fields or the journeys' test clock (`e2e/support/clock.ts`) would hold them.
   - The phone's `incentive-rule-publish` is the dialog's visible part only: its heading and its Cancel and Publish buttons are cut off by the scrolling dialog.
 - **`main` moved during the prep:** it is now `e8073244f` (RP1a #361, with #360), which adds the Reports menu entry, raises budgets on the same routes and remakes the same desktop pictures. This branch needs `main` taken in again (and its pictures and budgets remade) before its pull request.
+
+### Integration ahead-prep on HR2's head, 02-12-2026, prep lane (lead's cloud VM, scratch branch `prep/hr3-incentives`, slot worktree `/home/user/shakti-wt/hr3-incentives`, Postgres 54346, app 3046; `integrate.sh` on 54340)
+Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) (Ahead-prep) says, from `feat/hr3-incentives` `33eb751cc` (saved in `../hr3-incentives-premerge2.sha`), pushed as the new branch `prep/hr3-incentives`:
+- **Merged:** `origin/main` `650f41bb9` (#360, RP1a #361, #362 and the menu slice #352) by `1873cfbc3`; then HR2's head `origin/feat/hr2-attendance-review` `cf58fa3cc` (#364, already `main` plus HR2) by `e3db679e4`. The branch is now `main` plus HR2 plus HR3.
+- **Conflicts in the merge of `main`:** `en.json` through `merge-json.py` and the copy-lint config through `merge-copylint.py` (no key changed on both sides), `screens/contract-values.ts` through `merge-union.py` (one hunk, read: HR3's incentive values beside RP1a's report keys), `main`'s side for `js-budget.json` (below) and 30 pictures (remade below). `nav.ts`, `client-namespaces.ts`, the audit screens, `07-security.md`, the permission catalogue and seeds, and the registries merged without a conflict.
+- **Conflicts in the merge of HR2's head:**
+  - `en.json` through `merge-json.py` (no key changed on both sides); the copy-lint config through a scratch copy of `merge-copylint.py` whose closing marker names `origin/feat/hr2-attendance-review` (one hunk, both sides' button keys).
+  - Joined (`merge-union.py`, each hunk read): `contracts/src/index.ts` and `domain/src/index.ts` (HR3's exports, then HR2's), the machine registry (`incentiveAccrualMachine` and `regularisationMachine` in both lists), `grants.test.ts` (HR3's four tables, then HR2's two), `role-entity-matrix.test.ts` (HR3's `INCENTIVE_MANAGE` beside HR2's `ATTENDANCE_ROW`) and `agent-refusals.test.ts` (HR3's four inputs, then HR2's).
+  - By hand: `nav.ts`: the lucide imports of both, and in the menu HR2's My attendance and Team attendance after Leave, then HR3's Incentives and Incentive rules, then My expenses (HR2 merges first). The menu's sprite draws every `NAV_ITEMS` entry, so no icon needed more.
+  - HR2's side for the migration journal and snapshots and the generated data and machine documents (renumbered and regenerated below), HR3's side for 18 pictures (remade below).
+- **Install:** `pnpm install --offline --frozen-lockfile`: the lockfile is `main`'s, nothing to do.
+- **`.env`:** every URL stays on 54346.
+
+**Migrations:** `renumber-migrations.mjs origin/feat/hr2-attendance-review 33eb751cc` moved HR3's two after HR2's 0348 (journal time 1796209709731), each SQL file as written (compared byte for byte); HR3's own journal times were older than HR2's, so each takes HR2's last plus a second:
+- 0345_hr3_incentives → **0349** (1796209710731)
+- 0346_hr3_incentives_rls → **0350** (1796209711731)
+
+`pnpm db:generate`: "No schema changes, nothing to migrate". DATABASE's sixteen HR3 lines (§4.1's twelve definer rows and §6.8's four incentive tables) now cite 0349 and 0350; HR2's seven lines keep 0345 to 0348. `db:docs` and `machines:docs` ran after that edit. The code cites no number.
+
+**Redefinitions checked against HR2's head (`main` plus HR2):**
+
+| Object | Latest on the merged base | Result |
+|---|---|---|
+| `app.platform_only_permissions()` | J7's 0342 (HR2 does not redefine it) | 0350 is J7's list line for line plus `hr.incentives.process`: `diff` against 0342's function shows the one added key. |
+| `app.target_actuals()` | 0127 | 0350 is the only redefinition; `target_actuals_figures()` and `target_counted_orders()` are HR3's own. |
+| TC3's `app.recon_link()`, `app.recon_undo()`, `app.recon_commission()` (0325) and `settleOrder` | as on `main` | Not redefined. HR3's change to `reconciliation.ts` only adds `noteOrderUnpaid()` after `settleOrder()` in `undoLink()` and `emitOrdersUnpaid()` in two commands; `main` and HR2 have not changed the file since TC3. |
+| FN5's checks and guards (0335), AU1's notice checks (0322) | as on `main` | HR3 alters no table but its own four and adds no notice kind. |
+| HR2's 0345 to 0348: `app.attendance_*`, `app.regularisations_guard()`, `app.attendance_event_reviews_check()`, the policies `attendance_events_team_read`, `regularisations_*`, `attendance_event_reviews_*`, the keys and indexes on `regularisations` and `attendance_event_reviews` | HR2's | HR3 names none of them; HR2 names no `incentive_*` object, no target function and no TC3 function. |
+| Check constraints and foreign keys | — | Only on HR3's own four tables, as in the previous entry; HR2 altered none of the tables they point to. |
+| The HR permissions | — | HR2's `hr.attendance.*` and `hr.regularisation.*` keys and HR3's `hr.incentive.read`, `hr.incentive.manage` and `hr.incentives.process` each appear once in the catalogue, the seeds and the scopes. |
+
+**Shared lists, a key used twice:** none. The menu's ids and hrefs, `en.json`, the copy-lint config, the permission catalogue (the same repeat pattern as HR2's head: key list, scopes and the platform-only list), the event catalogue, the events registry, the job schedules, the testing lists and the matrix fixture (HR2 0xcb to 0xce, HR3 0xf0 to 0xf5). Typecheck right after the merges (`heavy.sh`): `Tasks: 12 successful, 12 total`.
+
+**`js-budget.json`** (`4bfc76809`): `main`'s file, which HR2's head keeps, without HR3's earlier raises on `/admin/activity`, `/admin/integrations`, `/converting`, `/catalogue` and the stock card: with the menu drawn on the server each is well within `main`'s budget (`/admin/activity` 236.2 of 243, `/admin/integrations` 241.2 of 248, `/converting` 206.2 of 214, `/catalogue` 245.5 of 253, the stock card 246.5 of 254), so none is raised. HR3's own pages at their measure plus 5 %, with the measure in the reason: `/hr/incentives` 243 (230.7 kB) and `/hr/incentive-rules` 243 (230.9 kB), down from the 250 kB default.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, never the e2e step):
+- **`audit build jsbudget gitleaks`**, first on `e3db679e4` to measure: `=== INTEGRATION FAILED` on `jsbudget` alone (HR3's two pages had no budget); then on `4bfc76809`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. The audit: "All found vulnerabilities were already reviewed" (5 moderate, ignored); the build 2 tasks, 0 cached; "Every page is within its budget (112 pages)"; gitleaks 54 commits scanned, "no leaks found".
+- **`install lint format copylint generated typecheck`** (on `4bfc76809`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0; typecheck 12 of 12 tasks.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`, rc=0, 12 of 12 tasks: contracts 349; db 202; domain 3,655; web 1,460 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` 68.
+- **`security dbverify`:** the first run failed one case of `main`'s, `fail-closed.test.ts` "pin_codes returns zero rows when the context has an empty entity scope" (`expected 0 to be greater than 0`), with `fail-closed.test.ts` run first from vitest's saved results, as HR2's entry records. With `packages/db/node_modules/.vite/vitest/…/results.json` removed, the order went back (`crm-scope.test.ts` 13th, `fail-closed.test.ts` 85th) and the run gave `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0: db 90 files, 2,859 passed; domain 148 files, 2,229 passed; web 53 files, 602 passed, 2 skipped. `db:verify`: "every migration is applied as it is on disk".
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, through `heavy.sh`; each run on its own fresh database from `fresh-db.sh shakti-pg-hr3-incentives 54346`, then `pnpm db:migrate && pnpm db:seed`; the update run with `--update-snapshots=changed`, the verify run on a second fresh database; the build of `4bfc76809`). No journey failed.
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 330 passed, 1 skipped (10.8m); 49 changed | 330 passed, 1 skipped (9.8m), nothing changed | `82a6ed9e5` |
+| desktop-dark | 314 passed, 17 skipped (10.0m); 49 changed | 314 passed, 17 skipped (10.0m), nothing changed | `59c60bb6b` |
+| phone | 314 passed, 17 skipped (8.9m); 9 changed | 314 passed, 17 skipped (9.3m), nothing changed | `d1e432c7e` |
+
+- **The pictures** (each measured against HR2's head's picture, HR3's own against HR3's earlier one; the homes, the roles list and HR3's own statement opened). All are HR3's own changes on top of HR2's:
+  - **Desktop, light and dark alike (49 each):** the masked menu one entry (7,582 pixels) longer with Incentives on 33 staff pictures, a few with a few dozen pixels of anti-aliasing beside it; two entries (15,164, with Incentive rules) on `design`, `admin-agents`, `hr-leave-types`, `hr-shifts`, `integration-health` and `settings-pipelines`. The homes gain the Incentives card in Where to go, after HR2's My attendance: Accounts' home 88 px taller, and on the callers' three homes, the notification centre's caller home, the team lead's, the GM's and the Executive's (with Incentive rules too) the later cards move within the same height. `roles` counts one more permission for every role (Executive 86, GM 49, team lead 30, …). HR3's `incentive-statement-own` (the tele-caller's statement) has a menu one entry longer, with HR2's My attendance.
+  - **Phone (9):** the same home cards (110 px taller each; the Executive's 220 px with both cards), the notification centre's caller home and `roles`. The phone has no side menu, so HR3's own three pictures are unchanged.
+  - Nothing new: HR3's three pictures were already in the branch.
+- The skips are as on `main`.
+
+**For the lead:**
+- Once HR2 has merged, merge `main` into `feat/hr3-incentives`, take `git checkout prep/hr3-incentives -- .` and compare `git rev-parse HEAD^{tree}` with this branch's (`5ac299d32`, the code tree of `d1e432c7e`; the report commit changes only this file).
+- `js-budget.json` is a checks file: the branch adds HR3's two pages and raises no shared page, so the pull request waits for the owner's `checks-ok`.
+- Still open from the previous entry: `incentive-rule-publish` shows the current month in India with no mask or test clock (its pictures stop matching from 1 January 2027), and the phone's picture of it is the dialog's visible part only.
+- `main`'s `fail-closed.test.ts` `pin_codes` case is order-sensitive (above); CI's fresh runner has no saved results.
