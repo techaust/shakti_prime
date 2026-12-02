@@ -636,14 +636,22 @@ export function createSyncEngine(
         .query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
         .fetch();
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
+      const sentParents = new Set<string>();
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
-        const blocked = held.has(row.recordId) || tried.has(row.id);
-        // F3: while a command of a record that belongs to another is in the outbox (a survey's
-        // photo waiting for its upload, or sent in this round and not yet answered), the other's
-        // later commands wait: the office holds a batch's commands only by their own record.
-        if (row.parentId !== null) held.add(row.parentId);
-        if (blocked) continue;
+        // F3: a record whose dependants (a survey's photos) were put in this batch waits for their
+        // answers, since the office holds a batch's commands only by their own record: the round
+        // ends here, and the next goes on from this command, in order.
+        if (sentParents.has(row.recordId) && !held.has(row.recordId)) break;
+        // F3: one whose dependant cannot be sent now (its photo waiting for its upload, sent
+        // earlier and held, or waiting for the person) waits with it.
+        const holdParent = () => {
+          if (row.parentId !== null) held.add(row.parentId);
+        };
+        if (held.has(row.recordId) || tried.has(row.id)) {
+          holdParent();
+          continue;
+        }
         const input = await withPhotos(row);
         if (input === 'offline') return { kind: 'offline' };
         if (input === 'missing') {
@@ -651,14 +659,17 @@ export function createSyncEngine(
           // record waits behind it, and the rest of the outbox goes on.
           await photoMissing(row);
           held.add(row.recordId);
+          holdParent();
           continue;
         }
         if (input === 'waiting') {
           // Its photo is not with the office yet: it and every later command of its record wait.
           held.add(row.recordId);
+          holdParent();
           continue;
         }
         batch.push({ row, input });
+        if (row.parentId !== null) sentParents.add(row.parentId);
       }
       if (batch.length === 0) return { sent };
       for (const { row } of batch) tried.add(row.id);
