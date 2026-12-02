@@ -20,7 +20,18 @@ import {
   type PreviewExpenseReimbursementInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  notInArray,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import type { z } from 'zod';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -202,23 +213,44 @@ function deciderGrants(ctx: QueryContext) {
 type ClaimListRow = Pick<
   typeof schema.expenseClaims.$inferSelect,
   'id' | 'entityId' | 'employeeId' | 'state' | 'submittedAt' | 'total'
->;
+> & {
+  /** `submitted_at` in UTC to the microsecond, fixed width: the sort key and the cursor's. */
+  submittedKey: string;
+};
+
+/**
+ * The submitted time to the microsecond, as the list orders it: a `Date` holds milliseconds
+ * only, so a cursor or merge built on one would put claims sent within one millisecond out of
+ * the database's order, and repeat or skip them at a page boundary.
+ */
+const submittedKey = (column: SQLWrapper) =>
+  sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+const SUBMITTED_KEY_FORM = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
 function encodeCursor(row: ClaimListRow): string {
-  return `${row.submittedAt?.toISOString() ?? ''}|${row.id}`;
+  return `${row.submittedKey}|${row.id}`;
 }
 
-function decodeCursor(cursor: string | null): { at: Date; id: string } | undefined {
+function decodeCursor(cursor: string | null): { at: string; id: string } | undefined {
   if (cursor === null) return undefined;
   const [at, id] = cursor.split('|');
-  const when = new Date(at ?? '');
-  if (id === undefined || !IdSchema.safeParse(id).success || Number.isNaN(when.getTime())) {
+  if (
+    id === undefined ||
+    !IdSchema.safeParse(id).success ||
+    at === undefined ||
+    !SUBMITTED_KEY_FORM.test(at) ||
+    Number.isNaN(new Date(at).getTime())
+  ) {
     throw new DomainError('validation_failed', 'not a page of this list', {
       reason: 'list_cursor_invalid',
     });
   }
-  return { at: when, id };
+  return { at, id };
 }
+
+/** Fixed-width keys and lower-case uuids sort as their text does, as Postgres sorts them. */
+const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Finance › Expense claims (FN5): a company's claims past their draft, a page at a time, under the
@@ -244,6 +276,7 @@ export async function listExpenseClaims(
     employeeId: c.employeeId,
     state: c.state,
     submittedAt: c.submittedAt,
+    submittedKey: submittedKey(c.submittedAt),
     total: c.total,
   };
   const notMine = own.length === 0 ? [] : [notInArray(c.employeeId, own)];
@@ -285,7 +318,7 @@ export async function listExpenseClaims(
             ...(after === undefined
               ? []
               : [
-                  sql`(${c.submittedAt}, ${c.id}) > (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
+                  sql`(${c.submittedAt}, ${c.id}) > (${after.at}::text::timestamptz, ${after.id}::uuid)`,
                 ]),
           ),
         )
@@ -300,11 +333,7 @@ export async function listExpenseClaims(
         : Promise.resolve([]),
     ]);
     rows = [...submitted, ...managed]
-      .sort(
-        (a, b) =>
-          (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0) ||
-          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-      )
+      .sort((a, b) => compareKeys(a.submittedKey, b.submittedKey) || compareKeys(a.id, b.id))
       .slice(0, limit + 1);
   } else {
     rows = await ctx.tx
@@ -318,7 +347,7 @@ export async function listExpenseClaims(
           ...(after === undefined
             ? []
             : [
-                sql`(${c.submittedAt}, ${c.id}) < (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
+                sql`(${c.submittedAt}, ${c.id}) < (${after.at}::text::timestamptz, ${after.id}::uuid)`,
               ]),
         ),
       )
