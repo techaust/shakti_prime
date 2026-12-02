@@ -459,3 +459,61 @@ The cure is a dependency bump or an `auditConfig.ignoreGhsas` line in `pnpm-work
 2. A gate's days run from its last sending to its answer, approved or returned. A gate returned, sent again and then approved counts only its last round, since the gate row keeps only that round (every round stays in `subsidy_gate_events`). A returned gate is counted as returned until it is sent again.
 3. The gates are read for the period's projects as the steps are, so a cancelled project's gates are left out. Its application still counts under "Cancelled" in subsidy status.
 4. Both parts need `projects.read` at own, the grant J4's Subsidy tab and queue read with, not `projects.gate.approve`, which the queue's menu entry asks for.
+
+### 02-12-2026, Integration ahead-prep on J7's head (a subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345, app 3045)
+On the scratch branch `prep/rp1a-reports`, made from `feat/rp1a-reports` at `94c8540f8` ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice), Ahead-prep). RP1a has no migrations, so nothing moved.
+
+**Merged in, each by a merge commit:**
+- `main` `cbff63f3d` (#342, `@sparticuz/chromium` 158), in `9852100b5`. No conflict; only `apps/web/package.json` and `pnpm-lock.yaml` changed.
+- J7's head `18648d561` (PR #359, document collection on WhatsApp), in `70871b1e8`. J7's migrations 0341 to 0344 came in unchanged.
+- `main` `31917c5b4` (#360, the domain source's own lint part), in `822c005bd`; then J7's new head `82e530337` (J7 with that `main`), in `434a51a0f`.
+- `main` `30060024c` (J7 #359 merged), in `447d215dc`. Its tree equals J7's head already taken in, so nothing changed; the prep's tree is `main` + RP1a.
+
+**Conflicts and how they were settled:**
+- `apps/web/messages/en.json`: `merge-json.py`, no key changed on both sides.
+- `tools/copy-lint/copy-lint.config.json`: `merge-copylint.py`, run from a scratch copy that names J7's branch in place of `origin/main` in its end marker (the script reads only that marker). 398 button keys, none twice; every one of both sides kept, J7's `fileSubmit` added.
+- Every other file both sides changed merged without a marker and was read by hand: `nav.ts` (J7's Documents to check in the work group beside J4's Subsidy approvals; RP1a's Reports stays between Payments due by age and Expense claims), `client-namespaces.ts` (J7's comment on `/projects`; RP1a's `/reports` scope untouched), `js-budget.json` (J7's `/projects/documents` entry and `/leads` raise beside RP1a's two entries), `activity-details.tsx`, `audit.ts`, `contract-values.ts` and its test, the contracts' and domain's indexes, the permission catalogue and seed, the command registry, `reader-parity.test.ts`, `agent-refusals.test.ts`, PRD and SECURITY. Each is the two sides' blocks side by side.
+- The PNG baselines: no conflict; the 51 J7 changed were taken from J7 and all were remade below.
+- After each merge: the install found the lockfile up to date, `pnpm db:generate` reported no changes, `pnpm db:docs` and `machines:docs` (29 files) wrote no change, and `pnpm typecheck` was clean (12 tasks).
+
+**Clashes checked:**
+- Keys used twice: none in `ACTIONS` (386), `CODE_GROUPS` (127), `FIELD_KINDS` (515), the permission seed (117) or the copy lint's button keys (398).
+- Redefinitions: RP1a has no migration and redefines no SQL function, view or policy. J7's migrations define its own `app.document_*` and `app.documents_request_*` functions, its tables' policies, `files_document_intake_read` on `files`, and `app.platform_only_permissions()` (taken from `main` `c23c630e4`, so it holds J4's keys). RP1a's queries call `app.dispatch_needs_eway()`, `app.dealer_credit_position()` and `app.target_actuals()`, none of which J7 or J4 touches.
+- RP1a's reports and home figures read no J7 table. The report fixture (`report-data.ts`) deletes only its dispatches, subsidy gates and applications and its hub; no J7 key points at any of them.
+- J7's project Documents tab and its menu entry change no RP1a screen beyond the menu and the home shortcuts.
+
+**Fix the merge needed** (`03238e9a6`, `js-budget.json`): three shared pages were 0.1 kB over with RP1a's Reports entry beside J7's Documents to check in the shell. Each was raised by 1 kB with its measure in the reason:
+- `/inventory/stock/[entityId]/[itemId]`: measured 253.1 kB, raised to 254;
+- `/catalogue`: measured 252.1 kB, raised to 253;
+- `/converting`: measured 213.1 kB, raised to 214.
+
+**Checks** (`integrate.sh` in four parts through `heavy.sh`, on its fresh Postgres on 54340, each ending `INTEGRATION PARTIAL`; the e2e step not run there):
+| Part | Steps | Result |
+|---|---|---|
+| 1 | install, lint, format, copylint, generated, typecheck | all `rc=0`. Lint run again after `main`'s #360 (`INTEGRATE_STEPS=lint`): `rc=0` |
+| 2 | unit | `rc=0`: contracts 349, db 199, domain 3560 (141 files), web 1428 and 1 skipped (195 files), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 and 1 skipped, field 68; `Tasks: 12 successful` |
+| 3 | security, dbverify | `rc=0`: db 2786 (88 files), domain 2162 (145 files), web 595 and 2 skipped (52 files); `Tasks: 4 successful`; "every migration is applied as it is on disk" |
+| 4 | audit, build, jsbudget, gitleaks | First run: jsbudget `rc=1` (the three pages above). After `03238e9a6`, all `rc=0`: audit "already reviewed" (5 moderate ignored); "Every page is within its budget (107 pages)"; 83 commits scanned, no leaks |
+
+**Journeys and Linux baselines** (`pnpm build` with `.env`, then for each project `fresh-db.sh shakti-pg-rp1a-reports 54345`, migrate, seed and `e2e:snap -- --project=<p> --update-snapshots=changed`, then a fresh database again and `e2e:snap -- --project=<p>` without updating):
+| Project | Update run | Pictures changed, new | Verify run |
+|---|---|---|---|
+| desktop-light | 323 passed, 1 skipped | 12 changed, 1 new | 323 passed, 1 skipped, nothing changed |
+| desktop-dark | 307 passed, 17 skipped | 12 changed, 1 new | 307 passed, 17 skipped, nothing changed |
+| phone | 307 passed, 17 skipped | 3 changed, 1 new | 307 passed, 17 skipped, nothing changed |
+
+No flaky case in any run.
+
+**Why each picture changed** (each measured against its J7 version and looked at):
+- **The menu, 8 desktop pictures per theme:** `design`, `admin-agents`, `imports-identity-left-out`, `imports-job`, `integration-health`, `stock-hubs`, `settings-pipelines`, and J7's own `documents-to-check`; also J4's `subsidy-tab`. Each differs only in one 34 px row of the masked sidebar (x 8 to 230, 7,582 pixels): RP1a's Reports entry beside J7's Documents to check.
+- **`reports-library`:** the ninth entry, Subsidy applications by stage (J4's part), after the customer loans (2.7 % on desktop; +152 px on the phone).
+- **`home-executive`:** RP1a's Sales by business line, Money to come in with Received this month, Agents this month with its decisions' columns, and the Reports shortcut, beside J7's Documents to check shortcut (+823 px on desktop, +1,792 px on the phone).
+- **`home-general-manager`:** Waiting on the team with its seven figures, and the Reports shortcut beside J7's (+434 px on desktop, +1,012 px on the phone).
+- **New:** `reports-subsidy` (the filters form, its dates masked), in each project.
+- No other picture changed: RP1a's earlier menu, home and valuation baselines already held what this merge shows, and J7's screens for roles without `reports.read` are J7's own.
+
+**Commits:** `e781fbcd7` (desktop-light), `2d22f0b28` (desktop-dark), `4771bb41a` (phone), each a `wip:` commit made before its verify run, which then passed unchanged.
+
+**Checks files changed** against `main`: `apps/web/js-budget.json` only (RP1a's `/reports` and `/reports/[report]` entries, and the three raises above). The pull request needs the owner's `checks-ok`.
+
+**The tree checked:** `a7830505288c21a1d9a1939a24b10f67972998fc` (at `4771bb41a`). The report commit after it changes only this run file.
