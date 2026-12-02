@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { GATES_JOURNEY } from './setup/dispatch-gates';
+import { GATES_JOURNEY } from './dispatch-gates-fixtures';
 import {
   expect,
   expectNoAxeViolations,
