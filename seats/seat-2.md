@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 3
-updated: 02-12-2026 06:24 UTC
+updated: 02-12-2026 07:22 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -98,3 +98,19 @@ run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: none
 done_when: report: dp1-privacy-rights prepped after f4
 note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them. Review item 12 (AU1 and HP1 redefine the same objects) is for its final re-take. Commit "report: dp1-privacy-rights prepped after f4".
+
+lane: 331
+role: build
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: report: vc1-voice-command early check
+note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): AU1 (#351) is on main. The live eval script lines stay with G6.
+
+lane: 332
+role: build
+branch: feat/hr2-attendance-review
+run_file: docs/runs/phase5/hr2-attendance-review.md
+wait_for: none
+done_when: report: hr2-attendance-review early check
+note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4 (#349) and FN5 (#355) are on main; the shared approver-scope helper is FN5's on main, so use it as the brief says.

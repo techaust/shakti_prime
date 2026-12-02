@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 06:24 UTC
+updated: 02-12-2026 07:22 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -122,3 +122,19 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help prepped after f4
 note: Its prep against main as it is (7e0c3bd8: D2, #350 and F4 merged since its prep after #339), to settle the conflicts now; the chain ahead of it (AU1, TC3, J9, FN5) means one more light re-take before its pull request. Carry every line of main's latest in each redefinition (D2's 0306, 0309, 0310, 0314; F4's 0318). Drop its js-budget.json raises wherever the page passes without them.  Commit "report: hp1-help prepped after f4".
+
+lane: 329
+role: build
+branch: feat/hr3-incentives
+run_file: docs/runs/phase5/hr3-incentives.md
+wait_for: none
+done_when: report: hr3-incentives early check
+note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): TC3 (#353) is on main. On the critical path (HR3 → HR4, RP1b).
+
+lane: 330
+role: build
+branch: feat/ag1-sizing-agent
+run_file: docs/runs/phase6/ag1-sizing-agent.md
+wait_for: none
+done_when: report: ag1-sizing-agent early check
+note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): AU1 (#351) is on main. Its prompt and agent-defaults files are checks files now (AU1): the pull request waits for the owner's checks-ok; the live eval script lines stay with G6.
