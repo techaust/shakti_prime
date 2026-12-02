@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 02-12-2026 00:12 UTC
+updated: 02-12-2026 03:01 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 01-12-2026 14:07 UTC.
 
 lane: 276
@@ -138,3 +138,11 @@ run_file: docs/runs/phase5/fn5-expense-approval.md
 wait_for: none
 done_when: report: fn5-expense-approval fixes
 note: The one fix round, all five findings. Finding 1 (high), the lead's fix: the own-claim rule applies to the decision steps (manager, Accounts, reject) and never to reimburse: a claim reaches a run only after two other people approved it, and a run pays the whole month. Take the own-claim check off the guard's reimburse branch (keep its other rules: reimbursed only with a run's id, only from approved, the run's month ended after the approval), keep the machine as it is, and add the regression test from the review (a run that holds the payer's own approved claim pays it, on both the command and the definer as app_user). Finding 2: bound each decision stamp (not before submitted_at, not after the database clock plus a small allowance, and the run's month rule as now), with tests. Findings 3, 4, 5 as the review says. Rerun the security suite, the domain and web unit tests, typecheck, eslint, format:check, the journeys you can run; write the fix-round entry; commit "report: fn5-expense-approval fixes".
+
+lane: 323
+role: ahead
+branch: prep/fn5-expense-approval
+run_file: docs/runs/phase5/fn5-expense-approval.md
+wait_for: none
+done_when: report: fn5-expense-approval ahead-prepped
+note: FN5 merges after AU1 (#351), TC3 and J9. Take origin/main (7e0c3bd8), then origin/prep/j9-visit-booking at 411ceee36 (use exactly that commit: it holds AU1's head, TC3's prepped head and J9's), then renumber FN5's migrations (its 0320, 0321, 0322 and the fix round's 0323) after J9's 0331; renumber-migrations.mjs may leave the first renumbering's files behind, so delete any stale 03xx_fn5_* file by hand and check the journal. Carry every line of the latest version in each of FN5's redefinitions: app.expense_claims_guard() is FN5's own (F4's 0318 then FN5's), and check app.platform_only_permissions(), the notice checks and app.file_purpose_grant() if FN5 touches them (AU1's 0321 and 0322, F4's 0318). Drop FN5's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: fn5-expense-approval ahead-prepped".
