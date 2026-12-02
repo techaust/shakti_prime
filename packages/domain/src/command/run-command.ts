@@ -332,6 +332,9 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
     for (const also of command.alsoRequires ?? []) {
       checkRequirement(principal, also, command.name);
     }
+    for (const also of command.alsoRequiresByInput?.of(data) ?? []) {
+      checkRequirement(principal, also, command.name);
+    }
     if (command.peopleOnly === true && isAgent(principal)) {
       throw new DomainError('forbidden', `${command.name} is for people, not agents`, {
         permission: command.permission,
