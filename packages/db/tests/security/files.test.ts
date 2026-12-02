@@ -223,6 +223,9 @@ describe('a file is read by its purpose (0062)', () => {
         'signed_quote@1',
         // J6: a Lead Converter reads projects at `own` scope, so the QC photos they took.
         'qc_photo@1',
+        // F3: and so the survey photos and signatures they took.
+        'survey_photo@1',
+        'signature@1',
       ].sort(),
     );
   });

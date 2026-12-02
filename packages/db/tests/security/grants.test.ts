@@ -668,6 +668,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_key_find(text)',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
+      // F3: the deliveries of the caller's own jobs, with what was issued on each.
+      'app.job_dispatches(uuid[])',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -695,6 +697,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
+      // F3: the customer's phone's last four digits and the manager's name.
+      'app.project_contacts(uuid[])',
       'app.project_customers(uuid[])',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
