@@ -1001,9 +1001,9 @@ export const QC_JOURNEY = {
 export const FIELD_JOBS_JOURNEY = {
   entityId: 1,
   projects: {
-    'desktop-light': 'JRN/PRJ/2098-99/0041',
-    'desktop-dark': 'JRN/PRJ/2098-99/0042',
-    phone: 'JRN/PRJ/2098-99/0043',
+    'desktop-light': 'JRN/PRJ/2098-99/0161',
+    'desktop-dark': 'JRN/PRJ/2098-99/0162',
+    phone: 'JRN/PRJ/2098-99/0163',
   },
   ids: {
     'desktop-light': '01990000-0000-7000-8000-0000e2f30200',
