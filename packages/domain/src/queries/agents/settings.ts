@@ -7,10 +7,11 @@ import {
   type AgentRoleKey,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
-import { AGENT_ACTION_TYPES, AUTOMATIC_AVAILABLE } from '../../ai/action-types';
-import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { and, gte, inArray, sql } from 'drizzle-orm';
+import { AGENT_ACTION_TYPES } from '../../ai/action-types';
 import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../ai/config';
+import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { promotionDecisions, promotionFigures, promotionWindow } from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -47,7 +48,7 @@ export async function loadAgentSettings(
   }
   const level = ctx.entityIds.length === 1 ? (ctx.entityIds[0] ?? null) : null;
   const c = schema.agentConfigs;
-  const rows: AgentConfigRow[] = (
+  const rows: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] = (
     await ctx.tx
       .select({
         agent: c.agent,
@@ -56,6 +57,8 @@ export async function loadAgentSettings(
         autonomy: c.autonomy,
         dailySpendCapPaise: c.dailySpendCapPaise,
         enabled: c.enabled,
+        demotedAt: c.demotedAt,
+        demotionCause: c.demotionCause,
       })
       .from(c)
   ).filter((r) => r.entityId === null || r.entityId === level);
@@ -79,26 +82,10 @@ export async function loadAgentSettings(
     )
     .groupBy(r.agent);
 
-  const a = schema.agentActions;
-  const rule = AGENT_DEFAULTS.promotion;
-  const since = new Date((options.now ?? new Date()).getTime() - rule.windowDays * 86_400_000);
-  const records = await ctx.tx
-    .select({
-      agent: a.agent,
-      actionType: a.actionType,
-      decided: sql<number>`count(*) filter (where ${a.state} in ('approved', 'rejected'))::int`,
-      approvedUnedited: sql<number>`count(*) filter (where ${a.state} = 'approved' and not ${a.edited})::int`,
-    })
-    .from(a)
-    .where(
-      and(
-        level === null ? inArray(a.entityId, [...ctx.entityIds]) : eq(a.entityId, level),
-        eq(a.autonomy, rule.countedAutonomy),
-        inArray(a.state, ['approved', 'rejected']),
-        gte(a.decidedAt, since),
-      ),
-    )
-    .groupBy(a.agent, a.actionType);
+  const records = await promotionDecisions(ctx.tx, {
+    entityIds: level === null ? ctx.entityIds : [level],
+    ...promotionWindow(options.now ?? new Date()),
+  });
 
   const resolveAt = level ?? GROUP_LEVEL;
   /** What applies with, and without, the row at this level for the agent and action type. */
@@ -118,7 +105,15 @@ export async function loadAgentSettings(
   return AgentSettingsDto.parse({
     entityId: level,
     allEnabled: at(null, null)?.enabled ?? true,
-    automaticAvailable: AUTOMATIC_AVAILABLE,
+    promotionRule: {
+      windowDays: AGENT_DEFAULTS.promotion.windowDays,
+      minDecided: AGENT_DEFAULTS.promotion.minDecided,
+      minUneditedShare: AGENT_DEFAULTS.promotion.minUneditedShare,
+    },
+    demotionRule: {
+      windowDays: AGENT_DEFAULTS.demotion.windowDays,
+      minUneditedShare: AGENT_DEFAULTS.demotion.minUneditedShare,
+    },
     agents: AGENT_ROLE_KEYS.map((agent: AgentRoleKey) => {
       const own = at(agent, null);
       const spent = spend.find((s) => s.agent === agent);
@@ -137,13 +132,25 @@ export async function loadAgentSettings(
           .filter((t) => t.agents.includes(agent))
           .map((t) => {
             const record = records.find((x) => x.agent === agent && x.actionType === t.name);
+            const own = at(agent, t.name);
+            const figures = promotionFigures(agent, t, record, 0);
             return {
               actionType: t.name,
               shadowOnly: t.command === undefined,
-              autonomy: (at(agent, t.name)?.autonomy as AgentAutonomy | undefined) ?? null,
+              autonomy: (own?.autonomy as AgentAutonomy | undefined) ?? null,
               ...applied(agent, t.name),
-              decided: record?.decided ?? 0,
-              approvedUnedited: record?.approvedUnedited ?? 0,
+              decided: figures.decided,
+              unedited: figures.unedited,
+              edited: figures.edited,
+              rejected: figures.rejected,
+              uneditedShare: figures.uneditedShare,
+              // The rule is earned in one company: at the group it is never met.
+              meetsRule: level !== null && figures.meetsRule,
+              automaticAvailable: figures.automaticAvailable,
+              lastDemotion:
+                own?.demotedAt == null || own.demotionCause == null
+                  ? null
+                  : { at: own.demotedAt.toISOString(), cause: own.demotionCause },
             };
           }),
       };

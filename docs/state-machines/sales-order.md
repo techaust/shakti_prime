@@ -17,7 +17,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `partially_dispatched` | – | Some lines delivered; backorders stay open. |
 | `dispatched` | – | – |
 | `invoiced` | – | Linked to the Tally sales voucher (Phase 5 sync). |
-| `closed` | terminal | – |
+| `closed` | – | – |
 | `cancelled` | terminal | – |
 
 ## Transitions
@@ -31,7 +31,9 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `dispatch.partial` | `confirmed`, `partially_dispatched` → `partially_dispatched` | the platform only | – | – | – |
 | `dispatch.complete` | `confirmed`, `partially_dispatched` → `dispatched` | the platform only | – | – | – |
 | `invoice` | `dispatched` → `invoiced` | the platform only | a Tally sales voucher is linked | – | – |
-| `close` | `invoiced` → `closed` | `sales.order.confirm` | payments are settled (nothing remains due) | – | – |
+| `close` | `invoiced` → `closed` | `sales.order.confirm` or the platform | payments are settled (nothing remains due) | – | – |
+| `uninvoice` *(proposed)* | `invoiced` → `dispatched` | the platform only | no Tally sales voucher is linked any more | – | – |
+| `reopen` *(proposed)* | `closed` → `invoiced` | the platform only | payments are no longer settled, or no Tally sales voucher is linked any more | – | – |
 | `cancel` | `draft`, `confirmed` → `cancelled` | `sales.order.cancel` at entity scope or wider | a reason is given; nothing is dispatched (no dispatch other than a cancelled one) | `cancel_commission`: a confirmed order's commission is cancelled; the lead stays won; `release_reservations`: release reservations (Phase 3) | `sales.order.cancelled` |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `sales_order_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `sales_orders.state` and the time to `sales_orders.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
@@ -43,6 +45,9 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `dispatch.partial`: Driven by the dispatch machine (Phase 3) when a dispatch is delivered and lines remain; the e-way bill gate is on the dispatch.
 - `dispatch.complete`: Driven by the dispatch machine when the last line is delivered.
 - `invoice`: Tally sync (Phase 5) links the voucher by Buyer Order No.
+- `close`: The platform closes an invoiced order as its last payment is reconciled (TC3).
+- `uninvoice`: Its last sales voucher was unlinked, or changed or removed in Tally (TC3).
+- `reopen`: A payment or the sales voucher it was closed on was undone (TC3); the platform then takes it back further when the voucher went.
 
 ## Diagram
 
@@ -58,8 +63,9 @@ stateDiagram-v2
   partially_dispatched --> dispatched : dispatch.complete
   dispatched --> invoiced : invoice
   invoiced --> closed : close
+  invoiced --> dispatched : uninvoice
+  closed --> invoiced : reopen
   draft --> cancelled : cancel
   confirmed --> cancelled : cancel
-  closed --> [*]
   cancelled --> [*]
 ```

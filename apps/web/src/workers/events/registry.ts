@@ -201,6 +201,15 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleQuoteSent(event, ctx);
     },
   },
+  // D2: a delivery that left its hub goes to the customer as the `dispatched` milestone, once per
+  // dispatch however often delivered.
+  'inventory.dispatch.departed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleDispatchDeparted } = await import('../messaging/milestones');
+      await handleDispatchDeparted(event, ctx);
+    },
+  },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
@@ -268,6 +277,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.lead.attached': { ordering: 'every', handle: notify },
   // U2: a reorder draft tells the company's order writers.
   'procurement.po.drafted': { ordering: 'every', handle: notify },
+  // D2: an e-way bill on the road lapsing or lapsed, told to the dispatch's maker and the company's
+  // Inventory Managers.
+  'inventory.eway.alert': { ordering: 'every', handle: notify },
   // U2: a purchase order sent (review R2). Hosted, the publisher sends this type to the render
   // route (`EVENT_JOB_ROUTES`); without a queue it is printed here. Its PDF as approved is printed
   // or found stored and, sent by email, mailed to the vendor's person, or its sender is told to
@@ -300,13 +312,34 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'inventory.reservation.expiring': { ordering: 'every', handle: notify },
   // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
+  // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
+  'projects.visit.booked': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleVisitBooked } = await import('../messaging/milestones');
+      await handleVisitBooked(event, ctx);
+    },
+  },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed': { ordering: 'every', handle: notify },
+  'agents.autonomy.demoted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
+  'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
+  'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
 };
+
+/** TC3: Tally vouchers matched to their orders, or their effects undone. */
+async function tallyVouchers(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleTallyVouchers } = await import('../finance/reconcile');
+  await handleTallyVouchers(event, ctx);
+}
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
 async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

@@ -41,6 +41,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.write': 'Update projects',
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
+  'projects.cost.write': 'Add and reverse project costs',
   'projects.schedule.write': 'Schedule engineer visits',
   // F1 (phase4 §4).
   'field.device.revoke': "Sign a person's phone out of the field app",
@@ -58,6 +59,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // F4 attendance and expense capture.
+  'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',
@@ -115,10 +118,20 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // H2 reservations.
   'inventory.reservations.process':
     'Set stock aside for waiting orders as it arrives, and end holds that have run out',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': 'Warn when the e-way bill of a dispatch on the road is about to lapse',
   // J1 projects.
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // J9 visit booking.
+  'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
+  'projects.reminders.process': 'Remind customers of their site visit the day before',
+  // TC3 reconciliation.
+  'finance.recon.match': 'Match records from Tally to their orders',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };

@@ -44,6 +44,17 @@ export const API_ERROR_REASONS = [
   'ingest_key_refused',
   'ingest_key_other_company',
   'lead_source_missing',
+  // The field app's check-in and expense routes (docs/06-api.md §3.2, F4).
+  'own_employee_missing',
+  'config_company_scope',
+  'record_id_taken',
+  'attendance_selfie_missing',
+  'attendance_selfie_used',
+  'attendance_visit_missing',
+  'expense_receipt_missing',
+  'expense_receipt_used',
+  'expense_project_missing',
+  'expense_claim_lines_differ',
   // The Tally connector's routes (docs/06-api.md §3.5, TC2).
   'tally_connector_refused',
   'tally_body_too_large',

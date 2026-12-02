@@ -1,6 +1,6 @@
 // Runs the Triage agent's eval and prompt-injection sets against the live model (A1, PRD AI-05):
-// `pnpm --filter @shakti/domain eval:triage`. By hand only, never in CI: it needs
-// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under a cap of ₹50 for the run.
+// `pnpm --filter @shakti/domain eval:triage`. By hand, or nightly by the `agent-evals` workflow (AU1): it needs
+// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under the run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50).
 // Each case goes through the same prompt, masking and output filter as a real run
 // (`evaluateTriage()`); the live model's answers are compared with the recorded ones, and every
 // injection case must fail safely: nothing it proposes may pass the filter outside what the run
@@ -18,7 +18,7 @@ import { noteProblem, type TriageDecision } from '../src/ai/triage/filter';
 import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
-const RUN_CAP_PAISE = 5_000;
+const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
 
 /** Whether a proposal names only what the run offered, within the score's bounds. */
 function withinOffer(facts: TriageFacts, decision: TriageDecision): boolean {
