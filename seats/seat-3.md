@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 3
-updated: 02-12-2026 06:24 UTC
+updated: 02-12-2026 06:30 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -154,3 +154,11 @@ run_file: docs/runs/phase4/j6-qc-costs.md
 wait_for: none
 done_when: report: j6-qc-costs ahead-prepped
 note: J6 merges after AU1 (#351), TC3, J9 and FN5. Continue from prep/j6-qc-costs (= feat/j6-qc-costs, prepped on c17dedb5 with D2): take origin/main (7e0c3bd8), then origin/prep/fn5-expense-approval at b7d51e411 (use exactly that commit: it holds AU1, TC3, J9 and FN5), then renumber J6's migrations after FN5's 0335; delete any stale 03xx_j6_* file the renumbering leaves and check the journal. Carry every line of the latest version in each of J6's redefinitions: app.file_purpose_grant() and files_purpose_check (F4's 0318 and D2's 0314), app.platform_only_permissions() (AU1's 0321, and TC3's or J9's if they redefine it later), the notice checks (AU1's 0322), and FN5's job_cost_entries if J6 writes project_cost_lines that FN5's or FN6's rules name. Drop J6's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j6-qc-costs ahead-prepped".
+
+lane: 328
+role: ahead
+branch: prep/j4-subsidy
+run_file: docs/runs/phase4/j4-subsidy.md
+wait_for: none
+done_when: report: j4-subsidy ahead-prepped
+note: J4 merges after TC3, J9, FN5 and J6. Continue from prep/j4-subsidy (= feat/j4-subsidy, prepped on c17dedb5 with D2): take origin/main as it is, then origin/prep/j6-qc-costs at 318062c43 (use exactly that commit: it holds AU1, TC3, J9, FN5 and J6), then renumber J4's migrations after J6's 0338; delete any stale 03xx_j4_* file the renumbering leaves and check the journal. Carry every line of the latest version in each of J4's redefinitions (app.platform_only_permissions(), app.file_purpose_grant() and files_purpose_check, the notice checks, app.next_document_no() and document_sequences_doc_type_check, the WhatsApp milestone functions if J4 touches them: J9's 0331 is their latest). Drop J4's js-budget.json raises wherever the page passes without them. Then every integrate.sh part, the journeys and baselines, the entry with the final tree, and "report: j4-subsidy ahead-prepped".
