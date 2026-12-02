@@ -5,9 +5,9 @@
 | Branch | `feat/rp1a-reports` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC); integration prep by a subagent of the lead's cloud session, Opus 5.5 at high, 01-12-2026 18:55 to 19:50 UTC (blocked at the audit) |
-| State | integration prep blocked: `main` `c17dedb5` (D2) merged in and D2's parts added, every check green but `pnpm audit` (a new `minimatch` advisory, outside the merge); no Linux baselines made |
-| Next step | the lead settles the `minimatch` advisory on `main` (outside this slice), then the Linux baselines of the three projects and the pull request (`checks-ok` for `js-budget.json`) |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC); integration prep by a subagent of the lead's cloud session, Opus 5.5 at high, 01-12-2026 18:55 to 19:50 UTC (blocked at the audit), resumed 02-12-2026 08:00 to 11:20 UTC after J6 (prepped) |
+| State | prepped after J6: `main` `ffba9af06` merged in, the D2, AU1 and TC3 parts built, every `integrate.sh` part green, Linux baselines made and verified in the three projects |
+| Next step | the lead's final merge of `main` with J4 (#357), then the pull request (`checks-ok` for `js-budget.json`, and the lead's look at `tools/lint/run.mjs`) |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
@@ -342,3 +342,73 @@ The cure is a dependency bump or an `auditConfig.ignoreGhsas` line in `pnpm-work
 2. "The orders still open with their age" is a count per business line with the oldest's days since confirmed, as loan status shows its states, not a list of orders (no name or number leaves the report).
 3. An order is delivered in full when it is `dispatched`, `invoiced` or `closed` (D2 moves it there with its last line delivered). Its days run to its last delivered dispatch. A partly delivered order is open and is not timed.
 4. The e-way bill figure counts a dispatch with no bill recorded at all. One whose bill has lapsed or names another vehicle is D2's gate's to refuse at departure, and not counted here.
+
+### 02-12-2026, integration prep after J6 (a subagent of the lead's cloud session, worktree `rp1a-reports`, Postgres 54345, app 3045)
+**`main` taken in:** `ffba9af06` (#350 the `minimatch` fix, F4 #349, AU1 #351, TC3 #353, J9 #354, FN5 #355, J6 #356) by the merge commit `2752e5cd3`. RP1a has no migrations, so nothing moved. The audit block of 01-12-2026 is answered by #350.
+- **Conflicts:**
+  - `en.json` (`merge-json.py`, no key changed on both sides) and `copy-lint.config.json` (`merge-copylint.py`).
+  - `nav.ts`, `contract-values.ts`, the command registry and the domain's index (`merge-union.py`, RP1a's blocks beside F4's, J6's, J9's, AU1's and FN5's). The menu now runs Payments due by age, Reports, Expense claims.
+  - `js-budget.json`: `main`'s file, with RP1a's two entries put back.
+- **Read by hand:** every other file both sides changed. `main`'s `define-command.ts` and `run-command.ts` (J6's `peopleOnly` requirement and `checkRequirement()`) beside RP1a's `alsoRequiresByInput`. RP1a's per-input requirements now go through `checkRequirement()`, so they honour `peopleOnly` as `alsoRequires` does.
+- **Keys used twice:** none, in `ACTIONS` (358), `CODE_GROUPS` (122), `FIELD_KINDS` (493), the permission catalogue and seed (116 each), the copy lint's button keys (382) or the reader-parity names.
+- **After the merge:** the install found the lockfile up to date, `db:generate` reported no changes, `db:docs` was regenerated, and the typecheck was clean.
+
+**The parts added** (`73b7fb5d6`, `a7e854291`), for the slices that merged (point 10):
+- **AU1, the agents' decided suggestions and their unedited share.**
+  - The Executive's "Agents this month" gains, per agent, "Suggestions decided in the last 90 days" and "Approved without a change". These are added up over the agent's action types from AU1's promotion report (`loadPromotionReport`, called per company), with `AgentsOverviewDto.decisionDays` naming its window (`AGENT_DEFAULTS.promotion.windowDays`).
+  - The figures are null, and their columns left out, where the report does not open for the viewer: it asks for an agent control at `all`.
+- **TC3, cash received this month.** "Money to come in" gains "Received this month" per company and for the group. It is `payments` of source `tally_receipt` dated (`paid_on`) in this month in India, under `payments_read`. An undone receipt's negative row carries the receipt's date, so it nets out; credit notes are left out, since they bring in no money.
+- **TC3, the unlinked-voucher figure.** The General Manager's "Tally entries waiting to be matched": the rows of `unlinked_vouchers` (unmatched, or gone from Tally and not yet undone), with the oldest's `state_changed_at`. It is shown to a holder of `finance.read` at entity; the view reads the Tally mirror under the viewer's rights, and a purchase only with `procurement.rate.read`. It is a count and a date, never an amount.
+- **Tests:** `home-reports.test.ts` goes from 10 to 13 cases.
+  - The received figure rises by the month's receipts for the Executive and Accounts (₹1,500.00) and by team A's only for the team lead (₹1,000.00). An undone receipt, a credit note and last month's receipt are left out.
+  - Each agent's decided and unedited counts equal its rows of the promotion report, and a seeded 3 + 1 + 1 decisions raise them by 5 and 3. Two waiting suggestions do not count.
+  - The queue figure rises by 2 for a waiting and a gone entry, not a linked one, equals what Accounts' review queue lists, and is null for the team lead.
+  - `cashGroupTotal` adds the received figure.
+- **`EXPLAIN (ANALYZE)` at volume** (`reports-explain.ts`, now with a receipt per confirmed order and 1,000 waiting Tally entries):
+  - Received this month: 4.6 ms through `payments_entity_paid_idx`.
+  - The queue figure: 0.6 ms (a scan of the view's 1,001 rows).
+  - Fulfilment and the e-way bill figure are unchanged from the earlier entry.
+  - The promotion report's reads go through drizzle's builder, which the spike's wrapper does not see. Their plans are AU1's own (`agent_actions_record_idx`).
+- **Documents:** phase6's `Built (RP1a)` record. Left out, waiting for J4 (merged after this prep's `main`): subsidy status and the gates' cycle time. The help files wait for HP1.
+
+**The lint runner** (`fa5492a6b`, `tools/lint/run.mjs`):
+- **What failed:** `pnpm lint` ran out of its 6 GB heap with this merge, every time (three runs; the "apps" part peaked at about 6.5 GB of memory).
+- **The parts:** `packages` had outgrown the heap as well. `apps/web/src` and `packages/domain` each pass alone; so do the rest of `apps` and the other packages. With a 9 GB heap the "apps" part was clean (no finding), so it is memory, not a lint error.
+- **The fix:** the runner now lints in seven parts: `apps/web/src`, the rest of `apps`, `packages/domain`, the other packages, `tools`, and the root. The rules and the files linted are unchanged. The whole lint then passed in 400 s.
+- **Your call:** it is the lint check's own runner, so please look at it before the pull request. `main`'s CI lint passed at `ffba9af06`, so `main` sits just under the line.
+
+**Checks** (`integrate.sh` in four parts through `heavy.sh`, each ending `INTEGRATION PARTIAL`; the e2e step not run):
+| Part | Steps | Result |
+|---|---|---|
+| 1 | install, lint, format, copylint, generated, typecheck | all `rc=0` (lint after the runner split; the first run ran out of heap) |
+| 2 | unit | `rc=0`: contracts 349, db 198, domain 3513 (138 files), web 1421 and 1 skipped (193 files), ui 107, tokens 146, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 and 1 skipped, field 68; `Tasks: 12 successful` |
+| 3 | security, dbverify | `rc=0`: db 2734 (86 files), domain 2110 (143 files), web 595 and 2 skipped (52 files); `Tasks: 4 successful`; "every migration is applied as it is on disk" |
+| 4 | audit, build, jsbudget, gitleaks | `rc=0`: audit "already reviewed" (5 moderate ignored); "Every page is within its budget (105 pages)"; 32 commits scanned, no leaks |
+
+**`js-budget.json`:** `main`'s, with RP1a's two entries:
+- `/reports` 202 kB (measured 192.5) and `/reports/[report]` 258 kB (measured 247.2).
+- RP1a raises no shared page now. `main`'s budgets hold with RP1a's menu entry: `/inventory/stock/[entityId]/[itemId]` 252.4 of 253, `/price-master` 252.9 of 253, `/inventory/valuation` 247.5 of 250. My 252 raise of 01-12-2026 for the stock card is superseded by `main`'s 253.
+
+**Linux baselines** (`pnpm build` on its own with `.env`, then for each project `fresh-db.sh` and `e2e:snap --update-snapshots=changed`, then `fresh-db.sh` again and `e2e:snap` without updating):
+| Project | Update run | Pictures changed, new | Verify run |
+|---|---|---|---|
+| desktop-light | 315 passed, 1 skipped | 24 changed, 2 new | 314 passed, 1 flaky, 1 skipped; nothing changed. After the fix below, run again: 315 passed, 1 skipped, nothing changed |
+| desktop-dark | 299 passed, 17 skipped | 24 changed, 2 new | 299 passed, 17 skipped, nothing changed |
+| phone | 299 passed, 17 skipped | 7 changed, 2 new | 299 passed, 17 skipped, nothing changed |
+
+- **The flaky case** was RP1a's own "as Accounts, the stock valuation". Axe read the page while the "The file is saved in your downloads." notice was still fading in (a 3.88 contrast on its half-drawn colours). The journey now waits for the notice to show and close before axe reads the page (`20a538446`), as the runbook's lesson on floating notices says.
+- **Why each picture changed** (each measured against its old one and looked at):
+  - **The menu, 17 desktop pictures per theme:** `design`, `admin-agents`, `dispatch-list`, `dispatch-picking`, `dispatch-sheet`, `finance-order-payments-accounts`, `hr-leave-types`, `hr-shifts`, `imports-identity-left-out`, `imports-job`, `integration-health`, `stock-hubs`, `leads-new-teamLead`, `settings-pipelines`, `procurement-vendors`, `schedule-board-day`, `warranty-list`. The project page is listed below. Each differs only in one 34 px row of the masked sidebar (x 8 to 230): the menu has the Reports entry for roles holding `reports.read`.
+  - **`project-page`:** the same menu row, and J6's "Quality checks" tab. `PROJECT_TABS` always shows it, but `main`'s baseline predates it and passed only under the 1 % allowance. The phone picture already had it.
+  - **`stock-valuation`:** RP1a's Download file button in the page's actions. On the phone it sits under the title, so the page is 58 px taller.
+  - **`roles`:** one more permission for the seven roles given `reports.read` (Executive 84, General Manager 47, Sales Team Lead 28, Inventory Manager 23, Project Manager 25, Accounts 32, HR 12).
+  - **`home-accounts`, `home-team-lead`:** the Reports shortcut under "Where to go" (+40 px and +20 px on desktop, +110 px on the phone).
+  - **`home-executive`:** Sales by business line this month, Money to come in with Received this month, and Agents this month with the decisions' columns (+715 px on desktop), plus the Reports shortcut.
+  - **`home-general-manager`:** Waiting on the team with its seven figures, the e-way bill and Tally entries' among them (+542 px), plus the Reports shortcut.
+  - **New pictures:** `reports-library` (eight entries, Time to deliver orders the fourth) and `reports-funnel` (the filters form, its dates masked), in each project.
+- **Commits:** `fcdb3394c` (desktop-light), `d52ab359f` (desktop-dark) and `7208e234d` (phone). The last two are `wip:` commits made before their verify runs, which then passed unchanged.
+
+**Decisions the brief did not settle:**
+1. The unlinked-voucher figure is shown with `finance.read` at entity, so the General Manager sees it. The review queue itself needs `finance.recon.write`, which the General Manager does not hold. It counts the view under the viewer's own rights, a count and a date only, and equals Accounts' queue.
+2. The cash received counts Tally receipts only, by their voucher date in Tally (`paid_on`), not when the BOS linked them.
+3. The agents' decisions use the promotion report's 90-day window, not the calendar month, and are added up over each agent's action types. An agent with decisions but no run this month is not listed, since the list is Integration health's.
