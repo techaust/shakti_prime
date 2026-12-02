@@ -112,6 +112,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'customer_loan',
   // J6 QC inspections
   'qc_inspection',
+  // F4 attendance and expense capture
+  'expense_claim',
   // D2 dispatch
   'dispatch',
   // J5 scheduling board

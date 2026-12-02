@@ -11,6 +11,7 @@ import {
   Building2,
   // HR1 people and leave
   CalendarDays,
+  ReceiptText,
   CalendarRange,
   Clock,
   IdCard,
@@ -424,6 +425,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
+  // claims its own expenses.
+  {
+    id: 'my-expenses',
+    href: '/expenses',
+    label: 'myExpenses',
+    icon: ReceiptText,
+    group: 'work',
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',

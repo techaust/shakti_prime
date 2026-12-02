@@ -801,7 +801,20 @@
     "stock_count_transition_not_allowed": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
-    "stock_check_missing": "This month has no stock check yet. Record one first."
+    "stock_check_missing": "This month has no stock check yet. Record one first.",
+    "own_employee_missing": "You are not on this company's staff list yet, so this can't be recorded. Ask HR to add you.",
+    "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
+    "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
+    "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
+    "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
+    "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
+    "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
+    "expense_receipt_used": "This receipt is already on another line. Add the receipt for this spend.",
+    "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
+    "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
+    "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
+    "expense_claim_lines_differ": "This claim was already saved with other spends. Refresh to see it, or start a new claim."
   },
   "auth": {
     "signIn": {
@@ -927,7 +940,8 @@
     "settingsDocumentRequirements": "Document requirements",
     "inventoryDispatch": "Dispatch",
     "inventoryCounts": "Stock counts",
-    "stockValuationChecks": "Month-end stock check"
+    "stockValuationChecks": "Month-end stock check",
+    "myExpenses": "My expenses"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1046,7 +1060,8 @@
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
-      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end."
+      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
+      "myExpenses": "Claim what you spent for work, with a receipt for each spend."
     },
     "progress": {
       "period": {
@@ -2411,7 +2426,13 @@
       "countPost": "Stock count posted",
       "countCancel": "Stock count cancelled",
       "stockValuationRecord": "Month-end stock check recorded",
-      "stockValuationRevise": "Month-end stock check corrected"
+      "stockValuationRevise": "Month-end stock check corrected",
+      "attendanceSiteSet": "Office or hub saved",
+      "attendanceCheckIn": "Checked in or out",
+      "expenseClaimCreate": "Expense claim started",
+      "expenseClaimUpdate": "Expense claim changed",
+      "expenseClaimSubmit": "Expense claim sent for approval",
+      "attendanceSelfieExpire": "Check-in photo removed after its time"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3001,7 +3022,15 @@
       "countScope": "What the count covers",
       "serialsCounted": "Serial numbers counted",
       "countNote": "Note on the count",
-      "monthEnd": "Month ending"
+      "monthEnd": "Month ending",
+      "siteKind": "Kind of place",
+      "radiusMetres": "Check-in distance (metres)",
+      "siteInUse": "In use",
+      "attendanceType": "Check-in",
+      "withinGeofence": "At the place",
+      "needsReview": "Marked for review",
+      "distanceMetres": "Distance (metres)",
+      "claimTotal": "Claim total"
     },
     "values": {
       "percent": "{value}%",
@@ -3322,6 +3351,24 @@
         "delivery": "Delivery",
         "collect": "Collected at the hub",
         "transfer": "Transfer between hubs"
+      },
+      "attendanceType": {
+        "office_in": "In at the office",
+        "office_out": "Out at the office",
+        "site_in": "In at a site",
+        "site_out": "Out at a site"
+      },
+      "attendanceSiteKind": {
+        "office": "Office",
+        "hub": "Hub"
+      },
+      "expenseClaimState": {
+        "draft": "Not sent yet",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       }
     }
   },
@@ -4455,7 +4502,9 @@
       "proforma_pdf": "Proforma",
       "purchase_order_pdf": "Purchase order PDF",
       "arrival_photo": "Photo of the material at the site",
-      "challan_pdf": "Delivery challan"
+      "challan_pdf": "Delivery challan",
+      "attendance_selfie": "Check-in photo",
+      "expense_receipt": "Expense receipt"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5040,7 +5089,8 @@
       "tally_connector_sync": "Send records from Tally",
       "finance_reminders_process": "Remind customers on WhatsApp of payments due",
       "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse",
-      "inventory_count_record": "Count stock"
+      "inventory_count_record": "Count stock",
+      "hr_attendance_record": "Check in and out for themselves"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -10036,6 +10086,70 @@
       "reasonMissing": "Say why the figures are being corrected.",
       "submit": "Save correction",
       "done": "The stock check for {month} is corrected."
+    }
+  },
+  "expenses": {
+    "title": "My expenses",
+    "intro": "Claim what you spent for work. Add a receipt for each spend, then send the claim for approval.",
+    "mineTitle": "Your claims",
+    "mineCaption": "Your expense claims, newest first",
+    "newClaim": "New claim",
+    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
+    "noClaims": "You have not made a claim yet.",
+    "columns": {
+      "started": "Started",
+      "company": "Company",
+      "spends": "Spends",
+      "total": "Total",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "open": "Open",
+    "openLabel": "Open the claim started on {day}",
+    "states": {
+      "draft": "Not sent yet",
+      "submitted": "Waiting for approval",
+      "manager_approved": "Approved by the manager",
+      "approved": "Approved",
+      "rejected": "Turned down",
+      "reimbursed": "Paid back"
+    },
+    "newTitle": "New expense claim",
+    "draftTitle": "Expense claim not sent yet",
+    "company": "Company",
+    "noSpends": "Add a spend to this claim.",
+    "spendHeading": "Spend {number}",
+    "category": "What was it for?",
+    "categories": {
+      "travel": "Travel",
+      "fuel": "Fuel",
+      "food": "Food",
+      "site_purchase": "Bought for a site"
+    },
+    "spentOn": "Day spent",
+    "amount": "Amount in rupees",
+    "amountHelper": "Like 640 or 640.50.",
+    "for": "Which job was it for?",
+    "overhead": "Office spending, not for a job",
+    "job": "Job {number}",
+    "description": "What you bought or paid for",
+    "receipt": "Receipt",
+    "receiptHelper": "A photo or PDF of the bill.",
+    "receiptOnFile": "A receipt is already saved for this spend. Upload another to replace it.",
+    "receiptChecking": "We are still checking the receipt. You can send the claim once it is done.",
+    "receiptReady": "Receipt added.",
+    "removeSpend": "Remove",
+    "removeSpendLabel": "Remove spend {number}",
+    "addSpend": "Add a spend",
+    "send": "Send for approval",
+    "saveDraft": "Save for later",
+    "backToList": "Back to your claims",
+    "savedDraft": "Claim saved. You can finish it later.",
+    "sent": "Claim sent for approval.",
+    "problems": {
+      "amount": "Type the amount in rupees, like 640 or 640.50.",
+      "description": "Say what you bought or paid for.",
+      "spentOn": "Choose the day you spent it."
     }
   }
 }
