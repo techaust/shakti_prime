@@ -94,12 +94,13 @@ describe('voice.session.start', () => {
     await expect(start(gm, [1], { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
   });
 
-  it('refuses a session without the recording answer, and in command mode', async () => {
+  it('refuses a session without the recording answer, or in a mode it does not know', async () => {
     const exec = await createTestPrincipal('executive', [1]);
     await expect(
       executeCommand(exec, { entityIds: [1] }, startVoiceSession, { mode: 'ask' }),
     ).rejects.toMatchObject({ code: 'validation_failed' });
-    await expect(start(exec, [1], { mode: 'command' })).rejects.toMatchObject({
+    // Command mode is VC1's (voice-commands.test.ts); any other mode is refused.
+    await expect(start(exec, [1], { mode: 'dictate' })).rejects.toMatchObject({
       code: 'validation_failed',
     });
   });
@@ -128,6 +129,7 @@ describe('voice.session.start', () => {
         maxSessionMinutes: AGENT_DEFAULTS.voice.sessionMaxMinutes,
       },
       endedSessionIds: [],
+      commandTypes: [],
     });
     expect(await auditRows(requestId)).toEqual([
       {
