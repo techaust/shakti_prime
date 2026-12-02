@@ -1,4 +1,4 @@
-import { defineMachine, reasonGiven, type Guard } from '../define-machine';
+import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
 
 export const SUBSIDY_GATE_STATES = ['pending', 'submitted', 'approved', 'rejected'] as const;
 export type SubsidyGateState = (typeof SUBSIDY_GATE_STATES)[number];
@@ -6,8 +6,15 @@ export type SubsidyGateEvent = 'create' | 'submit' | 'approve' | 'reject' | 'res
 
 export interface SubsidyGateRecord {
   state: SubsidyGateState | null;
-  /** Requirement codes from `required_docs_json` with no document in the vault yet. */
+  /**
+   * The mandatory requirement keys of the gate's stage with no document in the vault yet (J3's
+   * `app.project_missing_documents()` for the stage).
+   */
   missingDocuments: readonly string[];
+  /** J4: the project's flow is at the gate's stage, so the gate can be submitted or decided. */
+  atStage: boolean;
+  /** J4: who submitted the gate last; null before its first submission. */
+  submittedBy: string | null;
 }
 
 export interface SubsidyGateParams {
@@ -18,7 +25,7 @@ type G = Guard<SubsidyGateRecord, SubsidyGateParams>;
 
 const documentsComplete: G = {
   description:
-    'every document in `required_docs_json` is in the vault (a gate never closes with one missing)',
+    "every mandatory document of the gate's stage is in the vault (a gate never closes with one missing)",
   check: (record) =>
     record.missingDocuments.length === 0
       ? undefined
@@ -27,6 +34,20 @@ const documentsComplete: G = {
           reason: 'documents_missing',
           details: { missing: record.missingDocuments },
         },
+};
+
+const atStage: G = {
+  description: "the project is at the gate's stage",
+  check: (record) =>
+    record.atStage ? undefined : { code: 'conflict', reason: 'subsidy_gate_not_at_stage' },
+};
+
+const notSubmitter: G = {
+  description: 'the approver is not the person who submitted the gate (four eyes)',
+  check: (record, ctx) =>
+    ctx.actor.kind === 'principal' && ctx.actor.principal.id === record.submittedBy
+      ? { code: 'forbidden', reason: 'subsidy_gate_own_submission' }
+      : undefined,
 };
 
 /**
@@ -43,12 +64,13 @@ export const subsidyGateMachine = defineMachine<
   name: 'subsidy_gate',
   title: 'Subsidy gate',
   summary:
-    '`subsidy_gates.state`, one row per gate of a `subsidy_applications` row (portal registration, feasibility, net-meter/JIR and the others the workshop lists).',
+    '`subsidy_gates.state`, one row per gated stage of a `subsidy_applications` row: portal registration, feasibility and net metering. Every move is kept in `subsidy_gate_events`.',
   sources: ['BLUEPRINT §8.5, §19 item 2', 'PRD PRJ-02, PRJ-03', 'DATABASE §6.6 `subsidy_gates`'],
   states: SUBSIDY_GATE_STATES,
   initial: 'pending',
   terminal: ['approved'],
   proposedStates: ['pending', 'submitted', 'approved', 'rejected'],
+  stored: { table: 'subsidy_gates', stateColumn: 'state', changedAtColumn: 'state_changed_at' },
   stateNotes: {
     rejected:
       'Returned by the portal or DISCOM with `rejection_reason`; documents are collected again.',
@@ -66,31 +88,50 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['pending'],
       event: 'submit',
+      emits: 'projects.subsidy.gate_submitted',
       to: 'submitted',
       permission: 'projects.write',
-      guard: documentsComplete,
-      effects: [{ key: 'build_pack', description: 'generate the DISCOM pack for the gate' }],
+      guard: allOf(atStage, documentsComplete),
+      effects: [
+        {
+          key: 'build_pack',
+          description: 'generate the DISCOM pack for the gate',
+          proposed: true,
+        },
+      ],
       proposed: true,
     },
     {
       from: ['submitted'],
       event: 'approve',
+      emits: 'projects.subsidy.gate_approved',
       to: 'approved',
       permission: 'projects.gate.approve',
-      effects: [{ key: 'advance_project', description: 'lets the project leave the gated stage' }],
+      scope: 'entity',
+      guard: allOf(atStage, notSubmitter, documentsComplete),
+      effects: [
+        {
+          key: 'advance_project',
+          description:
+            "moves the project past the gated stage in the same change (the project's gated event)",
+        },
+      ],
       note: "Records the portal's or DISCOM's approval.",
       proposed: true,
     },
     {
       from: ['submitted'],
       event: 'reject',
+      emits: 'projects.subsidy.gate_rejected',
       to: 'rejected',
       permission: 'projects.gate.approve',
-      guard: reasonGiven('the rejection reason is recorded'),
+      scope: 'entity',
+      guard: allOf(atStage, reasonGiven('the rejection reason is recorded')),
       effects: [
         {
           key: 'request_documents',
           description: 'ask the customer for the missing or corrected documents on WhatsApp',
+          proposed: true,
         },
       ],
       proposed: true,
@@ -98,9 +139,10 @@ export const subsidyGateMachine = defineMachine<
     {
       from: ['rejected'],
       event: 'resubmit',
+      emits: 'projects.subsidy.gate_submitted',
       to: 'submitted',
       permission: 'projects.write',
-      guard: documentsComplete,
+      guard: allOf(atStage, documentsComplete),
       proposed: true,
     },
   ],

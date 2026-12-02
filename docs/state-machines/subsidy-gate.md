@@ -2,7 +2,7 @@
 
 <!-- Generated from packages/domain/src/state-machines by `pnpm --filter @shakti/domain machines:docs`. Do not edit by hand. -->
 
-`subsidy_gates.state`, one row per gate of a `subsidy_applications` row (portal registration, feasibility, net-meter/JIR and the others the workshop lists).
+`subsidy_gates.state`, one row per gated stage of a `subsidy_applications` row: portal registration, feasibility and net metering. Every move is kept in `subsidy_gate_events`.
 
 Sources: BLUEPRINT §8.5, §19 item 2; PRD PRJ-02, PRJ-03; DATABASE §6.6 `subsidy_gates`.
 
@@ -19,15 +19,15 @@ Items marked *proposed* are not named in the governing documents; they were chos
 
 ## Transitions
 
-| Event | From → To | Permitted actor | Guard | Effects |
-|---|---|---|---|---|
-| `create` *(proposed)* | (new) → `pending` | `projects.write` or the platform | – | – |
-| `submit` *(proposed)* | `pending` → `submitted` | `projects.write` | every document in `required_docs_json` is in the vault (a gate never closes with one missing) | `build_pack`: generate the DISCOM pack for the gate |
-| `approve` *(proposed)* | `submitted` → `approved` | `projects.gate.approve` | – | `advance_project`: lets the project leave the gated stage |
-| `reject` *(proposed)* | `submitted` → `rejected` | `projects.gate.approve` | the rejection reason is recorded | `request_documents`: ask the customer for the missing or corrected documents on WhatsApp |
-| `resubmit` *(proposed)* | `rejected` → `submitted` | `projects.write` | every document in `required_docs_json` is in the vault (a gate never closes with one missing) | – |
+| Event | From → To | Permitted actor | Guard | Effects | Emits |
+|---|---|---|---|---|---|
+| `create` *(proposed)* | (new) → `pending` | `projects.write` or the platform | – | – | – |
+| `submit` *(proposed)* | `pending` → `submitted` | `projects.write` | the project is at the gate's stage; every mandatory document of the gate's stage is in the vault (a gate never closes with one missing) | `build_pack` *(proposed)*: generate the DISCOM pack for the gate | `projects.subsidy.gate_submitted` |
+| `approve` *(proposed)* | `submitted` → `approved` | `projects.gate.approve` at entity scope or wider | the project is at the gate's stage; the approver is not the person who submitted the gate (four eyes); every mandatory document of the gate's stage is in the vault (a gate never closes with one missing) | `advance_project`: moves the project past the gated stage in the same change (the project's gated event) | `projects.subsidy.gate_approved` |
+| `reject` *(proposed)* | `submitted` → `rejected` | `projects.gate.approve` at entity scope or wider | the project is at the gate's stage; the rejection reason is recorded | `request_documents` *(proposed)*: ask the customer for the missing or corrected documents on WhatsApp | `projects.subsidy.gate_rejected` |
+| `resubmit` *(proposed)* | `rejected` → `submitted` | `projects.write` | the project is at the gate's stage; every mandatory document of the gate's stage is in the vault (a gate never closes with one missing) | – | `projects.subsidy.gate_submitted` |
 
-Any other event, or an event from a state not listed for it, answers `conflict` with reason `subsidy_gate_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. No command drives this machine yet; the commands of its phase follow it (ROADMAP §3 onwards).
+Any other event, or an event from a state not listed for it, answers `conflict` with reason `subsidy_gate_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `subsidy_gates.state` and the time to `subsidy_gates.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
 
 ## Notes
 

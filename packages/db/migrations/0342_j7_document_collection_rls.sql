@@ -23,8 +23,8 @@ create trigger set_updated_at before update on document_settings
   for each row execute function app.set_updated_at();
 --> statement-breakpoint
 
--- 2. The platform-only permissions: main's latest list (D2's, d2_dispatch_watch, with FN3's, TC2's,
---    U2's, FN1's and H2's keys) kept, documents.classify added.
+-- 2. The platform-only permissions: main's latest list (J9's, j9_visit_booking_rls, with D2's, FN3's,
+--    TC2's, U2's, AU1's and TC3's keys) kept, documents.classify added.
 create or replace function app.platform_only_permissions() returns text[]
   language sql immutable set search_path = '' as $$
   select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
@@ -44,6 +44,12 @@ create or replace function app.platform_only_permissions() returns text[]
                'finance.reminders.process',
                -- D2 the e-way bill watch
                'inventory.eway.watch',
+               -- AU1 the nightly demotion check
+               'agents.autonomy.demote',
+               -- TC3 reconciling Tally vouchers
+               'finance.recon.match',
+               -- J9 visit reminders
+               'projects.reminders.process',
                -- J7 a customer's document from WhatsApp
                'documents.classify']::text[]
 $$;

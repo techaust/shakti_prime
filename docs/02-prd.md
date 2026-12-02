@@ -391,16 +391,16 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | INV-05 | 3 | — | Dispatch machine: `packages/domain/src/state-machines/machines.test.ts` |
 | INV-07 | 3 | — | `apps/web/src/print/templates.test.ts`; `pnpm spike:print` |
 | INV-08 | 3 | — | Warranty-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
-| PRJ-01, PRJ-02, PRJ-03 | 4 | — | Project and subsidy-gate machines: `packages/domain/src/state-machines/machines.test.ts` |
+| PRJ-01, PRJ-02, PRJ-03 | 4 | J4 | Project and subsidy-gate machines: `packages/domain/src/state-machines/machines.test.ts`; PM Surya Ghar and its gates (J4): `packages/db/tests/security/subsidy.test.ts`, `packages/domain/tests/commands/subsidy.test.ts`, `apps/web/e2e/subsidy.spec.ts` |
 | PRJ-04 to PRJ-07 | 4 | — | — |
 | WA-01, WA-03, WA-04 | 2 | W1 | `apps/web/src/integrations/whatsapp/whatsapp.test.ts`, `packages/contracts/src/api/webhooks.test.ts`; the WhatsApp suites `packages/db/tests/security/whatsapp.test.ts`, `packages/domain/tests/commands/messaging.test.ts`, `apps/web/tests/whatsapp.test.ts`, `packages/domain/src/messaging/send-checks.test.ts` and `apps/web/e2e/messages.spec.ts` |
 | WA-02 | 4 | — | Masking: `apps/web/src/workers/ocr/plan-masks.test.ts`, `apps/web/src/workers/ocr/qr-cover.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts`; asking, filing, the threshold and the queue (J7): `packages/domain/tests/commands/document-collection.test.ts`, `packages/db/tests/security/document-collection.test.ts`, `packages/domain/src/ai/documents/document-sets.test.ts`, `apps/web/e2e/document-collection.spec.ts` |
 | FLD-01 to FLD-03 | 4 | — | Contracts: `packages/contracts/src/api/sync.test.ts`, `packages/contracts/src/api/field.test.ts`, `packages/contracts/src/api/mobile-auth.test.ts` |
 | FIN-01 | 5 | — | Numbering: `packages/domain/tests/numbering/next-document-no.test.ts` |
-| FIN-02, FIN-03 | 5 | — | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts` |
+| FIN-02, FIN-03 | 5 | TC3 | `apps/web/src/integrations/tally/tally.test.ts`, `packages/contracts/src/api/connector.test.ts`; reconciliation (TC3): the matching rules, the spread of a receipt or credit note and the payments brought due `packages/domain/src/finance/reconcile.test.ts`, every match path, the queue, a voucher applied once, a tombstone and an alteration undone and dealer outstanding from Tally `packages/domain/tests/commands/reconciliation.test.ts`, row security and the definers `packages/db/tests/security/reconciliation.test.ts`; journeys: `apps/web/e2e/reconciliation.spec.ts` |
 | FIN-04 | 5 | FN3 | Reminders: `packages/domain/tests/commands/collections.test.ts`, `packages/db/tests/security/payment-reminders.test.ts`, `apps/web/tests/payment-reminders.test.ts`; ageing and its export: `packages/domain/tests/commands/collections.test.ts`, `apps/web/src/screens/collections.test.ts`; journeys `apps/web/e2e/collections.spec.ts` |
 | FIN-05 to FIN-06 | 5 | — | Cost gate: `packages/db/tests/security/cost-permissions.test.ts` |
-| FIN-07 | 5 | — | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts` |
+| FIN-07 | 5 | F4, FN5 | Expense-claim machine: `packages/domain/src/state-machines/machines.test.ts`; approval, limits, job costs and the monthly payment: `packages/domain/tests/commands/expense-approval.test.ts`, `packages/db/tests/security/expense-approval.test.ts`, `packages/domain/src/commands/finance/expense-limits.test.ts`; journeys `apps/web/e2e/expense-approval.spec.ts` |
 | HR-01 to HR-04 | 5 | — | — |
 | RPT-01 | 1, 5 | R1 | `packages/domain/tests/queries/home.test.ts`, `apps/web/src/screens/home.test.ts`, `apps/web/e2e/targets.spec.ts` |
 | RPT-02 | With each module's reports | — | — (no export exists) |

@@ -9,14 +9,15 @@ import {
   type PermissionKey,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   AGENT_ACTION_TYPES,
   actionTypeOf,
-  personOnly,
+  automaticAvailable,
   withAssignee,
   type AgentActionType,
 } from '../../ai/action-types';
+import { reversalOf } from '../../ai/reversals';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand, type Requirement } from '../../command/define-command';
@@ -44,9 +45,12 @@ type Plan = 'record_only' | 'shadow' | 'propose' | 'act';
  * ended, never the prompt or the answer. When the model work completed with an action, the
  * settings in this transaction, held still by the settings lock, decide: a kill switch that is off
  * records the run as stopped; Suggest and Needs approval file the action with an inbox item;
- * Automatic runs the command as the agent, under its own permissions, at once. Automatic is not
- * available in Phase 1 (`AUTOMATIC_AVAILABLE`): a stored Automatic resolves, and files, as Needs
- * approval (`appliedAutonomy()`). Shadow (A1) records the action shadowed, with no inbox item:
+ * Automatic (AU1, set only by the Executive's sign-off) runs the command as the agent, under its
+ * own permissions, policies, spend cap and kill switches, in a savepoint (`execute()`), keeps what
+ * it made, and tells the person it was for (`agents.action.executed`); a command that refuses it
+ * files the action for approval with the refusal's reason instead, and nothing retries it. A stored
+ * Automatic where it cannot apply resolves as Needs approval (`appliedAutonomy()`). Shadow (A1)
+ * records the action shadowed, with no inbox item:
  * nothing runs and nobody decides on it. A run whose proposal the agent's output filter refused
  * records the filter's reason and no action (`filtered`).
  *
@@ -66,7 +70,20 @@ export const recordAgentRun = defineCommand({
   },
   input: RecordAgentRunInput,
   output: AgentRunDto,
-  auditFields: ['agent', 'actionType', 'autonomy', 'state', 'outcome', 'filterReason'],
+  // The trace's prompts and answers stay in the trace: the audit row counts its calls.
+  auditInput: (input) => ({
+    ...input,
+    trace: input.trace === undefined ? undefined : { calls: input.trace.length },
+  }),
+  auditFields: [
+    'agent',
+    'actionType',
+    'autonomy',
+    'state',
+    'outcome',
+    'filterReason',
+    'refusalReason',
+  ],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     if (!isAgent(ctx.principal) || ctx.principal.roleKey !== input.agent) {
@@ -96,7 +113,7 @@ export const recordAgentRun = defineCommand({
     if (input.proposal !== undefined) {
       await lockAgentSettings(ctx.tx, input.agent);
       const config = await loadAgentConfig(ctx.tx, input.agent, input.actionType, input.entityId);
-      // A stored Automatic resolves as Needs approval while it is not available (`appliedAutonomy`).
+      // A stored Automatic resolves as Needs approval where it cannot apply (`appliedAutonomy`).
       autonomy = config.autonomy;
       if (!config.enabled) outcome = 'switched_off';
       else if (autonomy === 'shadow') {
@@ -104,8 +121,53 @@ export const recordAgentRun = defineCommand({
         outcome = 'shadowed';
       } else {
         // A command for people only is never run as the agent: it waits for a person instead.
-        plan = autonomy === 'automatic' && !personOnly(type) ? 'act' : 'propose';
+        plan = autonomy === 'automatic' && automaticAvailable(type) ? 'act' : 'propose';
         outcome = plan === 'act' ? 'acted' : 'proposed';
+      }
+    }
+
+    const proposal = input.proposal;
+    // What the proposal comes to, before anything is recorded: checked against the command it runs
+    // and, under Automatic, run through it as the agent in a savepoint of this transaction.
+    let proposed: CheckedProposal | undefined;
+    let resultId: string | null = null;
+    let refusalReason: string | null = null;
+    const actionId = newId();
+    if (plan !== 'record_only' && proposal !== undefined) {
+      proposed = await checkedProposal(ctx, type, input.entityId, proposal);
+      const requirement = actionRequirement(type);
+      const actor = { kind: 'principal' as const, principal: ctx.principal };
+      transition(agentActionMachine, { state: null }, 'propose', {
+        actor,
+        now: ctx.now,
+        params: {},
+        requirement,
+      });
+      if (plan === 'shadow') {
+        transition(agentActionMachine, { state: 'proposed' }, 'shadow', {
+          actor,
+          now: ctx.now,
+          params: {},
+          requirement,
+        });
+      }
+      if (plan === 'act') {
+        transition(agentActionMachine, { state: 'proposed' }, 'execute', {
+          actor,
+          now: ctx.now,
+          params: {},
+          requirement,
+        });
+        const executed = await execute(ctx, type, proposed.input, actionId);
+        if ('resultId' in executed) {
+          resultId = executed.resultId;
+        } else {
+          // Refused: filed for a person to approve instead, with the reason; never retried.
+          refusalReason = executed.refusalReason;
+          plan = 'propose';
+          autonomy = 'needs_approval';
+          outcome = 'proposed';
+        }
       }
     }
 
@@ -127,6 +189,26 @@ export const recordAgentRun = defineCommand({
       durationMs: input.durationMs,
       requestId: ctx.requestId,
     });
+    // AU1: the run's masked prompts and answers, in its own transaction, read only with audit.read.
+    // It names what the run was about and the chat it was bound to, so the lead anonymisation
+    // removes it with them.
+    if (input.trace !== undefined) {
+      const subject =
+        input.subject ??
+        (input.proposal === undefined
+          ? undefined
+          : { type: input.proposal.subjectType, id: input.proposal.subjectId });
+      await ctx.tx.insert(schema.agentRunTraces).values({
+        id: newId(),
+        entityId: input.entityId,
+        runId,
+        agent: input.agent,
+        subjectType: subject?.type ?? null,
+        subjectId: subject?.id ?? null,
+        threadId: sql`app.agent_thread_id()`,
+        callsJson: input.trace,
+      });
+    }
     ctx.audit({
       aggregateType: 'agent_run',
       aggregateId: runId,
@@ -139,44 +221,10 @@ export const recordAgentRun = defineCommand({
       },
     });
 
-    const proposal = input.proposal;
-    if (plan === 'record_only' || proposal === undefined) {
+    if (plan === 'record_only' || proposed === undefined) {
       return { runId, outcome, actionId: null, inboxItemId: null };
     }
-    const proposed = await checkedProposal(ctx, type, input.entityId, proposal);
 
-    const requirement = actionRequirement(type);
-    const actor = { kind: 'principal' as const, principal: ctx.principal };
-    transition(agentActionMachine, { state: null }, 'propose', {
-      actor,
-      now: ctx.now,
-      params: {},
-      requirement,
-    });
-    if (plan === 'shadow') {
-      transition(agentActionMachine, { state: 'proposed' }, 'shadow', {
-        actor,
-        now: ctx.now,
-        params: {},
-        requirement,
-      });
-    }
-    if (plan === 'act') {
-      transition(agentActionMachine, { state: 'proposed' }, 'execute', {
-        actor,
-        now: ctx.now,
-        params: {},
-        requirement,
-      });
-      // A shadow-only kind always resolves to Shadow, so an action that acts has a command.
-      if (type.command === undefined) {
-        throw new DomainError('internal', `${type.name} runs no command`);
-      }
-      // As the agent, under its own permissions: the command's guard and the policies decide.
-      await ctx.run(type.command, proposed.input);
-    }
-
-    const actionId = newId();
     const state = plan === 'act' ? 'executed' : plan === 'shadow' ? 'shadowed' : 'proposed';
     await ctx.tx.insert(schema.agentActions).values({
       id: actionId,
@@ -187,18 +235,44 @@ export const recordAgentRun = defineCommand({
       inputJson: proposed.input,
       autonomy,
       state,
+      resultId,
+      refusalReason,
       createdBy: ctx.principal.id,
     });
     ctx.audit({
       aggregateType: 'agent_action',
       aggregateId: actionId,
       entityId: input.entityId,
-      after: { agent: input.agent, actionType: input.actionType, autonomy, state },
+      after: {
+        agent: input.agent,
+        actionType: input.actionType,
+        autonomy,
+        state,
+        ...(refusalReason === null ? {} : { refusalReason }),
+      },
     });
+    if (plan === 'act') {
+      // The person the work was for, or the lead's owner, is told it was done (AU1).
+      ctx.emit({
+        type: 'agents.action.executed',
+        entityId: input.entityId,
+        aggregateType: 'agent_action',
+        aggregateId: actionId,
+        payload: {
+          agent: input.agent,
+          actionType: input.actionType,
+          subjectType: proposed.subjectType,
+          subjectId: proposed.subjectId,
+          assigneeId: proposed.assigneeId,
+        },
+      });
+    }
     if (plan === 'act' || plan === 'shadow') {
       return { runId, outcome, actionId, inboxItemId: null };
     }
 
+    const requirement = actionRequirement(type);
+    const actor = { kind: 'principal' as const, principal: ctx.principal };
     transition(inboxItemMachine, { state: null }, 'file', {
       actor,
       now: ctx.now,
@@ -227,6 +301,66 @@ export const recordAgentRun = defineCommand({
     return { runId, outcome, actionId, inboxItemId: itemId };
   },
 });
+
+/** A proposal as `checkedProposal()` accepts it. */
+interface CheckedProposal {
+  input: Record<string, unknown>;
+  subjectType: 'opportunity' | 'account';
+  subjectId: string;
+  assigneeId: string | null;
+  /** The assignee's team in the company, from their role there. */
+  teamId: string | null;
+}
+
+/** The refusals an execution under Automatic can meet: filed for a person instead. */
+const REFUSALS: ReadonlySet<string> = new Set([
+  'validation_failed',
+  'forbidden',
+  'not_found',
+  'conflict',
+]);
+
+/** A catalogue reason, as `agent_actions.refusal_reason` keeps it. */
+const REASON = /^[a-z_]{1,64}$/;
+
+/**
+ * Runs the proposal under Automatic (AU1): through the action type's command, as the agent and
+ * under its own permissions and policies, in a savepoint of this transaction, keyed by the action's
+ * own id. Answers what the command made (`REVERSALS`' result key), or, when the command refused it,
+ * the reason, with everything the savepoint did rolled back.
+ */
+async function execute(
+  ctx: CommandContext,
+  type: AgentActionType,
+  input: Record<string, unknown>,
+  actionId: string,
+): Promise<{ resultId: string } | { refusalReason: string }> {
+  const command = type.command;
+  const reversal = reversalOf(type.name);
+  // `automaticAvailable()` let it act, so it has a command and a named undo.
+  if (command === undefined || reversal === undefined) {
+    throw new DomainError('internal', `${type.name} cannot run on its own`);
+  }
+  try {
+    const answer: unknown = await ctx.savepoint((tx) =>
+      ctx.run(command, input, { tx, idempotencyKey: actionId }),
+    );
+    const made =
+      typeof answer === 'object' && answer !== null
+        ? (answer as Record<string, unknown>)[reversal.resultKey]
+        : undefined;
+    if (typeof made !== 'string') {
+      throw new DomainError('internal', `${type.name} answered no ${reversal.resultKey}`);
+    }
+    return { resultId: made };
+  } catch (error) {
+    if (!(error instanceof DomainError) || !REFUSALS.has(error.code)) throw error;
+    const reason = error.details?.reason;
+    return {
+      refusalReason: typeof reason === 'string' && REASON.test(reason) ? reason : error.code,
+    };
+  }
+}
 
 /** Whether the agent itself reads the subject in the run's company, under its own policies. */
 async function subjectReadable(
@@ -263,14 +397,7 @@ async function checkedProposal(
   type: AgentActionType,
   entityId: number,
   proposal: NonNullable<RecordAgentRunInput['proposal']>,
-): Promise<{
-  input: Record<string, unknown>;
-  subjectType: string;
-  subjectId: string;
-  assigneeId: string | null;
-  /** The assignee's team in the company, from their role there. */
-  teamId: string | null;
-}> {
+): Promise<CheckedProposal> {
   const refused = () =>
     new DomainError('validation_failed', `${ctx.principal.roleKey} proposed a bad input`, {
       reason: 'agent_proposal_invalid',

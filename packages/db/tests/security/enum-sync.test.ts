@@ -1,4 +1,8 @@
 import {
+  PAYMENT_SOURCES,
+  RECONCILIATION_METHODS,
+  RECONCILIATION_REF_TYPES,
+  RECONCILIATION_UNDO_REASONS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -9,6 +13,7 @@ import {
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
   AGENT_RUN_OUTCOMES,
+  AGENT_DEMOTION_CAUSES,
   COPILOT_NOTE_KINDS,
   INBOX_ITEM_KINDS,
   INBOX_ITEM_STATES,
@@ -83,11 +88,19 @@ import {
   SubsidySchemeSchema,
   // J1 projects
   MilestoneStateSchema,
+  // J6 QC and cost lines
+  CostLineKindSchema,
+  QcInspectionStateSchema,
+  VendorKindSchema,
   ProjectFlowSchema,
   ProjectSegmentSchema,
   ProjectStateSchema,
   // J5 scheduling board
   ScheduleSlotStateSchema,
+  SubsidyGateEventKindSchema,
+  SubsidyGateKeySchema,
+  SubsidyGateStateSchema,
+  SubsidyStageSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -168,6 +181,13 @@ import {
   ACTIVE_LOAN_STATES,
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CATEGORIES,
+  EXPENSE_CLAIM_STATES,
+  // FN5 expense approval and reimbursement
+  JOB_COST_TYPES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -184,10 +204,14 @@ const PAIRS: Record<string, readonly string[]> = {
   agent_actions_state_check: AGENT_ACTION_STATES,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
+  // AU1
+  agent_configs_demotion_cause_check: AGENT_DEMOTION_CAUSES,
   agent_runs_filter_reason_check: AGENT_FILTER_REASONS,
   inbox_items_kind_check: INBOX_ITEM_KINDS,
   inbox_items_state_check: INBOX_ITEM_STATES,
   inbox_items_subject_type_check: INBOX_SUBJECT_TYPES,
+  // AU1: what a run's trace is about.
+  agent_run_traces_subject_type_check: INBOX_SUBJECT_TYPES,
   inbox_items_segment_check: SegmentSchema.options,
   inbox_items_consent_channel_check: ConsentChannelSchema.options,
   // Only routed work carries the channel of a consent that came with the enquiry.
@@ -466,6 +490,26 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
   leave_balances_source_check: ['use', 'use'],
+  // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
+  // submitted outside `draft`; a line's category.
+  attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,
+  attendance_events_type_check: ATTENDANCE_EVENT_TYPES,
+  attendance_events_place_check: ['site_in', 'site_out'],
+  expense_claims_state_check: EXPENSE_CLAIM_STATES,
+  expense_claims_submitted_check: ['draft'],
+  expense_lines_category_check: EXPENSE_CATEGORIES,
+  // FN5: each step's stamp with the states that carry it; a cost entry's kind.
+  expense_claims_manager_step_check: [
+    'manager_approved',
+    'approved',
+    'reimbursed',
+    'draft',
+    'submitted',
+  ],
+  expense_claims_approved_check: ['approved', 'reimbursed'],
+  expense_claims_rejected_check: ['rejected'],
+  expense_claims_reimbursed_check: ['reimbursed'],
+  job_cost_entries_type_check: JOB_COST_TYPES,
   // H2: a reservation's state and how a released one ended; a released one, and only one, says
   // how, and only a person's release or a cancellation says why.
   reservations_state_check: RESERVATION_STATES,
@@ -510,6 +554,20 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // J6: a checklist's segment; an inspection's states, a decided one saying when and by whom and
+  // a turned-down one why; a cost line's kinds, a contractor's naming the vendor; a vendor's kind.
+  checklists_segment_check: ProjectSegmentSchema.options,
+  qc_inspections_state_check: QcInspectionStateSchema.options,
+  qc_inspections_decided_check: ['submitted'],
+  qc_inspections_reject_reason_check: ['rejected'],
+  project_cost_lines_kind_check: CostLineKindSchema.options,
+  project_cost_lines_vendor_check: ['contractor'],
+  vendors_kind_check: VendorKindSchema.options,
+  // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
+  reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
+  reconciliation_links_method_check: RECONCILIATION_METHODS,
+  reconciliation_links_undo_reason_check: RECONCILIATION_UNDO_REASONS,
+  payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
@@ -519,6 +577,20 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
+  // pending says who submitted it, a decided one who decided, a rejected one why; the history's
+  // moves, the states they leave and reach, and a rejection's reason.
+  subsidy_applications_state_check: SubsidyStageSchema.options,
+  subsidy_applications_cancel_reason_check: ['cancelled'],
+  subsidy_gates_gate_check: SubsidyGateKeySchema.options,
+  subsidy_gates_state_check: SubsidyGateStateSchema.options,
+  subsidy_gates_submitted_check: ['pending'],
+  subsidy_gates_decided_check: ['approved', 'rejected'],
+  subsidy_gates_rejection_check: ['rejected'],
+  subsidy_gate_events_event_check: SubsidyGateEventKindSchema.options,
+  subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
+  subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
+  subsidy_gate_events_reason_check: ['reject'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

@@ -18,8 +18,8 @@ export const ExpenseLineInput = z
     spentOn: DateOnlySchema,
     amount: MoneySchema,
     description: z.string().trim().min(2).max(200),
-    /** `receipt` files already completed through `/files/:id/complete`. */
-    receiptFileIds: z.array(IdSchema).min(1).max(5),
+    /** The line's `expense_receipt` photo, already completed through `/files/:id/complete`. */
+    receiptFileId: IdSchema,
   })
   .strict();
 export type ExpenseLineInput = z.infer<typeof ExpenseLineInput>;

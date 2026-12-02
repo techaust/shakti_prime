@@ -12,6 +12,7 @@ import {
   type PipeMaterial,
   type PumpType,
   type Segment,
+  type StaffRoleKey,
   type SubsidyScheme,
   type SupplySource,
 } from '@shakti/contracts';
@@ -102,6 +103,9 @@ export interface WorkshopDefaults {
     readonly standardSteps: readonly string[];
     // J5 scheduling board
     readonly schedule: ScheduleDefaults;
+    // J9 visit booking
+    /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
+    readonly visitMinutes: number;
   };
   // U2 purchase orders
   readonly procurement: {
@@ -182,6 +186,40 @@ export interface WorkshopDefaults {
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
   };
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
+  readonly attendance: {
+    /**
+     * The geofence of an office or hub, and of a visit's site, in metres, when HR names no other
+     * radius for a site: a check-in farther than this, or with a fix less precise, is marked for
+     * review (HR-1).
+     */
+    readonly geofenceMetres: number;
+    /** Days a check-in's selfie is kept; then the files sweep removes its bytes (HR-1, DPDP). */
+    readonly selfieDays: number;
+  };
+  readonly expenses: {
+    /**
+     * The most one line of each category may claim before it is flagged `over_limit` for the
+     * approver, in rupees as `numeric(14,2)` text; null is no limit. None until HR-3 answers.
+     */
+    readonly categoryLimits: Readonly<
+      Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
+    /**
+     * FN5 (docs/03-roadmap-appendix/phase5.md §8.1, HR-3): a role's own limit for a category, in
+     * rupees as `numeric(14,2)` text, which takes the place of `categoryLimits` for a person in that
+     * role; a line takes the highest limit any of the person's roles in the claim's company has.
+     * None until HR-3 answers.
+     */
+    readonly roleLimits: Readonly<
+      Partial<
+        Record<
+          StaffRoleKey,
+          Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>
+        >
+      >
+    >;
+  };
   readonly retention: {
     /**
      * Months after its last activity when an unqualified lead with no transaction is anonymised
@@ -227,6 +265,12 @@ export interface WorkshopDefaults {
      * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
      */
     readonly projectYears: number;
+    /**
+     * AU1: days an agent run's trace (its masked prompts and answers) is kept, then the
+     * database's daily sweep removes it (`agent-run-traces-purge`, whose days a security test
+     * keeps equal to this). At least 1.
+     */
+    readonly agentTraceDays: number;
   };
 }
 
@@ -458,6 +502,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       bufferMin: 15,
       workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
     },
+    // J9 visit booking
+    /**
+     * Phase 4 design §8.2 (PROJ-4): a visit the WhatsApp assistant offers a customer lasts two
+     * hours, until the project manager gives the usual length of a site visit; a person booking
+     * on the board chooses the length themselves.
+     */
+    visitMinutes: 120,
   },
   // U2 purchase orders
   procurement: {
@@ -775,6 +826,17 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncCursorDays: 30,
     finishedProjectDays: 7,
   },
+  // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
+  // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
+  attendance: {
+    geofenceMetres: 200,
+    selfieDays: 90,
+  },
+  expenses: {
+    categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+    // FN5: no role's limit until HR-3 answers.
+    roleLimits: {},
+  },
   retention: {
     unqualifiedLeadMonths: 24,
     /**
@@ -808,5 +870,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * records and sales orders), a named default pending the CA (phase 4 design §5).
      */
     projectYears: 8,
+    /**
+     * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
+     */
+    agentTraceDays: 30,
   },
 };

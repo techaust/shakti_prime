@@ -6,6 +6,7 @@ import {
   actionTypeName,
   agentFieldName,
   agentSummaryName,
+  formatShare,
   inboxKeyAction,
   moneyFromPaise,
   paiseFromRupees,
@@ -79,5 +80,13 @@ describe('the spending limit in rupees', () => {
     expect(rupeesFromPaise(null)).toBe('');
     expect(moneyFromPaise(125_050)).toBe('1250.50');
     expect(moneyFromPaise(7)).toBe('0.07');
+  });
+});
+
+describe('the share of decisions (AU1)', () => {
+  it('reads as a percentage, to one place at most', () => {
+    expect(formatShare(0.95)).toBe('95%');
+    expect(formatShare(0.9524)).toBe('95.2%');
+    expect(formatShare(1)).toBe('100%');
   });
 });

@@ -161,6 +161,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.loan.create': { reference: AADHAAR },
   'crm.loan.sanction': { reference: AADHAAR },
   'crm.loan.disburse': { reference: AADHAAR },
+  // J4: the portal's application number and the electricity consumer number are long numbers.
+  'projects.subsidy.application.update': { portalApplicationNo: AADHAAR, consumerNo: AADHAAR },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
