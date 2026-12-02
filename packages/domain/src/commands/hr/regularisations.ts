@@ -184,7 +184,7 @@ export const requestRegularisation = defineCommand({
     }
     transition(
       regularisationMachine,
-      { state: null, employeeUserId: person.userId, requestedBy: null },
+      { state: null, employeeUserId: person.userId, callerAsked: true },
       'request',
       { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
     );
@@ -251,7 +251,7 @@ async function decide(
       {
         state: state as RegularisationState,
         employeeUserId: found.person.userId,
-        requestedBy: found.row.requestedBy,
+        callerAsked: found.row.requestedBy === ctx.principal.id,
       },
       event,
       { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },

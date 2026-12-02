@@ -164,6 +164,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `hr.employee.write` / `.attendance.manage` / `.leave.approve` / `.incentive.manage` | all | entity (leave) | team (leave) | – | – | – | – | – | – | – | all |
 | `hr.leave.request` | own | own | own | own | own | own | own | own | own | own | own |
 | `hr.attendance.record` | own | own | own | own | own | own | own | own | own | own | own |
+| `hr.attendance.read` | all | entity | team | – | – | – | – | entity | – | – | all |
 | `hr.export` | all | – | – | – | – | – | – | – | – | all | all |
 | `knowledge.vault.read.staff` | all | all | all | all | all | all | all | all | all | all | all |
 | `knowledge.vault.read.management` | all | all | – | – | – | – | – | – | – | all | – |

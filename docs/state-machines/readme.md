@@ -35,6 +35,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
+| Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
 
 ## Workshop defaults
 
@@ -71,6 +72,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.workingDaysPerMonth` | 26 |
 | `hr.graceMinutes` | 10 |
 | `hr.halfDayUnderHours` | 4 |
+| `hr.missingCheckOut` | half_day |
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |

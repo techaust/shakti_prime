@@ -8,8 +8,8 @@ export interface RegularisationRecord {
   state: RegularisationState | null;
   /** The sign-in of the person whose day it is; null for staff with no sign-in. */
   employeeUserId: string | null;
-  /** Who asked for the correction: the person, or HR for them; null before it is asked. */
-  requestedBy: string | null;
+  /** The caller asked for the correction (the command works it out from `requested_by`). */
+  callerAsked: boolean;
 }
 
 type G = Guard<RegularisationRecord, Record<string, never>>;
@@ -21,7 +21,7 @@ const notOwnDay: G = {
     if (record.employeeUserId !== null && record.employeeUserId === actor.principal.id) {
       return { code: 'forbidden', reason: 'regularisation_own_decision' };
     }
-    return record.requestedBy === actor.principal.id
+    return record.callerAsked
       ? { code: 'forbidden', reason: 'regularisation_own_request' }
       : undefined;
   },
@@ -29,10 +29,8 @@ const notOwnDay: G = {
 
 const askedByCaller: G = {
   description: 'the caller asked for the correction',
-  check: (record, { actor }) =>
-    actor.kind === 'principal' && record.requestedBy === actor.principal.id
-      ? undefined
-      : { code: 'forbidden', reason: 'regularisation_cancel_not_yours' },
+  check: (record) =>
+    record.callerAsked ? undefined : { code: 'forbidden', reason: 'regularisation_cancel_not_yours' },
 };
 
 /** A request to correct a day of attendance (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01). */
