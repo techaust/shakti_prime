@@ -397,3 +397,98 @@ Read `git diff b1757d2e0..9897f43fe` (766fe80e3, f2e06f331, 9897f43fe) against t
 - The journeys (`e2e/expense-approval.spec.ts`): this session cannot sign in, so they were checked by reading only.
 - No screenshots seen.
 - The whole `pnpm test:security`, typecheck and whole-repository lint: the builder reports them green.
+
+## Integration
+
+### Integration ahead-prep after J9, 02-12-2026, cloud (an agent of the lead session, the lead's VM, worktree `/home/user/shakti-wt/fn5-expense-approval`, branch `prep/fn5-expense-approval`, Postgres 54331, app 3031; integrate.sh on 54340): prepped
+**Verdict: prepped.** Every `integrate.sh` part ends INTEGRATION PARTIAL, and all three projects' journeys pass in both the update and the verify run. The merge broke one thing: three shared pages' script budgets, now raised by 1 kB. One layout point of the slice's own, which no test catches, is below.
+
+**Merges** (§5, premerge `43fe87a03`):
+1. `origin/main` at `7e0c3bd86` (#349 F4, #350): already in the branch, so `git merge` answered "Already up to date" and made no commit.
+2. `prep/j9-visit-booking` at `411ceee36` (AU1's head, TC3's prepped head and J9's), taken by the merge commit `e218f5428`.
+   - Conflicts:
+     - `client-namespaces.ts` (by hand): `/finance` loads `collections`, `common`, `finance`, `reconciliation`, `stockValuation`, with TC3's and FN5's comments.
+     - `en.json` (`merge-json.py`): no key changed on both sides.
+     - `copy-lint.config.json` (`merge-copylint.py`): every key of both sides kept, 374 keys, none twice. The helper matches only a hunk that ends `>>>>>>> origin/main`, so the marker was renamed to that first.
+     - `docs/data/*`: J9's, then `pnpm db:docs`.
+     - The journal and snapshots 0320 to 0323: `renumber-migrations.mjs`.
+   - `pnpm install --offline --frozen-lockfile` ("Lockfile is up to date"), then `node tools/integration/renumber-migrations.mjs 411ceee36 43fe87a03`.
+   - `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` regenerated.
+   - `.env` already holds every key of `.env.example`, and every URL stays on 54331.
+
+**Migrations:** `0320_fn5_expense_approval` → `0332`, `0321_fn5_expense_approval_rls` → `0333`, `0322_fn5_expense_team_list` → `0334`, `0323_fn5_expense_guard_steps` → `0335`.
+- Journal times come after `0331_j9_recheck_fixes`'s.
+- Each SQL file is byte for byte as before (diffed).
+- No stale `03xx_fn5_*` file was left, and the journal ends 0329, 0330, 0331 (J9), then 0332 to 0335 (FN5).
+- `05-database.md` cites the new numbers: the five FN5 functions (0333, 0334), and `job_cost_entries`, `expense_reimbursements` (0332, 0333), `expense_claims` (FN5 0332, 0333, 0335) and `expense_lines` (FN5 0332, 0333). AU1's `agent_run_traces` keeps its 0322.
+- No migration or code comment cites an FN5 number (0333's mention of F4's 0318 stays true).
+
+**Redefinitions checked against the merged tree's latest**
+| Definition | Latest before FN5 | Result |
+|---|---|---|
+| `app.expense_claims_guard()` (0333, then 0335) | F4's 0318 | No migration of AU1, TC3 or J9 (0320 to 0331) touches it. Every line of 0318's guard is in 0335 (diff: no line of 0318 missing). 0335 differs from 0333 only in the fix round's changes (the own-claim check only for the three decisions). |
+| `app.platform_only_permissions()`, `app.role_may_hold()` | J9's 0328 (after TC3's 0325, AU1's 0321) | FN5 does not redefine them (grep of 0332 to 0335). |
+| `app.file_purpose_grant()`, `files_purpose_check` | F4's 0318 | Not redefined; 0333 only adds the `files_expense_receipt_approver_read` policy and says they stay as they are. |
+| The notice checks, `app.notice_executives()` | AU1's 0323 | Not touched by FN5. |
+| FN5's checks and keys (`expense_claims_*_check`, `expense_lines_*_check`, `job_cost_entries_project_fk` and `_so_fk`, `expense_claims_reimbursement_fk`) | — | All on F4's or FN5's own tables. No AU1, TC3 or J9 migration touches `expense_*` or `job_cost_entries`. |
+| Shared lists | — | None of FN5's added lines is used twice: the testing lists, matrix fixture, enum-sync, grants, registry, domain index, contracts, `nav.ts`, `audit.ts`, `contract-values.ts`, reader parity, agent refusals and workshop defaults. The repeats found are separate lists (`EXPENSE_CLAIM_STATES` beside `EXPENSE_APPROVAL_VIEWS`; the expenses menu entry and My expenses' share an icon). Journey users: no key or email twice. |
+
+Typecheck right after the merge: 12 tasks successful.
+
+**`integrate.sh`** (fresh Postgres on 54340, each part through `heavy.sh`, in the background):
+- `install lint format copylint generated typecheck`: INTEGRATION PARTIAL, every step rc=0.
+- `unit`: INTEGRATION PARTIAL. Results:
+  - db: 16 files, 196 tests.
+  - contracts: 27 files, 349 tests.
+  - domain: 136 files, 3466 tests.
+  - web: 190 files, 1399 passed and 1 skipped.
+  - tokens: 3 files, 146 tests.
+  - ui: 11 files, 107 tests.
+  - copy-lint: 1 file, 17 tests.
+  - voice: 5 files, 49 tests.
+  - voice-agent: 5 files, 23 tests.
+  - tally-connector: 11 files, 68 passed and 1 skipped.
+- `security dbverify`: INTEGRATION PARTIAL. Results:
+  - db: 85 files, 2632 tests.
+  - domain: 139 files, 2044 tests.
+  - web: 52 files, 595 passed and 2 skipped.
+  - `db:verify`: "db: every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`: the first run failed at `jsbudget` only. Three pages that are not FN5's were at their budgets:
+  - `/inventory/stock/[entityId]/[itemId]`: 252.0 kB, budget 252.
+  - `/catalogue`: 251.0 kB, budget 251.
+  - `/admin/activity`: 242.0 kB, budget 242.
+
+  Each passed beside J9's, TC3's and AU1's menu entries before the merge; FN5's Expense claims menu entry is what pushes them over. `48ecec78c` raises each by 1 kB, with the reason, as J9's `/admin/agents` raise did. The rerun was INTEGRATION PARTIAL:
+  - The audit found 5 moderate advisories, all already reviewed and ignored.
+  - The build passed.
+  - js-budget: "Every page is within its budget (102 pages)".
+  - gitleaks: 145 commits, no leaks.
+- FN5's three budget entries (`/finance/expenses` 245, measured 232.9; `/finance/expenses/[id]` 241, measured 229.5; `/finance/expenses/reimbursements` 242, measured 229.9) are new pages, not raises. Every page must name its own, so none could be dropped. FN5 raises no existing page's budget.
+
+**Journeys and Linux baselines** (`e2e:snap`, each run on a fresh 54331 from `fresh-db.sh`)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 303 passed, 1 skipped; 3 new and 15 changed pictures | 303 passed, 1 skipped; nothing changed |
+| desktop-dark | 287 passed, 17 skipped; 3 new and 15 changed | 287 passed, 17 skipped; nothing changed |
+| phone | 287 passed, 17 skipped; 3 new and 4 changed | 287 passed, 17 skipped; nothing changed |
+
+Pictures (`44ec9a6db` desktop-light, `e9eca7f49` desktop-dark, `6f4ddf056` phone). Each new picture was opened, and each changed one was compared with its old one by pixel diff and by eye:
+- New, all three projects: `expense-approval.spec.ts`'s `expense-claims-waiting`, `expense-claim-waiting` and `expense-payments`.
+  - The waiting list and claim are Neha Saini's claims. The totals are offset per project (₹1,430.00, ₹1,431.00, ₹1,432.00).
+  - The dates and the Month field are masked.
+  - The payments page shows the seeded paid month (1 claim, ₹1,111.00).
+- Changed on desktop (light and dark, 15 each): the Expense claims menu entry.
+  - Eleven pictures differ only in the menu's masked block, which is 34 px taller (one more entry): `admin.spec.ts/design`, `agents.spec.ts/admin-agents`, `finance.spec.ts/finance-order-payments-accounts`, `imports.spec.ts/imports-identity-left-out` and `imports-job`, `integrations.spec.ts/integration-health`, `inventory.spec.ts/stock-hubs`, `leads.spec.ts/leads-new-teamLead` (the team lead holds `finance.expense.approve:team`), `pipelines.spec.ts/settings-pipelines`, `projects.spec.ts/project-page` and `schedule.spec.ts/schedule-board-day`. Dark's `leads-new-teamLead` also has 95 scattered pixels off by 1 in one channel, which is rendering noise.
+  - The four `targets.spec.ts` home screens (`home-accounts`, `home-executive`, `home-general-manager`, `home-team-lead`) gain the "Expense claims" tile ("Approve the expense claims waiting for you and pay each month."), and the tiles after it move one place.
+- Changed on phone (4): the same four home screens, each 110 px taller for the tile.
+- No other picture changed.
+
+**Layout point (the slice's own, not the merge; no test fails):** on `expense-claim-waiting`, the over-limit badge "₹250.00 over the limit of ₹1,000.00" does not fit.
+- On desktop, it runs under the "Open receipt" button, and the amount's last digits are hidden ("₹1,000.0").
+- On phone, it runs a few pixels past the card's right edge.
+
+A fix (letting the badge wrap, or giving the limit column more room) needs the three pictures remade.
+
+**Commits:** the merge `e218f5428`, the budgets `48ecec78c`, and the pictures `44ec9a6db`, `e9eca7f49` and `6f4ddf056`. Before this entry the tree was `f90c90fe888547803270c632caafc625cc4a9cc3` (`6f4ddf056`). The final tree, with this entry, is in the report to the lead.
+
+**Next:** once J9 has merged, the lead merges `main` into `feat/fn5-expense-approval`, takes this resolution (`git checkout prep/fn5-expense-approval -- .`) and compares the trees. `js-budget.json` is a checks file, so the pull request waits for the owner's `checks-ok`.
