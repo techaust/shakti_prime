@@ -287,7 +287,13 @@ Read: the brief, phase4 §8.3, `git diff origin/main...feat/j10-discom-packs` (7
   - The e2e reset of J4 removes its packs under `session_replication_role = replica`, so the guard and the foreign key do not block it.
 - **Documents:** DATABASE §4.1, §6.6, §7 (indexes and retention beside J1's projects), SECURITY, the Built (J10) record, `print.md`'s Numbers, `db:docs` and `machines:docs` (`build_pack` in use on submit and resubmit) match the code.
 
-**Security suite on this slot's database (Postgres 54331, migrated and seeded by the suite):** see the line below.
+**Security suite, run through the lock on this slot's database** (Postgres 54331; the suite migrated and seeded it, and the migration records did not block it):
+- db: 88 files, 2,776 passed, `discom-packs.test.ts` 7;
+- domain: 142 files, 2,082 passed, `commands/discom-packs.test.ts` 6, the reader-parity and agent-sweep entries included;
+- web: 53 files, 597 passed and 2 skipped, `discom-pack-render.test.ts` 2;
+- the web print unit tests: 8 files, 83 passed.
+
+The `audit.write_failed` lines in the domain log come from the suites' own denied-command cases and are not J10's.
 
 **Not checked:**
 - The journeys and the print snapshot: this session cannot sign in. I read `discom-packs.spec.ts` and the `print.spec.ts` case, and I did not run either.
