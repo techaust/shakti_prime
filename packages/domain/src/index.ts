@@ -1323,6 +1323,7 @@ export {
   readQuoteToOrder,
   readReport,
   readStockValuationReport,
+  readSubsidyStatus,
 } from './queries/reports/index';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { bindVisitOffer } from './commands/projects/visit-bind';

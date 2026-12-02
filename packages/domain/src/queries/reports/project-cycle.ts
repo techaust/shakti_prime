@@ -1,7 +1,19 @@
-import { ProjectCycleDto, ProjectCycleInput, REPORT_ROWS_MAX } from '@shakti/contracts';
+import {
+  ProjectCycleDto,
+  ProjectCycleInput,
+  REPORT_ROWS_MAX,
+  SUBSIDY_GATE_KEYS,
+} from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
-import { capRows, inPeriod, reportPeriod, requireReport, type ReportCtx } from './shared';
+import {
+  capRows,
+  inPeriod,
+  numberOrNull,
+  reportPeriod,
+  requireReport,
+  type ReportCtx,
+} from './shared';
 
 /**
  * The projects of a report's period: started (made) in the period in one company, other than
@@ -23,6 +35,12 @@ export function periodProjectsSql(entityId: number, period: { start: string; end
  * (the last step done earlier in the flow, or the project's start) to it being done. Skipped
  * steps are counted and left out of the median. `reports.read` and `projects.read`; row security
  * decides the projects.
+ *
+ * After J4 (point 10), each subsidy gate of those projects (J4's `subsidy_gates`, the
+ * `subsidy_gate` machine) in the gates' order: how many are approved, returned, waiting for an
+ * answer and not sent yet, and the median days from a gate's last sending (`submitted_at`) to its
+ * answer (`decided_at`, the approval or the return), the gates without an answer counted and left
+ * out of the median as open steps are. A gate is read with its project (`subsidy_gates_read`).
  */
 export async function readProjectCycle(
   ctx: ReportCtx,
@@ -67,6 +85,27 @@ export async function readProjectCycle(
       sql`select count(*)::int as n from (${periodProjectsSql(input.entityId, period)}) p`,
     ) as unknown as Promise<{ n: number }[]>,
   ]);
+  const gates = (await ctx.tx.execute(sql`
+    with p as materialized (${periodProjectsSql(input.entityId, period)})
+    select g.gate,
+           count(*) filter (where g.state = 'approved')::int as approved,
+           count(*) filter (where g.state = 'rejected')::int as returned,
+           count(*) filter (where g.state = 'submitted')::int as waiting,
+           count(*) filter (where g.state = 'pending')::int as not_sent,
+           round(percentile_cont(0.5) within group (
+             order by greatest(extract(epoch from g.decided_at - g.submitted_at), 0) / 86400
+           ) filter (where g.state in ('approved', 'rejected'))::numeric, 1)::text as median_days
+      from p
+      join subsidy_gates g on g.project_id = p.id and g.entity_id = ${input.entityId}
+     group by g.gate
+     order by array_position(${`{${SUBSIDY_GATE_KEYS.join(',')}}`}::text[], g.gate)`)) as unknown as {
+    gate: string;
+    approved: number;
+    returned: number;
+    waiting: number;
+    not_sent: number;
+    median_days: string | null;
+  }[];
   const capped = capRows(rows, REPORT_ROWS_MAX.project_cycle);
   return ProjectCycleDto.parse({
     report: 'project_cycle',
@@ -82,6 +121,14 @@ export async function readProjectCycle(
       skipped: r.skipped,
       open: r.open,
       medianDays: r.median_days === null ? null : Number(r.median_days),
+    })),
+    gates: gates.map((g) => ({
+      gate: g.gate,
+      approved: g.approved,
+      returned: g.returned,
+      waiting: g.waiting,
+      notSent: g.not_sent,
+      medianDays: numberOrNull(g.median_days),
     })),
     truncated: capped.truncated,
   });

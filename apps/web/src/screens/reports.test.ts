@@ -1,4 +1,11 @@
-import type { FulfilmentDto, FunnelDto, LoanStatusDto, QuoteToOrderDto } from '@shakti/contracts';
+import type {
+  FulfilmentDto,
+  FunnelDto,
+  LoanStatusDto,
+  ProjectCycleDto,
+  QuoteToOrderDto,
+  SubsidyStatusDto,
+} from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { navRequires } from '../nav';
@@ -19,6 +26,8 @@ const words: ReportWords = {
   noneOf: (group) => `no ${group}`,
   segment: (segment) => `segment ${segment}`,
   loanState: (state) => `loan ${state}`,
+  stage: (stage) => `stage ${stage}`,
+  gate: (gate) => `gate ${gate}`,
   step: (step) => step.title ?? `step ${step.key}`,
   totals: 'All',
 };
@@ -201,5 +210,86 @@ describe('reportTable and reportCsv', () => {
       { kind: 'count', value: 3 },
       { kind: 'decimal', value: 9 },
     ]);
+  });
+
+  it('counts the subsidy applications by stage, with the longest wait in the totals (J4)', () => {
+    const report: SubsidyStatusDto = {
+      report: 'subsidy_status',
+      entityId: 1,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      truncated: false,
+      applications: 3,
+      rows: [
+        { stage: 'feasibility', applications: 2, oldestDays: 6 },
+        { stage: 'cancelled', applications: 1, oldestDays: 2 },
+      ],
+    };
+    const table = reportTable(report, words);
+    expect(table.columns.map((c) => c.heading)).toEqual([
+      '[stage]',
+      '[applications]',
+      '[oldestDays]',
+    ]);
+    expect(table.second).toBeUndefined();
+    const csv = reportCsv(table);
+    expect(csv).toBe(
+      '[stage],[applications],[oldestDays]\r\nstage feasibility,2,6\r\nstage cancelled,1,2\r\nAll,3,6\r\n',
+    );
+  });
+
+  it('writes project cycle’s subsidy gates as a second table after its steps (J4)', () => {
+    const report: ProjectCycleDto = {
+      report: 'project_cycle',
+      entityId: 1,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      truncated: false,
+      projects: 2,
+      rows: [
+        {
+          key: 'site_survey',
+          title: null,
+          position: 1,
+          done: 2,
+          skipped: 0,
+          open: 0,
+          medianDays: 1.5,
+        },
+      ],
+      gates: [
+        {
+          gate: 'portal_registration',
+          approved: 2,
+          returned: 0,
+          waiting: 0,
+          notSent: 0,
+          medianDays: 2,
+        },
+        { gate: 'net_metering', approved: 0, returned: 0, waiting: 1, notSent: 1, medianDays: null },
+      ],
+    };
+    const table = reportTable(report, words);
+    expect(table.second?.columns.map((c) => c.heading)).toEqual([
+      '[gate]',
+      '[approved]',
+      '[returned]',
+      '[waiting]',
+      '[notSent]',
+      '[answerDays]',
+    ]);
+    expect(reportCsv(table)).toBe(
+      [
+        '[step],[done],[skipped],[open],[medianDays]',
+        'step site_survey,2,0,0,1.5',
+        '',
+        '[gate],[approved],[returned],[waiting],[notSent],[answerDays]',
+        'gate portal_registration,2,0,0,0,2',
+        'gate net_metering,0,0,1,1,',
+        '',
+      ].join('\r\n'),
+    );
+    // A period with no PM Surya Ghar project has no second table.
+    expect(reportTable({ ...report, gates: [] }, words).second).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@ import { SegmentSchema } from '../crm/enums';
 import { CustomerLoanStateSchema } from '../crm/loans';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StockValuationDto } from '../inventory/stock';
+import { SUBSIDY_GATE_KEYS, SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
 
 /**
  * RP1a the report library (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), §5, PRD RPT-01
@@ -23,6 +24,8 @@ export const REPORT_KEYS = [
   'fulfilment',
   'project_cycle',
   'loan_status',
+  // J4's part (point 10): the PM Surya Ghar applications by stage.
+  'subsidy_status',
   'stock_valuation',
 ] as const;
 export const ReportKeySchema = z.enum(REPORT_KEYS);
@@ -43,6 +46,8 @@ export const REPORT_ROWS_MAX = {
   fulfilment: 10,
   project_cycle: 200,
   loan_status: 20,
+  // One row per stage of the flow.
+  subsidy_status: 20,
   stock_valuation: 2000,
 } as const satisfies Record<ReportKey, number>;
 
@@ -251,6 +256,25 @@ export const ProjectCycleRowDto = z
   .strict();
 export type ProjectCycleRowDto = z.infer<typeof ProjectCycleRowDto>;
 
+/**
+ * One subsidy gate (J4's part, point 10) of the PM Surya Ghar projects started in the period: how
+ * many are approved, returned (rejected, not yet sent again), waiting for the portal's or the
+ * DISCOM's answer, and not sent yet, and the median days from a gate's last sending to its answer
+ * (approved or returned), as a step's are counted: gates without an answer are counted and left
+ * out of the median, which is null when none was answered.
+ */
+export const ProjectCycleGateRowDto = z
+  .object({
+    gate: SubsidyGateKeySchema,
+    approved: count,
+    returned: count,
+    waiting: count,
+    notSent: count,
+    medianDays: z.number().min(0).nullable(),
+  })
+  .strict();
+export type ProjectCycleGateRowDto = z.infer<typeof ProjectCycleGateRowDto>;
+
 export const ProjectCycleDto = z
   .object({
     report: z.literal('project_cycle'),
@@ -258,6 +282,8 @@ export const ProjectCycleDto = z
     /** The projects started in the period, other than cancelled ones. */
     projects: count,
     rows: z.array(ProjectCycleRowDto).max(REPORT_ROWS_MAX.project_cycle),
+    /** J4's gates, in their order; none when no project of the period follows the subsidy flow. */
+    gates: z.array(ProjectCycleGateRowDto).max(SUBSIDY_GATE_KEYS.length),
   })
   .strict();
 export type ProjectCycleDto = z.infer<typeof ProjectCycleDto>;
@@ -283,6 +309,31 @@ export const LoanStatusDto = z
   })
   .strict();
 export type LoanStatusDto = z.infer<typeof LoanStatusDto>;
+
+// Subsidy status (J4's part, point 10).
+
+export const SubsidyStatusFilters = z.object({ ...PeriodFilters }).strict();
+export const SubsidyStatusInput = SubsidyStatusFilters.extend({ entityId: EntityIdSchema }).strict();
+export type SubsidyStatusInput = z.input<typeof SubsidyStatusInput>;
+
+/**
+ * The PM Surya Ghar applications opened in the period now at one stage of the flow, and the
+ * oldest's whole days at it.
+ */
+export const SubsidyStatusRowDto = z
+  .object({ stage: SubsidyStageSchema, applications: count, oldestDays: count.nullable() })
+  .strict();
+export type SubsidyStatusRowDto = z.infer<typeof SubsidyStatusRowDto>;
+
+export const SubsidyStatusDto = z
+  .object({
+    report: z.literal('subsidy_status'),
+    ...PeriodAnswer,
+    rows: z.array(SubsidyStatusRowDto).max(REPORT_ROWS_MAX.subsidy_status),
+    applications: count,
+  })
+  .strict();
+export type SubsidyStatusDto = z.infer<typeof SubsidyStatusDto>;
 
 // Stock valuation: the existing view (`readStockValuation`, `finance.cost.read`), downloaded.
 
@@ -334,6 +385,13 @@ export const ExportReportInput = z.discriminatedUnion('report', [
     .strict(),
   z
     .object({
+      report: z.literal('subsidy_status'),
+      entityId: EntityIdSchema,
+      filters: SubsidyStatusFilters,
+    })
+    .strict(),
+  z
+    .object({
       report: z.literal('stock_valuation'),
       entityId: EntityIdSchema,
       filters: StockValuationFilters,
@@ -350,6 +408,7 @@ export const ReportDto = z.discriminatedUnion('report', [
   FulfilmentDto,
   ProjectCycleDto,
   LoanStatusDto,
+  SubsidyStatusDto,
   StockValuationReportDto,
 ]);
 export type ReportDto = z.infer<typeof ReportDto>;

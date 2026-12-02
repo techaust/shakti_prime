@@ -16,6 +16,7 @@ import {
   reportTable,
   type PeriodReportKey,
   type ReportCell,
+  type ReportTable,
 } from '../../screens/reports';
 import { formText } from '../screens/form-data';
 import { useReportWords } from './use-report-words';
@@ -36,10 +37,22 @@ function shown(cell: ReportCell): string {
   }
 }
 
+/** A table's columns as the grid shows them, the first naming the row. */
+function gridColumns(table: ReportTable): DataGridColumn<{ key: string; cells: ReportCell[] }>[] {
+  return table.columns.map((column, i) => ({
+    id: column.id,
+    header: column.heading,
+    primary: i === 0,
+    numeric: column.numeric,
+    cell: (row) => shown(row.cells[i] ?? { kind: 'text', value: '' }),
+  }));
+}
+
 /**
  * One report of the library (`/reports/<report>`, RP1a): the company, the period and, where the
  * report offers them, the grouping and the business line, then the report's table with its
- * totals. Every figure is the server's; the page reads again for new filters.
+ * totals, and project cycle's subsidy gates (J4) as a second table under it. Every figure is the
+ * server's; the page reads again for new filters.
  */
 export function ReportScreen({
   report,
@@ -85,15 +98,7 @@ export function ReportScreen({
     router.push(`/reports/${key}?${query.toString()}` as Route);
   }
 
-  const columns: DataGridColumn<{ key: string; cells: ReportCell[] }>[] = table.columns.map(
-    (column, i) => ({
-      id: column.id,
-      header: column.heading,
-      primary: i === 0,
-      numeric: column.numeric,
-      cell: (row) => shown(row.cells[i] ?? { kind: 'text', value: '' }),
-    }),
-  );
+  const columns = gridColumns(table);
   const periodError =
     problem === 'backwards'
       ? t('periodBackwards')
@@ -205,6 +210,15 @@ export function ReportScreen({
             );
           })}
         </dl>
+      )}
+      {table.second === undefined ? null : (
+        <DataGrid
+          caption={t('caption.subsidyGates')}
+          columns={gridColumns(table.second)}
+          rows={table.second.rows}
+          rowKey={(row) => row.key}
+          empty={<EmptyState message={t('empty')} />}
+        />
       )}
     </div>
   );

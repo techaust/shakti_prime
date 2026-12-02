@@ -8,6 +8,7 @@ import { readProjectCycle } from './project-cycle';
 import { readQuoteToOrder } from './quote-to-order';
 import type { ReportCtx } from './shared';
 import { readStockValuationReport } from './stock-valuation';
+import { readSubsidyStatus } from './subsidy-status';
 
 export { readAdRoi } from './ad-roi';
 export { readFulfilment } from './fulfilment';
@@ -16,6 +17,7 @@ export { readLoanStatus } from './loan-status';
 export { readProjectCycle } from './project-cycle';
 export { readQuoteToOrder } from './quote-to-order';
 export { readStockValuationReport } from './stock-valuation';
+export { readSubsidyStatus } from './subsidy-status';
 
 type ExportInput = z.output<typeof ExportReportInput>;
 
@@ -38,14 +40,21 @@ export function readReport(ctx: ReportCtx, input: ExportInput, now: Date): Promi
       return readProjectCycle(ctx, { entityId, ...input.filters }, now);
     case 'loan_status':
       return readLoanStatus(ctx, { entityId, ...input.filters }, now);
+    case 'subsidy_status':
+      return readSubsidyStatus(ctx, { entityId, ...input.filters }, now);
     case 'stock_valuation':
       return readStockValuationReport(ctx, { entityId, asOf: input.filters.asOf });
   }
 }
 
-/** The rows a report's download carries (its file has one line per row). */
+/**
+ * The rows a report's download carries (its file has one line per row): project cycle's file
+ * carries its subsidy gates after its steps.
+ */
 export function reportRowCount(report: ReportDto): number {
-  return report.rows.length;
+  return report.report === 'project_cycle'
+    ? report.rows.length + report.gates.length
+    : report.rows.length;
 }
 
 /** Whether a report answered more rows than it keeps, so its download would be cut short. */

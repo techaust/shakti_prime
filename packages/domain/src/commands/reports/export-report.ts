@@ -1,6 +1,6 @@
 import { DomainError, ExportReportInput, newId, REPORT_KEYS, ReportDto } from '@shakti/contracts';
 import { defineCommand } from '../../command/define-command';
-import { readReport, reportTooLarge } from '../../queries/reports/index';
+import { readReport, reportRowCount, reportTooLarge } from '../../queries/reports/index';
 import { REPORT_GRANT } from '../../queries/reports/shared';
 import { requireEntity } from '../crm/opportunity-shared';
 
@@ -52,7 +52,7 @@ export const exportReport = defineCommand({
       aggregateType: 'report_export',
       aggregateId: newId(),
       entityId: input.entityId,
-      after: { report: report.report, ...filters, rowCount: report.rows.length },
+      after: { report: report.report, ...filters, rowCount: reportRowCount(report) },
     });
     return report;
   },

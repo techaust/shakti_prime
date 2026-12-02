@@ -1506,6 +1506,7 @@ export const REPORT_KEYS = [
   'fulfilment',
   'project_cycle',
   'loan_status',
+  'subsidy_status',
   'stock_valuation',
 ] as const satisfies readonly ReportKey[];
 /** How the funnel groups its leads (`FUNNEL_GROUPS`). */
@@ -1531,5 +1532,6 @@ export const REPORT_ROWS_MAX = {
   fulfilment: 10,
   project_cycle: 200,
   loan_status: 20,
+  subsidy_status: 20,
   stock_valuation: 2000,
 } as const satisfies Record<ReportKey, number>;

@@ -1239,11 +1239,15 @@
       },
       "project_cycle": {
         "title": "Days per project step",
-        "line": "For projects started in the period, how many days each step took after the step before it."
+        "line": "For projects started in the period, how many days each step took after the step before it, and how long each subsidy approval took to be answered."
       },
       "loan_status": {
         "title": "Customer loans by status",
         "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
+      },
+      "subsidy_status": {
+        "title": "Subsidy applications by stage",
+        "line": "PM Surya Ghar applications opened in the period, the stage each is at now, and how long the oldest has waited there."
       },
       "stock_valuation": {
         "title": "Stock value",
@@ -1280,7 +1284,9 @@
       "quote_to_order": "Quotes and orders by group",
       "fulfilment": "Orders and days to deliver by business line",
       "project_cycle": "Days per project step",
-      "loan_status": "Customer loans by status"
+      "subsidyGates": "Days for each subsidy approval",
+      "loan_status": "Customer loans by status",
+      "subsidy_status": "Subsidy applications by stage"
     },
     "groups": {
       "source": "Source",
@@ -1323,7 +1329,15 @@
       "loans": "Loans",
       "oldestDays": "Days the oldest has waited",
       "openOrders": "Still open",
-      "oldestOpenDays": "Days the oldest open order has waited"
+      "oldestOpenDays": "Days the oldest open order has waited",
+      "stage": "Stage",
+      "applications": "Applications",
+      "gate": "Approval",
+      "approved": "Approved",
+      "returned": "Returned",
+      "waiting": "Waiting for approval",
+      "notSent": "Not sent yet",
+      "answerDays": "Usual days from sending to answer (median)"
     }
   },
   "profile": {
@@ -3638,6 +3652,7 @@
         "fulfilment": "Time to deliver orders",
         "project_cycle": "Days per project step",
         "loan_status": "Customer loans by status",
+        "subsidy_status": "Subsidy applications by stage",
         "stock_valuation": "Stock value"
       },
       "reportGroup": {

@@ -110,5 +110,8 @@ export const REPORT_GRANT: Readonly<
     { permission: 'crm.account.read', minScope: 'own' },
     { permission: 'crm.lead.read', minScope: 'own' },
   ],
+  // J4's applications, read with their projects as the Subsidy tab and the subsidy queue read
+  // them (`subsidy_applications_read`).
+  subsidy_status: [{ permission: 'projects.read', minScope: 'own' }],
   stock_valuation: [{ permission: 'finance.cost.read', minScope: 'entity' }],
 };
