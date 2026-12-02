@@ -146,6 +146,7 @@ import type {
   // H2 reservations
   AvailabilityStatus,
   ReservationState,
+  VoiceCommandState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -1321,6 +1322,14 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// VC1 Voice Command mode
+/** The states of a spoken task's proposal (`voice_command` machine). */
+export const VOICE_COMMAND_STATE_VALUES = [
+  'proposed',
+  'confirmed',
+  'discarded',
+] as const satisfies readonly VoiceCommandState[];
 
 // D2 dispatch, challans and the e-way bill gate
 /** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */

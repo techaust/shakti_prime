@@ -173,6 +173,7 @@ import {
   // H2 reservations
   AvailabilityStatusSchema,
   ReservationStateSchema,
+  VOICE_COMMAND_STATES,
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
@@ -377,6 +378,8 @@ import {
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
@@ -582,6 +585,8 @@ describe('the contract values copied for the browser', () => {
     );
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
+    // VC1 Voice Command mode
+    expect(VOICE_COMMAND_STATE_VALUES).toEqual(VOICE_COMMAND_STATES);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);

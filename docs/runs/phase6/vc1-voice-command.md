@@ -5,9 +5,9 @@
 | Branch | `feat/vc1-voice-command` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304). **Built only after AU1 has merged**: the lead merges `main` into this branch before the build lane opens |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): spoken words that become a command run as the person, a model given tools, a new route that takes the voice token, and a table only its speaker may read |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:30 UTC |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the build lane opens once AU1 has merged and the cap allows; the builder takes main in by a merge commit first |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:30 UTC; built on a seat (build lane to the early check), Opus 5.5 at high, 02-12-2026 07:20 to 09:20 UTC |
+| State | early check (02-12-2026): the contracts, the table and its migrations, the machine, the three commands and `listVoiceCommands` are committed with their tests |
+| Next step | the lead reads the early check's diff, then opens the lane for the route, the worker, the screen, the journey and the documents |
 
 ## Brief
 Build [phase6 §5 VC1](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) as written, with [question 8](../../03-roadmap-appendix/phase6.md#2-decisions-for-the-owner) decided as (a): for Executives and General Managers first, a spoken request becomes a proposed action of an existing action type, shown as a card the speaker confirms with a tap. Nothing runs from speech alone, and a confirmed action runs through the same command, permissions and audit as the screen. It is BLUEPRINT §9.2's Command mode and PRD AI-03's third mode. The voice path is V2's as built ([phase2 §7.5](../../03-roadmap-appendix/phase2.md#75-v2-live-voice-teach-and-ask), its latency budget [§9.3](../../03-roadmap-appendix/phase2.md#93-latency-budget-p50-from-mumbai), SECURITY §3.4). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) for the table and [AGENTS §5](../../../AGENTS.md#5-domain-commands) for each command. Points the design leaves open, settled here:
@@ -225,5 +225,52 @@ Phase 6's RP1a, AG1, AG2 and AG3 are briefed in the same push. AG1 and AG2 add a
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, `AGENT_DEFAULTS`, `TALK_PROMPTS`, the permission catalogue and seed, the event catalogue and worker registry, the agent refusal sweep's inputs, `MACHINES_IN_USE`, the file purposes, the print registry, the testing lists and the retention list, `voice-token-routes.test.ts`, `nav.ts`, `tools/copy-lint/copy-lint.config.json`'s button keys, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 02-12-2026, seat (early check), Opus 5.5 at high
+**Stage:** early check (Tier A). `main` (16f1b2195, AU1 #351 and the queue to #355) was taken in by a merge commit first (5ea50e3f8); the branch's migrations are 0336 and 0337, after `main`'s 0335. The screens, the route, the worker, the journey and the documents beyond DATABASE are the next lane's. Skills loaded: `add-table`, `add-command`.
+
+**Built:**
+- Contracts: `packages/contracts/src/commands/voice/commands.ts` (new: `VOICE_COMMAND_ACTION_TYPES`, `VOICE_COMMAND_STATES`, the spoken forms `VoiceSpokenTask`, `VoiceSpokenAssignment` and their union `VoiceCommandSpoken`, `ProposeVoiceCommandInput`, `VoiceCommandProposalDto`, `ConfirmVoiceCommandInput`, `DiscardVoiceCommandInput`, `VoiceCommandDecisionDto`, `ListVoiceCommandsInput`, `VoiceCommandDto`); `command` joins `VOICE_SESSION_MODES`; `VoiceSessionGrant.commandTypes` and `VoiceDispatchMetadata.commandTypes` (the start route passes the grant's through, one line in `apps/web/src/voice/handlers.ts`); `TaskTitle` exported from `commands/crm/tasks.ts` (one word) for the spoken title's bound.
+- Table: `packages/db/src/schema/voice-commands.ts`; migrations `0336_vc1_voice_command.sql` (generated: the table, its indexes, the mode check widened `NOT VALID`) and `0337_vc1_voice_command_rls.sql` (custom: forced row security, the read, insert and update policies, the grants with the column grant on `state`, `decided_at`, `result_id`, `app.voice_command_confirm_minutes()`, the definer `app.voice_command_session_ok()`, the guard trigger `app.voice_commands_guard()`, `set_updated_at`, and `app.drop_anonymised_voice_commands()` on `app.lead_anonymise_scope`).
+- Machine: `packages/domain/src/state-machines/machines/voice-command.ts` (`voice_command`: propose, confirm, discard; the expiry guard refuses a late decision with `voice_command_expired`), in `MACHINES` and `MACHINES_IN_USE`; `docs/state-machines/voice-command.md` generated.
+- Commands (`packages/domain/src/commands/voice/commands.ts`, registered): `voice.command.propose`, `voice.command.confirm`, `voice.command.discard`; the types in `packages/domain/src/commands/voice/command-types.ts` (`VOICE_COMMAND_TYPES` over `actionTypeOf()`, `voiceCommandTypesFor()`, `nameAnswers()`, `indiaInstant()`); `voice.session.start` lists `commandTypes` and refuses a Command session with none (`voice_command_none`).
+- Query: `listVoiceCommands` (`packages/domain/src/queries/voice/commands.ts`).
+- Settings: `AGENT_DEFAULTS.voice.command` (`choicesOffered: 3`, `confirmMinutes: 15`, `historyTurns: 6`, `maxTokens: 600`), each flagged for the owner.
+- Lists: `ENTITY_TABLES`, the matrix fixture rows and rule, `NARROWER`, `enum-sync` (action type, state and the decided check), reader parity, the refusal sweep's three inputs and the voice opt-in of `propose`; the Activity log's three action names, `readings`, the `voiceCommandState` group and `voiceMode.command`; the seven `errors.*` sentences; `VOICE_SESSION_MODE_VALUES`.
+- Documents: DATABASE §6 line for `voice_commands`, the mode list of `voice_sessions`, and §4.1's three definer rows; `docs/data/` regenerated.
+
+**Tests added:** `packages/db/tests/security/voice-commands.test.ts` (7: the read on both pools, the filing and its times, the refused filers, the decision once before expiry, the column grants, the anonymisation, the definers in DATABASE §4.1); `packages/domain/tests/commands/voice-commands.test.ts` (17: the types, the minutes kept equal to the database's, `commandTypes` at the start, nothing runs after `propose`, the assignment unrun, the refusals (no `voice.use`, a person's browser, an agent, an Ask session, a type not held), a lead of another company, two readings and `too_many`, `not_found` for the lead and the person, `self`, a past time, the forms refused (an extra id, an amount, a type not offered, Devanagari), confirm and discard refused to the session and to another person and another company, the confirm run as the person with its audit row and the other reading discarded, the second tap, the assignment confirmed, an expired proposal, a grant taken away, the group discarded and the cards' names, an expired card); `packages/domain/src/commands/voice/command-types.test.ts` (7 cases, 18 tests with the name table); a machine fixture in `machines.test.ts`; `voice-sessions.test.ts`'s mode test changed from "command is refused" to "an unknown mode is refused", with `commandTypes` in the grant.
+
+**Checks:**
+- `pnpm test:security`: db 86 files, 2,643 passed; domain 140 files, 2,060 passed and 1 failed (reader parity did not cover `listVoiceCommands`; added, and `reader-parity.test.ts` then passed 8 of 8); web (run alone after, since turbo stopped at the domain failure) 52 files, 595 passed, 2 skipped.
+- Unit: domain `src` 136 files, 3,466 passed before the new unit file, `src/commands/voice` 18 passed after; contracts 27 files, 349 passed; db 16 files, 196 passed; web 190 files, 1,399 passed, 1 skipped; voice-agent 5 files, 23 passed.
+- `pnpm copy-lint`: clean. `pnpm format:check`: all files use Prettier style. `pnpm db:generate`: no changes. `pnpm db:docs`, `machines:docs`: regenerated.
+- FINAL_CHECKS
+
+**`EXPLAIN (ANALYZE)` under RLS** (as `app_user` with the request settings; 50,070 proposals of 201 people in company 1, the measured person with 40 open ones in groups of two, the rest decided; removed afterwards):
+- the person's open proposals (`listVoiceCommands`, no group): Index Scan on `voice_commands_user_state_created_idx` (user, state), 40 rows, sort, limit 20; 0.22 ms, 10 buffers;
+- a group's readings: Index Scan on `voice_commands_group_idx`, 2 rows; 0.05 ms;
+- confirm and discard's lock of the group (`for update`): Index Scan on `voice_commands_group_idx`, LockRows 2; 1.6 ms (the policy's `app.request_is_person()` once);
+- the resolution's people (`listLeadAssignees`, company 1, 306 roles): Bitmap Index Scan on `user_entity_roles_entity_idx`, memoized role grants, principals by key with `app.user_is_active()`; 4.6 ms;
+- the resolution's leads are `searchLeads` as #339 left it (`app.lead_search_ids()` then the leads under the policies, measured at 50,000 leads in docs/04-architecture-appendix/lists.md), asked for `choicesOffered + 1` = 4 hits.
+
+**Decisions the brief did not settle:**
+- `not_allowed` and the past time are refusals, not outcomes: `forbidden` with `voice_command_not_allowed` and `validation_failed` with `voice_command_time_past`, so the audit row records a denied call. The answer's outcomes are `filed`, `not_found` (with `missing`: `lead` or `person`) and `too_many`. The worker's lines map from these (next lane).
+- Naming another person needs the speaker's own `crm.lead.assign` (both commands ask it); without it the filing is refused `voice_command_not_allowed` before any lookup.
+- A heard name answers a person when every word heard is one of the name's words or, three letters or more, the start of one (`nameAnswers`); the people are `listLeadAssignees`' (at most 500 a company). A reading of the speaker's own name is `self`.
+- Readings are leads × people; more leads than `choicesOffered` answers `too_many` before any person is read.
+- The heard lead is 2 to 80 characters, not 120: the lead search takes at most 80 (`SearchTextSchema`).
+- The words are in Roman script only (Latin letters with accents, digits and `.,'’&()/-`), in the contract, so the worker and the BOS refuse the same forms.
+- `expires_at` is set by the guard trigger from the database's clock and `app.voice_command_confirm_minutes()` (15, kept equal to `AGENT_DEFAULTS.voice.command.confirmMinutes` by a test), whatever the insert names; that is how the insert holds "expires_at from the setting".
+- The insert also requires the session to be in Command mode (in the definer and in the command, `voice_command_session_only`).
+- Confirm takes `{ commandId }` and discard `{ groupId }`, with no company in the input: the request covers the group's companies, and the row security gives only the person's own rows in them. A reading of a group in a company the request does not cover is neither confirmed nor discarded by it (it stays proposed and expires). The action (next lane) will run them in the companies of the group the card lists.
+- The confirm runs the command through `ctx.run` with no inner key; the outer key (the row's id, from the action) makes a double tap answer once, and the machine refuses a second confirm under another key.
+- `result_id` is the `id` of the command's answer: the task, or the lead for an assignment.
+- The audit trail: `propose` records `{ actionType }` as its input (`auditInput`) and `{ actionType, readings }` on the group; confirm and discard record one row per reading decided (`state` before and after).
+- `listVoiceCommands` with no group lists the person's proposed rows whose `expires_at` is later than `confirmMinutes` ago: the open ones, and those expired within as long again, marked `expired`.
+- An index on the lead the input names (`input_json ->> 'opportunityId'`), for the anonymisation trigger, and one on `session_id` (its foreign key), beyond the brief's two.
+- The mode check is widened in the generated migration with `NOT VALID` (the migration rule for a widened check) rather than a custom one; the effect is the same.
+
+**Unfinished, for the next lane:** the route `POST /api/v1/voice/command` and its voice-token list entry, the server actions, the card and mode picker on `/voice`, `VoiceRoomMessage` `command`, the worker (`commandResponder`, `COMMAND_SYSTEM`, the tool use in `packages/voice`, `TALK_PROMPTS`, the dispatch's `command` model settings, `command-sets.test.ts`), the journey and its seed, and SECURITY §3.4, API §3.1, PRD AI-03 and the design's "Built (VC1)" record. Journeys were not run (none yet).
 
 ## Review
