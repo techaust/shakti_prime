@@ -281,7 +281,7 @@
 | 13.1.1 | One set of encodings and parsers | met | UTF-8 JSON with Zod |
 | 13.1.3 | No secrets in API addresses | not met | SR1-L2 |
 | 13.1.4 | Authorisation at the route and the resource | met | each route checks its caller (session, bearer, signature or HMAC), then row security |
-| 13.1.5 | Unexpected content types refused | partly met | SR1 part two (SR1-L9): `refuseNonJson()` (`apps/web/src/request-body.ts`) answers 415 on `/api/v1/auth/mobile/*`, `/api/v1/sync/push` and `/api/v1/ingest/leads`; `/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/*`, `/realtime/token`, `/connector/tally/*` and `/admin/integrations/replay` are a follow-up |
+| 13.1.5 | Unexpected content types refused | partly met | SR1 part two (SR1-L9): `refuseNonJson()` (`apps/web/src/request-body.ts`) answers 415 on `/api/v1/auth/mobile/*`, `/api/v1/sync/push` and `/api/v1/ingest/leads`; `/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/*`, `/realtime/token`, `/connector/tally/*`, `/admin/integrations/replay` and F4's `/attendance/check-in` and `/expenses` are a follow-up |
 | 13.2.1 | Only valid HTTP methods enabled | met | each route exports only its methods |
 | 13.2.2 | JSON schema validation | met | Zod contracts for every body |
 | 13.2.3 | CSRF protection on cookie routes | met | as 4.2.2 |
@@ -308,7 +308,7 @@
 | 14.3.2 | Debug modes off in production | met | `productionConfigProblems()` (`apps/web/src/auth/deps.ts:102`) |
 | 14.3.3 | No version headers | met | `poweredByHeader: false` (`next.config.ts:54`) |
 | 14.4.1 | A content type with its character set | met | Next.js and `Response.json` set it |
-| 14.4.2 | API answers with `Content-Disposition: attachment` | met | SR1 part two (SR1-L9): `apiJson()` (`apps/web/src/api-failure.ts`) sets it on every error envelope and on the JSON answers of the `/api/v1` routes (`apps/web/src/request-body.test.ts`) |
+| 14.4.2 | API answers with `Content-Disposition: attachment` | partly met | SR1 part two (SR1-L9): `apiJson()` (`apps/web/src/api-failure.ts`) sets it on every error envelope and on the JSON answers of the `/api/v1` routes (`apps/web/src/request-body.test.ts`); the answers of F4's `/attendance/check-in` and `/expenses` (`apps/web/src/field-capture/routes.ts`, plain `Response.json`) are a follow-up |
 | 14.4.3 | A Content-Security-Policy | met | per-request nonces (`proxy.ts`, `csp.ts`); JSON routes `default-src 'none'` |
 | 14.4.4 | `X-Content-Type-Options: nosniff` | met | `next.config.ts:13` |
 | 14.4.5 | HSTS | met | two years, sub-domains, preload |
