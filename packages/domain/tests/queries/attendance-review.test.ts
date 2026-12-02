@@ -99,7 +99,7 @@ function read<T>(p: Principal, fn: (ctx: RequestContext) => Promise<T>): Promise
   return asPrincipal(p, fn);
 }
 
-/** Every page of a list, until `found` holds of what was read or the pages end. */
+/** Every page of a list, until the pages end. */
 async function pages<R>(
   p: Principal,
   page: (
@@ -111,7 +111,7 @@ async function pages<R>(
   let cursor: string | null = null;
   for (let i = 0; i < 200; i += 1) {
     const at = cursor;
-    const result = await read(p, (ctx) => page(ctx, at));
+    const result: { rows: R[]; nextCursor: string | null } = await read(p, (ctx) => page(ctx, at));
     all.push(...result.rows);
     if (result.nextCursor === null) break;
     cursor = result.nextCursor;
@@ -122,6 +122,7 @@ async function pages<R>(
 let askerWaiting: { event: string; selfie: string };
 let strangerWaiting: { event: string; selfie: string };
 let leadWaiting: { event: string; selfie: string };
+let reportWaiting: { event: string; selfie: string };
 let askerFix: string;
 let strangerFix: string;
 
@@ -149,6 +150,7 @@ beforeAll(async () => {
   askerWaiting = await checkIn(asker, '2026-10-08 09:30:00', 'office_in', true);
   strangerWaiting = await checkIn(stranger, '2026-10-08 09:30:00', 'office_in', true);
   leadWaiting = await checkIn(lead, '2026-10-08 09:30:00', 'office_in', true);
+  reportWaiting = await checkIn(report, '2026-10-08 09:30:00', 'office_in', true);
   askerFix = await regularisation(asker, '2026-10-07');
   strangerFix = await regularisation(stranger, '2026-10-07');
 });
@@ -263,6 +265,11 @@ describe('listCheckInsToReview', () => {
       });
       expect(find(rows, askerWaiting.event)?.canDecide).toBe(false);
     }
+    // The Project Manager decides for the engineer he manages.
+    const pmRows = await pages(pm.principal, (ctx, cursor) =>
+      listCheckInsToReview(ctx, { entityId: E, cursor }),
+    );
+    expect(find(pmRows, reportWaiting.event)?.canDecide).toBe(true);
   });
 
   it('HR decides for anyone and alone sees the selfie', async () => {
