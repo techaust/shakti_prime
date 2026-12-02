@@ -853,7 +853,19 @@
     "order_voucher_linked": "This order still has its Tally invoice linked.",
     "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
     "milestone_fell_due": "This payment was already due, so it goes back to due.",
-    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally."
+    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally.",
+    "document_sender_not_customer": "This file came from a number that is not the customer's. Check it before you file it.",
+    "document_request_project_closed": "This project is finished or cancelled, so you cannot ask for its documents.",
+    "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
+    "document_request_nothing_missing": "Every document this step needs is already filed.",
+    "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
+    "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
+    "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
+    "document_request_no_consent": "This customer has not agreed to WhatsApp messages. Record their agreement on their page first.",
+    "document_request_missing": "We could not find what was asked of this customer. Refresh the page and try again.",
+    "document_intake_missing": "We could not find this document. Someone may have filed or rejected it already."
   },
   "auth": {
     "signIn": {
@@ -984,7 +996,8 @@
     "myExpenses": "My expenses",
     "settingsChecklists": "Quality checklists",
     "financeExpenses": "Expense claims",
-    "reconciliation": "Reconciliation"
+    "reconciliation": "Reconciliation",
+    "projectsDocuments": "Documents to check"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1108,7 +1121,8 @@
       "myExpenses": "Claim what you spent for work, with a receipt for each spend.",
       "settingsChecklists": "The items each step's quality check asks for",
       "financeExpenses": "Approve the expense claims waiting for you and pay each month.",
-      "reconciliation": "Link the Tally records that could not be matched to their orders."
+      "reconciliation": "Link the Tally records that could not be matched to their orders.",
+      "projectsDocuments": "Check and file the papers customers sent on WhatsApp"
     },
     "progress": {
       "period": {
@@ -2676,7 +2690,17 @@
       "visitRemind": "Visit reminders sent",
       "reconMatch": "Tally entries matched to orders",
       "reconLink": "Tally entry linked to an order",
-      "reconUnlink": "Tally entry unlinked from its order"
+      "reconUnlink": "Tally entry unlinked from its order",
+      "documentRequestCreate": "Asked the customer for documents",
+      "documentRequestDeliver": "Sent the ask for documents on WhatsApp",
+      "documentIntakeReceive": "Took in a document sent on WhatsApp",
+      "documentIntakeScan": "Recorded the safety check of a document",
+      "documentIntakeMask": "Kept the covered copy of a document",
+      "documentIntakeClassify": "Sorted a document sent on WhatsApp",
+      "documentTrialSet": "Changed whether every document waits for a person",
+      "documentIntakeFile": "Filed a document sent on WhatsApp",
+      "documentIntakeReject": "Rejected a document sent on WhatsApp",
+      "documentIntakeView": "Opened a document sent on WhatsApp"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2797,7 +2821,10 @@
       "visitBooked": "Site visit booked for the customer",
       "tallyBatchIngested": "Records arrived from Tally",
       "tallyVouchersTombstoned": "Records removed in Tally",
-      "orderPaid": "Order fully paid"
+      "orderPaid": "Order fully paid",
+      "documentRequestCreated": "Customer asked for documents",
+      "whatsappMediaChecked": "WhatsApp file checked",
+      "documentIntakeRejected": "WhatsApp document rejected"
     },
     "sheet": {
       "title": "{action}",
@@ -3324,7 +3351,15 @@
       "applied": "Amount applied to payments",
       "paidAmount": "Amount paid",
       "undoReason": "Why the link was undone",
-      "matchRefused": "Why it was not linked"
+      "matchRefused": "Why it was not linked",
+      "requirementKeys": "Documents asked for",
+      "intakeState": "Document",
+      "senderIsCustomer": "Sent from the customer's number",
+      "scanClean": "Passed the safety check",
+      "confidencePct": "How sure",
+      "reviewReason": "Why it waits for a person",
+      "documentTrial": "Every document waits for a person",
+      "intakeRejectReason": "Why it was rejected"
     },
     "values": {
       "percent": "{value}%",
@@ -3413,7 +3448,8 @@
         "welcome": "Welcome",
         "opt_out_confirmation": "Stop confirmation",
         "acceptance_code": "Code to accept a quote",
-        "quote_expired": "Quote no longer valid"
+        "quote_expired": "Quote no longer valid",
+        "documents_requested": "Asking for documents"
       },
       "leadChannel": {
         "meta_ads": "Facebook or Instagram ad",
@@ -5463,7 +5499,8 @@
       "projects_cost_write": "Add and reverse project costs",
       "projects_visit_propose": "Offer a customer times for a site visit on WhatsApp",
       "projects_reminders_process": "Remind customers of their site visit the day before",
-      "finance_recon_match": "Match records from Tally to their orders"
+      "finance_recon_match": "Match records from Tally to their orders",
+      "documents_classify": "Sort the documents customers send on WhatsApp"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -7784,7 +7821,18 @@
       "handover": "handover"
     },
     "visitOffer": "Our engineer can visit at one of these times:\n{times}\nReply with the number of the time that suits you, and our team will confirm it.",
-    "visitOfferTime": "{number}. {time}"
+    "visitOfferTime": "{number}. {time}",
+    "documentsRequested": {
+      "electricity_bill": "your latest electricity bill",
+      "identity_proof": "a photo of your Aadhaar card or another identity card",
+      "property_papers": "your property papers",
+      "site_photos": "photos of the place where the system will go",
+      "sanctioned_load_letter": "the sanctioned load letter from the power company",
+      "agreement": "the signed agreement",
+      "commissioning_report": "the commissioning report",
+      "net_meter_certificate": "the net meter certificate",
+      "bank_proof": "a bank passbook page or a cancelled cheque"
+    }
   },
   "voice": {
     "title": "Talk to Shakti",
@@ -8864,6 +8912,87 @@
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
       "savedToast": "Requirement saved."
+    },
+    "intakeState": {
+      "pending": "Received",
+      "scanning": "Being checked",
+      "masked": "Waiting for a person",
+      "ready": "Filed",
+      "rejected": "Rejected"
+    },
+    "reviewReason": {
+      "trial": "Every document waits for a person in the first weeks",
+      "sender_not_customer": "Sent from a number that is not the customer's",
+      "not_sure": "We could not tell what it is",
+      "low_confidence": "We are not sure what it is",
+      "kind_not_requested": "Not one of the documents we asked for",
+      "identity_paper": "It shows an identity or bank number"
+    },
+    "queue": {
+      "title": "Documents to check",
+      "intro": "Papers customers sent on WhatsApp that a person needs to look at before they are filed.",
+      "company": "Company",
+      "empty": "No documents are waiting. Papers customers send on WhatsApp appear here when they need a look.",
+      "listLabel": "Documents waiting for a person",
+      "projectHidden": "A project you cannot open",
+      "received": "Sent on {at}",
+      "suggestion": "We think this is {kind} ({percent}% sure).",
+      "noSuggestion": "We could not tell what this paper is.",
+      "asked": "Asked for at {step}: {documents}.",
+      "sensitive": "Identity or bank paper",
+      "open": "Open",
+      "cannotOpen": "Only people who may see identity and bank papers can open this one.",
+      "fileIt": "File it",
+      "reject": "Reject",
+      "loadMore": "Show more",
+      "fileTitle": "File this document",
+      "fileIntro": "Choose what the paper is and what it was asked for. It is filed for this project's customer.",
+      "kind": "What the paper is",
+      "chooseKind": "Choose one",
+      "requirement": "Filed as",
+      "noRequirement": "None of these",
+      "fileSubmit": "File document",
+      "filedToast": "Document filed.",
+      "rejectTitle": "Reject this document",
+      "rejectIntro": "Say why, so the team knows. The copy we kept is removed; the message stays in the chat.",
+      "reason": "Why it is rejected",
+      "rejectSubmit": "Reject document",
+      "rejectedToast": "Document rejected."
+    },
+    "ask": {
+      "heading": "Documents asked for on WhatsApp",
+      "intro": "Ask the customer on WhatsApp for the papers a step still needs. You can ask once a day for each step.",
+      "allFiled": "Everything this step needs is filed.",
+      "missing": "Still needed: {documents}.",
+      "notAsked": "Not asked yet.",
+      "asked": "Asked on {at}.",
+      "outcome": {
+        "queued": "Sent on WhatsApp.",
+        "no_template": "Not sent: no WhatsApp message for asking is set up.",
+        "template_not_approved": "Not sent: the WhatsApp message is not approved yet.",
+        "no_chat": "Not sent: the customer has no WhatsApp chat with us.",
+        "opted_out": "Not sent: the customer asked us to stop WhatsApp messages.",
+        "no_consent": "Not sent: the customer has not agreed to WhatsApp messages.",
+        "sending": "Being sent."
+      },
+      "fulfilled": "Everything asked for came in.",
+      "replaced": "A newer ask replaced this one.",
+      "askButton": "Ask on WhatsApp",
+      "askLabel": "Ask on WhatsApp for {step}",
+      "askedToast": "Asked the customer on WhatsApp.",
+      "waiting": "{count, plural, one {# document from this customer waits for a person.} other {# documents from this customer wait for a person.}}",
+      "openQueue": "Check documents"
+    },
+    "trial": {
+      "heading": "Documents sent on WhatsApp",
+      "intro": "While this is on, every paper a customer sends on WhatsApp waits for a person, however sure we are of it. Keep it on for the first two weeks of live use, then switch it off so clear papers are filed on their own.",
+      "company": "Company",
+      "label": "Every document waits for a person",
+      "on": "On: every document waits for a person.",
+      "off": "Off: clear papers from the customer's own number are filed on their own.",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "savedToast": "Saved."
     }
   },
   "holds": {
@@ -9136,7 +9265,8 @@
       "milestones": "Steps",
       "subsidy": "Subsidy",
       "qc": "Quality checks",
-      "costs": "Costs"
+      "costs": "Costs",
+      "documents": "Documents"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
