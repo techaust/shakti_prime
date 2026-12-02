@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 4
-updated: 02-12-2026 09:35 UTC
+updated: 02-12-2026 11:08 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -162,3 +162,11 @@ run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates early check
 note: Tier A; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): J4 (#357), D2 and J2 are on main.
+
+lane: 347
+role: review
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: review: fn6-job-costing done
+note: Tier A; built on seat 3 (early check read and accepted by the lead). Check above all: every job cost is written once by its source's trigger in its own transaction and no request role writes one, nothing of cost reaches anyone without finance.cost.read on either pool or through a DTO, export, event, audit value or agent, revenue is the linked sales vouchers' taxable value without GST (cancelled and optional vouchers left out, credit notes lowering it), the budget is fixed at confirmation, the engineer rows' sentence, the backfill's correctness.
