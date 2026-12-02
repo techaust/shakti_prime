@@ -194,3 +194,11 @@ run_file: docs/runs/phase4/j10-discom-packs.md
 wait_for: none
 done_when: report: j10-discom-packs prepped
 note: J10's first prep against main (the lead accepted its fix round 04c7eec3d; no re-check). Take origin/main (e8073244f, RP1a #361, or later) by a merge commit (slice-integration §5): J10's migrations (0341–0343 on the branch) move after main's last (0344, J7's) with renumber-migrations.mjs and journal times after main's. Check every function, check, policy and key J10 redefines against main's latest: files_purpose_check and app.file_purpose_grant() (J6's 0337, or J7's if later: keep every purpose of main and add J10's), app.platform_only_permissions() if touched (J7's 0342 is the latest), the policies on files (J7's files_document_intake_read and the others stay). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: j10-discom-packs prepped.
+
+lane: 370
+role: review
+branch: feat/f3-field-jobs
+run_file: docs/runs/phase4/f3-field-jobs.md
+wait_for: none
+done_when: review: f3-field-jobs done
+note: Tier A review of F3 (built by seat 3), with the slice-reviewer's checklist and the phase4 design's F3 section: the field app's offline sync (F2's engine) for jobs, surveys, photos with place and time, signatures and arrivals; every pushed command is a domain command with its permission, company and conflict rule; the contacts show only the last four digits; a signature is read by people only; the arrival refuses anyone but a person; no Aadhaar or unmasked identity number reaches the phone, a log or a model; the jest suites and FLD-01's offline day; the web's Survey tab, signature line and arrival recorder with axe. Its 0343 corrected 0342's guards on the slot's database: say whether they should be folded at the prep. Run the security suite on your slot's database (it does not use integrate.sh's 54340, so it may run beside lane 367). Write the findings into the run file's Review section, then review: f3-field-jobs done.
