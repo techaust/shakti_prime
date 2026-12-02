@@ -596,6 +596,28 @@ describe('the job sheet', () => {
     } while (row === undefined && cursor !== undefined);
     expect(row?.rollup).toEqual(sheet.rollup);
   });
+
+  it('lists the costs one transaction wrote by kind, then amount, whatever their ids', async () => {
+    const orderId = await orderConfirmedWithoutTriggers([{ itemId: await freshItem(), qty: '1' }]);
+    // One statement, so the three share their time; the ids run opposite to the order expected,
+    // so a list that fell back on the id would show them backwards.
+    const ids = [newId(), newId(), newId()].sort();
+    await asMigrator(
+      (m) => m`
+        insert into job_cost_entries (id, entity_id, so_id, type, amount, incurred_on, ref_type, ref_id,
+                                      created_by)
+        select v.id, ${E}, ${orderId}, v.type, v.amount,
+               (now() at time zone 'Asia/Kolkata')::date, 'project_cost_line', app.uuid_v7(), ${exec.id}
+          from unnest(${ids}::uuid[], array['other', 'labour', 'labour'],
+                      array[1200.00, 3000.00, -3000.00]::numeric[]) as v(id, type, amount)`,
+    );
+    const sheet = await asPrincipal(accounts, (ctx) => getJobCost(ctx, { entityId: E, orderId }));
+    expect(sheet.entries.map((e) => [e.type, e.amount])).toEqual([
+      ['labour', '-3000.00'],
+      ['labour', '3000.00'],
+      ['other', '1200.00'],
+    ]);
+  });
 });
 
 describe('the writers', () => {

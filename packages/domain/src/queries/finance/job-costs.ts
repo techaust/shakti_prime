@@ -391,7 +391,9 @@ export async function getJobCost(
     state: string;
   }[];
   // The costs listed, oldest first, one more than shown to tell whether the list is cut; the
-  // figures come from the order's own sums above, as the list and the totals take them.
+  // figures come from the order's own sums above, as the list and the totals take them. Entries
+  // one transaction wrote share their time and their ids differ only at random, so the kind and
+  // the amount come before the id: rows that could still swap look the same.
   const listed = (await ctx.tx.execute(sql`
     select e.id, e.type, e.amount::text as amount, e.incurred_on::text as incurred_on, e.ref_type,
            e.ref_id, e.project_id, d.dispatch_no, l.kind as charge_kind, l.note as charge_note,
@@ -409,7 +411,7 @@ export async function getJobCost(
       left join warranty_claims w on e.ref_type in ('warranty_replacement', 'warranty_credit')
                                  and w.id = e.ref_id
       left join expense_lines x on e.ref_type = 'expense_line' and x.id = e.ref_id
-     order by e.incurred_on, e.created_at, e.id
+     order by e.incurred_on, e.created_at, e.type, e.amount, e.id
      limit ${JOB_COST_SHEET_ENTRIES_MAX + 1}`)) as unknown as EntryRow[];
   const entries = listed.slice(0, JOB_COST_SHEET_ENTRIES_MAX);
   const [vouchers, engineers] = await Promise.all([
