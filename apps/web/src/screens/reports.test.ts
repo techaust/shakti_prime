@@ -266,7 +266,14 @@ describe('reportTable and reportCsv', () => {
           notSent: 0,
           medianDays: 2,
         },
-        { gate: 'net_metering', approved: 0, returned: 0, waiting: 1, notSent: 1, medianDays: null },
+        {
+          gate: 'net_metering',
+          approved: 0,
+          returned: 0,
+          waiting: 1,
+          notSent: 1,
+          medianDays: null,
+        },
       ],
     };
     const table = reportTable(report, words);

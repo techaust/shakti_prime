@@ -6,7 +6,12 @@ import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { exportReport } from '../../src/commands/reports/export-report';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { readFulfilment, readFunnel } from '../../src/queries/reports/index';
+import {
+  readFulfilment,
+  readFunnel,
+  readProjectCycle,
+  readSubsidyStatus,
+} from '../../src/queries/reports/index';
 import { dayOf, removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
 
 // `reports.report.export` (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), PRD RPT-02,
@@ -227,6 +232,45 @@ describe('reports.report.export', () => {
     expect(
       await failure(data.people.inventory_manager, { report: 'fulfilment', entityId: E, filters }),
     ).toMatchObject({ code: 'forbidden', permission: 'crm.lead.read', stage: 'guard' });
+  });
+
+  it('downloads subsidy status as its screen reads it (J4), refused to a Sales Team Lead', async () => {
+    const pm = data.people.project_manager;
+    const filters = { from: data.from, to: data.to };
+    const answer = await run(pm, { report: 'subsidy_status', entityId: E, filters });
+    const screen = await asPrincipal(pm, (c) => readSubsidyStatus(c, { entityId: E, ...filters }));
+    expect(answer).toEqual(screen);
+    expect(answer.report === 'subsidy_status' ? answer.applications : -1).toBe(3);
+    expect((await lastExport(pm))?.after).toEqual({
+      report: 'subsidy_status',
+      from: data.from,
+      to: data.to,
+      rowCount: 3,
+    });
+    // The applications are read with their projects: a Sales Team Lead reads none.
+    expect(
+      await failure(data.people.sales_team_lead, {
+        report: 'subsidy_status',
+        entityId: E,
+        filters,
+      }),
+    ).toMatchObject({ code: 'forbidden', permission: 'projects.read', stage: 'guard' });
+  });
+
+  it('counts project cycle’s subsidy gates among the rows of its file (J4)', async () => {
+    const pm = data.people.project_manager;
+    const filters = { from: data.from, to: data.to };
+    const answer = await run(pm, { report: 'project_cycle', entityId: E, filters });
+    const screen = await asPrincipal(pm, (c) => readProjectCycle(c, { entityId: E, ...filters }));
+    expect(answer).toEqual(screen);
+    if (answer.report !== 'project_cycle') throw new Error('not project cycle');
+    expect([answer.rows.length, answer.gates.length]).toEqual([3, 3]);
+    expect((await lastExport(pm))?.after).toEqual({
+      report: 'project_cycle',
+      from: data.from,
+      to: data.to,
+      rowCount: 6,
+    });
   });
 
   it('refuses a report whose own grant the caller lacks', async () => {

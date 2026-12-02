@@ -10,6 +10,9 @@ import {
   ProjectCycleDto,
   QuoteToOrderDto,
   SalesBySegmentHomeDto,
+  SUBSIDY_GATE_KEYS,
+  SUBSIDY_STAGES,
+  SubsidyStatusDto,
   type Principal,
 } from '@shakti/contracts';
 import { asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
@@ -19,6 +22,7 @@ import { getOrderLoans } from '../../src/queries/crm/loans';
 import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
 import { listLeads } from '../../src/queries/crm/list-leads';
 import { getProject, listProjects } from '../../src/queries/projects/list-projects';
+import { getSubsidyFlow, listSubsidyQueue } from '../../src/queries/projects/subsidy';
 import {
   readAdRoi,
   readFulfilment,
@@ -27,6 +31,7 @@ import {
   readProjectCycle,
   readQuoteToOrder,
   readStockValuationReport,
+  readSubsidyStatus,
 } from '../../src/queries/reports/index';
 import { listQuotes } from '../../src/queries/sales/list-quotes';
 import { listSalesOrders } from '../../src/queries/sales/list-orders';
@@ -88,6 +93,7 @@ const GRANT = {
   fulfilment: REPORT_GRANT.fulfilment,
   project_cycle: REPORT_GRANT.project_cycle,
   loan_status: REPORT_GRANT.loan_status,
+  subsidy_status: REPORT_GRANT.subsidy_status,
 };
 
 const mayRead = (who: Principal, grants: (typeof GRANT)[keyof typeof GRANT]) =>
@@ -112,7 +118,7 @@ const fulfilmentNow = () => new Date(dayOf(data, 28));
 
 describe('every figure equals its list, for each role (point 8)', () => {
   for (const role of REPORT_ROLES) {
-    it(`${role}: the funnel, ad ROI, quote to order, project cycle and loan status`, async () => {
+    it(`${role}: the funnel, ad ROI, quote to order, project cycle, loan and subsidy status`, async () => {
       const who = data.people[role];
       const fixtureLeads = new Set(data.leads.map((l) => l.id));
 
@@ -250,6 +256,82 @@ describe('every figure equals its list, for each role (point 8)', () => {
           ]);
         }
         expect(cycle.rows.reduce((n, r) => n + r.done + r.skipped + r.open, 0)).toBe(steps.length);
+
+        // Each subsidy gate's counts and median against the projects' Subsidy tabs (J4).
+        const gates = (
+          await Promise.all(
+            projects
+              .filter((p) => p.flow === 'surya_ghar')
+              .map((p) =>
+                as(who, (c) => getSubsidyFlow(c, { entityId: E, projectId: p.id })).then(
+                  (view) => view.flow?.gates ?? [],
+                ),
+              ),
+          )
+        ).flat();
+        expect(cycle.gates).toEqual(
+          SUBSIDY_GATE_KEYS.flatMap((gate) => {
+            const of = gates.filter((g) => g.gate === gate);
+            const answered = of.filter((g) => g.state === 'approved' || g.state === 'rejected');
+            return of.length === 0
+              ? []
+              : [
+                  {
+                    gate,
+                    approved: of.filter((g) => g.state === 'approved').length,
+                    returned: of.filter((g) => g.state === 'rejected').length,
+                    waiting: of.filter((g) => g.state === 'submitted').length,
+                    notSent: of.filter((g) => g.state === 'pending').length,
+                    medianDays: percentile(
+                      answered.map(
+                        (g) =>
+                          (Date.parse(g.decidedAt ?? '') - Date.parse(g.submittedAt ?? '')) /
+                          DAY_MS,
+                      ),
+                      0.5,
+                    ),
+                  },
+                ];
+          }),
+        );
+      }
+
+      // Subsidy status against each project's Subsidy tab and the subsidy queue (J4).
+      if (!mayRead(who, GRANT.subsidy_status)) {
+        await expect(
+          as(who, (c) => readSubsidyStatus(c, { entityId: E, ...period })),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        const suryaGhar = (
+          await everyPage((cursor) =>
+            as(who, (c) => listProjects(c, { entityId: E, limit: 100, cursor })),
+          )
+        ).filter((p) => data.projects.includes(p.id) && p.flow === 'surya_ghar');
+        const stages = (
+          await Promise.all(
+            suryaGhar.map((p) =>
+              as(who, (c) => getSubsidyFlow(c, { entityId: E, projectId: p.id })),
+            ),
+          )
+        ).flatMap((view) => (view.flow === null ? [] : [view.flow.stage]));
+        const status = await as(who, (c) => readSubsidyStatus(c, { entityId: E, ...period }));
+        expect(status.applications).toBe(stages.length);
+        expect(status.rows.map((r) => [r.stage, r.applications])).toEqual(
+          SUBSIDY_STAGES.flatMap((stage) => {
+            const n = stages.filter((x) => x === stage).length;
+            return n === 0 ? [] : [[stage, n]];
+          }),
+        );
+        // The queue lists each fixture flow waiting at a gated stage (none of their gates there
+        // is approved), as the status counts them at that stage.
+        const queue = await as(who, (c) => listSubsidyQueue(c, { entityId: E }));
+        expect(queue.more).toBe(false);
+        const waiting = queue.gates.filter((g) => data.projects.includes(g.projectId));
+        for (const gate of SUBSIDY_GATE_KEYS) {
+          expect(waiting.filter((g) => g.gate === gate).length, gate).toBe(
+            status.rows.find((r) => r.stage === gate)?.applications ?? 0,
+          );
+        }
       }
 
       // Order fulfilment time against the orders list, each order's page and its Dispatch tab.
@@ -443,7 +525,7 @@ describe('the figures themselves', () => {
     const cycle = await as(data.people.project_manager, (c) =>
       readProjectCycle(c, { entityId: E, ...period }),
     );
-    expect(cycle.projects).toBe(2);
+    expect(cycle.projects).toBe(3);
     expect(cycle.rows).toEqual([
       {
         key: 'site_survey',
@@ -465,6 +547,38 @@ describe('the figures themselves', () => {
       },
       { key: 'handover', title: null, position: 3, done: 1, skipped: 0, open: 1, medianDays: 9 },
     ]);
+    // J4's gates of P2 and P4 (P3's project is cancelled): registration answered in 3 and 1 days,
+    // feasibility returned after 2 and approved after 5, the net meter sent once and not yet sent.
+    expect(cycle.gates).toEqual([
+      {
+        gate: 'portal_registration',
+        approved: 2,
+        returned: 0,
+        waiting: 0,
+        notSent: 0,
+        medianDays: 2,
+      },
+      { gate: 'feasibility', approved: 1, returned: 1, waiting: 0, notSent: 0, medianDays: 3.5 },
+      { gate: 'net_metering', approved: 0, returned: 0, waiting: 1, notSent: 1, medianDays: null },
+    ]);
+  });
+
+  it('counts the subsidy applications opened in the period by stage, with the oldest’s days at it (J4)', async () => {
+    const status = await as(data.people.project_manager, (c) =>
+      readSubsidyStatus(c, { entityId: E, ...period }),
+    );
+    expect(status.rows).toEqual([
+      { stage: 'feasibility', applications: 1, oldestDays: 6 },
+      { stage: 'net_metering', applications: 1, oldestDays: 4 },
+      { stage: 'cancelled', applications: 1, oldestDays: 2 },
+    ]);
+    expect(status.applications).toBe(3);
+    expect(status.truncated).toBe(false);
+    // A period before the fixture's opened none.
+    const before = await as(data.people.project_manager, (c) =>
+      readSubsidyStatus(c, { entityId: E, from: '2100-01-01', to: '2100-01-31' }),
+    );
+    expect([before.rows, before.applications]).toEqual([[], 0]);
   });
 
   it('times the orders from confirmed to their last delivered dispatch, by business line', async () => {
@@ -547,6 +661,7 @@ describe('the gates (point 3)', () => {
     fulfilment: (c: Ctx, entityId: number) => readFulfilment(c, { entityId, ...period }),
     project_cycle: (c: Ctx, entityId: number) => readProjectCycle(c, { entityId, ...period }),
     loan_status: (c: Ctx, entityId: number) => readLoanStatus(c, { entityId, ...period }),
+    subsidy_status: (c: Ctx, entityId: number) => readSubsidyStatus(c, { entityId, ...period }),
   };
 
   it('refuses each report without reports.read, even to a holder of its own grant', async () => {
@@ -673,6 +788,7 @@ describe('no RP1a figure carries a cost, margin or rate (point 3)', () => {
       FulfilmentDto,
       ProjectCycleDto,
       LoanStatusDto,
+      SubsidyStatusDto,
       SalesBySegmentHomeDto,
       CashHomeDto,
       AgentHomeDto,

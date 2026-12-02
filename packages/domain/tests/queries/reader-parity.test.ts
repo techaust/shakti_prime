@@ -276,6 +276,7 @@ import {
   readQuoteToOrder,
   readReport,
   readStockValuationReport,
+  readSubsidyStatus,
 } from '../../src/queries/reports/index';
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
@@ -576,6 +577,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readProjectCycle(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   readLoanStatus: (ctx) =>
     readLoanStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  // J4's part: subsidy status.
+  readSubsidyStatus: (ctx) =>
+    readSubsidyStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
   readStockValuationReport: (ctx) =>
     readStockValuationReport(ctx, { entityId: 1, asOf: '2026-12-01' }),
   readReport: (ctx) =>

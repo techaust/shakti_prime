@@ -313,7 +313,9 @@ export type LoanStatusDto = z.infer<typeof LoanStatusDto>;
 // Subsidy status (J4's part, point 10).
 
 export const SubsidyStatusFilters = z.object({ ...PeriodFilters }).strict();
-export const SubsidyStatusInput = SubsidyStatusFilters.extend({ entityId: EntityIdSchema }).strict();
+export const SubsidyStatusInput = SubsidyStatusFilters.extend({
+  entityId: EntityIdSchema,
+}).strict();
 export type SubsidyStatusInput = z.input<typeof SubsidyStatusInput>;
 
 /**

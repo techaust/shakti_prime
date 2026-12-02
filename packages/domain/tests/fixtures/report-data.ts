@@ -13,7 +13,8 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 
 // The report library's fixture (RP1a, docs/runs/phase6/rp1a-reports.md point 8): one company's
-// leads, quotes, orders, projects and loans, owned by two callers of two teams, all made inside
+// leads, quotes, orders, projects (three under PM Surya Ghar, with J4's applications and gates)
+// and loans, owned by two callers of two teams, all made inside
 // one month of a year no other run uses, so a report of that month counts this fixture's rows
 // and nothing else. The year is drawn per run (the suites never clean the CRM tables), and every
 // figure below is synthetic, never a client's.
@@ -51,6 +52,8 @@ export interface ReportData {
   /** A hub the fixture made because none existed, taken away with the dispatches. */
   hub: { id: string; made: boolean };
   projects: string[];
+  /** J4's PM Surya Ghar applications (of P2, P3 and P4), taken away by `removeReportData()`. */
+  applications: string[];
   loans: string[];
 }
 
@@ -98,8 +101,9 @@ async function lead(
 
 /**
  * Five leads (three of team A's caller, two of team B's), six quotes, four orders (one cancelled,
- * one a dealer's without a lead) with three delivered dispatches, three projects (one cancelled)
- * with their steps, and three loans, as listed in `reports.test.ts`.
+ * one a dealer's without a lead) with three delivered dispatches, four projects (one cancelled)
+ * with their steps, three of them under PM Surya Ghar with an application and its three gates
+ * (J4), and three loans, as listed in `reports.test.ts`.
  */
 export async function seedReportData(entityId: number): Promise<ReportData> {
   const year = 2200 + Math.floor(Math.random() * 7000);
@@ -156,7 +160,8 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     orders: [newId(), newId(), newId(), newId()],
     dispatches: [newId(), newId(), newId(), newId()],
     hub,
-    projects: [newId(), newId(), newId()],
+    projects: [newId(), newId(), newId(), newId()],
+    applications: [newId(), newId(), newId()],
     loans: [newId(), newId(), newId()],
   };
   const at = <T>(list: readonly T[], i: number): T => {
@@ -168,7 +173,8 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
   const [Q1, Q2, Q3, Q4, Q5, Q6] = data.quotes;
   const [O1, O2, O3, O4] = data.orders;
   const [D1, D2, D3, D4] = data.dispatches;
-  const [P1, P2, P3] = data.projects;
+  const [P1, P2, P3, P4] = data.projects;
+  const [A2, A3, A4] = data.applications;
   const [N1, N2, N3] = data.loans;
   const accountOf = (i: number) => at(leads, i).accountId;
   const leadOf = (i: number) => at(leads, i).id;
@@ -269,15 +275,19 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
         orderId: string | undefined,
         leadIndex: number,
         state: string,
+        flow: 'standard' | 'surya_ghar' = 'standard',
       ) => tx`
         insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme, flow,
                               state, cancel_reason, created_at, created_by, updated_by)
         values (${id ?? ''}, ${entityId}, ${`RPT/${newId()}`}, ${fy}, ${orderId ?? ''}, ${accountOf(leadIndex)},
-                'farmer_pumps', 'none', 'standard', ${state},
+                ${flow === 'surya_ghar' ? 'residential_rooftop' : 'farmer_pumps'},
+                ${flow === 'surya_ghar' ? 'pm_surya_ghar' : 'none'}, ${flow}, ${state},
                 ${state === 'cancelled' ? 'order cancelled' : null}, ${dayOf(data, 15)}, ${by}, ${by})`;
       await project(P1, O1, 0, 'active');
-      await project(P2, O3, 3, 'active');
-      await project(P3, O2, 3, 'cancelled');
+      await project(P2, O3, 3, 'active', 'surya_ghar');
+      await project(P3, O2, 3, 'cancelled', 'surya_ghar');
+      // P4, the dealer's order's project, has no steps of its own.
+      await project(P4, O4, 0, 'active', 'surya_ghar');
       const step = (
         projectId: string | undefined,
         position: number,
@@ -299,6 +309,52 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
       await step(P2, 3, 'handover', 'done', 25);
       // P3 is cancelled: its steps are left out.
       await step(P3, 1, 'site_survey', 'done', 16);
+
+      // J4's applications, opened on day 15 with the projects, each with its three gates; each
+      // gate is sent and answered at noon on the days given. The days at the stage run to now.
+      const application = (
+        id: string | undefined,
+        projectId: string | undefined,
+        stage: string,
+        daysAtStage: number,
+      ) => tx`
+        insert into subsidy_applications (id, entity_id, project_id, state, state_changed_at, cancel_reason,
+                                          created_at, created_by, updated_by)
+        values (${id ?? ''}, ${entityId}, ${projectId ?? ''}, ${stage},
+                now() - ${daysAtStage}::int * interval '1 day', ${stage === 'cancelled' ? 'order cancelled' : null},
+                ${dayOf(data, 15)}, ${by}, ${by})`;
+      const gate = (
+        applicationId: string | undefined,
+        projectId: string | undefined,
+        position: number,
+        key: string,
+        state: 'pending' | 'submitted' | 'approved' | 'rejected',
+        sentDay: number | null,
+        answerDay: number | null,
+      ) => tx`
+        insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state, state_changed_at,
+                                   submitted_at, submitted_by, decided_at, decided_by, rejection_reason)
+        values (${newId()}, ${entityId}, ${applicationId ?? ''}, ${projectId ?? ''}, ${key}, ${position}, ${state},
+                ${dayOf(data, answerDay ?? sentDay ?? 15)},
+                ${sentDay === null ? null : dayOf(data, sentDay)}, ${sentDay === null ? null : by},
+                ${answerDay === null ? null : dayOf(data, answerDay)},
+                ${answerDay === null ? null : otherCaller.id},
+                ${state === 'rejected' ? 'the roof photo is unclear' : null})`;
+      // P2 at feasibility: registration answered in 3 days, feasibility returned after 2.
+      await application(A2, P2, 'feasibility', 6);
+      await gate(A2, P2, 1, 'portal_registration', 'approved', 16, 19);
+      await gate(A2, P2, 2, 'feasibility', 'rejected', 20, 22);
+      await gate(A2, P2, 3, 'net_metering', 'pending', null, null);
+      // P3's flow was cancelled with its project: counted in the status, left out of the cycle.
+      await application(A3, P3, 'cancelled', 2);
+      await gate(A3, P3, 1, 'portal_registration', 'approved', 16, 26);
+      await gate(A3, P3, 2, 'feasibility', 'pending', null, null);
+      await gate(A3, P3, 3, 'net_metering', 'pending', null, null);
+      // P4 at the net meter: registration answered in 1 day, feasibility in 5, the net meter sent.
+      await application(A4, P4, 'net_metering', 4);
+      await gate(A4, P4, 1, 'portal_registration', 'approved', 16, 17);
+      await gate(A4, P4, 2, 'feasibility', 'approved', 18, 23);
+      await gate(A4, P4, 3, 'net_metering', 'submitted', 26, null);
 
       const loan = (
         id: string | undefined,
@@ -323,13 +379,16 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
 
 /**
  * Takes away what the fixture made that other suites' screens list by the day (D2's dispatches,
- * which the dispatch list's delivered section would count) and the hub it made, if any.
+ * which the dispatch list's delivered section would count), J4's applications and gates (which
+ * the subsidy queue lists whatever their date) and the hub it made, if any.
  */
 export async function removeReportData(data: ReportData): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from dispatches where id = any(${data.dispatches}::uuid[])`;
+      await tx`delete from subsidy_gates where application_id = any(${data.applications}::uuid[])`;
+      await tx`delete from subsidy_applications where id = any(${data.applications}::uuid[])`;
       if (data.hub.made) await tx`delete from warehouses where id = ${data.hub.id}`;
     }),
   );
