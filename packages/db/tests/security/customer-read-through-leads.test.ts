@@ -273,9 +273,11 @@ describe('a customer is readable through a lead the caller can read in that comp
         expect(await anyCustomerRow(agent), label).toBe(0);
       }
     }
-    // Concierge reads only customers it looks after (it owns none of these); sizing reads none.
+    // Concierge reads only customers it looks after (it owns none of these); the Orchestrator,
+    // with no customer read, reads none (agent:sizing reads customers at its crm.account.read
+    // scope since AG1, as agent:chief does, never through a lead).
     expect(await reads(principalFor('agent:concierge', [1, 2]), k)).toEqual(NOTHING);
-    expect(await reads(principalFor('agent:sizing', [1, 2]), k)).toEqual(NOTHING);
+    expect(await reads(principalFor('agent:orchestrator', [1, 2]), k)).toEqual(NOTHING);
   });
 
   it('an agent cannot gain the path by anything it controls', async () => {

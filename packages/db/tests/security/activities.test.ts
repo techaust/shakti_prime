@@ -133,7 +133,8 @@ describe('reading the timeline', () => {
   });
 
   it('a role with no lead or customer read reads nothing', async () => {
-    expect(await visible(principalFor('agent:sizing', [1, 2]))).toEqual([]);
+    // AG1 gave agent:sizing the lead and customer reads; the Orchestrator holds neither.
+    expect(await visible(principalFor('agent:orchestrator', [1, 2]))).toEqual([]);
   });
 });
 

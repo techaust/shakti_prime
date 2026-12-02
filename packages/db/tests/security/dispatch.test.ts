@@ -354,7 +354,8 @@ describe("the second lane's definers", () => {
   });
 
   it('keep customers’ names, sites and the dispatch files from an agent that reads stock (review finding 1)', async () => {
-    // agent:sizing holds inventory.stock.read and no customer grant (ADR 0020).
+    // agent:sizing holds inventory.stock.read (and, since AG1, crm.account.read): the dispatch's
+    // order facts and files are a person's, whatever an agent reads (ADR 0020).
     const sizing = principalFor('agent:sizing', [E]);
     expect(
       await failure(
