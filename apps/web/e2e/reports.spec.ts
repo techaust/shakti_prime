@@ -13,8 +13,9 @@ import {
 // runs/phase6/rp1a-reports.md point 9): the Executive runs the funnel and downloads it, and the
 // download is on the Activity log with its report, dates and rows; a Sales Team Lead's funnel is
 // their team's; the library lists the stock valuation only to a reader of costs; the General
-// Manager's home shows what waits on the team, and (D2) opens the time to deliver orders. Company 1's leads come from the seed and the
-// other journeys, so the figures are read, never assumed.
+// Manager's home shows what waits on the team, and (D2) opens the time to deliver orders and (J4)
+// the subsidy applications by stage and the days for each subsidy approval. Company 1's leads and
+// subsidy flows come from the seed and the other journeys, so the figures are read, never assumed.
 
 const FUNNEL = 'Leads by source, campaign and caller';
 /**
@@ -143,6 +144,40 @@ test.describe('as the General Manager', () => {
     // Grouped by business line, so no grouping or business line is offered.
     await expect(page.getByLabel('Group by', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('opens the subsidy applications by stage, and the days for each approval (J4)', async ({
+    page,
+  }) => {
+    await page.goto('/reports');
+    const library = page.getByRole('list', { name: 'Reports you can open' });
+    await library.getByRole('link', { name: /Subsidy applications by stage/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Subsidy applications by stage', level: 1 }),
+    ).toBeVisible();
+    // The subsidy journeys' flows of company 1 (e2e/setup/subsidy.ts) are opened on the run's day,
+    // and those journeys move them on: the rows are read, never counted here.
+    const grid = dataGrid(page, 'Subsidy applications by stage');
+    await expect(grid.or(page.getByText('Nothing to show for this period.'))).toBeVisible();
+    await expect(page.getByLabel('Group by', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    // The filters only, as for the funnel: the stages' rows change as the subsidy journeys move
+    // their flows, and the dates move with the clock.
+    await snap(page, 'reports-subsidy', {
+      element: page.getByRole('form', { name: 'Choose the company, dates and grouping' }),
+      mask: [page.getByLabel('From'), page.getByLabel('To')],
+    });
+
+    // Project cycle's second table: the subsidy journeys' portal registrations were approved.
+    await page.goto('/reports/project_cycle?company=1');
+    await expect(
+      page.getByRole('heading', { name: 'Days per project step', level: 1 }),
+    ).toBeVisible();
+    const gates = dataGrid(page, 'Days for each subsidy approval');
+    await expect(gates).toBeVisible();
+    await expect(gates.getByText('Portal registration').first()).toBeVisible();
     await expectNoAxeViolations(page);
   });
 
