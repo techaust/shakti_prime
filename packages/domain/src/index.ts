@@ -168,6 +168,14 @@ export {
   homeResponseTimes,
   homeSales,
   salesGroupTotal,
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  agentsOverview,
+  cashGroupTotal,
+  homeAgents,
+  homeCash,
+  homeSalesBySegment,
+  homeSlas,
+  salesBySegmentGroupTotal,
 } from './queries/home/home';
 export {
   isPeriodStart,
@@ -1339,6 +1347,19 @@ export {
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
 export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export { exportReport } from './commands/reports/export-report';
+export {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+} from './queries/reports/index';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { bindVisitOffer } from './commands/projects/visit-bind';
 export { bookVisit } from './commands/projects/visit-book';

@@ -403,6 +403,8 @@ import {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from '../commands/projects/subsidy-gates';
+// RP1a the report library.
+import { exportReport } from '../commands/reports/export-report';
 // J9 visit booking.
 import { bindVisitOffer } from '../commands/projects/visit-bind';
 import { bookVisit } from '../commands/projects/visit-book';
@@ -805,6 +807,8 @@ export const commands = Object.freeze({
   [resubmitSubsidyGate.name]: resubmitSubsidyGate,
   [approveSubsidyGate.name]: approveSubsidyGate,
   [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+  [exportReport.name]: exportReport,
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
   [bindVisitOffer.name]: bindVisitOffer,
   [bookVisit.name]: bookVisit,
