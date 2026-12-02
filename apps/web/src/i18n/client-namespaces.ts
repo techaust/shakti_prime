@@ -130,6 +130,7 @@ export const CLIENT_SCOPES = {
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
+  // J7: the Documents tab and the documents waiting for a person.
   '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [

@@ -49,6 +49,7 @@ import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
+import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
@@ -1001,6 +1002,13 @@ await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.acco
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
+// J7: the asks for documents and the papers waiting for a person, after the WhatsApp journeys.
+progress('the WhatsApp document journeys');
+await ensureDocumentCollectionJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
 
 // J1 projects
 progress('the project journeys');
