@@ -365,3 +365,35 @@ Reviewed `git diff origin/main...feat/fn5-expense-approval` at `ce1b99d70` again
 **Run here** (slot database on 54331, migrated and seeded first, every command through `heavy.sh`): db `expense-approval` 13 passed; `role-entity-matrix`, `grants` and `enum-sync` 441 passed; domain `expense-approval` with `agent-refusals` 86 passed; `attendance-expenses` 25 passed; `hr` commands and queries 34 passed; `reader-parity` 8 passed; `data-docs` 18 passed; `render` with `expense-limits` 35 passed; `copy-lint` clean. The finding 1 reproduction ran as `app_user`, and its rows were removed afterwards.
 
 **Not run or not checked:** the journeys (`e2e/expense-approval.spec.ts`; a review session cannot sign in), so I did not run them and checked them only by reading. I did not see any screenshots, so no layout check was possible: the new baseline and the remade full-page ones are still the lead's to make. Not run here: the whole `pnpm test:security`, `pnpm build`, `js-budget` and whole-repository lint; the builder reports them green. `js-budget.json` is a checks file, so the pull request needs the owner's `checks-ok`.
+
+### Re-check, 02-12-2026, cloud review lane (slice-reviewer, Opus 5.5 at high)
+Read `git diff b1757d2e0..9897f43fe` (766fe80e3, f2e06f331, 9897f43fe) against the five findings above. No file under `packages/domain/src`, `packages/contracts` or `apps/web/src` changed; the fix is migration 0323, tests, the journeys' seed and spec, and documents. Verdict: **all five findings are fixed, and the fix introduced nothing new; nothing blocks the merge.**
+
+| # | Was | Now | Evidence |
+|---|---|---|---|
+| 1 | high | fixed | 0323 redefines `app.expense_claims_guard()`. The own-claim check runs only for `v_step in ('manager', 'accounts', 'reject')`; a null actor is still refused at every step (its own message, still 42501). The reimburse branch keeps `finance.payment.write:entity`, a run of the claim's company whose month ended after the approval, and `approved` → `reimbursed` only. The new db case pays the payer's own approved claim (approved by the GM and `accounts2`) and another's through `app.expense_reimburse_month()` as `app_user`; the domain case does the same through `reimburseExpenses`, with the preview listing both and `claimCount` equal to it. Both passed here. |
+| 2 | low | fixed | Each step's stamp must be at or after the one it follows (`submitted_at`, then `manager_approved_at`; a rejection after whichever came last) and at most 2 minutes ahead of `now()`; a missing stamp fails closed through `is not true`. `reimbursed_at` is the definer's `now()`, and that is after `approved_at`, since `approved_at < v_until <= now()`. The db case refuses early and future stamps at the manager step, a rejection at either step and the Accounts step, and then accepts them in order. The domain case refuses them as `forbidden` through the commands; with no domain source changed, the guard is the only thing that can refuse them. |
+| 3 | low | fixed | The seed's take-back (both triggers off and on again, the update and the delete) is in one `m.begin()`, as in the precedents. The seed's claims are now sent at the start of India's day, so a decision the journeys take later that day is never stamped before the submission. |
+| 4 | low | fixed (baselines still to make) | `snap()` of `expense-claims-waiting` (dates masked) and of `expense-payments` before any payment (years and the Month field masked). Neither has a baseline in the tree yet; the lead makes them in the Linux image. |
+| 5 | low | fixed | FN5's block sits above J2's comment in `agent-refusals.test.ts`. |
+
+**The decisions still refuse one's own claim on every path.** On the domain side, nothing changed (no source file in the diff): `notOwnClaim` still covers the manager step, the Accounts step and a rejection. In the database, the three decision steps run the own-claim check, and any other move falls through to F4's block, which refuses everything but draft → submitted. A stamp written outside its own step is still refused. The db and domain own-claim cases for all three steps are unchanged and pass.
+
+**Also checked:**
+- F4's draft → submitted block in 0323 is identical to 0318's (diffed).
+- The whole guard diffed against 0321 shows only the changes above.
+- `main` has no later migration that redefines the guard (its last is 0319).
+- The 0323 snapshot chains to 0322 with identical tables.
+- DATABASE §6.7, SECURITY's FN5 line and phase5 §8.1 match the guard, and `docs/data` is current.
+- The new tests' months (1981 to 1999 for the domain case, 2000 to 2024 for the db case) and the 2025 stamp claims do not collide with the older cases' months. The journeys pay company 1 and the suites company 2.
+
+**Run here** (slot database on 54331, migrated first, every command through `heavy.sh`):
+- db `expense-approval`: 15 passed.
+- domain `expense-approval` with `agent-refusals`: 88 passed.
+- `data-docs`: 18 passed.
+- eslint on the five changed code files: clean.
+
+**Not run:**
+- The journeys (`e2e/expense-approval.spec.ts`): this session cannot sign in, so they were checked by reading only.
+- No screenshots seen.
+- The whole `pnpm test:security`, typecheck and whole-repository lint: the builder reports them green.
