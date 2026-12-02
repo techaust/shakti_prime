@@ -500,9 +500,11 @@ describe('the panels, by a direct call of app.dispatch_gate()', () => {
     // A cancelled project is not the live one: the quote decides.
     const orderId = await order(E, 'none');
     const cancelled = await project(orderId, 'pm_surya_ghar');
-    await asMigrator(
-      (m) =>
-        m`update projects set state = 'cancelled', cancel_reason = 'J8 suite' where id = ${cancelled}`,
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set state = 'cancelled', cancel_reason = 'J8 suite' where id = ${cancelled}`;
+      }),
     );
     const made = await dcrDispatch({
       entityId: E,

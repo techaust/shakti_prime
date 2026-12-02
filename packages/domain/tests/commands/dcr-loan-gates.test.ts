@@ -303,7 +303,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
       lenderId,
       amount: '150000.00',
     });
-    const dispatchId = await readyDispatchOf(orderId, { [item]: '1' });
+    const dispatchId = await readyDispatchOf(orderId, { [item]: '1.000' });
     return { orderId, dispatchId, loanId: loan.id };
   }
 
@@ -347,7 +347,7 @@ describe('D2’s own gates still hold', () => {
     const item = await module({ isDcr: false, tracked: false });
     await gainQty(item, '1');
     const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '75000.00' }]);
-    const dispatchId = await readyDispatchOf(orderId, { [item]: '1' });
+    const dispatchId = await readyDispatchOf(orderId, { [item]: '1.000' });
     await expect(depart(dispatchId)).rejects.toMatchObject({
       details: { reason: 'eway_bill_required' },
     });
@@ -379,7 +379,13 @@ describe('D2’s own gates still hold', () => {
     );
     expect((await depart(dispatchId)).state).toBe('in_transit');
 
-    // A transfer has no order: neither the loan nor the panels are asked.
+    // A transfer has no order: neither the loan nor the panels are asked. The other hub takes
+    // goods in through its receiving bin.
+    await asMigrator(
+      (m) => m`insert into bins (id, warehouse_id, code, kind, created_by) values
+        (${newId()}, ${s.otherHub}, 'RECEIVING', 'receiving', ${exec.id}),
+        (${newId()}, ${s.otherHub}, 'DISPATCH', 'dispatch', ${exec.id})`,
+    );
     const panel = await module({ isDcr: false, almmRef: null, tracked: false });
     await gainQty(panel, '2');
     const transfer = await run(manager, createDispatch, {
@@ -387,7 +393,7 @@ describe('D2’s own gates still hold', () => {
       kind: 'transfer',
       hubId: s.hub,
       toHubId: s.otherHub,
-      lines: [{ itemId: panel, qty: '2' }],
+      lines: [{ itemId: panel, qty: '2.000' }],
     });
     const [line] = await asMigrator(
       (m) =>
@@ -399,7 +405,7 @@ describe('D2’s own gates still hold', () => {
       entityId: E,
       dispatchId: transfer.dispatchId,
       lineId: line?.id,
-      qty: '2',
+      qty: '2.000',
     });
     await run(manager, readyDispatch, { entityId: E, dispatchId: transfer.dispatchId });
     expect((await depart(transfer.dispatchId)).state).toBe('in_transit');
@@ -472,11 +478,15 @@ describe('a DCR project’s dispatch waits for its panels (PRJ-02)', () => {
       const orderId = await confirmedOrder([{ itemId: panel, qty: '1', total: '1000.00' }]);
       await project(orderId, 'pm_kusum');
       const dispatchId = await readyDispatchOf(orderId, {
-        [panel]: tracked ? [`J8-${f.tag}-${reason}`] : '1',
+        [panel]: tracked ? [`J8-${f.tag}-${reason}`] : '1.000',
       });
-      await expect(depart(dispatchId)).rejects.toMatchObject({
-        details: { reason: 'dcr_serials_unvalidated', problems: [{ reason }] },
-      });
+      const refused = (await depart(dispatchId).then(
+        () => undefined,
+        (e: unknown) => e,
+      )) as { details?: { reason?: string; problems?: { reason: string }[] } } | undefined;
+      expect(refused?.details?.reason).toBe('dcr_serials_unvalidated');
+      // A DCR serial without its number is named too; the line's own reason always.
+      expect(refused?.details?.problems?.map((p) => p.reason)).toContain(reason);
     }
   });
 });
@@ -748,7 +758,7 @@ describe('the DCR rule in SQL answers as dcrSerialCheck()', () => {
   it.each(CASES.map((c, i) => [i, c] as const))('case %i', async (_i, c) => {
     const [row] = await asMigrator(
       (m) => m<{ check: unknown }[]>`
-        select app.dcr_serial_check(${c.scheme}, ${JSON.stringify(c.lines)}::jsonb) as check`,
+        select app.dcr_serial_check(${c.scheme}, ${JSON.stringify(c.lines)}::text::jsonb) as check`,
     );
     expect(row?.check).toEqual(dcrSerialCheck({ scheme: c.scheme, lines: c.lines }));
   });
