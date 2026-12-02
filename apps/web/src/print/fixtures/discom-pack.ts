@@ -1,7 +1,7 @@
 // Test and print-budget data for the DISCOM pack template (J10): a 10 kWp PM Surya Ghar rooftop
 // system of 25 panels, delivered with their 25 serials, with every document of the feasibility
-// stage listed. Used by the print tests, `scripts/spike/print.ts`'s budget run and the print
-// journey's snapshot; never on a document. The customer, site and numbers are made up.
+// stage listed. Used by the print tests and the print budget's measurement; never on a document.
+// The customer, site and numbers are made up.
 import type { DiscomPackForPrint } from '@shakti/contracts';
 import type { DiscomPackPrint } from '../discom-pack-template';
 import { spikeCompany } from './spike-documents';
