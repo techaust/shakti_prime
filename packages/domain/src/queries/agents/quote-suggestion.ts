@@ -112,8 +112,7 @@ export async function loadQuoteSuggestion(
   let preview: QuotePreviewDto | null = null;
   let problem: string | null = null;
   try {
-    const { sizingId: _sizing, ...current } = quote;
-    preview = await previewQuote(ctx, current, now);
+    preview = await previewQuote(ctx, { ...quote, sizingId: undefined }, now);
   } catch (error) {
     if (!(error instanceof DomainError)) throw error;
     const reason = error.details?.reason;

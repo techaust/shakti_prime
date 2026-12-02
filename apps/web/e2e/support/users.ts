@@ -535,6 +535,41 @@ export const QUOTE_JOURNEY_LEADS: Record<ProjectName, { name: string; phone: str
   phone: { name: 'Mangilal Jat', phone: '98765 40054' },
 };
 
+/**
+ * AG1: the Sizing & Quote agent's journeys (`e2e/sizing-agent.spec.ts`). In company 1 the Lead
+ * Converter owns, per project, four sized rooftop leads whose customers are on the seed's own tier;
+ * the seed files the agent's suggested quote for each (`e2e/setup/sizing-agent.ts`), one under
+ * Suggest and three under Needs approval, which the journey opens in the builder, approves, changes
+ * and rejects. Each seed withdraws the quotes a run made and files the suggestions again.
+ */
+export const SIZING_AGENT = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  tier: 'Sizing journey prices',
+  leads: {
+    'desktop-light': {
+      suggest: { name: 'Bhanwar Lal Gurjar', phone: '98765 46001' },
+      approve: { name: 'Kamla Devi Yadav', phone: '98765 46002' },
+      change: { name: 'Ramdev Choudhary', phone: '98765 46003' },
+      reject: { name: 'Santosh Kanwar', phone: '98765 46004' },
+    },
+    'desktop-dark': {
+      suggest: { name: 'Hanuman Sahai Meena', phone: '98765 46005' },
+      approve: { name: 'Lalita Sharma', phone: '98765 46006' },
+      change: { name: 'Prakash Saini', phone: '98765 46007' },
+      reject: { name: 'Manju Rathore', phone: '98765 46008' },
+    },
+    phone: {
+      suggest: { name: 'Jagdish Prasad Bairwa', phone: '98765 46009' },
+      approve: { name: 'Sarita Kumawat', phone: '98765 46010' },
+      change: { name: 'Madan Lal Jangid', phone: '98765 46011' },
+      reject: { name: 'Pushpa Meghwal', phone: '98765 46012' },
+    },
+  } satisfies Record<
+    ProjectName,
+    Record<'suggest' | 'approve' | 'change' | 'reject', { name: string; phone: string }>
+  >,
+} as const;
+
 /** What the quote journeys need of the seed's quote fixtures. */
 export interface QuoteJourneySeed {
   snapshotLeadId: string;

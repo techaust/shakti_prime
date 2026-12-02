@@ -41,6 +41,7 @@ import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
 import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
+import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
 import { fakeEmbedding } from '../../src/ai/transport';
 import {
   approvedPlaybook,
@@ -503,7 +504,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), existingCustomer: false },
       new Date(NOW),
     ),
-  // AG1: the Sizing & Quote agent's gate and facts of a sized lead.
+  // AG1: the Sizing & Quote agent's gate and facts of a sized lead, and its suggested quote.
+  loadQuoteSuggestion: (ctx) =>
+    loadQuoteSuggestion(ctx, { entityId: 1, itemId: newId() }, new Date(NOW)),
   readSizingGate: (ctx) =>
     readSizingGate(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }),
   readSizingFacts: (ctx) =>

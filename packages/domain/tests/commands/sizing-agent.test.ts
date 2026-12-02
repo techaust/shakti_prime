@@ -35,6 +35,7 @@ import { createQuote } from '../../src/commands/sales/create-quote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
 import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 
@@ -715,5 +716,58 @@ describe('Automatic', () => {
          where agent = 'agent:sizing' and entity_id = ${E} and action_type = ${SIZING_ACTION_TYPE}`,
     );
     expect(config?.autonomy).toBe('automatic');
+  });
+});
+
+describe('the quote panel of a suggestion', () => {
+  const read = (principal: Principal, itemId: string) =>
+    asPrincipal(principal, (context) => loadQuoteSuggestion(context, { entityId: E, itemId }));
+
+  it('shows the owner the sizing, the tier prices, tax and total, read when it renders', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'needs_approval' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    const answer = await runSizing(event(lead.id, sizingId), provider([PUMP_ANSWER]).deps);
+    const itemId = answer?.inboxItemId ?? '';
+    const panel = await read(lc, itemId);
+    expect(panel).toMatchObject({
+      itemId,
+      opportunityId: lead.id,
+      autonomy: 'needs_approval',
+      scheme: 'none',
+      lines: PUMP_LINES,
+      tierName: 'Sizing agent test tier',
+      sizedAgain: false,
+      liveQuote: false,
+      problem: null,
+      sizing: { kind: 'pump', inBounds: true, stale: false },
+    });
+    expect(panel.preview?.lines.map((l) => l.unitPrice)).toEqual([PRICES[0], PRICES[2], PRICES[3]]);
+    expect(panel.preview?.totals.grandTotal).toMatch(/^\d+\.\d{2}$/);
+    // A caller who reads no stock sees each line's status, never a count.
+    expect(panel.availability?.withCounts).toBe(false);
+
+    // Sized again, then quoted: the panel says both and still shows today's figures.
+    await sizePump(lead.id);
+    await run(lc, createQuote, { entityId: E, opportunityId: lead.id, lines: PUMP_LINES });
+    expect(await read(lc, itemId)).toMatchObject({ sizedAgain: true, liveQuote: true });
+  });
+
+  it('is not found for a person whose inbox the suggestion is not in, and refused to an agent', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'suggest' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    const answer = await runSizing(event(lead.id, sizingId), provider([PUMP_ANSWER]).deps);
+    const itemId = answer?.inboxItemId ?? '';
+    const other = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
+    const colleague = await createTestPrincipal('tele_caller_lc', [E], { id: other.id });
+    await expect(read(colleague, itemId)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'inbox_item_missing' },
+    });
+    await expect(read(agent(), itemId)).rejects.toMatchObject({ code: 'forbidden' });
+    expect((await read(lc, itemId)).autonomy).toBe('suggest');
   });
 });
