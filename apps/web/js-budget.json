@@ -420,8 +420,8 @@
       "reason": "A first visit to the public sign-in page: its HTML with the server's payload inline, the words of the sign-in forms and their own error sentences only (WEB-1). Measured 5.6 kB on 13-10-2026, plus 5 %; before the catalogue was cut per part of the app, about 50 kB of messages alone rode in it."
     },
     "/leads": {
-      "maxKb": 49,
-      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI. Raised by 1 kB on 01-12-2026 for D2's error sentences and the shell's Dispatch entry beside H3's and FN4's: measured 47.5 kB. Raised by 1 kB on 01-12-2026 for F4's error sentences and the shell's My expenses entry beside D2's: measured 48.1 kB."
+      "maxKb": 50,
+      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI. Raised by 1 kB on 01-12-2026 for D2's error sentences and the shell's Dispatch entry beside H3's and FN4's: measured 47.5 kB. Raised by 1 kB on 01-12-2026 for F4's error sentences and the shell's My expenses entry beside D2's: measured 48.1 kB. Raised by 1 kB on 02-12-2026 for J6's sentences and the shell's Checklists entry beside F4's, TC3's and FN5's: measured 49.3 kB."
     }
   }
 }
