@@ -462,3 +462,76 @@ Their journal times are 1796198257543 and 1796198270990, after J4's 0340 (179617
 - **The cause is FN6's own menu entry, not the merge.** The element found is the menu's Job costs link: `link "Job costs What each job cost against its budget, what it earned and its margin."`. Its description is FN6's `nav.financeJobCosts` text in `en.json`, the same before the merge. `targets.spec.ts` has not changed since #291 (24-11-2026), on either side.
 - An Executive holds `finance.cost.read` and so sees the entry, and the home test forbids any "margin" or "profit" text on the page, the menu included. The fix is the slice's: either FN6's menu description loses the word "margin", or the targets test reads only the page's main area. Which one is for the lead to decide; I changed neither.
 - Under the rule for this lane, I made no picture commit. The update run's changes were set aside because nothing was verified: 14 changed and 4 new (FN6's `job-costs-list`, `job-cost-sheet`, `job-costs-tab` and `job-costs-by-engineer`). The changed ones are menu screens (`design`, `admin-agents`, the catalogue's four, `finance-order-payments-accounts`, `integration-health`, `stock-hubs`, `settings-pipelines`, `price-master-executive`, `home-accounts`, `warranty-list`) and `qc-costs`'s `costs-tab`. I opened `costs-tab`: it grows from 800 to 875 px for FN6's "This job's figures" summary on the project's Costs tab, as intended. desktop-dark and phone were not run.
+
+### Integration prep against `main` `30060024c`, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/fn6-job-costing`, Postgres 54332, app 3032; `integrate.sh` on 54340): blocked on phone
+Opus 5.5 at high. This continues the entry above, on the lead's decision: `targets.spec.ts` stays as it is.
+- **The copy:** `cc3ffbc72` changes `nav.financeJobCosts` to "What each job cost against its budget, and what it earned." No test or journey quotes it. copy-lint: "catalogues and templates are clean".
+- **The merge:** `main` `30060024c` (J7 #359) was taken in by the merge commit `f8e2f3752`, from `cc3ffbc72` (saved in `../fn6-job-costing-premerge.sha`).
+  - Conflicts: `en.json` went through `merge-json.py`, with no key changed on both sides; the data documents and the migration meta took `main`'s side and were rewritten.
+  - `.env` has every key of `.env.example`, and every URL stays on 54332.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile`, then `renumber-migrations.mjs origin/main cc3ffbc72`:
+- 0341_fn6_job_costing → **0345**
+- 0342_fn6_job_costing_rls → **0346**
+
+Their journal times are 1796198257543 and 1796198270990, after J7's 0344 (1796170590880). `pnpm db:generate` reported "No schema changes, nothing to migrate". DATABASE's three FN6 citations now name 0345 and 0346, and `db:docs` was run again.
+
+**Redefinitions checked against J7's 0341 to 0344:**
+- J7 defines `app.platform_only_permissions()`, `whatsapp_templates_purpose_check`, its `app.document_*` and `app.documents_request_*` functions, and three `document_*` tables.
+- None of these is FN6's. No FN6 function, trigger, table, index or check name appears in J7's SQL, and neither do FN6's source tables (`stock_movement_costs`, `project_cost_lines`, `warranty_claim_costs`, `sales_orders`) or `job_cost_entries`.
+- The checks of the entry above stand.
+
+**Shared lists:**
+- The matrix fixture's repeated `per(e, …)` constants are the same set as on `main`.
+- `nav.ts` has 62 ids and hrefs, with no repeat.
+- The testing arrays have no repeat.
+- J7's journey prefix `0199e2e0-…-0000000e` differs from FN6's `0000e2f6`.
+
+Typecheck right after the merge: 12 of 12.
+
+**What the merge broke, fixed:** `390bdabd9`. With FN6's menu entry beside J7's "Documents to check", `/catalogue` measured 252.0 kB against 252 and `/inventory/stock/[entityId]/[itemId]` 253.1 against 253. Each takes 1 kB, with the measure in the reason.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340):
+- **`install lint format copylint generated typecheck`** (`f8e2f3752`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`** (`f8e2f3752`): `=== INTEGRATION PARTIAL (unit)`.
+  - Counts: contracts 349; db 198; domain 3,572; web 1,420 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`** (`f8e2f3752`): `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db 89 files, 2,872 tests; domain 143 files, 2,125; web 52 files, 595 (2 skipped).
+  - `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`** (`390bdabd9`; the run on `f8e2f3752` failed on the two budgets above): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored).
+  - jsbudget: "Every page is within its budget (107 pages)"; `/finance/job-costs` is 234.5 of 247 kB and the sheet 232.6 of 245.
+  - gitleaks: 25 commits, no leaks.
+
+**Journeys and Linux baselines.** Each run had its own fresh database from `fresh-db.sh shakti-pg-fn6-job-costing 54332`, ran through `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, and was on `390bdabd9`.
+
+| Project | Update (`--update-snapshots=changed`) | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 320 passed, 1 skipped; 15 changed, 4 new | 320 passed, 1 skipped, nothing changed | `3ae8c3742` |
+| desktop-dark | 304 passed, 17 skipped; 15 changed, 4 new | 304 passed, 17 skipped, nothing changed | `faf8ca3a4` |
+| phone | 304 passed, 17 skipped; 10 changed, 4 new | **303 passed, 1 failed, 17 skipped** | none (the pictures were set aside) |
+
+**The phone failure is FN6's own, not the merge's:**
+```
+✘ [phone] › e2e/job-costs.spec.ts:59:3 › job costs as Accounts › finds the job with its figures, opens its sheet and sees where each cost came from › screenshot job-cost-sheet (and its retry)
+    Error: expect(page).toHaveScreenshot(expected) failed
+      3344 pixels (ratio 0.01 of all image pixels) are different.
+```
+- The sheet's last two cost cards swap from run to run: "Charge taken back" (−₹3,000.00) and "Other direct charge" (₹1,200.00).
+- **The cause:** `getJobCostSheet` orders by `e.incurred_on, e.created_at, e.id`.
+  - The journey seed (`e2e/setup/job-costs.ts`, lines 189 to 196) writes the three `project_cost_lines` in one transaction, so their entries share `created_at`.
+  - `app.uuid_v7()` gives ids made in the same millisecond a random tail, so the tie-break is random.
+  - It is §10's lesson on rows that share `created_at`. The desktop pictures show the same three rows in a table and passed four runs by chance, so they carry the same risk in CI.
+- **The fix is the slice's (lead to decide).** Either the sheet orders by a column that tells the rows apart (the source's own time or number), or the seed writes the three charges in separate transactions. Then make the sheet's pictures again on all three projects (`--update-snapshots=all --grep "opens its sheet"`).
+
+**Pictures looked at** (each changed picture measured against its old one; every new one opened):
+- **FN6's own:**
+  - `job-costs-list`, `job-cost-sheet`, `job-costs-by-engineer` and `job-costs-tab` are new on every project.
+  - `qc-costs`'s `costs-tab` grows for the "This job's figures" summary (desktop from 800 to 875 px; phone from 1,165 to 2,191). The tabs are unchanged.
+- **The menu entry** (desktop only):
+  - `design`, `admin-agents`, `integration-health`, `settings-pipelines` and `finance-order-payments-accounts`: only the masked menu changes, at x 8 to 230, one row of the mask.
+  - `home-executive` (+108 px) and `home-accounts` (+20 px; phone +110 each) gain the Job costs card with its new description, and no margin text.
+- **FN6's journey seed rows in shared screens**, as D2's and R3's journey rows already are:
+  - the `JRN-JOB-PUMP` item in `catalogue-items`, `catalogue-read-only`, `tax-rates`, `tax-rates-one-company` and `price-master-executive`;
+  - the `JRNJOBHUB` hub in `stock-hubs` (+237 px desktop, +462 phone);
+  - the closed claim `JRN/WC/0901` in `warranty-list`'s masked list (one row).
