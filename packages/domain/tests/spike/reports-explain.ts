@@ -5,7 +5,8 @@
 // 2,000 loans and 10,000 callbacks; D2's part: two in three confirmed orders delivered, in full or
 // in part, by a dispatch each, and 300 dispatches ready above the e-way bill threshold, half with a
 // bill; TC3's: a receipt for each order over the year and 1,000 Tally entries waiting to be
-// matched) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
+// matched; J4's: one in three projects under PM Surya Ghar, each with its application and three
+// gates) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
 // report and home figure runs, as the Executive, the General Manager and the team lead run them,
 // under the policies. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
@@ -31,6 +32,7 @@ import {
   readLoanStatus,
   readProjectCycle,
   readQuoteToOrder,
+  readSubsidyStatus,
 } from '../../src/queries/reports/index';
 
 const E = 2;
@@ -87,6 +89,8 @@ async function clean(): Promise<void> {
       await tx`delete from tasks where account_id in (${accounts})`;
       await tx`delete from customer_loans where account_id in (${accounts})`;
       await tx`delete from project_milestones where project_id in (select id from projects where account_id in (${accounts}))`;
+      await tx`delete from subsidy_gates where project_id in (select id from projects where account_id in (${accounts}))`;
+      await tx`delete from subsidy_applications where project_id in (select id from projects where account_id in (${accounts}))`;
       await tx`delete from projects where account_id in (${accounts})`;
       await tx`delete from sales_orders where account_id in (${accounts})`;
       await tx`delete from quotes where account_id in (${accounts})`;
@@ -179,6 +183,33 @@ async function main(): Promise<void> {
                case when g <= 4 then ${exec.id}::uuid else null end
           from projects p cross join generate_series(1, 8) g
          where p.project_no like ${`${MARK}/%`}`;
+      // J4's part: one in three projects under PM Surya Ghar, each with its application at a stage
+      // of the flow and its three gates: registration answered, feasibility sent and one in two
+      // answered, the net meter not sent yet.
+      await tx`update projects set flow = 'surya_ghar', scheme = 'pm_surya_ghar', segment = 'residential_rooftop'
+                where project_no like ${`${MARK}/%`} and (split_part(project_no, '/', 2))::int % 3 = 0`;
+      await tx`insert into subsidy_applications (id, entity_id, project_id, state, state_changed_at, cancel_reason,
+                                                 created_by, created_at)
+        select gen_random_uuid(), ${E}, p.id,
+               (array['survey', 'portal_registration', 'feasibility', 'agreement', 'installation', 'net_metering',
+                      'dbt_tracking', 'cancelled'])[1 + r % 8],
+               p.created_at + (r % 30) * interval '1 day',
+               case when r % 8 = 7 then 'order cancelled' else null end, ${exec.id}, p.created_at
+          from (select p.*, row_number() over () as r from projects p
+                 where p.project_no like ${`${MARK}/%`} and p.flow = 'surya_ghar') p`;
+      await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
+                                          submitted_at, submitted_by, decided_at, decided_by)
+        select gen_random_uuid(), ${E}, a.id, a.project_id, g.gate, g.ord,
+               case when g.ord = 1 then 'approved' when g.ord = 2 and r % 2 = 0 then 'approved'
+                    when g.ord = 2 then 'submitted' else 'pending' end,
+               case when g.ord <= 2 then a.created_at + g.ord * interval '2 days' end,
+               case when g.ord <= 2 then ${exec.id}::uuid end,
+               case when g.ord = 1 or (g.ord = 2 and r % 2 = 0) then a.created_at + (g.ord * 2 + 1 + r % 9) * interval '1 day' end,
+               case when g.ord = 1 or (g.ord = 2 and r % 2 = 0) then ${gm.id}::uuid end
+          from (select a.*, row_number() over () as r from subsidy_applications a
+                 join projects p on p.id = a.project_id where p.project_no like ${`${MARK}/%`}) a
+         cross join unnest(array['portal_registration', 'feasibility', 'net_metering']::text[])
+               with ordinality as g(gate, ord)`;
       await tx`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name, amount, state, created_by, created_at)
         select gen_random_uuid(), ${E}, so.account_id, so.id, 'Spike Bank', 50000, 'applied', ${exec.id}, so.created_at
           from sales_orders so where so.so_no like ${`${MARK}/%`} and so.state = 'confirmed' limit 2000`;
@@ -278,6 +309,14 @@ async function main(): Promise<void> {
   await explained('loan status, a year, the General Manager', gm, (c) =>
     readLoanStatus(c, { entityId: E, ...year }, NOW),
   );
+  for (const [who, name] of [
+    [gm, 'General Manager'],
+    [pm, 'Project Manager'],
+  ] as const) {
+    await explained(`subsidy status, a year, the ${name}`, who, (c) =>
+      readSubsidyStatus(c, { entityId: E, ...year }, NOW),
+    );
+  }
   await explained('sales by segment this month, the Executive', exec, (c) =>
     homeSalesBySegment(c, NOW),
   );
