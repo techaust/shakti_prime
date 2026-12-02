@@ -1,5 +1,11 @@
-import { type Principal } from '@shakti/contracts';
-import { asPrincipal, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import { newId, type Principal } from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+} from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listHubs } from '../../src/queries/inventory/hubs';
 import {
@@ -170,6 +176,35 @@ describe('getStockCard and getSerial', () => {
       getStockCard(ctx, { entityId: 1, itemId: f.cable }),
     );
     expect(gm.movements.every((m) => !m.reversible)).toBe(true);
+  });
+
+  it('pages movements made in the same microsecond across a page boundary, each once', async () => {
+    // Five movements of the fixture's own unmoved item at one instant, with microseconds a
+    // millisecond cannot hold, read two at a time, so pages end inside the group.
+    const made = Array.from({ length: 5 }, () => newId());
+    const batch = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const id of made) {
+          await tx`insert into stock_movements (id, entity_id, item_id, to_bin_id, qty, reason,
+                                                batch_id, moved_at, moved_by)
+                   values (${id}, 1, ${f.inactive}, ${f.binA}, 1, 'adjust_gain', ${batch},
+                           '2031-04-05T06:07:08.123456Z', ${exec.id})`;
+        }
+      }),
+    );
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 6; page++) {
+      const card = await asPrincipal(manager, (ctx) =>
+        getStockCard(ctx, { entityId: 1, itemId: f.inactive, limit: 2, cursor }),
+      );
+      seen.push(...card.movements.map((m) => m.id));
+      if (card.nextCursor === null) break;
+      cursor = card.nextCursor;
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    expect([...seen].sort()).toEqual([...made].sort());
   });
 
   it('shows a serial where it is, with its history', async () => {

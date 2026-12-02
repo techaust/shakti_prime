@@ -24,6 +24,7 @@ import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL } from 'd
 import type { z } from 'zod';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { monthEndOf } from './stock-valuation';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -202,23 +203,30 @@ function deciderGrants(ctx: QueryContext) {
 type ClaimListRow = Pick<
   typeof schema.expenseClaims.$inferSelect,
   'id' | 'entityId' | 'employeeId' | 'state' | 'submittedAt' | 'total'
->;
+> & {
+  /** `submitted_at` in UTC to the microsecond, fixed width: the sort key and the cursor's. */
+  submittedKey: string;
+};
 
 function encodeCursor(row: ClaimListRow): string {
-  return `${row.submittedAt?.toISOString() ?? ''}|${row.id}`;
+  return `${row.submittedKey}|${row.id}`;
 }
 
-function decodeCursor(cursor: string | null): { at: Date; id: string } | undefined {
+function decodeCursor(cursor: string | null): { at: string; id: string } | undefined {
   if (cursor === null) return undefined;
-  const [at, id] = cursor.split('|');
-  const when = new Date(at ?? '');
-  if (id === undefined || !IdSchema.safeParse(id).success || Number.isNaN(when.getTime())) {
+  const [rawAt, rawId] = cursor.split('|');
+  const at = CursorTimeSchema.safeParse(rawAt);
+  const id = IdSchema.safeParse(rawId);
+  if (!at.success || !id.success) {
     throw new DomainError('validation_failed', 'not a page of this list', {
       reason: 'list_cursor_invalid',
     });
   }
-  return { at: when, id };
+  return { at: at.data, id: id.data };
 }
+
+/** Fixed-width keys and lower-case uuids sort as their text does, as Postgres sorts them. */
+const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Finance › Expense claims (FN5): a company's claims past their draft, a page at a time, under the
@@ -244,6 +252,7 @@ export async function listExpenseClaims(
     employeeId: c.employeeId,
     state: c.state,
     submittedAt: c.submittedAt,
+    submittedKey: microsecondText(c.submittedAt),
     total: c.total,
   };
   const notMine = own.length === 0 ? [] : [notInArray(c.employeeId, own)];
@@ -284,9 +293,7 @@ export async function listExpenseClaims(
             ...extra,
             ...(after === undefined
               ? []
-              : [
-                  sql`(${c.submittedAt}, ${c.id}) > (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
-                ]),
+              : [sql`(${c.submittedAt}, ${c.id}) > (${cursorTime(after.at)}, ${after.id}::uuid)`]),
           ),
         )
         .orderBy(asc(c.submittedAt), asc(c.id))
@@ -300,11 +307,7 @@ export async function listExpenseClaims(
         : Promise.resolve([]),
     ]);
     rows = [...submitted, ...managed]
-      .sort(
-        (a, b) =>
-          (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0) ||
-          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-      )
+      .sort((a, b) => compareKeys(a.submittedKey, b.submittedKey) || compareKeys(a.id, b.id))
       .slice(0, limit + 1);
   } else {
     rows = await ctx.tx
@@ -317,9 +320,7 @@ export async function listExpenseClaims(
           ...people(true),
           ...(after === undefined
             ? []
-            : [
-                sql`(${c.submittedAt}, ${c.id}) < (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)`,
-              ]),
+            : [sql`(${c.submittedAt}, ${c.id}) < (${cursorTime(after.at)}, ${after.id}::uuid)`]),
         ),
       )
       .orderBy(desc(c.submittedAt), desc(c.id))
