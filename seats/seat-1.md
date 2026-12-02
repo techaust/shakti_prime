@@ -99,18 +99,10 @@ wait_for: none
 done_when: report: ag1-sizing-agent fixes
 note: AG1's fix round, all five findings of your review (seat 4 built it; it has no free agent). 1: count only a withdraw of a draft as the undo (the row as locked, before the transition) and a test that a sent agent-made quote, withdrawn, demotes nothing. 2: re-check the live quote at execution: buildQuote() refuses an agent principal's input carrying sizingId while the lead has a draft, sent or accepted quote (a conflict with a new catalogue reason and its sentence in en.json), so AU1's execute() files it for a person; a domain test of an Automatic run answered after a person's quote. 3: SECURITY §10's Sizing & Quote section, DATABASE line 373's undo case, SECURITY line 379's two field kinds and 4,000 characters. 4: the cost rows written in beforeAll as the migrator, seen by it and not by the agent. 5: no Approve these lines when sizedAgain; the way back to the Inbox and the lead's plain builder. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: ag1-sizing-agent fixes. The lead reads the diff; no re-check.
 
-lane: 349
-role: review
-branch: feat/hr3-incentives
-run_file: docs/runs/phase5/hr3-incentives.md
-wait_for: report: hr3-incentives fixes
-done_when: review: hr3-incentives re-checked
-note: The re-check of HR3's fix round (your H1 was high): read only the fix diff and its report; confirm H1 (the payee lookup), M1 (TC3's paid rule), M2 (the lock order and its race test), M3 and M4 and the lows. Write a "Re-check" entry and commit "review: hr3-incentives re-checked".
-
 lane: 356
 role: prep
 branch: feat/hr2-attendance-review
 run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: report: hr2-attendance-review prepped
-note: HR2's first prep against main (the lead accepted its fix round 60d4b67e4; no re-check). Take origin/main by a merge commit (slice-integration §5): HR2's migrations 0337–0339 move after main's last (0340 today, or later if main moves) with renumber-migrations.mjs; check every function, check and key HR2 redefines against main's latest (app.platform_only_permissions() if touched: the latest is J9's 0328, or J7's 0342 once #359 merges; attendance and F4's definers; FN5's guards), then every integrate.sh part, the journeys and the Linux baselines (each project on a fresh database, update then verify), as a seat's prep does. js-budget.json is a checks file: raise only with the measure in the reason. Report: hr2-attendance-review prepped. Lane 349 (HR3 re-check) still goes first when HR3's fixes land if you have room; this account is at one agent until Thu 10:00 UTC, so start 349 when this lane ends.
+note: HR2's first prep against main (the lead accepted its fix round 60d4b67e4; no re-check). Take origin/main by a merge commit (slice-integration §5): HR2's migrations 0337–0339 move after main's last (0340 today, or later if main moves) with renumber-migrations.mjs; check every function, check and key HR2 redefines against main's latest (app.platform_only_permissions() if touched: the latest is J9's 0328, or J7's 0342 once #359 merges; attendance and F4's definers; FN5's guards), then every integrate.sh part, the journeys and the Linux baselines (each project on a fresh database, update then verify), as a seat's prep does. js-budget.json is a checks file: raise only with the measure in the reason. Report: hr2-attendance-review prepped. (Lane 349, HR3's re-check, was withdrawn: the lead runs it.)
