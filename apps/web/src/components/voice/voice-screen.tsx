@@ -360,7 +360,7 @@ function StartForm({
               onChange={() => {
                 onMode(m);
               }}
-              className="accent-accent mt-1 size-4"
+              className="accent-accent mt-1 size-4 shrink-0"
             />
             <span className="flex flex-col">
               <span>{t(`start.${m}`)}</span>
