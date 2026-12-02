@@ -5,8 +5,8 @@
 | Branch | `feat/f3-field-jobs` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once F4, J6 and D2 have merged |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's offline writes and their sync, a new transition on the dispatch machine, a new permission |
-| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high; build lane (early check) 02-12-2026 in the lead's cloud VM (worktree slot, Postgres 54333), Opus 5.5 at high; screens lane 02-12-2026, same VM, Opus 5.5 at high |
-| State | done 02-12-2026 (early check accepted by the lead 02-12-2026; the screens lane built the web, the app, the journeys and the documents); for review |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high; build lane (early check) 02-12-2026 in the lead's cloud VM (worktree slot, Postgres 54333), Opus 5.5 at high; screens lane 02-12-2026, same VM, Opus 5.5 at high; fix round 02-12-2026, same VM, Opus 5.5 at high |
+| State | fixes 02-12-2026 (the six findings of the review of 02-12-2026 fixed); for the re-check on another seat |
 | Next step | once F4, J6 and D2 are on main: the lead takes main in and adds `expo-file-system` to `apps/field` (the owner's yes, 01-12-2026), then the build lane |
 
 ## Brief
@@ -301,6 +301,47 @@ Shared registration points take one line or one block each, kept together under 
 7. Mark the visit done.
 8. Turn the network back on. Check that Changes to check is empty, and that the web shows each record once with each photo's place and time (Survey tab, Steps tab, QC tab, the dispatch sheet).
 9. Check the camera and location permission prompts.
+
+### 02-12-2026, fixes (lead's cloud VM, worktree slot, Postgres 54333, app 3033)
+
+From `6f6cb034e`; the six findings of the Review, as the lead's note for this lane decided them. Main was not taken in.
+
+**The Review as it stands.** While this lane ran, the reviewer's seat pushed a second `review: f3-field-jobs done` (`7887bc0b5`, on `6f6cb034e`), and a merge `65c01d2a0` joined it to this lane's first commit; this lane took that merge by a fast-forward. `7887bc0b5` changes only this file: four lines under the Review, a **Run** paragraph with the reviewer's own counts (security suite db 2,777, domain 2,089, web 599 and 2 skipped; the app's jest 85, "these pass because of finding 1's fake office"). No finding is added or changed, and the merge brought in nothing beyond that file (its diff against this lane's commit is those four lines; the 30 files of its diff against `7887bc0b5` are this lane's own).
+
+**Fixed:**
+1. **(high) A field photo usable while its checks run.** F4's rule everywhere F3 names a file, so it is one rule: a file the caller uploaded whose upload completed and its checks have not refused (`status not in ('pending', 'rejected')`, 0318's policies and `assertOwnUpload()`).
+   - Code: `UNUSABLE_UPLOAD_STATUSES` exported from F4's `files/own-upload.ts` (the set it already used), and used by `projects.survey.photo.add` (`survey-photos.ts`), `projects.handover.sign` (`handover-sign.ts`) and J6's `projects.qc.submit` (`qc-inspections.ts`, the one-line change the lead allowed).
+   - Migration `0344_f3_field_jobs_fixes`: `survey_photos_insert` and `project_signatures_insert` take the rule (`alter policy`); `app.dispatch_arrive()` from 0342's text with the rule (D2's office `app.dispatch_deliver()` unchanged); `app.documents_missing()` from 0293's text with 0342's clause, every line kept, and the clause now joins the photo's file and skips one its checks refused or whose bytes were removed.
+   - The fake office (`apps/field/src/test/fake-office.ts`) holds a file `pending`, `scanning`, `ready` or `rejected`, takes exactly what the real office takes (completed and not refused), and gains `checkFile()` (the checks pass or refuse a file) and `failNextPresign()`. The offline day passes unchanged in what it sends, and now says why its uploads are still `scanning` when applied.
+2. **(medium) A survey's submit waits for its photos.** An outbox command may name the record it belongs to (`parentId`, a new `parent_id` column in the store's version 3, which is this slice's own and not shipped). `projects.survey.photo.add` and `.remove` name their survey. In `engine.ts`'s push, while such a command is in the outbox (its photo waiting, sent earlier and held, or waiting for the person on Changes to check), the survey's later commands wait; one sent in the current batch ends the round at the survey's next command, so the submit goes in the next round, after the photos' answers, and the outbox's order is kept.
+3. **(medium) J6's and F3's own refusals reach the phone.** `SyncCommandSpec.refusals` names a command's `conflict` reasons that say something other than its record moving on; `answerFailure()` answers each as a refusal with its reason instead of `state_changed`, so the phone shows its sentence under `conflicts.refused.*`. Named: `projects.qc.submit` (`qc_project_not_active`, `qc_step_closed`, `qc_no_checklist`, `qc_checklist_changed`, `qc_already_submitted`), `projects.handover.sign` (`signature_project_not_active`, `signature_no_handover_step`), and the four survey commands (`survey_project_not_active`). A submitted survey still answers `state_changed`.
+4. **(low) The phone's signature rows leave with their command.** `KEPT_UNTIL_SENT` in `engine.ts`: the `project_signatures` row naming the command's photo is removed when the office applies `projects.handover.sign`, or when the person discards it on Changes to check. The Signature screen's heading for them reads "Signatures waiting to be sent".
+5. **(low) The visit's audit row writes the whole set.** `app.slot_assign_people()` (dropped and made again in 0344, the same body and grants) answers `{ before, after }`, the project's people sorted; `projects.slot.confirm` and `.move` audit `before: { assigneeIds }` and `after: { assigneeIds }` as J1's assign does, only when someone was added.
+6. **(low) A journey for the arrival line.** `e2e/setup/field-jobs.ts` seeds, per project, a delivered dispatch of the journey's order (from the stock journeys' godown, its number the company's next) whose arrival photo has a place and time; `field-jobs.spec.ts` opens its sheet as the Inventory Manager, checks "Arrival recorded in the field app by" with "Taken … within 6 metres", runs axe and takes `field-arrival` (its number, times and challan masked). `FIELD_JOBS_JOURNEY.dispatchIds` in `support/users.ts`.
+
+Copy: the app's four "was not ready" refusals now say the photo "could not be used" (a photo still being checked is no longer refused), in `apps/field/messages/en.json`. Documents: DATABASE (the three definers' rows, the two tables' file rule, 0344 cited), SECURITY's field jobs line, phase4's J6 line; `docs/data` regenerated.
+
+**Tests added or changed:**
+- `packages/domain/tests/commands/field-jobs.test.ts` 17 (was 14): an arrival with a file still being checked by the command and by a direct definer call, refused for one not uploaded or refused; a survey photo likewise, the insert policy refusing a direct statement with such a file and taking one being checked, and a site photo whose checks refuse it later no longer meeting `site_photos`; a signature likewise, the policy refusing a refused file; the visit's audit rows with the whole set before and after.
+- `apps/web/tests/field-jobs.test.ts` 6 (was 4): through `presignUpload()`, the store and `completeUploadFor()` (each file left `scanning`), the survey photo, the quality check with its photo, the arrival and the signature applied in one push, and a signature whose file the checks refused later answered `signature_file`; a newer checklist published before the push answers `qc_checklist_changed` as a refusal, and a job put on hold answers `survey_project_not_active`, `signature_project_not_active` and `qc_project_not_active`.
+- `packages/domain/src/sync/conflicts.test.ts`: a command's own refusal under `state` and `fields`.
+- The app's jest 91 in 19 files (was 85): `offline-day.test.ts` 8 (was 2): the signature row gone once sent; a survey photo whose presign fails once, the submit sent alone after both photos joined; a photo gone from the phone holding the submit until the person lets it go; an arrival photo the checks refused (refused, shown with its sentence) and one they passed; a newer checklist shown as `qc_checklist_changed`; a refused signature leaving the phone once discarded. `store.test.ts`: the outbox's `parent_id`. Without `parentId` on the photo's command the two survey cases fail (checked).
+
+**Checks** (each through the lock):
+- `pnpm test:security` (migrated and seeded the fresh slot database itself): db 2,777 passed (87 files); domain 2,092 passed (142 files); web 601 passed, 2 skipped (53 files). No rerun was needed.
+- `pnpm --filter @shakti/field test`: 91 passed (19 suites). Domain unit 3,559 passed (138 files); db unit 198 passed (16 files, the data-docs check included).
+- `pnpm typecheck`: 12 of 12 tasks successful. `pnpm exec eslint --max-warnings 0` on `packages/domain`, `packages/db`, `apps/field`, `apps/web/e2e`, `apps/web/tests`: clean. `pnpm lint` (whole repository, final): clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm db:docs` regenerated `docs/data` (committed); `machines:docs` current.
+- `pnpm --filter web e2e:seed`: ran on the slot database; the three seeded deliveries are there (numbers 2 to 4, delivered, each arrival photo within 6 metres).
+- Not run: the journeys (`field-jobs.spec.ts` with the new `field-arrival` test), `pnpm build` and `js-budget`. Another agent in this VM was running journeys with the browser, and nothing in the web's screens or bundles changed in this round. No picture was written or committed; `field-arrival` is a new baseline for the lead's prep.
+
+**Decisions the note did not settle:**
+1. `app.documents_missing()`'s clause also skips a photo whose file was removed (`deleted_at`), not only one refused: a photo with no bytes left meets nothing.
+2. A record's dependants are named by the command (`parentId`) rather than found by the engine, so only the survey's photos hold it; a refused photo also holds a later save of the survey until the person has seen it, as a refused command holds its own record's.
+3. The fake office's 5xx on presign answers `internal` with status 503, as the app's client reads an error envelope.
+4. `app.slot_assign_people()` changes its return type, so 0344 drops and recreates it with 0342's grants; it answers null for a visit not confirmed, and the audit row is written only when someone was added.
+5. The arrival journey's deliveries are delivered (never in D2's Ready view or its list picture), from the stock journeys' godown; their numbers move D2's journeys' later dispatch numbers by three, which D2's pictures already mask.
+
+**For the lead at the prep:** 0344 is the fix round's own migration and may be folded into 0342 with 0343 (the end state is the same); DATABASE cites 0344 in three rows. J6's `projects.qc.submit` changed by its photos' rule and the comment above it, as the note allowed.
 
 ## Review
 
