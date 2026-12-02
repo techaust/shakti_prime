@@ -346,6 +346,13 @@ The owner decided all eleven on 27-11-2026, each the recommended option (a).
 - **Regularisation:** a request with a reason, approved by the manager (`hr.attendance.manage` or the manager by team), changes the day only once approved (HR-01's criterion).
 - **Screens:** My attendance, and Team attendance (`hr.attendance.read`).
 
+**Built (HR2):**
+- Permission `hr.attendance.read` (team, entity, all: the Sales Team Lead at team scope, the GM and the Project Manager for their company, HR and the Executive for every company; no agent). Tables `regularisations` (a request to correct a day, the `regularisation` machine, at most one waiting per person and day) and `attendance_event_reviews` (append-only, one final decision per check-in marked for review) (DATABASE §6.8).
+- Row security: check-ins, requests and reviews are read by the person, by `hr.attendance.read` for the company and at team scope for the people the caller manages (`app.attendance_manages()`), beside F4's readers; the roster, the approved leave days and the lists' people come from `app.attendance_roster()`, `app.attendance_leave_days()`, `app.attendance_person()` and `app.attendance_people()`, which answer only the people the caller's grant covers and never a phone. `app.regularisations_guard()` holds every move for any write: a decider is HR or the Executive for anyone, anyone else only for the people they manage (the GM and the Project Manager read their company but decide only for their team), never on their own day, check-in or request.
+- The day: `classifyAttendanceDay()` (`packages/domain/src/hr/attendance-day.ts`) is the only place a day is decided (the window, the statuses in order, the marks, the worked minutes, `WORKSHOP_DEFAULTS.hr.missingCheckOut`), and `attendanceMonthTotals()` the month's totals HR4 reads; every day uses the person's current shift.
+- Commands `hr.regularisation.request`, `.approve`, `.reject`, `.cancel` and `hr.attendance.review` (up to 100 check-ins, one decision), people only, audited with the day, the times, the reason and the state (a review with the decision and the note, never a position or a distance); no event.
+- Screens: My attendance (`/hr/attendance`: the month by day, Ask to correct, the person's requests), Team attendance (`/hr/attendance/team`: a company's day and month for a page of 50, the check-ins to review, the requests to decide; the selfie only for HR and the Executive) and HR › Offices (`/hr/offices`, F4's `hr.attendance.site.set`). Journeys in `apps/web/e2e/attendance.spec.ts`; plans in `packages/domain/tests/spike/attendance-review-explain.ts`.
+
 ## 8. Wave 3
 
 ### 8.1 FN5 Expense approval and reimbursement
