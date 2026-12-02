@@ -78,7 +78,8 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   // HR1 people and leave
-  '/hr': ['common', 'hr'],
+  // HR3: the incentive statements and rules.
+  '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words.
   '/expenses': ['expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],

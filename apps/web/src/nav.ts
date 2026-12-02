@@ -54,6 +54,9 @@ import {
   Workflow,
   // TC3 reconciliation
   Link2,
+  // HR3 incentives
+  BadgeIndianRupee,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -442,6 +445,29 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
+  // HR and the Executive everyone's (the ledger's policies decide the rows); the rules with
+  // hr.incentive.manage.
+  {
+    id: 'hr-incentives',
+    href: '/hr/incentives',
+    label: 'hrIncentives',
+    icon: BadgeIndianRupee,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'hr.incentive.read', scope: 'own' },
+      { key: 'hr.incentive.manage', scope: 'all' },
+    ],
+  },
+  {
+    id: 'hr-incentive-rules',
+    href: '/hr/incentive-rules',
+    label: 'hrIncentiveRules',
+    icon: SlidersHorizontal,
+    group: 'work',
+    requires: [{ key: 'hr.incentive.manage', scope: 'all' }],
   },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
   // claims its own expenses.
