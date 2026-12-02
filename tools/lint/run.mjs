@@ -5,7 +5,8 @@
 // apps part outgrew its 6 GB heap on 02-12-2026 (RP1a's prep beside F4, J6, J9, AU1, TC3 and
 // FN5), and so did the packages part, so the web app's source and the domain package are parts
 // of their own, beside the rest of the apps (the web app's journeys, suites and scripts, and the
-// other apps) and the other packages.
+// other apps) and the other packages. The domain package then measured 6.1 GB resident on J7's
+// merged tree, so its source and the rest of it (its suites and scripts) are parts of their own.
 // The rules and the files linted are the same as one run's. Arguments after `--` reach every part.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,8 @@ const eslint = [
 const parts = [
   ['apps/web/src'],
   ['--ignore-pattern', 'apps/web/src/**', 'apps'],
-  ['packages/domain'],
+  ['packages/domain/src'],
+  ['--ignore-pattern', 'packages/domain/src/**', 'packages/domain'],
   ['--ignore-pattern', 'packages/domain/**', 'packages'],
   ['tools'],
   [
