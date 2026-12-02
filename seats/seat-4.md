@@ -202,3 +202,11 @@ run_file: docs/runs/phase4/j10-discom-packs.md
 wait_for: none
 done_when: review: j10-discom-packs done
 note: Tier A review of J10 (built by seat 2), with the slice-reviewer's checklist, the phase4 design's J10 section and the brief: the DISCOM packs built only from J4's subsidy application and J3's checked documents, identity and bank papers only to those who may see them (documents.sensitive.read) and masked in every pack, each pack's PDF rendered light by headless Chromium from an HTML template, every generation a command with its audit row, nothing invented that the client or DISCOM must give (forms, numbering). Run the security suite on your slot's database. Write the findings into the run file's Review section, then review: j10-discom-packs done.
+
+lane: 363
+role: prep
+branch: feat/hr3-incentives
+run_file: docs/runs/phase5/hr3-incentives.md
+wait_for: none
+done_when: report: hr3-incentives prepped
+note: HR3's first prep against main (re-checked by the lead, ec9fd4d95: nothing blocks). Take origin/main (30060024c, J7 #359, or later) by a merge commit (slice-integration §5): HR3's migrations move after main's last (0344) with renumber-migrations.mjs and journal times after main's; check every function, check and key HR3 redefines against main's latest (TC3's recon_link and recon_undo (0325) and settleOrder if touched, app.platform_only_permissions() (J7's 0342 is the latest: J9's list plus documents.classify), FN5's checks, the notice checks (AU1's 0322)); then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: hr3-incentives prepped.
