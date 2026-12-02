@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 02-12-2026 10:20 UTC
+updated: 02-12-2026 10:59 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -74,3 +74,19 @@ run_file: docs/runs/phase5/hr2-attendance-review.md
 wait_for: none
 done_when: review: hr2-attendance-review done
 note: Tier B; built on seat 2 (early check read and accepted by the lead). Check above all: a team approver decides only for the people they manage and never their own day, the one classifier decides every day (no second copy), a regularisation never sets a future time and stays inside the day's window, the review guard refuses a check-in not marked for review, leave reads give dates only, the selfie stays behind its readers, HR4's month totals come from the classifier.
+
+lane: 345
+role: review
+branch: feat/hr3-incentives
+run_file: docs/runs/phase5/hr3-incentives.md
+wait_for: none
+done_when: review: hr3-incentives done
+note: Tier A; built on seat 4 (early check read and accepted by the lead). Check above all: an incentive is released only when receipts pay the order (TC3's rule and finding 8), finance.order.unpaid withdraws only what a payment released, repeated or out-of-order events never release or withdraw twice, a rule never pays back in time, pay reaches only hr.incentive.read's readers on both pools, no agent reads or writes any of it, and the rounding sums to the paisa.
+
+lane: 346
+role: review
+branch: feat/ag1-sizing-agent
+run_file: docs/runs/phase6/ag1-sizing-agent.md
+wait_for: none
+done_when: review: ag1-sizing-agent done
+note: Tier A; built on seat 4 (early check read and accepted by the lead). Check above all: the agent proposes only after a person's sizing, no price or cost in its run, trace, action, audit row or prompt, customer text only in the untrusted part with the filter's order, Automatic only through AU1's rule with sizing_changed refusals, the injection set fails safely, agent:sizing holds no finance.cost.read or procurement.rate.read.
