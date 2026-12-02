@@ -405,7 +405,7 @@ export async function listCheckInsToReview(
   const ev = schema.attendanceEvents;
   const rv = schema.attendanceEventReviews;
   const team = await teamOnly(ctx, input.entityId);
-  if (team !== undefined && team.length === 0) return { rows: [], nextCursor: null };
+  if (team?.length === 0) return { rows: [], nextCursor: null };
   const after = input.cursor === null ? null : decodeCursor(TimeCursor, input.cursor);
   const rows = await ctx.tx
     .select({
@@ -504,7 +504,7 @@ export async function listRegularisations(
     const entityId = input.entityId ?? 0;
     assertCompany(ctx, entityId);
     const team = await teamOnly(ctx, entityId);
-    if (team !== undefined && team.length === 0) return { rows: [], nextCursor: null };
+    if (team?.length === 0) return { rows: [], nextCursor: null };
     where = and(
       eq(r.entityId, entityId),
       eq(r.state, 'requested'),

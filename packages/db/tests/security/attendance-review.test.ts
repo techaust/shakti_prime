@@ -358,6 +358,39 @@ describe('HR2 definers', () => {
   });
 });
 
+describe("HR2 the lists' people", () => {
+  it("answers only the people the caller's grant covers, with their names and never a phone", async () => {
+    async function people(p: Principal, reader = false): Promise<string[]> {
+      return withRequestContext(
+        p,
+        {},
+        async ({ tx }) => {
+          const rows = (await tx.execute(sql`
+            select * from app.attendance_people(
+              array[${asker.employee}::uuid, ${stranger.employee}::uuid, ${lead.employee}::uuid])`)) as unknown as Record<
+            string,
+            unknown
+          >[];
+          for (const row of rows) {
+            expect(row).not.toHaveProperty('phone');
+            expect(typeof row.name).toBe('string');
+          }
+          return rows.map((r) => r.id as string).sort();
+        },
+        { reader },
+      );
+    }
+    for (const reader of [false, true]) {
+      expect(await people(lead.p, reader)).toEqual(sorted(asker.employee, lead.employee));
+      expect(await people(asker.p, reader)).toEqual([asker.employee]);
+      expect(await people(pm.p, reader)).toEqual(
+        sorted(asker.employee, stranger.employee, lead.employee),
+      );
+      expect(await people(otherHr, reader)).toEqual([]);
+    }
+  });
+});
+
 describe('HR2 decisions, written by hand as app_user', () => {
   it('nobody decides their own day, or a request they asked for', async () => {
     const leadOwn = await regularisation(lead, '2031-03-05');

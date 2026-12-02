@@ -1,0 +1,324 @@
+import {
+  newId,
+  type CheckInToReviewDto,
+  type Principal,
+  type RegularisationRowDto,
+  type RoleKey,
+  type TeamAttendanceDayRowDto,
+} from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestUser,
+} from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from '../../src/queries/hr/attendance';
+
+afterAll(closeDb);
+
+// HR2 (docs/03-roadmap-appendix/phase5.md §7.4): the reads of My attendance and Team attendance,
+// each under the viewer's own grants. A person reads their own month; a team lead their team,
+// their own row marked and undecidable; the GM and the Project Manager the company, deciding only
+// for their team; the selfie only for HR. The people, shift and days are this file's own, in
+// company 2; the days are in October 2026, Monday 5th to Sunday 11th, all in the past.
+
+const E = 2;
+const SHA = 'b'.repeat(64);
+const NOW = new Date('2026-12-02T06:30:00Z');
+
+interface Person {
+  principal: Principal;
+  employeeId: string;
+  name: string;
+}
+
+let shift: string;
+let hr: Person;
+let gm: Person;
+let pm: Person;
+let report: Person;
+let lead: Person;
+let asker: Person;
+let stranger: Person;
+const tag = newId().slice(-6);
+
+async function person(role: RoleKey, label: string, manager: string | null = null) {
+  const name = `hr2q ${tag} ${label}`;
+  const user = await createTestUser([{ entityId: E, roleKey: role }], { name });
+  const employeeId = newId();
+  await asMigrator(
+    (m) => m`insert into employees (id, entity_id, user_id, name, phone, joined_on, manager_id,
+                                    shift_id, created_by)
+             values (${employeeId}, ${E}, ${user.id}, ${name}, '+919800000002', '2026-01-01',
+                     ${manager}, ${shift}, ${user.id})`,
+  );
+  return { principal: await createTestPrincipal(role, [E], { id: user.id }), employeeId, name };
+}
+
+async function checkIn(who: Person, at: string, type = 'office_in', needsReview = false) {
+  const [event, selfie] = [newId(), newId()];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, created_by)
+               values (${selfie}, ${E}, 'attendance_selfie', 'test', ${`hr2q/${selfie}`},
+                       'photo.jpg', 'image/jpeg', 1, ${SHA}, 'ready', ${who.principal.id})`;
+      await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat,
+                 lng, accuracy_m, distance_m, within_geofence, needs_review, selfie_file_id,
+                 created_by)
+               values (${event}, ${E}, ${who.employeeId}, ${type}, ${`${at}+05:30`}, 28.0229,
+                       73.3119, 10, ${needsReview ? 900 : 5}, ${!needsReview}, ${needsReview},
+                       ${selfie}, ${who.principal.id})`;
+    }),
+  );
+  return { event, selfie };
+}
+
+async function regularisation(who: Person, onDate: string): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (m) => m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                          requested_by)
+             values (${id}, ${E}, ${who.employeeId}, ${onDate},
+                     ${`${onDate}T09:30:00+05:30`}, 'hr2q forgot', ${who.principal.id})`,
+  );
+  return id;
+}
+
+function read<T>(p: Principal, fn: (ctx: RequestContext) => Promise<T>): Promise<T> {
+  return asPrincipal(p, fn);
+}
+
+/** Every page of a list, until `found` holds of what was read or the pages end. */
+async function pages<R>(
+  p: Principal,
+  page: (
+    ctx: RequestContext,
+    cursor: string | null,
+  ) => Promise<{ rows: R[]; nextCursor: string | null }>,
+): Promise<R[]> {
+  const all: R[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < 200; i += 1) {
+    const at = cursor;
+    const result = await read(p, (ctx) => page(ctx, at));
+    all.push(...result.rows);
+    if (result.nextCursor === null) break;
+    cursor = result.nextCursor;
+  }
+  return all;
+}
+
+let askerWaiting: { event: string; selfie: string };
+let strangerWaiting: { event: string; selfie: string };
+let leadWaiting: { event: string; selfie: string };
+let askerFix: string;
+let strangerFix: string;
+
+beforeAll(async () => {
+  shift = newId();
+  const owner = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }]);
+  await asMigrator(
+    (m) => m`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min,
+                                 weekly_off_days, created_by)
+             values (${shift}, ${E}, ${`hr2q day ${tag}`}, '09:30', '18:00', 30, 10, '{7}',
+                     ${owner.id})`,
+  );
+  hr = await person('hr_admin', 'hr');
+  gm = await person('general_manager', 'gm');
+  pm = await person('project_manager', 'pm');
+  report = await person('field_engineer', 'report', pm.employeeId);
+  lead = await person('sales_team_lead', 'lead');
+  asker = await person('tele_caller_cc', 'asker', lead.employeeId);
+  stranger = await person('tele_caller_lc', 'stranger');
+  // Monday: on time. Tuesday: late. Wednesday: nothing. Thursday: waiting for review.
+  await checkIn(asker, '2026-10-05 09:35:00');
+  await checkIn(asker, '2026-10-05 18:05:00', 'office_out');
+  await checkIn(asker, '2026-10-06 10:00:00');
+  await checkIn(asker, '2026-10-06 18:00:00', 'office_out');
+  askerWaiting = await checkIn(asker, '2026-10-08 09:30:00', 'office_in', true);
+  strangerWaiting = await checkIn(stranger, '2026-10-08 09:30:00', 'office_in', true);
+  leadWaiting = await checkIn(lead, '2026-10-08 09:30:00', 'office_in', true);
+  askerFix = await regularisation(asker, '2026-10-07');
+  strangerFix = await regularisation(stranger, '2026-10-07');
+});
+
+describe('readMyAttendanceMonth', () => {
+  it('reads the caller’s own month day by day, with its totals', async () => {
+    const month = await read(asker.principal, (ctx) =>
+      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+    );
+    expect(month.employeeId).toBe(asker.employeeId);
+    expect(month.days).toHaveLength(31);
+    const day = (date: string) => month.days.find((d) => d.date === date);
+    expect(day('2026-10-05')).toMatchObject({ status: 'present', minutesWorked: 510 });
+    expect(day('2026-10-06')).toMatchObject({ status: 'late', marks: ['late'] });
+    expect(day('2026-10-07')).toMatchObject({
+      status: 'absent',
+      waitingRegularisationId: askerFix,
+    });
+    expect(day('2026-10-08')).toMatchObject({
+      status: 'waiting_review',
+      marks: ['outside_geofence'],
+    });
+    expect(day('2026-10-11')?.status).toBe('weekly_off');
+    expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
+    expect(month.totals?.present).toBeGreaterThanOrEqual(2);
+  });
+
+  it('answers no record for someone not on the staff, and refuses another’s record', async () => {
+    const outsider = await createTestPrincipal('tele_caller_cc', [E]);
+    const none = await read(outsider, (ctx) =>
+      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+    );
+    expect(none).toMatchObject({ employeeId: null, days: [], totals: null });
+    await expect(
+      read(lead.principal, (ctx) =>
+        readMyAttendanceMonth(ctx, { month: '2026-10', employeeId: asker.employeeId }, NOW),
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('Team attendance', () => {
+  const ours = (rows: readonly TeamAttendanceDayRowDto[]) =>
+    rows.filter((r) => r.name.startsWith(`hr2q ${tag} `));
+
+  it('a team lead reads their team and their own row, marked as theirs', async () => {
+    const day = await read(lead.principal, (ctx) =>
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06' }, NOW),
+    );
+    expect(day.rows.map((r) => r.employeeId).sort()).toEqual(
+      [lead.employeeId, asker.employeeId].sort(),
+    );
+    expect(day.rows.find((r) => r.employeeId === asker.employeeId)?.status).toBe('late');
+    expect(day.rows.find((r) => r.employeeId === lead.employeeId)?.isSelf).toBe(true);
+    const month = await read(lead.principal, (ctx) =>
+      readTeamAttendanceMonth(ctx, { entityId: E, month: '2026-10' }, NOW),
+    );
+    expect(month.rows.find((r) => r.employeeId === asker.employeeId)?.totals).toMatchObject({
+      late: 1,
+      waitingReview: 1,
+    });
+  });
+
+  it('the GM and the Project Manager read the whole company, a page of 50 at a time', async () => {
+    for (const p of [gm.principal, pm.principal]) {
+      const rows = await pages(p, (ctx, cursor) =>
+        readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06', cursor }, NOW),
+      );
+      expect(ours(rows).length).toBe(7);
+      expect(new Set(rows.map((r) => r.employeeId)).size).toBe(rows.length);
+    }
+  });
+
+  it('a person outside the grant, and another company, read nothing', async () => {
+    const day = await read(asker.principal, (ctx) =>
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06' }, NOW),
+    );
+    expect(day.rows).toEqual([]);
+    await expect(
+      read(lead.principal, (ctx) =>
+        readTeamAttendanceDay(ctx, { entityId: 1, date: '2026-10-06' }),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('listCheckInsToReview', () => {
+  const find = (rows: readonly CheckInToReviewDto[], id: string) => rows.find((r) => r.id === id);
+
+  it('a team lead sees their team’s, deciding the others’ and never their own, with no selfie', async () => {
+    const { rows } = await read(lead.principal, (ctx) =>
+      listCheckInsToReview(ctx, { entityId: E }),
+    );
+    expect(find(rows, askerWaiting.event)).toMatchObject({
+      employeeName: asker.name,
+      canDecide: true,
+      selfieFileId: null,
+      distanceM: 900,
+    });
+    expect(find(rows, leadWaiting.event)?.canDecide).toBe(false);
+    expect(find(rows, strangerWaiting.event)).toBeUndefined();
+  });
+
+  it('the GM and the Project Manager see the company’s, deciding only for their team', async () => {
+    for (const p of [gm.principal, pm.principal]) {
+      const rows = await pages(p, (ctx, cursor) =>
+        listCheckInsToReview(ctx, { entityId: E, cursor }),
+      );
+      expect(find(rows, strangerWaiting.event)).toMatchObject({
+        canDecide: false,
+        selfieFileId: null,
+      });
+      expect(find(rows, askerWaiting.event)?.canDecide).toBe(false);
+    }
+  });
+
+  it('HR decides for anyone and alone sees the selfie', async () => {
+    const rows = await pages(hr.principal, (ctx, cursor) =>
+      listCheckInsToReview(ctx, { entityId: E, cursor }),
+    );
+    expect(find(rows, strangerWaiting.event)).toMatchObject({
+      canDecide: true,
+      selfieFileId: strangerWaiting.selfie,
+    });
+  });
+});
+
+describe('listRegularisations', () => {
+  const find = (rows: readonly RegularisationRowDto[], id: string) => rows.find((r) => r.id === id);
+
+  it('lists what waits for a decider, each marked whether they may decide it', async () => {
+    const { rows } = await read(lead.principal, (ctx) =>
+      listRegularisations(ctx, { entityId: E, view: 'waiting' }),
+    );
+    expect(find(rows, askerFix)).toMatchObject({ canDecide: true, employeeName: asker.name });
+    expect(find(rows, strangerFix)).toBeUndefined();
+    const gmRows = await pages(gm.principal, (ctx, cursor) =>
+      listRegularisations(ctx, { entityId: E, view: 'waiting', cursor }),
+    );
+    expect(find(gmRows, strangerFix)?.canDecide).toBe(false);
+    const hrRows = await pages(hr.principal, (ctx, cursor) =>
+      listRegularisations(ctx, { entityId: E, view: 'waiting', cursor }),
+    );
+    expect(find(hrRows, strangerFix)?.canDecide).toBe(true);
+  });
+
+  it('lists the caller’s own, which they may take back and never decide', async () => {
+    const { rows } = await read(asker.principal, (ctx) =>
+      listRegularisations(ctx, { view: 'mine' }),
+    );
+    expect(rows.map((r) => r.id)).toEqual([askerFix]);
+    expect(rows[0]).toMatchObject({ askedByMe: true, canDecide: false });
+  });
+});
+
+describe('listAttendanceSites', () => {
+  it('reads a company’s offices, and refuses a company outside the request', async () => {
+    const site = newId();
+    await asMigrator(
+      (m) => m`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m,
+                                             created_by)
+               values (${site}, ${E}, ${`hr2q office ${tag}`}, 'office', 28.0229, 73.3119, 200,
+                       ${hr.principal.id})`,
+    );
+    const { sites } = await read(asker.principal, (ctx) =>
+      listAttendanceSites(ctx, { entityId: E }),
+    );
+    expect(sites.find((s) => s.id === site)).toMatchObject({ kind: 'office', radiusM: 200 });
+    await expect(
+      read(asker.principal, (ctx) => listAttendanceSites(ctx, { entityId: 1 })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
