@@ -970,6 +970,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  // J10: a gate's pack for the electricity company is prepared by a person.
+  'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,

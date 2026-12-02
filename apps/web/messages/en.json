@@ -850,7 +850,10 @@
     "order_voucher_linked": "This order still has its Tally invoice linked.",
     "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
     "milestone_fell_due": "This payment was already due, so it goes back to due.",
-    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally."
+    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally.",
+    "discom_pack_flow_ended": "The subsidy steps of this project have ended, so no new pack can be prepared.",
+    "discom_pack_mismatch": "This pack already has its document. Refresh the page to see it.",
+    "discom_pack_missing": "We couldn't find this pack. Refresh the page to see the project's packs."
   },
   "auth": {
     "signIn": {
@@ -2508,7 +2511,9 @@
       "visitRemind": "Visit reminders sent",
       "reconMatch": "Tally entries matched to orders",
       "reconLink": "Tally entry linked to an order",
-      "reconUnlink": "Tally entry unlinked from its order"
+      "reconUnlink": "Tally entry unlinked from its order",
+      "discomPackPrepare": "Electricity company pack prepared",
+      "discomPackAttach": "Electricity company pack printed"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3196,7 +3201,8 @@
         "delivery_challan": "Delivery challan",
         "handover_kit": "Handover kit",
         "company_letterhead_proof": "Proof page of the letterhead",
-        "purchase_order": "Purchase order"
+        "purchase_order": "Purchase order",
+        "discom_pack": "Pack for the electricity company"
       },
       "listSeparator": ", ",
       "channelKind": {
@@ -3821,6 +3827,153 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print"
+    },
+    "discomPack": {
+      "title": "Pack for the electricity company",
+      "fileName": "Electricity company pack {project} {gate}.pdf",
+      "missing": "Not recorded yet",
+      "gap": "{group}: {fact}",
+      "project": "Project number",
+      "gate": "Approval",
+      "prepared": "Prepared on",
+      "printed": "Printed on {date}",
+      "gates": {
+        "portal_registration": "Portal registration",
+        "feasibility": "Feasibility",
+        "net_metering": "Net meter"
+      },
+      "installerHeading": "Installer",
+      "installerName": "Company",
+      "installerAddress": "Registered address",
+      "gstin": "GSTIN",
+      "customerHeading": "Customer and site",
+      "customer": "Customer",
+      "address": "Address",
+      "village": "Village",
+      "tehsil": "Tehsil",
+      "district": "District",
+      "pin": "PIN code",
+      "state": "State",
+      "siteAddress": "Site",
+      "coordinates": "Map location",
+      "coordinatesValue": "{lat}, {lng}",
+      "connectionHeading": "Electricity connection",
+      "discom": "Electricity company",
+      "consumerNo": "Consumer number",
+      "portalNo": "Portal application number",
+      "sanctionedLoad": "Sanctioned load",
+      "sanctionedLoadValue": "{kw} kW",
+      "sanctionedLoadLocked": "{kw} kW, fixed at feasibility",
+      "suppliedHeading": "System supplied",
+      "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
+      "columns": {
+        "item": "Item",
+        "details": "Details",
+        "quantity": "Quantity",
+        "document": "Document",
+        "needed": "Needed",
+        "filed": "Filed"
+      },
+      "categories": {
+        "solar_module": "Solar panels",
+        "inverter": "Inverter",
+        "structure": "Mounting structure",
+        "cable": "Cable",
+        "battery": "Battery"
+      },
+      "spec": {
+        "rating": "Rating",
+        "dcr": "Made with Indian cells (DCR)",
+        "almm": "ALMM listing",
+        "phase": "Phase",
+        "material": "Material",
+        "capacity": "Capacity",
+        "cores": "Cores",
+        "size": "Size",
+        "conductor": "Conductor",
+        "capacityAh": "Capacity",
+        "voltage": "Voltage"
+      },
+      "units": {
+        "wp": "{value} Wp",
+        "kw": "{value} kW",
+        "kwp": "{value} kWp",
+        "mm2": "{value} mm²",
+        "ah": "{value} Ah",
+        "volts": "{value} V",
+        "cores": "{value, plural, one {# core} other {# cores}}"
+      },
+      "phase": {
+        "single": "Single phase",
+        "three": "Three phase"
+      },
+      "conductor": {
+        "copper": "Copper",
+        "aluminium": "Aluminium"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "sizedHeading": "System sized and supplied",
+      "sizedRecommended": "Sized for the customer",
+      "suppliedArray": "Solar panels supplied",
+      "systemValue": "{kwp} kWp, {count, plural, one {# panel} other {# panels}}",
+      "inverterValue": "{count, plural, one {} other {# of }}{kw} kW, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+      "serialsHeading": "Installed serial numbers",
+      "noneDelivered": "No material has been delivered yet.",
+      "noSerials": "The material delivered carries no serial numbers.",
+      "documentsHeading": "Documents for {gate}",
+      "noDocuments": "This stage asks for no documents.",
+      "mandatory": "Required",
+      "optional": "Optional",
+      "filedOn": "Filed on {date}",
+      "notFiled": "Not filed yet",
+      "requirements": {
+        "electricity_bill": "Electricity bill",
+        "identity_proof": "Identity proof",
+        "property_papers": "Property papers",
+        "site_photos": "Site photos",
+        "sanctioned_load_letter": "Sanctioned load letter",
+        "agreement": "Agreement",
+        "commissioning_report": "Commissioning report",
+        "net_meter_certificate": "Net meter certificate",
+        "bank_proof": "Bank proof"
+      },
+      "missingHeading": "Not recorded yet",
+      "missingIntro": "Correct these records on the project, then prepare the pack again.",
+      "nothingMissing": "Every fact in this pack is recorded.",
+      "sldHeading": "Single-line diagram",
+      "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
+      "sld": {
+        "title": "Single-line diagram of the solar system",
+        "array": "Solar array",
+        "modules": "{count, plural, one {# panel} other {# panels}} of {wp} Wp",
+        "modulesMixed": "{count, plural, one {# panel} other {# panels}}",
+        "kwp": "{kwp} kWp in all",
+        "inverterTitle": "Inverter",
+        "inverter": "{count, plural, one {} other {# of }}{kw} kW, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+        "battery": "Battery",
+        "batteries": "{count, plural, one {# battery} other {# batteries}}",
+        "meter": "Net meter",
+        "meterDetail": "Counts power taken and sent back",
+        "grid": "Electricity company grid",
+        "load": "Sanctioned load {kw} kW",
+        "loadMissing": "Sanctioned load not recorded yet",
+        "earth": "Earth",
+        "dc": "DC",
+        "ac": "AC"
+      },
+      "recordedHeading": "As recorded for this project",
+      "earthingHeading": "Earthing declaration",
+      "earthingDeclaration": "We declare that the solar array, the inverter and the AC side of the system installed at this site are earthed as the single-line diagram in this pack shows.",
+      "structuralHeading": "Structural declaration",
+      "structureCapacity": "Capacity of the structure",
+      "arrayCarried": "Solar array it carries",
+      "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
+      "signFor": "For {company}",
+      "signatory": "Authorised signatory",
+      "signature": "Signature",
+      "signName": "Name",
+      "signDate": "Date"
     }
   },
   "imports": {
@@ -4683,7 +4836,8 @@
       "arrival_photo": "Photo of the material at the site",
       "challan_pdf": "Delivery challan",
       "attendance_selfie": "Check-in photo",
-      "expense_receipt": "Expense receipt"
+      "expense_receipt": "Expense receipt",
+      "discom_pack_pdf": "Pack for the electricity company"
     },
     "types": {
       "jpeg": "JPEG picture",
