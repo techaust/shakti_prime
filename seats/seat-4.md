@@ -178,3 +178,11 @@ run_file: docs/runs/phase5/hr3-incentives.md
 wait_for: none
 done_when: report: hr3-incentives fixes
 note: The one fix round: H1, M1 to M4 and L1 to L3, every one. H1: app.incentive_payees() answers only a payee of the request's company (a referral partner with a ledger row and an account_entities link, or a person with an accrual there), never a phone or any field the statement does not show. M1: "paid" is TC3's rule, a receipt link leaving the order owing nothing (finance.order.paid's own test), never a waiver or a cancelled milestone; a credit note's settlement stays as decided. M2: the close and the workers take the order's lock in the same order as app.recon_link() and app.recon_undo() before reading paid, with a race test. M3: months close from the earliest of a staff rule or a partner commission copy. M4: the close reads each target as it stood at the month's end (set_at before the month's end), with a test. L1 to L3 as the review says. Rerun the security suite, the unit tests, typecheck, eslint, format:check and the journeys you can run; write the fix-round entry; commit "report: hr3-incentives fixes".
+
+lane: 352
+role: review
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: none
+done_when: review: vc1-voice-command done
+note: Tier A review of VC1 (built by seat 2), with the slice-reviewer's checklist and the phase6 design §2 point 8 and §5 VC1: nothing runs from speech alone (the tap is the only path to the command), only the speaker's own permitted action types through a closed tool schema, the same commands, permissions and audit as the screen, the proposal owned by the speaker, the transcript treated as untrusted input, and the spoken acknowledgement inside V2's latency budget. Run the security suite on your slot's database. Write the findings into the run file's Review section, then review: vc1-voice-command done.
