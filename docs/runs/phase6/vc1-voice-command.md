@@ -487,3 +487,48 @@ The lead's answer to the block above: fix the three findings and finish the prep
   - The choice radio of VC1's own cards (`voice-commands.tsx:187`, `accent-accent mt-1 size-4`, in a `flex items-start` label) has the same missing `shrink-0`. On the phone, where a reading wraps onto two lines, it is drawn about 12 px wide against 16 px (the phone's `voice-command-cards` records it so). It is outside the three fixes named, so it is left as it is; fixing it changes that one phone picture.
   - `main` moved during this lane to `e8073244f` (RP1a #361). It brings no migration, but `en.json` and the copy-lint config conflict with this branch, and its Reports menu entry changes the menu, so the branch needs `main` again before its pull request.
   - The branch changes no checks file.
+
+### Integration prep after the menu, against `main` `650f41bb9`, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/vc1-voice-command`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped, but `main` has moved again
+- **`main` moved during this lane:** `origin/main` is now `19776343d` (HR2 #364 and #363). HR2 brings `0345_hr2_attendance_review` to `0348_hr2_regularisation_decided_at`, the same numbers as VC1's four migrations. It also changes `nav.ts` (a menu entry), `en.json`, the copy-lint config, the command registry and the machine registry. So this head cannot open its pull request as it is. The branch needs `main` again: its migrations move to 0349 to 0352, followed by every part, the journeys and the baselines.
+- **Merged:** `efd00885c` merges `origin/main` `650f41bb9` (RP1a #361, #362 and the menu slice #352) into the branch tip `5d65e1710` (saved in `../vc1-voice-command-premerge.sha`) with a merge commit. `pnpm install --offline --frozen-lockfile` reported "Lockfile is up to date"; the lockfile is unchanged.
+- **Conflicts:**
+  - `en.json`: resolved with `merge-json.py`; no key changed on both sides.
+  - The copy-lint config: resolved with `merge-copylint.py`. It keeps every button name from both sides and adds `main`'s `reportsLink` and `openAgeing`; no name appears twice (399 names).
+  - Everything else merged with no conflict marker (the registry, `contracts` and `domain` indexes, `agent-refusals.test.ts`, `reader-parity.test.ts`, `audit.ts`, `contract-values.ts`, `activity-details.tsx`).
+- **Migrations:** `main`'s last is still 0344 (J7), so they keep 0345 to 0348. `renumber-migrations.mjs origin/main 5d65e1710` printed each name unchanged (`0345_vc1_voice_command -> 0345_vc1_voice_command` and so on). It left the journal as it was and wrote the four snapshots again with only new `id`s, and nothing else changed. Those snapshot files were put back to the branch's own copies (the `prevId` chain from 0344 is unchanged), so the migration files show no diff. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` changed nothing.
+- **Redefinitions checked against `main`'s latest** (`main` brought no migration since the last prep, only seeds for `reports.read`):
+  - `voice_sessions_mode_check` (0345): `main`'s only definition is still V2's 0189, `('teach', 'ask')`. 0345 keeps both values and adds `command`.
+  - The anonymisation scope: `app.lead_anonymise_scope` is still 0142's table. VC1's trigger `lead_anonymise_scope_drop_voice_commands` and its function `app.drop_anonymised_voice_commands()` sit beside AU1's `lead_anonymise_scope_drop_traces` (0323). Neither name appears on `main`.
+  - No other name VC1's migrations define appears in `main`'s migrations: `app.voice_command_confirm_minutes()`, `app.voice_command_session_ok()`, `app.voice_commands_guard()`, `app.voice_command_group_lock()`, `voice_commands_*`. VC1 still leaves `app.platform_only_permissions()` alone. Its foreign keys go to `entities`, `voice_sessions` and `principals`, and the merge does not change those tables.
+  - `VOICE_SESSION_MODES` is `main`'s `['teach', 'ask']` plus `'command'`.
+  - The agent refusal sweep: `main` added `alsoRequiresByInput` to `needs()` and `reports.report.export` to `INPUTS` and `PEOPLE_ONLY_INPUTS`. VC1's three inputs and `voice.command.propose` stay. VC1's code does not read `alsoRequires` or `command.permission`, so the runner's new `alsoRequiresByInput` check needs nothing from it.
+- **Keys used twice:** none. `en.json`, read raw for keys repeated in one object, has none. RP1a's names in the registry, `reader-parity.test.ts` and the indexes (`exportReport`, `read*`, `home*`) do not overlap with VC1's.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. Lint took 7m25s. Prettier found nothing.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 355 (29 files); db 199 (16 files); domain 3606 (142 files); web 1456 passed and 1 skipped (198 files);
+  - ui 107; tokens 146; copy-lint 17; voice 51; voice-agent 36; tally-connector 68 passed and 1 skipped; field 68.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)` on the third run:
+  - Runs 1 and 2 ended `INTEGRATION FAILED`, each on one case: `fail-closed.test.ts > pin_codes returns zero rows when the context has an empty entity scope` (`expected 0 to be greater than 0`), with db at 2797 passed and 1 failed. That failure also stopped the domain and web suites.
+  - This failure has nothing to do with the merge. `pin_codes` has no seeded rows, and only other files' fixtures fill it (`fixtures/crm.ts`, `pin-codes.test.ts`). The db suite runs one file at a time, in the order vitest keeps in its results cache (files that failed first, then the longest first). In run 1 `fail-closed` came 17th, before any file that loads pin codes. Once it had failed, the cache put it first.
+  - CI has no such cache and orders files largest first, which puts `fail-closed` 84th of 89, after those files. So the db package's local cache (`packages/db/node_modules/.vite/vitest/<hash>/results.json`, ignored by git) was moved aside, and the part was run once more. No code or test changed.
+  - W1, D2 and HR1's run files record the same order dependence. It is a follow-up for the lead: the case could load a pin code itself, or skip a table no seed fills.
+  - Third run: db 2798 passed (89 files); domain 2182 passed (146 files); web 595 passed and 2 skipped (52 files). `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build `Tasks: 2 successful, 2 total` (0 cached).
+  - jsbudget: "Every page is within its budget (107 pages)", with no budget changed. `/inventory/serials/[id]` measures 226.9 kB against 239.
+  - gitleaks: rc=0 (30 commits scanned, no leaks found); `.env` back in place.
+- **Journeys and Linux baselines:** each project ran on a fresh database (`fresh-db.sh shakti-pg-vc1-voice-command 54331`) with `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`, then on a second fresh database without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 325 passed, 1 skipped (10.7m); no picture changed | 325 passed, 1 skipped (11.0m), nothing changed |
+  | desktop-dark | 309 passed, 17 skipped (10.1m); no picture changed | 309 passed, 17 skipped (10.0m), nothing changed |
+  | phone | 309 passed, 17 skipped (9.4m); no picture changed | 309 passed, 17 skipped (8.9m), nothing changed |
+
+  `voice-command.spec.ts` (both cases) and `voice.spec.ts` passed in every run, with no retry.
+- **The pictures:** none is new or changed. The menu slice's and RP1a's pictures came in with `main`. VC1's pictures (`voice-command-cards`, `voice-command-decided`, `voice-command-gm`, and V2's `voice-start` with the third mode) mask the side menu (`voice-start.png` opened to check), so the new menu changes none of them. The picture commit was not made, since it would have been empty.
+- **For the lead:**
+  - `main` must come in again before the pull request (first point above). After it, run the journeys and baselines again: `nav.ts`'s new entry may change desktop pictures outside VC1's.
+  - The `shrink-0` on VC1's choice radio (`voice-commands.tsx:187`) from the last entry is still open.
+  - The branch changes no checks file.
