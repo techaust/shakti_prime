@@ -207,6 +207,10 @@ test.describe('as Accounts, the stock valuation', () => {
     const text = await readFile(await (await download).path(), 'utf8');
     expect(text.split('\r\n')[0]).toBe('Hub,Category,Quantity,Average cost,Value');
     expect(text).toContain('Journey godown');
+    // The saved-file notice fades in and out on its own: axe reads the page once it has gone, never
+    // a half-drawn notice whose colours are still changing.
+    await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await expectNoAxeViolations(page);
   });
 });
