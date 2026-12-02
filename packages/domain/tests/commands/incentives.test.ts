@@ -698,7 +698,7 @@ describe("the statements, under each reader's own rights", () => {
     );
     const rows = [];
     let cursor: string | undefined;
-    for (let i = 0; i < 50; i += 1) {
+    for (let i = 0; i < 500; i += 1) {
       const page = await read(hr, (ctx) =>
         listIncentiveMonth(ctx, {
           entityId: E,
@@ -757,11 +757,23 @@ describe("the statements, under each reader's own rights", () => {
   });
 
   it("names a partner, with the phone's last four digits, only to HR", async () => {
-    const page = await read(hr, (ctx) =>
-      listIncentiveMonth(ctx, { entityId: E, month: '1996-04' }),
-    );
-    const partner = page.rows.find((r) => r.kind === 'partner');
-    if (partner === undefined) throw new Error('no partner on the first page');
+    // Every person holding the role in company 3 is a payee of the month, so the partners may be
+    // on a later page.
+    let partner: { id: string } | undefined;
+    let cursor: string | undefined;
+    for (let i = 0; i < 50 && partner === undefined; i += 1) {
+      const page = await read(hr, (ctx) =>
+        listIncentiveMonth(ctx, {
+          entityId: E,
+          month: '1996-04',
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+      partner = page.rows.find((r) => r.kind === 'partner');
+      if (page.nextCursor === null) break;
+      cursor = page.nextCursor;
+    }
+    if (partner === undefined) throw new Error('no partner in the month');
     const statement = await read(hr, (ctx) =>
       readIncentiveStatement(ctx, {
         entityId: E,

@@ -5,7 +5,7 @@
 | Branch | `feat/hr3-incentives` on GitHub, from `main` `31e56c06` (the brief only); the build starts once TC3 has merged, with `main` taken in first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money owed to people, released by Tally receipts, row security on pay figures, a platform-only key |
-| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built from 02-12-2026 by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
+| Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built 02-12-2026 (early check and done) by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once TC3 has merged; the builder takes main in by a merge commit first |
 
@@ -280,5 +280,105 @@ Skills loaded: `add-table`, `add-command`. `main` (TC3 #353, J9 #354, FN5 #355) 
 - The journeys.
 - The retention line.
 - The design's "Built (HR3)" record and the DATABASE §4.1 definer rows.
+
+### 02-12-2026, done (lead's cloud session, slice builder)
+Picked up from the early check (`8b1295599`), as the lead's note said. Everything the early check listed as still to build is built, and all 13 early-check decisions stand. Skills: `add-table` and `add-command`, as before.
+
+**What was added since the early check:**
+- **The daily close:**
+  - `apps/web/src/workers/incentive-close.ts` (`runIncentiveClose()`): every live company in turn, as `system:workers`. Each month that has ended and is not closed is closed through `hr.incentive.close`, oldest first, at most 12 a company per run (`INCENTIVE_CLOSE_MONTHS_PER_RUN`), within a 40-second budget.
+  - The route `/api/v1/workers/hr/incentives/close` (`nightlyWorkerRoute`).
+  - `INCENTIVE_CLOSE_PATH`; `JOB_SCHEDULES['incentive-close'] = '0 19 * * *'`; the QStash route entry (3 retries).
+  - The contracts `IncentiveCloseWorkerBody` and `IncentiveCloseWorkerResponse`.
+  - The schedule and check-in tests now count 16 jobs.
+  - `app.incentive_months_due()` is now also granted to `app_reader`: the job reads it on the read-only pool, as FN3's job reads its due list.
+- **Reads** (`packages/domain/src/queries/hr/incentives.ts`), all under the viewer's own rights, on both pools:
+  - `listIncentiveMonths`;
+  - `listIncentiveMonth`: a company's payees of a month, keyset by payee, each with earned, released, waiting and taken back;
+  - `readIncentiveStatement`: one payee's lines, each with metric, target, actual, slab, rate, units, order number, state, release rule and "Settled with a credit note";
+  - `listIncentiveRules` (`hr.incentive.manage`);
+  - `incentiveMonthsDue`, the job's read.
+  - Two definers added to `0337`, both granted to `app_user` and `app_reader` and on the reader definer list:
+    - `app.incentive_payees()`: a person's name and leaving day go to themselves and to HR and the Executive. A partner's name and first contact's phone go only to `hr.incentive.manage`, with whether the reader reads that customer's record; the statement shows the full phone only then, the last four digits otherwise.
+    - `app.incentive_accrual_details()`.
+- **Screens:**
+  - HR › Incentives (`/hr/incentives`, `hr.incentive.read` own or `hr.incentive.manage`). The closed months, newest first. HR and the Executive see the month's people and partners with their totals, open a statement, confirm the month (dialog) and cancel a credit-note-settled partner commission (dialog with reason). Everyone else sees their own statement, whatever `?payee=` says.
+  - HR › Incentive rules (`/hr/incentive-rules`, `hr.incentive.manage`). Every version with its slabs, newest first. A publish dialog with a slab editor (the remove button sits in the field's `actions`). A stop dialog from a month. The empty state says no rule is set until the policy is given.
+  - Supporting files:
+    - `apps/web/src/actions/incentives.ts`;
+    - `apps/web/src/screens/incentives.ts` (address helpers);
+    - `nav.ts` (two HR entries);
+    - the `incentives` namespace in `en.json` (and `/hr` in `client-namespaces.ts`);
+    - five button keys in `copy-lint.config.json`;
+    - the browser's contract values (`contract-values.ts` and its test).
+  - Month and role names are worked out on the server, so the `/hr` scope does not carry `stockValuation` or `roles`.
+- **Journeys:**
+  - `apps/web/e2e/incentives.spec.ts`, seeded by `apps/web/e2e/setup/incentives.ts` (registered in `seed.ts`, typed in `support/users.ts`).
+  - The seed gives company 1 a rule for the Lead Converter's role (orders, flat, released on payment, from June 2025) and her monthly target. Per project, it gives a 2025 month with two of her orders: one waits; the other is paid in full by a receipt Accounts link through TC3's `finance.recon.link`, and its part is released on the `finance.order.paid` that link emits.
+  - (1) HR publishes an orders rule released on payment, for a role of each project's own, so the three projects never publish the same rule at once. HR then reads the converter's statement: one order Waiting, one Released, and the totals.
+  - (2) The converter sees her own statement, no month list of the people, her own statement again when another payee is asked for by address, and no rules screen.
+  - Each has an axe check and `snap` calls. I made no baselines.
+- **JS budgets** (`apps/web/js-budget.json`, a checks file, so it needs `checks-ok`):
+  - `/hr/incentives` (measured 237.6 kB) and `/hr/incentive-rules` (237.7 kB), each at 250.
+  - The shell's two new menu entries pushed four pages over their budgets by 0.1 to 0.4 kB. I raised each by 1 kB with the reason: `/inventory/hubs` (249.2), `/admin/integrations` (247.2), `/inventory/serials/[id]` (245.4), `/converting` (213.1).
+- **Documents:**
+  - DATABASE §4.1: the HR3 definer rows; `app.target_actuals()`'s row notes 0337.
+  - DATABASE §7: the retention line for pay records (kept, nothing removed until the CA gives FIN-2's period; proposed 8 years). The same sentence is in the workshop pack's FIN-2.
+  - API §3.6 (the route), ARCHITECTURE §6 (the schedule), and the design's **Built (HR3)** record in phase5 §8.3.
+  - `pnpm db:docs` and `machines:docs` re-run: no further change.
+
+**Tests added since the early check:**
+- `packages/domain/tests/commands/incentives.test.ts`: 4 more (31 in all). HR pages through April 1996's payees, each once, with the person's totals (earned ₹100, released ₹50, waiting ₹50; the cancelled part left out). A person reads only their own month and statement (orders, states, release rule, order numbers, one "settled with a credit note"); a colleague's comes back empty and unnamed. A partner is named only to HR. An agent and another company's HR are refused.
+- `packages/domain/tests/queries/reader-parity.test.ts`: the four reads, for every caller on both pools.
+- `apps/web/tests/incentive-close.test.ts`: 6. The signature refusals, a non-empty body refused for good, a signed call done, and a run with no time left.
+- The two new definers and the months-due grant on the reader definer list of `grants.test.ts`, plus the schedule and check-in counts and the contract values.
+- The journeys: 3 tests in each of the three projects.
+
+**Checks run** (all through `tools/integration/heavy.sh`):
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `pnpm lint` (the whole repository): no findings.
+- Typecheck of contracts, db, domain and web: clean.
+- `pnpm copy-lint`: "catalogues and templates are clean".
+- Unit tests:
+  - contracts: 27 files, 349 passed;
+  - db: 16 files, 198 passed;
+  - domain: 137 files, 3,508 passed;
+  - web: 190 files, 1,399 passed, 1 skipped.
+- `pnpm test:security`, on this slot's database. It was empty when the lane started and was migrated and seeded fresh, so the migrations apply cleanly on a fresh database.
+  - **db:** 86 files, 2,678 passed and 1 failed: `alert-counts.test.ts` ("counts failed and waiting rows…") hit a duplicate `agent_configs_scope_unique` key for `agent:copilot` in company 3. Its insert collides with a row the journeys' seed (`e2e/setup/copilot.ts`) left in this same database. That run came after the seed; the early check's run before any seed passed all 2,679. It is not HR3's; worth a look as a follow-up, since a suite run after the journeys' seed fails.
+  - **domain** (`pnpm --filter @shakti/domain test:security`): 140 files, 2,074 passed and 1 failed. The failure was my own partner test, which assumed the partner was on the first page; with every role holder of company 3 a payee, it was not. I fixed it to page through: alone, 31/31 pass. J9's `visits.test.ts` race case passed in this run.
+  - **web** (`pnpm --filter web test:security`): 53 files, 601 passed, 2 skipped.
+- `pnpm build`: passed.
+- `pnpm --filter web js-budget`: passed after the budget changes above. The first run named the two new pages and the four shell pages.
+- Journeys: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/incentives.spec.ts --ignore-snapshots`: 28 passed. The first run failed axe on the payees' name links (the `text-primary` colour had too little contrast); they now use `text-accent-text`, as other grids do.
+
+**`EXPLAIN (ANALYZE)` under RLS.** The spike `packages/domain/tests/spike/incentives-explain.ts` fills the database with 2,000 people of company 2, 24,000 accruals and 12,000 releases.
+
+| Read | Plan | Time |
+|---|---|---|
+| `listIncentiveMonth`, HR, first page of payees | bitmap on `incentive_accruals_month_idx` (entity, month) | 2.2 ms |
+| `listIncentiveMonth`, HR, a later page | the same index | 1.3 ms |
+| `listIncentiveMonth`, a person, their own month | the same index | 1.0 ms |
+| `readIncentiveStatement`, a person | index scan on `incentive_accruals_month_idx` (entity, month, user) | 0.09 ms |
+| `listIncentiveMonths` | seq scan of the 12 closes | 0.06 ms |
+| Close: the rules in force | `incentive_rules_in_force_idx` | 0.12 ms |
+| Close: role holders and their targets (2,003 people) | `user_entity_roles` by role and entity, `targets_subject_idx` per person | 5.5 ms |
+| Close: `app.target_actuals_figures()` for 2,000 people | | 7.3 ms |
+
+Each movement's newest state is found on `incentive_accruals_movement_unique`.
+
+**Decisions taken in this stage:**
+1. **What earned, released, waiting and taken back mean.** They are the month's earned accruals as each stands now, cancelled ones left out. HR4's "released in the month" is a separate read by `created_at`, served by `incentive_accruals_moved_idx`, and is HR4's to write.
+2. **A payee the reader may not read** comes back as an empty, unnamed statement, not a refusal. The page shows a person their own statement, whatever is asked.
+3. **Month names and role names** come from the server's catalogue (`stockValuation.months`, `roles`) and are passed to the screens.
+4. **The publish dialog** defaults to the Lead Converter's role, orders, flat and released on payment. These are form defaults only; nothing is seeded.
+5. **The journeys' seed** writes its 2025 rule and target past the commands, as the table owner, because a rule from a past month is refused by design. It closes the month through `hr.incentive.close`, pays through TC3's `finance.recon.link` and releases through `hr.incentive.release`.
+
+**For the lead and the owner at the merge:**
+- `apps/web/js-budget.json` is a checks file, so the pull request needs `checks-ok`.
+- The QStash schedule `incentive-close-<env>` on dev and staging (`/api/v1/workers/hr/incentives/close`, `0 19 * * *`).
+- The event URL groups `evt-finance.order.paid`, `evt-finance.order.unpaid` and `evt-sales.commission.accrued` are made by the app itself on the first event (DEPLOY §2).
+- The Linux baselines for `incentive-rule-publish`, `incentive-statement-hr` and `incentive-statement-own` are the integration prep's to make.
+- Follow-up (not HR3's): `alert-counts.test.ts` collides with the journeys' seed when both use one database.
 
 ## Review
