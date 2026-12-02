@@ -1097,7 +1097,7 @@
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
       "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
-      "financeJobCosts": "What each job cost against its budget, what it earned and its margin.",
+      "financeJobCosts": "What each job cost against its budget, and what it earned.",
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
