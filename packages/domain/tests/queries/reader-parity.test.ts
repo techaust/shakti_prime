@@ -76,6 +76,8 @@ import { searchPeople } from '../../src/queries/admin/search-people';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
+// VC1 Voice Command mode.
+import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
   getVendor,
@@ -404,6 +406,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // U1: the vendor list, and a vendor sheet asked for a vendor that does not exist.
   listVendors: (ctx) => listVendors(ctx, { limit: 20, includeArchived: true }),
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
+  // VC1: the person's open spoken proposals.
+  listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
   // J3: a customer's documents, one document and the company's requirements.
