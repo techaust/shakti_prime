@@ -611,10 +611,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
-      // HR2: the approved leave days, a person's facts, whether a team reader manages a person (the
-      // check-ins', requests' and reviews' policies) and the roster of the team views.
+      // HR2: the approved leave days, a person's or the lists' people's facts, whether a team reader
+      // manages a person (the check-ins', requests' and reviews' policies) and the team roster.
       'app.attendance_leave_days(uuid[],date,date)',
       'app.attendance_manages(uuid)',
+      'app.attendance_people(uuid[])',
       'app.attendance_person(uuid)',
       'app.attendance_roster(smallint,text,uuid,integer,date)',
       // A customer's opt-out by the dial rules, for the queue, the leads list and Show number (E1).

@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { AttendanceEventTypeSchema } from '../api/attendance';
+import { StockCheckMonthSchema } from '../finance/stock-valuation';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
+import { AttendanceSiteDto } from './attendance';
 
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01):
 // each day of a person's attendance as `classifyAttendanceDay()` decides it, the decisions on the
@@ -140,3 +143,205 @@ export type CheckInReviewDto = z.infer<typeof CheckInReviewDto>;
 
 export const CheckInReviewsDto = z.object({ reviews: z.array(CheckInReviewDto) }).strict();
 export type CheckInReviewsDto = z.infer<typeof CheckInReviewsDto>;
+
+// The reads (packages/domain/src/queries/hr/attendance.ts), each under the viewer's own grants.
+
+/** A calendar month, `YYYY-MM`. */
+export const AttendanceMonthSchema = StockCheckMonthSchema;
+
+/** The people a team view shows on a page, by name. */
+export const ATTENDANCE_PAGE_SIZE = 50;
+
+const CursorSchema = z.string().min(1).max(400).nullable().default(null);
+
+/** One check-in of a day as the screens show it: never a position or the selfie's bytes. */
+export const AttendanceCheckInDto = z
+  .object({
+    id: IdSchema,
+    type: AttendanceEventTypeSchema,
+    occurredAt: z.iso.datetime(),
+    needsReview: z.boolean(),
+    review: CheckInReviewDecisionSchema.nullable(),
+    withinGeofence: z.boolean(),
+    distanceM: z.number().int().min(0).nullable(),
+    /** The office or hub measured from; null at a site or with none. */
+    placeName: z.string().nullable(),
+    atSite: z.boolean(),
+  })
+  .strict();
+export type AttendanceCheckInDto = z.infer<typeof AttendanceCheckInDto>;
+
+/** One day as `classifyAttendanceDay()` decided it. */
+export const AttendanceDayDto = z
+  .object({
+    date: CalendarDateSchema,
+    status: AttendanceDayStatusSchema,
+    marks: z.array(AttendanceDayMarkSchema),
+    firstInAt: z.iso.datetime().nullable(),
+    lastOutAt: z.iso.datetime().nullable(),
+    minutesWorked: z.number().int().min(0).nullable(),
+    checkIns: z.array(AttendanceCheckInDto),
+    /** A request to correct the day still waiting, which the person may take back. */
+    waitingRegularisationId: IdSchema.nullable(),
+  })
+  .strict();
+export type AttendanceDayDto = z.infer<typeof AttendanceDayDto>;
+
+/** A month in numbers (`attendanceTotals()`): HR4's sheet reads the same. */
+export const AttendanceTotalsDto = z
+  .object({
+    daysPresent: z.number().min(0),
+    present: z.number().int().min(0),
+    late: z.number().int().min(0),
+    halfDays: z.number().int().min(0),
+    absent: z.number().int().min(0),
+    onLeave: z.number().int().min(0),
+    holidays: z.number().int().min(0),
+    weeklyOff: z.number().int().min(0),
+    waitingReview: z.number().int().min(0),
+  })
+  .strict();
+export type AttendanceTotalsDto = z.infer<typeof AttendanceTotalsDto>;
+
+/** My attendance: one of the caller's own staff records (the first when none is named). */
+export const ReadMyAttendanceMonthInput = z
+  .object({ month: AttendanceMonthSchema, employeeId: IdSchema.optional() })
+  .strict();
+export type ReadMyAttendanceMonthInput = z.input<typeof ReadMyAttendanceMonthInput>;
+
+export const MyAttendanceMonthDto = z
+  .object({
+    month: AttendanceMonthSchema,
+    /** The caller's own staff records, one per company. */
+    records: z.array(z.object({ employeeId: IdSchema, entityId: EntityIdSchema }).strict()),
+    employeeId: IdSchema.nullable(),
+    days: z.array(AttendanceDayDto),
+    totals: AttendanceTotalsDto.nullable(),
+    /** Today in India, the last day that may be corrected. */
+    today: CalendarDateSchema,
+  })
+  .strict();
+export type MyAttendanceMonthDto = z.infer<typeof MyAttendanceMonthDto>;
+
+/** Team attendance, one day: a page of the people the caller's grant covers. */
+export const ReadTeamAttendanceDayInput = z
+  .object({ entityId: EntityIdSchema, date: CalendarDateSchema, cursor: CursorSchema })
+  .strict();
+export type ReadTeamAttendanceDayInput = z.input<typeof ReadTeamAttendanceDayInput>;
+
+export const TeamAttendanceDayRowDto = z
+  .object({
+    employeeId: IdSchema,
+    name: z.string(),
+    isSelf: z.boolean(),
+    status: AttendanceDayStatusSchema,
+    marks: z.array(AttendanceDayMarkSchema),
+    firstInAt: z.iso.datetime().nullable(),
+    lastOutAt: z.iso.datetime().nullable(),
+    minutesWorked: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type TeamAttendanceDayRowDto = z.infer<typeof TeamAttendanceDayRowDto>;
+
+export const TeamAttendanceDayDto = z
+  .object({
+    date: CalendarDateSchema,
+    rows: z.array(TeamAttendanceDayRowDto),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+export type TeamAttendanceDayDto = z.infer<typeof TeamAttendanceDayDto>;
+
+/** Team attendance, one month: each person's totals. */
+export const ReadTeamAttendanceMonthInput = z
+  .object({ entityId: EntityIdSchema, month: AttendanceMonthSchema, cursor: CursorSchema })
+  .strict();
+export type ReadTeamAttendanceMonthInput = z.input<typeof ReadTeamAttendanceMonthInput>;
+
+export const TeamAttendanceMonthRowDto = z
+  .object({
+    employeeId: IdSchema,
+    name: z.string(),
+    isSelf: z.boolean(),
+    totals: AttendanceTotalsDto,
+  })
+  .strict();
+export type TeamAttendanceMonthRowDto = z.infer<typeof TeamAttendanceMonthRowDto>;
+
+export const TeamAttendanceMonthDto = z
+  .object({
+    month: AttendanceMonthSchema,
+    rows: z.array(TeamAttendanceMonthRowDto),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+export type TeamAttendanceMonthDto = z.infer<typeof TeamAttendanceMonthDto>;
+
+/** The company's check-ins waiting for review, oldest first. */
+export const ListCheckInsToReviewInput = z
+  .object({ entityId: EntityIdSchema, cursor: CursorSchema })
+  .strict();
+export type ListCheckInsToReviewInput = z.input<typeof ListCheckInsToReviewInput>;
+
+export const CheckInToReviewDto = z
+  .object({
+    id: IdSchema,
+    employeeId: IdSchema,
+    employeeName: z.string(),
+    type: AttendanceEventTypeSchema,
+    occurredAt: z.iso.datetime(),
+    placeName: z.string().nullable(),
+    atSite: z.boolean(),
+    distanceM: z.number().int().min(0).nullable(),
+    accuracyM: z.number().int().min(0),
+    /** The caller may accept or reject it: in their scope, never their own. */
+    canDecide: z.boolean(),
+    /** The selfie, only to HR and the Executive (`hr.attendance.manage`). */
+    selfieFileId: IdSchema.nullable(),
+  })
+  .strict();
+export type CheckInToReviewDto = z.infer<typeof CheckInToReviewDto>;
+
+export const CheckInsToReviewDto = z
+  .object({ rows: z.array(CheckInToReviewDto), nextCursor: z.string().nullable() })
+  .strict();
+export type CheckInsToReviewDto = z.infer<typeof CheckInsToReviewDto>;
+
+/** Which requests: those waiting in a company (a decider's), or the caller's own. */
+export const REGULARISATION_VIEWS = ['waiting', 'mine'] as const;
+export const RegularisationViewSchema = z.enum(REGULARISATION_VIEWS);
+export type RegularisationView = z.infer<typeof RegularisationViewSchema>;
+
+export const ListRegularisationsInput = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    view: RegularisationViewSchema,
+    cursor: CursorSchema,
+  })
+  .strict()
+  .refine((r) => r.view === 'mine' || r.entityId !== undefined, {
+    message: "the waiting list is a company's",
+    path: ['entityId'],
+  });
+export type ListRegularisationsInput = z.input<typeof ListRegularisationsInput>;
+
+export const RegularisationRowDto = RegularisationDto.extend({
+  employeeName: z.string(),
+  /** The caller asked for it, so may take it back while it waits. */
+  askedByMe: z.boolean(),
+  /** The caller may approve or reject it: in their scope, never their own day or request. */
+  canDecide: z.boolean(),
+}).strict();
+export type RegularisationRowDto = z.infer<typeof RegularisationRowDto>;
+
+export const RegularisationListDto = z
+  .object({ rows: z.array(RegularisationRowDto), nextCursor: z.string().nullable() })
+  .strict();
+export type RegularisationListDto = z.infer<typeof RegularisationListDto>;
+
+/** HR › Offices: a company's offices and hubs, archived ones too. */
+export const ListAttendanceSitesInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ListAttendanceSitesInput = z.input<typeof ListAttendanceSitesInput>;
+
+export const AttendanceSiteListDto = z.object({ sites: z.array(AttendanceSiteDto) }).strict();
+export type AttendanceSiteListDto = z.infer<typeof AttendanceSiteListDto>;

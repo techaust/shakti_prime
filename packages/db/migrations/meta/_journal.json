@@ -2367,6 +2367,13 @@
       "when": 1796196702058,
       "tag": "0337_hr2_attendance_review_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1796201249841,
+      "tag": "0338_hr2_attendance_people",
+      "breakpoints": true
     }
   ]
 }

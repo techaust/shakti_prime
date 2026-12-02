@@ -1146,6 +1146,15 @@ export {
 } from './commands/hr/regularisations';
 export { reviewCheckIns } from './commands/hr/check-in-reviews';
 export {
+  attendanceMonthTotals,
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from './queries/hr/attendance';
+export {
   attendanceDayWindow,
   attendanceTotals,
   checkInCounts,
