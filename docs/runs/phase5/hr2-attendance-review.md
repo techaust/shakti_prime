@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
 | Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC, and from 08:45 to done 10:40 UTC; fix round from 11:00 to 12:40 UTC (Opus 5.5 at high, seat's own account) |
-| State | fixes (02-12-2026): the review's eight findings fixed and checked; for the integration prep |
+| State | prepped (02-12-2026) against `main` `cbff63f3d`: every `integrate.sh` part, the journeys and the Linux baselines of the three projects; `main` has since moved (J7, RP1a), so a re-take moves the migrations to 0345 to 0348 |
 | Next step | the build lane opens once F4 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -428,7 +428,7 @@ Found by the new Offices journey and fixed: on the phone, axe failed `label-cont
 ### Integration prep, 02-12-2026, prep lane (cloud VM, slot worktree `/home/user/shakti-wt/hr2-attendance-review`, Postgres 54331, app 3031; `integrate.sh` on 54340)
 Opus 5.5 at high. `main` `cbff63f3d` (J6 #356, J4 #357, the lint in seven parts #358, Chromium 158 #342) was taken in by the merge commit `8e3cb23dc`, from the pre-merge commit `60d4b67e4` (saved in `../hr2-attendance-review-premerge.sha`), as [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) says. The lead's fix round `60d4b67e4` was not checked again.
 - **Conflicts:** twelve. `en.json` went through `merge-json.py` (no key changed on both sides), the copy-lint config through `merge-copylint.py`, and the machine registry and `screens/contract-values.ts` through `merge-union.py` (three hunks, each read: HR2's `regularisation` machine beside J6's `qc_inspection` and J4's `project_surya_ghar` and `subsidy_gate`; HR2's and J6's contract types). The generated data documents and the migration meta took `main`'s side, then `renumber-migrations.mjs` and `db:docs` rewrote them.
-- **`js-budget.json`:** three hunks, where HR2 and J6 or J4 had each raised `/admin/integrations`, `/price-master`, `/inventory/hubs` and `/inventory/serials/[id]` by 1 kB from the same base. `main`'s side was kept, then the merged build measured (below).
+- **`js-budget.json`:** three hunks, where HR2 and J6 or J4 had each raised `/admin/integrations`, `/price-master`, `/inventory/hubs` and `/inventory/serials/[id]` by 1 kB from the same base. `main`'s side was kept, then the merged build measured (below): `/inventory/hubs` 238.4 of 250 and `/inventory/serials/[id]` 234.6 of 246 kB hold `main`'s limits; the other two are raised. HR2's other raises merged without a conflict and stay.
 - **Install:** `pnpm install --offline --frozen-lockfile` failed (`ERR_PNPM_NO_OFFLINE_META` for `@anthropic-ai/sdk`: the VM's store lacks its metadata), so `pnpm install --frozen-lockfile` ran, as `integrate.sh`'s install step does. The lockfile is `main`'s; only `@sparticuz/chromium` moved (153 to 158). The renumbering ran again after the install.
 - **`.env`:** every key of the merged `.env.example` is present; every URL stays on 54331.
 
@@ -462,7 +462,31 @@ Opus 5.5 at high. `main` `cbff63f3d` (J6 #356, J4 #357, the lint in seven parts 
 - **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 88 files, 2,791 passed; domain 143 files, 2,100 passed; web 52 files, 595 passed, 2 skipped. `db:verify`: "every migration is applied as it is on disk".
 - **`audit build jsbudget gitleaks`:** the first run ended `=== INTEGRATION FAILED`, on `jsbudget` alone: `/price-master` 254.2 of 254 kB and `/admin/integrations` 248.4 of 248 kB, the shared menu carrying HR2's three entries beside J6's Checklists and J4's Subsidy approvals. Both raised by 1 kB with the measure in the reason (`fbd506222`). Run again: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit: "All found vulnerabilities were already reviewed" (5 moderate, ignored), nothing new. jsbudget: "Every page is within its budget (107 pages)"; closest to their budgets `/price-master` 254.2 of 255, `/admin/integrations` 248.4 of 249, `/leads` 251.8 of 252, `/converting` 213.8 of 214. gitleaks: 26 commits scanned, no leaks.
 
-**Journeys and Linux baselines:** in progress.
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, through `heavy.sh`; each run on its own fresh database from `fresh-db.sh shakti-pg-hr2-attendance-review 54331`, the seed migrating and seeding it; the update run with `--update-snapshots=changed`, the verify run on a second fresh database; the build of `fbd506222`, which the later commits do not change):
+
+| Project | Update | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 314 passed, 1 failed, 1 skipped; 50 changed, 3 new | 315 passed, 1 skipped, nothing changed | `52a0e9c76` |
+| desktop-dark | 299 passed, 17 skipped; 50 changed, 3 new | 299 passed, 17 skipped, nothing changed | `4bae0b240` |
+| phone | 299 passed, 17 skipped; 9 changed, 3 new | 299 passed, 17 skipped, nothing changed | `8d573c9eb` |
+
+- **Failed in desktop-light's update, broken by the merge, fixed:** `leads.spec.ts:66` (WEB-1), "/leads sends 50.3 kB of HTML (gzip), over its document budget of 50 kB", on both tries. J6 had raised it to 50 at 49.3 kB; HR2's attendance sentences and the tele-caller's My attendance entry beside J6's and J4's take it over. Raised by 1 kB with the measure in the reason (`1b8914adf`); the test takes no picture, and it passed in the verify run.
+- **New (3 per project), HR2's own screens, each opened:** `attendance-ask-dialog` (the Reason box and the heading masked, so the review's finding 2 holds: it verified with nothing changed on all three projects), `attendance-turn-down-dialog` (the Note box and heading masked) and `attendance-office-dialog` (the empty form). Each is laid out cleanly in both themes and on the phone, where the buttons stack.
+- **Changed on both desktop projects (50 each, the same files), measured against the old picture and opened where the change was not the menu's alone:**
+  - **The menu (40 pictures):** only the menu's mask grows, by one entry for every staff role (My attendance; 7,582 pixels at 8,612 to 231,646 for a tele-caller), two for a team lead, the GM or the Project Manager (15,164 pixels) and three for the Executive and HR (My attendance, Team attendance and Offices; 22,746 pixels). `project-page` and `schedule-board-day` show the same at the menu's foot (2,230 and 1,115 pixels).
+  - **The home pages (7):** `home-executive`, `home-general-manager`, `home-team-lead`, `home-accounts` and the three `home-caller-*` pictures gain HR2's cards under Where to go (My attendance; Team attendance; Offices for the Executive), so later cards move along and the page grows by a row (108 pixels) where the cards wrap.
+  - **`notification-centre`:** the caller's home page behind the panel, with its new card.
+  - **`roles`:** the permission counts rise by one for the roles HR2 grants `hr.attendance.read` (for example 83 to 84, 46 to 47).
+  - **`project-page-engineer`:** the menu's mask, and J6's Quality checks tab beside Steps. `main`'s baseline lacked the tab (under the 1 % allowance); this full run on a fresh database is what CI's run shows.
+- **Changed on the phone (9):** no menu shows, so only the seven home pages (one card per HR2 entry the role sees, about 110 pixels each), `notification-centre` (the caller's home behind it) and `roles` (the counts).
+- The skips are as on `main`: one on desktop-light, and the desktop-light-only journeys on the other two projects.
+
+**`main` has moved since** (fetched at the end of this lane): to `e8073244f`, with #360 (lint), J7 #359 (migrations **0341 to 0344**, which redefine `app.platform_only_permissions()` in 0342) and RP1a #361. HR2's four migrations share J7's numbers, so the lead's re-take moves them to 0345 to 0348 (`renumber-migrations.mjs origin/main 60d4b67e4`, which keeps each moved file's SQL) and DATABASE's eight HR2 lines with them. J7's and RP1a's migrations touch no attendance, regularisation or employee object, and HR2 still redefines nothing of `main`'s. They change `nav.ts`, `js-budget.json`, `en.json`, the matrix fixture, the command, machine and event-worker registries and 90 pictures, so the re-take needs the same checks for keys used twice and for budgets, and the baselines of every menu picture again.
+
+**For the lead:**
+- `js-budget.json` is a checks file: this branch raises `/price-master` (255), `/admin/integrations` (249) and the `/leads` document (51), each with the merged measure in its reason, so the pull request waits for the owner's `checks-ok`.
+- HR2's Team attendance and J6's Checklists share the `ClipboardCheck` icon (in different menu groups).
+- Nothing was found unstable between update and verify: the ask dialog's Reason box is masked (review finding 2, fixed in the fix round), and its picture verified unchanged on all three projects.
 
 ## Review
 
