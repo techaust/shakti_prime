@@ -133,6 +133,9 @@ export const CLIENT_SCOPES = {
   // J7: the Documents tab and the documents waiting for a person.
   '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
+  // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
+  // their own names.
+  '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
     // J6: Settings › Checklists.
