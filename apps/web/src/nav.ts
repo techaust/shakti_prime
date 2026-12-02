@@ -55,6 +55,8 @@ import {
   Workflow,
   // TC3 reconciliation
   Link2,
+  // FN6 job costing
+  PiggyBank,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -396,6 +398,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // FN6: Finance › Job costs (docs/03-roadmap-appendix/phase5.md §8.2): each job's cost, budget,
+  // revenue and margin, read with finance.cost.read and finance.read for the company.
+  {
+    id: 'finance-job-costs',
+    href: '/finance/job-costs',
+    label: 'financeJobCosts',
+    icon: PiggyBank,
+    group: 'work',
+    requires: [
+      { key: 'finance.cost.read', scope: 'entity' },
+      { key: 'finance.read', scope: 'entity' },
+    ],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
   // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the

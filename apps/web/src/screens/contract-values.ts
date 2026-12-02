@@ -20,6 +20,10 @@ import type {
   StockCountState,
   // FN4 stock valuation reconciliation
   StockCheckTallySource,
+  // FN6 job costing
+  JobCostGrouping,
+  JobCostSource,
+  JobCostType,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest
@@ -1492,3 +1496,25 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+// FN6 job costing: the kinds of cost, the summary's groupings, what wrote an entry, and the
+// longest period a list or summary covers.
+export const JOB_COST_TYPES = [
+  'material',
+  'labour',
+  'expense',
+  'warranty',
+  'other',
+] as const satisfies readonly JobCostType[];
+export const JOB_COST_GROUPINGS = [
+  'company',
+  'segment',
+  'engineer',
+] as const satisfies readonly JobCostGrouping[];
+export const JOB_COST_SOURCES = [
+  'stock_movement',
+  'project_cost_line',
+  'expense_line',
+  'warranty_replacement',
+  'warranty_credit',
+] as const satisfies readonly JobCostSource[];
+export const JOB_COST_PERIOD_MAX_DAYS = 366;

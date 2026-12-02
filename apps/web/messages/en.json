@@ -960,6 +960,7 @@
     "tallyChecks": "Tally checks",
     "inventoryWarranty": "Warranty claims",
     "financeAgeing": "Payments due by age",
+    "financeJobCosts": "Job costs",
     "settingsDocumentRequirements": "Document requirements",
     "inventoryDispatch": "Dispatch",
     "inventoryCounts": "Stock counts",
@@ -1082,6 +1083,7 @@
       "tallyChecks": "Confirm a daily Tally check that would mark many records as removed.",
       "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
+      "financeJobCosts": "What each job cost against its budget, what it earned and its margin.",
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
@@ -9134,6 +9136,157 @@
         "title": "Pay {month}",
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
+      }
+    },
+    "jobCosts": {
+      "title": "Job costs",
+      "intro": "What each sales order and its projects cost, set against the budget taken when the order was confirmed, and what the job earned without GST.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "view": "Show",
+      "views": {
+        "jobs": "Each job",
+        "segment": "Totals by business line",
+        "company": "Totals by company",
+        "engineer": "Totals by engineer"
+      },
+      "from": "Confirmed from",
+      "to": "Confirmed up to",
+      "periodHint": "Leave both dates empty to see this month.",
+      "segment": "Business line",
+      "allSegments": "Every business line",
+      "noSegment": "No business line",
+      "state": "Order status",
+      "allStates": "Every status",
+      "states": {
+        "draft": "Not confirmed yet",
+        "confirmed": "Confirmed",
+        "partially_dispatched": "Partly delivered",
+        "dispatched": "Delivered",
+        "invoiced": "Invoiced",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "apply": "Show",
+      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>",
+      "oneEngineer": "Only the jobs one engineer visited are shown.",
+      "noEngineerJobs": "Only the jobs no engineer visited are shown.",
+      "everyJob": "Show every job",
+      "caption": "Jobs confirmed in the period, newest first",
+      "empty": "No order was confirmed in this period.",
+      "nextPage": "Next page",
+      "firstPage": "First page",
+      "columns": {
+        "order": "Order",
+        "project": "Project",
+        "customer": "Customer",
+        "segment": "Business line",
+        "budget": "Budget",
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs",
+        "cost": "Total cost",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "notes": "Notes",
+        "group": "Group",
+        "jobs": "Jobs",
+        "noRevenueJobs": "No revenue yet",
+        "budgetIncompleteJobs": "Budget incomplete"
+      },
+      "hidden": "Not shown to you",
+      "none": "None",
+      "noEngineer": "No engineer",
+      "flags": {
+        "noRevenue": "No revenue yet",
+        "budgetIncomplete": "Budget incomplete"
+      },
+      "groupsCaption": "{view} for the orders confirmed in the period",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows add up to more than the company's total.",
+      "totals": "All jobs in the period",
+      "showJobs": "Show the jobs",
+      "tiles": {
+        "cost": "Total cost",
+        "budget": "Budget",
+        "variance": "Material against budget",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "jobs": "Jobs"
+      },
+      "types": {
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs"
+      },
+      "sheet": {
+        "back": "Back to job costs",
+        "intro": "Order {order} of {customer}, confirmed on <time>{day}</time>.",
+        "introNoCustomer": "Order {order}, confirmed on <time>{day}</time>.",
+        "introNotConfirmed": "Order {order}, not confirmed yet.",
+        "figures": "Figures",
+        "byType": "Cost by kind",
+        "projects": "Projects",
+        "noProjects": "This order has no project.",
+        "engineers": "Engineers who visited",
+        "noEngineers": "No engineer has visited this job yet.",
+        "budget": {
+          "title": "Budget",
+          "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
+          "incomplete": "Some items had no cost when the budget was taken, so it is incomplete.",
+          "none": "This order has no budget."
+        },
+        "entries": {
+          "title": "Costs",
+          "caption": "Every cost of this job, oldest first",
+          "empty": "No cost has been recorded for this job yet.",
+          "columns": {
+            "day": "Day",
+            "type": "Kind of cost",
+            "source": "Where it came from",
+            "note": "Note",
+            "amount": "Amount"
+          }
+        },
+        "revenue": {
+          "title": "Revenue from Tally",
+          "caption": "Sales invoices and credit notes linked to this order",
+          "empty": "No sales invoice is linked to this order yet.",
+          "columns": {
+            "number": "Number",
+            "day": "Date",
+            "kind": "Kind",
+            "taxable": "Value without GST"
+          },
+          "kinds": {
+            "sales": "Sales invoice",
+            "credit_note": "Credit note"
+          },
+          "intro": "Revenue is each sales invoice's value without GST, less its credit notes."
+        }
+      },
+      "sources": {
+        "dispatch": "Goods sent on dispatch {number}",
+        "dispatchUnknown": "Goods sent on a dispatch",
+        "labour": "Labour charge",
+        "contractor": "Contractor's charge",
+        "otherDirect": "Other direct charge",
+        "reversal": "Charge taken back",
+        "expense": "Approved expense",
+        "warrantyReplacement": "Warranty replacement on claim {claim}",
+        "warrantyReplacementUnknown": "Warranty replacement",
+        "warrantyCredit": "Supplier's credit on claim {claim}",
+        "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
+      },
+      "costsTab": {
+        "title": "This job's figures",
+        "intro": "The figures of this project's order with every project of it, as Job costs shows them.",
+        "open": "Open the job sheet"
       }
     }
   },
