@@ -223,7 +223,6 @@ create policy regularisations_insert on regularisations for insert to app_user w
 --> statement-breakpoint
 create policy regularisations_update on regularisations for update to app_user
   using (entity_id = any ((select app.entity_ids())::int[])
-         and state = 'requested'
          and (requested_by = (select app.user_id())
               or (select app.has_perm('hr.attendance.manage:all'))
               or ((select app.has_perm('hr.attendance.read:team'))

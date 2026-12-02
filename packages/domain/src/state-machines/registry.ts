@@ -14,6 +14,8 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
+// HR2 attendance review and regularisation
+import { regularisationMachine } from './machines/regularisation';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
 import { salesOrderMachine } from './machines/sales-order';
@@ -68,6 +70,8 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // HR2 attendance review and regularisation
+  regularisationMachine,
 ];
 
 /**
@@ -113,6 +117,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // HR2 attendance review and regularisation
+  'regularisation',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

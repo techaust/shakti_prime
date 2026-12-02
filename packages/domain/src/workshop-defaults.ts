@@ -89,6 +89,12 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    // HR2 attendance review
+    /**
+     * What a working day with a check-in and no check-out counts as until a regularisation gives
+     * the time (HR-1 replaces it): marked `no_check_out` beside the status.
+     */
+    readonly missingCheckOut: 'half_day';
     /** Leave types and holidays: none until HR-2 answers. */
     readonly leaveTypes: readonly [];
     readonly holidays: readonly [];
@@ -470,6 +476,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // HR2 attendance review
+    missingCheckOut: 'half_day',
     leaveTypes: [],
     holidays: [],
   },

@@ -329,6 +329,14 @@ import { waiveLoanGates } from '../commands/crm/loans-waive';
 import { createLender, updateLender } from '../commands/crm/loans-lenders';
 // F4 attendance and expense capture.
 import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
+// HR2 attendance review and regularisation.
+import { reviewCheckIns } from '../commands/hr/check-in-reviews';
+import {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from '../commands/hr/regularisations';
 import {
   createExpenseClaim,
   submitExpenseClaim,
@@ -709,6 +717,12 @@ export const commands = Object.freeze({
   [updateExpenseClaim.name]: updateExpenseClaim,
   [submitExpenseClaim.name]: submitExpenseClaim,
   [expireAttendanceSelfie.name]: expireAttendanceSelfie,
+  // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+  [requestRegularisation.name]: requestRegularisation,
+  [approveRegularisation.name]: approveRegularisation,
+  [rejectRegularisation.name]: rejectRegularisation,
+  [cancelRegularisation.name]: cancelRegularisation,
+  [reviewCheckIns.name]: reviewCheckIns,
   // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
   [managerApproveExpenseClaim.name]: managerApproveExpenseClaim,
   [accountsApproveExpenseClaim.name]: accountsApproveExpenseClaim,
