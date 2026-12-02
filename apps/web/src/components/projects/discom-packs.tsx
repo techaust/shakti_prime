@@ -91,11 +91,12 @@ export function DiscomPacks({
     });
   }
 
-  const reason = (pack: DiscomPackDto) =>
-    t('requested', {
+  const requested = (pack: DiscomPackDto) =>
+    t.rich('requested', {
       reason: pack.reason,
       name: pack.requestedBy,
       date: formatDateTime(pack.requestedAt),
+      time: (chunks) => <time dateTime={pack.requestedAt}>{chunks}</time>,
     });
 
   return (
@@ -110,9 +111,7 @@ export function DiscomPacks({
               key={pack.id}
               className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border p-2"
             >
-              <span className="text-sm" data-dynamic>
-                {reason(pack)}
-              </span>
+              <span className="text-sm">{requested(pack)}</span>
               {pack.state === 'ready' && pack.fileId !== null ? (
                 <Button
                   variant="secondary"

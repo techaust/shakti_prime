@@ -3955,7 +3955,7 @@
         "batteries": "{count, plural, one {# battery} other {# batteries}}",
         "meter": "Net meter",
         "meterDetail": "Counts power taken and sent back",
-        "grid": "Electricity company grid",
+        "grid": "Electricity grid",
         "load": "Sanctioned load {kw} kW",
         "loadMissing": "Sanctioned load not recorded yet",
         "earth": "Earth",
@@ -10911,7 +10911,7 @@
   "discomPacks": {
     "title": "Packs for the electricity company",
     "empty": "No pack has been prepared for this approval yet.",
-    "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, {date}",
+    "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, <time>{date}</time>",
     "preparing": "Being prepared",
     "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
     "prepared": "The pack is being prepared.",
