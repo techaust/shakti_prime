@@ -183,6 +183,6 @@ lane: 340
 role: build
 branch: feat/f3-field-jobs
 run_file: docs/runs/phase4/f3-field-jobs.md
-wait_for: none
+wait_for: chore(field): expo-file-system 58.0.15 (the owner's yes, 01-12-2026)
 done_when: report: f3-field-jobs early check
-note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4, J6 and D2 are on main. Before you build, add expo-file-system to apps/field at the SDK's version (58.0.15, already in the tree under expo) as its own commit (the owner's yes of 01-12-2026, DECISIONS): pnpm --filter @shakti/field add expo-file-system@58.0.15, then pnpm install --frozen-lockfile must pass; that is the only package change. Device builds cannot run in a seat: the brief's point 13 says what CI and the owner's phone check cover.
+note: Tier B; stop at the early check. The brief is final (the lead read it). Take origin/main into the branch by a merge commit first (never a rebase): F4, J6 and D2 are on main. The lead adds expo-file-system to apps/field on this branch as its own commit (chore(field): expo-file-system); do not install anything: wait_for is that commit. Device builds cannot run in a seat: the brief's point 13 says what CI and the owner's phone check cover.
