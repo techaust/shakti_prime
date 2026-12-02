@@ -20,7 +20,8 @@ const LOAN_TEXT = { pending: 'waiting', met: 'met', none: 'none' } as const;
  * made-in-India (DCR) panels where the order's project or quote is under a DCR scheme, each item
  * or serial that would hold the dispatch with its reason. A holder of `inventory.stock.adjust`
  * records a certificate number on the serials missing one. Send off stays offered: the command
- * refuses with the catalogue's sentence. A transfer has neither check.
+ * refuses with the catalogue's sentence. A transfer has neither check, and a dispatch neither holds
+ * shows no section.
  */
 export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }) {
   if (dispatch.kind === 'transfer') return null;
@@ -47,6 +48,8 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
     );
   }
   const { loan, dcr, salesOrderId } = result.data;
+  // Nothing holds a dispatch with no loan and no DCR scheme: the sheet stays as it was.
+  if ((loan === null || loan.dispatch === 'none') && (dcr === null || !dcr.required)) return null;
   const missing = (dcr?.problems ?? []).filter(
     (p): p is DcrProblemDto & { serialId: string; serialNo: string } =>
       p.reason === 'dcr_certificate_missing' && p.serialId !== null && p.serialNo !== null,

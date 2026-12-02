@@ -64,6 +64,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -1012,6 +1014,14 @@ await ensureProjectJourneys({
 // J4 PM Surya Ghar and subsidy gates
 progress('the subsidy journeys');
 await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J8: the loan-gated and DCR-gated orders and the DCR panels to receive, after the stock,
+// purchase order and dispatch journeys.
+progress('the dispatch gate journeys');
+await ensureDispatchGateJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',

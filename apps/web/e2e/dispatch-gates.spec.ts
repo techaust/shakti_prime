@@ -1,0 +1,232 @@
+import type { Page } from '@playwright/test';
+import { GATES_JOURNEY } from './setup/dispatch-gates';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+
+// J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1, PRD CRM-08 and
+// PRJ-02). The seed gives each journey project, in company 1 (`e2e/setup/dispatch-gates.ts`), an
+// order whose customer's loan waits for its payout, an order of one made-in-India panel whose PM
+// Surya Ghar project is at Material, its serial with no certificate number, and a purchase order of
+// one such panel. The Inventory Manager is refused Send off while the loan waits; the General
+// Manager records the payout on the order's Loan section, and the dispatch leaves. The panel's
+// dispatch is refused until the Inventory Manager records the certificate number from the sheet's
+// checks; the Project Manager then records Material delivered. The Inventory Manager receives a
+// panel with its certificate number, and its serial's page shows it. The steps run in order.
+
+test.describe.configure({ mode: 'serial' });
+
+const DIALOG_ONLY = { include: '[role="dialog"]' };
+const g = GATES_JOURNEY;
+
+/** The sheets of the dispatches the journeys made, for the steps after them. */
+let loanSheet = '';
+
+function checks(page: Page) {
+  return page.getByRole('region', { name: 'Checks before it leaves' });
+}
+
+/** Makes the order's dispatch from its Dispatch tab, picks its one line and marks it ready. */
+async function dispatchOrder(page: Page, orderId: string, serial: string | null): Promise<void> {
+  await page.goto(`/orders/${String(g.entityId)}/${orderId}`);
+  const tab = page.getByRole('region', { name: 'Dispatch' });
+  await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+  await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
+  await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+  if (serial === null) {
+    await page.getByRole('button', { name: new RegExp(g.pump.name) }).click();
+    await page.getByRole('button', { name: 'Pick', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: new RegExp(g.panel.name) }).click();
+    const scan = await hydrated(page.getByLabel('Scan a serial number'));
+    await scan.fill(serial);
+    await scan.press('Enter');
+    await page.getByRole('button', { name: 'Pick 1 serial' }).click();
+  }
+  await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+  await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
+  await (await hydrated(page.getByRole('button', { name: 'Mark ready' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Mark ready' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
+}
+
+/** Asks to send the dispatch off; answers the dialog, still open when refused. */
+async function askToSendOff(page: Page) {
+  await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Send off' }).click();
+  return dialog;
+}
+
+async function sendOff(page: Page): Promise<void> {
+  const dialog = await askToSendOff(page);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
+}
+
+/** The sheet's changing values: its number, times and challan number. */
+function sheetMasks(page: Page) {
+  return [
+    page.getByRole('heading', { level: 1 }),
+    page.locator('time'),
+    page.locator('dt', { hasText: /^Challan number$/ }).locator('xpath=following-sibling::dd[1]'),
+  ];
+}
+
+test.describe("a dispatch waiting for the customer's loan", () => {
+  test.describe('as the Inventory Manager of company 1', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('is refused Send off while the loan waits for its payout', async ({ page }) => {
+      await dispatchOrder(page, g.loanOrders[projectName()], null);
+      loanSheet = new URL(page.url()).pathname;
+      await expect(checks(page).getByText("Waits for the customer's loan")).toBeVisible();
+      // The Inventory Manager reads the order's customer, so the order's Loan section is linked.
+      await expect(checks(page).getByRole('link', { name: "Open the order's loan" })).toBeVisible();
+      const dialog = await askToSendOff(page);
+      await expect(
+        dialog.getByText(
+          "This dispatch waits for the customer's loan. It can leave once the loan reaches the agreed stage.",
+        ),
+      ).toBeVisible();
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await expectNoAxeViolations(page);
+      await page.mouse.move(0, 0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+      await snap(page, 'dispatch-gates-loan', { mask: sheetMasks(page) });
+    });
+  });
+
+  test.describe('as the General Manager of company 1', () => {
+    test.use(signedInAs('gm'));
+
+    test("records the loan's payout on the order", async ({ page }) => {
+      await page.goto(`/orders/${String(g.entityId)}/${g.loanOrders[projectName()]}`);
+      const loan = page.getByRole('region', { name: 'Loan' });
+      await (await hydrated(loan.getByRole('button', { name: 'Record payout' }))).click();
+      const payout = page.getByRole('dialog', { name: 'Record the payout' });
+      await payout.getByRole('button', { name: 'Record payout' }).click();
+      await expect(page.getByText('Payout recorded')).toBeVisible();
+      await expect(loan.getByText('The loan lets the dispatch go')).toBeVisible();
+    });
+  });
+
+  test.describe('as the Inventory Manager of company 1, again', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('sends it off once the loan is paid out', async ({ page }) => {
+      expect(loanSheet).not.toBe('');
+      await page.goto(loanSheet);
+      await expect(checks(page).getByText('The loan has reached the agreed stage')).toBeVisible();
+      await sendOff(page);
+    });
+  });
+});
+
+test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
+  test.describe('as the Inventory Manager of company 1', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('is refused for a serial with no certificate number, and leaves once it is recorded', async ({
+      page,
+    }) => {
+      const serial = g.serial[projectName()];
+      await dispatchOrder(page, g.panelOrders[projectName()], serial);
+      const panel = checks(page);
+      await expect(
+        panel.getByText(`Serial ${serial} of ${g.panel.name} has no DCR certificate number yet.`),
+      ).toBeVisible();
+      const dialog = await askToSendOff(page);
+      await expect(
+        dialog.getByText(
+          'Some panel serial numbers are not checked yet. Check every serial before the material goes out.',
+        ),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await expectNoAxeViolations(page);
+      await page.mouse.move(0, 0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+      await snap(page, 'dispatch-gates-panels', {
+        mask: [...sheetMasks(page), page.getByText(serial)],
+      });
+
+      await (await hydrated(panel.getByRole('button', { name: 'Add certificate number' }))).click();
+      const record = page.getByRole('dialog', { name: 'Add a DCR certificate number' });
+      await expect(record.getByText(`Serial ${serial}`)).toBeVisible();
+      await record.getByLabel('Certificate number').fill(g.certificate[projectName()]);
+      await record
+        .getByLabel('Why you are recording it')
+        .fill('The certificate came after the panels');
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      await record.getByRole('button', { name: 'Save number' }).click();
+      await expect(record).toBeHidden();
+      await expect(page.getByText('Certificate number saved on 1 serial')).toBeVisible();
+      await expect(panel.getByText('Every panel is ready to go')).toBeVisible();
+      await sendOff(page);
+    });
+  });
+
+  test.describe('as the Project Manager of company 1', () => {
+    test.use(signedInAs('projectManager'));
+
+    test('records Material delivered', async ({ page }) => {
+      await page.goto(
+        `/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`,
+      );
+      await (await hydrated(page.getByRole('button', { name: 'Material delivered' }))).click();
+      await expect(page.getByText('The project moved on to its next stage.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Installation done' })).toBeVisible();
+    });
+  });
+});
+
+test.describe('made-in-India panels received with their certificate number', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test("the serial's page shows the number", async ({ page }) => {
+    const serial = g.receivedSerial[projectName()];
+    const certificate = g.receivedCertificate[projectName()];
+    const order = g.purchaseOrders[projectName()];
+    await page.goto(`/procurement/orders/${order}/receive`);
+    const serials = await hydrated(page.getByLabel('Serial numbers'));
+    await serials.fill(serial);
+    await serials.press('Enter');
+    const number = page.getByLabel('DCR certificate number');
+    await number.fill(certificate);
+    await number.press('Enter');
+    await expect(page.getByText(`${certificate} added`)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await expect(page).toHaveURL(new RegExp(`/procurement/orders/${order}$`));
+
+    await page.goto(`/inventory/stock/${String(g.entityId)}/${g.panel.id}`);
+    await page.getByRole('link', { name: serial, exact: true }).first().click();
+    await expect(page.getByRole('heading', { name: `Serial number ${serial}` })).toBeVisible();
+    const fact = (label: string) =>
+      page.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
+    await expect(fact('DCR certificate number')).toHaveText(certificate);
+    await expect(fact('ALMM reference')).toHaveText(g.panel.almmRef);
+    await expect(fact('Panel check passed')).toHaveText('Not sent out on a checked dispatch yet');
+    await expectNoAxeViolations(page);
+    await snap(page, 'serial-dcr', {
+      mask: [
+        page.getByRole('heading', { level: 1 }),
+        page.locator('time'),
+        fact('DCR certificate number'),
+        page.locator('table'),
+      ],
+    });
+  });
+});
