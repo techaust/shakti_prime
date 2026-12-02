@@ -444,3 +444,65 @@ Pictures (`0b68739d8`, `37af4a52c`, `b50973bf1`). Each was opened and compared w
 - The flaky case is not J9's. It is `click-to-dial.spec.ts:140` in desktop-dark's update run: "Recent activity … 'Outcome: Not reachable'" expected 2 and received 1 within 15 s, and it passed on retry. It passed in the verify run.
 
 **Next:** once D2 has merged, the lead merges `main` into `feat/j9-visit-booking`, takes this resolution (`git checkout prep/j9-visit-booking -- .`) and compares the trees. Before this entry, the scratch branch's tree was `be68a8fdfc307f6b20c02ea18d125e7352f7bb89` (`b50973bf1`). The tree with this entry is in the lead's report. `js-budget.json` is a checks file, so the pull request waits for the owner's `checks-ok`.
+
+### 02-12-2026, Ahead-prep (after TC3) (an agent of the lead session, the lead's cloud VM): prepped
+**Verdict: prepped on `prep/j9-visit-booking`** ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice), "Ahead-prep"), for J9 to merge after AU1 (#351) and TC3. Every `integrate.sh` part ends INTEGRATION PARTIAL, and all three projects' journeys and baselines pass. Nothing was pushed to `feat/j9-visit-booking`. The fixes of the ahead-prep after D2 (the WhatsApp milestone functions, the subject check, `inventory.eway.watch`) are kept.
+
+**Merges** (from `a3cd37a0c`, the scratch branch's tip before them):
+1. `main` at `7e0c3bd86` (#350 and F4 #349), by `50026a984`.
+   - `merge-json.py`: no key changed on both sides. `merge-copylint.py`: every key of both sides kept.
+   - `js-budget.json`: main's `/inventory/stock/[entityId]/[itemId]` entry kept (252, F4's raise for the same page and the same size as J9's own), so J9's raise and its reason are dropped.
+   - `project-page` (desktop-light and dark), `docs/data/*` and the migration journal and snapshots: main's, then remade, regenerated or renumbered.
+2. `prep/tc3-reconciliation` at `e078d2bb8` (it holds main `7e0c3bd8` and AU1's head), by `89d86acf7`.
+   - Union (`merge-union.py`, every hunk read) in `check-ins.test.ts`, `screens/audit.ts`, `qstash-schedules.ts` and `.test.ts`, `qstash.ts`, `schedules.ts`, `contracts/src/permissions.ts` (three lists), `system-principal.ts`, the permission seed, `role-permissions.ts`, the command registry and `agent-refusals.test.ts`. `JOB_SCHEDULES` now counts 15 (J9's `project-reminders` and AU1's `agent-demotion`).
+   - `merge-copylint.py` (its conflict label is `origin/main`, so TC3's label was renamed first): every key of both sides kept.
+   - `merge-json.py`: no key changed on both sides.
+   - `07-security.md` by hand: the agent-only list keeps J9's `projects.visit.propose`; the platform-only list holds AU1's `agents.autonomy.demote`, TC3's `finance.recon.match` and J9's `projects.reminders.process`; the matrix table has every side's rows; J9's "Its visit tool" line stays, before TC3's newer eval-set line.
+   - `docs/data/events.md` and the `0320` and `0321` snapshots: TC3's, then regenerated or renumbered.
+   - `pnpm install --offline --frozen-lockfile`, then `renumber-migrations.mjs e078d2bb8 a3cd37a0c`. No stale `03xx_j9_*` file was left, and the journal ends 0326 (TC3) then J9's five, in order of time. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` regenerated after the last edit of `05-database.md`.
+   - `.env` has every key of `.env.example`, and every URL stays on 54331.
+
+**Migrations:** `0317_j9_visit_booking` → `0327`, `0318_j9_visit_booking_rls` → `0328`, `0319_j9_review_fixes` → `0329`, `0320_j9_review_fixes_rls` → `0330`, `0321_j9_recheck_fixes` → `0331`. Their journal times come after `0326_tc3_queue_outstanding`'s. The comments in 0330 and 0331 that cite an earlier J9 migration cite the new numbers, and so does `05-database.md`: `visit_offers` is Built (0327, 0328, 0329, 0330), and `whatsapp_milestone_sends` is Built (0200, 0201, 0226, 0227, 0309, 0327, 0328, 0330, 0331).
+
+**Redefinitions checked against the latest (TC3's head)**. Every edit was made after the renumbering.
+| Definition | Latest before J9 | Result |
+|---|---|---|
+| `app.platform_only_permissions()` (0328) | TC3's 0325 (AU1's 0321 with `agents.autonomy.demote`, and `finance.recon.match`) | **No marker showed it, but 0328 lacked `agents.autonomy.demote` and `finance.recon.match`.** It now holds every key of 0325, in its order, and `projects.reminders.process` last. Diffed with 0325, the only change is J9's one key |
+| `app.role_may_hold()` (0328) | AU1's 0321 | **0328 lacked AU1's `agents.promotion.signoff` (Executive only).** It now has it. Diffed with 0321, the only change is `projects.visit.propose` beside `agents.note.write` for agent roles. TC3 does not redefine it |
+| `app.whatsapp_milestone_subject()`, `app.whatsapp_queue_milestone()` (0328, 0330, 0331) | D2's 0310 | Neither AU1, TC3 nor F4 redefines them. Diffed with 0310 again: D2's `dispatch` branch, `detail_ref` and the `dispatched` due rule are kept; the only D2 lines 0331 lacks are those J9 extends (signature, occasion) |
+| `whatsapp_milestone_sends_subject_kind_check`, `_subject_unique` (0327) | D2's 0309 | Unchanged since the D2 prep: `('quote', 'sales_order', 'dispatch', 'project')`. Not redefined by AU1, TC3 or F4 |
+| `notifications_type_check`, `notification_preferences_type_check`, `notifications_subject_type_check` (AU1's 0322) | — | Not redefined by J9 (grep of 0327 to 0331); `db:generate` finds the schema and migrations equal |
+| Matrix fixture offsets | — | J9's `per(e, 0xa8)` is its only use of 0xa8. `id(0x0009)` appears twice as it already does on TC3's head (two tables) |
+| Shared lists | — | No key used twice in the permission lists, `system-principal.ts`, the registry, `JOB_SCHEDULES` and its test, `en.json` or the copy-lint button keys |
+
+Typecheck right after the TC3 merge: 12 tasks successful.
+
+**One fix the merge needed:** `check-ins.test.ts` counted 14 schedules on each side; with J9's and AU1's it is 15 (`e9b7ed86c`).
+
+**`integrate.sh`** (fresh Postgres on 54340, through `heavy.sh`):
+- `install lint format copylint generated typecheck`: INTEGRATION PARTIAL, every step rc=0.
+- `unit`: first run INTEGRATION FAILED on `check-ins.test.ts` alone ("expected … to have a length of 14 but got 15"); after `e9b7ed86c`, INTEGRATION PARTIAL (unit).
+  - db: 16 files, 196 passed. contracts: 27 files, 349 passed. domain: 136 files, 3462 passed.
+  - web: 189 files, 1395 passed and 1 skipped.
+  - tokens 146, ui 107, copy-lint 17, voice 49 and voice-agent 23 passed. tally-connector: 68 passed and 1 skipped.
+- `security dbverify`: INTEGRATION PARTIAL (security dbverify). db: 84 files, 2609 passed. domain: 138 files, 2019 passed. web: 52 files, 595 passed and 2 skipped. "db: every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`:
+  - First run: INTEGRATION FAILED on `jsbudget` alone: "/admin/agents loads 238.0 kB of JavaScript (gzip), over its budget of 238 kB".
+  - That page was raised 1 kB in `js-budget.json`, in the file's pattern (`53cb649ef`).
+  - Second run: INTEGRATION PARTIAL (audit build jsbudget gitleaks). Audit: "5 ignored: 5 moderate" (all accepted on main). Build passed (forced, no cache). "Every page is within its budget (99 pages)". gitleaks: 118 commits, no leaks.
+
+**Budget raises:** `/admin/agents` to 239 (measures 238.0). Pages at their budget's edge, which CI can measure slightly over: `/inventory/stock/[entityId]/[itemId]` (251.9 of 252), `/catalogue` (250.9 of 251), `/inventory/hubs` (248.7 of 249), `/inventory/serials/[id]` (244.9 of 245).
+
+**Journeys and Linux baselines** (`e2e:snap`; each run on a fresh 54331 from `fresh-db.sh`, after the forced build of the last part)
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 1 skipped, 298 passed; 1 picture | 1 skipped, 298 passed |
+| desktop-dark | 17 skipped, 282 passed; 1 picture | 17 skipped, 282 passed |
+| phone | 17 skipped, 282 passed; no picture | 17 skipped, 282 passed |
+
+The VM restarted during the first desktop-dark update run; the seat committed the one picture it had written (`e2868e6e4`, wip), and desktop-dark was then run again from a fresh database: the update wrote nothing new over that picture, and the verify passed with nothing changed.
+
+Pictures (`6fb1b5dd6` desktop-light, `e2868e6e4` desktop-dark). Each was opened and compared with its old one:
+- `projects.spec.ts` `project-page` (desktop-light and dark): main's picture lacked J9's "Book a visit for … on the visit schedule" link, so the new one has it and is 44 px taller (816 to 860), as J9's own was. Against J9's last picture (`a3cd37a0c`), only the menu's mask changed (its foot, the box 8,748 to 231,782), because the menu entries of F4 and TC3 make it longer. Phone's `project-page` matched J9's.
+
+**Next:** once TC3 has merged, the lead merges `main` into `feat/j9-visit-booking`, takes this resolution (`git checkout prep/j9-visit-booking -- .`) and compares the trees. The tree with this entry is in the lead's report. `js-budget.json` is a checks file, so the pull request waits for the owner's `checks-ok`.
