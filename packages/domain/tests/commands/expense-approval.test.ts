@@ -442,6 +442,37 @@ describe('finance.expense.claim.reject', () => {
   });
 });
 
+describe('the decisions’ stamps', () => {
+  it('are never before the step they follow, nor ahead of the database clock', async () => {
+    const day = (d: number, hour = 6) =>
+      new Date(`2025-05-${String(d).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`);
+    const ahead = new Date(Date.now() + 24 * 3_600_000);
+    const claim = await submitted(claimant, [{}], day(10));
+    for (const now of [day(9), ahead]) {
+      expect(
+        await failure(lead.principal, managerApproveExpenseClaim, decide(claim), now),
+      ).toMatchObject({ code: 'forbidden' });
+      expect(
+        await failure(
+          lead.principal,
+          rejectExpenseClaim,
+          { ...decide(claim), reason: 'Not ours' },
+          now,
+        ),
+      ).toMatchObject({ code: 'forbidden' });
+    }
+    await run(lead.principal, managerApproveExpenseClaim, decide(claim), day(11));
+    for (const now of [day(10, 12), ahead]) {
+      expect(
+        await failure(accounts.principal, accountsApproveExpenseClaim, decide(claim), now),
+      ).toMatchObject({ code: 'forbidden' });
+    }
+    expect(await stateOf(claim.id)).toMatchObject({ state: 'manager_approved' });
+    await run(accounts.principal, accountsApproveExpenseClaim, decide(claim), day(12));
+    expect(await stateOf(claim.id)).toMatchObject({ state: 'approved' });
+  });
+});
+
 describe('policy limits at submit (HR-3)', () => {
   interface Limits {
     categoryLimits: Record<string, string | null>;
@@ -619,6 +650,38 @@ describe('finance.expense.reimburse and its file', () => {
       { monthEnd: run2.monthEnd, rowCount: run2.claimCount },
     ]);
     expect(rows.every((r) => r.entity_id === E)).toBe(true);
+  });
+
+  it('pays the payer’s own approved claim with the rest of its month', async () => {
+    // A month of its own, never one a run of an earlier pass took.
+    const taken = new Set(
+      (
+        await asMigrator(
+          (m) => m<{ month: string }[]>`select to_char(month_end, 'YYYY-MM') as month
+                                          from expense_reimbursements where entity_id = ${E}`,
+        )
+      ).map((r) => r.month),
+    );
+    let mine = '';
+    while (mine === '' || taken.has(mine)) {
+      mine = label(1981 + Math.floor(Math.random() * 19), 1 + Math.floor(Math.random() * 12));
+    }
+    // Accounts' own claim, approved by the GM and by the other Accounts person; and another's.
+    const own = await submitted(accounts, [{}], inMonth(mine, 5));
+    await run(gm.principal, managerApproveExpenseClaim, decide(own), inMonth(mine, 6));
+    await run(accounts2.principal, accountsApproveExpenseClaim, decide(own), inMonth(mine, 7));
+    const theirs = await approved(claimant, inMonth(mine, 8));
+    const preview = await asPrincipal(accounts.principal, (context) =>
+      previewExpenseReimbursement(context, { entityId: E, month: mine }, new Date()),
+    );
+    expect(preview.claims.map((c) => c.id)).toEqual(expect.arrayContaining([own.id, theirs.id]));
+    const paid = await run<ExpenseReimbursementDto>(accounts.principal, reimburseExpenses, {
+      entityId: E,
+      month: mine,
+    });
+    expect(paid.claimCount).toBe(preview.claimCount);
+    expect(await stateOf(own.id)).toEqual({ state: 'reimbursed', reimbursement_id: paid.id });
+    expect(await stateOf(theirs.id)).toEqual({ state: 'reimbursed', reimbursement_id: paid.id });
   });
 
   it('exports only with finance.payment.write, in the run’s company', async () => {

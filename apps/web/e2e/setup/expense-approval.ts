@@ -147,6 +147,8 @@ export async function ensureExpenseApprovalJourneys(ids: {
     const job = await ensureJob(m, ids.executive);
     const today = new Date(Date.now() + 330 * 60_000).toISOString();
     const day = today.slice(0, 10);
+    // Sent in the first seconds of today in India, so a decision the journeys take now is never
+    // before the claim was sent (the guard refuses a stamp before the step it follows).
     for (const project of PROJECTS) {
       const approve = J.approve(project);
       await ensureClaim(m, {
@@ -154,7 +156,7 @@ export async function ensureExpenseApprovalJourneys(ids: {
         userId: ids.teleCaller,
         total: approve.total,
         state: 'submitted',
-        at: `${day}T04:30:00Z`,
+        at: `${day}T00:00:01+05:30`,
         lines: [
           {
             category: 'site_purchase',
@@ -177,7 +179,7 @@ export async function ensureExpenseApprovalJourneys(ids: {
         userId: ids.teleCaller,
         total: J.reject(project).total,
         state: 'submitted',
-        at: `${day}T04:40:00Z`,
+        at: `${day}T00:00:02+05:30`,
         lines: [
           {
             category: 'fuel',
@@ -193,7 +195,7 @@ export async function ensureExpenseApprovalJourneys(ids: {
         userId: ids.teamLead,
         total: J.own(project).total,
         state: 'submitted',
-        at: `${day}T04:50:00Z`,
+        at: `${day}T00:00:03+05:30`,
         lines: [
           {
             category: 'travel',
@@ -212,14 +214,17 @@ export async function ensureExpenseApprovalJourneys(ids: {
     const [run] = await m<{ id: string }[]>`
       select id from expense_reimbursements where entity_id = ${COMPANY} and month_end = ${lastEnd}`;
     if (run) {
-      await m`alter table expense_claims disable trigger expense_claims_guard`;
-      await m`update expense_claims set state = 'approved', reimbursed_at = null,
-                                         reimbursement_id = null
-               where reimbursement_id = ${run.id}`;
-      await m`alter table expense_claims enable trigger expense_claims_guard`;
-      await m`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
-      await m`delete from expense_reimbursements where id = ${run.id}`;
-      await m`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
+      // In one transaction, so a failure part way never leaves a trigger switched off.
+      await m.begin(async (tx) => {
+        await tx`alter table expense_claims disable trigger expense_claims_guard`;
+        await tx`update expense_claims set state = 'approved', reimbursed_at = null,
+                                            reimbursement_id = null
+                  where reimbursement_id = ${run.id}`;
+        await tx`alter table expense_claims enable trigger expense_claims_guard`;
+        await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
+        await tx`delete from expense_reimbursements where id = ${run.id}`;
+        await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
+      });
     }
     await ensureClaim(m, {
       employeeId: person,

@@ -74,6 +74,10 @@ test.describe('the manager step', () => {
     // His own claim is never waiting for him.
     await expect(rowOf(waiting, shownRupees(J.own(projectName()).total))).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await snap(page, 'expense-claims-waiting', {
+      // The days are the seed's, which moves with the clock.
+      mask: [page.getByText(/\d{2}-\d{2}-\d{4}/)],
+    });
 
     await (await hydrated(row.getByRole('link', { name: J.claimant }))).click();
     await expect(
@@ -153,6 +157,10 @@ test.describe('the monthly payment', () => {
       page.getByRole('heading', { name: 'Monthly expense payments', level: 1 }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await snap(page, 'expense-payments', {
+      // The months and days move with the clock.
+      mask: [page.getByText(/\b20\d\d\b/), page.getByLabel('Month', { exact: true })],
+    });
 
     if (projectName() === 'desktop-light') {
       await (await hydrated(page.getByLabel('Month', { exact: true }))).selectOption(last);

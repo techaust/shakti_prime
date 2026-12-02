@@ -90,12 +90,16 @@ interface Claim {
   receipt: string;
 }
 
-/** A claim of `who` with one line and its receipt, written by them, submitted unless a draft. */
+/**
+ * A claim of `who` with one line and its receipt, written by them, submitted (at `at` when given)
+ * unless a draft.
+ */
 async function claimOf(
   who: Person,
   submit = true,
   amount = '150.00',
   project: string | null = null,
+  at: string | null = null,
 ): Promise<Claim> {
   const [id, line] = [newId(), newId()];
   const receipt = await upload(who.p.id);
@@ -109,7 +113,8 @@ async function claimOf(
                                  'security fuel', ${receipt}, ${project}, ${who.p.id})`);
     if (submit) {
       await tx.execute(sql`update expense_claims
-                              set state = 'submitted', submitted_at = now(), total = ${amount},
+                              set state = 'submitted', total = ${amount},
+                                  submitted_at = coalesce(${at}::timestamptz, now()),
                                   updated_by = ${who.p.id}
                             where id = ${id}`);
     }
@@ -156,20 +161,41 @@ async function update(p: Principal, id: string, set: ReturnType<typeof sql>): Pr
   });
 }
 
-const managerStep = (p: Principal, id: string) =>
+const NOW = sql`now()`;
+/** An instant as SQL: `2025-03-10T06:00:00Z`. */
+const at = (instant: string) => sql`${instant}::timestamptz`;
+
+const managerStep = (p: Principal, id: string, when = NOW) =>
   update(
     p,
     id,
-    sql`state = 'manager_approved', manager_approved_by = ${p.id}, manager_approved_at = now()`,
+    sql`state = 'manager_approved', manager_approved_by = ${p.id}, manager_approved_at = ${when}`,
   );
-const accountsStep = (p: Principal, id: string) =>
-  update(p, id, sql`state = 'approved', approved_by = ${p.id}, approved_at = now()`);
-const rejectStep = (p: Principal, id: string, reason = 'Not a business spend') =>
+const accountsStep = (p: Principal, id: string, when = NOW) =>
+  update(p, id, sql`state = 'approved', approved_by = ${p.id}, approved_at = ${when}`);
+const rejectStep = (p: Principal, id: string, reason = 'Not a business spend', when = NOW) =>
   update(
     p,
     id,
-    sql`state = 'rejected', rejected_by = ${p.id}, rejected_at = now(), rejection_reason = ${reason}`,
+    sql`state = 'rejected', rejected_by = ${p.id}, rejected_at = ${when}, rejection_reason = ${reason}`,
   );
+
+/** A month (`YYYY-MM`) of company 2 with no run yet, from `from` for `span` years. */
+async function freeMonth(from: number, span: number): Promise<string> {
+  const taken = new Set(
+    (
+      await asMigrator(
+        (m) => m<{ month: string }[]>`select to_char(month_end, 'YYYY-MM') as month
+                                        from expense_reimbursements where entity_id = ${E}`,
+      )
+    ).map((r) => r.month),
+  );
+  for (;;) {
+    const year = from + Math.floor(Math.random() * span);
+    const month = `${String(year)}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
+    if (!taken.has(month)) return month;
+  }
+}
 
 async function stateOf(id: string): Promise<string | undefined> {
   const [row] = await asMigrator(
@@ -363,6 +389,36 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect(await stateOf(claim.id)).toBe('submitted');
   });
 
+  it('stamps each step after the step before it, never ahead of the clock', async () => {
+    const claim = await claimOf(claimant, true, '150.00', null, '2025-03-10T06:00:00Z');
+    const ahead = sql`now() + interval '1 hour'`;
+    // The manager step: not before the claim was sent, not ahead of the database clock.
+    expect((await failure(managerStep(lead.p, claim.id, at('2025-03-09T06:00:00Z')))).code).toBe(
+      '42501',
+    );
+    expect((await failure(managerStep(lead.p, claim.id, ahead))).code).toBe('42501');
+    // A rejection likewise.
+    expect(
+      (await failure(rejectStep(lead.p, claim.id, 'Not ours', at('2025-03-09T06:00:00Z')))).code,
+    ).toBe('42501');
+    expect((await failure(rejectStep(lead.p, claim.id, 'Not ours', ahead))).code).toBe('42501');
+    expect(await stateOf(claim.id)).toBe('submitted');
+    expect(await managerStep(lead.p, claim.id, at('2025-03-11T06:00:00Z'))).toEqual([claim.id]);
+    // Accounts' step and a rejection at it: not before the manager step, not ahead of the clock.
+    expect(
+      (await failure(accountsStep(accounts.p, claim.id, at('2025-03-10T12:00:00Z')))).code,
+    ).toBe('42501');
+    expect((await failure(accountsStep(accounts.p, claim.id, ahead))).code).toBe('42501');
+    expect(
+      (await failure(rejectStep(gm.p, claim.id, 'Not ours', at('2025-03-10T12:00:00Z')))).code,
+    ).toBe('42501');
+    expect(await stateOf(claim.id)).toBe('manager_approved');
+    expect(await accountsStep(accounts.p, claim.id, at('2025-03-12T06:00:00Z'))).toEqual([
+      claim.id,
+    ]);
+    expect(await stateOf(claim.id)).toBe('approved');
+  });
+
   it('nothing changes once rejected or reimbursed, whoever writes', async () => {
     const claim = await claimOf(claimant);
     expect(await rejectStep(gm.p, claim.id)).toEqual([claim.id]);
@@ -537,5 +593,30 @@ describe('FN5 job cost entries and runs', () => {
         ).code,
       ).toBe('22023');
     }
+  });
+});
+
+describe('FN5 the month’s run as app_user', () => {
+  it('pays the payer’s own approved claim with the rest of its month', async () => {
+    const month = await freeMonth(2000, 25);
+    const day = (d: number) => `${month}-${String(d).padStart(2, '0')}T06:00:00Z`;
+    const [year = 0, mon = 1] = month.split('-').map(Number);
+    const monthEnd = `${month}-${String(new Date(Date.UTC(year, mon, 0)).getUTCDate()).padStart(2, '0')}`;
+    // The payer's own claim, approved by two other people; and another person's.
+    const own = await claimOf(accounts, true, '150.00', null, day(5));
+    expect(await managerStep(gm.p, own.id, at(day(6)))).toEqual([own.id]);
+    expect(await accountsStep(accounts2.p, own.id, at(day(7)))).toEqual([own.id]);
+    const theirs = await claimOf(claimant, true, '150.00', null, day(5));
+    expect(await managerStep(lead.p, theirs.id, at(day(6)))).toEqual([theirs.id]);
+    expect(await accountsStep(accounts.p, theirs.id, at(day(7)))).toEqual([theirs.id]);
+    const paid = await asPrincipal(accounts.p, async ({ tx }) => {
+      return (await tx.execute(
+        sql`select reimbursement_id::text as run, claim_id::text as claim
+              from app.expense_reimburse_month(${E}::smallint, ${monthEnd}::date)`,
+      )) as unknown as { run: string; claim: string }[];
+    });
+    expect(paid.map((r) => r.claim)).toEqual(expect.arrayContaining([own.id, theirs.id]));
+    expect(await stateOf(own.id)).toBe('reimbursed');
+    expect(await stateOf(theirs.id)).toBe('reimbursed');
   });
 });

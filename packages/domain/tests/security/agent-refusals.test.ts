@@ -118,7 +118,6 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
-/** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 /** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
 const FN5_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
@@ -128,6 +127,7 @@ const FN5_INPUTS: Record<string, unknown> = {
   'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
 };
 
+/** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
   'crm.lender.update': { entityId: 1, lenderId: newId(), isActive: false },
