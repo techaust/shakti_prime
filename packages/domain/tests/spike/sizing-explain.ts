@@ -1,7 +1,7 @@
 // The Sizing & Quote agent's reads (AG1, docs/03-roadmap-appendix/phase6.md §5):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/sizing-explain.ts`. Fills the local database
 // with a made-up price list of company 3 holding 3,000 made-up items (SKUs under `SZX-`) and 30,000
-// made-up quotes over 10,000 leads of the company (numbers under `SZX/`), 3 to a lead, written with
+// made-up expired quotes over 10,000 leads of the company (numbers under `SZX/`), 3 to a lead, written with
 // the triggers off; then prints `EXPLAIN (ANALYZE, BUFFERS)`, as the agent and under its policies,
 // of the candidates the quote builder lists from the price list (`loadQuoteBuilder`'s item read)
 // and of the gate's check for a quote that still stands (`readSizingGate`). Removes what it made at
@@ -77,7 +77,7 @@ async function seed(): Promise<{ lead: string; account: string }> {
                             created_by)
         select app.uuid_v7(), ${E}, ${`${PREFIX}/`} || o.id || '/' || k, '2098-99', o.id, o.account_id,
                ${tierId('retail')}, ${LIST}, 'none', '08', 'intra', now() + interval '15 days',
-               (array['expired', 'withdrawn', 'superseded'])[k], 0, 0, 0, 0, 0, 0, 0, ${lead.created_by}
+               'expired', 0, 0, 0, 0, 0, 0, 0, ${lead.created_by}
           from opportunities o, generate_series(1, 3) k
          where o.campaign_json ->> 'spike' = ${PREFIX}`;
       await tx`analyze items`;
