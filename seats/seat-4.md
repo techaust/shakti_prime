@@ -242,3 +242,11 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: report: vc1-voice-command prepped after the menu
 note: VC1 merges next (it changes no checks file, so it can merge overnight). Re-take against today's main: take origin/main (650f41bb9: RP1a #361, #362, the menu slice #352; or later) by a merge commit (slice-integration §5); its migrations stay after main's last (0344) — renumber only if main has moved past it; check its redefinitions against main's latest as the last prep did (voice_sessions_mode_check, the anonymisation scope's triggers, VOICE_SESSION_MODES, the agent refusal sweep); js-budget must hold with no change (VC1 changes no checks file: if a page fails, stop and report, do not raise). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: vc1-voice-command prepped after the menu. The lead opens its pull request from that head.
+
+lane: 379
+role: prep
+branch: feat/vc1-voice-command
+run_file: docs/runs/phase6/vc1-voice-command.md
+wait_for: report: vc1-voice-command prepped after the menu
+done_when: report: vc1-voice-command prepped after HR2
+note: main moved after lane 378 started: #363 (list cursors to the microsecond) and HR2 #364 (migrations 0345–0348) merged; HR3 (0349, 0350) may merge next. Take origin/main (19776343d or later) in by a merge commit; renumber VC1's migrations after main's last with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's VC1 numbers corrected. Recheck the redefinitions against the new migrations (HR2 and HR3 redefine none of VC1's objects; confirm). Rerun every integrate.sh part, then the journeys and baselines only for pictures that the merge can change (the home and menu pictures HR2 and HR3 changed): each project on a fresh database, update then verify. Report: vc1-voice-command prepped after HR2. The lead opens VC1's pull request from that head.
