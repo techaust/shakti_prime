@@ -658,13 +658,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.entity_bank_envelope(smallint)',
       // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
       'app.erased_file_entities()',
-      // DP1: the companies holding a privacy export to remove, the worker principal's only.
-      'app.expired_privacy_export_entities()',
       // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
       // person behind each claim the caller reads (the approvers' lists).
       'app.expense_claimants(uuid[])',
       'app.expense_managed_employees()',
       'app.expense_manages(uuid)',
+      // DP1: the companies holding a privacy export to remove, the worker principal's only.
+      'app.expired_privacy_export_entities()',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
@@ -714,11 +714,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.project_customers(uuid[])',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
+      // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
+      'app.project_qc_signed_off(uuid,text)',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',
-      // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
-      'app.project_qc_signed_off(uuid,text)',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).
