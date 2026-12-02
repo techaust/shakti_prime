@@ -5753,6 +5753,9 @@
       "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
       "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
       "suggestionLiveQuote": "This lead already has a quote.",
+      "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
+      "backToInbox": "Back to the Agent Inbox",
+      "startNewQuote": "Start a new quote",
       "approveLines": "Approve these lines",
       "suggestionApproved": "Suggestion approved. The draft quote is made."
     },

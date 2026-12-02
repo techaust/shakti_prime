@@ -12,6 +12,7 @@ import type {
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { editSuggestion } from '../../actions/agents';
@@ -20,7 +21,7 @@ import { previewLineAvailability } from '../../actions/reservations';
 import { QUOTE_MAX_QTY, SUBSIDY_SCHEMES } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
-import { quoteHref } from '../../screens/quotes';
+import { quoteBuilderHref, quoteHref } from '../../screens/quotes';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { QuoteLinesTable, QuoteTotals } from './quote-tables';
@@ -86,7 +87,9 @@ function initialLines(suggestion: QuoteSuggestionDto | undefined): DraftLine[] {
  * scheme. At Suggest the person makes the quote themselves, as from any other start. Under Needs
  * approval it is the suggestion's suggestion mode: the person changes what they need and approves
  * the suggestion with those lines (`agents.inbox.edit`), which makes the draft from the sizing the
- * agent proposed it from, and counts as edited when anything changed.
+ * agent proposed it from, and counts as edited when anything changed. A suggestion whose lead was
+ * sized again since cannot be approved, so it offers no approval: the way back to the Inbox to
+ * reject it, and the lead's builder without the suggestion.
  */
 export function QuoteBuilder({
   builder,
@@ -104,6 +107,8 @@ export function QuoteBuilder({
   const [lines, setLines] = useState<DraftLine[]>(() => initialLines(suggestion));
   const [scheme, setScheme] = useState<SubsidyScheme>(suggestion?.scheme ?? 'none');
   const approving = suggestion?.autonomy === 'needs_approval';
+  // The approval would be refused (`quote_sizing_changed`), so it is not offered.
+  const approvable = !approving || !suggestion.sizedAgain;
   const approve = useCommand(editSuggestion);
   const [preview, setPreview] = useState<QuotePreviewDto | undefined>();
   // H2: the worked-out lines' availability, as the reader may see it; none when it cannot be read.
@@ -195,6 +200,21 @@ export function QuoteBuilder({
             <p className="text-danger">{t('suggestionSizedAgain')}</p>
           ) : null}
           {suggestion.liveQuote ? <p>{t('suggestionLiveQuote')}</p> : null}
+          {approvable ? null : (
+            <>
+              <p>{t('suggestionSizedAgainNext')}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button asChild variant="secondary">
+                  <Link href="/inbox">{t('backToInbox')}</Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link href={quoteBuilderHref(builder.entityId, builder.opportunityId)}>
+                    {t('startNewQuote')}
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       )}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -381,11 +401,13 @@ export function QuoteBuilder({
           />
           <QuoteTotals totals={preview.totals} supplyKind={preview.supplyKind} />
           <FailureMessage failure={approving ? approve.failure : make.failure} />
-          <div className="flex flex-wrap gap-2">
-            <Button pending={approving ? approve.pending : make.pending} onClick={makeQuote}>
-              {approving ? t('approveLines') : t('createQuote')}
-            </Button>
-          </div>
+          {approvable ? (
+            <div className="flex flex-wrap gap-2">
+              <Button pending={approving ? approve.pending : make.pending} onClick={makeQuote}>
+                {approving ? t('approveLines') : t('createQuote')}
+              </Button>
+            </div>
+          ) : null}
         </section>
       )}
     </div>
