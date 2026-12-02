@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [tally](#tally)
 - [Payloads](#payloads)
 
 ## Rules
@@ -54,7 +55,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-107 types, 40 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+119 types, 43 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -187,7 +188,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`messaging.message.requested`](#messagingmessagerequested) | A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it. | `messaging.message.send`, `messaging.message.queue`, `messaging.milestone.send`, `messaging.answer.queue`, `messaging.template.request`, `finance.reminder.send` | `POST /api/v1/workers/outbox/messaging.message.requested` (QStash URL group `evt-messaging.message.requested`) |
+| [`messaging.message.requested`](#messagingmessagerequested) | A WhatsApp message was queued on a thread: by a person, or by the platform (the welcome, the confirmation of a STOP, a milestone or a visit reminder, an answer to a quote button, a code or STATUS); the messaging worker checks and sends it. | `messaging.message.send`, `messaging.message.queue`, `messaging.milestone.send`, `messaging.answer.queue`, `messaging.template.request`, `projects.visit.remind`, `finance.reminder.send` | `POST /api/v1/workers/outbox/messaging.message.requested` (QStash URL group `evt-messaging.message.requested`) |
 | [`messaging.message.received`](#messagingmessagereceived) | A customer's WhatsApp message (text or a file) was stored on its thread, once; `firstMessage` says it opened the thread, `platform` that the platform answers it itself (STATUS or a one-time code). | `messaging.inbound.record` | `POST /api/v1/workers/outbox/messaging.message.received` (QStash URL group `evt-messaging.message.received`) |
 | [`messaging.button.pressed`](#messagingbuttonpressed) | A customer pressed a button of a WhatsApp message (a quick reply); the button's own id is stored with the message. The platform answers a quote's Accept and Talk to us buttons. | `messaging.inbound.record` | `POST /api/v1/workers/outbox/messaging.button.pressed` (QStash URL group `evt-messaging.button.pressed`) |
 
@@ -251,6 +252,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`finance.milestones.plan_failed`](#financemilestonesplan_failed) | The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned. | `finance.milestone.plan_confirmed` | `POST /api/v1/workers/outbox/finance.milestones.plan_failed` (QStash URL group `evt-finance.milestones.plan_failed`) |
 | [`finance.milestone.waived`](#financemilestonewaived) | The Executive waived a payment milestone of an order, with a reason. | `finance.milestone.waive` | none |
 | [`finance.terms.published`](#financetermspublished) | An Executive published a new version of a company's payment terms for a segment. | `finance.terms.publish` | none |
+| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link` | none |
 
 ### projects
 
@@ -259,9 +261,25 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied. | `projects.project.draft`, `projects.project.create` | none |
 | [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order. | `projects.milestone.complete` | none |
 | [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
-| [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
-| [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
+| [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
+| [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+| [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
+| [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
+| [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | none |
+| [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
+| [`projects.subsidy.gate_approved`](#projectssubsidygate_approved) | The portal or the DISCOM approved a subsidy gate, recorded by a person other than its submitter; the project moved past the gated stage. | `projects.subsidy.gate.approve` | none |
+| [`projects.subsidy.gate_rejected`](#projectssubsidygate_rejected) | The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted. | `projects.subsidy.gate.reject` | none |
+| [`projects.qc.submitted`](#projectsqcsubmitted) | A project's quality checklist for a step was filled and submitted for sign-off. | `projects.qc.submit` | none |
+| [`projects.qc.signed_off`](#projectsqcsigned_off) | A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done. | `projects.qc.signoff` | none |
+| [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | none |
+
+### tally
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`tally.batch.ingested`](#tallybatchingested) | A Tally connector's batch stored new or changed sales, receipts or credit notes of a company (`vouchers` of them); the platform reconciles them. | `tally.batch.ingest` | `POST /api/v1/workers/outbox/tally.batch.ingested` (QStash URL group `evt-tally.batch.ingested`) |
+| [`tally.vouchers.tombstoned`](#tallyvoucherstombstoned) | Vouchers of a company gone from Tally's daily list became tombstones (`count` of them); the platform undoes what they did. | `tally.snapshot.record`, `tally.snapshot.confirm` | `POST /api/v1/workers/outbox/tally.vouchers.tombstoned` (QStash URL group `evt-tally.vouchers.tombstoned`) |
 
 ## Payloads
 
@@ -1008,6 +1026,13 @@ No fields apart from `v`.
 | `accountId` | id |
 | `salesOrderId` | id |
 
+### projects.visit.booked
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `startsAt` | date and time (ISO 8601, UTC) |
+
 ### crm.loan.created
 
 | Field | Type |
@@ -1050,3 +1075,81 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### projects.subsidy.opened
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+
+### projects.subsidy.stage_moved
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `fromStage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
+| `stage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
+
+### projects.subsidy.gate_submitted
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
+| `resubmitted` | true or false |
+
+### projects.subsidy.gate_approved
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
+
+### projects.subsidy.gate_rejected
+
+| Field | Type |
+|---|---|
+| `accountId` | id |
+| `gateId` | id |
+| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
+
+### projects.qc.submitted
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `milestoneId` | id |
+
+### projects.qc.signed_off
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `milestoneId` | id |
+
+### projects.qc.rejected
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `milestoneId` | id |
+
+### tally.batch.ingested
+
+| Field | Type |
+|---|---|
+| `vouchers` | whole number from 1 |
+
+### tally.vouchers.tombstoned
+
+| Field | Type |
+|---|---|
+| `count` | whole number from 1 |
+
+### finance.order.paid
+
+| Field | Type |
+|---|---|
+| `voucherId` | id |

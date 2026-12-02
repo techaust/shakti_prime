@@ -172,6 +172,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'projects.gate.approve': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   'projects.qc.signoff': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
+  // J6: a project's cost lines, added and reversed by the holders of finance.cost.read (question 1 (a)).
+  'projects.cost.write': { ...EXEC, accounts: 'entity' },
   'projects.schedule.write': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   // F1 (phase4 §4).
   'field.device.revoke': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
@@ -406,6 +408,13 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // J9: the Concierge's visit tool (an agent's alone) and the platform's visit reminders; no
+  // person's role holds either (SECURITY §3.3).
+  'projects.visit.propose': {},
+  'projects.reminders.process': {},
+  // TC3: the platform's matching of Tally records to their orders; no person's role holds it
+  // (SECURITY §3.3).
+  'finance.recon.match': {},
   // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5), and the
   // platform's nightly demotion check, which no person's role holds (SECURITY §3.3).
   'agents.promotion.signoff': { ...EXEC },

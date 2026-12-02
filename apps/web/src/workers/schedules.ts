@@ -29,6 +29,9 @@ export const JOB_SCHEDULES = {
   // U2: half past midnight UTC, six in the morning in India, before the stores open: the night's
   // receipts and issues are in when the reorder check drafts the day's purchase orders.
   'procurement-reorder': '30 0 * * *',
+  // J9: half past noon UTC, six in the evening in India, the day before each visit: the day's
+  // confirmations are in, and the customer has the evening to make ready.
+  'project-reminders': '30 12 * * *',
   // AU1: 22:15 UTC, a quarter to four in the morning in India, after the night's other CRM jobs,
   // so an action type that fell under the rule asks for approval before the working day.
   'agent-demotion': '15 22 * * *',

@@ -100,6 +100,8 @@ describe('the event catalogue', () => {
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
+        // J9: a visit confirmed, told to the customer (`visit_booked`).
+        'projects.visit.booked',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are
@@ -109,6 +111,9 @@ describe('the event catalogue', () => {
         'sales.order.credit_held',
         'sales.quote.accepted',
         'sales.quote.sent',
+        // TC3: a Tally batch or snapshot's vouchers reconciled.
+        'tally.batch.ingested',
+        'tally.vouchers.tombstoned',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

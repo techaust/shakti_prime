@@ -28,6 +28,9 @@ export const PROJECT_TABS = [
   'milestones',
   // J4 PM Surya Ghar: shown for a Surya Ghar project only, and its first tab.
   'subsidy',
+  // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).
+  'qc',
+  'costs',
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
@@ -36,6 +39,14 @@ export function projectTab(value: string | undefined): ProjectTab {
   return (PROJECT_TABS as readonly string[]).includes(value ?? '')
     ? (value as ProjectTab)
     : PROJECT_TABS[0];
+}
+
+/**
+ * The tabs a caller sees (J6): the Costs tab only for a holder of `finance.cost.read` for the
+ * company (PRD PRJ-05); its address answers not found to anyone else.
+ */
+export function visibleProjectTabs(readsCosts: boolean): readonly ProjectTab[] {
+  return PROJECT_TABS.filter((tab) => tab !== 'costs' || readsCosts);
 }
 
 /**

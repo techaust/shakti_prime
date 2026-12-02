@@ -4,6 +4,7 @@ import {
   type Principal,
   type ProjectViewDto,
 } from '@shakti/contracts';
+import { UPLOAD_LIMITS } from '@shakti/domain';
 import { Button, StatusBadge } from '@shakti/ui';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -11,6 +12,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { getProject } from '../../../../../actions/projects';
+import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
+import { CostsPanel } from '../../../../../components/projects/costs-panel';
+import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
 // J4 PM Surya Ghar
@@ -23,9 +27,9 @@ import { customerHref } from '../../../../../screens/customers';
 import { orderHref } from '../../../../../screens/orders';
 import {
   PROJECT_STATE_TONE,
-  PROJECT_TABS,
   projectHref,
   projectTab,
+  visibleProjectTabs,
   type ProjectTab,
 } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
@@ -49,6 +53,8 @@ interface PanelProps {
   canStep: boolean;
   // J4: the Subsidy tab reads the caller's grants.
   principal: Principal;
+  /** The viewer writes this project (a manager of the company, or one on it at `own` scope). */
+  writes: boolean;
 }
 
 /**
@@ -90,7 +96,73 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       />
     );
   },
+  // J6: the quality checks, and the costs (only with finance.cost.read; the page answers not
+  // found to anyone else).
+  qc: ({ view, principal, writes }) => (
+    <QcTab
+      view={view}
+      principal={principal}
+      canSubmit={writes && view.project.state === 'active'}
+    />
+  ),
+  // The charges are added and reversed with projects.cost.write for the company (question 1 (a)).
+  costs: ({ view, principal }) => (
+    <CostsTab
+      view={view}
+      writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
+    />
+  ),
 };
+
+/** A quality check's photo limits, from `UPLOAD_LIMITS`. */
+function qcPhotoLimit() {
+  const found = UPLOAD_LIMITS.qc_photo;
+  if (found === undefined) throw new Error('no upload limits for qc_photo');
+  return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
+}
+
+async function QcTab({
+  view,
+  principal,
+  canSubmit,
+}: {
+  view: ProjectViewDto;
+  principal: Principal;
+  canSubmit: boolean;
+}) {
+  const qc = await getProjectQc({ entityId: view.project.entityId, projectId: view.project.id });
+  if (!qc.ok) return <FailureMessage failure={firstFailure(qc)} />;
+  return (
+    <QcPanel
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      qc={qc.data}
+      viewerId={principal.id}
+      canSubmit={canSubmit}
+      holdsSignoff={hasGrant(principal.permissions, 'projects.qc.signoff', 'entity')}
+      readsAllPhotos={hasGrant(principal.permissions, 'projects.read', 'entity')}
+      uploadLimit={qcPhotoLimit()}
+    />
+  );
+}
+
+async function CostsTab({ view, writes }: { view: ProjectViewDto; writes: boolean }) {
+  const ref = { entityId: view.project.entityId, projectId: view.project.id };
+  const [costs, contractors] = await Promise.all([
+    getProjectCosts(ref),
+    writes ? listContractors({ entityId: ref.entityId }) : undefined,
+  ]);
+  if (!costs.ok) return <FailureMessage failure={firstFailure(costs)} />;
+  return (
+    <CostsPanel
+      entityId={ref.entityId}
+      projectId={ref.projectId}
+      costs={costs.data}
+      contractors={contractors?.ok === true ? contractors.data.contractors : []}
+      canWrite={writes}
+    />
+  );
+}
 
 /**
  * One project (docs/03-roadmap-appendix/phase4.md §6.1, PRD PRJ-01): its header (status, customer,
@@ -135,13 +207,15 @@ export default async function ProjectPage({
   const names = Object.fromEntries(view.people.map((p) => [p.id, p.name]));
   const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
   const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
-  const canStep =
-    project.state === 'active' &&
-    project.flow === 'standard' &&
-    (manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt));
+  const writes = manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt);
+  const canStep = project.state === 'active' && project.flow === 'standard' && writes;
+  // J6: the Costs tab is for holders of finance.cost.read alone (PRD PRJ-05); its address answers
+  // not found to anyone else.
+  const visible = visibleProjectTabs(hasGrant(principal.permissions, 'finance.cost.read', 'entity'));
   // J4: a PM Surya Ghar project opens on its Subsidy tab; a standard project has none.
-  const tabs = PROJECT_TABS.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
+  const tabs = visible.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
   const asked = typeof query.tab === 'string' ? projectTab(query.tab) : undefined;
+  if (asked !== undefined && !visible.includes(asked)) notFound();
   const tab: ProjectTab =
     asked !== undefined && tabs.includes(asked)
       ? asked
@@ -243,6 +317,18 @@ export default async function ProjectPage({
       {project.flow === 'surya_ghar' ? (
         <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
+      {/* J9: its visits are booked on the visit schedule, from the steps waiting for a visit. */}
+      {project.state === 'active' &&
+      hasGrant(principal.permissions, 'projects.schedule.write', 'entity') ? (
+        <p>
+          <Link
+            href={`/projects/schedule?company=${String(entityId)}&tab=queue` as Route}
+            className="text-accent-text hover:underline"
+          >
+            {t('page.visitScheduleLink', { projectNo: project.projectNo })}
+          </Link>
+        </p>
+      ) : null}
       <nav aria-label={t('tabs.label')} className="border-border flex gap-1 border-b">
         {tabs.map((key) => (
           <Link
@@ -259,7 +345,7 @@ export default async function ProjectPage({
           </Link>
         ))}
       </nav>
-      {TAB_PANELS[tab]({ view, names, canStep, principal })}
+      {TAB_PANELS[tab]({ view, names, canStep, principal, writes })}
     </Page>
   );
 }

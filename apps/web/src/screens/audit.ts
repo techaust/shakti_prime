@@ -358,6 +358,12 @@ const ACTIONS = {
   'finance.expense.claim.update': 'expenseClaimUpdate',
   'finance.expense.claim.submit': 'expenseClaimSubmit',
   'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -376,6 +382,10 @@ const ACTIONS = {
   'finance.milestone.plan': 'milestonesPlan',
   'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
   'finance.milestone.waive': 'milestoneWaive',
+  // TC3 reconciliation
+  'finance.recon.match': 'reconMatch',
+  'finance.recon.link': 'reconLink',
+  'finance.recon.unlink': 'reconUnlink',
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
@@ -425,6 +435,12 @@ const ACTIONS = {
   'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
   'projects.subsidy.gate.approve': 'subsidyGateApprove',
   'projects.subsidy.gate.reject': 'subsidyGateReject',
+  // J9 visit booking
+  'projects.visit.bind': 'visitBind',
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -433,6 +449,13 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // J6 QC checklists, inspections and cost lines
+  'projects.checklist.publish': 'checklistPublish',
+  'projects.qc.submit': 'qcSubmit',
+  'projects.qc.signoff': 'qcSignoff',
+  'projects.qc.reject': 'qcReject',
+  'projects.cost.add': 'costAdd',
+  'projects.cost.reverse': 'costReverse',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -575,6 +598,16 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // J6 QC inspections
+  'projects.qc.submitted': 'qcSubmitted',
+  'projects.qc.signed_off': 'qcSignedOff',
+  'projects.qc.rejected': 'qcRejected',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
+  // TC3 reconciliation
+  'tally.batch.ingested': 'tallyBatchIngested',
+  'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
+  'finance.order.paid': 'orderPaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -741,6 +774,12 @@ const CODE_GROUPS = [
   // TC2 Tally ingest
   'tallyAlert',
   'tallySnapshotState',
+  // TC3 reconciliation
+  'voucherState',
+  'paymentMilestoneState',
+  'reconMethod',
+  'reconRef',
+  'reconUndo',
   // U2 purchase orders
   'purchaseOrderState',
   'receiptState',
@@ -763,6 +802,10 @@ const CODE_GROUPS = [
   'loanDispatchGate',
   // Q1 labels
   'labelKind',
+  // J6 QC and cost lines
+  'qcInspectionState',
+  'costLineKind',
+  'vendorKind',
   // FN3: whose outstanding an ageing export covered.
   'ageingKind',
   // J5 scheduling board
@@ -1278,6 +1321,10 @@ const FIELD_KINDS = [
   ['distanceMetres', 'number'],
   ['claimTotal', 'money'],
   ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1286,6 +1333,15 @@ const FIELD_KINDS = [
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],
+  // TC3 reconciliation: the order and what the link names are recorded, never shown by id.
+  ['matchedBy', 'reconMethod'],
+  ['orderId', 'recorded'],
+  ['refType', 'reconRef'],
+  ['refId', 'recorded'],
+  ['applied', 'money'],
+  ['paidAmount', 'money'],
+  ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
   // J1 projects: who is on a project is counted, never named by id.
@@ -1313,6 +1369,16 @@ const FIELD_KINDS = [
   ['dispatchGate', 'loanDispatchGate'],
   ['rejectedReason', 'text'],
   ['waiverReason', 'text'],
+  // J6 QC checklists, inspections and cost lines: a cost line is named by its kind alone, never
+  // its quantity, rate or amount (PRD PRJ-05). A checklist's `stepKey` is J3's above: both name a
+  // step of a project's flow.
+  ['items', 'listCount'],
+  ['inspectionState', 'qcInspectionState'],
+  ['checklistVersion', 'number'],
+  ['qcRejectReason', 'text'],
+  ['costKind', 'costLineKind'],
+  ['reversedLineId', 'recorded'],
+  ['vendorKind', 'vendorKind'],
   // J5 scheduling board: a visit's clashes are counted here and named in the audit row.
   ['slotState', 'slotState'],
   ['startsAt', 'time'],
@@ -1340,7 +1406,9 @@ const FIELD_KINDS = [
   ['inspectedOn', 'date'],
   ['subsidyGate', 'subsidyGate'],
   ['subsidyGateState', 'subsidyGateState'],
-  ['rejectionReason', 'text'],
+  // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];
@@ -1366,6 +1434,9 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // TC3 reconciliation
+  ['tally_voucher', 'voucherState'],
+  ['payment_milestone', 'paymentMilestoneState'],
   // F4 expense claims
   ['expense_claim', 'expenseClaimState'],
 ]);

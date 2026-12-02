@@ -118,6 +118,15 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
+/** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
+const FN5_INPUTS: Record<string, unknown> = {
+  'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
+  'finance.expense.claim.accounts_approve': { id: newId(), entityId: 1 },
+  'finance.expense.claim.reject': { id: newId(), entityId: 1, reason: 'Refused claim' },
+  'finance.expense.reimburse': { entityId: 1, month: '2026-01' },
+  'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
+};
+
 /** J2: a company's lenders (admin.entities.write), and a customer's loans (crm.account.write). */
 const J2_LENDER_INPUTS: Record<string, unknown> = {
   'crm.lender.create': { entityId: 1, name: 'Refused lender' },
@@ -129,6 +138,18 @@ const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.disburse': { entityId: 1, loanId: newId() },
   'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
+};
+
+/** J6: a project's cost lines need finance.cost.read, which no agent holds. */
+const J6_COST_INPUTS: Record<string, unknown> = {
+  'projects.cost.add': {
+    entityId: 1,
+    projectId: newId(),
+    kind: 'labour',
+    quantity: '1',
+    rate: '850.00',
+  },
+  'projects.cost.reverse': { entityId: 1, lineId: newId() },
 };
 
 const INPUTS: Record<string, unknown> = {
@@ -396,8 +417,12 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // J6: a project's cost lines (finance.cost.read).
+  ...J6_COST_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
   ...FN4_INPUTS,
+  // FN5: Accounts' step of an expense claim needs finance.expense.verify (FIN-07).
+  'finance.expense.claim.accounts_approve': FN5_INPUTS['finance.expense.claim.accounts_approve'],
 };
 
 /** The commands only people may call (`peopleOnly`), read from the registry. */
@@ -806,6 +831,14 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
   'finance.milestone.plan': { entityId: 1, orderId: newId() },
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  // TC3 reconciliation
+  'finance.recon.link': {
+    entityId: 1,
+    voucherId: newId(),
+    refType: 'sales_order',
+    refId: newId(),
+  },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.terms.publish': {
@@ -842,6 +875,23 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // J6: checklists, quality checks and cost lines are people's work in Phase 4.
+  'projects.checklist.publish': {
+    entityId: 1,
+    segment: 'farmer_pumps',
+    stepKey: 'install',
+    items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
+  },
+  'projects.qc.submit': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneKey: 'install',
+    checklistId: newId(),
+    answers: [{ key: 'earthing', value: true }],
+  },
+  'projects.qc.signoff': { entityId: 1, inspectionId: newId() },
+  'projects.qc.reject': { entityId: 1, inspectionId: newId(), reason: 'Blurred photo' },
+  ...J6_COST_INPUTS,
   // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
   'hr.attendance.site.set': {
     entityId: 1,
@@ -861,6 +911,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
+  // FN5: no agent takes any step of a claim's approval or pays a month.
+  ...FN5_INPUTS,
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -918,6 +970,15 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
+  'projects.visit.book': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneId: newId(),
+    engineerId: newId(),
+    startsAt: '2097-03-10T04:30:00.000Z',
+    endsAt: '2097-03-10T05:30:00.000Z',
+  },
 };
 
 describe('commands for people only', () => {
@@ -1480,6 +1541,8 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
     'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
+    // J9: the visit reminders the day before, the platform's alone.
+    'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.
     'agents.autonomy.demote_check': { entityId: 1 },
   };
@@ -1493,6 +1556,8 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       'crm.lead.write:own',
       'documents.write:own',
       'messaging.send:own',
+      // J9: its visit tool, for the chat its run is bound to.
+      'projects.visit.propose:own',
     ]);
     for (const g of held) {
       expect({
@@ -1548,6 +1613,76 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       }
     });
   }
+});
+
+/**
+ * The WhatsApp Concierge's visit tool (J9, docs/03-roadmap-appendix/phase4.md §4, §8.2): only the
+ * Concierge offers a chat's customer free times and records their pick as a proposed visit
+ * (`projects.visit.propose`, its alone and agent-only); every other agent and the workers are
+ * refused both at the guard, and the Concierge holds no schedule, project, cost or platform-only
+ * grant, so it books, confirms, moves and cancels nothing.
+ */
+describe('the Concierge’s visit tool', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const TOOL_INPUTS: Record<string, unknown> = {
+    'projects.visit.offer': { entityId: 1, threadId: newId(), projectId: newId() },
+    'projects.visit.propose': { entityId: 1, threadId: newId(), offerId: newId() },
+    // The review's finding 1: the offer bound to the reply that carries it.
+    'projects.visit.bind': { entityId: 1, threadId: newId(), batchId: newId(), actionId: newId() },
+  };
+
+  it('has a valid input for each, and each is registered', () => {
+    for (const [name, input] of Object.entries(TOOL_INPUTS)) {
+      expect({ name, valid: byName[name]?.input.safeParse(input).success }).toEqual({
+        name,
+        valid: true,
+      });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused both at the guard, but the Concierge passes to its chat binding`, async () => {
+      const principal = principalFor(role, [1]);
+      for (const [name, input] of Object.entries(TOOL_INPUTS)) {
+        const command = byName[name];
+        if (command === undefined) throw new Error(`${name} is not registered`);
+        const error: unknown = await asPrincipal(principal, (context) =>
+          runCommand(command, { context, audit, outbox }, input),
+        ).then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+        // The Concierge passes the guard, then is refused: its run here is bound to no chat.
+        if (role === 'agent:concierge') {
+          expect({ role, name, error }).toMatchObject({
+            role,
+            name,
+            error: { code: 'forbidden', details: { reason: 'visit_thread_unbound' } },
+          });
+          expect(failureOf(error)?.stage).not.toBe('guard');
+        } else {
+          expect({ role, name, error }).toMatchObject({ role, name, error: { code: 'forbidden' } });
+          expect(failureOf(error)?.stage).toBe('guard');
+        }
+      }
+    });
+  }
+
+  it('gives projects.visit.propose to the Concierge alone, which holds no schedule or project grant', () => {
+    for (const role of SERVICES) {
+      const holds = grantsOf(role).some((g) => g.key === 'projects.visit.propose');
+      expect({ role, holds }).toEqual({ role, holds: role === 'agent:concierge' });
+    }
+    const held = AGENT_MATRIX['agent:concierge'].map((g) => g.key);
+    for (const key of [
+      'projects.read',
+      'projects.write',
+      'projects.schedule.write',
+      'projects.reminders.process',
+    ] as const) {
+      expect(held).not.toContain(key);
+    }
+  });
 });
 
 /**

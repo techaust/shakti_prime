@@ -139,6 +139,10 @@ export { mobileDevices } from './mobile-devices';
 export { featureFlags } from './feature-flags';
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
 export { lenders, customerLoans } from './loans';
+// J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { checklists, qcInspections, projectCostLines } from './project-qc';
+// TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1).
+export { reconciliationLinks, payments } from './reconciliation';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
 export {
   attendanceSites,
@@ -146,6 +150,8 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
@@ -154,3 +160,5 @@ export { paymentReminders } from './payment-reminders';
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { visitOffers } from './visit-offers';

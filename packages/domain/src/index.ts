@@ -1144,6 +1144,23 @@ export {
 } from './commands/finance/expenses';
 export { lineOverLimit } from './commands/finance/expense-limits';
 export { getMyExpenses } from './queries/finance/expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from './commands/finance/expense-approval';
+export {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from './commands/finance/expense-reimburse';
+export { linePolicyLimit } from './commands/finance/expense-limits';
+export {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from './queries/finance/expense-approval';
 export { distanceMetres, measureCheckIn } from './hr/geofence';
 export {
   getEmployee,
@@ -1165,7 +1182,19 @@ export {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from './commands/finance/index';
+// TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
+export {
+  searchReconTargets,
+  linkedVouchersQuery,
+  listLinkedVouchers,
+  listReconQueue,
+  reconQueueQuery,
+} from './queries/finance/reconciliation';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1208,6 +1237,12 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { publishChecklist } from './commands/projects/qc-checklist';
+export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
 export {
@@ -1269,3 +1304,16 @@ export {
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
 export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bindVisitOffer } from './commands/projects/visit-bind';
+export { bookVisit } from './commands/projects/visit-book';
+export { offerVisit } from './commands/projects/visit-offer';
+export { proposeVisit } from './commands/projects/visit-propose';
+export { remindVisits } from './commands/projects/visit-remind';
+export { listThreadVisitOffers } from './queries/projects/visit-offers';
+export {
+  pickVisitOffers,
+  visitMilestoneValues,
+  visitOfferLine,
+  visitTimeWords,
+} from './projects/visits';
