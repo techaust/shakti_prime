@@ -76,6 +76,8 @@ describe('buildSizingPrompt', () => {
 
   it('holds no price, amount, cost, rate or count of stock', () => {
     const { question } = buildSizingPrompt(solarPumpFacts());
-    expect(question).not.toMatch(/₹|\brs\b|rupee|price|\bcosts?\b|\brates?\b|margin|discount|free stock/i);
+    expect(question).not.toMatch(
+      /₹|\brs\b|rupee|price|\bcosts?\b|\brates?\b|margin|discount|free stock/i,
+    );
   });
 });
