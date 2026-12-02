@@ -5,9 +5,9 @@
 | Branch | `feat/rp1a-reports` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, reports read under the viewer's row security beside cost data (`finance.cost.read`), and every export audited |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC); integration prep by a subagent of the lead's cloud session, Opus 5.5 at high, 01-12-2026 18:55 to 19:50 UTC (blocked at the audit), resumed 02-12-2026 08:00 to 11:20 UTC after J6 (prepped) |
-| State | prepped after J6: `main` `ffba9af06` merged in, the D2, AU1 and TC3 parts built, every `integrate.sh` part green, Linux baselines made and verified in the three projects |
-| Next step | the lead's final merge of `main` with J4 (#357), then the pull request (`checks-ok` for `js-budget.json`, and the lead's look at `tools/lint/run.mjs`) |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:00 to 14:45 UTC; built by a `slice-builder` subagent of the lead's cloud session, Opus 5.5 at high, from 01-12-2026 14:18 UTC (early check reported 01-12-2026 15:38 UTC; done reported 01-12-2026 16:26 UTC; fixes reported 01-12-2026 17:34 UTC); integration prep by a subagent of the lead's cloud session, Opus 5.5 at high, 01-12-2026 18:55 to 19:50 UTC (blocked at the audit), resumed 02-12-2026 08:00 to 11:20 UTC after J6 (prepped); J4's parts by a subagent of the lead's cloud session, Opus 5.5 at high, 02-12-2026 12:00 to 12:45 UTC |
+| State | prepped after J6: `main` `ffba9af06` merged in, the D2, AU1 and TC3 parts built, every `integrate.sh` part green, Linux baselines made and verified in the three projects; then `main` `c23c630e4` (J4 #357) merged in and J4's parts built (no baselines remade) |
+| Next step | the lead's integration run with the journeys and the new and changed baselines (`reports-subsidy`, `reports-library`), then the pull request (`checks-ok` for `js-budget.json`, and the lead's look at `tools/lint/run.mjs`) |
 
 ## Brief
 Build RP1a of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the RP1 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) without the margins, with question 9 (a) as decided and the split of RP1 ([DECISIONS](../../11-decisions.md), 01-12-2026): the report library of [BLUEPRINT §8.10](../../01-blueprint.md#810-dashboards-reports--search) as queries under the viewer's permissions, each export a command with `reports.export` audited with its filters and row count, and the Executive home's sales, pipeline, cash and collections, agent performance and AI spend, with the General Manager's SLAs. **No project margin, job-cost variance or incentive statement** (RP1b, after FN6 and HR3), and no placeholder for them anywhere. Requirements: PRD RPT-01 (without its margin criterion, which is RP1b's) and RPT-02. Follow [AGENTS §5](../../../AGENTS.md#5-domain-commands) for the command, and [AGENTS §6](../../../AGENTS.md#6-database-changes) only if you add an index. Points the design leaves to you, settled here:
@@ -138,7 +138,7 @@ Shared registration points take one line or one block each, kept together under 
 - Home: sales by segment this month 0.6 ms; the GM's service figures: callbacks 24 ms, held orders 1.7 ms, quotes lapsing 21 ms, reservations and purchase orders under 0.1 ms (none seeded; `reservations_expiry_idx` and `purchase_orders_entity_state_idx` serve them).
 - A year's funnel reads every lead of the company in the year by a sequential scan, which is the right plan when most rows match; this month's reads 136 rows in 7 ms. No index is needed, so no migration.
 
-**Left out, waiting for queued slices** (point 10; nothing of them is on screen or in a contract): order fulfilment time and the e-way bill figure (D2); cash received this month and the unlinked-voucher figure (TC3); subsidy status and the gates' cycle time (J4); the agents' decided proposals and unedited share (AU1); the help files (HP1). `fulfilment` and the subsidy report join `REPORT_KEYS` when their slices merge.
+**Left out, waiting for queued slices** (point 10; nothing of them is on screen or in a contract): order fulfilment time and the e-way bill figure (D2); cash received this month and the unlinked-voucher figure (TC3); subsidy status and the gates' cycle time (J4, added on 02-12-2026 under "J4's parts added"); the agents' decided proposals and unedited share (AU1); the help files (HP1). `fulfilment` and the subsidy report join `REPORT_KEYS` when their slices merge.
 
 **Not yet built:** the screens (`/reports`, `/reports/<report>`, the menu entry, the Download on `/inventory/valuation`), `apps/web/src/actions/reports.ts`, `apps/web/src/screens/reports.ts`, the home sections and their actions, `apps/web/e2e/reports.spec.ts`.
 
@@ -180,7 +180,7 @@ Shared registration points take one line or one block each, kept together under 
 **Follow-ups (not in this slice):**
 - Quotes have no `sent_at`: set it in `sales.quote.send`, so quote to order can count the quotes sent in the period.
 - The owner's question for ad ROI: whether to record advert spending per source and month. Until then the report is attribution only.
-- The parts waiting for D2, TC3, J4 and AU1, and HP1's help files for `/reports` and `/reports/[report]`, as listed in the early check.
+- The parts waiting for D2, TC3, J4 and AU1 (each added since, under the Integration notes), and HP1's help files for `/reports` and `/reports/[report]`, as listed in the early check.
 
 **Decisions in this stage:**
 - One dynamic page `/reports/[report]` serves the five period reports; the stock valuation and payments due by age stay on their own pages, listed in the library with their menu grants.
@@ -369,7 +369,7 @@ The cure is a dependency bump or an `auditConfig.ignoreGhsas` line in `pnpm-work
   - The queue figure: 0.6 ms (a scan of the view's 1,001 rows).
   - Fulfilment and the e-way bill figure are unchanged from the earlier entry.
   - The promotion report's reads go through drizzle's builder, which the spike's wrapper does not see. Their plans are AU1's own (`agent_actions_record_idx`).
-- **Documents:** phase6's `Built (RP1a)` record. Left out, waiting for J4 (merged after this prep's `main`): subsidy status and the gates' cycle time. The help files wait for HP1.
+- **Documents:** phase6's `Built (RP1a)` record. J4's subsidy status and the gates' cycle time, waiting for J4 at this prep, are added under "J4's parts added" below. The help files wait for HP1.
 
 **The lint runner** (`fa5492a6b`, `tools/lint/run.mjs`):
 - **What failed:** `pnpm lint` ran out of its 6 GB heap with this merge, every time (three runs; the "apps" part peaked at about 6.5 GB of memory).

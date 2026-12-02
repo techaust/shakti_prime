@@ -132,8 +132,9 @@ export const CLIENT_SCOPES = {
   // J4: the Subsidy tab's words, with the document requirements it names.
   '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
-  // RP1a the report library: a loan's state and a project step by their own names.
-  '/reports': ['loans', 'projects', 'reports'],
+  // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
+  // their own names.
+  '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
     // J6: Settings › Checklists.
