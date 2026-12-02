@@ -130,9 +130,13 @@ export const CLIENT_SCOPES = {
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
+  // J7: the Documents tab and the documents waiting for a person.
   // J10: the gate cards' packs for the electricity company.
   '/projects': ['common', 'discomPacks', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
+  // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
+  // their own names.
+  '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
     // J6: Settings › Checklists.
