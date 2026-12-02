@@ -1,5 +1,7 @@
 export * from './milestones';
 export * from './proformas';
+// TC3 reconciliation
+export * from './reconciliation';
 // F4 expense capture.
 export * from './expenses';
 // FN5 expense approval and reimbursement.

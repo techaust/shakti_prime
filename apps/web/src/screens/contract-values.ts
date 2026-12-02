@@ -48,6 +48,7 @@ import type {
   AgentFilterReason,
   AgentRoleKey,
   AgentRunOutcome,
+  AgentDemotionCause,
   AgentSettingSource,
   CommissionAccrualState,
   CopilotFact,
@@ -379,6 +380,9 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   order_confirmed: 2,
   // D2: the order's number and the challan's.
   dispatched: 2,
+  // J9 visit booking
+  visit_booked: 2,
+  visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
@@ -547,6 +551,12 @@ export const AGENT_FILTER_REASON_VALUES = [
   'reply_not_fixed_form',
   'callback_outside_hours',
 ] as const satisfies readonly AgentFilterReason[];
+
+/** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */
+export const AGENT_DEMOTION_CAUSE_VALUES = [
+  'unedited_share_low',
+  'reversed',
+] as const satisfies readonly AgentDemotionCause[];
 
 /** The kinds of proposal the Triage agent makes, each named under `agents.shadow.kinds`. */
 export const TRIAGE_PROPOSAL_KIND_VALUES = [

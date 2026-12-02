@@ -1,5 +1,5 @@
 {
-  "id": "04b2e8a3-ae5b-4ce3-983d-0c498cabb161",
+  "id": "da73c247-e7e4-4940-96e8-8e164a75065f",
   "prevId": "c0fde251-7959-43c8-9f32-207894aac5dc",
   "version": "7",
   "dialect": "postgresql",
@@ -10495,48 +10495,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "manager_approved_at": {
-          "name": "manager_approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_at": {
-          "name": "approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejected_by": {
-          "name": "rejected_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejected_at": {
-          "name": "rejected_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejection_reason": {
-          "name": "rejection_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reimbursed_at": {
-          "name": "reimbursed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reimbursement_id": {
-          "name": "reimbursement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -10565,69 +10523,6 @@
         }
       },
       "indexes": {
-        "expense_claims_state_idx": {
-          "name": "expense_claims_state_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "submitted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "expense_claims_reimbursement_idx": {
-          "name": "expense_claims_reimbursement_idx",
-          "columns": [
-            {
-              "expression": "reimbursement_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "expense_claims_rejected_by_idx": {
-          "name": "expense_claims_rejected_by_idx",
-          "columns": [
-            {
-              "expression": "rejected_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "expense_claims_employee_idx": {
           "name": "expense_claims_employee_idx",
           "columns": [
@@ -10726,19 +10621,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "expense_claims_rejected_by_principals_id_fk": {
-          "name": "expense_claims_rejected_by_principals_id_fk",
-          "tableFrom": "expense_claims",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "rejected_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "expense_claims_created_by_principals_id_fk": {
           "name": "expense_claims_created_by_principals_id_fk",
           "tableFrom": "expense_claims",
@@ -10779,21 +10661,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "expense_claims_reimbursement_fk": {
-          "name": "expense_claims_reimbursement_fk",
-          "tableFrom": "expense_claims",
-          "tableTo": "expense_reimbursements",
-          "columnsFrom": [
-            "reimbursement_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10809,22 +10676,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "expense_claims_manager_step_check": {
-          "name": "expense_claims_manager_step_check",
-          "value": "(\"expense_claims\".\"manager_approved_by\" is null) = (\"expense_claims\".\"manager_approved_at\" is null)\n          and (\"expense_claims\".\"state\" not in ('manager_approved', 'approved', 'reimbursed')\n               or \"expense_claims\".\"manager_approved_at\" is not null)\n          and (\"expense_claims\".\"state\" not in ('draft', 'submitted') or \"expense_claims\".\"manager_approved_at\" is null)"
-        },
-        "expense_claims_approved_check": {
-          "name": "expense_claims_approved_check",
-          "value": "(\"expense_claims\".\"approved_by\" is null) = (\"expense_claims\".\"approved_at\" is null)\n          and (\"expense_claims\".\"state\" in ('approved', 'reimbursed')) = (\"expense_claims\".\"approved_at\" is not null)"
-        },
-        "expense_claims_rejected_check": {
-          "name": "expense_claims_rejected_check",
-          "value": "(\"expense_claims\".\"state\" = 'rejected') = (\"expense_claims\".\"rejected_by\" is not null)\n          and (\"expense_claims\".\"rejected_by\" is null) = (\"expense_claims\".\"rejected_at\" is null)\n          and (\"expense_claims\".\"rejected_by\" is null) = (\"expense_claims\".\"rejection_reason\" is null)\n          and (\"expense_claims\".\"rejection_reason\" is null or char_length(btrim(\"expense_claims\".\"rejection_reason\")) between 3 and 300)"
-        },
-        "expense_claims_reimbursed_check": {
-          "name": "expense_claims_reimbursed_check",
-          "value": "(\"expense_claims\".\"state\" = 'reimbursed') = (\"expense_claims\".\"reimbursed_at\" is not null)\n          and (\"expense_claims\".\"reimbursed_at\" is null) = (\"expense_claims\".\"reimbursement_id\" is null)"
-        },
         "expense_claims_state_check": {
           "name": "expense_claims_state_check",
           "value": "\"expense_claims\".\"state\" in ('draft', 'submitted', 'manager_approved', 'approved', 'rejected', 'reimbursed')"
@@ -10904,12 +10755,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "policy_limit": {
-          "name": "policy_limit",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -11098,127 +10943,6 @@
         "expense_lines_description_check": {
           "name": "expense_lines_description_check",
           "value": "char_length(\"expense_lines\".\"description\") between 2 and 200"
-        },
-        "expense_lines_over_limit_check": {
-          "name": "expense_lines_over_limit_check",
-          "value": "\"expense_lines\".\"over_limit\" = coalesce(\"expense_lines\".\"amount\" > \"expense_lines\".\"policy_limit\", false)"
-        },
-        "expense_lines_policy_limit_check": {
-          "name": "expense_lines_policy_limit_check",
-          "value": "\"expense_lines\".\"policy_limit\" is null or \"expense_lines\".\"policy_limit\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.expense_reimbursements": {
-      "name": "expense_reimbursements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "month_end": {
-          "name": "month_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "claim_count": {
-          "name": "claim_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "total": {
-          "name": "total",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "expense_reimbursements_entity_id_entities_id_fk": {
-          "name": "expense_reimbursements_entity_id_entities_id_fk",
-          "tableFrom": "expense_reimbursements",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "expense_reimbursements_created_by_principals_id_fk": {
-          "name": "expense_reimbursements_created_by_principals_id_fk",
-          "tableFrom": "expense_reimbursements",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "expense_reimbursements_id_entity_unique": {
-          "name": "expense_reimbursements_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        },
-        "expense_reimbursements_entity_month_unique": {
-          "name": "expense_reimbursements_entity_month_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "entity_id",
-            "month_end"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "expense_reimbursements_month_end_check": {
-          "name": "expense_reimbursements_month_end_check",
-          "value": "\"expense_reimbursements\".\"month_end\" = (date_trunc('month', \"expense_reimbursements\".\"month_end\") + interval '1 month' - interval '1 day')::date"
-        },
-        "expense_reimbursements_count_check": {
-          "name": "expense_reimbursements_count_check",
-          "value": "\"expense_reimbursements\".\"claim_count\" > 0"
-        },
-        "expense_reimbursements_total_check": {
-          "name": "expense_reimbursements_total_check",
-          "value": "\"expense_reimbursements\".\"total\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -14983,208 +14707,6 @@
         "items_specs_object_check": {
           "name": "items_specs_object_check",
           "value": "jsonb_typeof(\"items\".\"specs_json\") = 'object'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.job_cost_entries": {
-      "name": "job_cost_entries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "so_id": {
-          "name": "so_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "incurred_on": {
-          "name": "incurred_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref_type": {
-          "name": "ref_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref_id": {
-          "name": "ref_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "job_cost_entries_project_idx": {
-          "name": "job_cost_entries_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "incurred_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "job_cost_entries_so_idx": {
-          "name": "job_cost_entries_so_idx",
-          "columns": [
-            {
-              "expression": "so_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "incurred_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "job_cost_entries_entity_id_entities_id_fk": {
-          "name": "job_cost_entries_entity_id_entities_id_fk",
-          "tableFrom": "job_cost_entries",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "job_cost_entries_created_by_principals_id_fk": {
-          "name": "job_cost_entries_created_by_principals_id_fk",
-          "tableFrom": "job_cost_entries",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "job_cost_entries_project_fk": {
-          "name": "job_cost_entries_project_fk",
-          "tableFrom": "job_cost_entries",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "job_cost_entries_so_fk": {
-          "name": "job_cost_entries_so_fk",
-          "tableFrom": "job_cost_entries",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "so_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "job_cost_entries_ref_unique": {
-          "name": "job_cost_entries_ref_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "ref_type",
-            "ref_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "job_cost_entries_type_check": {
-          "name": "job_cost_entries_type_check",
-          "value": "\"job_cost_entries\".\"type\" in ('material', 'labour', 'expense', 'warranty', 'other')"
-        },
-        "job_cost_entries_target_check": {
-          "name": "job_cost_entries_target_check",
-          "value": "num_nonnulls(\"job_cost_entries\".\"project_id\", \"job_cost_entries\".\"so_id\") = 1"
-        },
-        "job_cost_entries_ref_type_check": {
-          "name": "job_cost_entries_ref_type_check",
-          "value": "\"job_cost_entries\".\"ref_type\" ~ '^[a-z][a-z_]{0,39}$'"
         }
       },
       "isRLSEnabled": false

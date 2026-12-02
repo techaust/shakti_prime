@@ -1,4 +1,8 @@
 import {
+  PAYMENT_SOURCES,
+  RECONCILIATION_METHODS,
+  RECONCILIATION_REF_TYPES,
+  RECONCILIATION_UNDO_REASONS,
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   PaymentMilestoneStateSchema,
@@ -9,6 +13,7 @@ import {
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
   AGENT_RUN_OUTCOMES,
+  AGENT_DEMOTION_CAUSES,
   COPILOT_NOTE_KINDS,
   INBOX_ITEM_KINDS,
   INBOX_ITEM_STATES,
@@ -186,10 +191,14 @@ const PAIRS: Record<string, readonly string[]> = {
   agent_actions_state_check: AGENT_ACTION_STATES,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
+  // AU1
+  agent_configs_demotion_cause_check: AGENT_DEMOTION_CAUSES,
   agent_runs_filter_reason_check: AGENT_FILTER_REASONS,
   inbox_items_kind_check: INBOX_ITEM_KINDS,
   inbox_items_state_check: INBOX_ITEM_STATES,
   inbox_items_subject_type_check: INBOX_SUBJECT_TYPES,
+  // AU1: what a run's trace is about.
+  agent_run_traces_subject_type_check: INBOX_SUBJECT_TYPES,
   inbox_items_segment_check: SegmentSchema.options,
   inbox_items_consent_channel_check: ConsentChannelSchema.options,
   // Only routed work carries the channel of a consent that came with the enquiry.
@@ -519,6 +528,11 @@ const PAIRS: Record<string, readonly string[]> = {
   customer_loans_gates_dispatch_check: ['dispatch', ...LOAN_DISPATCH_GATES],
   // Only a rejected loan's gates are waived.
   customer_loans_waiver_check: ['rejected'],
+  // TC3: what a link names, how it was made and why it was undone; where a payment comes from.
+  reconciliation_links_ref_type_check: RECONCILIATION_REF_TYPES,
+  reconciliation_links_method_check: RECONCILIATION_METHODS,
+  reconciliation_links_undo_reason_check: RECONCILIATION_UNDO_REASONS,
+  payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
   // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a

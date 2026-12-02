@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { lockOpportunity, requireEntity } from './opportunity-shared';
+import { recordReversal } from '../agents/demotion';
 
 const lq = schema.leadQualifications;
 type QualificationRow = typeof lq.$inferSelect;
@@ -112,6 +113,8 @@ export const setLeadQualification = defineCommand({
       throw new DomainError('forbidden', `lead ${lead.id} is outside the caller's write scope`);
     }
     const after = factsOf(row);
+    // A person changing a fact an agent set on its own demotes its action type (AU1).
+    await recordReversal(ctx, 'crm.lead.qualification.set', lead.entityId, lead.id);
     ctx.audit({
       aggregateType: 'opportunity',
       aggregateId: lead.id,

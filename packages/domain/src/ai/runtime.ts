@@ -1,5 +1,8 @@
 import {
   AGENT_MATRIX,
+  AGENT_TRACE_CALLS_MAX,
+  AGENT_TRACE_TEXT_MAX,
+  type AgentTraceCall,
   AGENT_PRINCIPAL_IDS,
   AgentRunDto,
   DomainError,
@@ -17,7 +20,18 @@ import { executeCommand, executeQuery } from '../command/execute';
 import { recordAgentRun } from '../commands/agents/record-run';
 import { jsonLogger, type Logger } from '../ports/logger';
 import { loadAgentConfig } from './config';
-import type { AiProvider, CompleteCall, CompleteResult, SpendCap } from './provider';
+import { maskForModel } from '../privacy/model-text';
+import {
+  modelPrompt,
+  type AiProvider,
+  type CompleteCall,
+  type CompleteResult,
+  type SpendCap,
+} from './provider';
+
+/** A trace's text, cut to what a trace keeps. */
+const clip = (text: string): string =>
+  text.length <= AGENT_TRACE_TEXT_MAX ? text : text.slice(0, AGENT_TRACE_TEXT_MAX);
 
 // The agent runtime's own path (docs/03-roadmap-appendix/phase1.md §7.1, ARCHITECTURE §11): what an agent's
 // worker calls for one step of work. It reads the agent's settings as the agent, lets the agent's
@@ -60,6 +74,11 @@ export interface AgentStep {
    * thread's customer and lead and nothing else.
    */
   threadId?: string;
+  /**
+   * AU1: the lead or customer the step reads, named on the run's trace so the lead anonymisation
+   * removes the trace with it; a proposal's subject stands in when the step names none.
+   */
+  subject?: { type: 'opportunity' | 'account'; id: string };
   /**
    * The agent's own work: the action it proposes, null for nothing to do, or the reason its own
    * output filter refused what the model proposed (`{ filtered }`), which is recorded as such.
@@ -161,6 +180,8 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
   let ended: AgentRunEnding = 'completed';
   let proposal: AgentProposal | null = null;
   let filterReason: AgentFilterReason | undefined;
+  // AU1: each model call as the model saw it, masked, for the run's trace.
+  const trace: AgentTraceCall[] = [];
 
   if (!config.enabled) ended = 'switched_off';
   else if (config.caps.length === 0 || config.caps.some((c) => c.paise === 0)) {
@@ -177,6 +198,15 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
           caps,
         });
         model = result.model;
+        if (trace.length < AGENT_TRACE_CALLS_MAX) {
+          const sent = modelPrompt(call);
+          trace.push({
+            model: result.model,
+            system: clip(sent.system),
+            prompt: clip(sent.prompt),
+            answer: clip(maskForModel(result.text)),
+          });
+        }
         tokensIn +=
           result.usage.inputTokens + result.usage.cacheReadTokens + result.usage.cacheWriteTokens;
         tokensOut += result.usage.outputTokens;
@@ -206,6 +236,8 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
     tokensOut,
     costPaise,
     durationMs: Math.max(0, now().getTime() - started),
+    ...(trace.length === 0 ? {} : { trace }),
+    ...(step.subject === undefined ? {} : { subject: step.subject }),
   };
   const record = async (input: object, requestScope: typeof scope): Promise<AgentRunDto> => {
     try {

@@ -1,0 +1,1247 @@
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type DraftProjectDto,
+  type InboundWhatsAppRecorded,
+  type Principal,
+  type ScheduleSlotDto,
+  type VisitOffersDto,
+  type VisitRemindersDto,
+  type WhatsAppMilestoneSent,
+  type WhatsAppTemplateDto,
+} from '@shakti/contracts';
+import { withRequestContext } from '@shakti/db';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestUser,
+  PIPELINE_SEED,
+  principalFor,
+  stageId,
+  testTag,
+  tierId,
+  whatsappChannel,
+  whatsappCustomer,
+  type WhatsAppChannelFixture,
+  type WhatsAppCustomerFixture,
+} from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runConcierge } from '../../src/ai/concierge/run-concierge';
+import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
+import { loadConciergeDraft } from '../../src/queries/agents/concierge';
+import { createAiProvider } from '../../src/ai/provider';
+import { agentPrincipal } from '../../src/ai/runtime';
+import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { failureOf, runCommand } from '../../src/command/run-command';
+import {
+  sendWhatsAppMilestone,
+  setWhatsAppMilestone,
+} from '../../src/commands/messaging/milestones';
+import {
+  recordInboundWhatsApp,
+  recordWhatsAppHandOff,
+  recordWhatsAppTemplateStatus,
+} from '../../src/commands/messaging/platform';
+import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
+import { draftProject } from '../../src/commands/projects/create-project';
+import { confirmSlot, moveSlot, proposeSlot } from '../../src/commands/projects/schedule-slots';
+import { bindVisitOffer } from '../../src/commands/projects/visit-bind';
+import { bookVisit } from '../../src/commands/projects/visit-book';
+import { offerVisit } from '../../src/commands/projects/visit-offer';
+import { proposeVisit } from '../../src/commands/projects/visit-propose';
+import { remindVisits } from '../../src/commands/projects/visit-remind';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { memoryKeyValue } from '../../src/ports/key-value';
+import { memoryLogger } from '../../src/ports/logger';
+import { addDays, istDay } from '../../src/projects/schedule';
+import { visitMilestoneValues, visitOfferLine } from '../../src/projects/visits';
+import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
+
+// J9 visit booking and the customer's messages (docs/03-roadmap-appendix/phase4.md §8.2, §13, PRD
+// PRJ-04 and WA-01) on real Postgres: a person books a visit through J5's propose and confirm; the
+// Concierge's tool offers free times for its chat's own customer's project and records the pick as
+// a proposed visit only (nothing is booked until a person confirms it); a confirmed visit tells the
+// customer once per visit and time, is reminded once the day before, and a template not approved
+// holds both. Company 2 is the suite's; company 1 is the wrong one. Every row is the run's own.
+const E = 2;
+const OTHER = 1;
+const P = '01990000-0000-7000-8000-000000c9';
+const fixed = (n: number) => `${P}${n.toString(16).padStart(4, '0')}`;
+const PRICE_LIST = fixed(0x0001);
+let serial = 0x0100;
+const nextId = () => fixed((serial += 1));
+const RUN = testTag(8);
+const madeConfigs: string[] = [];
+
+let manager: Principal;
+let otherManager: Principal;
+let exec: Principal;
+let engineer: Principal;
+let secondEngineer: Principal;
+let channel: WhatsAppChannelFixture;
+
+const workers = (entityIds: number[] = [E]): Principal => ({
+  ...principalFor('system:workers', entityIds),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+  kind: 'system',
+});
+const concierge = (): Principal => agentPrincipal('agent:concierge', E);
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ) as Promise<T>;
+}
+
+/** A command as an agent whose run is bound to one chat, as the Concierge's runs are. */
+function runBound<T>(
+  principal: Principal,
+  threadId: string | undefined,
+  command: AnyCommand,
+  input: unknown,
+): Promise<T> {
+  return withRequestContext(
+    principal,
+    threadId === undefined ? {} : { agentThreadId: threadId },
+    (context) => runCommand(command, { context, audit, outbox }, input),
+  ) as Promise<T>;
+}
+
+interface Failure {
+  code: string | undefined;
+  reason: unknown;
+  stage: string | undefined;
+}
+
+async function failed(work: Promise<unknown>): Promise<Failure> {
+  const error: unknown = await work.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
+  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+}
+
+async function eventsOf(aggregateId: string): Promise<{ type: string; payload: unknown }[]> {
+  const rows = await asOutboxPublisher(
+    (p) => p<{ type: string; payload_json: unknown }[]>`
+      select type, payload_json from outbox_events where aggregate_id = ${aggregateId}
+       order by created_at, type`,
+  );
+  return rows.map((r) => ({ type: r.type, payload: r.payload_json }));
+}
+
+/** The milestone records of a project, as the platform keeps them. */
+async function sendsOf(projectId: string): Promise<{ milestone: string; outcome: string }[]> {
+  return asMigrator(
+    (m) => m<{ milestone: string; outcome: string }[]>`
+      select milestone, outcome from whatsapp_milestone_sends
+       where subject_kind = 'project' and subject_id = ${projectId} order by created_at`,
+  );
+}
+
+/** A template of company 2 for a visit's milestone, approved by Meta's event unless held. */
+async function visitTemplate(name: string, approved = true): Promise<WhatsAppTemplateDto> {
+  const template = await run<WhatsAppTemplateDto>(exec, registerWhatsAppTemplate, {
+    entityId: E,
+    name,
+    label: 'J9 test template',
+    category: 'utility',
+    params: ['Engineer', 'Date and time'],
+  });
+  if (!approved) return template;
+  await run(workers([1, 2, 3, 4]), recordWhatsAppTemplateStatus, {
+    name,
+    language: 'en',
+    status: 'approved',
+  });
+  return { ...template, status: 'approved' };
+}
+
+async function mapMilestone(
+  milestone: 'visit_booked' | 'visit_reminder',
+  template: WhatsAppTemplateDto,
+): Promise<void> {
+  await run(exec, setWhatsAppMilestone, { entityId: E, milestone, templateId: template.id });
+}
+
+interface Customer extends WhatsAppCustomerFixture {
+  threadId: string;
+  /** The customer's newest message, which a Concierge run answers. */
+  messageId: string;
+}
+
+/**
+ * A customer of company 2 with WhatsApp consent and a chat with its number, opened by them; their
+ * relationship and lead owned by a caller with a role there, as the Concierge's drafts need.
+ */
+async function customerWithChat(): Promise<Customer> {
+  const fixture = await whatsappCustomer(E);
+  const user = await createTestUser([
+    { entityId: E, roleKey: 'tele_caller_cc', teamId: fixture.teamId },
+  ]);
+  const owner = principalFor('tele_caller_cc', [E], { id: user.id, teamId: fixture.teamId });
+  await asMigrator(async (m) => {
+    await m`update account_entities set owner_id = ${owner.id}
+             where account_id = ${fixture.accountId} and entity_id = ${E}`;
+    await m`update opportunities set owner_id = ${owner.id} where id = ${fixture.opportunityId}`;
+  });
+  const customer = { ...fixture, owner };
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
+             values (${newId()}, ${customer.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in',
+                     'j9-test', now(), ${customer.owner.id})`,
+  );
+  const inbound = await run<InboundWhatsAppRecorded>(workers(), recordInboundWhatsApp, {
+    phoneNumberId: channel.phoneNumberId,
+    waId: customer.waId,
+    providerMessageId: `wamid.${newId()}`,
+    kind: 'text',
+    body: 'When can someone come?',
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'assistant',
+  });
+  expect(inbound.accountId).toBe(customer.accountId);
+  return { ...customer, threadId: inbound.threadId, messageId: inbound.messageId };
+}
+
+interface ProjectFacts {
+  projectId: string;
+  stepId: string;
+}
+
+/** A farmer-pumps project of the customer drafted by the platform from a confirmed order. */
+async function projectOf(customer: WhatsAppCustomerFixture): Promise<ProjectFacts> {
+  const site = nextId();
+  const order = nextId();
+  const lead = nextId();
+  const quote = nextId();
+  const owner = customer.owner.id;
+  const index = PIPELINE_SEED.findIndex((p) => p.segment === 'farmer_pumps');
+  const pipeline = PIPELINE_SEED[index];
+  if (!pipeline) throw new Error('no farmer pumps pipeline');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into customer_sites (id, account_id, type, village, lat, lng, created_by)
+        values (${site}, ${customer.accountId}, 'borewell', 'visit suite village', 26.9, 75.8, ${owner})`;
+      await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, owner_id, team_id, created_by)
+        values (${lead}, ${E}, ${customer.accountId}, ${site}, ${pipeline.id}, ${stageId(index + 1, 1)}, ${owner}, ${customer.teamId}, ${owner})`;
+      await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
+                 price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
+                 sgst, igst, tax_total, round_off, grand_total, created_by)
+        values (${quote}, ${E}, ${`SS/Q/2097-98/${quote.slice(-4)}`}, '2097-98', ${lead}, ${customer.accountId},
+                ${site}, ${tierId('dealer')}, ${PRICE_LIST}, 'none', '08', 'intra',
+                now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
+                 site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
+                 igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${order}, ${E}, ${`SS/SO/2097-98/${order.slice(-4)}`}, '2097-98', ${quote}, ${lead},
+                ${customer.accountId}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
+                0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
+    }),
+  );
+  const drafted = await run<DraftProjectDto>(workers(), draftProject, {
+    entityId: E,
+    orderId: order,
+  });
+  if (drafted.outcome !== 'drafted') throw new Error(`not drafted: ${drafted.because}`);
+  const [step] = await asMigrator(
+    (m) => m<{ id: string }[]>`select id::text as id from project_milestones
+      where project_id = ${drafted.projectId} order by position limit 1`,
+  );
+  if (!step) throw new Error('no step');
+  return { projectId: drafted.projectId, stepId: step.id };
+}
+
+// --- The Concierge's run, its reply's autonomy and a person's decision on its draft -----------
+
+const REPLY = 'messaging.reply.send';
+
+/** One setting of the Concierge in company 2 (the company's, or its reply's), replacing any. */
+async function conciergeSetting(
+  actionType: string | null,
+  autonomy: 'shadow' | 'suggest' | 'needs_approval' | null,
+): Promise<void> {
+  const id = newId();
+  madeConfigs.push(id);
+  await asMigrator(async (m) => {
+    await m`delete from agent_configs where agent = 'agent:concierge'
+             and action_type is not distinct from ${actionType} and entity_id = ${E}`;
+    await m`insert into agent_configs (id, agent, action_type, entity_id, autonomy, daily_spend_cap_paise, enabled, created_by)
+             values (${id}, 'agent:concierge', ${actionType}, ${E}, ${autonomy},
+                     ${actionType === null ? 10_000 : null}, true, ${exec.id})`;
+  });
+}
+
+/** The customer's next message on the chat, as the webhook records it. */
+async function say(customer: Customer, body: string): Promise<string> {
+  const inbound = await run<InboundWhatsAppRecorded>(workers(), recordInboundWhatsApp, {
+    phoneNumberId: channel.phoneNumberId,
+    waId: customer.waId,
+    providerMessageId: `wamid.${newId()}`,
+    kind: 'text',
+    body,
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'assistant',
+  });
+  return inbound.messageId;
+}
+
+/** The offer's reply as the worker words it: each time on its own line, numbered. */
+const offerWords = (offers: readonly { position: number; startsAt: string }[]) =>
+  [
+    'Our engineer can visit at one of these times:',
+    ...offers.map((o) => visitOfferLine(o.position, new Date(o.startsAt))),
+    'Reply with the number of the time that suits you.',
+  ].join('\n');
+
+/** One Concierge run on the customer's newest message, the model answering `answer`. */
+function runWith(customer: Customer, messageId: string, answer: object, eventId = newId()) {
+  const keyValue = memoryKeyValue();
+  return runConcierge(
+    { eventId, entityId: E, threadId: customer.threadId, messageId },
+    {
+      keyValue,
+      provider: createAiProvider({
+        claude: fakeModelTransport([fakeReply(JSON.stringify(answer))]),
+        voyage: undefined,
+        keyValue,
+        logger: memoryLogger(),
+      }),
+      logger: memoryLogger(),
+      handOff: async (reason) => {
+        await run(workers(), recordWhatsAppHandOff, {
+          entityId: E,
+          threadId: customer.threadId,
+          reason,
+        });
+      },
+      visitOfferWords: offerWords,
+    },
+  );
+}
+
+const answerOf = (visit: object | null, form = 'greeting', text = 'Hello, thank you.') => ({
+  reply: { text, form, directives: [] },
+  qualification: null,
+  callback: null,
+  handoff: null,
+  visit,
+  confidence: 'high',
+});
+const THANKS = 'Thank you for choosing a time. Our team will get back to you shortly.';
+
+interface OfferRow {
+  id: string;
+  position: number;
+  startsAt: string;
+  actionId: string | null;
+}
+
+/** The chat's newest offer, by place. */
+async function offerOf(customer: Customer): Promise<OfferRow[]> {
+  const rows = await asMigrator(
+    (m) => m<{ id: string; position: number; starts_at: Date; action_id: string | null }[]>`
+      select id::text as id, position, starts_at, action_id::text as action_id from visit_offers
+       where batch_id = (select batch_id from visit_offers where thread_id = ${customer.threadId}
+                          order by created_at desc, id desc limit 1)
+       order by position`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    position: r.position,
+    startsAt: new Date(r.starts_at).toISOString(),
+    actionId: r.action_id,
+  }));
+}
+
+/**
+ * The customer asks for a visit and the Concierge offers times in its reply, under the reply's
+ * autonomy `autonomy`; under Needs approval the lead's owner then `decision`s the draft.
+ */
+async function offered(
+  customer: Customer,
+  autonomy: 'shadow' | 'needs_approval',
+  decision: 'approve' | 'reject' | { edit: string } | 'none' = 'approve',
+): Promise<OfferRow[]> {
+  await conciergeSetting(REPLY, autonomy);
+  const asked = await say(customer, 'Can your engineer come to see the field?');
+  const result = await runWith(customer, asked, answerOf({ offer: 'P1' }));
+  expect(result.outcome).toBe('ran');
+  const offers = await offerOf(customer);
+  // The finder offers one time a day first: at least two, so a second pick can be tried.
+  expect(offers.length).toBeGreaterThanOrEqual(2);
+  // The offer is bound to the reply that carries its times.
+  expect(
+    offers.every((o) => o.actionId !== null && o.actionId === result.runs.reply?.actionId),
+  ).toBe(true);
+  if (autonomy === 'shadow' || decision === 'none') return offers;
+  const shown = await asPrincipal(customer.owner, (ctx) =>
+    loadConciergeDraft(ctx, { entityId: E, threadId: customer.threadId }),
+  );
+  const itemId = shown.draft?.itemId ?? '';
+  expect(shown.draft?.body).toBe(offerWords(offers));
+  if (decision === 'approve') {
+    await run(customer.owner, approveInboxItem, { entityId: E, itemId });
+  } else if (decision === 'reject') {
+    await run(customer.owner, rejectInboxItem, { entityId: E, itemId });
+  } else {
+    await run(customer.owner, editInboxItem, {
+      entityId: E,
+      itemId,
+      changes: { body: decision.edit },
+    });
+  }
+  return offers;
+}
+
+/** The Concierge's pick of an offered time, in a run bound to the chat. */
+const pick = (customer: Customer, offerId: string) =>
+  runBound<ScheduleSlotDto>(concierge(), customer.threadId, proposeVisit, {
+    entityId: E,
+    threadId: customer.threadId,
+    offerId,
+  });
+
+/** A person's message on the chat that is not the assistant's draft. */
+async function unrelatedMessage(customer: Customer): Promise<void> {
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by, created_at)
+             values (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', 'We will call you about the visit.',
+                     'queued', ${customer.owner.id}, now())`,
+  );
+}
+
+async function slotsOf(projectId: string) {
+  return asMigrator(
+    (m) => m<{ id: string; state: string; proposed_by: string }[]>`
+      select id::text as id, state, proposed_by::text as proposed_by from schedule_slots
+       where project_id = ${projectId}`,
+  );
+}
+
+/** `time` in India on the day `days` days from today there. */
+const inIndia = (time: string, days: number) =>
+  new Date(`${addDays(istDay(new Date()), days)}T${time}:00+05:30`).toISOString();
+
+async function removeRows(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
+      const projects = tx`select id from projects where sales_order_id in (${orders})`;
+      // The Concierge's runs on this suite's chats (those its offers name), so A3's own report
+      // of the day's drafts in company 2 counts only its own suite's.
+      const chats = await tx<{ thread: string }[]>`
+        select distinct thread_id::text as thread from visit_offers where project_id in (${projects})`;
+      const threads = chats.map((c) => c.thread);
+      if (threads.length > 0) {
+        const actions = await tx<{ id: string; run: string }[]>`
+          select id::text as id, run_id::text as run from agent_actions
+           where agent = 'agent:concierge' and input_json ->> 'threadId' = any(${threads})`;
+        const ids = actions.map((a) => a.id);
+        await tx`delete from inbox_items where agent_action_id = any(${ids}::uuid[])`;
+        await tx`delete from visit_offers where action_id = any(${ids}::uuid[])`;
+        await tx`delete from agent_actions where id = any(${ids}::uuid[])`;
+        await tx`delete from agent_runs where id = any(${actions.map((a) => a.run)}::uuid[])`;
+      }
+      await tx`delete from whatsapp_milestone_sends where subject_id in (${projects})`;
+      await tx`delete from visit_offers where project_id in (${projects})`;
+      await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`delete from projects where sales_order_id in (${orders})`;
+      await tx`delete from sales_orders where price_list_id = ${PRICE_LIST}`;
+      await tx`delete from quotes where price_list_id = ${PRICE_LIST}`;
+      await tx`delete from opportunities where id::text like ${`${P}%`}`;
+      await tx`delete from customer_sites where id::text like ${`${P}%`}`;
+      await tx`delete from price_lists where id = ${PRICE_LIST}`;
+    }),
+  );
+}
+
+beforeAll(async () => {
+  await removeRows();
+  channel = await whatsappChannel(E);
+  exec = await createTestPrincipal('executive');
+  const pm = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+    name: 'visit suite manager',
+  });
+  manager = principalFor('project_manager', [E], { id: pm.id });
+  const otherPm = await createTestUser([{ entityId: OTHER, roleKey: 'project_manager' }], {
+    name: 'visit suite other manager',
+  });
+  otherManager = principalFor('project_manager', [OTHER], { id: otherPm.id });
+  const fe = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+    name: 'Visit Suite Engineer',
+  });
+  engineer = principalFor('field_engineer', [E], { id: fe.id });
+  const fe2 = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+    name: 'Visit Suite Second Engineer',
+  });
+  secondEngineer = principalFor('field_engineer', [E], { id: fe2.id });
+  // The Concierge on for the company, with a spending limit; each test sets its reply's autonomy.
+  await conciergeSetting(null, null);
+  await asMigrator(
+    (m) => m`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+      values (${PRICE_LIST}, ${tierId('dealer')}, ${E}, 9310, '2090-01-01', now())`,
+  );
+});
+
+afterAll(async () => {
+  await asMigrator((m) => m`delete from agent_configs where id = any(${madeConfigs})`);
+  await removeRows();
+  await closeDb();
+});
+
+describe('projects.visit.book', () => {
+  it('a Project Manager books a visit in one save: proposed, then confirmed, the customer told once', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await run<ScheduleSlotDto>(manager, bookVisit, {
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: engineer.id,
+      startsAt: inIndia('10:00', 3),
+      endsAt: inIndia('12:00', 3),
+    });
+    expect(slot).toMatchObject({
+      state: 'confirmed',
+      proposedBy: manager.id,
+      confirmedBy: manager.id,
+      conflicts: [],
+    });
+    const audits = await asMigrator(
+      (m) => m<{ command: string }[]>`select command from audit_logs
+        where aggregate_id = ${slot.id} order by created_at, command`,
+    );
+    expect(audits.map((a) => a.command).sort()).toEqual([
+      'projects.slot.confirm',
+      'projects.slot.propose',
+    ]);
+    expect(await eventsOf(slot.id)).toEqual([
+      {
+        type: 'projects.visit.booked',
+        payload: { projectId: project.projectId, startsAt: slot.startsAt, v: 1 },
+      },
+    ]);
+  });
+
+  it('is refused to an engineer, to the Concierge and in another company', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const input = {
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: engineer.id,
+      startsAt: inIndia('13:00', 3),
+      endsAt: inIndia('14:00', 3),
+    };
+    expect(await failed(run(engineer, bookVisit, input))).toMatchObject({ code: 'forbidden' });
+    expect(await failed(run(concierge(), bookVisit, input))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(await failed(run(otherManager, bookVisit, input))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failed(run(otherManager, bookVisit, { ...input, entityId: OTHER }))).toMatchObject(
+      { code: 'not_found', reason: 'milestone_missing' },
+    );
+  });
+});
+
+describe("the Concierge's visit tool", () => {
+  it('offers up to three free times for its chat’s own customer’s project, and nothing is booked', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const made = await runBound<VisitOffersDto>(concierge(), customer.threadId, offerVisit, {
+      entityId: E,
+      threadId: customer.threadId,
+      projectId: project.projectId,
+    });
+    expect(made.offers.length).toBeGreaterThan(0);
+    expect(made.offers.length).toBeLessThanOrEqual(3);
+    expect(made.offers.map((o) => o.position)).toEqual(made.offers.map((_, i) => i + 1));
+    const tomorrow = new Date(`${addDays(istDay(new Date()), 1)}T00:00:00+05:30`).getTime();
+    for (const offer of made.offers) {
+      expect(offer).toMatchObject({
+        threadId: customer.threadId,
+        projectId: project.projectId,
+        milestoneId: project.stepId,
+        batchId: made.batchId,
+        chosenAt: null,
+        slotId: null,
+      });
+      expect(Date.parse(offer.startsAt)).toBeGreaterThanOrEqual(tomorrow);
+    }
+    const slots = await asMigrator(
+      (m) => m`select id from schedule_slots where project_id = ${project.projectId}`,
+    );
+    expect(slots).toHaveLength(0);
+  });
+
+  it('refuses a run bound to no chat or another chat, and another customer’s project', async () => {
+    const customer = await customerWithChat();
+    const stranger = await customerWithChat();
+    const project = await projectOf(customer);
+    const theirs = await projectOf(stranger);
+    const input = { entityId: E, threadId: customer.threadId, projectId: project.projectId };
+    expect(await failed(runBound(concierge(), undefined, offerVisit, input))).toMatchObject({
+      code: 'forbidden',
+      reason: 'visit_thread_unbound',
+    });
+    expect(await failed(runBound(concierge(), stranger.threadId, offerVisit, input))).toMatchObject(
+      { code: 'forbidden', reason: 'visit_thread_unbound' },
+    );
+    // The chat's own run, naming the other customer's project: not one the chat may be offered.
+    expect(
+      await failed(
+        runBound(concierge(), customer.threadId, offerVisit, {
+          ...input,
+          projectId: theirs.projectId,
+        }),
+      ),
+    ).toMatchObject({ code: 'not_found', reason: 'visit_project_missing' });
+  });
+
+  it('is refused at the guard to people and to every other agent', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const offer = { entityId: E, threadId: customer.threadId, projectId: project.projectId };
+    const pick = { entityId: E, threadId: customer.threadId, offerId: newId() };
+    const bind = {
+      entityId: E,
+      threadId: customer.threadId,
+      batchId: newId(),
+      actionId: newId(),
+    };
+    for (const who of [
+      manager,
+      exec,
+      engineer,
+      agentPrincipal('agent:orchestrator', E),
+      agentPrincipal('agent:triage', E),
+      workers(),
+    ]) {
+      expect(await failed(run(who, offerVisit, offer))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+      expect(await failed(run(who, proposeVisit, pick))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+      expect(await failed(run(who, bindVisitOffer, bind))).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+    // The Concierge binds only its own reply on its own chat.
+    expect(
+      await failed(runBound(concierge(), customer.threadId, bindVisitOffer, bind)),
+    ).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_missing' });
+  });
+});
+
+describe('the visit messages', () => {
+  /** A visit of the customer's project confirmed by the manager at `startsAt` for two hours. */
+  async function confirmedVisit(
+    project: ProjectFacts,
+    startsAt: string,
+    who: Principal = engineer,
+  ): Promise<ScheduleSlotDto> {
+    return run<ScheduleSlotDto>(manager, bookVisit, {
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: who.id,
+      startsAt,
+      endsAt: new Date(Date.parse(startsAt) + 2 * 3_600_000).toISOString(),
+    });
+  }
+
+  /** What the visit worker sends for a slot: the values made from the visit as it stands. */
+  async function sendBooked(projectId: string, slotId: string): Promise<WhatsAppMilestoneSent> {
+    const subject = await asPrincipal(workers(), (ctx) =>
+      readMilestoneSubject(ctx, {
+        entityId: E,
+        milestone: 'visit_booked',
+        subjectKind: 'project',
+        subjectId: projectId,
+        threadId: null,
+        slotId,
+      }),
+    );
+    if (subject?.visit == null) throw new Error('no visit subject');
+    return run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'visit_booked',
+      subjectKind: 'project',
+      subjectId: projectId,
+      values: visitMilestoneValues(subject.visit),
+      slotId,
+      visitAt: subject.visit.startsAt.toISOString(),
+      visitWho: subject.visit.who,
+    });
+  }
+
+  it('tells the customer of a confirmed visit once, with who comes and when, and again after a move', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await confirmedVisit(project, inIndia('10:30', 4));
+
+    const subject = await asPrincipal(workers(), (ctx) =>
+      readMilestoneSubject(ctx, {
+        entityId: E,
+        milestone: 'visit_booked',
+        subjectKind: 'project',
+        subjectId: project.projectId,
+        threadId: null,
+        slotId: slot.id,
+      }),
+    );
+    expect(subject?.visit).toEqual({
+      startsAt: new Date(slot.startsAt),
+      with: 'Visit Suite Engineer',
+      who: `e:${engineer.id}`,
+    });
+    const first = await sendBooked(project.projectId, slot.id);
+    expect(first).toMatchObject({ outcome: 'queued', threadId: customer.threadId });
+    const [message] = await asMigrator(
+      (m) => m<{ template_params: unknown }[]>`select template_params from whatsapp_messages
+        where id = ${first.messageId ?? ''}`,
+    );
+    expect(message?.template_params).toEqual(
+      visitMilestoneValues({ with: 'Visit Suite Engineer', startsAt: new Date(slot.startsAt) }),
+    );
+    // Delivered again: nothing more.
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'already' });
+
+    // Moved to another time once confirmed: told again, for the new time.
+    const moved = await run<ScheduleSlotDto>(manager, moveSlot, {
+      entityId: E,
+      slotId: slot.id,
+      engineerId: engineer.id,
+      startsAt: inIndia('14:00', 4),
+      endsAt: inIndia('16:00', 4),
+    });
+    expect((await eventsOf(slot.id)).map((e) => e.type)).toEqual([
+      'projects.visit.booked',
+      'projects.visit.booked',
+    ]);
+    expect(await sendBooked(project.projectId, moved.id)).toMatchObject({ outcome: 'queued' });
+    expect(await sendsOf(project.projectId)).toEqual([
+      { milestone: 'visit_booked', outcome: 'queued' },
+      { milestone: 'visit_booked', outcome: 'queued' },
+    ]);
+  });
+
+  it('tells the customer again when a visit moves back to a time told before, or to another engineer (the review’s finding 2)', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_told_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await confirmedVisit(project, inIndia('10:30', 7));
+    const moveTo = (start: string, end: string, who: Principal = engineer) =>
+      run<ScheduleSlotDto>(manager, moveSlot, {
+        entityId: E,
+        slotId: slot.id,
+        engineerId: who.id,
+        startsAt: inIndia(start, 7),
+        endsAt: inIndia(end, 7),
+      });
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });
+    await moveTo('14:00', '16:00');
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });
+    // Back to the first time: the customer was last told 14:00, so they are told 10:30 again.
+    await moveTo('10:30', '12:30');
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'already' });
+    // Another engineer at the same time: told who comes now, once; the move says so.
+    await moveTo('10:30', '12:30', secondEngineer);
+    expect((await eventsOf(slot.id)).map((e) => e.type)).toEqual([
+      'projects.visit.booked',
+      'projects.visit.booked',
+      'projects.visit.booked',
+      'projects.visit.booked',
+    ]);
+    const told = await sendBooked(project.projectId, slot.id);
+    expect(told).toMatchObject({ outcome: 'queued' });
+    const [message] = await asMigrator(
+      (m) => m<{ template_params: string[] }[]>`select template_params from whatsapp_messages
+        where id = ${told.messageId ?? ''}`,
+    );
+    expect(message?.template_params[0]).toBe('Visit Suite Second Engineer');
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'already' });
+    expect(await sendsOf(project.projectId)).toHaveLength(4);
+  });
+
+  it('sends nothing for a visit only proposed, or one moved since the values were made', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_due_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const proposed = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: engineer.id,
+      startsAt: inIndia('09:30', 5),
+      endsAt: inIndia('10:30', 5),
+    });
+    expect(await sendBooked(project.projectId, proposed.id)).toMatchObject({ outcome: 'not_due' });
+    const confirmed = await run<ScheduleSlotDto>(manager, confirmSlot, {
+      entityId: E,
+      slotId: proposed.id,
+    });
+    // Values made for another start than the visit's now: not due here.
+    const stale = await run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'visit_booked',
+      subjectKind: 'project',
+      subjectId: project.projectId,
+      values: ['Visit Suite Engineer', 'an earlier time'],
+      slotId: confirmed.id,
+      visitAt: inIndia('08:00', 5),
+      visitWho: `e:${engineer.id}`,
+    });
+    expect(stale).toMatchObject({ outcome: 'not_due' });
+    expect(await sendsOf(project.projectId)).toEqual([]);
+  });
+
+  it('sends nothing for a name read before the visit went to another engineer; the change’s own send names the new one (the re-check’s N1)', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_who_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await confirmedVisit(project, inIndia('11:30', 8));
+    // The worker reads the subject, then a person gives the visit to another engineer.
+    const before = await asPrincipal(workers(), (ctx) =>
+      readMilestoneSubject(ctx, {
+        entityId: E,
+        milestone: 'visit_booked',
+        subjectKind: 'project',
+        subjectId: project.projectId,
+        threadId: null,
+        slotId: slot.id,
+      }),
+    );
+    if (before?.visit == null) throw new Error('no visit subject');
+    await run<ScheduleSlotDto>(manager, moveSlot, {
+      entityId: E,
+      slotId: slot.id,
+      engineerId: secondEngineer.id,
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
+    });
+    const stale = await run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'visit_booked',
+      subjectKind: 'project',
+      subjectId: project.projectId,
+      values: visitMilestoneValues(before.visit),
+      slotId: slot.id,
+      visitAt: before.visit.startsAt.toISOString(),
+      visitWho: before.visit.who,
+    });
+    expect(stale).toMatchObject({ outcome: 'not_due', messageId: null });
+    expect(await sendsOf(project.projectId)).toEqual([]);
+    const told = await sendBooked(project.projectId, slot.id);
+    expect(told).toMatchObject({ outcome: 'queued' });
+    const [message] = await asMigrator(
+      (m) => m<{ template_params: string[] }[]>`select template_params from whatsapp_messages
+        where id = ${told.messageId ?? ''}`,
+    );
+    expect(message?.template_params[0]).toBe('Visit Suite Second Engineer');
+  });
+
+  it('holds the message, sending nothing, while the template is not approved (WA-01)', async () => {
+    await mapMilestone('visit_booked', await visitTemplate(`j9_booked_held_${RUN}`, false));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const slot = await confirmedVisit(project, inIndia('11:00', 6));
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({
+      outcome: 'held',
+      messageId: null,
+    });
+    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'already' });
+    const messages = await asMigrator(
+      (m) => m`select id from whatsapp_messages where thread_id = ${customer.threadId}
+                 and direction = 'outbound'`,
+    );
+    expect(messages).toHaveLength(0);
+  });
+
+  it('refuses a visit milestone without its visit, and a visit on a quote', async () => {
+    expect(
+      await failed(
+        run(workers(), sendWhatsAppMilestone, {
+          entityId: E,
+          milestone: 'visit_booked',
+          subjectKind: 'project',
+          subjectId: newId(),
+          values: ['x', 'y'],
+        }),
+      ),
+    ).toMatchObject({ code: 'validation_failed' });
+    expect(
+      await failed(
+        run(workers(), sendWhatsAppMilestone, {
+          entityId: E,
+          milestone: 'quote_sent',
+          subjectKind: 'quote',
+          subjectId: newId(),
+          values: ['x'],
+          slotId: newId(),
+          visitAt: inIndia('10:00', 2),
+          visitWho: `e:${newId()}`,
+        }),
+      ),
+    ).toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('reminds a confirmed visit the day before once, through projects.reminders.process alone', async () => {
+    await mapMilestone('visit_reminder', await visitTemplate(`j9_reminder_${RUN}`));
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const tomorrow = await confirmedVisit(project, inIndia('15:00', 1));
+    const later = await customerWithChat();
+    const laterProject = await projectOf(later);
+    await confirmedVisit(laterProject, inIndia('15:00', 2));
+
+    const remindAll = async (): Promise<VisitRemindersDto> => {
+      let after: VisitRemindersDto['next'] = null;
+      const total: VisitRemindersDto = { queued: 0, held: 0, notSent: 0, next: null };
+      for (;;) {
+        const batch: VisitRemindersDto = await run(workers(), remindVisits, { entityId: E, after });
+        total.queued += batch.queued;
+        total.held += batch.held;
+        total.notSent += batch.notSent;
+        if (batch.next === null) return total;
+        after = batch.next;
+      }
+    };
+    const firstRun = await remindAll();
+    expect(firstRun.queued).toBeGreaterThanOrEqual(1);
+    expect(await sendsOf(project.projectId)).toEqual([
+      { milestone: 'visit_reminder', outcome: 'queued' },
+    ]);
+    // The visit two days ahead is not due yet.
+    expect(await sendsOf(laterProject.projectId)).toEqual([]);
+    // Run again the same day: nothing more for this visit.
+    await remindAll();
+    expect(await sendsOf(project.projectId)).toEqual([
+      { milestone: 'visit_reminder', outcome: 'queued' },
+    ]);
+    const [message] = await asMigrator(
+      (m) => m<{ template_params: unknown }[]>`select m.template_params from whatsapp_messages m
+        join whatsapp_milestone_sends s on s.message_id = m.id
+       where s.subject_id = ${project.projectId} and s.milestone = 'visit_reminder'`,
+    );
+    expect(message?.template_params).toEqual(
+      visitMilestoneValues({ with: 'Visit Suite Engineer', startsAt: new Date(tomorrow.startsAt) }),
+    );
+
+    expect(await failed(run(manager, remindVisits, { entityId: E }))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(await failed(run(concierge(), remindVisits, { entityId: E }))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(await failed(run(workers([OTHER]), remindVisits, { entityId: E }))).toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
+describe('the visit tool and the reminders in another company', () => {
+  it('refuses the Concierge acting for another company, and the workers acting for another company', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const elsewhere = agentPrincipal('agent:concierge', OTHER);
+    expect(
+      await failed(
+        runBound(elsewhere, undefined, offerVisit, {
+          entityId: E,
+          threadId: customer.threadId,
+          projectId: project.projectId,
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failed(
+        runBound(elsewhere, undefined, proposeVisit, {
+          entityId: E,
+          threadId: customer.threadId,
+          offerId: newId(),
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(
+      await failed(
+        runBound(elsewhere, undefined, bindVisitOffer, {
+          entityId: E,
+          threadId: customer.threadId,
+          batchId: newId(),
+          actionId: newId(),
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    expect(await failed(run(workers([OTHER]), remindVisits, { entityId: E }))).toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
+describe('a pick stands only on the offer’s own reply, sent to the customer (the review’s finding 1)', () => {
+  it('records a pick of an approved and sent offer as a proposed visit, which only a person confirms', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const offers = await offered(customer, 'needs_approval', 'approve');
+    const [first, second] = offers;
+    if (first === undefined || second === undefined) throw new Error('fewer than two times');
+    const slot = await pick(customer, first.id);
+    expect(slot).toMatchObject({
+      state: 'proposed',
+      proposedBy: AGENT_PRINCIPAL_IDS['agent:concierge'],
+      startsAt: first.startsAt,
+      projectId: project.projectId,
+      confirmedAt: null,
+    });
+    // Nothing is booked, and the customer is told nothing, until a person confirms it.
+    expect(await eventsOf(slot.id)).toEqual([]);
+    expect(await failed(pick(customer, second.id))).toMatchObject({
+      code: 'validation_failed',
+      reason: 'visit_offer_taken',
+    });
+    expect(
+      await failed(
+        runBound(concierge(), customer.threadId, confirmSlot, { entityId: E, slotId: slot.id }),
+      ),
+    ).toMatchObject({ code: 'forbidden' });
+    const confirmed = await run<ScheduleSlotDto>(manager, confirmSlot, {
+      entityId: E,
+      slotId: slot.id,
+    });
+    expect(confirmed).toMatchObject({ state: 'confirmed', confirmedBy: manager.id });
+    expect((await eventsOf(slot.id)).map((e) => e.type)).toEqual(['projects.visit.booked']);
+  });
+
+  it('in Shadow records the offer and never lets it be picked: no proposed visit', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const offers = await offered(customer, 'shadow');
+    const [first] = offers;
+    if (first === undefined) throw new Error('no time offered');
+    // The run's facts hold no open offer, so a customer's "1" asks the tool nothing.
+    const picked = await say(customer, '1 wala theek hai');
+    const result = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS));
+    expect(result.handoff).toBeUndefined();
+    // Nor does the tool itself accept it: the draft was never sent.
+    expect(await failed(pick(customer, first.id))).toMatchObject({
+      code: 'validation_failed',
+      reason: 'visit_offer_unsent',
+    });
+    expect(await slotsOf(project.projectId)).toEqual([]);
+  });
+
+  it('refuses a pick when the draft was discarded, edited without the times, failed, or only another message was sent', async () => {
+    const cases: [string, (c: Customer) => Promise<OfferRow[]>][] = [
+      ['discarded', (c) => offered(c, 'needs_approval', 'reject')],
+      [
+        'edited without the times',
+        (c) => offered(c, 'needs_approval', { edit: 'Our team will call you to fix a time.' }),
+      ],
+      [
+        'failed',
+        async (c) => {
+          const offers = await offered(c, 'needs_approval', 'approve');
+          await asMigrator(
+            (m) => m`update whatsapp_messages set status = 'failed'
+                      where thread_id = ${c.threadId} and drafted_by_agent_action_id is not null`,
+          );
+          return offers;
+        },
+      ],
+      [
+        'an unrelated message',
+        async (c) => {
+          const offers = await offered(c, 'needs_approval', 'none');
+          await unrelatedMessage(c);
+          return offers;
+        },
+      ],
+    ];
+    for (const [label, make] of cases) {
+      const customer = await customerWithChat();
+      const project = await projectOf(customer);
+      const [first] = await make(customer);
+      if (first === undefined) throw new Error('no time offered');
+      expect({ label, refused: await failed(pick(customer, first.id)) }).toMatchObject({
+        label,
+        refused: { code: 'validation_failed', reason: 'visit_offer_unsent' },
+      });
+      expect({ label, slots: await slotsOf(project.projectId) }).toEqual({ label, slots: [] });
+    }
+  });
+
+  it('lets a pick stand when a person edited the draft but kept the times', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    await conciergeSetting(REPLY, 'needs_approval');
+    const preview = await offered(customer, 'needs_approval', 'none');
+    const shown = await asPrincipal(customer.owner, (ctx) =>
+      loadConciergeDraft(ctx, { entityId: E, threadId: customer.threadId }),
+    );
+    await run(customer.owner, editInboxItem, {
+      entityId: E,
+      itemId: shown.draft?.itemId ?? '',
+      changes: { body: `Namaste. ${offerWords(preview)}` },
+    });
+    const [first] = preview;
+    if (first === undefined) throw new Error('no time offered');
+    expect(await pick(customer, first.id)).toMatchObject({ state: 'proposed' });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('takes one of two picks of different places made at once (the review’s finding 3)', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first, second] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined || second === undefined) throw new Error('fewer than two times');
+    const outcomes = await Promise.allSettled([
+      pick(customer, first.id),
+      pick(customer, second.id),
+    ]);
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    const refused = outcomes.find((o) => o.status === 'rejected');
+    expect(refused?.reason).toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'visit_offer_taken' },
+    });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('refuses a pick named by an offer of another chat', async () => {
+    const customer = await customerWithChat();
+    const stranger = await customerWithChat();
+    await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined) throw new Error('no time offered');
+    expect(
+      await failed(
+        runBound(concierge(), stranger.threadId, proposeVisit, {
+          entityId: E,
+          threadId: stranger.threadId,
+          offerId: first.id,
+        }),
+      ),
+    ).toMatchObject({ code: 'not_found', reason: 'visit_offer_missing' });
+  });
+});
+
+describe('a Concierge run with the visit tool, on the agent’s own path', () => {
+  it('offers times in its reply, and records the customer’s pick of the sent offer as a proposed visit', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const offers = await offered(customer, 'needs_approval', 'approve');
+    const picked = await say(customer, '2 wala time theek hai');
+    const result = await runWith(customer, picked, answerOf({ pick: 2 }, 'visit_pick', THANKS));
+    expect(result.handoff).toBeUndefined();
+    const slots = await asMigrator(
+      (m) => m<{ state: string; proposed_by: string; starts_at: Date }[]>`
+        select state, proposed_by::text as proposed_by, starts_at from schedule_slots
+         where project_id = ${project.projectId}`,
+    );
+    expect(slots).toEqual([
+      {
+        state: 'proposed',
+        proposed_by: AGENT_PRINCIPAL_IDS['agent:concierge'],
+        starts_at: new Date(offers[1]?.startsAt ?? ''),
+      },
+    ]);
+  });
+
+  it('hands the chat to people when the pick is refused', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    await offered(customer, 'needs_approval', 'approve');
+    // A person proposed a visit for the step meanwhile: the project no longer waits for this one.
+    await run<ScheduleSlotDto>(manager, proposeSlot, {
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: engineer.id,
+      startsAt: inIndia('09:30', 9),
+      endsAt: inIndia('10:30', 9),
+    });
+    const picked = await say(customer, '1');
+    const refused = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS));
+    expect(refused.handoff).toBe('other');
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+});
+
+describe('the visit offers in the conversation', () => {
+  it('shows the chat’s offers and the pick to whoever reads the chat, and nothing in another company', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    const offers = await offered(customer, 'needs_approval', 'approve');
+    const [first] = offers;
+    if (first === undefined) throw new Error('no time offered');
+    const slot = await pick(customer, first.id);
+    const read = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) =>
+        listThreadVisitOffers(ctx, { entityId, threadId: customer.threadId }),
+      );
+    const seen = await read(exec);
+    expect(seen.offers).toHaveLength(offers.length);
+    expect(seen.offers.find((o) => o.id === first.id)).toMatchObject({
+      position: 1,
+      slotId: slot.id,
+      slotState: 'proposed',
+    });
+    expect((await read(customer.owner)).offers).toHaveLength(offers.length);
+    expect((await read(otherManager, OTHER)).offers).toEqual([]);
+    expect(await failed(read(otherManager))).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('the conversation says whether the offer reached the customer (the re-check’s N2)', () => {
+  it('marks the reply sent once a person sent it, and not sent in Shadow or when discarded', async () => {
+    const read = (customer: Customer) =>
+      asPrincipal(exec, (ctx) =>
+        listThreadVisitOffers(ctx, { entityId: E, threadId: customer.threadId }),
+      );
+    const cases = [
+      ['sent', 'needs_approval', 'approve', true],
+      ['shadow', 'shadow', 'approve', false],
+      ['discarded', 'needs_approval', 'reject', false],
+    ] as const;
+    for (const [label, autonomy, decision, sent] of cases) {
+      const customer = await customerWithChat();
+      await projectOf(customer);
+      await offered(customer, autonomy, decision);
+      const seen = await read(customer);
+      expect({ label, sent: seen.offers.map((o) => o.replySent) }).toEqual({
+        label,
+        sent: seen.offers.map(() => sent),
+      });
+    }
+  });
+});

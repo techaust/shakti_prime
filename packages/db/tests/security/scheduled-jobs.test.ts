@@ -34,6 +34,7 @@ interface JobRow {
 
 const JOBS = [
   'activities-partitions',
+  'agent-run-traces-purge',
   'ask-conversations-purge',
   'audit-logs-detach',
   'audit-logs-partitions',

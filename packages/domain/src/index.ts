@@ -845,7 +845,7 @@ export {
 } from './ai/models';
 export {
   AGENT_ACTION_TYPES,
-  AUTOMATIC_AVAILABLE,
+  automaticAvailable,
   automaticEarned,
   isShadowOnly,
 } from './ai/action-types';
@@ -901,6 +901,10 @@ export type { ConciergeRunFacts } from './ai/concierge/facts';
 export type { ConciergeSkip } from './ai/concierge/read-facts';
 export { maskForModel, labelUntrusted } from './privacy/model-text';
 export { recordAgentRun } from './commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+export { signOffPromotion } from './commands/agents/promotion';
+export { checkDemotions, noteReversal } from './commands/agents/demotion';
+export { loadPromotionReport } from './queries/agents/promotion-report';
 export { recordCopilotNote } from './commands/agents/notes';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
@@ -1178,7 +1182,19 @@ export {
   planMilestonesByHand,
   publishPaymentTerms,
   waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
 } from './commands/finance/index';
+// TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
+export {
+  searchReconTargets,
+  linkedVouchersQuery,
+  listLinkedVouchers,
+  listReconQueue,
+  reconQueueQuery,
+} from './queries/finance/reconciliation';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1258,3 +1274,16 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bindVisitOffer } from './commands/projects/visit-bind';
+export { bookVisit } from './commands/projects/visit-book';
+export { offerVisit } from './commands/projects/visit-offer';
+export { proposeVisit } from './commands/projects/visit-propose';
+export { remindVisits } from './commands/projects/visit-remind';
+export { listThreadVisitOffers } from './queries/projects/visit-offers';
+export {
+  pickVisitOffers,
+  visitMilestoneValues,
+  visitOfferLine,
+  visitTimeWords,
+} from './projects/visits';

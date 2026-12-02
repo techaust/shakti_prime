@@ -405,8 +405,6 @@
     "agent_proposal_invalid": "The agent’s suggestion was incomplete or did not match the lead it was for, so it was not filed.",
     "agent_field_not_editable": "That part of the suggestion cannot be changed. Reject it if it is wrong.",
     "agent_switched_off": "This agent is stopped, so its suggestions cannot be approved now. Reject it, or ask an Executive or General Manager to let the agent run again.",
-    "autonomy_not_earned": "Automatic needs at least 200 decisions of this kind in one company in the last 90 days, with 95 in 100 approved without changes.",
-    "autonomy_automatic_unavailable": "Agents cannot act on their own yet. Choose Shadow, Suggest or Needs approval.",
     "agent_suggestion_only": "This suggestion is for you to act on yourself. Open the customer to act on it, or dismiss it.",
     "agent_needs_decision": "This suggestion needs a decision. Approve it, change it or reject it.",
     "nothing_to_change": "Choose a setting to change.",
@@ -802,7 +800,26 @@
     "dispatch_nothing_picked": "Pick at least one item before marking the dispatch ready.",
     "dispatch_package_lines": "Each package must hold items of this dispatch, never more than was picked.",
     "stock_dispatch_only": "Stock is picked and sent only from its dispatch. Open the dispatch to do this.",
-    "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it."
+    "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it.",
+    "visit_thread_unbound": "The assistant can offer visit times only in the chat it is answering.",
+    "visit_project_missing": "This customer has no project waiting for a visit in this company. Book the visit from the scheduling board instead.",
+    "visit_offer_missing": "We couldn't find the visit times offered in this chat. Offer new times.",
+    "visit_offer_taken": "The customer already picked one of these visit times. Check the scheduling board.",
+    "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
+    "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
+    "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
+    "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
+    "reconciliation_voucher_unusable": "This Tally entry is cancelled or marked optional in Tally, so it can't be linked.",
+    "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally entry can't be linked to it.",
+    "reconciliation_over_balance": "This amount is more than the order still owes. Check the amount in Tally, or choose another order.",
+    "reconciliation_not_planned": "This order has no payments planned yet. Plan its payments first, then link the entry.",
+    "order_voucher_linked": "This order still has its Tally invoice linked.",
+    "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
+    "milestone_fell_due": "This payment was already due, so it goes back to due.",
+    "outstanding_from_tally": "This dealer's outstanding now comes from its ledger in Tally, so it can't be entered here. Check the balance in Tally.",
+    "autonomy_automatic_by_signoff": "An agent acts on its own only after an Executive signs off its record for that kind of action. Choose Shadow, Suggest or Needs approval here.",
+    "promotion_rule_not_met": "This agent has not earned the right to act on its own here yet. It needs at least 200 decisions on this kind of action in the last 90 days, with 95 in 100 approved without changes.",
+    "agent_action_not_automatic": "This kind of action always waits for a person, so the agent cannot do it on its own."
   },
   "auth": {
     "signIn": {
@@ -929,7 +946,8 @@
     "settingsDocumentRequirements": "Document requirements",
     "inventoryCounts": "Stock counts",
     "stockValuationChecks": "Month-end stock check",
-    "inventoryDispatch": "Dispatch"
+    "inventoryDispatch": "Dispatch",
+    "reconciliation": "Reconciliation"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1049,7 +1067,8 @@
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
       "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
-      "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival."
+      "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
+      "reconciliation": "Link the Tally records that could not be matched to their orders."
     },
     "progress": {
       "period": {
@@ -2419,7 +2438,18 @@
       "dispatchDeliver": "Dispatch delivered",
       "dispatchCancel": "Dispatch cancelled",
       "ewayWatch": "E-way bills on the road checked",
-      "challanPdfAttach": "Delivery challan printed"
+      "challanPdfAttach": "Delivery challan printed",
+      "visitBind": "Visit times tied to the assistant's reply",
+      "visitBook": "Visit booked",
+      "visitOffer": "Visit times offered to the customer by the assistant",
+      "visitPropose": "Visit time picked by the customer, proposed by the assistant",
+      "visitRemind": "Visit reminders sent",
+      "reconMatch": "Tally entries matched to orders",
+      "reconLink": "Tally entry linked to an order",
+      "reconUnlink": "Tally entry unlinked from its order",
+      "promotionSignoff": "Agent allowed to act on its own",
+      "demotionCheck": "Nightly check of agents acting on their own",
+      "reversalNote": "Agent action undone"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2526,7 +2556,13 @@
       "dispatchDeparted": "Dispatch left the hub",
       "ewayAlert": "E-way bill on the road lapses soon or has lapsed",
       "dispatchDelivered": "Dispatch delivered",
-      "dispatchCancelled": "Dispatch cancelled"
+      "dispatchCancelled": "Dispatch cancelled",
+      "visitBooked": "Site visit booked for the customer",
+      "tallyBatchIngested": "Records arrived from Tally",
+      "tallyVouchersTombstoned": "Records removed in Tally",
+      "orderPaid": "Order fully paid",
+      "agentActionExecuted": "An agent acted on its own",
+      "agentAutonomyDemoted": "An agent went back to asking for approval"
     },
     "sheet": {
       "title": "{action}",
@@ -3010,7 +3046,25 @@
       "packageCount": "Packages",
       "ewayBillNo": "E-way bill number",
       "ewayValidUntil": "E-way bill valid until",
-      "alerted": "Dispatches warned of"
+      "alerted": "Dispatches warned of",
+      "offeredTimes": "Visit times offered",
+      "matchedBy": "How it was matched",
+      "orderId": "Order",
+      "refType": "Linked to",
+      "refId": "Linked record",
+      "applied": "Amount applied to payments",
+      "paidAmount": "Amount paid",
+      "undoReason": "Why the link was undone",
+      "matchRefused": "Why it was not linked",
+      "decided": "Decisions",
+      "unedited": "Approved as suggested",
+      "editedCount": "Approved after changes",
+      "rejectedCount": "Rejected",
+      "uneditedPct": "Share approved as suggested",
+      "windowDays": "Days counted",
+      "demotionCause": "Why it went back to approval",
+      "reversedAt": "Undone",
+      "refusalReason": "Why it could not act on its own"
     },
     "values": {
       "percent": "{value}%",
@@ -3335,6 +3389,37 @@
         "delivery": "Delivery",
         "collect": "Collected at the hub",
         "transfer": "Transfer between hubs"
+      },
+      "voucherState": {
+        "received": "Received from Tally",
+        "linked": "Linked to an order",
+        "unlinked": "Waiting for Accounts",
+        "tombstoned": "Removed in Tally",
+        "reversed": "Removed in Tally and undone here"
+      },
+      "paymentMilestoneState": {
+        "pending": "Not due yet",
+        "due": "Due",
+        "part_paid": "Part paid",
+        "paid": "Paid",
+        "waived": "Waived",
+        "cancelled": "Cancelled"
+      },
+      "reconMethod": {
+        "buyer_order_no": "By the order number on the Tally entry",
+        "gstin": "By the customer's GSTIN",
+        "phone": "By the customer's phone",
+        "manual": "By hand"
+      },
+      "reconRef": {
+        "sales_order": "Order",
+        "proforma": "Proforma",
+        "project": "Project"
+      },
+      "reconUndo": {
+        "unlinked": "Unlinked by Accounts",
+        "altered": "Changed in Tally",
+        "tombstoned": "Removed in Tally"
       }
     }
   },
@@ -4314,7 +4399,8 @@
         "idempotency-keys-purge": "Clear out old records of forms already sent",
         "outbox-events-purge": "Clear out updates sent more than 30 days ago",
         "whatsapp-messages-partitions": "Make room for next months’ WhatsApp messages",
-        "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days"
+        "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days",
+        "agent-run-traces-purge": "Remove what agents sent and received after 30 days"
       },
       "state": {
         "ok": "Ran well",
@@ -5055,7 +5141,12 @@
       "tally_connector_sync": "Send records from Tally",
       "finance_reminders_process": "Remind customers on WhatsApp of payments due",
       "inventory_count_record": "Count stock",
-      "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse"
+      "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse",
+      "projects_visit_propose": "Offer a customer times for a site visit on WhatsApp",
+      "projects_reminders_process": "Remind customers of their site visit the day before",
+      "finance_recon_match": "Match records from Tally to their orders",
+      "agents_promotion_signoff": "Let an agent act on its own",
+      "agents_autonomy_demote": "Return agents to approval when their record slips"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5845,7 +5936,8 @@
       "occasion": {
         "nurture": "Follow-up message",
         "quote_expiry": "Reminder before the quote expires"
-      }
+      },
+      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:"
     },
     "admin": {
       "title": "Agents",
@@ -5904,13 +5996,29 @@
       "allRunningToast": "All agents may run again.",
       "actionTypesHeading": "What {agent} may do",
       "actionTypeLabel": "Autonomy of {agent} for {action}",
-      "decisions": "In the last 90 days, {approved} of {decided} decisions approved without changes",
-      "automaticUnavailable": "Automatic is not available yet: agents work in shadow, suggest, or wait for approval, until a later phase.",
-      "automaticHeld": "Automatic is set here, and works as Needs approval until Automatic is available.",
+      "decisions": "In the last {days} days, {approved} of {decided} decisions approved without changes.",
+      "automaticHeld": "Automatic is set here, but only works on one kind of action in one company, so it works as Needs approval.",
       "noActionTypes": "This agent has nothing to do yet.",
       "readOnly": "Only an Executive changes autonomy and spending limits.",
       "shadowOnly": "Shadow only. There is no action for this yet, so it is only recorded for the report of proposals.",
-      "view": "Triage proposals"
+      "view": "Triage proposals",
+      "share": "That is {share} of them.",
+      "decisionsDetail": "{edited} approved after changes, {rejected} rejected.",
+      "automaticNever": "This kind of action always waits for a person: the agent never does it on its own.",
+      "ruleGroup": "Choose a company at the top to see whether the agent may act on its own there.",
+      "actsOnItsOwn": "The agent does this on its own here, and tells the person it was for.",
+      "ruleMet": "Its record meets the rule, so an Executive may let it do this on its own here.",
+      "ruleNotMet": "To do this on its own here it needs at least {decided} decisions in {days} days, with {share} of them approved without changes.",
+      "lastDemotion": "Went back to asking for approval on {date}: {cause}.",
+      "signOff": "Sign off",
+      "signOffLabel": "Sign off {agent}: {action}",
+      "signOffTitle": "Let {agent} act on its own",
+      "signOffBody": "From now on, in {company}, {agent} will do this without waiting for approval: {action}. The person it is for is told each time.",
+      "signOffAfter": "It goes back to asking for approval by itself if fewer than {share} of its actions in {days} days are kept as it made them, or as soon as someone undoes one.",
+      "signOffCancel": "Not now",
+      "signOffClose": "Close",
+      "signOffSubmit": "Let it act on its own",
+      "signedOff": "{agent} now does this on its own here."
     },
     "filterReason": {
       "unreadable_answer": "Its answer could not be read",
@@ -6161,6 +6269,10 @@
       },
       "executed": "{count, plural, one {# carried out by the agent} other {# carried out by the agent}}",
       "notCompared": "Compared with the team's work only for people who can open the activity log. Until then every suggestion recorded in shadow shows as not known yet."
+    },
+    "demotionCause": {
+      "unedited_share_low": "Too few of its recent actions were kept as it made them",
+      "reversed": "A person undid one of its actions"
     }
   },
   "knowledge": {
@@ -6296,7 +6408,9 @@
       "project_order_cancelled": "The order of your project was cancelled",
       "payments_not_planned": "An order's payments could not be planned",
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
-      "eway_bill_lapsed": "An e-way bill on the road has lapsed"
+      "eway_bill_lapsed": "An e-way bill on the road has lapsed",
+      "agent_acted": "An agent did something on its own for your lead",
+      "agent_demoted": "An agent went back to asking for approval"
     },
     "settings": {
       "title": "Notification settings",
@@ -6326,7 +6440,8 @@
       "turnOffPush": "Turn off alerts",
       "pushOnDone": "Alerts are on for this browser.",
       "pushOffDone": "Alerts are off for this browser."
-    }
+    },
+    "agentLine": "{agent}: {action}, in {company}"
   },
   "messaging": {
     "title": "Messages",
@@ -6421,6 +6536,24 @@
       "drafted": "Drafted {when}",
       "suggestHelper": "The assistant only suggests this reply. Nothing goes to the customer from here. Decide on it in your Agent Inbox.",
       "openInbox": "Open the Agent Inbox"
+    },
+    "visitOffers": {
+      "label": "Visit times offered by the assistant",
+      "heading": "Visit times the assistant offered",
+      "offeredAt": "Offered <time>{when}</time>",
+      "offeredFor": "Offered <time>{when}</time> for {projectNo}",
+      "time": "{number}. {day}, {from} to {to}",
+      "picked": "Picked by the customer",
+      "outcome": {
+        "proposed": "Waiting for a person",
+        "booked": "Booked",
+        "closed": "Not booked",
+        "unsent": "Not sent to the customer",
+        "lapsed": "No longer open",
+        "open": "Waiting for the customer"
+      },
+      "waitsForPerson": "The customer's pick is a proposed visit until someone confirms it.",
+      "openSchedule": "Open the visit schedule"
     }
   },
   "pushAlerts": {
@@ -6507,6 +6640,14 @@
     "eway_bill_lapsed": {
       "title": "E-way bill lapsed",
       "body": "The e-way bill of a dispatch still on the road has lapsed. Ask Accounts to extend it now. Tap to open the dispatch."
+    },
+    "agent_acted": {
+      "title": "An agent acted on its own",
+      "body": "An agent did something for one of your leads without waiting for approval. Tap to open the customer and check it."
+    },
+    "agent_demoted": {
+      "title": "An agent needs approval again",
+      "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
     }
   },
   "orders": {
@@ -6699,7 +6840,10 @@
       "noOutstanding": "No outstanding entered yet.",
       "outstandingLine": "{amount} as of {date}",
       "entered": "Entered {time} by {name}"
-    }
+    },
+    "asOfTally": "From Tally, as of {date}",
+    "noLedger": "No ledger found in Tally. Enter it here.",
+    "fromTally": "Where Tally holds a dealer's ledger, its outstanding comes from Tally and updates with each sync. For a dealer whose ledger is not found in Tally, enter it here."
   },
   "targets": {
     "title": "Targets",
@@ -7251,14 +7395,16 @@
   },
   "whatsappTemplates": {
     "title": "WhatsApp templates",
-    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote or order.",
+    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order, delivery, site visit or payment.",
     "updatesHeading": "Customer updates",
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
       "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
       "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
       "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link.",
-      "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number."
+      "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
+      "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
+      "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",
@@ -7319,7 +7465,9 @@
       "install": "installation",
       "commission": "commissioning",
       "handover": "handover"
-    }
+    },
+    "visitOffer": "Our engineer can visit at one of these times:\n{times}\nReply with the number of the time that suits you, and our team will confirm it.",
+    "visitOfferTime": "{number}. {time}"
   },
   "voice": {
     "title": "Talk to Shakti",
@@ -8549,7 +8697,8 @@
       "cancelReason": "Cancelled because: {reason}",
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
       "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
-      "orderLabel": "Order"
+      "orderLabel": "Order",
+      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule"
     },
     "tabs": {
       "label": "Project sections",
@@ -9579,7 +9728,8 @@
         "stopped": "Moving the visit for {projectNo} was stopped. It is where it was.",
         "place": "{name}, {time}",
         "aVisit": "a visit"
-      }
+      },
+      "byAssistant": "Picked by the customer on WhatsApp"
     },
     "visit": {
       "proposeTitle": "Book a visit",
@@ -9606,7 +9756,10 @@
       "reasonMissing": "Give a reason to book over the clash, or change the visit.",
       "saveAnyway": "Book anyway",
       "proposeSubmit": "Propose visit",
-      "moveSubmit": "Move visit"
+      "moveSubmit": "Move visit",
+      "bookSubmit": "Book visit",
+      "proposeAnyway": "Propose anyway",
+      "bookAnyway": "Book and confirm anyway"
     },
     "slot": {
       "confirmed": "Visit booked.",
@@ -9635,7 +9788,9 @@
       "cancelVisit": "Cancel visit",
       "moveVisit": "Move",
       "recordDone": "Record as done",
-      "confirmVisit": "Confirm visit"
+      "confirmVisit": "Confirm visit",
+      "proposedBy": "Proposed from",
+      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it."
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",
@@ -9705,7 +9860,8 @@
       "clashReason": "Why add them anyway",
       "clashReasonHelper": "Your reason is kept in the activity log with the clashes."
     },
-    "truncated": "This board shows the first 2,000 visits and checks clashes for the first 200 people. Choose a shorter range or the crew view to see the rest."
+    "truncated": "This board shows the first 2,000 visits and checks clashes for the first 200 people. Choose a shorter range or the crew view to see the rest.",
+    "booked": "Visit booked."
   },
   "collections": {
     "ageing": {
@@ -10129,5 +10285,64 @@
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
     }
+  },
+  "reconciliation": {
+    "title": "Reconciliation",
+    "intro": "Records from Tally that could not be matched to an order on their own wait here. Link each to its order: a receipt then pays the order's payments, a credit note lowers what is owed, and a sale marks a dispatched order invoiced.",
+    "company": "Company",
+    "waitingHeading": "Waiting for you",
+    "waitingIntro": "Each record shows the orders it could belong to. Link it to the right one, or find the order by its number.",
+    "waitingCaption": "Tally records waiting to be linked",
+    "waitingEmpty": "Nothing is waiting. Every record from Tally is matched.",
+    "linkedHeading": "Linked records",
+    "linkedIntro": "Newest first. Unlink a record linked to the wrong order: what it paid is taken back and it waits above again.",
+    "linkedCaption": "Tally records linked to orders",
+    "linkedEmpty": "No record is linked yet.",
+    "columns": {
+      "date": "Date",
+      "record": "Record",
+      "amount": "Amount",
+      "orderNo": "Order number in Tally",
+      "suggested": "Could belong to",
+      "order": "Order",
+      "how": "How it was linked",
+      "actions": "Actions"
+    },
+    "voucherType": {
+      "sales": "Sale",
+      "receipt": "Receipt",
+      "credit_note": "Credit note",
+      "purchase": "Purchase",
+      "debit_note": "Debit note"
+    },
+    "method": {
+      "buyer_order_no": "By the order number",
+      "gstin": "By the customer's GSTIN",
+      "phone": "By the customer's phone",
+      "manual": "By hand"
+    },
+    "noNumber": "No number",
+    "noParty": "No party",
+    "noOrderNo": "None given",
+    "noSuggestion": "No order matches. Find it by its number.",
+    "removedInTally": "Removed in Tally",
+    "purchase": "A purchase is not linked to an order.",
+    "candidate": "{order}, {customer}, still owes {owed}",
+    "customerHidden": "a customer you can't see",
+    "orderHidden": "An order you can't see",
+    "link": "Link",
+    "linkLabel": "Link {record} to order {order}",
+    "linked": "Linked to order {order}.",
+    "unlink": "Unlink",
+    "unlinkLabel": "Unlink {record}",
+    "unlinked": "Unlinked. The record is waiting again.",
+    "findOrder": "Find the order",
+    "findOrderLabel": "Find the order for {record}",
+    "findTitle": "Find the order",
+    "findIntro": "Record {record} for {amount}. Type the order's or the proforma's number.",
+    "findNumber": "Order or proforma number",
+    "findHint": "As printed on the order or proforma, such as its company code, year and number.",
+    "find": "Find",
+    "findNone": "No order or proforma of this company has that number."
   }
 }

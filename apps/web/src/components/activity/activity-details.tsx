@@ -36,6 +36,7 @@ import {
   AGENT_FILTER_REASON_VALUES,
   AGENT_ROLES,
   AGENT_RUN_OUTCOME_VALUES,
+  AGENT_DEMOTION_CAUSE_VALUES,
   agentNameKey,
   KNOWLEDGE_FILE_STATE_VALUES,
   KNOWLEDGE_SENSITIVITY_VALUES,
@@ -644,13 +645,19 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects and J5 scheduling: a value its catalogue does not name reads in plain words.
+      // J1 projects, J5 scheduling and TC3 reconciliation: a value its catalogue does not name reads
+      // in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
-      case 'awayKind': {
+      case 'awayKind':
+      case 'voucherState':
+      case 'paymentMilestoneState':
+      case 'reconMethod':
+      case 'reconRef':
+      case 'reconUndo': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -780,6 +787,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'agentFilterReason':
         return oneOf(AGENT_FILTER_REASON_VALUES, value)
           ? agents(`filterReason.${value}`)
+          : wordsOf(value);
+      case 'agentDemotionCause':
+        return oneOf(AGENT_DEMOTION_CAUSE_VALUES, value)
+          ? agents(`demotionCause.${value}`)
           : wordsOf(value);
       case 'knowledgeState':
         return oneOf(KNOWLEDGE_FILE_STATE_VALUES, value)

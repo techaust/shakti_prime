@@ -376,6 +376,20 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
+  // schedulers and project readers.
+  visit_offers: {
+    read: {
+      kind: 'any',
+      rules: [
+        grant('projects.schedule.write', 'entity'),
+        grant('projects.read', 'entity'),
+        ACCOUNT_READ,
+      ],
+    },
+    throughLead: LEAD_READ,
+    leak: otherCompany,
+  },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
   // group, read by every principal acting in some company.
@@ -447,6 +461,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   // Every principal of a company reads its agent settings and the group's (DATABASE §4.4).
   agent_configs: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
   agent_runs: { read: AGENT_CONTROLS, leak: otherCompany },
+  // AU1: a run's masked prompts and answers, only with audit.read in the company.
+  agent_run_traces: { read: grant('audit.read', 'entity'), leak: otherCompany },
   // The fixture's suggestion is the owner's, in their team: the inbox reads it at own scope.
   agent_actions: {
     read: { kind: 'any', rules: [AGENT_CONTROLS, INBOX] },
@@ -598,6 +614,10 @@ const RULES: Record<MatrixTable, TableRule> = {
   proforma_lines: { read: FINANCE_READ, leak: otherCompany },
   payment_milestone_templates: { read: FINANCE_READ, leak: otherCompany },
   payment_milestones: { read: FINANCE_READ, leak: otherCompany },
+  // TC3: a voucher's links and the payments they made, with finance.read over the order (the
+  // matrix owns the lead); no agent holds it.
+  reconciliation_links: { read: FINANCE_READ, leak: otherCompany },
+  payments: { read: FINANCE_READ, leak: otherCompany },
   // FN4: a company's stock valuation checks with finance.cost.read for the company; no agent
   // holds it (docs/03-roadmap-appendix/phase5.md §7.3).
   stock_valuation_checks: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
@@ -667,6 +687,8 @@ const THREAD_BOUND_FOR_AGENTS: ReadonlySet<MatrixTable> = new Set<MatrixTable>([
   'sales_orders',
   'sizings',
   'tasks',
+  // J9: an offer is read with its chat.
+  'visit_offers',
   'whatsapp_messages',
   'whatsapp_threads',
 ]);

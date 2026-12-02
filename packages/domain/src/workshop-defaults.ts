@@ -103,6 +103,9 @@ export interface WorkshopDefaults {
     readonly standardSteps: readonly string[];
     // J5 scheduling board
     readonly schedule: ScheduleDefaults;
+    // J9 visit booking
+    /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
+    readonly visitMinutes: number;
   };
   // U2 purchase orders
   readonly procurement: {
@@ -254,6 +257,12 @@ export interface WorkshopDefaults {
      * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
      */
     readonly projectYears: number;
+    /**
+     * AU1: days an agent run's trace (its masked prompts and answers) is kept, then the
+     * database's daily sweep removes it (`agent-run-traces-purge`, whose days a security test
+     * keeps equal to this). At least 1.
+     */
+    readonly agentTraceDays: number;
   };
 }
 
@@ -485,6 +494,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       bufferMin: 15,
       workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
     },
+    // J9 visit booking
+    /**
+     * Phase 4 design §8.2 (PROJ-4): a visit the WhatsApp assistant offers a customer lasts two
+     * hours, until the project manager gives the usual length of a site visit; a person booking
+     * on the board chooses the length themselves.
+     */
+    visitMinutes: 120,
   },
   // U2 purchase orders
   procurement: {
@@ -845,5 +861,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * records and sales orders), a named default pending the CA (phase 4 design §5).
      */
     projectYears: 8,
+    /**
+     * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
+     */
+    agentTraceDays: 30,
   },
 };

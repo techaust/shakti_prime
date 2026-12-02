@@ -389,6 +389,8 @@ export const ENTITY_TABLES = [
   'agent_runs',
   'agent_actions',
   'inbox_items',
+  // AU1: a run's masked prompts and answers, read only with audit.read in the company.
+  'agent_run_traces',
   // vault files and their chunks allow entity_id null for the whole group, and are read by
   // sensitivity as well (docs/03-roadmap-appendix/phase1.md §8.4)
   'knowledge_files',
@@ -511,6 +513,11 @@ export const ENTITY_TABLES = [
   'proforma_lines',
   'payment_milestone_templates',
   'payment_milestones',
+  // TC3: a voucher's links to its order and the payments they made, append-only, read with
+  // finance.read over the order and written only by the reconciliation definers
+  // (docs/03-roadmap-appendix/phase5.md §7.1)
+  'reconciliation_links',
+  'payments',
   // FN3: a milestone's payment reminders, read with finance.read over the order
   // (docs/03-roadmap-appendix/phase5.md §7.2)
   'payment_reminders',
@@ -551,6 +558,10 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
+  // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
+  // §8.2)
+  'visit_offers',
 ] as const;
 
 /**

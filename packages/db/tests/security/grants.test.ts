@@ -146,6 +146,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     agent_runs: { i: true, u: false },
     agent_actions: { i: true, u: false },
     inbox_items: { i: true, u: false },
+    // AU1: a run's trace is written once and never changed; only the daily sweep removes it.
+    agent_run_traces: { i: true, u: false },
     // A vault file changes only its state (indexed again or archived, a column grant, 0123); its
     // chunks are written only by the index job's definer (knowledge.test.ts).
     knowledge_files: { i: true, u: false },
@@ -259,6 +261,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     proforma_lines: { i: true, u: false },
     payment_milestone_templates: { i: true, u: false },
     payment_milestones: { i: false, u: false },
+    // TC3: links and payments are written only by the reconciliation definers, as the table
+    // owner, and never changed (reconciliation.test.ts).
+    reconciliation_links: { i: false, u: false },
+    payments: { i: false, u: false },
     // FN3: reminders are queued only by app.payment_reminder_queue(), as the table owner.
     payment_reminders: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table
@@ -294,6 +300,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // J9: an offer is made by the Concierge's tool and picked only through its definer.
+    visit_offers: { i: true, u: false },
   };
 
   /**
@@ -612,6 +620,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.customer_search_ids(text,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
+      // TC3: whether a dealer's outstanding comes from its ledger in Tally.
+      'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
@@ -676,6 +686,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).
       'app.quote_search_ids(text,integer)',
+      // TC3: the orders a Tally voucher could belong to, for the review queue.
+      'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
       // J5: when the people on a visit are busy, and where the board's projects are.
@@ -705,6 +717,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.sync_project_sites(uuid[])',
       // TC2: a Tally connector's own keys and companies, its cursor, and the stored vouchers a
       // snapshot or a batch is compared with, which its routes read as queries.
+      // TC3: whether a company has synced from Tally, for the dealer credit screen.
+      'app.tally_company_synced(smallint)',
       'app.tally_connector_alerts()',
       'app.tally_connector_auth(uuid)',
       'app.tally_cursor(smallint,text)',
@@ -717,6 +731,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_is_active(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
+      'app.visit_projects()',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the
@@ -725,7 +741,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A pressed button's chat, number and payload, read before the platform answers it (S3).
       'app.whatsapp_inbound_facts(uuid)',
       // What a milestone of a quote or an order carries, read before it is queued (S3).
-      'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid)',
+      'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)',
       // What a message carries beyond its values (a quote's buttons and PDF, a code), read before
       // the worker takes it (S3).
       'app.whatsapp_send_extras(uuid)',
