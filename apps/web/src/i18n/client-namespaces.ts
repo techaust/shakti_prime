@@ -67,10 +67,12 @@ export const CLIENT_SCOPES = {
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
+  // F3: the sheet shows a photo's place and time when the arrival was recorded in the app.
   '/inventory': [
     'catalogue',
     'common',
     'dispatch',
+    'fieldPhotos',
     'files',
     'holds',
     'inventory',
@@ -130,7 +132,17 @@ export const CLIENT_SCOPES = {
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
-  '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
+  // F3: the Survey tab reads the sizing form's labels, and a photo's place and time.
+  '/projects': [
+    'common',
+    'documents',
+    'fieldPhotos',
+    'files',
+    'projects',
+    'schedule',
+    'sizing',
+    'subsidy',
+  ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   '/settings': [
     'activity',

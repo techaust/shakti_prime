@@ -72,7 +72,7 @@ export function SurveyPanel({ view }: { view: ProjectSurveyViewDto }) {
         })}
         <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
           <dt className="text-text-muted text-sm">{t('remarks')}</dt>
-          <dd className="break-words">{remarks === undefined ? t('noRemarks') : remarks}</dd>
+          <dd className="break-words">{remarks ?? t('noRemarks')}</dd>
         </div>
       </dl>
       <section aria-labelledby="survey-photos" className="flex flex-col gap-2">
