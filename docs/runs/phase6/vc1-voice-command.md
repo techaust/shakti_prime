@@ -457,3 +457,33 @@ Reviewed `feat/vc1-voice-command` at `101fb5b9d` against `origin/main` `c23c630e
      The page showed "27 minutes left today". VC1's journey seed (`e2e/setup/voice-command.ts`, `fileAs`) opens a Command session per project for the Executive and the General Manager and ends it with `minutes: 0`, but V2's `app.record_voice_session()` (0194, on `main` long before VC1) records the most of the minutes given and the elapsed time rounded up, so each session ended 0.1 s after it opened counts 1 minute. On the slot database after the run: six Command sessions (Arvind Mehta and Sanjay Rathi, three each), each with `minutes` 1. The seed runs for all three projects, so the Executive starts every journey with 27 minutes, and `voice-start.png` (V2) was rewritten with "27 minutes left today" beside VC1's third mode. Not the merge: 0194, `voice.spec.ts` and VC1's seed are all as they were on `d0e43b1a5`.
 - **Pictures looked at** (not committed): `voice-command-cards` (four cards: a follow-up, an expired callback, the choice of two Ummed Jhajharia leads, a callback for Neha Saini) and `voice-command-gm` (a lead given to Neha Saini, confirmed) read as the brief says. `voice-start` changes on purpose with VC1's third mode, "Tell Shakti what to set up", but also with the leaked minutes; and that mode's radio sits about 2 px left of the other two, because its long hint wraps and the radio, with no `shrink-0` in its `flex` label (`voice-screen.tsx:354`, `:363`), shrinks.
 - **For the fix lane:** the spec's `#account-tasks` locator; the seed's sessions counting a minute each (for example, the seed's owner transaction putting each Command session's `minutes` back to 0, or the seed's sessions started outside today's window), so `voice.spec.ts` sees 30 minutes; and, if the lead agrees, `shrink-0` on the mode radio. Then the prep runs again from the journeys: each project on a fresh database, update and verify.
+
+### Integration prep continued, 02-12-2026, prep lane (cloud VM, worktree `/home/user/shakti-wt/vc1-voice-command`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+The lead's answer to the block above: fix the three findings and finish the prep. `origin/main` was still `30060024c` at this lane's start, so nothing more was taken in and no migration moved (0345 to 0348 stand).
+- **The three fixes**, each its own commit, pushed:
+  1. `e1d89a963`: `voice-command.spec.ts` reads the customer's Tasks section, `page.getByRole('region', { name: 'Tasks' })`, not its heading. The check now expects `For Neha Saini`, as `customers.tasks.forPerson` ("For {name}") writes it; the old `for …` would not have matched the section either.
+  2. `da25e5a38`: the journey seed (`e2e/setup/voice-command.ts`, `fileAs`) has the owner put each Command session's `minutes` back to 0 after `voice.session.record` ends it (`update voice_sessions set minutes = 0 where id = …`), so the Executive's and the General Manager's day stays at 30 minutes. Its comments say why.
+  3. `21cd3c71b`: `shrink-0` on the mode radio (`voice-screen.tsx:363`).
+- **Parts rerun** (the fixes touch lint, format, typecheck, unit, and the build the journeys start):
+  - `=== INTEGRATION PARTIAL (lint format typecheck)`: lint 7m23s, every step rc=0.
+  - `=== INTEGRATION PARTIAL (unit)`: contracts 355, db 198, domain 3606, web 1423 passed and 1 skipped, ui 107, tokens 146, copy-lint 17, voice 51, voice-agent 36, tally-connector 68 passed and 1 skipped.
+  - `=== INTEGRATION PARTIAL (build jsbudget)`: `Tasks: 2 successful, 2 total` (0 cached); "Every page is within its budget (105 pages)". The build holds the new radio class.
+- **Journeys and Linux baselines,** each project on a fresh database (`fresh-db.sh shakti-pg-vc1-voice-command 54331`), `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`, then a second fresh database without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 316 passed, 1 skipped (11.6m); 4 pictures | 316 passed, 1 skipped (11.2m), nothing changed |
+  | desktop-dark | 300 passed, 17 skipped (11.0m); 4 pictures | 300 passed, 17 skipped (10.2m), nothing changed |
+  | phone | 300 passed, 17 skipped (9.5m); 4 pictures | 300 passed, 17 skipped (9.1m), nothing changed |
+
+  `voice-command.spec.ts` (both cases) and `voice.spec.ts` passed in every run.
+- **The pictures** (each opened; `voice-start` measured against its old picture):
+  - New, VC1's own, in each project: `voice-command-cards` (a follow-up to confirm, an expired callback, the choice of two leads of one name, a callback for Neha Saini), `voice-command-decided` (put aside, expired, the chosen reading confirmed, the callback confirmed) and `voice-command-gm` (a lead given to Neha Saini, confirmed). Each project seeds its own lead names.
+  - `voice-start` (V2's), changed:
+    - Desktop, light and dark: the top 360 px are identical. VC1's third mode, "Tell Shakti what to set up", is added, and everything below it is the old picture moved down 68 px with no other difference. "30 minutes left today" as before.
+    - Phone: the third mode is added (90 px). In the old picture the first two mode radios were squeezed, since their hints wrap at 400 px; with `shrink-0` they are drawn at full size and their labels start about 3 px further right. The recording question and the rest moved down 90 px, with only the top edge of the disabled "Start talking" button differing (5 rows, subpixel).
+  - Committed: `fba610cc5` (desktop-light), `dcbd622ef` (desktop-dark), `bb7b5f128` (phone), each "test(e2e): vc1-voice-command's Linux baselines".
+- **For the lead:**
+  - The choice radio of VC1's own cards (`voice-commands.tsx:187`, `accent-accent mt-1 size-4`, in a `flex items-start` label) has the same missing `shrink-0`. On the phone, where a reading wraps onto two lines, it is drawn about 12 px wide against 16 px (the phone's `voice-command-cards` records it so). It is outside the three fixes named, so it is left as it is; fixing it changes that one phone picture.
+  - `main` moved during this lane to `e8073244f` (RP1a #361). It brings no migration, but `en.json` and the copy-lint config conflict with this branch, and its Reports menu entry changes the menu, so the branch needs `main` again before its pull request.
+  - The branch changes no checks file.
