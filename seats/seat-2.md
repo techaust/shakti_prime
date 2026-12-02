@@ -202,3 +202,11 @@ run_file: docs/runs/phase4/f3-field-jobs.md
 wait_for: none
 done_when: review: f3-field-jobs done
 note: Tier A review of F3 (built by seat 3), with the slice-reviewer's checklist and the phase4 design's F3 section: the field app's offline sync (F2's engine) for jobs, surveys, photos with place and time, signatures and arrivals; every pushed command is a domain command with its permission, company and conflict rule; the contacts show only the last four digits; a signature is read by people only; the arrival refuses anyone but a person; no Aadhaar or unmasked identity number reaches the phone, a log or a model; the jest suites and FLD-01's offline day; the web's Survey tab, signature line and arrival recorder with axe. Its 0343 corrected 0342's guards on the slot's database: say whether they should be folded at the prep. Run the security suite on your slot's database (it does not use integrate.sh's 54340, so it may run beside lane 367). Write the findings into the run file's Review section, then review: f3-field-jobs done.
+
+lane: 373
+role: prep
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: none
+done_when: report: dp1-privacy-rights prepped
+note: DP1's prep against today's main (its last prep was after #339; since then D2, F4, AU1, TC3, J9, FN5, J6, J4, J7, RP1a and the lint and chromium changes merged). Take origin/main (e8073244f or later) by a merge commit (slice-integration §5); renumber DP1's migrations after main's last (0344, or later if main moves) with journal times after main's. Its review item 12: AU1 and HP1 redefine the same objects; AU1 has merged, so check every function, check and key DP1 redefines against main's latest (app.platform_only_permissions(): J7's 0342 is the latest; the anonymisation scope and its triggers (AU1's 0323, VC1 not yet merged); the notice checks (AU1's 0322); the audit and export definers) and keep every line of main's latest body. Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: dp1-privacy-rights prepped.
