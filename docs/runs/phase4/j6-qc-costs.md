@@ -728,3 +728,73 @@ What the pictures show (I opened or measured each one against `main`'s):
 - **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps, and the cards after it move along: Design preview opens a new row on desktop, and the page is 108 pixels taller (2746 → 2854); the phone page is 110 taller (6780 → 6890).
 
 `qc-costs.spec.ts` (its four journeys) passes on all three projects, as do D2's, H3's and FN4's journeys.
+
+### Integration ahead-prep after FN5 (02-12-2026, cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/j6-qc-costs`, branch `prep/j6-qc-costs`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+**Verdict: prepped.** Every `integrate.sh` part ends INTEGRATION PARTIAL, and all three projects' journeys pass in the verify run with nothing written. The merge broke three things, each fixed: J6's `app.file_purpose_grant()` would have dropped F4's two purposes, three shared pages' script budgets and the `/leads` document budget.
+
+**Merges** ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice), premerge `3ec4b7808`, the prep after D2):
+1. `origin/main` at `7e0c3bd86` (#349 F4, #350), by the merge commit `5d855fe8b`.
+   - Code lists (`merge-union.py`, a plain union, J6's block then `main`'s; every hunk read): `contract-values.ts`, `schema/index.ts`, `command/registry.ts`, `state-machines/registry.ts`, `agent-refusals.test.ts`.
+   - `en.json` (`merge-json.py`): no key changed on both sides. `copy-lint.config.json` (`merge-copylint.py`).
+   - `05-database.md` by hand: J6's `qc_photo` line and F4's `attendance_selfie` and `expense_receipt` line both kept.
+   - From `main`: the six pictures both sides changed, `docs/data/`, the journal and snapshots 0317 to 0319, and `js-budget.json`, with J6's own two lines put back (the project page at 242 kB, `/settings/checklists` at 219 kB). J6's four shared-page raises of 01-12-2026 are dropped: F4 raised `/inventory/hubs`, `/inventory/serials/[id]`, `/inventory/stock/[entityId]/[itemId]` and `/imports/new` to the same sizes; `/admin/integrations` takes `main`'s 247 (J6's branch had 246).
+   - `pnpm install --offline --frozen-lockfile`.
+2. `prep/fn5-expense-approval` at `b7d51e411` (AU1, TC3, J9 and FN5), by the merge commit `d1ad2bb12`.
+   - Code lists (`merge-union.py`, after renaming the markers `>>>>>>> b7d51e411` to `>>>>>>> origin/main`; every hunk read): `e2e/setup/seed.ts` (J6's QC journeys, then FN5's expense approval journeys), `screens/audit.ts`, `events/catalogue.ts`, `schema/index.ts`, `enum-sync.test.ts`.
+   - `en.json` (`merge-json.py`): no key changed on both sides. `copy-lint.config.json` (`merge-copylint.py`, marker renamed the same way): 380 button keys, none twice.
+   - From FN5's prep: `docs/data/events.md` and two phone pictures (`project-page`, `schedule-visit-clash`). `js-budget.json` merged without a conflict: FN5's file with J6's two lines.
+   - `pnpm install --offline --frozen-lockfile`, then `node tools/integration/renumber-migrations.mjs b7d51e411 3ec4b7808`; `pnpm db:generate` "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs`.
+   - `.env` holds every key of `.env.example`, and every database URL stays on 54331.
+   - A typecheck right after the merge passed (12 of 12 tasks).
+
+**Migrations:** `0317_j6_qc_costs` → `0336`, `0318_j6_qc_costs_rls` → `0337`, `0319_j6_cost_write` → `0338`, after FN5's `0335_fn5_expense_guard_steps`.
+- Journal times come after 0335's (1796170581880 + 1, 2 and 3 seconds); the snapshot chain 0333 to 0338 links (each `prevId` the one before's `id`).
+- No stale `03xx_j6_*` file is left; the journal ends 0332 to 0335 (FN5), then 0336 to 0338 (J6).
+- The SQL is as written, except 0337's `app.file_purpose_grant()` (below).
+- `05-database.md` cites the new numbers in J6's eight lines (`app.project_qc_signed_off()`, the two definer rows, `qc_photo`, `vendors.kind`, `checklists`, `qc_inspections`, `project_cost_lines`); F4's and FN5's rows keep theirs. No code cites a number.
+
+**Every redefinition, against the merged tree's latest:**
+
+| Object | Latest before J6 | Result |
+|---|---|---|
+| `app.file_purpose_grant()` | F4's 0318 (adds `attendance_selfie`, written with `hr.attendance.record:own` and read with `hr.attendance.record`, and `expense_receipt`, written with `finance.expense.submit:own` and read with `finance.expense.submit`); AU1, TC3, J9 and FN5 leave it (FN5's 0333 says so) | **Clash, fixed** in `d1ad2bb12`: J6's 0337 was written from D2's 0306, so after F4 it would have dropped both of F4's purposes. 0337 now carries F4's four lines and names F4 in its comment; a diff against 0318's body shows only J6's two `qc_photo` lines. `purposes.ts` holds all three purposes. |
+| `files_purpose_check` | F4's 0317 (has `qc_photo`, `attendance_selfie`, `expense_receipt`) | J6 does not redefine it. |
+| `app.platform_only_permissions()`, `app.role_may_hold()` | J9's 0328 (after AU1's 0321 and TC3's 0325) | J6 redefines neither; `projects.cost.write` is a person's grant (Executive and Accounts). |
+| The notice and activity type checks | AU1's 0322 | J6 redefines none. |
+| `job_cost_entries` and its rules | FN5's 0332, 0333 | FN5's rules name no `project_cost_lines`, and J6 writes no `job_cost_entries`: no overlap. |
+| `vendors`, `projects`, `project_milestones` | J6's `vendors.kind`; J9's `visit_offers` keys on `projects` and `project_milestones` | No migration of F4, AU1, TC3, J9 or FN5 touches `vendors`; J9 adds foreign keys from its own table only. J6's five functions share no name with theirs. |
+| The matrix fixture's offsets | F4 and FN5 add rows on their own tables | J6's `0xa0` to `0xa2` are on its own three tables only. |
+
+**The shared lists:** no key twice in the testing lists (`ENTITY_TABLES` 134, `SHARED_TABLES` 20 and the rest), `FILE_PURPOSES` (26), the state machines (25 in use), the command registry (347), the event catalogue (114), `BOS_PREFIXES` (29), `CLIENT_SCOPES` (32 scopes), `nav.ts` (59 ids and links), the journey projects' numbers or the copy-lint button keys (380). `screens/audit.ts` names `catalogue.pump_curve.set` in two of its maps, as `main` does.
+
+**Fixed after a part ran, because the merge broke it:**
+- The first `audit build jsbudget gitleaks` run failed only `jsbudget`: `/inventory/hubs` 249.1 of 249, `/admin/integrations` 247.1 of 247, `/inventory/serials/[id]` 245.3 of 245. Each fits on FN5's prep; with J6's Checklists entry beside the menu entries of F4, TC3 and FN5 the shared shell goes over. Each raised by 1 kB with its reason (`a0a3430b6`).
+- The desktop-light update run failed one journey, `leads.spec.ts` "the leads list sends only the words its screen uses, within its weight (WEB-1)": "/leads sends 49.3 kB of HTML (gzip), over its document budget of 49 kB". J6's words and its Checklists entry beside F4's, TC3's and FN5's; the document budget raised to 50 kB with its reason (`4032764d4`). The verify runs pass it on all three projects.
+- `js-budget.json` is a checks file, so the owner's `checks-ok` is due, as it was.
+
+**`integrate.sh` in parts** (through `heavy.sh`, never the e2e step):
+- `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` on `d1ad2bb12`. Prettier found nothing.
+- `unit`: `=== INTEGRATION PARTIAL (unit)` on `d1ad2bb12`. contracts 349, db 197, domain 3513, web 1410 (1 skipped), field 68, tokens 146, ui 107, copy-lint 17, voice 49, voice-agent 23, tally-connector 68 (1 skipped).
+- `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)` on `d1ad2bb12`. db 86 files, 2734 passed; domain 140 files, 2061 passed; web 52 files, 595 passed (2 skipped). `db:verify`: "every migration is applied as it is on disk".
+- `audit build jsbudget gitleaks`: `=== INTEGRATION FAILED` on `d1ad2bb12` (`jsbudget` only, above), then `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` on `a0a3430b6`. The audit found nothing new (5 moderate, all ignored), the build passed, every page is within its budget (103 pages; the project page 235.6 of 242, `/settings/checklists` 212.8 of 219) and gitleaks found no leaks (201 commits).
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time, each run on a fresh slot database from `fresh-db.sh shakti-pg-j6-qc-costs 54331`):
+
+| Project | Update (`--update-snapshots=changed`) | Verify |
+|---|---|---|
+| desktop-light | 306 passed, 1 failed (the `/leads` document budget, fixed above), 1 skipped; 10 pictures written | 307 passed, 1 skipped, nothing written; committed `8f9ec3114` |
+| desktop-dark | 291 passed, 17 skipped; 10 pictures written | 291 passed, 17 skipped, nothing written; committed `2cd54327b` |
+| phone | 291 passed, 17 skipped; 6 pictures written | 291 passed, 17 skipped, nothing written; committed `33d22b721` |
+
+What the pictures show (I opened or measured each one against FN5's prep, and J6's own against the prep after D2):
+- **The menu (desktop, five a project):** `design`, `admin-agents`, `integration-health`, `stock-hubs` and `settings-pipelines` change only in the Executive's menu mask, 34 pixels taller (8,2074 to 231,2108) for J6's Checklists entry, on top of FN5's pictures.
+- **J6's own (desktop):** `qc-engineer` changes only in the same menu band (8,340 to 231,374); `qc-waiting` is 14 pixels taller (800 → 814) because J9's "Book a visit for … on the visit schedule" link now sits above the tabs, with the same menu band. On phone `qc-waiting` shows the same link above the tabs.
+- **Roles (all three projects):** `roles` counts 83 permissions for the Executive (82 on FN5's prep) and 31 for Accounts (30): J6's `projects.cost.write`.
+- **Home (all three projects):** `home-executive` shows the Quality checklists card after Project steps; Design preview opens a new row on desktop, 108 pixels taller (2874 → 2982); the phone page is 110 taller (7110 → 7220).
+- **Phone `project-page`** (J1's): J6's Quality checks tab beside Steps, under J9's link (FN5's picture had Steps alone).
+- **J9's `visit-book-from-free-times`:** desktop (both themes) 35 pixels taller (872 → 907): the dialog is captured whole with its bottom padding, and the first suggested time is no longer drawn hovered; the words and the times are the same. Phone is 1 pixel shorter (1177 → 1176). J6 changes nothing in the visit dialog; the pictures were written fresh and each verify run passed them, so they hold on this tree. The cause (the page behind the dialog is longer with J6's menu entry and project tab) is my reading, not proven.
+- **Phone `schedule-visit-clash`** (J5's): 1 pixel taller (1008 → 1009), the dialog's words the same; only the masked areas behind it moved.
+
+`qc-costs.spec.ts` (its four journeys) passes on all three projects, as do the journeys of F4, AU1, TC3, J9 and FN5.
+
+**Tree:** the pictures' commit `33d22b721` has the tree `546a207956b68d3789a9d4101b8e510d9ee7ce56`; the tree after this entry is in the commit "report: j6-qc-costs ahead-prepped" (`git rev-parse prep/j6-qc-costs^{tree}`).
