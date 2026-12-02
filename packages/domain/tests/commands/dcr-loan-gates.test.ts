@@ -120,10 +120,11 @@ async function gain(itemId: string, serialNos: readonly string[]): Promise<void>
   );
 }
 
+/** A quantity of an untracked item, at a cost, so a transfer of it has a value. */
 async function gainQty(itemId: string, qty: string): Promise<void> {
   await asPrincipal(manager, ({ tx }) =>
     stockMove(tx, [
-      { reason: 'adjust_gain', entityId: E, itemId, toBinId: s.binA, qty, unitCost: null },
+      { reason: 'adjust_gain', entityId: E, itemId, toBinId: s.binA, qty, unitCost: '10.00' },
     ]),
   );
 }
@@ -286,8 +287,14 @@ afterAll(async () => {
 
 describe('the dispatch waits for the order’s loan (CRM-08)', () => {
   let item: string;
+  let lenderId: string;
   beforeAll(async () => {
     item = await module({ isDcr: false, tracked: false });
+    lenderId = newId();
+    await asMigrator(
+      (m) => m`insert into lenders (id, entity_id, name, created_by)
+        values (${lenderId}, ${E}, ${`J8 suite bank ${f.tag}`}, ${exec.id})`,
+    );
   });
 
   async function loanOrder(): Promise<{ orderId: string; dispatchId: string; loanId: string }> {
@@ -296,7 +303,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
     const loan = await run<{ id: string }>(exec, createCustomerLoan, {
       entityId: E,
       orderId,
-      lenderName: 'J8 suite bank',
+      lenderId,
       amount: '150000.00',
     });
     const dispatchId = await readyDispatchOf(orderId, { [item]: '1' });
@@ -319,7 +326,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
       readDispatchGates(ctx, { entityId: E, dispatchId }),
     );
     expect(gates.loan).toEqual({ dispatch: 'pending', loanState: 'sanctioned', reason: null });
-    expect(JSON.stringify(gates)).not.toMatch(/150000|J8 suite bank/);
+    expect(JSON.stringify(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
     await run(exec, disburseCustomerLoan, { entityId: E, loanId });
     const out = await depart(dispatchId);
     expect(out.state).toBe('in_transit');
@@ -552,8 +559,8 @@ describe('the receipt records a DCR line’s certificate number', () => {
     const panel = await module();
     const plain = await module({ isDcr: false });
     const po = await sentOrder([
-      { itemId: panel, qty: '2', rate: '9000' },
-      { itemId: plain, qty: '1', rate: '9000' },
+      { itemId: panel, qty: '2', rate: '900' },
+      { itemId: plain, qty: '1', rate: '900' },
     ]);
     const lines = Object.fromEntries(
       (
@@ -602,7 +609,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
 
   it('app.serial_dcr_receipt() takes only the caller’s own receipt, and only serials without a number', async () => {
     const panel = await module();
-    const po = await sentOrder([{ itemId: panel, qty: '2', rate: '9000' }]);
+    const po = await sentOrder([{ itemId: panel, qty: '2', rate: '900' }]);
     const [poLine] = await asMigrator(
       (m) => m<{ id: string }[]>`select id from po_lines where po_id = ${po.id}`,
     );
@@ -669,28 +676,34 @@ describe('inventory.serial.dcr_certificate.set', () => {
   });
 
   it('records each serial’s number before and after, the number kept whole', async () => {
-    // A number of twelve digits that passes the Aadhaar check stays whole: it is a reference.
-    const first = await setCertificate(manager, ids, '234567890124');
+    const first = await setCertificate(manager, ids, 'DCR/J8/2026/006');
     expect(first.changed.sort()).toEqual([...ids].sort());
     const second = await setCertificate(manager, ids, 'DCR/J8/2026/007');
     expect(second.changed).toHaveLength(2);
     const rows = await asMigrator(
-      (m) => m<{ aggregateId: string; before: unknown; after: unknown }[]>`
-        select aggregate_id as "aggregateId", before_json as before, after_json as after
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after
           from audit_logs
          where command = 'inventory.serial.dcr_certificate.set' and aggregate_id = ${ids[0] ?? ''}
          order by created_at, id`,
     );
     expect(rows).toHaveLength(2);
     expect(rows[0]?.before).toMatchObject({ dcrCertificateNo: null });
-    expect(rows[0]?.after).toMatchObject({ dcrCertificateNo: '234567890124' });
-    expect(rows[1]?.before).toMatchObject({ dcrCertificateNo: '234567890124' });
+    expect(rows[0]?.after).toMatchObject({ dcrCertificateNo: 'DCR/J8/2026/006' });
+    expect(rows[1]?.before).toMatchObject({ dcrCertificateNo: 'DCR/J8/2026/006' });
     expect(rows[1]?.after).toMatchObject({
       dcrCertificateNo: 'DCR/J8/2026/007',
       reason: 'Number read again from the certificate',
     });
     // The same number again changes nothing.
     expect((await setCertificate(manager, ids, 'DCR/J8/2026/007')).changed).toEqual([]);
+    // A number of twelve digits that passes the Aadhaar check is a reference, kept whole.
+    await setCertificate(manager, ids, '234567890124');
+    const kept = await asMigrator(
+      (m) => m<{ no: string }[]>`
+        select dcr_certificate_no as no from serials where id = ${ids[0] ?? ''}`,
+    );
+    expect(kept[0]?.no).toBe('234567890124');
   });
 });
 
