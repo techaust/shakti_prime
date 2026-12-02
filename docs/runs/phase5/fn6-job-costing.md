@@ -418,3 +418,47 @@ Reviewed `git diff origin/main...feat/fn6-job-costing` at 6638300af (merge base 
 - `qc-costs.spec.ts` was not run here. The builder reports its functional steps passed but its pictures differed on that VM.
 - The layout (item 7): no Linux baseline or builder picture is committed, so I looked at no screenshot.
 - I did not run `pnpm build`, `js-budget`, `copy-lint`, the whole-repository lint or typecheck. I relied on the builder's report for them, and nothing under `apps/web` changed after it.
+
+## Integration
+
+### Integration prep against `main` `31917c5b4`, 02-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/fn6-job-costing`, Postgres 54332, app 3032; `integrate.sh` on 54340): blocked
+Opus 5.5 at high. `main` `31917c5b4` (J4 #357, Chromium 158 #342, the lint parts #358 and #360) was taken in by the merge commit `35ec01b97`, from the pre-merge commit `62b500a18` (saved in `../fn6-job-costing-premerge.sha`), as slice-integration §5 says. **`main` has since moved to `30060024c` (J7 #359, migrations 0341 to 0344)**: J7 is not in this branch, and FN6's two migrations now share J7's numbers, so the next take of `main` moves them to 0345 and 0346.
+- **Conflicts:** six. `en.json` through `merge-json.py` (no key changed on both sides). The generated data documents and the migration meta took `main`'s side; `renumber-migrations.mjs` and `db:docs` rewrote them. Every list merged with no marker, so each was checked below.
+- **`js-budget.json`:** no conflict; both sides' entries are there (`main`'s `/projects/subsidy` and `/price-master` at 254, FN6's two pages and `/converting` at 214).
+- **`.env`:** has every key of `.env.example`; every URL stays on 54332.
+
+**Migrations:** `pnpm install --offline --frozen-lockfile` first, then `renumber-migrations.mjs origin/main 62b500a18`:
+- 0339_fn6_job_costing → **0341**
+- 0340_fn6_job_costing_rls → **0342**
+
+Their journal times are 1796198257543 and 1796198270990, after J4's 0340 (1796170586880). `pnpm db:generate` reported "No schema changes, nothing to migrate". DATABASE's three FN6 citations (the two definer rows and `job_budgets`) now name 0341 and 0342; J4's 0339 and 0340 citations are untouched.
+
+**Redefinitions checked against `main`'s latest:**
+- FN6's migrations create eight functions (`app.job_cost_entry_add`, `app.job_cost_from_movement`, `app.job_cost_from_charge`, `app.warranty_claim_order`, `app.job_cost_from_warranty`, `app.job_budget_take`, `app.job_budget_on_confirm`, `app.job_costs_backfill`), five triggers, the table `job_budgets` with its checks and keys, the index `sales_orders_entity_confirmed_idx` and the check `job_cost_entries_amount_check`. No name among them appears in any of `main`'s migrations 0000 to 0340.
+- FN6 redefines nothing: not D2's, R3's, J6's or TC3's definers, FN5's `app.expense_claim_cost_entries()`, `app.stock_move()` or `app.platform_only_permissions()`. It alters no table but `job_budgets`, adds `job_cost_entries_amount_check` beside FN5's checks, and attaches triggers to `stock_movement_costs`, `project_cost_lines`, `warranty_claim_costs` and `sales_orders`.
+- FN5's checks keep every value FN6 writes: `job_cost_entries_type_check` (0332) allows `material`, `labour`, `expense`, `warranty` and `other`, which are all FN6 writes; its `ref_type` values (`dispatch`, `project_cost_line` and `warranty_claim`) match `job_cost_entries_ref_type_check`'s pattern; `job_cost_entries_target_check` holds (one of `project_id` or `so_id`).
+- J4's 0339 and 0340 create only J4's own five functions and three tables. They touch none of FN6's source tables or objects.
+- Matrix fixture: FN6 adds no `per(e, …)` offset (its `job_budgets` row is keyed by the dealer order 0x32). J4's 0xd8 to 0xdb are its own, and its cancelled project on order 0x32 does not meet FN6's budget row. The repeated `per(e, …)` constants are the same set as on `main` (separate blocks).
+- Shared lists grepped for a key used twice, none found: `ENTITY_TABLES` and the other testing arrays; `nav.ts` (61 ids and hrefs); `en.json` and `js-budget.json` by raw parse; the journey numbers (FN6's `JRN/SO/2098-99/0901`, `JRN/PRJ/2098-99/0901`, dispatch 9701 and its `JRN-JOB-*` codes are its own); the fixed-id prefixes (FN6's `0000e2f6`, J4's `0000e2e4`). The object-literal lists are checked by TypeScript.
+- Typecheck right after the merge: 12 of 12.
+
+**What the merge broke:** nothing found.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, all on `35ec01b97`):
+- **`install lint format copylint generated typecheck`:** `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`. Counts: contracts 349; db 197; domain 3,534; web 1,418 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 49; voice-agent 23; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`. db 88 files, 2,851 tests; domain 142 files, 2,090; web 52 files, 595 (2 skipped). `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`:** `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored). jsbudget: "Every page is within its budget (106 pages)": `/finance/job-costs` 234.5 of 247 kB, `/finance/job-costs/[orderId]` 232.6 of 245, `/converting` 213.0 of 214, `/price-master` 253.3 of 254, `/leads` 250.9 of 252. gitleaks: 21 commits, no leaks.
+
+**Journeys and Linux baselines: blocked on desktop-light's update run.** `fresh-db.sh shakti-pg-fn6-job-costing 54332`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed`: 315 passed, 1 skipped, **2 failed** (each on its retry as well):
+```
+✘ [desktop-light] › e2e/targets.spec.ts:223:3 › the Executive’s home › shows quotes and orders per company and for the group, and the pipeline, with no margin
+✘ [desktop-light] › e2e/targets.spec.ts:301:3 › the snapshot company’s Executive › sees the quotes, the orders and the pipeline of the company
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator:  getByText(/margin|profit/i)
+    Expected: 0
+    Received: 1
+```
+- **The cause is FN6's own menu entry, not the merge.** The element found is the menu's Job costs link: `link "Job costs What each job cost against its budget, what it earned and its margin."`. Its description is FN6's `nav.financeJobCosts` text in `en.json`, the same before the merge. `targets.spec.ts` has not changed since #291 (24-11-2026), on either side.
+- An Executive holds `finance.cost.read` and so sees the entry, and the home test forbids any "margin" or "profit" text on the page, the menu included. The fix is the slice's: either FN6's menu description loses the word "margin", or the targets test reads only the page's main area. Which one is for the lead to decide; I changed neither.
+- Under the rule for this lane, I made no picture commit. The update run's changes were set aside because nothing was verified: 14 changed and 4 new (FN6's `job-costs-list`, `job-cost-sheet`, `job-costs-tab` and `job-costs-by-engineer`). The changed ones are menu screens (`design`, `admin-agents`, the catalogue's four, `finance-order-payments-accounts`, `integration-health`, `stock-hubs`, `settings-pipelines`, `price-master-executive`, `home-accounts`, `warranty-list`) and `qc-costs`'s `costs-tab`. I opened `costs-tab`: it grows from 800 to 875 px for FN6's "This job's figures" summary on the project's Costs tab, as intended. desktop-dark and phone were not run.
