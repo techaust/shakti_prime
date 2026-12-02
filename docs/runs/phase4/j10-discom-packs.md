@@ -335,3 +335,41 @@ The `audit.write_failed` lines in the domain log come from the suites' own denie
 - `pnpm build` and `js-budget` were not run again.
 
 **Notes (not findings):** `packages/db/tests/security/files.test.ts` 59 carries the J10 comment on the `challan_pdf` line instead of above `discom_pack_pdf`. `app.attach_discom_pack()` could also require `p_file = p_pack`, since the worker names the file after the pack (defence in depth; only the worker calls it). The design's "files it as the gate's document" and "the customer's masked documents" are replaced by the brief's own table and labels-only documents, and the Built record says so. J8's DCR certificate number is a named follow-up.
+
+## Integration
+
+### Integration prep, 02-12-2026, seat prep lane (cloud VM, worktree `/home/user/shakti-wt/j10-discom-packs`, Postgres 54331, app 3031; integrate.sh on 54340)
+Took `main` `e8073244f` (#342 `@sparticuz/chromium` 158, #359 J7 document collection on WhatsApp, #360 the domain source's lint part, #361 RP1a the report library) into the branch from `04c7eec3d` (saved in `../j10-discom-packs-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `868733c50`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile` worked; the lockfile is `main`'s.
+- **Migrations:** `renumber-migrations.mjs origin/main 04c7eec3d` moved `0341_j10_discom_packs` to `0345`, `0342_j10_discom_packs_rls` to `0346` and `0343_j10_review_fixes` to `0347`, after `main`'s last (`0344_j7_review_fixes_rls`). Each file's SQL is as on the branch; no stale file of an earlier renumbering was left. The journal times (`1796204449676`, `1796204464444`, `1796218358184`) come after `main`'s last (`1796170590880`), the snapshots 0341 to 0344 are `main`'s, and the chain runs on from 0344's id (`5db25cd9`) through 0345, 0346 and 0347. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` run twice, the second time after the document edit below.
+- **Conflicts and how they were settled:**
+  - `tools/copy-lint/copy-lint.config.json`: `merge-copylint.py` (J10's `preparePack`, `openPack`, `prepareAgain` and RP1a's `reportsLink`, `openAgeing`, `fileSubmit` all kept; no key twice).
+  - `apps/web/messages/en.json`: `merge-json.py`, no key changed on both sides.
+  - `packages/domain/src/command/registry.ts`: `merge-union.py`, two hunks, J10's imports and entries then RP1a's.
+  - `apps/web/src/i18n/client-namespaces.ts`, by hand: `/projects` keeps J7's comment and list with J10's `discomPacks` added.
+  - `docs/data/*` and `packages/db/migrations/meta/*`: `main`'s side, then the renumbering and `db:docs` rewrote them.
+- **Documents:** `docs/05-database.md` cites 0346 for `app.request_discom_pack()`, `app.attach_discom_pack()`, `app.discom_pack_for_print()` and `app.discom_packs_guard()`, and 0345 for the `discom_packs` row (were 0342 and 0341). No other document cites J10's migration numbers.
+- **Redefinitions checked against `main`'s latest:**
+  - `files_purpose_check` (0345): `main`'s latest is F4's 0317 (FN5's 0333 leaves it as it is, and J7 does not touch it). J10's list is that list, every purpose kept, plus `discom_pack_pdf` (`NOT VALID`).
+  - `app.file_purpose_grant()` (0346): `main`'s latest is J6's 0337 (J7 does not redefine it). J10's body is 0337's with the one line `when 'discom_pack_pdf' then 'files.process:entity'` under `write`; `diff` shows nothing else.
+  - `app.platform_only_permissions()`: J10 does not redefine it (`main`'s latest, J7's 0342, stays).
+  - Policies on `files`: J10 adds only `files_discom_pack_read` (0346, redefined in 0347 for `discom_pack_pdf`). J7's `files_document_intake_read` (0342, `customer_document` only) and every other policy on `files` stay; the restrictive ones (`files_opening_cost`, `files_customer_document_insert`, `files_dispatch_people`) are untouched by either side.
+  - `discom_packs_read` and `files_discom_pack_read` (0347): J10's own (0346's lines plus the person and customer-read lines); `main` defines neither.
+  - `grant execute on function app.request_is_person() to app_reader` (0347): `main`'s latest definition is 0190 (revoked from `public` and `readonly_reporter`), and no migration on `main` grants it to `app_reader`; J7 does not redefine it. The grant only adds.
+  - Keys: `subsidy_gates_id_project_entity_unique` (0345) on J4's table, which J7 does not touch; J10's foreign keys are on its own `discom_packs`. No J10 function shares a name with one of J7 or RP1a.
+- **Keys used twice:** none in the copy-lint buttons, `en.json`, the registry, `ENTITY_TABLES`, `enum-sync`, `grants`, reader parity or the agent refusal inputs. The matrix fixture's J10 offsets `0xdc` and `0xdd` are used nowhere on `main`; the five dispatch tables listed twice in the fixture are `main`'s own, as on `main`.
+- **Typecheck right after the merge** (`turbo run typecheck`, through `heavy.sh`): `Tasks: 12 successful, 12 total`.
+- **Nothing broke in the merge**; no fix and no Prettier commit were needed.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, rc=0:
+  - contracts 349 passed (27 files);
+  - db 199 passed (16 files);
+  - domain 3,560 passed (141 files);
+  - web 1,442 passed, 1 skipped (196 files);
+  - ui 107 passed (11 files); tokens 146 passed (3); copy-lint 17 passed (1); voice 49 passed (5); voice-agent 23 passed (5); tally-connector 68 passed, 1 skipped (11).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, rc=0:
+  - db 2,797 passed (89 files);
+  - domain 2,170 passed (146 files);
+  - web 597 passed, 2 skipped (53 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, rc=0: audit "5 ignored: 5 moderate" (all already accepted); build `Tasks: 2 successful, 2 total`; js-budget "Every page is within its budget (107 pages)", `js-budget.json` unchanged; gitleaks "18 commits scanned ... no leaks found".
