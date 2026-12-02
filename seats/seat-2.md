@@ -186,3 +186,11 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: none
 done_when: report: vc1-voice-command prepped
 note: VC1's prep continues (lane 361 blocked at the slice's own journey; parts 1–4 passed on 90471cbba). Fix the three things the prep found, each its own commit: voice-command.spec.ts reads the Tasks section (page.getByRole('region', { name: 'Tasks' }) or the section by aria-labelledby), not its heading; the journey seed's Command sessions leave the Executive's and the General Manager's minutes for today as they were (put each seeded session's minutes back to 0 in the seed's owner transaction, or start them outside today's window), so voice.spec.ts sees 30 minutes left; shrink-0 on the mode radio in voice-screen.tsx (:354, :363). If main has moved past 30060024c, take it in first (renumber after its last). Rerun the parts those fixes touch (lint, typecheck, unit), then the journeys and the Linux baselines, each project on a fresh database, update then verify; voice-start changes only for the third mode. Report: vc1-voice-command prepped.
+
+lane: 367
+role: prep
+branch: feat/j10-discom-packs
+run_file: docs/runs/phase4/j10-discom-packs.md
+wait_for: none
+done_when: report: j10-discom-packs prepped
+note: J10's first prep against main (the lead accepted its fix round 04c7eec3d; no re-check). Take origin/main (e8073244f, RP1a #361, or later) by a merge commit (slice-integration §5): J10's migrations (0341–0343 on the branch) move after main's last (0344, J7's) with renumber-migrations.mjs and journal times after main's. Check every function, check, policy and key J10 redefines against main's latest: files_purpose_check and app.file_purpose_grant() (J6's 0337, or J7's if later: keep every purpose of main and add J10's), app.platform_only_permissions() if touched (J7's 0342 is the latest), the policies on files (J7's files_document_intake_read and the others stay). Then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: j10-discom-packs prepped.
