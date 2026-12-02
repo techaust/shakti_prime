@@ -210,3 +210,11 @@ run_file: docs/runs/phase5/hr3-incentives.md
 wait_for: none
 done_when: report: hr3-incentives prepped
 note: HR3's first prep against main (re-checked by the lead, ec9fd4d95: nothing blocks). Take origin/main (30060024c, J7 #359, or later) by a merge commit (slice-integration §5): HR3's migrations move after main's last (0344) with renumber-migrations.mjs and journal times after main's; check every function, check and key HR3 redefines against main's latest (TC3's recon_link and recon_undo (0325) and settleOrder if touched, app.platform_only_permissions() (J7's 0342 is the latest: J9's list plus documents.classify), FN5's checks, the notice checks (AU1's 0322)); then every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: hr3-incentives prepped.
+
+lane: 365
+role: fix
+branch: feat/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: report: j8-dcr-loan-gates fixes
+note: J8's fix round from the lead's review (111ecc8a4: no critical, high or medium). Fix findings 1 (a badly shaped certificate gets its own sentence, not the serial-number one), 2 (material delivered with no panel sent yet gets its own sentence, not the dispatch's) and 4 (DATABASE §4.1 names the migration number, not "J8"), each with its test where it has one. Finding 3 is decided by the lead: the audit keeps redacting a 12-digit run (it is Aadhaar-shaped, and Aadhaar numbers are never logged); mark it "decided: kept" in the Status column and say so in the Built note. Do not merge main. Run the touched suites through heavy.sh, then report: j8-dcr-loan-gates fixes. The lead reads the diff; no re-check.
