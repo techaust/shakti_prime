@@ -139,6 +139,24 @@ export interface CompleteCall extends CallBase {
   }[];
 }
 
+/**
+ * The text a call sends the model: its instructions and its question masked, and each piece of
+ * data from outside labelled as data (and masked by `labelUntrusted`). The run trace (AU1) keeps
+ * exactly this, so it holds nothing the model did not see.
+ */
+export function modelPrompt(call: Pick<CompleteCall, 'system' | 'untrusted' | 'question'>): {
+  system: string;
+  prompt: string;
+} {
+  return {
+    system: maskForModel(call.system),
+    prompt: [
+      ...(call.untrusted ?? []).map((d) => labelUntrusted(d.source, d.text)),
+      maskForModel(call.question),
+    ].join('\n\n'),
+  };
+}
+
 export interface CompleteResult {
   text: string;
   model: string;
@@ -422,11 +440,7 @@ export function createAiProvider(deps: AiProviderDeps): AiProvider {
       if (claude === undefined) throw unavailable('ANTHROPIC_API_KEY is not set');
       const model = modelOf(call.model, DEFAULT_CLAUDE_MODEL);
       await breakerClosed('anthropic');
-      const system = maskForModel(call.system);
-      const user = [
-        ...(call.untrusted ?? []).map((d) => labelUntrusted(d.source, d.text)),
-        maskForModel(call.question),
-      ].join('\n\n');
+      const { system, prompt: user } = modelPrompt(call);
       const maxTokens = call.maxTokens ?? 1024;
       const documents = call.documents ?? [];
       const tools = call.tools ?? [];

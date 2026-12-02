@@ -109,13 +109,35 @@ describe('resolveAgentConfig', () => {
     ).toEqual({ autonomy: 'needs_approval', source: 'agent_group', automaticHeld: false });
   });
 
-  it('reports a stored Automatic as Needs approval while Automatic is not available', () => {
+  it('applies Automatic only as the sign-off sets it: one action type in one company (AU1)', () => {
     const rows = [row({ actionType: TASK, entityId: 1, autonomy: 'automatic' })];
     expect(appliedAutonomy(rows, 'agent:copilot', TASK, 1)).toEqual({
-      autonomy: 'needs_approval',
+      autonomy: 'automatic',
       source: 'action_company',
-      automaticHeld: true,
+      automaticHeld: false,
     });
-    expect(resolveAgentConfig(rows, 'agent:copilot', TASK, 1).autonomy).toBe('needs_approval');
+    expect(resolveAgentConfig(rows, 'agent:copilot', TASK, 1).autonomy).toBe('automatic');
+  });
+
+  it('reports a stored Automatic anywhere else as Needs approval', () => {
+    for (const stored of [
+      row({ entityId: 1, autonomy: 'automatic' }),
+      row({ actionType: TASK, autonomy: 'automatic' }),
+    ]) {
+      expect(appliedAutonomy([stored], 'agent:copilot', TASK, 1)).toMatchObject({
+        autonomy: 'needs_approval',
+        automaticHeld: true,
+      });
+    }
+    // A command for people only never runs on its own (the Co-pilot's WhatsApp template).
+    const template = 'messaging.template.request';
+    expect(
+      appliedAutonomy(
+        [row({ actionType: template, entityId: 1, autonomy: 'automatic' })],
+        'agent:copilot',
+        template,
+        1,
+      ),
+    ).toMatchObject({ autonomy: 'needs_approval', automaticHeld: true });
   });
 });

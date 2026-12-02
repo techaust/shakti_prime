@@ -31,6 +31,7 @@ interface NoticeRow extends Record<string, unknown> {
   customer_name: string | null;
   quote_no: string | null;
   order_no: string | null;
+  company_name: string | null;
 }
 
 /**
@@ -54,7 +55,10 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and qt.entity_id = p.entity_id) as quote_no,
            (select so.so_no from sales_orders so
              where p.subject_type = 'sales_order' and so.id = p.subject_id
-               and so.entity_id = p.entity_id) as order_no
+               and so.entity_id = p.entity_id) as order_no,
+           -- AU1: an agent notice names the company it is about.
+           (select e.brand_name from entities e
+             where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -100,6 +104,9 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         customerName: r.customer_name,
         quoteNo: r.quote_no,
         orderNo: r.order_no,
+        agent: payload.agent ?? null,
+        actionType: payload.actionType ?? null,
+        companyName: r.company_name,
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });

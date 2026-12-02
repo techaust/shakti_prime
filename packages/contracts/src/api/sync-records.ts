@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { ItemCategorySchema, ItemUnitSchema } from '../catalogue/enums';
+import { ItemCategorySchema, ItemUnitSchema, MoneySchema } from '../catalogue/enums';
 import { SegmentSchema, SiteTypeSchema } from '../crm/enums';
 import { SubsidySchemeSchema } from '../crm/sizing';
+import { ExpenseClaimStateSchema, ExpenseLineDto } from '../finance/expenses';
+import { AttendanceSiteKindSchema } from '../hr/attendance';
 import { EntityIdSchema, IdSchema } from '../ids';
 import {
   MilestoneStateSchema,
@@ -17,7 +19,8 @@ import type { SyncCollection } from './sync';
  * pull's `upsert` carries as `record` and a conflict as `server`, each strict, so nothing beyond
  * what the phone keeps leaves the server. The record's id travels beside it in the envelope. F2
  * contracts `projects`, `project_milestones`, `customer_sites` and `reference`; each later slice
- * adds its own collection's record here with its collection.
+ * adds its own collection's record here with its collection (F4: `attendance_sites`,
+ * `expense_claims`).
  */
 
 const Instant = z.iso.datetime();
@@ -116,12 +119,46 @@ export const SyncReferenceRecord = z.discriminatedUnion('kind', [
 ]);
 export type SyncReferenceRecord = z.infer<typeof SyncReferenceRecord>;
 
+/**
+ * F4: an office or hub of a company the person works in, with its geofence, so the app shows the
+ * distance to it offline. An archived one stays, marked, so a place taken off the list leaves the
+ * screens without a full pull.
+ */
+export const SyncAttendanceSiteRecord = z
+  .object({
+    entityId: EntityIdSchema,
+    name: z.string().min(1),
+    kind: AttendanceSiteKindSchema,
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    radiusM: z.number().int().min(1),
+    archived: z.boolean(),
+  })
+  .strict();
+export type SyncAttendanceSiteRecord = z.infer<typeof SyncAttendanceSiteRecord>;
+
+/** F4: one of the person's own expense claims, with its lines. */
+export const SyncExpenseClaimRecord = z
+  .object({
+    entityId: EntityIdSchema,
+    state: ExpenseClaimStateSchema,
+    total: MoneySchema,
+    submittedAt: Instant.nullable(),
+    createdAt: Instant,
+    lines: z.array(ExpenseLineDto),
+  })
+  .strict();
+export type SyncExpenseClaimRecord = z.infer<typeof SyncExpenseClaimRecord>;
+
 /** Each collection's record, for the collections built so far. */
 export const SYNC_RECORD_SCHEMAS = {
   projects: SyncProjectRecord,
   project_milestones: SyncMilestoneRecord,
   customer_sites: SyncSiteRecord,
   reference: SyncReferenceRecord,
+  // F4 attendance and expense capture.
+  attendance_sites: SyncAttendanceSiteRecord,
+  expense_claims: SyncExpenseClaimRecord,
 } as const satisfies Partial<Record<SyncCollection, z.ZodType>>;
 export type BuiltSyncCollection = keyof typeof SYNC_RECORD_SCHEMAS;
 

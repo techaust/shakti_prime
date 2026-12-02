@@ -1,22 +1,33 @@
 import {
   CONCIERGE_ACTION_TYPES,
   CONCIERGE_PROPOSAL_KINDS,
+  ConciergeReplyBodySchema,
   DomainError,
+  type VisitOfferDto,
   type AgentRunDto,
   type ConciergeProposalKind,
   type WhatsAppHandoffReason,
 } from '@shakti/contracts';
 import { createHash } from 'node:crypto';
-import { executeQuery } from '../../command/execute';
+import { executeCommand, executeQuery } from '../../command/execute';
+import { bindVisitOffer } from '../../commands/projects/visit-bind';
+import { offerVisit } from '../../commands/projects/visit-offer';
+import { proposeVisit } from '../../commands/projects/visit-propose';
 import { istCalendarDate } from '../../numbering/financial-year';
 import type { KeyValue } from '../../ports/key-value';
 import { AGENT_DEFAULTS } from '../agent-defaults';
 import { loadAgentConfig, type ResolvedAgentConfig } from '../config';
 import { maxCostInPaise } from '../models';
 import type { SpendCap } from '../provider';
-import { agentPrincipal, runAgentStep, type AgentStepDeps, type RunModel } from '../runtime';
+import {
+  agentPrincipal,
+  agentStepKey,
+  runAgentStep,
+  type AgentStepDeps,
+  type RunModel,
+} from '../runtime';
 import { conciergeFilterFacts } from './facts';
-import { filterConciergeAnswer, type ConciergeVerdicts } from './filter';
+import { filterConciergeAnswer, type ConciergeFilterFacts, type ConciergeVerdicts } from './filter';
 import { conciergeMayRun } from './availability';
 import { buildConciergePrompt, type ConciergePrompt } from './prompt';
 import { readConciergeChat, readConciergeFacts, type ConciergeSkip } from './read-facts';
@@ -51,6 +62,12 @@ export interface ConciergeDeps extends AgentStepDeps {
    * model is asked; unbounded when left out.
    */
   timeLeft?: () => number;
+  /**
+   * J9: the reply that sends the customer the times the visit tool offered, in the message
+   * catalogue's words (the worker's). Left out, the offer is still kept and the model's own reply
+   * stands.
+   */
+  visitOfferWords?: (offers: readonly VisitOfferDto[]) => string;
 }
 
 export interface ConciergeRunInput {
@@ -192,6 +209,91 @@ async function withinRuns(input: ConciergeRunInput, now: Date, kv: KeyValue): Pr
   return runs <= AGENT_DEFAULTS.concierge.runsPerThreadDay;
 }
 
+/** The idempotency key of the visit tool's step for one event: one offer or pick per message. */
+export const conciergeVisitKey = (eventId: string): string =>
+  agentStepKey(eventId, 'agent:concierge', 'projects.visit');
+
+/** The refusals the visit tool can meet: the chat then goes to people, who arrange the visit. */
+const VISIT_REFUSALS: ReadonlySet<string> = new Set([
+  'validation_failed',
+  'forbidden',
+  'not_found',
+  'conflict',
+]);
+
+/**
+ * J9: the visit tool's step of a run (docs/03-roadmap-appendix/phase4.md §8.2), as the Concierge
+ * in the run bound to the chat, once per message (`conciergeVisitKey()`): an offer of free times
+ * for a project the run listed, whose times then make the reply in the catalogue's words; or the
+ * customer's pick of the open offer, recorded as a proposed visit a person confirms. When the
+ * finder has no free time, or the pick is refused (lapsed, taken, not sent, a clash since), the
+ * chat goes to people. Nothing of the customer's words reaches the tool: only a project the run
+ * read and an offer's own id.
+ */
+async function useVisitTool(
+  verdicts: ConciergeVerdicts,
+  input: ConciergeRunInput,
+  facts: ConciergeFilterFacts,
+  deps: ConciergeDeps,
+  offered: (batchId: string) => void,
+): Promise<ConciergeVerdicts> {
+  const ask = verdicts.visit;
+  if (ask === null) return verdicts;
+  const principal = agentPrincipal('agent:concierge', input.entityId);
+  const scope = { entityIds: [input.entityId], agentThreadId: input.threadId };
+  const options = { idempotencyKey: conciergeVisitKey(input.eventId) };
+  const toPeople = (): ConciergeVerdicts => ({ ...verdicts, handoff: verdicts.handoff ?? 'other' });
+  try {
+    if (ask.kind === 'pick') {
+      await executeCommand(
+        principal,
+        scope,
+        proposeVisit,
+        { entityId: input.entityId, threadId: input.threadId, offerId: ask.offerId },
+        options,
+      );
+      return verdicts;
+    }
+    const made = await executeCommand(
+      principal,
+      scope,
+      offerVisit,
+      { entityId: input.entityId, threadId: input.threadId, projectId: ask.projectId },
+      options,
+    );
+    if (made.offers.length === 0 || made.batchId === null) return toPeople();
+    const words = deps.visitOfferWords?.(made.offers);
+    if (words === undefined) return verdicts;
+    const body = ConciergeReplyBodySchema.safeParse(words);
+    if (!body.success) return toPeople();
+    // The offer is bound to this reply once the run records it (`projects.visit.bind`).
+    offered(made.batchId);
+    return {
+      ...verdicts,
+      reply: {
+        input: {
+          entityId: facts.entityId,
+          threadId: facts.threadId,
+          accountId: facts.accountId,
+          body: body.data,
+        },
+        subjectType: 'account',
+        subjectId: facts.accountId,
+        ...(facts.ownerId === null ? {} : { assigneeId: facts.ownerId }),
+      },
+    };
+  } catch (error) {
+    if (!(error instanceof DomainError) || !VISIT_REFUSALS.has(error.code)) throw error;
+    deps.logger?.log('warn', 'agent.concierge_visit_refused', {
+      eventId: input.eventId,
+      ask: ask.kind,
+      code: error.code,
+      reason: error.details?.reason,
+    });
+    return toPeople();
+  }
+}
+
 /** The Concierge's settings for its reply, read as the agent. */
 function conciergeSettings(entityId: number): Promise<ResolvedAgentConfig> {
   return executeQuery(
@@ -280,6 +382,9 @@ export async function runConcierge(
   const filterFacts = conciergeFilterFacts(read.facts);
   let answer: Promise<string> | undefined;
   let verdicts: ConciergeVerdicts | undefined;
+  let visitStep: Promise<ConciergeVerdicts> | undefined;
+  // J9: the offer this run made, bound to its reply's draft once the reply is recorded.
+  let offeredBatch: string | undefined;
   const verdictsOf = async (model: RunModel): Promise<ConciergeVerdicts> => {
     answer ??= keptAnswer(input.eventId, promptHash, deps).then(
       (kept) =>
@@ -300,7 +405,12 @@ export async function runConcierge(
           }),
     );
     const text = await answer;
-    verdicts ??= filterConciergeAnswer(text, filterFacts);
+    const filtered = verdicts ?? filterConciergeAnswer(text, filterFacts);
+    // J9: the visit tool runs once, before any proposal is recorded, since an offer makes the reply.
+    visitStep ??= useVisitTool(filtered, input, filterFacts, deps, (batchId) => {
+      offeredBatch = batchId;
+    });
+    verdicts = await visitStep;
     return verdicts;
   };
 
@@ -323,6 +433,25 @@ export async function runConcierge(
         ceilings: conciergeCeilings(input.entityId),
       },
       deps,
+    );
+  }
+
+  // J9: the offer goes with the reply that carries its times, as the reply's autonomy decides: in
+  // Shadow it is recorded and never sent, so no time of it can be picked; otherwise a time is
+  // picked only once a person sent that very draft (`app.visit_offer_choose()`).
+  const replyAction = runs.reply?.actionId ?? null;
+  if (offeredBatch !== undefined && replyAction !== null) {
+    await executeCommand(
+      agentPrincipal('agent:concierge', input.entityId),
+      { entityIds: [input.entityId], agentThreadId: input.threadId },
+      bindVisitOffer,
+      {
+        entityId: input.entityId,
+        threadId: input.threadId,
+        batchId: offeredBatch,
+        actionId: replyAction,
+      },
+      { idempotencyKey: agentStepKey(input.eventId, 'agent:concierge', 'projects.visit.bind') },
     );
   }
 
