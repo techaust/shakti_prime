@@ -218,3 +218,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing prepped
 note: FN6's first prep against main (the lead accepted its fix round 62b500a18; no re-check). Take origin/main by a merge commit (slice-integration §5): FN6's migrations move after main's last (0344 once J7 #359 merges, else 0340) with renumber-migrations.mjs and journal times after main's; check every function, check and key FN6 redefines against main's latest (none expected: the review found no D2, R3, J6, TC3, FN5 definer, app.stock_move() or platform_only_permissions() redefined; confirm on the merged tree, and that FN5's checks keep every value); then every integrate.sh part, the journeys (job-costs.spec.ts and qc-costs.spec.ts included) and the Linux baselines, each project on a fresh database, update then verify. js-budget.json raises only with the measure in the reason. Report: fn6-job-costing prepped.
+
+lane: 362
+role: prep
+branch: feat/fn6-job-costing
+run_file: docs/runs/phase5/fn6-job-costing.md
+wait_for: none
+done_when: report: fn6-job-costing prepped
+note: continue FN6's prep (lane 359 reported blocked, a05fa01aa). The lead's decision: targets.spec.ts stays as it is (it guards the home against any margin text); FN6's menu description nav.financeJobCosts becomes "What each job cost against its budget, and what it earned." (no "margin" or "profit"), with any test or journey that quotes it. Then take origin/main 30060024c (J7 #359) in by a merge commit: FN6's migrations move to 0345 and 0346 with journal times after J7's 0344; recheck the redefinitions against J7's 0341–0344 (J7 redefines app.platform_only_permissions() and whatsapp_templates_purpose_check, neither FN6's), rerun every integrate.sh part, then the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: fn6-job-costing prepped.
