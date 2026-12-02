@@ -84,6 +84,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   agent_runs: 'x.id::text',
   agent_actions: 'x.id::text',
   inbox_items: 'x.id::text',
+  agent_run_traces: 'x.id::text',
   knowledge_files: 'x.id::text',
   knowledge_chunks: 'x.id::text',
   playbook_directives: 'x.id::text',
@@ -155,6 +156,11 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   shifts: 'x.id::text',
   holidays: 'x.id::text',
   leave_types: 'x.id::text',
+  // F4 attendance and expense capture.
+  attendance_sites: 'x.id::text',
+  attendance_events: 'x.id::text',
+  expense_claims: 'x.id::text',
+  expense_lines: 'x.id::text',
   // FN1 proformas and payment milestones.
   proformas: 'x.id::text',
   proforma_lines: 'x.id::text',
@@ -308,6 +314,13 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from commission_accruals where id::text like ${like}`;
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
+      // F4: check-ins are append-only; check-ins and claims name an employee and a file.
+      await tx`delete from expense_lines where id::text like ${like}`;
+      await tx`delete from expense_claims where id::text like ${like}`;
+      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
+      await tx`delete from attendance_events where id::text like ${like}`;
+      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
+      await tx`delete from attendance_sites where id::text like ${like}`;
       // HR1: a balance's movements are append-only; requests and movements name their employee.
       await tx`alter table leave_balances disable trigger leave_balances_append_only`;
       await tx`delete from leave_balances where id::text like ${like}`;
@@ -371,6 +384,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // Agent runs and actions are append-only and keep new ids each run, as audit rows do; the
       // inbox items naming them are removed, so no screen shows a fixture's suggestion.
       await tx`delete from inbox_items where id::text like ${like}`;
+      // AU1: a run's trace keeps the fixture's id; the owner removes it, as the daily sweep does.
+      await tx`delete from agent_run_traces where id::text like ${like}`;
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
@@ -572,6 +587,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     agent_runs: [],
     agent_actions: [],
     inbox_items: [],
+    agent_run_traces: [],
     knowledge_files: [],
     knowledge_chunks: [],
     playbook_directives: [],
@@ -643,6 +659,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     shifts: [],
     holidays: [],
     leave_types: [],
+    // F4 attendance and expense capture.
+    attendance_sites: [],
+    attendance_events: [],
+    expense_claims: [],
+    expense_lines: [],
     // FN1 proformas and payment milestones.
     proformas: [],
     proforma_lines: [],
@@ -806,6 +827,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const scoreRule = per(e, 0x1a);
         const agentConfig = per(e, 0x1c);
         const inboxItem = per(e, 0x1d);
+        // AU1: a run's trace.
+        const agentTrace = per(e, 0xea);
         // The owner's notice and another person's, about the company's lead.
         const ownNotice = per(e, 0x40);
         const ownConversation = per(e, 0x53);
@@ -835,6 +858,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // F4: the selfies of two check-ins and the receipts of two claims' lines.
+          ['attendance_selfie', per(e, 0xc0), 'image/jpeg'],
+          ['attendance_selfie', per(e, 0xc2), 'image/jpeg'],
+          ['expense_receipt', per(e, 0xc1), 'image/jpeg'],
+          ['expense_receipt', per(e, 0xc3), 'image/jpeg'],
           // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
           ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
           ['challan_pdf', per(e, 0xc9), 'application/pdf'],
@@ -991,6 +1019,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${agentAction}, ${e}, ${agentRun}, ${MATRIX_AGENT}, 'crm.task.create', '{}'::jsonb, 'suggest', 'proposed', ${agentId})`;
         await tx`insert into inbox_items (id, entity_id, kind, assignee_id, team_id, subject_type, subject_id, agent_action_id, created_by)
           values (${inboxItem}, ${e}, 'agent_suggestion', ${ownerId}, ${team}, 'opportunity', ${opportunity}, ${agentAction}, ${agentId})`;
+        await tx`insert into agent_run_traces (id, entity_id, run_id, agent, calls_json)
+          values (${agentTrace}, ${e}, ${agentRun}, ${MATRIX_AGENT},
+                  ${JSON.stringify([{ model: 'matrix', system: 'matrix', prompt: 'matrix', answer: 'matrix' }])}::text::jsonb)`;
         await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key) values
           (${ownNotice}, ${ownerId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${ownNotice}`}),
           (${othersNotice}, ${otherUserId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${othersNotice}`})`;
@@ -1312,6 +1343,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.agent_runs.push({ key: agentRun, entities: only });
         rows.agent_actions.push({ key: agentAction, entities: only });
         rows.inbox_items.push({ key: inboxItem, entities: only });
+        rows.agent_run_traces.push({ key: agentTrace, entities: only });
         rows.caller_profiles.push(
           { key: ownProfile, entities: only },
           { key: othersProfile, entities: only, othersOwn: true },
@@ -1548,6 +1580,41 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           { key: ownMove, entities: only, hr: 'own' },
           { key: managedMove, entities: only, hr: 'managed' },
           { key: unmanagedMove, entities: only, hr: 'unmanaged' },
+        );
+      }
+
+      // F4: an office of each company; a check-in and a submitted claim with its line of the
+      // owner's own employee record (HR1's above), and of the person the owner manages.
+      for (const e of ALL_ENTITY_IDS) {
+        const only = [e];
+        const [own, managed] = [per(e, 0xb3), per(e, 0xb4)];
+        const office = per(e, 0xc4);
+        const [ownEvent, managedEvent] = [per(e, 0xc5), per(e, 0xc6)];
+        const [ownClaim, managedClaim] = [per(e, 0xc7), per(e, 0xc8)];
+        const [ownLine, managedLine] = [per(e, 0xc9), per(e, 0xca)];
+        await tx`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m, created_by)
+          values (${office}, ${e}, 'matrix office', 'office', 28.0229, 73.3119, 200, ${ownerId})`;
+        await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng, accuracy_m, attendance_site_id, distance_m, within_geofence, needs_review, selfie_file_id, created_by) values
+          (${ownEvent}, ${e}, ${own}, 'office_in', now(), 28.0229, 73.3119, 10, ${office}, 0, true, false, ${per(e, 0xc0)}, ${ownerId}),
+          (${managedEvent}, ${e}, ${managed}, 'office_in', now(), 28.0329, 73.3119, 10, ${office}, 1112, false, true, ${per(e, 0xc2)}, ${otherUserId})`;
+        await tx`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at, created_by) values
+          (${ownClaim}, ${e}, ${own}, 'draft', 1.00, null, ${ownerId}),
+          (${managedClaim}, ${e}, ${managed}, 'submitted', 1.00, now(), ${otherUserId})`;
+        await tx`insert into expense_lines (id, entity_id, claim_id, category, spent_on, amount, description, receipt_file_id, created_by) values
+          (${ownLine}, ${e}, ${ownClaim}, 'fuel', '2098-02-02', 1.00, 'matrix fuel', ${per(e, 0xc1)}, ${ownerId}),
+          (${managedLine}, ${e}, ${managedClaim}, 'food', '2098-02-02', 1.00, 'matrix food', ${per(e, 0xc3)}, ${otherUserId})`;
+        rows.attendance_sites.push({ key: office, entities: only });
+        rows.attendance_events.push(
+          { key: ownEvent, entities: only, hr: 'own' },
+          { key: managedEvent, entities: only, hr: 'managed' },
+        );
+        rows.expense_claims.push(
+          { key: ownClaim, entities: only, hr: 'own' },
+          { key: managedClaim, entities: only, hr: 'managed' },
+        );
+        rows.expense_lines.push(
+          { key: ownLine, entities: only, hr: 'own' },
+          { key: managedLine, entities: only, hr: 'managed' },
         );
       }
 

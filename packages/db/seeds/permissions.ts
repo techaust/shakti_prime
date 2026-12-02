@@ -58,6 +58,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // F4 attendance and expense capture.
+  'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',
@@ -121,6 +123,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
 };

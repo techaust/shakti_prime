@@ -30,6 +30,8 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+// AU1 the promotion report
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
@@ -175,6 +177,8 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
+// F4 expense capture
+import { getMyExpenses } from '../../src/queries/finance/expenses';
 // HR1 people and leave
 import {
   getEmployee,
@@ -448,6 +452,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AU1 the promotion report.
+  loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -572,6 +578,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
   listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // F4 expense capture
+  getMyExpenses: (ctx) => getMyExpenses(ctx),
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),

@@ -72,6 +72,8 @@ import { ensureStockCountJourneys } from './stock-counts';
 import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// F4 attendance and expense capture.
+import { ensureExpenseJourneys } from './expenses';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -85,6 +87,8 @@ import { ensureFieldPhones } from './field';
 import { ensureLabelJourneys } from './labels';
 import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
+// AU1 the sign-off journey.
+import { ensureAutonomyJourney } from './autonomy';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -982,6 +986,9 @@ const hr = await ensureHrJourneys({
   snapshotLead: ids.snapshotLead ?? '',
   snapshotTracker: ids.snapshotTracker ?? '',
 });
+// F4: the office person on the staff list, for her own expense claims.
+progress('the expense journeys');
+await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.accounts ?? '' });
 
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
@@ -1216,6 +1223,8 @@ await ensureConciergeJourneys(ids.teleCaller ?? '');
 
 progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
+// AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
+await ensureAutonomyJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');

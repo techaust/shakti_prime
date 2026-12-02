@@ -150,6 +150,12 @@ const INPUTS: Record<string, unknown> = {
   'agents.inbox.dismiss': { entityId: 1, itemId: newId() },
   'agents.inbox.complete': { entityId: 1, itemId: newId() },
   'agents.killswitch.set': { agent: null, entityId: 1, enabled: true },
+  // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5).
+  'agents.promotion.signoff': {
+    entityId: 1,
+    agent: 'agent:copilot',
+    actionType: 'crm.lead.qualification.set',
+  },
   'admin.role.permissions.set': {
     roleKey: 'tele_caller_cc',
     grants: [{ permission: 'crm.lead.read', scope: 'all' }],
@@ -537,8 +543,16 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'agents.inbox.edit',
       'agents.inbox.reject',
       'agents.killswitch.set',
+      // AU1
+      'agents.promotion.signoff',
     ].map((name) => [name, INPUTS[name]]),
   ),
+  // AU1: a person's undo of what an agent did on its own, noted inside that person's command.
+  'agents.reversal.note': {
+    entityId: 1,
+    actionType: 'crm.lead.qualification.set',
+    resultId: newId(),
+  },
   // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
   'agents.brief.request': { entityId: 1, opportunityId: newId() },
   // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
@@ -828,6 +842,25 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // J2: lenders and customer loans are kept by people only.
   ...J2_LENDER_INPUTS,
   ...J2_LOAN_INPUTS,
+  // F4: offices are HR's; a check-in and an expense claim are a person's own, never an agent's.
+  'hr.attendance.site.set': {
+    entityId: 1,
+    name: 'Head office',
+    kind: 'office',
+    lat: 28.0229,
+    lng: 73.3119,
+  },
+  'hr.attendance.check_in': {
+    id: newId(),
+    entityId: 1,
+    type: 'office_in',
+    at: '2031-03-03T04:30:00.000Z',
+    geo: { lat: 28.0229, lng: 73.3119, accuracyM: 10 },
+    selfieFileId: newId(),
+  },
+  'finance.expense.claim.create': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.update': { id: newId(), entityId: 1, lines: [] },
+  'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -1241,7 +1274,12 @@ describe('agent principals cannot upload a file of any purpose', () => {
               entityId: 1,
               purpose,
               name: 'Refused upload.pdf',
-              contentType: purpose === 'signature' ? 'image/png' : 'application/pdf',
+              contentType:
+                purpose === 'signature'
+                  ? 'image/png'
+                  : purpose === 'attendance_selfie'
+                    ? 'image/jpeg'
+                    : 'application/pdf',
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
@@ -1442,6 +1480,8 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.project.draft': { entityId: 1, orderId: newId() },
     // J1: the project of a cancelled order, closed or kept by the platform alone.
     'projects.project.cancel_for_order': { entityId: 1, orderId: newId() },
+    // AU1: the nightly demotion check, the platform's alone.
+    'agents.autonomy.demote_check': { entityId: 1 },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {

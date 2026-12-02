@@ -146,6 +146,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     agent_runs: { i: true, u: false },
     agent_actions: { i: true, u: false },
     inbox_items: { i: true, u: false },
+    // AU1: a run's trace is written once and never changed; only the daily sweep removes it.
+    agent_run_traces: { i: true, u: false },
     // A vault file changes only its state (indexed again or archived, a column grant, 0123); its
     // chunks are written only by the index job's definer (knowledge.test.ts).
     knowledge_files: { i: true, u: false },
@@ -243,6 +245,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     leave_types: { i: true, u: false },
     leave_requests: { i: true, u: false },
     leave_balances: { i: true, u: false },
+    // F4: updates column by column, so a row keeps its company and person; a check-in is
+    // append-only; a draft's line is removed by its person.
+    attendance_sites: { i: true, u: false },
+    attendance_events: { i: true, u: false },
+    expense_claims: { i: true, u: false },
+    expense_lines: { i: true, u: false, d: true },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).

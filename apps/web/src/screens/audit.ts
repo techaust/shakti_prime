@@ -225,6 +225,10 @@ const ACTIONS = {
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
   'agents.killswitch.set': 'agentKillSwitchSet',
+  // AU1 promotion, Automatic and demotion.
+  'agents.promotion.signoff': 'promotionSignoff',
+  'agents.autonomy.demote_check': 'demotionCheck',
+  'agents.reversal.note': 'reversalNote',
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
@@ -347,6 +351,13 @@ const ACTIONS = {
   'procurement.reorder_rule.set': 'reorderRuleSet',
   'procurement.reorder_rule.remove': 'reorderRuleRemove',
   'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
@@ -493,6 +504,9 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -676,6 +690,8 @@ const CODE_GROUPS = [
   'autonomy',
   'runOutcome',
   'agentFilterReason',
+  // AU1
+  'agentDemotionCause',
   'knowledgeState',
   'knowledgeSensitivity',
   'knowledgeSource',
@@ -732,6 +748,10 @@ const CODE_GROUPS = [
   // HR1 people and leave
   'leaveState',
   'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
   'weekday',
   // H2 reservations
   'reservationState',
@@ -1096,6 +1116,16 @@ const FIELD_KINDS = [
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
   ['enabled', 'yesNo'],
+  // AU1 promotion, Automatic and demotion
+  ['decided', 'number'],
+  ['unedited', 'number'],
+  ['editedCount', 'number'],
+  ['rejectedCount', 'number'],
+  ['uneditedPct', 'percent'],
+  ['windowDays', 'number'],
+  ['demotionCause', 'agentDemotionCause'],
+  ['reversedAt', 'time'],
+  ['refusalReason', 'errorCode'],
   // The Knowledge Vault
   ['sensitivity', 'knowledgeSensitivity'],
   ['sourceType', 'knowledgeSource'],
@@ -1238,6 +1268,15 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
   ['adjustReason', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
@@ -1327,6 +1366,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['goods_receipt', 'receiptState'],
   // HR1 people and leave
   ['leave_request', 'leaveState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

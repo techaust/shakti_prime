@@ -36,6 +36,7 @@ import {
   AGENT_FILTER_REASON_VALUES,
   AGENT_ROLES,
   AGENT_RUN_OUTCOME_VALUES,
+  AGENT_DEMOTION_CAUSE_VALUES,
   agentNameKey,
   KNOWLEDGE_FILE_STATE_VALUES,
   KNOWLEDGE_SENSITIVITY_VALUES,
@@ -117,6 +118,10 @@ import {
   // HR1 people and leave
   LEAVE_MOVEMENT_KINDS,
   LEAVE_REQUEST_STATES,
+  // F4 attendance and expense capture
+  ATTENDANCE_EVENT_TYPES,
+  ATTENDANCE_SITE_KINDS,
+  EXPENSE_CLAIM_STATES,
   // H2 reservations
   RESERVATION_STATES,
   // D2 dispatch
@@ -711,6 +716,19 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
           : wordsOf(value);
       case 'weekday':
         return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
+      // F4 attendance and expense capture
+      case 'attendanceType':
+        return oneOf(ATTENDANCE_EVENT_TYPES, value)
+          ? t(`values.attendanceType.${value}`)
+          : wordsOf(value);
+      case 'attendanceSiteKind':
+        return oneOf(ATTENDANCE_SITE_KINDS, value)
+          ? t(`values.attendanceSiteKind.${value}`)
+          : wordsOf(value);
+      case 'expenseClaimState':
+        return oneOf(EXPENSE_CLAIM_STATES, value)
+          ? t(`values.expenseClaimState.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
@@ -766,6 +784,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'agentFilterReason':
         return oneOf(AGENT_FILTER_REASON_VALUES, value)
           ? agents(`filterReason.${value}`)
+          : wordsOf(value);
+      case 'agentDemotionCause':
+        return oneOf(AGENT_DEMOTION_CAUSE_VALUES, value)
+          ? agents(`demotionCause.${value}`)
           : wordsOf(value);
       case 'knowledgeState':
         return oneOf(KNOWLEDGE_FILE_STATE_VALUES, value)

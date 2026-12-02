@@ -314,7 +314,7 @@ export const API_ENDPOINTS = {
   'attendance.checkIn': {
     method: 'POST',
     path: '/attendance/check-in',
-    auth: 'bearer',
+    auth: 'session_or_bearer',
     idempotencyKey: true,
     request: CheckInRequest,
     response: CheckInResponse,
@@ -323,7 +323,7 @@ export const API_ENDPOINTS = {
   'expenses.create': {
     method: 'POST',
     path: '/expenses',
-    auth: 'bearer',
+    auth: 'session_or_bearer',
     idempotencyKey: true,
     request: CreateExpenseRequest,
     response: CreateExpenseResponse,

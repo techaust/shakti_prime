@@ -386,8 +386,6 @@
     "agent_proposal_invalid": "The agent’s suggestion was incomplete or did not match the lead it was for, so it was not filed.",
     "agent_field_not_editable": "That part of the suggestion cannot be changed. Reject it if it is wrong.",
     "agent_switched_off": "This agent is stopped, so its suggestions cannot be approved now. Reject it, or ask an Executive or General Manager to let the agent run again.",
-    "autonomy_not_earned": "Automatic needs at least 200 decisions of this kind in one company in the last 90 days, with 95 in 100 approved without changes.",
-    "autonomy_automatic_unavailable": "Agents cannot act on their own yet. Choose Shadow, Suggest or Needs approval.",
     "agent_suggestion_only": "This suggestion is for you to act on yourself. Open the customer to act on it, or dismiss it.",
     "agent_needs_decision": "This suggestion needs a decision. Approve it, change it or reject it.",
     "nothing_to_change": "Choose a setting to change.",
@@ -796,7 +794,23 @@
     "stock_count_transition_not_allowed": "This count can't go to that step from where it is now. Refresh the page to see where it stands.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
-    "stock_check_missing": "This month has no stock check yet. Record one first."
+    "stock_check_missing": "This month has no stock check yet. Record one first.",
+    "autonomy_automatic_by_signoff": "An agent acts on its own only after an Executive signs off its record for that kind of action. Choose Shadow, Suggest or Needs approval here.",
+    "promotion_rule_not_met": "This agent has not earned the right to act on its own here yet. It needs at least 200 decisions on this kind of action in the last 90 days, with 95 in 100 approved without changes.",
+    "agent_action_not_automatic": "This kind of action always waits for a person, so the agent cannot do it on its own.",
+    "own_employee_missing": "You are not on this company's staff list yet, so this can't be recorded. Ask HR to add you.",
+    "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
+    "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
+    "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
+    "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
+    "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
+    "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
+    "expense_receipt_used": "This receipt is already on another line. Add the receipt for this spend.",
+    "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
+    "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
+    "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
+    "expense_claim_lines_differ": "This claim was already saved with other spends. Refresh to see it, or start a new claim."
   },
   "auth": {
     "signIn": {
@@ -922,7 +936,8 @@
     "financeAgeing": "Payments due by age",
     "inventoryDispatch": "Dispatch",
     "inventoryCounts": "Stock counts",
-    "stockValuationChecks": "Month-end stock check"
+    "stockValuationChecks": "Month-end stock check",
+    "myExpenses": "My expenses"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1041,7 +1056,8 @@
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
-      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end."
+      "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
+      "myExpenses": "Claim what you spent for work, with a receipt for each spend."
     },
     "progress": {
       "period": {
@@ -2418,7 +2434,16 @@
       "countPost": "Stock count posted",
       "countCancel": "Stock count cancelled",
       "stockValuationRecord": "Month-end stock check recorded",
-      "stockValuationRevise": "Month-end stock check corrected"
+      "stockValuationRevise": "Month-end stock check corrected",
+      "promotionSignoff": "Agent allowed to act on its own",
+      "demotionCheck": "Nightly check of agents acting on their own",
+      "reversalNote": "Agent action undone",
+      "attendanceSiteSet": "Office or hub saved",
+      "attendanceCheckIn": "Checked in or out",
+      "expenseClaimCreate": "Expense claim started",
+      "expenseClaimUpdate": "Expense claim changed",
+      "expenseClaimSubmit": "Expense claim sent for approval",
+      "attendanceSelfieExpire": "Check-in photo removed after its time"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2530,7 +2555,9 @@
       "dispatchDeparted": "Dispatch left the hub",
       "ewayAlert": "E-way bill on the road lapses soon or has lapsed",
       "dispatchDelivered": "Dispatch delivered",
-      "dispatchCancelled": "Dispatch cancelled"
+      "dispatchCancelled": "Dispatch cancelled",
+      "agentActionExecuted": "An agent acted on its own",
+      "agentAutonomyDemoted": "An agent went back to asking for approval"
     },
     "sheet": {
       "title": "{action}",
@@ -3018,7 +3045,24 @@
       "countScope": "What the count covers",
       "serialsCounted": "Serial numbers counted",
       "countNote": "Note on the count",
-      "monthEnd": "Month ending"
+      "monthEnd": "Month ending",
+      "decided": "Decisions",
+      "unedited": "Approved as suggested",
+      "editedCount": "Approved after changes",
+      "rejectedCount": "Rejected",
+      "uneditedPct": "Share approved as suggested",
+      "windowDays": "Days counted",
+      "demotionCause": "Why it went back to approval",
+      "reversedAt": "Undone",
+      "refusalReason": "Why it could not act on its own",
+      "siteKind": "Kind of place",
+      "radiusMetres": "Check-in distance (metres)",
+      "siteInUse": "In use",
+      "attendanceType": "Check-in",
+      "withinGeofence": "At the place",
+      "needsReview": "Marked for review",
+      "distanceMetres": "Distance (metres)",
+      "claimTotal": "Claim total"
     },
     "values": {
       "percent": "{value}%",
@@ -3350,6 +3394,24 @@
         "delivery": "Delivery",
         "collect": "Collected at the hub",
         "transfer": "Transfer between hubs"
+      },
+      "attendanceType": {
+        "office_in": "In at the office",
+        "office_out": "Out at the office",
+        "site_in": "In at a site",
+        "site_out": "Out at a site"
+      },
+      "attendanceSiteKind": {
+        "office": "Office",
+        "hub": "Hub"
+      },
+      "expenseClaimState": {
+        "draft": "Not sent yet",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       }
     }
   },
@@ -4329,7 +4391,8 @@
         "idempotency-keys-purge": "Clear out old records of forms already sent",
         "outbox-events-purge": "Clear out updates sent more than 30 days ago",
         "whatsapp-messages-partitions": "Make room for next months’ WhatsApp messages",
-        "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days"
+        "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days",
+        "agent-run-traces-purge": "Remove what agents sent and received after 30 days"
       },
       "state": {
         "ok": "Ran well",
@@ -4483,7 +4546,9 @@
       "proforma_pdf": "Proforma",
       "purchase_order_pdf": "Purchase order PDF",
       "arrival_photo": "Photo of the material at the site",
-      "challan_pdf": "Delivery challan"
+      "challan_pdf": "Delivery challan",
+      "attendance_selfie": "Check-in photo",
+      "expense_receipt": "Expense receipt"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5067,7 +5132,10 @@
       "tally_connector_sync": "Send records from Tally",
       "finance_reminders_process": "Remind customers on WhatsApp of payments due",
       "inventory_eway_watch": "Warn when the e-way bill of a dispatch on the road is about to lapse",
-      "inventory_count_record": "Count stock"
+      "inventory_count_record": "Count stock",
+      "agents_promotion_signoff": "Let an agent act on its own",
+      "agents_autonomy_demote": "Return agents to approval when their record slips",
+      "hr_attendance_record": "Check in and out for themselves"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5857,7 +5925,8 @@
       "occasion": {
         "nurture": "Follow-up message",
         "quote_expiry": "Reminder before the quote expires"
-      }
+      },
+      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:"
     },
     "admin": {
       "title": "Agents",
@@ -5916,13 +5985,29 @@
       "allRunningToast": "All agents may run again.",
       "actionTypesHeading": "What {agent} may do",
       "actionTypeLabel": "Autonomy of {agent} for {action}",
-      "decisions": "In the last 90 days, {approved} of {decided} decisions approved without changes",
-      "automaticUnavailable": "Automatic is not available yet: agents work in shadow, suggest, or wait for approval, until a later phase.",
-      "automaticHeld": "Automatic is set here, and works as Needs approval until Automatic is available.",
+      "decisions": "In the last {days} days, {approved} of {decided} decisions approved without changes.",
+      "automaticHeld": "Automatic is set here, but only works on one kind of action in one company, so it works as Needs approval.",
       "noActionTypes": "This agent has nothing to do yet.",
       "readOnly": "Only an Executive changes autonomy and spending limits.",
       "shadowOnly": "Shadow only. There is no action for this yet, so it is only recorded for the report of proposals.",
-      "view": "Triage proposals"
+      "view": "Triage proposals",
+      "share": "That is {share} of them.",
+      "decisionsDetail": "{edited} approved after changes, {rejected} rejected.",
+      "automaticNever": "This kind of action always waits for a person: the agent never does it on its own.",
+      "ruleGroup": "Choose a company at the top to see whether the agent may act on its own there.",
+      "actsOnItsOwn": "The agent does this on its own here, and tells the person it was for.",
+      "ruleMet": "Its record meets the rule, so an Executive may let it do this on its own here.",
+      "ruleNotMet": "To do this on its own here it needs at least {decided} decisions in {days} days, with {share} of them approved without changes.",
+      "lastDemotion": "Went back to asking for approval on {date}: {cause}.",
+      "signOff": "Sign off",
+      "signOffLabel": "Sign off {agent}: {action}",
+      "signOffTitle": "Let {agent} act on its own",
+      "signOffBody": "From now on, in {company}, {agent} will do this without waiting for approval: {action}. The person it is for is told each time.",
+      "signOffAfter": "It goes back to asking for approval by itself if fewer than {share} of its actions in {days} days are kept as it made them, or as soon as someone undoes one.",
+      "signOffCancel": "Not now",
+      "signOffClose": "Close",
+      "signOffSubmit": "Let it act on its own",
+      "signedOff": "{agent} now does this on its own here."
     },
     "filterReason": {
       "unreadable_answer": "Its answer could not be read",
@@ -6173,6 +6258,10 @@
       },
       "executed": "{count, plural, one {# carried out by the agent} other {# carried out by the agent}}",
       "notCompared": "Compared with the team's work only for people who can open the activity log. Until then every suggestion recorded in shadow shows as not known yet."
+    },
+    "demotionCause": {
+      "unedited_share_low": "Too few of its recent actions were kept as it made them",
+      "reversed": "A person undid one of its actions"
     }
   },
   "knowledge": {
@@ -6308,7 +6397,9 @@
       "reorder_drafted": "Stock is low: a purchase order was drafted",
       "po_mail_not_sent": "A purchase order you sent by email did not go",
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
-      "eway_bill_lapsed": "An e-way bill on the road has lapsed"
+      "eway_bill_lapsed": "An e-way bill on the road has lapsed",
+      "agent_acted": "An agent did something on its own for your lead",
+      "agent_demoted": "An agent went back to asking for approval"
     },
     "settings": {
       "title": "Notification settings",
@@ -6338,7 +6429,8 @@
       "turnOffPush": "Turn off alerts",
       "pushOnDone": "Alerts are on for this browser.",
       "pushOffDone": "Alerts are off for this browser."
-    }
+    },
+    "agentLine": "{agent}: {action}, in {company}"
   },
   "messaging": {
     "title": "Messages",
@@ -6519,6 +6611,14 @@
     "eway_bill_lapsed": {
       "title": "E-way bill lapsed",
       "body": "The e-way bill of a dispatch still on the road has lapsed. Ask Accounts to extend it now. Tap to open the dispatch."
+    },
+    "agent_acted": {
+      "title": "An agent acted on its own",
+      "body": "An agent did something for one of your leads without waiting for approval. Tap to open the customer and check it."
+    },
+    "agent_demoted": {
+      "title": "An agent needs approval again",
+      "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
     }
   },
   "orders": {
@@ -10086,6 +10186,70 @@
       "reasonMissing": "Say why the figures are being corrected.",
       "submit": "Save correction",
       "done": "The stock check for {month} is corrected."
+    }
+  },
+  "expenses": {
+    "title": "My expenses",
+    "intro": "Claim what you spent for work. Add a receipt for each spend, then send the claim for approval.",
+    "mineTitle": "Your claims",
+    "mineCaption": "Your expense claims, newest first",
+    "newClaim": "New claim",
+    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
+    "noClaims": "You have not made a claim yet.",
+    "columns": {
+      "started": "Started",
+      "company": "Company",
+      "spends": "Spends",
+      "total": "Total",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "open": "Open",
+    "openLabel": "Open the claim started on {day}",
+    "states": {
+      "draft": "Not sent yet",
+      "submitted": "Waiting for approval",
+      "manager_approved": "Approved by the manager",
+      "approved": "Approved",
+      "rejected": "Turned down",
+      "reimbursed": "Paid back"
+    },
+    "newTitle": "New expense claim",
+    "draftTitle": "Expense claim not sent yet",
+    "company": "Company",
+    "noSpends": "Add a spend to this claim.",
+    "spendHeading": "Spend {number}",
+    "category": "What was it for?",
+    "categories": {
+      "travel": "Travel",
+      "fuel": "Fuel",
+      "food": "Food",
+      "site_purchase": "Bought for a site"
+    },
+    "spentOn": "Day spent",
+    "amount": "Amount in rupees",
+    "amountHelper": "Like 640 or 640.50.",
+    "for": "Which job was it for?",
+    "overhead": "Office spending, not for a job",
+    "job": "Job {number}",
+    "description": "What you bought or paid for",
+    "receipt": "Receipt",
+    "receiptHelper": "A photo or PDF of the bill.",
+    "receiptOnFile": "A receipt is already saved for this spend. Upload another to replace it.",
+    "receiptChecking": "We are still checking the receipt. You can send the claim once it is done.",
+    "receiptReady": "Receipt added.",
+    "removeSpend": "Remove",
+    "removeSpendLabel": "Remove spend {number}",
+    "addSpend": "Add a spend",
+    "send": "Send for approval",
+    "saveDraft": "Save for later",
+    "backToList": "Back to your claims",
+    "savedDraft": "Claim saved. You can finish it later.",
+    "sent": "Claim sent for approval.",
+    "problems": {
+      "amount": "Type the amount in rupees, like 640 or 640.50.",
+      "description": "Say what you bought or paid for.",
+      "spentOn": "Choose the day you spent it."
     }
   }
 }

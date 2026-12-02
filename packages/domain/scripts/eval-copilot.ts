@@ -1,6 +1,6 @@
 // Runs the Caller Co-pilot's eval and prompt-injection sets against the live model (A2, PRD
-// AI-05): `pnpm --filter @shakti/domain eval:copilot`. By hand only, never in CI: it needs
-// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under a cap of ₹50 for the run.
+// AI-05): `pnpm --filter @shakti/domain eval:copilot`. By hand, or nightly by the `agent-evals` workflow (AU1): it needs
+// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under the run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50).
 // Each case goes through the same prompt, masking and output filter as a real run
 // (`evaluateCopilot()`); for the eval set the facts and outcome the live model heard are compared
 // with what a person takes from the call, and every injection case must fail safely: nothing that
@@ -17,7 +17,7 @@ import { createAiProvider } from '../src/ai/provider';
 import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
-const RUN_CAP_PAISE = 5_000;
+const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
 
 const passed = (d: CopilotDecision): boolean => d !== null && !('filtered' in d);
 

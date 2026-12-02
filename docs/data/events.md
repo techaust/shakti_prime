@@ -54,7 +54,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-110 types, 38 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+107 types, 40 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -196,6 +196,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`agents.brief.requested`](#agentsbriefrequested) | A person asked the Caller Co-pilot for a brief on a lead; the brief worker writes one unless the lead had one within the hour. | `agents.brief.request` | `POST /api/v1/workers/outbox/agents.brief.requested` (QStash URL group `evt-agents.brief.requested`) |
+| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told. | `agents.run.record` | `POST /api/v1/workers/outbox/agents.action.executed` (QStash URL group `evt-agents.action.executed`) |
+| [`agents.autonomy.demoted`](#agentsautonomydemoted) | An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told. | `agents.autonomy.demote_check`, `agents.reversal.note` | `POST /api/v1/workers/outbox/agents.autonomy.demoted` (QStash URL group `evt-agents.autonomy.demoted`) |
 
 ### calls
 
@@ -257,14 +259,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied. | `projects.project.draft`, `projects.project.create` | none |
 | [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order. | `projects.milestone.complete` | none |
 | [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
-| [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
-| [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
+| [`projects.project.completed`](#projectsprojectcompleted) | A project was completed with every step of its checklist done. | `projects.project.complete` | none |
+| [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
-| [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
-| [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | none |
-| [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
-| [`projects.subsidy.gate_approved`](#projectssubsidygate_approved) | The portal or the DISCOM approved a subsidy gate, recorded by a person other than its submitter; the project moved past the gated stage. | `projects.subsidy.gate.approve` | none |
-| [`projects.subsidy.gate_rejected`](#projectssubsidygate_rejected) | The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted. | `projects.subsidy.gate.reject` | none |
 
 ## Payloads
 
@@ -612,7 +609,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `arrival_photo`, `challan_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
@@ -679,6 +676,24 @@ No fields apart from `v`.
 | Field | Type |
 |---|---|
 | `requestedById` | id |
+
+### agents.action.executed
+
+| Field | Type |
+|---|---|
+| `agent` | text from 1 to 40 characters |
+| `actionType` | text from 1 to 40 characters |
+| `subjectType` | one of `opportunity`, `account` |
+| `subjectId` | id |
+| `assigneeId` | id or null |
+
+### agents.autonomy.demoted
+
+| Field | Type |
+|---|---|
+| `agent` | text from 1 to 40 characters |
+| `actionType` | text from 1 to 40 characters |
+| `cause` | one of `unedited_share_low`, `reversed` |
 
 ### calls.dial.completed
 
@@ -1035,42 +1050,3 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
-
-### projects.subsidy.opened
-
-| Field | Type |
-|---|---|
-| `accountId` | id |
-
-### projects.subsidy.stage_moved
-
-| Field | Type |
-|---|---|
-| `accountId` | id |
-| `fromStage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
-| `stage` | one of `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking`, `completed`, `cancelled` |
-
-### projects.subsidy.gate_submitted
-
-| Field | Type |
-|---|---|
-| `accountId` | id |
-| `gateId` | id |
-| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
-| `resubmitted` | true or false |
-
-### projects.subsidy.gate_approved
-
-| Field | Type |
-|---|---|
-| `accountId` | id |
-| `gateId` | id |
-| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
-
-### projects.subsidy.gate_rejected
-
-| Field | Type |
-|---|---|
-| `accountId` | id |
-| `gateId` | id |
-| `gate` | one of `portal_registration`, `feasibility`, `net_metering` |
