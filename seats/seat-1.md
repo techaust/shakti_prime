@@ -202,3 +202,11 @@ run_file: docs/runs/phase6/ag2-orchestrator.md
 wait_for: none
 done_when: report: ag2-orchestrator fixes 2
 note: close your re-check's open points on AG2 (the lead's account is near its limit, so this round is yours): N1 (medium: the rejected hold for the Suggest level too, with its test) and the three new lows as your re-check proposes; also give finding 4's race a test if it can be made deterministic, or say why not. Do not merge main (the prep renumbers AG2's migrations after HR3's 0357). Run the touched suites and the security suite's orchestrator and agent files through heavy.sh, then report: ag2-orchestrator fixes 2. The lead reads the diff; no further re-check.
+
+lane: 406
+role: prep
+branch: feat/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: report: ag3-chief-of-staff prepped after HR3
+note: first prep against today's main (0e0856ac1: HR3 #365, #370, J10, VC1 merged; or later). Take origin/main by a merge commit (slice-integration §5); renumber this slice's migrations after main's last (0357) with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest, every line kept: app.role_may_hold() (J9's 0328 unless later), app.platform_only_permissions() (HR3's 0357 is the latest), the notice checks (AU1's 0322 or later), AU1's objects; at the merge with AG1 later, both add amount_in_answer and cost_in_answer: keep one of each. js-budget.json: the menu slice has merged; drop any raise of a shared page that passes without it; new pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify (J9's visits race test and fail-closed's pin_codes case are known: rerun once, clearing db's vitest results cache for the latter). Report: ag3-chief-of-staff prepped after HR3. J8 (0358–0359) and AG1 merge before it: the lead renumbers at its pull request.

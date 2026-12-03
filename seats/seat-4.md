@@ -314,3 +314,11 @@ run_file: docs/runs/phase3/h4-inventory-home.md
 wait_for: none
 done_when: report: h4-inventory-home fixes
 note: H4's fix round from your own review (no high; the builder was the lead's VM, whose account is near its limit). Fix all eight as your review proposes: 1, a snap() of each new screen (the home's Inventory section, /inventory, the reports list and a report page) with only volatile values masked, so light, dark and the 400 px phone have real pictures (Linux baselines are the lead's prep); 2, each figure opens a list that shows exactly what it counts (filter the list or point at the list that does), with a test that the count equals the opened list's rows; 3 to 8 as proposed (the PRD trace rows, canSearch() for every holder of inventory.stock.read at company scope with SECURITY's paragraph, the accepted report timings in the Built record, exact assertions, no silently skipped assertion, one fragment per figure where the brief asked). Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: h4-inventory-home fixes. The lead reads the diff.
+
+lane: 408
+role: prep
+branch: feat/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: report: ag2-orchestrator prepped after HR3
+note: first prep against today's main (0e0856ac1: HR3 #365, #370, J10, VC1 merged; or later). Take origin/main by a merge commit (slice-integration §5); renumber this slice's migrations after main's last (0357) with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest, every line kept: app.agent_note_reversal() (AU1's 0321 or later) plus AG2's branches, app.platform_only_permissions() (HR3's 0357), the notice checks, J5's and J9's schedule objects, #370's cancelSlot. js-budget.json: the menu slice has merged; drop any raise of a shared page that passes without it; new pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify (J9's visits race test and fail-closed's pin_codes case are known: rerun once, clearing db's vitest results cache for the latter). Report: ag2-orchestrator prepped after HR3. J8 (0358–0359) and AG1 merge before it: the lead renumbers at its pull request.
