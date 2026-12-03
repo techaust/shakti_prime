@@ -112,7 +112,8 @@ async function seed(owner: string): Promise<void> {
         select app.uuid_v7(), 1, '01990000-0000-7000-8000-00000000e0e0', 'agent:orchestrator', t.type,
                jsonb_build_object('entityId', 1, 'projectId', p.id::text, 'milestoneId', p.id::text,
                                   'stepKey', 'survey'),
-               'needs_approval', case when (row_number() over ()) % 3 = 0 then 'proposed' else 'shadowed' end,
+               case when (row_number() over ()) % 3 = 0 then 'needs_approval' else 'shadow' end,
+               case when (row_number() over ()) % 3 = 0 then 'proposed' else 'shadowed' end,
                ${agent}
           from projects p
           cross join (values ('projects.slot.propose'), ('documents.request.create'), ('projects.sla.alert')) t(type)

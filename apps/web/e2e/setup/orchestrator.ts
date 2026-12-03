@@ -87,7 +87,10 @@ export async function ensureOrchestratorJourneys(people: {
       for (const [p, project] of PROJECTS.entries()) {
         const customer = ORCHESTRATOR_JOURNEY.customers[project];
         const base = 0x0100 * (p + 1);
-        const [account, contact, phone, thread] = [0, 1, 2, 3].map((k) => id(base + k));
+        const account = id(base);
+        const contact = id(base + 1);
+        const phone = id(base + 2);
+        const thread = id(base + 3);
         await tx`insert into accounts (id, type, name, created_by)
           values (${account}, 'farm', ${customer.name}, ${people.projectManager})
           on conflict (id) do nothing`;

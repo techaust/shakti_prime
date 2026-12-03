@@ -26,6 +26,7 @@ interface NoticePage {
   items: NoticeView[];
   nextCursor: string | null;
 }
+import type { SlaDismissReason } from '@shakti/contracts';
 import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
@@ -34,6 +35,9 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 const PAGE_SIZE = 20;
+/** AG2: why a late step's notice is not needed. */
+const NOT_LATE: SlaDismissReason = 'not_late';
+const IN_HAND: SlaDismissReason = 'in_hand';
 
 /**
  * The notification centre (docs/03-roadmap-appendix/phase1.md §8.1), a panel from the right: the caller's
@@ -222,9 +226,9 @@ function NoticeRow({
     mark.run({ ids: [notice.id] }, onRead);
   }
 
-  function notNeeded(reason: 'not_late' | 'in_hand') {
+  function notNeeded(why: SlaDismissReason) {
     if (dismiss.pending) return;
-    dismiss.run({ entityId: notice.entityId, alertId: notice.subjectId, reason }, () => {
+    dismiss.run({ entityId: notice.entityId, alertId: notice.subjectId, reason: why }, () => {
       setAlertOpen(false);
       toast.success(t('notNeededDone'));
       read();
@@ -278,7 +282,7 @@ function NoticeRow({
             variant="secondary"
             pending={dismiss.pending}
             onClick={() => {
-              notNeeded('not_late');
+              notNeeded(NOT_LATE);
             }}
           >
             {t('notLate')}
@@ -288,7 +292,7 @@ function NoticeRow({
             variant="secondary"
             disabled={dismiss.pending}
             onClick={() => {
-              notNeeded('in_hand');
+              notNeeded(IN_HAND);
             }}
           >
             {t('inHand')}

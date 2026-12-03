@@ -121,7 +121,7 @@ export const CLIENT_SCOPES = {
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
-  '/inbox': ['activity', 'agents', 'common', 'customers'],
+  '/inbox': ['activity', 'agents', 'common', 'customers', 'documents'],
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],

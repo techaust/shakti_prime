@@ -75,6 +75,8 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     expect(checkInMarginMinutes('eway-watch')).toBe(20);
     // FN3: the daily payment reminders.
     expect(checkInMarginMinutes('payment-reminders')).toBe(60);
-    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(15);
+    // AG2: the Project Orchestrator's daily scan.
+    expect(checkInMarginMinutes('orchestrator-scan')).toBe(60);
+    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(16);
   });
 });
