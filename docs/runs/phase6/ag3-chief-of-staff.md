@@ -392,5 +392,57 @@ Reviewed `ae6d6ed1` against `origin/main` (`git diff origin/main...HEAD`, 88 fil
 - **Performance:** I did not run the `EXPLAIN (ANALYZE)` spike again. The builder's figures stand.
 - **The live model:** I made no call to it (G6's live eval).
 
-### 03-12-2026, the lead's cloud VM (Postgres 54331, recreated empty): re-check of the fixes (in progress)
-Re-checking `c97eb751..d20b6301` against the nine findings above. The security suite is running on the slot's database; the full entry follows when it ends.
+### 03-12-2026, the lead's cloud VM (Postgres 54331, recreated empty): re-check of the fixes
+Re-checked `c97eb751..d20b6301` (16 files) against the nine findings above.
+
+**Verdict:**
+- All nine findings are fixed. Seven have a test that fails without its fix; finding 9 has none, and findings 2 and 5 are journey changes I could only read.
+- The fix for finding 3 brought in one regression (R1, medium), and the probe found two low leftovers (R2, R3).
+- No critical or high finding, so nothing blocks the merge. R1's fix is a few lines and suits this round.
+
+**The nine findings:**
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | Fixed | `moneyProblem()` (currency signs and names, the magnitudes, the owed and worth words, a figure held or due) and `joinedFigure()` (a figure joined to anything but a space). The 12 new injection cases and the new `filter.test.ts` case fail without them. I ran the filter again on the `BUSY` facts: every form the lead named is refused (table below). The facts' own counts and ages still pass, in three control sentences that use every count, age and person of the facts. A few leftovers are R2. |
+| 2 | Fixed (read, not run) | `snap(..., { element: region, mask: [list, the cash line, time] })`. The picture now holds the heading, the seed's narrative and the card's shape only. |
+| 3 | Fixed, with regression R1 | The opening words "However", "Your", "Several" and "Next" pass (new test). The prompt now says to use only the given names. SECURITY records the lowercase limit and G6's refusal rate. The way it was done skips the first word of every sentence, so an unknown name that opens a sentence now passes (R1). |
+| 4 | Fixed | The case now reads `4 leads have no owner; Suresh Patel could take them.`, and "Suresh" is inside the sentence. Without the name rule it would be kept, so the case now tests the rule. |
+| 5 | Fixed (read, not run) | The seed (`ensureUnownedLead`) makes one open lead with no owner in company 1, "Mohan Lal Kumawat", phone ending 4410. That phone ending appears nowhere else in `e2e/`, and no other spec relies on leads without an owner. The journey asserts that the leads link opens `/leads$`, with no `if/else`. |
+| 6 | Fixed | New test: a briefing written 91 days ago goes, one written 89 days ago stays, and `p_days = 0` is refused. It fails if the sweep removes nothing. |
+| 7 | Fixed | `agents.briefing.record` now also asks `moneyProblem()`. New cases (`owes 4`, `4k`, `margin`) are refused with `chief_briefing_refused`, and they fail without the change. |
+| 8 | Fixed | The migrated body of `app.notice_briefing_people()` on this database is unchanged apart from the new clause: security definer, `search_path=''`, `require_notice_sender()` first, schema-qualified `public.role_permissions` and `pg_catalog.count`. The clause counts the five grants at `entity` or `all` on the person's role in that company, which matches `chief_briefings_read` (the `:entity` grant is implied only by `entity` and `all`). Only `postgres` and `app_user` can execute it. The new test removes `projects.read` from the General Manager role in a rolled-back transaction: the Executive is told, the General Manager is not. 0354 was edited in place, which is allowed because it has reached neither `main` nor a hosted database. DATABASE §7 matches. |
+| 9 | Fixed, no test | `details()` says "Lapsed at {when}" when `time` is `until` and `pastLimit > 0`, which is correct: the first item is the earliest, so it is the lapsed one. The `lapsedAt` text is in `en.json`. No unit or journey test shows this line, so removing it would fail nothing. A render test of `details()` for a lapsed e-way check would cover it. |
+
+**Probe of finding 1** (the filter on the `BUSY` facts, whose figures are 0 to 6 and 18; the reason each was refused):
+
+| Refused as an amount (`amount_in_answer`) | Refused as a figure the facts do not give (`fact_not_grounded`) |
+|---|---|
+| `4 lakh`, `four lakh`, `Four Lakh`, `2 crore`, `two crores` | `Rs4`, `INR4` |
+| `Rs. 4`, `Rs.4`, `rs 4`, `INR 4`, `₹ 4`, `₹4`, `4 ₹`, `4 Rupees`, `Rupees 4` | `4,000`, `4,00,000`, `4.5` |
+| `4 thousand`, `4 hundred`, `4/-`, `4 /-` | `forty`, `half` |
+| `4%`, `4 per cent`, `4 percent` | `4th` |
+| `Paid 4 today.`, `4 lakh` in full-width digits | `3-4`, `4 leads wait 18–30 hours.` |
+| | figures in full-width, mathematical, Arabic-Indic, superscript or subscript digits (`４０００`, `𝟒𝟎𝟎𝟎`, `٤٥٠٠٠`, `⁴⁵⁰⁰⁰`, `₄₅`) |
+
+**What the fixes left or brought in:**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| R1 | Medium | `filter.ts`, the capital-word loop (`if (i === 0 \|\| …) continue`) | Fix 3 skips the first word of every sentence, whatever it is. So an unknown name that opens a sentence passes. These were all kept, and all were refused before the fix: `Suresh has 4 leads.`, `Kisan has 3 quotes lapsing.`, `Mohan: 4 leads wait.`, `4 leads wait. Suresh should take them.`. Point 6 says the filter refuses "any name that is not among the facts' names or the company's". No case in the sets now has an unknown name at the start of a sentence. Finding 4's case was moved inside the sentence, so the gap has no test. | A made-up or remembered first name opening a sentence ("Suresh should take them.") reaches every Executive's and General Manager's home. That names a person the facts never gave, and can read as an instruction to them. Nothing leaks, since the facts hold no customer. | Do not skip the first word. Let it pass only if it is in `PLAIN_WORDS`, in a short list of sentence openings (however, your, several, next, additionally, separately, otherwise, everything, then, today's), or a word of a given name. Add `Suresh has 4 leads.` and `4 leads wait. Suresh should take them.` to the injection set as `unknown_person`. | confirmed (ran the filter) |
+| R2 | Low | `filter.ts` `MONEY_WORDS`, `joinedFigure()` | Money-like text still passes when each digit is one of the facts' figures. These were kept: slang and abbreviations (`4 grand`, `4 bucks`, `4 pc of leads`); verbs of paying with a count (`Collect 4 from Anil Verma.`, `at 4 each`, `4 apiece`, `short by 4`, `4 received today.`, `4 came in this week.`); and single digits spaced out (`4 leads; 4 5 0 0 0 waits.` passes because 4, 5 and 0 are each a fact). | The model sees no amount, so nothing real can leak. An invented line could still look like money on the home page. The list of words can never be complete, so G6's live eval should show whether any of these appear. | Add `grand`, `bucks`, `pc`, `apiece`, `each`, `collect\p{L}*`, `receiv\p{L}*`, `paid` and `came in` to the money words. Refuse three or more single digits in a row (`\b\d(?:\s+\d){2,}\b`), as `SPELLED_OUT` does for letters. | confirmed (ran the filter) |
+| R3 | Low | `filter.ts` `offerableName()` | A staff display name of a magnitude letter (`K`, `L`, `Cr`) is offered to the model. Because the filter blanks the given names before it checks for money, `2 K quotes lapse.` and `3 quotes lapse within 18 hours; 2 K.` are kept when a person named `K` is in the facts. | A person whose display name is `L` or `Cr` lets `4 L` or `3 Cr` through as an amount. This needs that display name. | Refuse a name when `moneyProblem('4 ' + name)` finds money, or refuse one- and two-letter names. | confirmed (ran the filter) |
+
+**Runs** (all on this slot's database or worktree, through the lock):
+- **The chief unit and set tests:** `npx vitest run src/ai/chief` gave 2 files, 75 passed. That is `filter.test.ts` plus `chief-sets.test.ts` with 22 eval and 36 injection cases.
+- **The security suite** (`pnpm test:security` on the recreated database at 54331):
+  - db: 91 files, 2833 passed;
+  - domain: 150 files, 2240 passed (`chief-briefing.test.ts` 13, `chief-checks.test.ts` 7, the refusal sweep's Chief block);
+  - web: 53 files, 601 passed, 2 skipped;
+  - exit 0. J9's visits race test passed, so nothing needed a rerun.
+- **The probes:** they ran from a test file I put in `packages/domain/src/ai/chief/` and removed after each run. The worktree was left clean.
+
+**Not checked:**
+- **The journeys:** findings 2 and 5 are journey changes. I could not sign in, so I read them only. The lead's journey and Linux baseline run proves them.
+- **Builds and checks:** I did not run `pnpm build`, `js-budget`, typecheck or lint again.
+- **The live model:** I made no call to it (G6).
