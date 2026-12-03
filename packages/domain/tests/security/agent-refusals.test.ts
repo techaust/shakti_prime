@@ -876,6 +876,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // RP1a: a report's audited download.
   'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
+  // H4: a stock report's audited download.
+  'inventory.report.export': { report: 'backorders', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',

@@ -54,6 +54,16 @@ const FOUND: PaletteSearchDto = {
       state: 'confirmed',
     },
   ],
+  serials: [
+    {
+      id: id(6),
+      entityId: 3,
+      serialNo: 'KSB2026A0417',
+      sku: 'PMP-5HP',
+      itemName: 'Submersible pump 5 HP',
+      state: 'in_stock',
+    },
+  ],
   people: [{ id: id(3), displayName: 'Ramesh Kale', email: 'ramesh.kale@shakti.test' }],
 };
 
@@ -98,9 +108,9 @@ describe('the palette search', () => {
     );
   });
 
-  it('counts the leads, the quotes, the orders and the team members found', () => {
-    expect(foundCount(FOUND)).toBe(5);
-    expect(foundCount({ leads: [], quotes: [], orders: [], people: [] })).toBe(0);
+  it('counts the leads, the quotes, the orders, the serials and the team members found', () => {
+    expect(foundCount(FOUND)).toBe(6);
+    expect(foundCount({ leads: [], quotes: [], orders: [], serials: [], people: [] })).toBe(0);
   });
 });
 
@@ -128,7 +138,7 @@ describe('paletteSections', () => {
     expect(goto?.entries.map((e) => e.id)).toEqual(['home', 'leads-new']);
   });
 
-  it('puts the leads, the quotes, the orders and then the team members found between Go to and Actions, as found', () => {
+  it('puts the leads, the quotes, the orders, the serials and then the team members found between Go to and Actions, as found', () => {
     const sections = paletteSections({ nav: [], actions: [], found: FOUND });
     expect(sections.map((s) => s.id)).toEqual(['goto', 'search', 'actions']);
     const search = sections[1];
@@ -138,6 +148,7 @@ describe('paletteSections', () => {
       ['lead', `lead-${id(2)}`, '/leads/board?company=1&pipeline=solar_rooftop&show=nurture'],
       ['quote', `quote-${id(4)}`, `/quotes/2/${id(4)}`],
       ['order', `order-${id(5)}`, `/orders/1/${id(5)}`],
+      ['serial', `serial-${id(6)}`, `/inventory/serials/${id(6)}?company=3`],
       ['person', `person-${id(3)}`, '/admin/users'],
     ]);
   });
@@ -146,7 +157,7 @@ describe('paletteSections', () => {
     const sections = paletteSections({
       nav: [],
       actions: [],
-      found: { leads: [], quotes: [], orders: [], people: [] },
+      found: { leads: [], quotes: [], orders: [], serials: [], people: [] },
     });
     expect(sections.find((s) => s.id === 'search')?.entries).toEqual([]);
   });
