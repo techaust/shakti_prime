@@ -248,9 +248,28 @@ export const AgentProposalSchema = z
   .strict();
 export type AgentProposal = z.infer<typeof AgentProposalSchema>;
 
+// --- AU1: run traces (docs/03-roadmap-appendix/phase6.md §2 question 7) ------------------------
+/** The longest text one field of a traced model call keeps; the rest is cut. */
+export const AGENT_TRACE_TEXT_MAX = 24_000;
+/** The most model calls one run's trace keeps: the first ones. */
+export const AGENT_TRACE_CALLS_MAX = 8;
+
+/** One model call of a run as the model saw it, identity numbers masked, and its masked answer. */
+export const AgentTraceCallSchema = z
+  .object({
+    model: ModelIdSchema,
+    system: z.string().max(AGENT_TRACE_TEXT_MAX),
+    prompt: z.string().max(AGENT_TRACE_TEXT_MAX),
+    answer: z.string().max(AGENT_TRACE_TEXT_MAX),
+  })
+  .strict();
+export type AgentTraceCall = z.infer<typeof AgentTraceCallSchema>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
 /**
  * `agents.run.record`: an agent principal records one run for one action type, with what it cost
- * and, when the model work completed, the action it proposes or takes. No prompt or answer text.
+ * and, when the model work completed, the action it proposes or takes. The prompts and answers
+ * are kept only in the run's trace (AU1, `trace`), read with `audit.read`, never on the run.
  */
 export const RecordAgentRunInput = z
   .object({
@@ -267,6 +286,10 @@ export const RecordAgentRunInput = z
     proposal: AgentProposalSchema.optional(),
     /** The model work completed, but the output filter refused what it proposed. */
     filterReason: AgentFilterReasonSchema.optional(),
+    /** AU1: each model call of the run, masked, kept in `agent_run_traces`. */
+    trace: z.array(AgentTraceCallSchema).min(1).max(AGENT_TRACE_CALLS_MAX).optional(),
+    /** AU1: the lead or customer the run read, named on its trace; else the proposal's. */
+    subject: z.object({ type: InboxSubjectTypeSchema, id: IdSchema }).strict().optional(),
   })
   .strict()
   .refine((i) => i.proposal === undefined || i.ended === 'completed', {
@@ -334,6 +357,14 @@ export const InboxItemDto = z
     /** The customer, for a link to Account 360, when the caller reads it. */
     accountId: IdSchema.nullable(),
     assigneeId: IdSchema.nullable(),
+    /**
+     * AU1: the agent tried to do this on its own and the command refused it, so it waits for a
+     * person: the refusal's catalogue reason (`errors.*`); null for every other suggestion.
+     */
+    refusalReason: z
+      .string()
+      .regex(/^[a-z_]{1,64}$/)
+      .nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */
@@ -385,6 +416,11 @@ export const AGENT_SETTING_SOURCES = [
 export const AgentSettingSourceSchema = z.enum(AGENT_SETTING_SOURCES);
 export type AgentSettingSource = z.infer<typeof AgentSettingSourceSchema>;
 
+/** AU1: why an action type left Automatic by itself: its last days' unedited share, or a reversal. */
+export const AGENT_DEMOTION_CAUSES = ['unedited_share_low', 'reversed'] as const;
+export const AgentDemotionCauseSchema = z.enum(AGENT_DEMOTION_CAUSES);
+export type AgentDemotionCause = z.infer<typeof AgentDemotionCauseSchema>;
+
 /** An autonomy that applies, and where it comes from. */
 export const AppliedAutonomyDto = z
   .object({
@@ -411,9 +447,24 @@ export const AgentActionTypeSettingDto = z
     effective: AppliedAutonomyDto,
     /** What would apply with no setting at this level: the empty choice. */
     inherited: AppliedAutonomyDto,
-    /** Decisions the promotion rule counts (the agents' defaults), and how many were unedited. */
+    /**
+     * The promotion report's figures at this level (AU1): the Needs approval decisions the rule
+     * counts in its window, approved as proposed, approved after a change and rejected, the
+     * unedited share and, at a company, whether the rule holds now. No cost.
+     */
     decided: z.number().int().min(0),
-    approvedUnedited: z.number().int().min(0),
+    unedited: z.number().int().min(0),
+    edited: z.number().int().min(0),
+    rejected: z.number().int().min(0),
+    uneditedShare: z.number().min(0).max(1).nullable(),
+    meetsRule: z.boolean(),
+    /** Whether the action type may run on its own at all (AU1, `automaticAvailable()`). */
+    automaticAvailable: z.boolean(),
+    /** At a company, when it last went back from Automatic by itself, and why (AU1). */
+    lastDemotion: z
+      .object({ at: z.iso.datetime(), cause: AgentDemotionCauseSchema })
+      .strict()
+      .nullable(),
   })
   .strict();
 
@@ -442,15 +493,121 @@ export const AgentSettingDto = z
   .strict();
 export type AgentSettingDto = z.infer<typeof AgentSettingDto>;
 
+/** AU1: the agents screen at one company the caller works in, or at the level being viewed. */
+export const AgentSettingsInput = z.object({ entityId: EntityIdSchema.optional() }).strict();
+export type AgentSettingsInput = z.infer<typeof AgentSettingsInput>;
+
 /** The agents screen: every agent at one level (one company, or the group). */
 export const AgentSettingsDto = z
   .object({
     entityId: EntityIdSchema.nullable(),
     /** The switch for every agent at this level. */
     allEnabled: z.boolean(),
-    /** Whether an agent may be set to Automatic yet (not in Phase 1). */
-    automaticAvailable: z.boolean(),
+    /** The promotion rule the figures are held to (AU1, the agents' defaults). */
+    promotionRule: z
+      .object({
+        windowDays: z.number().int().min(1),
+        minDecided: z.number().int().min(1),
+        minUneditedShare: z.number().min(0).max(1),
+      })
+      .strict(),
+    /** When an Automatic action type goes back to Needs approval by itself (AU1). */
+    demotionRule: z
+      .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
+      .strict(),
     agents: z.array(AgentSettingDto),
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
+
+// --- AU1: promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) -------------
+
+/** A share between 0 and 1, kept to four places; null when there is nothing to divide. */
+const ShareSchema = z.number().min(0).max(1).nullable();
+
+/**
+ * One agent's record with one action type in one company over the promotion window (the agents'
+ * defaults): its runs, and the decisions people took on its Needs approval suggestions. No cost.
+ */
+export const PromotionFiguresDto = z
+  .object({
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+    /** Runs recorded for the action type in the window, whatever became of them. */
+    runs: Count,
+    /** Needs approval suggestions approved or rejected in the window. */
+    decided: Count,
+    /** Of those, approved as proposed. */
+    unedited: Count,
+    /** Of those, approved after a change. */
+    edited: Count,
+    rejected: Count,
+    /** `unedited` over `decided`; null with no decision. */
+    uneditedShare: ShareSchema,
+    /** Whether the figures meet the promotion rule now. */
+    meetsRule: z.boolean(),
+    /** Whether the action type may run on its own at all (it runs a command an agent may run). */
+    automaticAvailable: z.boolean(),
+  })
+  .strict();
+export type PromotionFiguresDto = z.infer<typeof PromotionFiguresDto>;
+
+/** The promotion report of one company: every agent's action types, with the rule it is held to. */
+export const PromotionReportDto = z
+  .object({
+    entityId: EntityIdSchema,
+    windowDays: z.number().int().min(1),
+    minDecided: z.number().int().min(1),
+    minUneditedShare: z.number().min(0).max(1),
+    rows: z.array(PromotionFiguresDto),
+  })
+  .strict();
+export type PromotionReportDto = z.infer<typeof PromotionReportDto>;
+
+/** `agents.promotion.signoff`: one agent's action type in one company moves to Automatic. */
+export const SignOffPromotionInput = z
+  .object({
+    entityId: EntityIdSchema,
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+  })
+  .strict();
+export type SignOffPromotionInput = z.infer<typeof SignOffPromotionInput>;
+
+/** What the sign-off answers: the setting it made and the figures it saw. */
+export const PromotionSignoffDto = z
+  .object({
+    configId: IdSchema,
+    entityId: EntityIdSchema,
+    agent: AgentRoleKeySchema,
+    actionType: AgentActionTypeSchema,
+    autonomy: z.literal('automatic'),
+    decided: Count,
+    unedited: Count,
+    uneditedShare: ShareSchema,
+  })
+  .strict();
+export type PromotionSignoffDto = z.infer<typeof PromotionSignoffDto>;
+
+/** `agents.autonomy.demote_check`: the nightly check of one company's Automatic action types. */
+export const CheckDemotionsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type CheckDemotionsInput = z.infer<typeof CheckDemotionsInput>;
+
+export const DemotionCheckDto = z.object({ checked: Count, demoted: Count }).strict();
+export type DemotionCheckDto = z.infer<typeof DemotionCheckDto>;
+
+/**
+ * `agents.reversal.note`: a person's undo, cancel or reject of what an action type made
+ * (`resultId`, the task, lead or card), run inside that person's own command.
+ */
+export const NoteReversalInput = z
+  .object({
+    entityId: EntityIdSchema,
+    actionType: AgentActionTypeSchema,
+    resultId: IdSchema,
+  })
+  .strict();
+export type NoteReversalInput = z.infer<typeof NoteReversalInput>;
+
+export const ReversalNoteDto = z.object({ demoted: z.boolean() }).strict();
+export type ReversalNoteDto = z.infer<typeof ReversalNoteDto>;

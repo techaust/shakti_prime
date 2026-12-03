@@ -154,6 +154,12 @@ export function SlotDialog({
             <dd>
               <StatusBadge tone={SLOT_STATE_TONE[slot.state]}>{states(slot.state)}</StatusBadge>
             </dd>
+            {slot.byAssistant ? (
+              <>
+                <dt className="text-text-muted">{t('proposedBy')}</dt>
+                <dd>{t('byAssistant')}</dd>
+              </>
+            ) : null}
             {slot.travelMin === null ? null : (
               <>
                 <dt className="text-text-muted">{t('travel')}</dt>

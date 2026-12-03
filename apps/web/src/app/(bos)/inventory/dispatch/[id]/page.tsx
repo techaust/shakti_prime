@@ -1,0 +1,98 @@
+import { hasGrant, type DispatchSheetDto } from '@shakti/contracts';
+import { UPLOAD_LIMITS } from '@shakti/domain';
+import { Button } from '@shakti/ui';
+import type { Metadata, Route } from 'next';
+import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { readDispatchSheet } from '../../../../../actions/dispatch';
+import type { ActionResult } from '../../../../../actions/result';
+import { DispatchActionsBar } from '../../../../../components/dispatch/dispatch-actions';
+import { DispatchSheet } from '../../../../../components/dispatch/dispatch-sheet';
+import { FailureMessage } from '../../../../../components/screens/failure';
+import { Page } from '../../../../../components/shell/page';
+import { navRequires } from '../../../../../nav';
+import { screenAccess, screenTitle } from '../../../../../screens/access';
+import { dispatchActions } from '../../../../../screens/dispatch';
+import { dispatchCompanies } from '../companies';
+import { firstFailure } from '../../../../../screens/result';
+
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return screenTitle(
+    navRequires('inventory-dispatch'),
+    (await getTranslations('dispatch'))('sheet.title'),
+  );
+}
+
+/**
+ * The dispatch sheet (docs/03-roadmap-appendix/phase3.md §8.1): the dispatch, its lines and what
+ * was picked, its packages, challan and e-way bills, the vehicle and the arrival; the moves its
+ * state allows the person. The dispatch is read in the companies the person reads dispatches in,
+ * so the address names no company; one the person may not read shows the not-found screen.
+ */
+export default async function DispatchPage({ params }: { params: Promise<{ id: string }> }) {
+  const { principal, access } = await screenAccess(navRequires('inventory-dispatch'));
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const t = await getTranslations('dispatch');
+  let result: ActionResult<DispatchSheetDto> | undefined;
+  for (const entityId of Object.keys(dispatchCompanies(principal, access.entities)).map(Number)) {
+    result = await readDispatchSheet({ entityId, dispatchId: id });
+    if (result.ok || result.error !== 'dispatch_missing') break;
+  }
+  if (result === undefined || (!result.ok && result.error === 'dispatch_missing')) notFound();
+  if (!result.ok) {
+    return (
+      <Page title={t('sheet.title')}>
+        <FailureMessage failure={firstFailure(result)} />
+      </Page>
+    );
+  }
+  const dispatch = result.data;
+  // The company's own grants decide what the sheet offers in it.
+  const grants =
+    access.entities.find((e) => e.entityId === dispatch.entityId)?.grants ?? principal.permissions;
+  const allowed = dispatchActions(dispatch.state, {
+    dispatch: hasGrant(grants, 'inventory.dispatch.write', 'entity'),
+    eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
+  });
+  const photo = UPLOAD_LIMITS.arrival_photo;
+  return (
+    <Page
+      title={t('sheet.heading', { number: dispatch.dispatchNo })}
+      description={t('sheet.intro')}
+      actions={
+        <Button asChild variant="secondary">
+          <Link href={`/inventory/dispatch?company=${String(dispatch.entityId)}` as Route}>
+            {t('sheet.back')}
+          </Link>
+        </Button>
+      }
+    >
+      <DispatchActionsBar
+        dispatch={{
+          id: dispatch.id,
+          entityId: dispatch.entityId,
+          dispatchNo: dispatch.dispatchNo,
+          vehicleNo: dispatch.vehicleNo,
+          challanNo: dispatch.challan?.challanNo ?? null,
+          challanFileId: dispatch.challan?.pdfFileId ?? null,
+          arrivalFileId: dispatch.arrivalPhotoFileId,
+          picked: dispatch.lines
+            .filter((l) => Number(l.qtyPicked) > 0)
+            .map((l) => ({ lineId: l.id, qty: l.qtyPicked })),
+        }}
+        allowed={allowed}
+        photoLimit={{
+          contentTypes: photo?.contentTypes ?? [],
+          maxBytes: photo?.maxBytes ?? 0,
+        }}
+      />
+      <DispatchSheet dispatch={dispatch} />
+    </Page>
+  );
+}
