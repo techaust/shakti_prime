@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
 | Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high); built from 03-12-2026 by a builder agent in the lead's cloud VM (Opus 5.5 at high) |
-| State | fixes 03-12-2026 (review of seat 1 answered; a re-check follows); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
+| State | fixes 2 03-12-2026 (the re-check's open points answered; no further re-check); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 and J7 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -244,6 +244,37 @@ Opus 5.5 at high. `main` (`f8816384`, with #369 and #370) taken in by a merge co
 9. PROJ-5 in the workshop pack and its answer table; exit-gate-actions names it.
 
 **Checks (lane b, fresh database):** contracts, db, domain and web typecheck clean; unit tests contracts 355, db 200, domain 3,714, web 1,387 passed; copy-lint and format clean; build passed; js-budget within budget (110 pages); journey `orchestrator.spec.ts` 31 passed on the three projects with axe (pictures removed); whole-repository `pnpm lint` passed; `pnpm test:security` (after one fix to the new security test's expected order): db 2,845, domain 2,235 and web 604 passed (2 skipped).
+
+### 03-12-2026, the lead's cloud VM (fixes 2)
+Opus 5.5 at high. The re-check's open points (`4c68ec3e`), in `48e48537` and `53afbc39`. `main` not taken in; the migrations stay 0356 and 0357 for the prep to renumber after HR3's 0357.
+
+**The re-check's points:**
+- **N1 (medium):** a suggestion a person dismissed under Suggest now holds its step as a rejected one does. `app.orchestrator_open_steps()` reads `a.state in ('proposed', 'rejected', 'dismissed')`, with the `decided_at` window for both decided states; only a person dismisses (`agents.inbox.dismiss`, `peopleOnly`). The partial index `agent_actions_project_open_idx` is widened the same way in the schema, `0356` and both snapshots (`pnpm db:generate`: no schema changes), the EXPLAIN spike, `pnpm db:docs`, and the comments of `candidates.ts` and `rejectedHoldDays`. Phase 6 §5's Built line names the dismissal. Tests:
+  - domain `orchestrator.test.ts`: "under Suggest, holds a suggestion a person dismissed as one rejected". A rejection is refused (`agent_suggestion_only`), the owner may not dismiss the alert (`sla_alert_own_project`), the GM dismisses the alert and the owner the visit, and the next run files nothing;
+  - security `project-sla-alerts.test.ts`: documents dismissed 2 days ago hold, an alert dismissed 30 days ago does not.
+- **Finding 4's race, now tested deterministically** in `orchestrator.test.ts` ("answers a dismissal that lost the race to another as already dismissed"). The GM's dismissal runs in a transaction held open at a gate. The owner's dismissal reads the alert still open and its update waits on the row: the test reads that wait from `pg_stat_activity` and `pg_blocking_pids()`, as `purchase-orders.test.ts` does, and fails after 10 s without it. The gate then opens, and the owner is answered `sla_alert_dismissed`, with the GM's reason kept. It passed three runs in a row.
+- **N2 (low):** the cut-short test now asserts the keyset itself: `scanProjects(E, null, 1)` answers the first project, and `scanProjects(E, <the handed-on cursor>, 200)` answers the second project (`2000-01-02`) first and never the first. The clock's 1970 day is left as it is, which is harmless, as the re-check says.
+- **N3 (low):** `notifications.types.agent_acted` reads "An agent did something on its own". Its push reads "An agent did something without waiting for approval. Tap to see what it did and check it." Both fit a lead and a project.
+- **N4 (low):** DATABASE §4.1's definer table has rows for `app.project_sla_alert_record()`, `app.project_sla_alerts_guard()`, `app.orchestrator_open_steps()` (with the rejected and dismissed window) and `app.notice_sla_people()`, each with `''` and 0357 (AG2). The `app.agent_note_reversal()` row names the two Orchestrator branches and 0357.
+
+**Mutation check:** with the re-read in `dismissLateStep` turned off, and the definer's old `('proposed', 'rejected')` body put back on the slot database, the two new domain tests both failed (2 failed, 13 passed). Both were then restored, and the restored definer was checked in `pg_proc`.
+
+**Checks (slot database 54331, every command through `heavy.sh`):**
+- `pnpm db:generate`: no schema changes. `pnpm db:migrate` and `db:seed` ran on the slot's empty database: migrations applied, seeds applied.
+- Typecheck of `@shakti/db`, `@shakti/domain` and `web`: clean.
+- eslint on `packages/db/src/schema`, `packages/db/tests/security`, `packages/domain/src/ai`, `packages/domain/tests/spike` and the two changed test files: clean.
+- copy-lint: clean. `pnpm format:check`: all files match.
+- Security files:
+  - db: `project-sla-alerts`, `agents`, `agent-autonomy`, `agent-run-traces`, `agent-thread-binding`, `grants`, `enum-sync` and `role-entity-matrix`: 8 files, 524 passed;
+  - domain: `orchestrator` (15), `agents`, `agent-autonomy`, `agent-runtime`, `schedule` and `security/agent-refusals`: 6 files, 179 passed;
+  - web: `orchestrator-scan` and `agent-demotion`: 2 files, 13 passed.
+- Unit tests: db 200 passed (16 files), domain 3,714 passed (147 files), web 1,483 passed and 1 skipped (200 files).
+
+**Not run:** the whole `test:security`, `pnpm build`, js-budget, the whole-repository lint and the journeys, as the lead's note for this round asks.
+
+**For the lead's prep:**
+- The `agent_acted` label shows on `notifications.spec.ts/notification-settings`, so that picture changes with N3's wording. The prep's Linux baselines remake it.
+- The edits to `0356` and `0357` take effect only on a database migrated after them (this slot's was empty, so it was migrated fresh here).
 
 ## Review
 
