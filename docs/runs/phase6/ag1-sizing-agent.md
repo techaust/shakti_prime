@@ -346,7 +346,27 @@ From the scratch branch `prep/ag1-sizing-agent` at **`53607a581`** (the premerge
 3. `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 2,824 of 2,824 (90 files); domain 2,229 of 2,229 (149 files); web 595 passed, 2 skipped (52 files). `db:verify`: "every migration is applied as it is on disk".
 4. `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Build with `.env` aside: rc=0. js-budget: "Every page is within its budget (110 pages)", `js-budget.json` unchanged. Gitleaks over the 54 commits after `main`: no leaks.
 
-JOURNEYS_PLACEHOLDER
+**Spot-check on resuming** (a VM restart stopped the first agent after `63e4ca573`): `git diff 0f99737d0 --name-only` names no checks file; `heavy.sh pnpm typecheck`: 12 of 12 tasks. Nothing cast doubt on the four `integrate.sh` parts, so they were not run again. The restart's `wip` commit `119ba863a` held three desktop-light pictures from an update run it cut short; they were set back to `4e049dbf2`'s and made again below.
+
+**Journeys and Linux baselines**: for each project, `fresh-db.sh shakti-pg-ag1-sizing-agent 54331`, `pnpm db:migrate && pnpm db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; then a fresh database again and the same without updating. The build is `4e049dbf2`'s code (`heavy.sh pnpm build`, a Turbo cache hit; no code changed since). Every journey ran, `sizing-agent.spec.ts` (4 tests) and VC1's `voice-command.spec.ts` (2 tests) passed in each run.
+
+| Project | Update run | Pictures written | Verify run |
+|---|---|---|---|
+| desktop-light | 333 passed, 1 skipped | 3 changed | 333 passed, 1 skipped, nothing changed |
+| desktop-dark | 317 passed, 17 skipped | 3 changed | 317 passed, 17 skipped, nothing changed |
+| phone | 317 passed, 17 skipped | none | 317 passed, 17 skipped, nothing changed |
+
+Every changed picture opened beside `4e049dbf2`'s, and measured outside the masked menu:
+- `agents.spec.ts/admin-agents` (light, dark): `4e049dbf2` held `main`'s picture (the merge's conflict). The new one adds AG1's "What Sizing and Quote may do" (Make a draft quote from a sizing, "No setting: Suggest"), 3,000 to 3,266 px tall, as in the slice's prep of 02-12-2026.
+- `price-master.spec.ts/price-master-read-only` (light, dark): `main`'s "There are no price lists yet" becomes AG1's seeded "Sizing journey prices · Shakti Supreme · version 1 · Live" (the finding recorded on 02-12-2026, still for the lead). Against the slice's own picture of 02-12-2026 (`53607a581`) the only change is the menu's mask, taller by `main`'s menu items.
+- `sizing-agent.spec.ts/sizing-suggestion-builder` (light, dark): the menu's mask, taller by `main`'s menu items; outside it only "Valid until 17-12-2026" becomes "18-12-2026" (47 and 44 pixels).
+- Phone: no picture changed (the menu is closed there); the phone's `sizing-suggestion-builder` still reads "Valid until 17-12-2026" and passes, under the 300-pixel allowance.
+
+**Seen, for the lead:** the unmasked "Valid until" date in `sizing-suggestion-builder` (02-12-2026's note) moves each day: one digit is about 45 pixels against the allowance of 300 (`maxDiffPixels`, `playwright.config.ts`), so a date whose every digit changes (31-12 to 01-01) may come near it. Mask it in the spec (`snap(page, 'sizing-suggestion-builder', { mask: [...] })`) in a fix round; not changed here, a prep lane changes no journey.
+
+**Commits:** `aae9e21f4` and `f668c0623` (desktop-light and desktop-dark pictures, before their verify runs); `e3d17ec3e` "test(e2e): ag1-sizing-agent's Linux baselines" (empty: the record of the verified runs); this report. All pushed to `prep/ag1-sizing-agent` only.
+
+**Merged commits and tree:** `origin/main` `19776343d` (merge `b0a735c53`) and VC1's `0f99737d0` (merge `4e049dbf2`). VC1's branch has since moved to `fba3bb18b`, which differs from `0f99737d0` only by VC1's own prep report in `docs/runs/phase6/vc1-voice-command.md`, so it was not taken in. The tree at `e3d17ec3e` (code and baselines) is `ffb00e5f11d72d4c65c5761104cc114d903154a9`; this report changes only this file, and the branch's final tree is the one at the tip of `prep/ag1-sizing-agent`.
 
 ## Review
 
