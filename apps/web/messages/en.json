@@ -3213,6 +3213,7 @@
       "travelMin": "Travel minutes",
       "overrideReason": "Reason for booking over a clash",
       "conflicts": "Clashes",
+      "confirmedAt": "Visit confirmed at",
       "doneNote": "Visit note",
       "crewName": "Crew name",
       "memberIds": "Crew members",
