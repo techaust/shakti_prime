@@ -211,7 +211,7 @@ Also: `en.json` `returns.actions.receiveIntro` and `returns.form.customerIntro` 
 - `pnpm test:security`: db 91 files / 2,854 passed; domain 150 files, 2,238 passed and 1 failed: `visits.test.ts` "takes one of two picks of different places made at once" (J9's race of two concurrent picks, `visit_project_missing` in place of `visit_offer_taken`; R2 touches nothing of visits), which passed alone (23 passed); turbo then stopped before web, run alone: 53 files / 597 passed, 2 skipped.
 - **`EXPLAIN (ANALYZE)`** of the bound's six statements (`tests/spike/returns-explain.ts`, as the definer runs them, beside its 60,000 returns and 60,000 lots; the spike's other plans unchanged, 0.06 to 43.6 ms): the order's delivered 0.05 ms, its returns 0.18 ms (`stock_returns_dispatch_idx`), its leftovers 0.10 ms (`surplus_pool_source_idx`); the dispatch's delivered 0.04 ms, its returns 25.9 ms for a dispatch with 15,000 returns (`stock_returns_dispatch_idx`, the lines hashed), its leftovers 0.04 ms (`surplus_pool_source_idx`). The spike removed its rows.
 - Not run in this round: `pnpm build`, `js-budget` and the journeys (no page, component or action changed; two sentences of copy did, which no journey reads; the receive journey takes the costed path, unchanged).
-- LINT_PLACEHOLDER
+- Last: `@shakti/domain` typecheck again after the spike's change, 0 errors; Prettier on the spike, clean; `pnpm lint` (the whole repository), exit 0.
 
 **Decisions the review did not settle:**
 1. The bound is one definer for both paths and the source screen, granted to the request roles with a company and grant check, rather than a helper only definers call and a copy in the query.
