@@ -362,6 +362,8 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // AG2: a project's step past its days.
+  'projects.sla.alerted',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
