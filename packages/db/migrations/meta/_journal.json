@@ -2420,50 +2420,29 @@
     {
       "idx": 345,
       "version": "7",
-      "when": 1796170591880,
-      "tag": "0345_dp1_privacy",
+      "when": 1796196683911,
+      "tag": "0345_hr2_attendance_review",
       "breakpoints": true
     },
     {
       "idx": 346,
       "version": "7",
-      "when": 1796170592880,
-      "tag": "0346_dp1_privacy_rls",
+      "when": 1796196702058,
+      "tag": "0346_hr2_attendance_review_rls",
       "breakpoints": true
     },
     {
       "idx": 347,
       "version": "7",
-      "when": 1796170593880,
-      "tag": "0347_dp1_privacy_erasure",
+      "when": 1796201249841,
+      "tag": "0347_hr2_attendance_people",
       "breakpoints": true
     },
     {
       "idx": 348,
       "version": "7",
-      "when": 1796170594880,
-      "tag": "0348_dp1_privacy_export_sweep",
-      "breakpoints": true
-    },
-    {
-      "idx": 349,
-      "version": "7",
-      "when": 1796170595880,
-      "tag": "0349_dp1_privacy_fixes",
-      "breakpoints": true
-    },
-    {
-      "idx": 350,
-      "version": "7",
-      "when": 1796170596880,
-      "tag": "0350_dp1_erased_files",
-      "breakpoints": true
-    },
-    {
-      "idx": 351,
-      "version": "7",
-      "when": 1796170597880,
-      "tag": "0351_dp1_erased_files_rls",
+      "when": 1796209709731,
+      "tag": "0348_hr2_regularisation_decided_at",
       "breakpoints": true
     }
   ]
