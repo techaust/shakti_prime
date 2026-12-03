@@ -267,9 +267,14 @@ export function heldOrdersSql(entityIds: readonly number[]) {
       cross join lateral (
         select count(*)::int as held_orders, min(so.credit_held_at) as oldest_held_at
           from sales_orders so
-         where so.entity_id = e.id and so.state = 'draft'
-           and so.credit_held_at is not null) h`;
+         where so.entity_id = e.id and ${HELD_FOR_CREDIT}) h`;
 }
+
+/**
+ * An order held for credit, over the alias `so`: shared by `heldOrdersSql` and the Chief of
+ * Staff's names of the people whose orders are held (AG3), so both count the same orders.
+ */
+export const HELD_FOR_CREDIT = sql`so.state = 'draft' and so.credit_held_at is not null`;
 
 /**
  * Each live dealer's credit position in each company of the request
@@ -419,12 +424,24 @@ export function salesBySegmentGroupTotal(
  */
 export function receivedThisMonthSql(entityIds: readonly number[], now: Date) {
   const monthStart = `${istCalendarDate(now).slice(0, 8)}01`;
+  const [year = 0, month = 1] = monthStart.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  return receivedBetweenSql(entityIds, monthStart, next);
+}
+
+/**
+ * The money received per company from `from` up to the day before `to` (calendar dates in
+ * India), as `receivedThisMonthSql` counts it, with the receipts counted: this month's figure, and
+ * the Chief of Staff's last seven days (AG3).
+ */
+export function receivedBetweenSql(entityIds: readonly number[], from: string, to: string) {
   return sql`
-    select p.entity_id, coalesce(sum(p.amount), 0)::numeric(14, 2)::text as received
+    select p.entity_id, coalesce(sum(p.amount), 0)::numeric(14, 2)::text as received,
+           count(*) filter (where p.amount > 0)::int as receipts
       from payments p
      where p.entity_id = any(${idList(entityIds)}) and p.source = 'tally_receipt'
-       and p.paid_on >= ${monthStart}::date
-       and p.paid_on < (${monthStart}::date + interval '1 month')::date
+       and p.paid_on >= ${from}::date
+       and p.paid_on < ${to}::date
      group by p.entity_id`;
 }
 
@@ -541,6 +558,37 @@ export function agentsOverview(agents: readonly AgentHomeDto[]): AgentsOverviewD
   });
 }
 
+/**
+ * A quote lapsing within the expiry notice's window (`QUOTE_EXPIRY_NOTICE_MS`), over the alias
+ * `q`: shared by the General Manager's figure and the Chief of Staff's names (AG3).
+ */
+export function quoteLapsingWhere(now: Date) {
+  return sql`q.state in ('draft', 'sent')
+         and q.valid_until > ${now.toISOString()}::timestamptz
+         and q.valid_until <= ${new Date(now.getTime() + QUOTE_EXPIRY_NOTICE_MS).toISOString()}::timestamptz`;
+}
+
+/** The quotes lapsing per company, with the first to lapse (`n`, `at`). */
+export function quotesLapsingSql(entityIds: readonly number[], now: Date) {
+  return sql`
+      select q.entity_id, count(*)::int as n, min(q.valid_until) as at
+        from quotes q
+       where q.entity_id = any(${idList(entityIds)}) and ${quoteLapsingWhere(now)}
+       group by q.entity_id`;
+}
+
+/**
+ * The Tally vouchers waiting in the review queue per company, with when the oldest began to wait
+ * (`n`, `at`): TC3's `unlinked_vouchers`, read under `finance.read`.
+ */
+export function vouchersWaitingSql(entityIds: readonly number[]) {
+  return sql`
+      select v.entity_id, count(*)::int as n, min(v.state_changed_at) as at
+        from unlinked_vouchers v
+       where v.entity_id = any(${idList(entityIds)})
+       group by v.entity_id`;
+}
+
 interface SlaRow {
   entity_id: number;
   n: number;
@@ -597,16 +645,7 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
     sql`select h.entity_id, h.held_orders as n, h.oldest_held_at as at
           from (${heldOrdersSql(ctx.entityIds)}) h`,
   );
-  const quotes = await run(
-    leads,
-    sql`
-      select q.entity_id, count(*)::int as n, min(q.valid_until) as at
-        from quotes q
-       where q.entity_id = any(${ids}) and q.state in ('draft', 'sent')
-         and q.valid_until > ${at}::timestamptz
-         and q.valid_until <= ${new Date(now.getTime() + QUOTE_EXPIRY_NOTICE_MS).toISOString()}::timestamptz
-       group by q.entity_id`,
-  );
+  const quotes = await run(leads, quotesLapsingSql(ctx.entityIds, now));
   const reservations = await run(
     stock,
     sql`
@@ -642,11 +681,7 @@ export async function homeSlas(ctx: Ctx, now: Date = new Date()): Promise<Manage
   );
   const vouchers = await run(
     hasGrant(perms, 'finance.read', 'entity'),
-    sql`
-      select v.entity_id, count(*)::int as n, min(v.state_changed_at) as at
-        from unlinked_vouchers v
-       where v.entity_id = any(${ids})
-       group by v.entity_id`,
+    vouchersWaitingSql(ctx.entityIds),
   );
   return ctx.entityIds.map((entityId) =>
     ManagerSlaDto.parse({

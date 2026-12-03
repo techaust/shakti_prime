@@ -38,6 +38,9 @@ export const JOB_SCHEDULES = {
   // D2: a quarter past each hour, away from the sweep and the check, for the e-way bills on the
   // road.
   'eway-watch': '15 * * * *',
+  // AG3: 02:30 UTC, eight in the morning in India, the Chief of Staff's briefing, ready when the
+  // working day starts.
+  'chief-briefing': '30 2 * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

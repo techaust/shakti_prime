@@ -503,6 +503,20 @@ const RULES: Record<MatrixTable, TableRule> = {
   agent_runs: { read: AGENT_CONTROLS, leak: otherCompany },
   // AU1: a run's masked prompts and answers, only with audit.read in the company.
   agent_run_traces: { read: grant('audit.read', 'entity'), leak: otherCompany },
+  // AG3: every grant the Chief read the briefing with, at company scope or wider.
+  chief_briefings: {
+    read: {
+      kind: 'all',
+      rules: [
+        grant('reports.read', 'entity'),
+        grant('crm.lead.read', 'entity'),
+        grant('crm.account.read', 'entity'),
+        grant('projects.read', 'entity'),
+        grant('inventory.stock.read', 'entity'),
+      ],
+    },
+    leak: otherCompany,
+  },
   // The fixture's suggestion is the owner's, in their team: the inbox reads it at own scope.
   agent_actions: {
     read: { kind: 'any', rules: [AGENT_CONTROLS, INBOX] },

@@ -62,6 +62,8 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `chief_briefing`: the morning briefing of a company is ready on the home page, for each of its
+ *   Executives and General Managers, once a briefing (AG3).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -96,6 +98,8 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // AG3: the morning briefing is ready.
+  'chief_briefing',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -117,6 +121,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'agent_config',
   // D2.
   'dispatch',
+  // AG3: a company's morning briefing.
+  'chief_briefing',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -347,6 +353,8 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // AG3: a company's morning briefing was recorded.
+  'agents.briefing.recorded',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -547,6 +555,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       configId: IdSchema,
       agent: AgentRoleKeySchema,
       actionType: AgentActionTypeSchema,
+    })
+    .strict(),
+  // AG3: every Executive and General Manager of the company, once a briefing.
+  z
+    .object({
+      event: z.literal('agents.briefing.recorded'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      briefingId: IdSchema,
     })
     .strict(),
 ]);

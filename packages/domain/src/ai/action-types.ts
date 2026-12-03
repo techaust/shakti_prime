@@ -1,5 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  CHIEF_COMPOSE_ACTION_TYPE,
+  ChiefComposeProposalInput,
   CONCIERGE_REPLY_MAX,
   ConciergeReplyProposalInput,
   DomainError,
@@ -199,6 +201,21 @@ export const AGENT_ACTION_TYPES: Readonly<Record<string, AgentActionType>> = Obj
       TriageScoreProposalInput,
       { permission: 'crm.lead.write', minScope: 'entity' },
       { agents: ['agent:triage'], ...ABOUT_A_LEAD, summary: [], editable: [] },
+    ),
+    // AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md point 8),
+    // a kind of run of its own that proposes nothing: no input parses, so its subject fields are
+    // never used; it names a customer, the narrowest subject an inbox item allows.
+    shadowOnly(
+      CHIEF_COMPOSE_ACTION_TYPE,
+      ChiefComposeProposalInput,
+      { permission: 'reports.read', minScope: 'entity' },
+      {
+        agents: ['agent:chief'],
+        subjectType: 'account',
+        subjectKey: 'accountId',
+        summary: [],
+        editable: [],
+      },
     ),
   ].map((t) => [t.name, t]),
 );

@@ -432,6 +432,9 @@ export const ENTITY_TABLES = [
   // the Caller Co-pilot's briefs and call summaries, a child of the lead, read with it
   // (docs/03-roadmap-appendix/phase2.md §7.3)
   'copilot_notes',
+  // AG3: the Chief of Staff's morning briefing, read with every grant it was made from
+  // (docs/runs/phase6/ag3-chief-of-staff.md point 7)
+  'chief_briefings',
   // a person's own Talk to Shakti sessions, and everyone's to the Executive, read in a request
   // covering every company the session covers (docs/03-roadmap-appendix/phase2.md §7.5)
   'voice_sessions',

@@ -200,16 +200,28 @@ export async function listLapsingDispatches(
 ): Promise<DispatchRowDto[]> {
   const input = parseQueryInput(ListLapsingDispatchesInput, rawInput, 'inventory.dispatch.lapsing');
   requireCompany(ctx, input.entityId);
-  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}
       from dispatches d ${ROW_JOINS}
-     where d.entity_id = ${input.entityId} and d.state = 'in_transit'
-       and (select e.valid_until from eway_bills e where e.dispatch_id = d.id
-             order by e.recorded_at desc, e.id desc limit 1) <= ${until.toISOString()}::timestamptz
+     where d.entity_id = ${input.entityId} and ${lapsingDispatchWhere(now)}
      order by "ewayValidUntil", d.id
      limit 50`)) as unknown as RowFacts[];
   return rowsOf(ctx, rows);
+}
+
+/** When the latest e-way bill of the dispatch over the alias `d` lapses. */
+export const LATEST_EWAY_VALID_UNTIL = sql`(select e.valid_until from eway_bills e where e.dispatch_id = d.id
+             order by e.recorded_at desc, e.id desc limit 1)`;
+
+/**
+ * A dispatch on the road whose latest e-way bill lapses within
+ * `WORKSHOP_DEFAULTS.dispatch.ewayWarningHours` of `now`, or has lapsed, over the alias `d`: the
+ * lapsing list above and the Chief of Staff's check (AG3) count the same dispatches.
+ */
+export function lapsingDispatchWhere(now: Date) {
+  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
+  return sql`d.state = 'in_transit'
+       and ${LATEST_EWAY_VALID_UNTIL} <= ${until.toISOString()}::timestamptz`;
 }
 
 interface SheetExtra {

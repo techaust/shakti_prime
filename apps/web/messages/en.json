@@ -511,6 +511,7 @@
     "copilot_note_refused": "The Co-pilot's note was not kept, because it held something a note may not hold.",
     "copilot_brief_recent": "This lead already has a brief from the last hour. Use that one, or ask again later.",
     "copilot_summary_recorded": "This call already has its summary.",
+    "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "copilot_lead_closed": "This lead is closed, so the Co-pilot does not write a brief for it.",
     "call_recording_pending": "The call recording is not ready yet. The Co-pilot reads it again in a few minutes.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
@@ -2328,6 +2329,7 @@
       "quoteExpire": "Quotes past their validity marked as expired",
       "quotePdfAttach": "Quote document attached",
       "agentRunRecord": "Agent run recorded",
+      "chiefBriefingRecord": "Morning briefing written",
       "inboxApprove": "Suggestion approved",
       "inboxEdit": "Suggestion changed and approved",
       "inboxReject": "Suggestion rejected",
@@ -2731,6 +2733,7 @@
       "orderPaid": "Order fully paid",
       "agentActionExecuted": "An agent acted on its own",
       "agentAutonomyDemoted": "An agent went back to asking for approval",
+      "chiefBriefingRecorded": "Morning briefing ready",
       "documentRequestCreated": "Customer asked for documents",
       "whatsappMediaChecked": "WhatsApp file checked",
       "documentIntakeRejected": "WhatsApp document rejected",
@@ -3043,6 +3046,9 @@
       "unsourcedFigures": "Figures left out because no record shows them",
       "askMessages": "Questions in it",
       "noteKind": "Kind of note",
+      "briefingDate": "Briefing for",
+      "checks": "Checks read",
+      "narrativeLength": "Length of the summary",
       "copilotBriefRequested": "Brief asked for",
       "occasion": "Sent for",
       "milestone": "Customer update",
@@ -4691,7 +4697,8 @@
         "outbox-events-purge": "Clear out updates sent more than 30 days ago",
         "whatsapp-messages-partitions": "Make room for next months’ WhatsApp messages",
         "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days",
-        "agent-run-traces-purge": "Remove what agents sent and received after 30 days"
+        "agent-run-traces-purge": "Remove what agents sent and received after 30 days",
+        "chief-briefings-purge": "Remove morning briefings after 90 days"
       },
       "state": {
         "ok": "Ran well",
@@ -6150,7 +6157,8 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "briefingCompose": "Write the morning briefing"
     },
     "fields": {
       "dueAt": "Due",

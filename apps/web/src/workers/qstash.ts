@@ -41,6 +41,9 @@ export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
 /** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
 export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
 
+/** AG3: where the morning schedule calls the Chief of Staff's briefing. */
+export const CHIEF_BRIEFING_PATH = '/api/v1/workers/agents/briefing';
+
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
 
@@ -126,6 +129,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // AG3
+  'agents.briefing.recorded': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

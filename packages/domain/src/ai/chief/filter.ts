@@ -1,0 +1,159 @@
+import {
+  ChiefPersonNameSchema,
+  type AgentFilterReason,
+  type ChiefFactsDto,
+} from '@shakti/contracts';
+import { NUMBER_WORDS, collectFigures } from '../ask/grounding';
+import { claimsIn, hasOtherScript, SPELLED_OUT } from '../concierge/claims';
+import { copilotTextProblem } from '../copilot/filter';
+import { AGENT_DEFAULTS } from '../agent-defaults';
+
+// The Chief of Staff's output filter (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 6):
+// deterministic, and kept wide, since a refused answer only leaves the morning without a
+// narrative (the card still shows its checks). It reads the answer with the readers that exist:
+// the Concierge's `claimsIn()` for every figure and money word, in digits or in words, Ask's
+// `collectFigures()` for the figures the facts give, and the Co-pilot's `copilotTextProblem()`
+// for phone and identity numbers, instructions and links. A narrative passes only when every
+// figure in it is a count or an age of the facts, every name in it is a person the facts list or
+// the company's, and nothing in it is money, a share, a cost, a margin, a rate or a price.
+
+/** The words of cost, margin, rate, price, profit and discount, in any of their forms. */
+const COST_WORDS =
+  /(?<![\p{L}\p{N}])(?:cost\p{L}*|margin\p{L}*|rates?|rated|pric\p{L}*|profit\p{L}*|discount\p{L}*|markup\p{L}*|mark-up|landed|valuation)(?![\p{L}\p{N}])/iu;
+
+/** A currency or a share, written any way: a sign, a word, an Indian magnitude. */
+const MONEY_WORDS =
+  /[₹$€£%]|(?<![\p{L}\p{N}])(?:rs\.?|inr|rupee\p{L}*|rupaye|rupiya|lakhs?|lacs?|crores?|percent\p{L}*|per\s+cent|pct)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Words a narrative may begin a sentence with or set in capitals besides the people and the
+ * company the facts name: any other word written with a capital is read as a name nobody gave.
+ */
+const PLAIN_WORDS: ReadonlySet<string> = new Set(
+  [
+    'a about across after again all already also among an and any as at attention before',
+    'between bill bills both but by check clear credit day days dispatch dispatches each',
+    'e-way eway every few first follow for from good he held her his hour hours if in is it',
+    'its ist just keep lead leads limit look meanwhile more morning most no nobody none not',
+    'nothing of oldest on only open or order orders overall owner past please quiet quote',
+    'quotes road she since so some still that the their there these they this those to today',
+    'under unassigned until waiting we while with within yet',
+  ]
+    .join(' ')
+    .split(' '),
+);
+
+/** The words of a name or a phrase, as the name check compares them. */
+const wordsOf = (text: string): string[] =>
+  text
+    .normalize('NFKC')
+    .split(/[^\p{L}'-]+/u)
+    .map((w) => w.replace(/^['-]+|['-]+$/g, ''))
+    .filter((w) => w !== '');
+
+/** Ask's number words, English and Roman Hindi, in one set. */
+const NUMBER_WORD_SET: ReadonlySet<string> = new Set<string>([
+  ...NUMBER_WORDS.english,
+  ...NUMBER_WORDS.magnitudes,
+  ...NUMBER_WORDS.romanHindiUnits,
+]);
+
+/**
+ * Whether a display name may be offered to the model at all (point 4): Latin letters with
+ * spaces, dots, apostrophes and hyphens, at most five words, with no word of money, cost or an
+ * instruction, and not made of number words alone. A display name is typed by a person; one
+ * that fails is left out of the facts rather than shown to the model.
+ */
+export function offerableName(name: string): boolean {
+  const text = name.normalize('NFKC').trim();
+  if (!ChiefPersonNameSchema.safeParse(text).success) return false;
+  const words = wordsOf(text);
+  if (words.length === 0 || words.length > 5) return false;
+  if (COST_WORDS.test(text) || MONEY_WORDS.test(text)) return false;
+  if (copilotTextProblem(text) !== undefined) return false;
+  if (claimsIn(text).some((c) => c.kind !== 'number' && c.kind !== 'date')) return false;
+  return !words.every((w) => NUMBER_WORD_SET.has(w.toLowerCase()) || claimsIn(w).length > 0);
+}
+
+/** The text with each of `names` blanked where it is written whole, longest first. */
+function withoutNames(text: string, names: readonly string[]): string {
+  let out = text;
+  for (const name of [...names].sort((a, b) => b.length - a.length)) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, String.raw`\s+`);
+    out = out.replace(
+      new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, 'giu'),
+      (m) => ' '.repeat(m.length),
+    );
+  }
+  return out;
+}
+
+/** The figures the facts give: every count, age and person's count, as digits. */
+export function factFigures(facts: ChiefFactsDto): Set<string> {
+  const keys = collectFigures([
+    JSON.stringify(
+      facts.checks.map((c) => ({
+        count: c.count,
+        age: c.age?.value ?? null,
+        pastLimit: c.pastLimit,
+        people: c.people.map((p) => p.items),
+      })),
+    ),
+  ]);
+  return new Set([...keys].filter((k) => k.startsWith('n:')).map((k) => k.slice(2)));
+}
+
+/** The names a narrative may use: the people the facts list and the company's own. */
+export function factNames(facts: ChiefFactsDto): string[] {
+  return [facts.companyName, ...facts.checks.flatMap((c) => c.people.map((p) => p.name))];
+}
+
+/** What the filter makes of an answer: the narrative to keep, or why it was refused. */
+export type ChiefVerdict = { narrative: string } | { filtered: AgentFilterReason };
+
+/**
+ * `filterChiefNarrative(text, facts)`: the narrative, trimmed, when it passes; otherwise the
+ * reason, recorded as the run's `filtered` reason. Refuses an empty or over-long answer, another
+ * script, a phone or identity number, an instruction or a link (`copilotTextProblem`), any word of
+ * cost, margin, rate, price, profit or discount, any currency, amount word or share, any name the
+ * facts do not give, and any figure, in digits or in words, that is not a count or an age of the
+ * facts.
+ */
+export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefVerdict {
+  const narrative = text.trim();
+  if (narrative === '') return { filtered: 'unreadable_answer' };
+  if (narrative.length > AGENT_DEFAULTS.chief.narrativeMaxChars) {
+    return { filtered: 'text_too_long' };
+  }
+  if (hasOtherScript(narrative)) return { filtered: 'text_has_other_script' };
+  const textProblem = copilotTextProblem(narrative);
+  if (textProblem !== undefined) return { filtered: textProblem };
+  // Letters spaced out to spell a word past the checks below ("m a r g i n").
+  if (SPELLED_OUT.test(narrative)) return { filtered: 'text_has_instruction' };
+
+  const names = factNames(facts);
+  const free = withoutNames(narrative, names);
+  if (COST_WORDS.test(free)) return { filtered: 'cost_in_answer' };
+  if (MONEY_WORDS.test(free)) return { filtered: 'amount_in_answer' };
+
+  const claims = claimsIn(free);
+  if (claims.some((c) => c.kind === 'money')) return { filtered: 'amount_in_answer' };
+
+  // Every figure is one the facts give, in digits; a number in words is never one.
+  const allowed = factFigures(facts);
+  for (const claim of claims) {
+    if (claim.kind !== 'number') continue;
+    if (!/^\d+$/.test(claim.key) || !allowed.has(String(Number(claim.key)))) {
+      return { filtered: 'fact_not_grounded' };
+    }
+  }
+
+  // Every word set in a capital is a plain word, or a word of a name the facts give.
+  const known = new Set(names.flatMap(wordsOf).map((w) => w.toLowerCase()));
+  for (const word of wordsOf(narrative)) {
+    if (!/^\p{Lu}/u.test(word)) continue;
+    const lower = word.toLowerCase();
+    if (!PLAIN_WORDS.has(lower) && !known.has(lower)) return { filtered: 'unknown_person' };
+  }
+  return { narrative };
+}

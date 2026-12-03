@@ -62,5 +62,10 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'crm.account.read', scope: 'entity' },
     { key: 'projects.read', scope: 'entity' },
     { key: 'inventory.stock.read', scope: 'entity' },
+    // AG3: the report and service figures it counts (phase6 §4, RP1a point 2) and its own
+    // morning briefing (docs/runs/phase6/ag3-chief-of-staff.md points 3 and 7); never
+    // `finance.read`, a cost or a rate permission.
+    { key: 'reports.read', scope: 'entity' },
+    { key: 'agents.briefing.write', scope: 'entity' },
   ],
 };

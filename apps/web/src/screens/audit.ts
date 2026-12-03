@@ -218,6 +218,8 @@ const ACTIONS = {
   'profile.contrast.set': 'contrastSet',
   'agents.run.record': 'agentRunRecord',
   'agents.note.record': 'copilotNoteRecord',
+  // AG3
+  'agents.briefing.record': 'chiefBriefingRecord',
   'agents.brief.request': 'copilotBriefRequest',
   'agents.inbox.approve': 'inboxApprove',
   'agents.inbox.edit': 'inboxEdit',
@@ -553,6 +555,8 @@ const EVENT_NAMES = {
   // AU1
   'agents.action.executed': 'agentActionExecuted',
   'agents.autonomy.demoted': 'agentAutonomyDemoted',
+  // AG3
+  'agents.briefing.recorded': 'chiefBriefingRecorded',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -1127,6 +1131,10 @@ const FIELD_KINDS = [
   ['dialPhone', 'text'],
   // The Caller Co-pilot's notes and the WhatsApp follow-ups it proposes
   ['noteKind', 'copilotNoteKind'],
+  // The Chief of Staff's morning briefing (AG3)
+  ['briefingDate', 'date'],
+  ['checks', 'number'],
+  ['narrativeLength', 'number'],
   ['copilotBriefRequested', 'yesNo'],
   ['occasion', 'templateOccasion'],
   // Calls customers made to the companies' lines (T4)

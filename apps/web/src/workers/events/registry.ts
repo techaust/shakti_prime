@@ -326,6 +326,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
   'agents.autonomy.demoted': { ordering: 'every', handle: notify },
+  // AG3: the morning briefing is ready.
+  'agents.briefing.recorded': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },

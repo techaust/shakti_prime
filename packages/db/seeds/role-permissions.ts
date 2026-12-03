@@ -305,6 +305,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // The Caller Co-pilot's briefs and call summaries: its own (AGENT_MATRIX), no person's role
   // (design phase2 §4).
   'agents.note.write': {},
+  // AG3: the Chief of Staff's morning briefing: its own (AGENT_MATRIX), no person's role.
+  'agents.briefing.write': {},
   'agents.inbox.act': {
     ...EXEC,
     general_manager: 'entity',

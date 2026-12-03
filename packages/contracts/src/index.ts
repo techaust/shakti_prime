@@ -8,6 +8,8 @@ export * from './agent-principals';
 export * from './agents';
 export * from './triage';
 export * from './copilot';
+// AG3: the Chief of Staff's morning briefing.
+export * from './chief';
 export * from './concierge';
 // G2 shadow review pack
 export * from './shadow-pack';

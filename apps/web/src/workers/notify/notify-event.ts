@@ -113,6 +113,9 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
       };
+    // AG3: a company's morning briefing was recorded.
+    case 'agents.briefing.recorded':
+      return { ...base, event: 'agents.briefing.recorded', briefingId: event.aggregateId };
     case 'crm.loan.rejected':
       return {
         ...base,

@@ -95,6 +95,12 @@ export const AGENT_FILTER_REASONS = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG3: the Chief of Staff's narrative (docs/runs/phase6/ag3-chief-of-staff.md point 6): an
+  // amount, a currency or a share, a word of cost, margin, rate or price, and another script.
+  // (AG1 names the first two alike, for the same refusals.)
+  'amount_in_answer',
+  'cost_in_answer',
+  'text_has_other_script',
 ] as const;
 export const AgentFilterReasonSchema = z.enum(AGENT_FILTER_REASONS);
 export type AgentFilterReason = z.infer<typeof AgentFilterReasonSchema>;
