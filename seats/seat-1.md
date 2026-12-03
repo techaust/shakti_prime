@@ -194,3 +194,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: none
 done_when: report: hr4-ca-export early check
 note: continue HR4's build, started in the lead's VM and stopped at 380574112 ("wip(hr): hr4 salary sheet tables, policies and definers") when the lead's account neared its 5-hour limit; main is already merged in (9697af7eb). Read the run file's brief and the branch's work so far, then go on from there: the pure functions, commands, queries, contracts. Migrations after main's last (0357, HR3's; renumber if main moved), journal times after main's; any function you redefine (app.platform_only_permissions(): HR3's 0357 is the latest; HR2's and HR3's objects) starts from main's latest body with every line kept; nothing invented that the client or the CA must give. Stop at the run file's early check: push report: hr4-ca-export early check; the lead answers in a lane of its own.
+
+lane: 401
+role: fix
+branch: feat/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: report: ag2-orchestrator fixes 2
+note: close your re-check's open points on AG2 (the lead's account is near its limit, so this round is yours): N1 (medium: the rejected hold for the Suggest level too, with its test) and the three new lows as your re-check proposes; also give finding 4's race a test if it can be made deterministic, or say why not. Do not merge main (the prep renumbers AG2's migrations after HR3's 0357). Run the touched suites and the security suite's orchestrator and agent files through heavy.sh, then report: ag2-orchestrator fixes 2. The lead reads the diff; no further re-check.
