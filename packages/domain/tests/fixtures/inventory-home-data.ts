@@ -110,7 +110,7 @@ export async function seedInventoryHome(
   d.movements = await asPrincipal(exec, ({ tx }) =>
     stockMove(tx, [
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.cable,
         toBinId: d.binA,
@@ -118,7 +118,7 @@ export async function seedInventoryHome(
         unitCost: '40.0000',
       },
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.cable,
         toBinId: d.binB,
@@ -126,7 +126,7 @@ export async function seedInventoryHome(
         unitCost: '40.0000',
       },
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.cable,
         toBinId: d.quarantine,
@@ -134,7 +134,7 @@ export async function seedInventoryHome(
         unitCost: '40.0000',
       },
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.pump,
         toBinId: d.binA,
@@ -143,7 +143,7 @@ export async function seedInventoryHome(
         unitCost: '18000.0000',
       },
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.pump,
         toBinId: d.binB,
@@ -152,7 +152,7 @@ export async function seedInventoryHome(
         unitCost: '18000.0000',
       },
       {
-        reason: 'opening',
+        reason: 'adjust_gain',
         entityId,
         itemId: d.pipe,
         toBinId: d.otherBin,
@@ -163,7 +163,7 @@ export async function seedInventoryHome(
   );
   const [serialA, serialB] = await asMigrator(
     (m) => m<{ id: string }[]>`
-      select id from serials where item_id = ${d.pump} order by serial_no`,
+      select id from serials where item_id = ${d.pump} and serial_no like 'PMP-%' order by serial_no`,
   );
   d.serials = [serialA?.id ?? '', serialB?.id ?? ''];
   const [reorderDraft, draft, overdue] = d.orders;
@@ -213,10 +213,15 @@ export async function seedInventoryHome(
                 'RJ14AB1234', 'challan', ${`DC-${tag}`}, ${by})`;
       await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by) values
         (${openClaim ?? ''}, ${entityId}, ${`HW${tag}/1`}, ${d.account}, 'No water flow', 'raised', ${by})`;
-      await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, vendor_id,
-                                            supplier_rma_ref, created_by) values
-        (${supplierClaim ?? ''}, ${entityId}, ${`HW${tag}/2`}, ${d.account}, 'Motor hums', 'rma_raised', ${d.vendor},
-         ${`RMA-${tag}`}, ${by})`;
+      // The claim with the supplier names the customer's serial and the replacement given.
+      const [claimed, replacement] = [newId(), newId()];
+      await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, warranty_until, created_by) values
+        (${claimed}, ${entityId}, ${d.pump}, ${`CLM-${tag}-1`}, 'with_customer', ${d.account}, '2099-12-31', ${by}),
+        (${replacement}, ${entityId}, ${d.pump}, ${`CLM-${tag}-2`}, 'with_customer', ${d.account}, '2099-12-31', ${by})`;
+      await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, item_id, serial_id, reported_fault, state,
+                                            replacement_serial_id, vendor_id, supplier_rma_ref, created_by) values
+        (${supplierClaim ?? ''}, ${entityId}, ${`HW${tag}/2`}, ${d.account}, ${d.pump}, ${claimed}, 'Motor hums',
+         'rma_raised', ${replacement}, ${d.vendor}, ${`RMA-${tag}`}, ${by})`;
     }),
   );
   const count = (await asPrincipal(manager, (context) =>

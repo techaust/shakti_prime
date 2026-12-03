@@ -2619,7 +2619,8 @@
       "regularisationApprove": "Correction of a day approved",
       "regularisationReject": "Correction of a day turned down",
       "regularisationCancel": "Correction of a day taken back",
-      "checkInReview": "Check-ins reviewed"
+      "checkInReview": "Check-ins reviewed",
+      "inventoryReportExport": "Stock report downloaded"
     },
     "events": {
       "entityUpdated": "Company details changed",

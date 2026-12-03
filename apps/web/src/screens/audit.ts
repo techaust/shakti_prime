@@ -408,6 +408,8 @@ const ACTIONS = {
   'finance.ageing.export': 'ageingExport',
   // RP1a the report library.
   'reports.report.export': 'reportExport',
+  // H4 a stock report downloaded.
+  'inventory.report.export': 'inventoryReportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',

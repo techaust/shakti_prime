@@ -168,7 +168,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await endInventoryHome(d, manager);
+  if (d !== undefined) await endInventoryHome(d, manager);
   await closeDb();
 });
 
