@@ -178,6 +178,13 @@ export const NoticeDto = z
     agent: AgentRoleKeySchema.nullable(),
     actionType: AgentActionTypeSchema.nullable(),
     companyName: z.string().nullable(),
+    /**
+     * AG2 `project_step_late`: the project, its number when the reader reads it, and whether the
+     * alert still stands (null on every other notice), so the centre offers Not needed.
+     */
+    projectId: IdSchema.nullable(),
+    projectNo: z.string().nullable(),
+    alertOpen: z.boolean().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })

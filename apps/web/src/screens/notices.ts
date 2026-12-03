@@ -17,6 +17,8 @@ export interface NoticeLinkFacts {
   quoteId: string | null;
   /** The record the notice is about; an order's page for a held order. */
   subjectId: string;
+  /** AG2: the project of a late step's notice. */
+  projectId?: string | null;
 }
 
 /**
@@ -47,6 +49,11 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
       return projectHref(notice.entityId, notice.subjectId);
+    // AG2: the project whose step is late.
+    case 'project_step_late':
+      return notice.projectId === undefined || notice.projectId === null
+        ? '/projects'
+        : projectHref(notice.entityId, notice.projectId);
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
       return `/admin/agents?company=${String(notice.entityId)}` as Route;

@@ -143,6 +143,21 @@ export const AgentDemotionWorkerResponse = z
 export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
 // --- End of AU1 ---------------------------------------------------------------------------------
 
+// --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
+/**
+ * The Orchestrator's daily scan, called by the QStash schedule `orchestrator-scan-<environment>`
+ * with an empty body: every live company in turn, its projects in progress run as the agent.
+ */
+export const OrchestratorScanWorkerBody = z.object({}).strict();
+export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
+
+/** What one call did: the companies and projects looked at, the steps recorded. */
+export const OrchestratorScanWorkerResponse = z
+  .object({ companies: Count, projects: Count, runs: Count, done: z.boolean() })
+  .strict();
+export type OrchestratorScanWorkerResponse = z.infer<typeof OrchestratorScanWorkerResponse>;
+// --- End of AG2 ---------------------------------------------------------------------------------
+
 /**
  * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
  * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company

@@ -1204,15 +1204,16 @@ const eventCatalogue = {
   // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
   'projects.project.drafted': {
     meaning:
-      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied.',
+      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step.',
     emittedBy: ['projects.project.draft', 'projects.project.create'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ salesOrderId: IdSchema, accountId: IdSchema }).strict(),
   },
   'projects.project.milestone_completed': {
-    meaning: "A step of a project's checklist was done, in order.",
+    meaning:
+      "A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step.",
     emittedBy: ['projects.milestone.complete'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   'projects.project.held': {

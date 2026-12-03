@@ -38,6 +38,9 @@ export const JOB_SCHEDULES = {
   // D2: a quarter past each hour, away from the sweep and the check, for the e-way bills on the
   // road.
   'eway-watch': '15 * * * *',
+  // AG2: 02:00 UTC, half past seven in the morning in India, before the working day, so the
+  // Project Orchestrator's suggestions are waiting when the project managers start.
+  'orchestrator-scan': '0 2 * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

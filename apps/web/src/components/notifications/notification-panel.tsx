@@ -26,6 +26,7 @@ interface NoticePage {
   items: NoticeView[];
   nextCursor: string | null;
 }
+import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -201,19 +202,33 @@ function NoticeRow({
 }) {
   const t = useTranslations('notifications');
   const mark = useCommand(markNoticesRead);
+  // AG2: a late step's notice is marked Not needed where it is, with why.
+  const dismiss = useCommand(dismissLateStep);
+  const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
   const detail =
     notice.agentLine ??
-    (notice.orderNo !== null
-      ? t('orderLine', { orderNo: notice.orderNo })
-      : notice.quoteNo !== null
-        ? t('quoteLine', { quoteNo: notice.quoteNo })
-        : notice.customerName);
+    (notice.projectNo !== null
+      ? t('projectLine', { projectNo: notice.projectNo })
+      : notice.orderNo !== null
+        ? t('orderLine', { orderNo: notice.orderNo })
+        : notice.quoteNo !== null
+          ? t('quoteLine', { quoteNo: notice.quoteNo })
+          : notice.customerName);
 
   function read() {
     if (!unread || mark.pending) return;
     mark.run({ ids: [notice.id] }, onRead);
+  }
+
+  function notNeeded(reason: 'not_late' | 'in_hand') {
+    if (dismiss.pending) return;
+    dismiss.run({ entityId: notice.entityId, alertId: notice.subjectId, reason }, () => {
+      setAlertOpen(false);
+      toast.success(t('notNeededDone'));
+      read();
+    });
   }
 
   return (
@@ -251,7 +266,36 @@ function NoticeRow({
           {t('markRead')}
         </Button>
       ) : null}
-      <FailureMessage failure={mark.failure} />
+      {notice.type === 'project_step_late' && alertOpen ? (
+        <div
+          role="group"
+          aria-label={t('notNeededLabel')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-text-muted text-xs">{t('notNeededLabel')}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={dismiss.pending}
+            onClick={() => {
+              notNeeded('not_late');
+            }}
+          >
+            {t('notLate')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={dismiss.pending}
+            onClick={() => {
+              notNeeded('in_hand');
+            }}
+          >
+            {t('inHand')}
+          </Button>
+        </div>
+      ) : null}
+      <FailureMessage failure={mark.failure ?? dismiss.failure} />
     </li>
   );
 }

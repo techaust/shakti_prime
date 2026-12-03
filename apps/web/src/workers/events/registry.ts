@@ -16,6 +16,7 @@ import { handleProjectDraft } from '../projects/draft-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
+import { handleOrchestratorEvent } from '../orchestrator/orchestrator-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
 import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
@@ -166,6 +167,20 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     ordering: 'every',
     handle: async (event, ctx) => {
       await handleTriageEvent(event, ctx);
+    },
+  },
+  // AG2: a project's first step (drafted) and its next one (a step done) start the Project
+  // Orchestrator, as its own principal.
+  'projects.project.drafted': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleOrchestratorEvent(event, ctx);
+    },
+  },
+  'projects.project.milestone_completed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleOrchestratorEvent(event, ctx);
     },
   },
   // A queued WhatsApp message (docs/06-api.md §6). Hosted, the publisher sends this type to the

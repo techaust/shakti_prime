@@ -1391,6 +1391,8 @@ export { remindVisits } from './commands/projects/visit-remind';
 export { alertLateStep, dismissLateStep } from './commands/projects/sla-alerts';
 export { runOrchestrator, ORCHESTRATOR_PURPOSE, scanEventId } from './ai/orchestrator/run';
 export type { OrchestratorResult, OrchestratorTrigger } from './ai/orchestrator/run';
+export { scanCompany, scanProjects } from './ai/orchestrator/scan';
+export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
   pickVisitOffers,

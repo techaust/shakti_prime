@@ -103,6 +103,9 @@ describe('the event catalogue', () => {
         // U2: the purchase order mailer.
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
+        // AG2: a project drafted or a step done starts the Project Orchestrator.
+        'projects.project.drafted',
+        'projects.project.milestone_completed',
         'projects.project.order_cancelled',
         // AG2: a late step's alert, told to the owner or the General Managers.
         'projects.sla.alerted',

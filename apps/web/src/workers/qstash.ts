@@ -40,6 +40,8 @@ export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
 
 /** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
 export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
+/** AG2: where the daily schedule calls the Project Orchestrator's scan. */
+export const ORCHESTRATOR_SCAN_PATH = '/api/v1/workers/agents/orchestrator';
 
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';

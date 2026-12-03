@@ -6257,7 +6257,20 @@
         "nurture": "Follow-up message",
         "quote_expiry": "Reminder before the quote expires"
       },
-      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:"
+      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
+      "forProject": "For project {project}",
+      "forUnknownProject": "For a project you cannot open",
+      "openProject": "Open project",
+      "project": {
+        "step": "Step",
+        "daysLate": "Late by",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "owner": "Project manager",
+        "noOwner": "Nobody runs it yet",
+        "missing": "Papers still needed",
+        "trip": "Trip from the visit before",
+        "minutes": "{count, plural, one {# minute} other {# minutes}}"
+      }
     },
     "admin": {
       "title": "Agents",
@@ -6763,7 +6776,12 @@
       "pushOnDone": "Alerts are on for this browser.",
       "pushOffDone": "Alerts are off for this browser."
     },
-    "agentLine": "{agent}: {action}, in {company}"
+    "agentLine": "{agent}: {action}, in {company}",
+    "projectLine": "Project {projectNo}",
+    "notNeededLabel": "Not needed: tell us why",
+    "notLate": "Not late",
+    "inHand": "In hand",
+    "notNeededDone": "Marked not needed."
   },
   "messaging": {
     "title": "Messages",
@@ -10407,7 +10425,8 @@
         "place": "{name}, {time}",
         "aVisit": "a visit"
       },
-      "byAssistant": "Picked by the customer on WhatsApp"
+      "byAssistant": "Picked by the customer on WhatsApp",
+      "byOrchestrator": "Proposed by the Project Orchestrator"
     },
     "visit": {
       "proposeTitle": "Book a visit",
@@ -10468,7 +10487,8 @@
       "recordDone": "Record as done",
       "confirmVisit": "Confirm visit",
       "proposedBy": "Proposed from",
-      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it."
+      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
+      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it."
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",

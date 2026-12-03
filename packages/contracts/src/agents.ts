@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
+import { DocumentRequirementKeySchema } from './documents/index';
 
 // The agent runtime and the Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1, BLUEPRINT §9.3, SECURITY §6).
 
@@ -343,6 +344,26 @@ export const InboxFieldDto = z
   .strict();
 export type InboxFieldDto = z.infer<typeof InboxFieldDto>;
 
+/**
+ * AG2: what an Orchestrator suggestion about a project shows, read under the viewer's own grants
+ * (null throughout without `projects.read`): the project's number, the step, how many days it is
+ * late (an alert), its owner's name, the documents still missing (a request, as catalogue keys)
+ * and the trip to the visit from the engineer's visit before (a visit). Nothing of the customer.
+ */
+export const InboxProjectDto = z
+  .object({
+    projectId: IdSchema,
+    projectNo: z.string(),
+    stepKey: z.string().nullable(),
+    stepTitle: z.string().nullable(),
+    daysLate: z.number().int().min(0).nullable(),
+    ownerName: z.string().nullable(),
+    missing: z.array(DocumentRequirementKeySchema),
+    travelMin: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
+
 /** An open inbox item as the Agent Inbox lists it. Strict. */
 export const InboxItemDto = z
   .object({
@@ -367,6 +388,8 @@ export const InboxItemDto = z
       .string()
       .regex(/^[a-z_]{1,64}$/)
       .nullable(),
+    /** AG2: the project a suggestion is about, when the viewer reads it; null otherwise. */
+    project: InboxProjectDto.nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */

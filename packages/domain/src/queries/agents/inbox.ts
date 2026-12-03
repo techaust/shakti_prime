@@ -21,6 +21,7 @@ import {
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { crewNames, projectCardFacts } from './orchestrator-cards';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -136,6 +137,28 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     ),
   );
   for (const [key, label] of templates) names.set(key, label);
+  // AG2: the crews a visit names, and the project facts of each suggestion about a project.
+  const crews = await crewNames(
+    ctx,
+    typed.flatMap(({ type, proposed }) =>
+      (type?.summary ?? [])
+        .filter((f) => f.kind === 'crew')
+        .map((f) => proposed[f.name])
+        .filter((v): v is string => typeof v === 'string' && IdSchema.safeParse(v).success),
+    ),
+  );
+  for (const [key, label] of crews) names.set(key, label);
+  const projects = await projectCardFacts(
+    ctx,
+    typed
+      .filter(({ row }) => row.item.subjectType === 'project')
+      .map(({ row, proposed }) => ({
+        itemId: row.item.id,
+        projectId: row.item.subjectId,
+        actionType: row.actionType,
+        input: proposed,
+      })),
+  );
   return {
     items: typed.map(({ row: r, type, proposed }) => {
       return InboxItemDto.parse({
@@ -151,6 +174,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
         refusalReason: r.refusalReason,
+        project: projects.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
