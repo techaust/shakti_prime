@@ -8592,6 +8592,7 @@
       "bin": "Bin",
       "noBin": "Not in any bin",
       "binIn": "{bin} in {hub}",
+      "warrantyStartsOn": "Warranty to the customer from",
       "warrantyUntil": "Warranty to the customer until",
       "supplierWarrantyUntil": "Supplier's warranty until",
       "notSet": "Not set",

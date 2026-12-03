@@ -326,6 +326,8 @@ export const SerialDto = z
     state: SerialStateSchema,
     bin: BinRef.nullable(),
     deliveredAt: z.string().nullable(),
+    // J11: the warranty's first day, set at the project's handover (a day in India).
+    warrantyStartsOn: z.string().nullable(),
     warrantyUntil: z.string().nullable(),
     supplierWarrantyUntil: z.string().nullable(),
     movements: z.array(StockMovementRowDto),
