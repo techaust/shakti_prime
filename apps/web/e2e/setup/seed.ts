@@ -53,6 +53,8 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+// HR3 incentives
+import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -85,6 +87,8 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// J10 DISCOM packs
+import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
@@ -968,6 +972,13 @@ const collections = await ensureCollectionsJourneys(
   ids.converter ?? '',
   ids.accounts ?? '',
 );
+// HR3: the incentive journeys' closed months, one order waiting and one released.
+progress('the incentive journeys');
+const incentives = await ensureIncentiveJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -1030,6 +1041,13 @@ await ensureProjectJourneys({
 // J4 PM Surya Ghar and subsidy gates
 progress('the subsidy journeys');
 await ensureSubsidyJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J10 DISCOM packs
+progress('the DISCOM pack journeys');
+await ensureDiscomPackJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
@@ -1317,6 +1335,7 @@ const seeded: SeededUsers = {
   orders,
   finance,
   reconciliation,
+  incentives,
   collections,
   uat,
   reservations,

@@ -261,6 +261,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // HR3: rules, closed months and the incentive ledger are written by the HR3 definers alone,
+    // and never changed but a month's confirmation (incentives.test.ts).
+    incentive_rules: { i: false, u: false },
+    incentive_rule_slabs: { i: false, u: false },
+    incentive_closes: { i: false, u: false },
+    incentive_accruals: { i: false, u: false },
     // HR2: a request changes column by column (its decision), so it keeps its person, day, times
     // and reason; a decision on a check-in is append-only.
     regularisations: { i: true, u: false },
@@ -322,6 +328,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J10: a pack is added only by app.request_discom_pack() and made ready only by
+    // app.attach_discom_pack() (discom-packs.test.ts).
+    discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
   };
@@ -653,6 +662,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J10: a pack for the electricity company, the render worker's print loader.
+      'app.discom_pack_for_print(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
@@ -678,6 +689,12 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
+      // HR3: what a statement shows of the accruals the reader reads, and the payees it names.
+      'app.incentive_accrual_details(smallint,uuid[])',
+      // HR3: the months the daily close still owes, read on the read-only pool for the platform
+      // (hr.incentives.process, checked inside).
+      'app.incentive_months_due(smallint,integer)',
+      'app.incentive_payees(smallint,uuid[],uuid[])',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
