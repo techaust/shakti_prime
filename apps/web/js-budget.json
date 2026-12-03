@@ -10,8 +10,8 @@
       "reason": "The page shown for an address that does not exist, public like the sign-in pages, kept near its measured size (158.3 kB on 29-09-2026, plus 5 %) rather than the 250 kB default."
     },
     "/admin/activity": {
-      "maxKb": 244,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 240.3 kB. Raised by 1 kB on 30-11-2026 for the shell's Document requirements menu entry (J3) beside R3's Warranty claims entry: measured 241.0 kB. Raised by 1 kB on 02-12-2026 for the shell's Expense claims menu entry (FN5) beside J9's, TC3's and AU1's: measured 242.0 kB, at its budget. Raised by 1 kB on 02-12-2026 for the Activity log's survey states and survey field names (F3) beside J7's document intake states and review reasons: measured 243.0 kB, over its 243."
+      "maxKb": 243,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Activity log grid and its filters. Measured 225.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 29-11-2026 for the shell's Visit schedule menu entry (J5) beside HR1's and FN1's: measured 240.3 kB. Raised by 1 kB on 30-11-2026 for the shell's Document requirements menu entry (J3) beside R3's Warranty claims entry: measured 241.0 kB. Raised by 1 kB on 02-12-2026 for the shell's Expense claims menu entry (FN5) beside J9's, TC3's and AU1's: measured 242.0 kB, at its budget."
     },
     "/admin/agents": {
       "maxKb": 239,
