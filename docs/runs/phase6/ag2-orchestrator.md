@@ -389,3 +389,63 @@ Opus 5.5 at high. Re-checked the fix round `286d592e..cbaaadf5`: the fixes ride 
 - The journeys (no sign-in in this session). I read `apps/web/e2e/orchestrator.spec.ts`'s four tests and did not run them: a visit approved, then confirmed on the board; the documents approved; the GM approving the alert; the owner marking the notice Not needed, now with its row snapped.
 - No Linux baselines are committed for the new card and notice snapshots, so I looked at no screenshot.
 - `pnpm build`, `js-budget`, typecheck and lint were not re-run here; the fix report has them green.
+
+## Integration
+
+### Integration prep, 03-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/ag2-orchestrator`, Postgres 54333, app 3033; `integrate.sh` on 54340): blocked on the phone journeys
+Took `main` `0e0856ac1` (HR3 #365, #370, J10, VC1) into the branch from `e065da956` (saved in `../ag2-orchestrator-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `d95068943`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile`: "Lockfile is up to date".
+- **Migrations:** `renumber-migrations.mjs origin/main e065da956` moved `0356_ag2_orchestrator` to `0358` and `0357_ag2_orchestrator_rls` to `0359`, journal times `1796316423204` and `1796316429166`, after HR3's 0357 (`1796218360184`). `pnpm db:generate`: "No schema changes, nothing to migrate". `05-database.md`'s AG2 rows now cite 0358 and 0359 (the `project_sla_alerts` catalogue row and the five definer rows, `app.agent_note_reversal()`'s included); HR3's 0356 and 0357 left as they are. `pnpm db:docs` ran after that last edit.
+- **How the conflicts were settled:**
+  - Joined (`merge-union.py`, each hunk read): `workers/schedules.ts` (`orchestrator-scan` beside HR3's `incentive-close`), `qstash-schedules.test.ts` (both routes, both retries), `check-ins.test.ts` (both margins; both sides had raised the job count 15 to 16, so it is 17) and the command registry (AG2's two beside HR3's nine).
+  - `en.json` (`merge-json.py`: no key changed on both sides; every key of `main` kept, the branch's 46 added, none twice) and the copy-lint config (`merge-copylint.py`).
+  - By hand: `docs/06-api.md`'s list of schedule targets has both `orchestrator-scan` and `incentive-close`.
+  - The migration journal and snapshots and the data documents: `main`'s, then renumbered and regenerated.
+  - `packages/domain/src/command/unmasked-fields.test.ts` is `main`'s (#368's) as it is; the branch never changed it.
+- **Redefinitions checked against `main`'s latest:**
+  - `app.agent_note_reversal()`: `main`'s only definition is AU1's 0321 (no later migration names it). `diff` against 0359's: the two AG2 branches (`projects.slot.propose`, a visit cancelled; `projects.sla.alert`, an alert dismissed) are the only lines added; every line of 0321 is kept, and the grants stand (`create or replace`).
+  - `app.platform_only_permissions()`: AG2's migrations do not redefine it, so HR3's 0357 stands; AG2 adds no platform-only key.
+  - The checks 0358 drops and adds, each against `main`'s latest definition, nothing of `main`'s missing: `notifications_type_check` and `notification_preferences_type_check` (AU1's 0322, plus `project_step_late`), `notifications_subject_type_check` (0322, plus `project_sla_alert`), `agent_runs_filter_reason_check` (0212, plus `unknown_slot`), `inbox_items_subject_type_check` (0107) and `agent_run_traces_subject_type_check` (0322), each plus `project`. Each also equals the merged schema's snapshot (0359). HR3 changed none of them.
+  - J5's and J9's schedule objects: AG2's migrations redefine no function or trigger of `schedule_slots` or J9's booking (its reversal branch only reads `schedule_slots`); the job schedules keep every entry of `main` (17, none twice).
+  - #370's `cancelSlot`: `main`'s version kept whole (the merge base already had #370); AG2 adds only its `recordReversal()` for a visit cancelled while still proposed.
+  - AG2's four new functions (`app.project_sla_alerts_guard()`, `app.project_sla_alert_record()`, `app.orchestrator_open_steps()`, `app.notice_sla_people()`) have no namesake in `main`'s migrations. Foreign keys: only `project_sla_alerts`' own (to `entities`, `principals`, `project_milestones`, and the composite key to `projects`); `main` altered none of those tables since the branch point.
+- **Keys used twice:** none. Checked the command registry (396), `PERMISSION_KEYS` (120), the event catalogue (124), the copy-lint lists, every exported list of `testing/index.ts`, the job schedules and QStash routes (17 each), `en.json` and `js-budget.json` for raw duplicate keys, and the matrix fixture (AG2's `project_sla_alerts` at offset 0x95, used once).
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `d95068943`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`; Prettier "All matched files use Prettier code style!", copy-lint clean, typecheck `12 successful` (none cached). No Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, none cached:
+  - contracts 355 (29 files); db 202 (16 files); domain 3756 (148 files); web 1483 passed, 1 skipped (200 files);
+  - ui 107; tokens 146; copy-lint 17; voice 51; voice-agent 36; tally-connector 68 passed, 1 skipped; field 68 (15 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`, no rerun needed:
+  - db 2892 passed (93 files); domain 2278 passed (151 files); web 611 passed, 2 skipped (55 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build rc=0 (`2 successful`, forced, `.env` aside and back); gitleaks rc=0 (23 commits scanned, no leaks found);
+  - jsbudget: "Every page is within its budget (112 pages)". The branch does not change `js-budget.json` (no raise to drop, no new page), so no checks file changes.
+- **Journeys and Linux baselines.** Each project on a fresh database (`fresh-db.sh shakti-pg-ag2-orchestrator 54333`; `e2e:snap` seeds and migrates), `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`, then a second fresh database without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 341 passed, 1 skipped (13.9m): 3 changed, 4 new | 341 passed, 1 skipped (13.5m), nothing changed |
+  | desktop-dark | 324 passed, 18 skipped (12.7m): 3 changed, 4 new | 324 passed, 18 skipped (12.7m), nothing changed |
+  | phone | 323 passed, 1 failed, 18 skipped (11.7m): 3 changed, 4 new | not run: blocked (below) |
+
+  The pictures are in `wip:` commits `3fd20f273`, `d67a7191c` and `4062a283f` (pushed); no "Linux baselines" commit is made while phone is unverified.
+- **The pictures that changed** (each opened and measured against its old one), the same three in each project:
+  - `agents.spec.ts/admin-agents` (desktop 3000 to 3686 px, phone 5436 to 6312 px): AG2's own. The new section "What Project Orchestrator may do" with its three action types, each "No setting: Shadow", and the Project Orchestrator's row in the table now "No setting: Shadow" where it was "No setting: Suggest" (the slice starts the agent in Shadow).
+  - `notifications.spec.ts/notification-settings` (desktop 1690 to 1728 px, phone 2999 to 3036 px): AG2's own. One more kind of notice, "A project step is late", the last row.
+  - `visits.spec.ts/visit-book-from-free-times` (same size on desktop, 1 px taller on phone): the dialog's words are unchanged; only the masked blocks of the page behind it moved, since AG2's journey seed puts its nine projects (`JRN/PRJ/2098-99/0081` to `0089`, survey step waiting) in the "waiting for a visit" queue behind the dialog.
+  - New in each project: `orchestrator.spec.ts`'s `orchestrator-visit-card`, `orchestrator-documents-card`, `orchestrator-late-card` and `orchestrator-late-notice`.
+- **Blocked, outside the merge: J5's phone journey fails with AG2's seed.** `schedule.spec.ts:30` "books a visit from the queue over a named clash, confirms it, and records time away" fails on phone, in the full run (with its retry) and again alone on a fresh database (`e2e:snap -- e2e/schedule.spec.ts --project=phone`, `1 failed, 20 passed`):
+  ```
+  Test timeout of 60000ms exceeded.
+  Error: locator.click: Test timeout of 60000ms exceeded.
+    - waiting for getByRole('dialog', { name: 'Book a visit' }).getByRole('button', { name: 'Propose anyway' })
+    - <form novalidate="" class="flex flex-col gap-4">…</form> intercepts pointer events
+    - <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">…</div> intercepts pointer events
+  > 60 |     await form.getByRole('button', { name: 'Propose anyway' }).click();
+  ```
+  The page behind the dialog lists AG2's nine seeded projects in J5's queue (the failure's page snapshot shows `JRN/PRJ/2098-99/0089`, "Journey orchestrator customer three", with Book a visit). An experiment run (not committed) with `ensureOrchestratorJourneys()` skipped in `e2e/setup/seed.ts`, on a fresh database, got past that click: the test then stopped only at its `schedule-visit-clash` picture (368 by 1008 px against the baseline's 1009, as a check without updating). `main` passed this journey on phone (HR3's re-take: 320 passed). The merge did not cause it: AG2's journey seed puts rows where J5's (and J9's) journeys read, which slice-integration §10 says to avoid. The builder never ran the journeys (fixes 2's report). Not fixed here, as it is the slice's own.
+- **For the lead, outside the merge (not changed here):**
+  - The seed fix above: seed AG2's journey projects where only its own journeys read them (for instance with no step waiting for a visit on the queue's days, or in a company J5's and J9's queues do not show), then remake the three projects' `visit-book-from-free-times` pictures and run the phone project again, update then verify.
+  - `orchestrator-documents-card` shows "Step Survey" twice: the input's `stepKey` summary row and `ProjectFacts`' own step row (`apps/web/src/components/agents/inbox-screen.tsx`, the summary map and `ProjectFacts()`); the baselines record it as it is.
+- **Tree** before this entry (`4062a283f`): `6560f45aa10574f1cbbc3105789a2f953e9c8e68`.
