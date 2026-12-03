@@ -409,6 +409,10 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   handover_kit: 1,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
 
+/** J11: the years a CMC is renewed for (`CMC_RENEW_YEARS_MIN`, `CMC_RENEW_YEARS_MAX`). */
+export const CMC_RENEW_YEARS_MIN = 1;
+export const CMC_RENEW_YEARS_MAX = 5;
+
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */
 export const QUOTE_SEND_CHANNELS = [
   'recorded',

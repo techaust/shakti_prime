@@ -543,7 +543,7 @@ describe('the CMC’s yearly reminder (point 6)', () => {
     const event = {
       ...eventOf('projects.cmc.reminder_due', 'project', project.projectId, {}),
       id: row.id,
-      payload: row.payload_json,
+      payload: row.payload_json as DeliveredEvent['payload'],
     };
     await handleNoticeEvent(event, eventContext());
     await handleNoticeEvent(event, eventContext());

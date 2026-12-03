@@ -15,7 +15,9 @@ import { loadProjectDocumentAsks } from '../../../../../actions/document-collect
 import { getProject } from '../../../../../actions/projects';
 import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
+import { getProjectHandover } from '../../../../../actions/project-handover';
 import { CostsPanel } from '../../../../../components/projects/costs-panel';
+import { HandoverPanel } from '../../../../../components/projects/handover-panel';
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
@@ -142,7 +144,37 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
     />
   ),
+  // J11: the handover, its warranties and kit, its messages and the CMC.
+  // Preparing the kit again and renewing the CMC are for projects.write for the company.
+  handover: ({ view, principal }) => {
+    const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
+    return <HandoverTab view={view} canPrepare={manages} canRenew={manages} />;
+  },
 };
+
+async function HandoverTab({
+  view,
+  canPrepare,
+  canRenew,
+}: {
+  view: ProjectViewDto;
+  canPrepare: boolean;
+  canRenew: boolean;
+}) {
+  const handover = await getProjectHandover({
+    entityId: view.project.entityId,
+    projectId: view.project.id,
+  });
+  if (!handover.ok) return <FailureMessage failure={firstFailure(handover)} />;
+  return (
+    <HandoverPanel
+      initial={handover.data}
+      projectNo={view.project.projectNo}
+      canPrepare={canPrepare}
+      canRenew={canRenew}
+    />
+  );
+}
 
 /** A quality check's photo limits, from `UPLOAD_LIMITS`. */
 function qcPhotoLimit() {

@@ -1,5 +1,6 @@
 import {
   CmcRegisterCountsDto,
+  CmcRegisterCountsInput,
   CmcRegisterPageDto,
   CMC_STATES,
   DomainError,
@@ -261,11 +262,7 @@ export async function cmcRegisterCounts(
   ctx: ReadContext,
   rawInput: unknown,
 ): Promise<CmcRegisterCountsDto> {
-  const input = parseQueryInput(
-    z.object({ entityId: z.number().int().min(1) }).strict(),
-    rawInput,
-    'projects.cmc.counts',
-  );
+  const input = parseQueryInput(CmcRegisterCountsInput, rawInput, 'projects.cmc.counts');
   checkPermission(ctx.principal, 'projects.read', 'own');
   requireCompany(ctx, input.entityId);
   const c = schema.cmcRegister;

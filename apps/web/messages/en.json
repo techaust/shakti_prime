@@ -1033,6 +1033,7 @@
     "reconciliation": "Reconciliation",
     "projectsDocuments": "Documents to check",
     "projectsSubsidy": "Subsidy approvals",
+    "projectsCmc": "CMC register",
     "settingsChecklists": "Quality checklists",
     "reports": "Reports",
     "hrAttendance": "My attendance",
@@ -1161,6 +1162,7 @@
       "reconciliation": "Link the Tally records that could not be matched to their orders.",
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "projectsSubsidy": "PM Surya Ghar approvals waiting on the portal or the electricity company",
+      "projectsCmc": "The maintenance contracts of PM Surya Ghar installations, and the ones to renew",
       "settingsChecklists": "The items each step's quality check asks for",
       "reports": "Leads, quotes, orders, projects and loans over a period, with a file to download",
       "hrAttendance": "Your days this month, and asking to correct one.",
@@ -9122,7 +9124,98 @@
       "documents": "Documents",
       "subsidy": "Subsidy",
       "qc": "Quality checks",
-      "costs": "Costs"
+      "costs": "Costs",
+      "handover": "Handover"
+    },
+    "handover": {
+      "notYetStandard": "The handover is recorded when the project is completed. Each installed product's warranty then starts, and the handover kit is prepared for the customer.",
+      "notYetSuryaGhar": "The handover is recorded when the net meter is approved after the electricity company's inspection. Each installed product's warranty then starts, the handover kit is prepared for the customer and the maintenance contract begins.",
+      "handedOverOn": "Handed over on",
+      "basis": "Warranty starts from",
+      "bases": {
+        "handover": "The handover day",
+        "delivery": "The delivery day"
+      },
+      "warranty": {
+        "title": "Warranty of each product",
+        "caption": "The warranty of each installed product",
+        "none": "No installed product with a serial number was found for this project's order.",
+        "product": "Product",
+        "serial": "Serial number",
+        "from": "Warranty from",
+        "until": "Warranty until",
+        "notRecorded": "Not recorded yet"
+      },
+      "kit": {
+        "title": "Handover kit",
+        "ready": "The kit holds the warranty cards, the commissioning report and the certificates.",
+        "preparing": "The kit is being prepared. This takes a minute.",
+        "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
+        "open": "Open the kit",
+        "prepareAgain": "Prepare the kit again",
+        "asked": "The kit is being prepared again. The customer is not sent it again."
+      },
+      "messages": {
+        "title": "Messages to the customer on WhatsApp",
+        "installed": "Installation done",
+        "handover_kit": "Handover kit",
+        "states": {
+          "sent": "Sent",
+          "waiting": "Waiting to be sent",
+          "held": "Waiting for its template to be approved",
+          "notSent": "Not sent"
+        },
+        "kitNotSent": "The kit did not reach the customer on WhatsApp. Open it to share it another way."
+      },
+      "cmc": {
+        "title": "Maintenance contract (CMC)",
+        "state": "Status",
+        "states": {
+          "active": "Running",
+          "due": "Due for renewal",
+          "expired": "Ended",
+          "renewed": "Renewed"
+        },
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "term": "Term",
+        "years": "{count, plural, one {# year} other {# years}}",
+        "renew": "Renew",
+        "renewed": "The maintenance contract was renewed."
+      }
+    },
+    "cmc": {
+      "title": "CMC register",
+      "intro": "The maintenance contracts of PM Surya Ghar installations. A contract is due for renewal in its last month. The General Managers are reminded before each year of maintenance starts.",
+      "company": "Company",
+      "states": "Contracts by status",
+      "caption": "Maintenance contracts",
+      "empty": "No maintenance contract has this status.",
+      "columns": {
+        "project": "Project",
+        "customer": "Customer",
+        "village": "Village",
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "state": "Status",
+        "nextReminder": "Next reminder",
+        "actions": "Actions"
+      },
+      "noReminder": "None",
+      "noCustomer": "Customer not shown",
+      "loadMore": "Show more",
+      "renewButton": "Renew",
+      "renewed": "The maintenance contract was renewed.",
+      "renew": {
+        "title": "Renew the maintenance contract of {projectNo}",
+        "introDue": "The contract ends on {date}. The new one starts the next day.",
+        "introExpired": "The contract ended on {date}. The new one starts today.",
+        "years": "Renew for",
+        "yearsHelper": "No price is recorded here. Agree the price with the customer as a sale.",
+        "yearsOption": "{count, plural, one {# year} other {# years}}",
+        "keep": "Keep as it is",
+        "submit": "Renew"
+      }
     },
     "milestones": {
       "intro": "Each step is marked done in order.",

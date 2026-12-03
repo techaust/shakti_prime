@@ -313,6 +313,10 @@ export const CmcRegisterPageDto = z
   .strict();
 export type CmcRegisterPageDto = z.infer<typeof CmcRegisterPageDto>;
 
+/** `cmcRegisterCounts`: one company. */
+export const CmcRegisterCountsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type CmcRegisterCountsInput = z.input<typeof CmcRegisterCountsInput>;
+
 /** `cmcRegisterCounts`: a company's terms by state. */
 export const CmcRegisterCountsDto = z
   .object({
