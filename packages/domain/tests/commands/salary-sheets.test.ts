@@ -33,6 +33,7 @@ import {
   listSalarySheets,
   listSalarySheetVersions,
   readSalarySheet,
+  readSalarySheetContent,
 } from '../../src/queries/hr/salary-sheets';
 
 afterAll(closeDb);
@@ -665,6 +666,29 @@ describe("the days equal HR2's", () => {
     } while (cursor !== null);
     expect(lines).toHaveLength(firstVersion?.peopleCount ?? -1);
     expect(lines.find((l) => l.employeeId === worker.employeeId)?.daysPresent).toBe(3.5);
+  });
+
+  it('answers no phone, position, selfie or request reason in any DTO', async () => {
+    const answers = await asPrincipal(hr, async (ctx) => {
+      const checked = await checkSalarySheetMonth(ctx, { entityId: E, month: month(M) });
+      const { versions } = await listSalarySheetVersions(ctx, { entityId: E, month: month(M) });
+      const contents = await Promise.all(
+        versions.map((v) => readSalarySheetContent(ctx, { entityId: E, sheetId: v.id })),
+      );
+      return { checked, versions, contents };
+    });
+    expect(answers.contents.length).toBeGreaterThan(0);
+    const text = JSON.stringify(answers);
+    for (const secret of [
+      '9811112222',
+      '28.0229',
+      '73.3119',
+      'attendance_selfie',
+      'photo.jpg',
+      'Forgot to check in',
+      'Was at the site',
+    ])
+      expect(text).not.toContain(secret);
   });
 });
 

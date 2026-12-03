@@ -698,10 +698,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       payeeId: ctx.principal.id,
     }),
   listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
-  // HR4: a company's months, a month checked now and its versions, and the matrix's version of a
+  // HR4: a company's months and its versions, and the matrix's version of a
   // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
   listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
-  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
   listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
   readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
@@ -857,6 +856,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   scheduleCrewBoard: (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
   scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
+  // listed here rather than among the exported `list…` and `read…` queries).
+  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
   checkScheduleVisit: (ctx) =>
     checkScheduleVisit(ctx, {
       entityId: 1,
