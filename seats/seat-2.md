@@ -242,3 +242,11 @@ run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates ahead-prepped on HR3, the list fixed
 note: finish J8's ahead-prep (the lead's VM, e7d2b3aee: every integrate.sh part passed; the update runs passed; every full verify failed only on D2's dispatch-list.png, which then shows J8's seeded panel dispatch; it passes alone). The lead's decision: the fix is J8's seed, not D2's picture: J8's journey seed puts its panel dispatch where D2's list picture does not look (another company or hub than the one D2's dispatch-list snaps, or a state D2's list view leaves out), so the picture again holds only D2's own rows. Then take origin/main in by a merge commit (HR3 #365 merged as 0e0856ac1; en.json via merge-json.py; nothing else expected), rerun the unit part, and the journeys: each project on a fresh database, update then verify in full, nothing may change on verify. Push prep/j8-dcr-loan-gates and report: j8-dcr-loan-gates ahead-prepped on HR3, the list fixed. The lead opens the pull request from that head.
+
+lane: 405
+role: prep
+branch: prep/j8-dcr-loan-gates
+run_file: docs/runs/phase4/j8-dcr-loan-gates.md
+wait_for: none
+done_when: report: j8-dcr-loan-gates ahead-prepped on HR3, the list fixed
+note: the lead takes your blocked report (0186a8183): you are right, the seed cannot move it. The lead's decision: the fix is D2's picture, which should never have read rows other journeys leave in company 1's Ready view: in apps/web/e2e/dispatch.spec.ts, the dispatch-list snap masks every row of the Ready table except D2's own dispatch (or snaps D2's row and the table's header alone), with a comment saying why; no change to users.ts, no checks file. Remake dispatch-list.png on each project (fresh database, update then verify in full); nothing else may change on verify. Push prep/j8-dcr-loan-gates and report: j8-dcr-loan-gates ahead-prepped on HR3, the list fixed. The lead opens J8's pull request from that head.
