@@ -29,7 +29,7 @@ export const SALARY_SHEET_MONTHS_PAGE = 12;
 
 /** The sheet's file: an Excel workbook. */
 export const SALARY_SHEET_CONTENT_TYPE =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' as const;
 
 const CursorSchema = z.string().min(1).max(400).nullable().default(null);
 
