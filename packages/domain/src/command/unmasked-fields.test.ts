@@ -226,7 +226,14 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'sales.target.set', path: 'startsOn', value: '2026-11-01' },
 ];
 
-const declared = Object.values(commands).flatMap((command) =>
+/**
+ * Every registered command, each read by its name as the one command type: the registry's own
+ * union of several hundred command types made the type-aware lint of this file outgrow its 6 GB
+ * heap once that many commands were registered.
+ */
+const allCommands = Object.keys(commands).map((name) => getCommand(name));
+
+const declared = allCommands.flatMap((command) =>
   (command.unmaskedFields ?? []).map((path) => ({ command, path })),
 );
 
@@ -236,7 +243,7 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
     for (const { command, path } of declared) {
       expect(fieldAt(command.input, path), `${command.name}: ${path}`).toBeDefined();
     }
-    for (const command of Object.values(commands)) {
+    for (const command of allCommands) {
       const fields = command.unmaskedFields ?? [];
       expect(new Set(fields).size, command.name).toBe(fields.length);
     }
