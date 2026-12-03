@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { uploadKey } from '../files/limits';
 import { maskInputIdentity, maskTypedIdentity } from '../privacy/input-masking';
+import type { AnyCommand } from './define-command';
 import { commands, getCommand } from './registry';
 
 /** A valid Aadhaar number (its Verhoeff check digit is 4). */
@@ -224,7 +225,14 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'sales.target.set', path: 'startsOn', value: '2026-11-01' },
 ];
 
-const declared = Object.values(commands).flatMap((command) =>
+/**
+ * Every registered command, read as `AnyCommand` (what `getCommand()` returns). Inferred, the
+ * values are the union of every command's own type, and the type-aware lint rules ran out of their
+ * 6 GB heap on it once F3's commands sat beside VC1's (03-12-2026).
+ */
+const allCommands: readonly AnyCommand[] = Object.values<AnyCommand>(commands);
+
+const declared = allCommands.flatMap((command) =>
   (command.unmaskedFields ?? []).map((path) => ({ command, path })),
 );
 
@@ -234,7 +242,7 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
     for (const { command, path } of declared) {
       expect(fieldAt(command.input, path), `${command.name}: ${path}`).toBeDefined();
     }
-    for (const command of Object.values(commands)) {
+    for (const command of allCommands) {
       const fields = command.unmaskedFields ?? [];
       expect(new Set(fields).size, command.name).toBe(fields.length);
     }
