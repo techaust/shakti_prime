@@ -529,6 +529,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
+  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
+  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   // AU1 the promotion report.
   loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
@@ -809,9 +812,6 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeCash: (ctx) => homeCash(ctx, new Date(NOW)),
   homeAgents: (ctx) => homeAgents(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
-  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
-  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
-  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.

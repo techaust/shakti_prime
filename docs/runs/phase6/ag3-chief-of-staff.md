@@ -5,7 +5,7 @@
 | Branch | `feat/ag3-chief-of-staff` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that writes to every Executive and General Manager each morning, reads across modules, and must keep cost, margin and rate out of its narrative; a new agent-only permission and a new table under row security |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC; built by a `slice-builder` lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026 09:00 UTC |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; the Chief gains no `finance.read`, so checks 5 and 6 stay on the card only) |
 | Next step | the lead reads, edits and commits the brief; the build lane opens once AU1 and RP1a have merged and `main` is taken into this branch by a merge commit (point 1) |
 
@@ -265,5 +265,31 @@ Shared registration points take one line or one block each, kept together under 
 - `turbo.json` and `.env.example`.
 
 ## Report
+
+### 03-12-2026, the lead's cloud VM (worktree `ag3-chief-of-staff`, Postgres 54355): early check
+**Skills loaded:** `add-table`, `add-command` (their checklists followed; `supabase-postgres-best-practices` is the PC's alone).
+
+`main` (d9fc9b04, VC1 #366, last migration 0352) was taken in by a merge commit first. Migrations: `0353_ag3_chief_briefings.sql` (generated: the table; `agent_runs_filter_reason_check` and the three notice checks widened `NOT VALID`) and `0354_ag3_chief_briefings_rls.sql` (custom).
+
+**What is built:**
+- Contracts: `chief.ts` (the six check keys, `ChiefCheckDto`, the strict `ChiefFactDto`/`ChiefFactsDto` with no money key, `ChiefBriefingFactsSchema`, `RecordChiefBriefingInput`, `ChiefBriefingDto`, `BriefingCardDto`, `CHIEF_COMPOSE_ACTION_TYPE` with an input that never parses); `agents.briefing.write` (agent-only, entity); `agent:chief` gains `reports.read:entity` and `agents.briefing.write:entity`; filter reasons `amount_in_answer`, `cost_in_answer`, `text_has_other_script`; event `agents.briefing.recorded` (subscribed, empty payload); notice type and subject `chief_briefing`; `ChiefBriefingWorkerBody`/`Response`.
+- Database: `chief_briefings` (unique company and day, unique run, narrative 1 to 600, facts ≤ 2,000 bytes, append-only trigger, no delete grant), forced RLS: read on both pools with all five of the Chief's grants at company scope; insert only by `agent:chief` as itself for a run it recorded (`app.agent_run_of_caller()`); `app.purge_chief_briefings()` with pg_cron `chief-briefings-purge` (02:10 UTC, 90 days); `app.role_may_hold()` from J9's latest with the new agent-only key; `app.notice_briefing_people()`. Seeds, `ENTITY_TABLES`, the matrix fixture and rule, `NARROWER`, the database jobs lists.
+- Domain: `ai/chief/checks.ts` (`runChiefChecks`, `CHECK_GRANTS`, the new unassigned-leads figure), `facts.ts` (`readChiefFacts`, names screened by `offerableName`), `prompt.ts`, `filter.ts` (`filterChiefNarrative`), `evaluate.ts`, `run-chief.ts` (`runChiefBriefing` through `runAgentStep()`); the shadow-only kind `agents.briefing.compose`; `AGENT_DEFAULTS.chief`; `WORKSHOP_DEFAULTS.briefing.cashFloorRupeesByCompany = {}` and `retention.chiefBriefingDays = 90`; `agents.briefing.record`; the notify case; `readBriefingCard()`.
+- Web: the worker `workers/chief-briefing.ts` and `POST /api/v1/workers/agents/briefing`, `JOB_SCHEDULES['chief-briefing'] = '30 2 * * *'` with its QStash entry (schedule `chief-briefing-<environment>` is the owner's to make); the notice's link and push words; Activity log, role editor and Admin › Agents names. Drafted ahead of the continue (unverified in a browser): the card, its action, the journey and its seed.
+
+**Tests:** `src/ai/chief/filter.test.ts` (13) and `chief-sets.test.ts` (22 recorded-answer cases, 24 injection cases, the facts' key scan: 48); `tests/commands/chief-briefing.test.ts` (10: command denied, wrong company, happy path with event and audit, second refused, the run recorded/stopped/filtered/once a day, the notice, the card, the purge's days); `tests/queries/chief-checks.test.ts` (6: each check equals its list for the nine report roles and the Chief, absence by grant, the cash window, the Chief's facts); `db/tests/security/chief-briefings.test.ts` (5); the refusal sweep's Chief block (9); `apps/web/tests/chief-briefing.test.ts` (6); updated `reader-parity`, `agent-inbox`, the schedule and check-in lists.
+
+**Checks:** RESULTS_PLACEHOLDER
+
+**Decisions the brief did not settle:**
+1. RP1a's inline SQL became exported builders with their bodies kept (`quotesLapsingSql`/`quoteLapsingWhere`, `vouchersWaitingSql`, `HELD_FOR_CREDIT`, `receivedBetweenSql` under `receivedThisMonthSql`, which gains a receipts count); D2's lapsing predicate became `lapsingDispatchWhere`/`LATEST_EWAY_VALID_UNTIL`, used by its own list; the watch is untouched.
+2. Check 3 needs both lead and customer grants; a quote's or e-way bill's validity is its limit (an e-way bill past it counts as lapsed); held orders and the queue have none.
+3. Cash: the seven whole days before today in India; its count is the receipts.
+4. Names: a quote's lead owner, a held order's or dispatch's maker.
+5. The filter: links reach `text_has_instruction` through the Co-pilot's reader; a capitalised word that is not a plain word or a given name is `unknown_person`; any number word is refused (figures only in digits).
+6. The kind's subject: `account`/`accountId`, its input `z.never()`.
+7. The read policy is by grants alone, so the Chief also reads its own rows; no `readonly_reporter` grant.
+8. The command re-checks phone, identity, instruction and link (`chief_briefing_refused`).
+9. Purge 02:10 UTC; run budget 10 s, three retries.
 
 ## Review

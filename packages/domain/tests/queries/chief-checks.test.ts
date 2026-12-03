@@ -117,7 +117,9 @@ beforeAll(async () => {
       await tx`update quotes set state = 'sent', accepted_via = null, signed_file_id = null,
                        valid_until = ${new Date(NOW.getTime() + 3_600_000)}
                 where id = ${quote}`;
-      await tx`update sales_orders set state = 'draft', credit_held_at = ${new Date(NOW.getTime() - 86_400_000)}
+      await tx`update sales_orders set state = 'draft', confirmed_at = null, confirmed_by = null,
+                       credit_held_at = ${new Date(NOW.getTime() - 86_400_000)},
+                       credit_hold_reason = 'credit_limit_exceeded', credit_hold_json = '{}'::jsonb
                 where id = ${order}`;
       await tx`select pg_advisory_xact_lock(hashtext('app.dispatch_no'), ${E})`;
       await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
