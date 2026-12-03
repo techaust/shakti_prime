@@ -228,3 +228,6 @@ The lead accepted the early check with decisions 2 to 5 as made; on 1, no genera
 4. The palette's serial hit uses the stock screen's menu icon from the sprite, so the shell's JavaScript does not grow.
 
 ## Review
+
+### 03-12-2026, the lead's cloud VM: slice reviewer (Tier A), at `99a267c0`
+Draft while the security suite runs on the slot's database (54331); the verdict follows.
