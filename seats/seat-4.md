@@ -250,3 +250,11 @@ run_file: docs/runs/phase6/vc1-voice-command.md
 wait_for: report: vc1-voice-command prepped after the menu
 done_when: report: vc1-voice-command prepped after HR2
 note: main moved after lane 378 started: #363 (list cursors to the microsecond) and HR2 #364 (migrations 0345–0348) merged; HR3 (0349, 0350) may merge next. Take origin/main (19776343d or later) in by a merge commit; renumber VC1's migrations after main's last with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's VC1 numbers corrected. Recheck the redefinitions against the new migrations (HR2 and HR3 redefine none of VC1's objects; confirm). Rerun every integrate.sh part, then the journeys and baselines only for pictures that the merge can change (the home and menu pictures HR2 and HR3 changed): each project on a fresh database, update then verify. Report: vc1-voice-command prepped after HR2. The lead opens VC1's pull request from that head.
+
+lane: 385
+role: ahead
+branch: feat/dp1-privacy-rights
+run_file: docs/runs/phase7/dp1-privacy-rights.md
+wait_for: none
+done_when: report: dp1-privacy-rights ahead-prepped on VC1
+note: ahead-prep on VC1's head (D4). Make the scratch branch prep/dp1-privacy-rights from feat/dp1-privacy-rights, push it, and take in by merge commits origin/main (the docs #367 merged, or later) and then VC1's head origin/feat/vc1-voice-command (fba3bb18b or later; migrations 0349–0352). Renumber this slice's migrations after VC1's 0352 with renumber-migrations.mjs against VC1's head, journal times after; db:generate no changes; DATABASE's numbers corrected. Redefinitions: app.platform_only_permissions() (J7's 0342), the anonymisation scope and its triggers (AU1's and VC1's are their own: keep both), the notice checks (AU1's 0322), the audit and export definers. js-budget.json: the menu slice has merged, so drop any raise this slice added to a shared page if it passes without it; its own pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Push every 10 minutes. Report: dp1-privacy-rights ahead-prepped on VC1. AG1, J10 and J8 (also ahead-prepped on VC1 from 0353) merge first; the lead renumbers and re-checks after each.
