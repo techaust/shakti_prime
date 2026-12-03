@@ -2,7 +2,7 @@
 -- list of a company's months begins.
 
 -- app.salary_sheet_first_month(company): the day the company's earliest person on its staff list
--- joined, from which HR › Salary sheet for the CA lists the months; nothing else of anyone.
+--    joined, from which HR › Salary sheet for the CA lists the months; nothing else of anyone.
 create or replace function app.salary_sheet_first_month(p_entity smallint) returns date
   language plpgsql stable security definer set search_path = '' as $$
 begin
