@@ -1,5 +1,5 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { newId, type Principal } from '@shakti/contracts';
+import { hasGrant, newId, type Principal } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
@@ -661,6 +661,42 @@ describe('command and query actions answer a result, never a thrown error (revie
       serials: [],
       people: [],
     });
+  });
+
+  it('search the palette for a stock reader: serials and orders, no leads, quotes or people', async () => {
+    // H4: `canSearch()` opens the palette's search to every holder of `inventory.stock.read` for
+    // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
+    // `crm.account.read`, orders by number, the rows `/orders` already shows; leads, quotes and
+    // team members stay behind their own grants.
+    const tag = `IHPAL${testTag(12)}`.toUpperCase();
+    const im = await createTestPrincipal('inventory_manager', [1]);
+    expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
+    expect(hasGrant(im.permissions, 'crm.account.read', 'own')).toBe(true);
+    expect(hasGrant(im.permissions, 'admin.users.write', 'all')).toBe(false);
+    const [item, serial] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      await m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
+              values (${item}, ${tag}, ${`Palette pump ${tag}`}, 'pump', '8413', 'nos', true, false)`;
+      await m`insert into serials (id, entity_id, item_id, serial_no, state, created_by)
+              values (${serial}, 1, ${item}, ${`SN-${tag}`}, 'scrapped', ${im.id})`;
+    });
+    try {
+      request.principal = im;
+      const found = ok(await searchPalette({ q: tag.slice(-6) }));
+      expect(found.serials.map((s) => s.id)).toEqual([serial]);
+      expect(found.leads).toEqual([]);
+      expect(found.quotes).toEqual([]);
+      expect(found.orders).toEqual([]);
+      expect(found.people).toEqual([]);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from serials where id = ${serial}`;
+          await tx`delete from items where id = ${item}`;
+        }),
+      );
+    }
   });
 
   it('list team members and their sign-ins for an Executive only', async () => {

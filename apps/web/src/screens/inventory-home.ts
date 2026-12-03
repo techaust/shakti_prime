@@ -2,7 +2,12 @@
 // are grouped, which list each opens, and which a person sees. Hiding a figure is a courtesy: the
 // read checks the grant again, and row security decides what each counts.
 
-import type { InventoryHomeFigure, PermissionGrant } from '@shakti/contracts';
+import type {
+  InventoryHomeFigure,
+  PermissionGrant,
+  StockCountState,
+  WarrantyClaimState,
+} from '@shakti/contracts';
 import type { Route } from 'next';
 import { visibleNav } from './menu-access';
 import type { InventoryReport } from './inventory-reports';
@@ -15,7 +20,11 @@ export const FIGURE_GROUPS = [
     id: 'purchasing',
     figures: ['reorderAlerts', 'awaitingApproval', 'overdueOrders', 'receiptsToday'],
   },
-  { id: 'counts', figures: ['openCounts', 'openClaims', 'supplierClaims'] },
+  { id: 'counts', figures: ['countsOpen', 'countsCounting', 'countsInReview'] },
+  {
+    id: 'claims',
+    figures: ['claimsRaised', 'claimsSerialIdentified', 'claimsReplacementIssued', 'supplierClaims'],
+  },
   { id: 'health', figures: ['belowReorder', 'noMovement', 'inQuarantine'] },
 ] as const satisfies readonly { id: string; figures: readonly InventoryHomeFigure[] }[];
 
@@ -28,34 +37,36 @@ export type FigureGroup = (typeof FIGURE_GROUPS)[number]['id'];
  */
 export const LATER_GROUP: FigureGroup = 'health';
 
-/** The menu screen of the list each figure counts: the figure shows only where it opens. */
+/**
+ * The menu screen of the list each figure counts: the figure shows only where it opens. The
+ * purchasing figures and stock health open the stock reports, which open with the Inventory
+ * overview.
+ */
 const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   toPick: 'inventory-dispatch',
   ready: 'inventory-dispatch',
   ewayLapsing: 'inventory-dispatch',
-  reorderAlerts: 'procurement',
-  awaitingApproval: 'procurement',
+  reorderAlerts: 'inventory-home',
+  awaitingApproval: 'inventory-home',
   overdueOrders: 'inventory-home',
-  receiptsToday: 'procurement',
-  openCounts: 'inventory-counts',
-  openClaims: 'inventory-warranty',
+  receiptsToday: 'inventory-home',
+  countsOpen: 'inventory-counts',
+  countsCounting: 'inventory-counts',
+  countsInReview: 'inventory-counts',
+  claimsRaised: 'inventory-warranty',
+  claimsSerialIdentified: 'inventory-warranty',
+  claimsReplacementIssued: 'inventory-warranty',
   supplierClaims: 'inventory-warranty',
   belowReorder: 'inventory-home',
   noMovement: 'inventory-home',
   inQuarantine: 'inventory-home',
 };
 
-/**
- * The figures a person sees in a company, from their grants there: those whose list opens for
- * them. The orders and receipts also need a company's orders (U2's `orderCompanies`), which every
- * reader of its stock reads.
- */
+/** The figures a person sees in a company, from their grants there: those whose list opens. */
 export function visibleFigures(grants: readonly PermissionGrant[]): InventoryHomeFigure[] {
   const open = new Set(visibleNav(grants).map((item) => item.id));
-  return FIGURE_GROUPS.flatMap((g) => g.figures).filter(
-    (figure) =>
-      open.has(LIST_SCREEN[figure]) &&
-      (LIST_SCREEN[figure] !== 'procurement' || open.has('inventory-home')),
+  return FIGURE_GROUPS.flatMap((g) => g.figures).filter((figure) =>
+    open.has(LIST_SCREEN[figure]),
   );
 }
 
@@ -67,7 +78,25 @@ export function hasInventoryHome(grants: readonly PermissionGrant[]): boolean {
 const report = (entityId: number, key: InventoryReport, query: Record<string, string>) =>
   reportHref(key, { company: String(entityId), ...query });
 
-/** The list a figure opens, in its company, filtered to what the figure counts. */
+/** The state of the counts list each stock count figure opens (the contracts' `COUNT_FIGURE_STATES`). */
+export const COUNT_STATE: Partial<Record<InventoryHomeFigure, StockCountState>> = {
+  countsOpen: 'open',
+  countsCounting: 'counting',
+  countsInReview: 'review',
+};
+
+/** The state of the claims list each claim figure opens (the contracts' `CLAIM_FIGURE_STATES`). */
+export const CLAIM_STATE: Partial<Record<InventoryHomeFigure, WarrantyClaimState>> = {
+  claimsRaised: 'raised',
+  claimsSerialIdentified: 'serial_identified',
+  claimsReplacementIssued: 'replacement_issued',
+  supplierClaims: 'rma_raised',
+};
+
+/**
+ * The list a figure opens, in its company, filtered to exactly the rows the figure counts: each
+ * figure is worked out by that list's own predicate (`readInventoryHome`).
+ */
 export function figureHref(figure: InventoryHomeFigure, entityId: number): Route {
   const company = String(entityId);
   switch (figure) {
@@ -78,18 +107,22 @@ export function figureHref(figure: InventoryHomeFigure, entityId: number): Route
     case 'ewayLapsing':
       return `/inventory/dispatch?company=${company}&view=in_transit` as Route;
     case 'reorderAlerts':
+      return report(entityId, 'purchase_orders', { view: 'reorder_alerts' });
     case 'awaitingApproval':
-      return `/procurement/orders?company=${company}&state=draft` as Route;
+      return report(entityId, 'purchase_orders', { view: 'awaiting_approval' });
     case 'overdueOrders':
       return report(entityId, 'purchase_orders', { view: 'overdue' });
     case 'receiptsToday':
-      return `/procurement/receipts?company=${company}` as Route;
-    case 'openCounts':
-      return `/inventory/counts?company=${company}` as Route;
-    case 'openClaims':
-      return `/inventory/warranty?company=${company}` as Route;
+      return report(entityId, 'purchase_orders', { view: 'received_today' });
+    case 'countsOpen':
+    case 'countsCounting':
+    case 'countsInReview':
+      return `/inventory/counts?company=${company}&state=${COUNT_STATE[figure] ?? ''}` as Route;
+    case 'claimsRaised':
+    case 'claimsSerialIdentified':
+    case 'claimsReplacementIssued':
     case 'supplierClaims':
-      return `/inventory/warranty?company=${company}&state=rma_raised` as Route;
+      return `/inventory/warranty?company=${company}&state=${CLAIM_STATE[figure] ?? ''}` as Route;
     case 'belowReorder':
       return report(entityId, 'stock_on_hand', { belowReorder: '1' });
     case 'noMovement':

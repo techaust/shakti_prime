@@ -126,16 +126,10 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
   });
 }
 
-// H4: the claims the Inventory home counts, over the alias `c`: open with the company (raised,
-// serial identified, replacement issued) and with the supplier (RMA raised), each the list's
-// claims in those states.
-export const OPEN_CLAIM_STATES = ['raised', 'serial_identified', 'replacement_issued'] as const;
-export const SUPPLIER_CLAIM_STATES = ['rma_raised'] as const;
-export function claimInStates(states: readonly WarrantyClaimState[]): SQL {
-  return sql`c.state in (${sql.join(
-    states.map((st) => sql`${st}`),
-    sql`, `,
-  )})`;
+// H4: the list's claims in one state (`?state=`), over the alias `c`, shared with the Inventory
+// home's figure for that state, so each figure counts exactly the rows the list shows.
+export function claimInState(state: WarrantyClaimState): SQL {
+  return sql`c.state = ${state}`;
 }
 
 /**
@@ -149,7 +143,7 @@ export async function listWarrantyClaims(
   const input = parseQueryInput(ListWarrantyClaimsInput, rawInput, 'inventory.warranty.list');
   readGuard(ctx, input.entityId);
   const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(sql`c.state = ${input.state}`);
+  if (input.state !== undefined) where.push(claimInState(input.state));
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(ListCursor, input.cursor);
     where.push(sql`(c.created_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);

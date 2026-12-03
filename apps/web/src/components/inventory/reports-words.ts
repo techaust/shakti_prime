@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import {
+  GOODS_RECEIPT_STATES,
   ITEM_CATEGORIES,
   ITEM_UNITS,
   PURCHASE_ORDER_STATES,
@@ -25,6 +26,9 @@ export async function reportWords(): Promise<ReportWords> {
     reasons: Object.fromEntries(STOCK_REASONS.map((r) => [r, inventory(`reasons.${r}`)])),
     orderStates: Object.fromEntries(
       PURCHASE_ORDER_STATES.map((s) => [s, procurement(`orderStates.${s}`)]),
+    ),
+    receiptStates: Object.fromEntries(
+      GOODS_RECEIPT_STATES.map((s) => [s, t(`receiptStates.${s}`)]),
     ),
     yes: t('yes'),
   };

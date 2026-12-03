@@ -3733,7 +3733,10 @@
       },
       "poReportView": {
         "vendors": "By vendor",
-        "overdue": "Overdue orders"
+        "overdue": "Overdue orders",
+        "reorder_alerts": "Reorder alerts",
+        "awaiting_approval": "Orders waiting for approval",
+        "received_today": "Goods received today"
       }
     }
   },
@@ -11409,7 +11412,8 @@
     "groups": {
       "dispatch": "Dispatch",
       "purchasing": "Purchasing",
-      "counts": "Counts and warranty",
+      "counts": "Stock counts",
+      "claims": "Warranty claims",
       "health": "Stock health"
     },
     "figures": {
@@ -11420,8 +11424,12 @@
       "awaitingApproval": "Orders waiting for approval",
       "overdueOrders": "Purchase orders overdue",
       "receiptsToday": "Goods received today",
-      "openCounts": "Stock counts open",
-      "openClaims": "Warranty claims open",
+      "countsOpen": "Stock counts not started",
+      "countsCounting": "Stock counts being counted",
+      "countsInReview": "Stock counts in review",
+      "claimsRaised": "Claims raised",
+      "claimsSerialIdentified": "Claims with the serial identified",
+      "claimsReplacementIssued": "Claims with a replacement given",
       "supplierClaims": "Claims with the supplier",
       "belowReorder": "Below reorder level",
       "noMovement": "No movement in {days} days",
@@ -11457,7 +11465,7 @@
       },
       "purchase_orders": {
         "title": "Purchase orders and receipts",
-        "line": "Orders made in a period against what was received, for each vendor."
+        "line": "Orders made in a period against what was received, for each vendor, and the orders and receipts the overview counts."
       },
       "valuation": {
         "title": "Stock value",
@@ -11483,7 +11491,10 @@
     "view": "Show",
     "views": {
       "vendors": "Each vendor",
-      "overdue": "Overdue orders"
+      "overdue": "Overdue orders",
+      "reorder_alerts": "Reorder alerts",
+      "awaiting_approval": "Waiting for approval",
+      "received_today": "Goods received today"
     },
     "apply": "Show report",
     "columns": {
@@ -11526,7 +11537,14 @@
       "overdue": "Overdue",
       "ordered": "Value ordered",
       "received": "Value received",
-      "status": "Status"
+      "status": "Status",
+      "receipt": "Receipt",
+      "receivedAt": "Time received",
+      "drafted": "Drafted"
+    },
+    "receiptStates": {
+      "posted": "In stock",
+      "reversed": "Reversed"
     },
     "period": "From {from} to {to}",
     "empty": "Nothing matches these filters.",

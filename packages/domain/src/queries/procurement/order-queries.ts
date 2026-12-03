@@ -84,9 +84,9 @@ export function purchaseOrderOverdue(
   return istCalendarDate(now) > due;
 }
 
-// H4: the lists' predicates, shared with the Inventory home's figures and the purchase order
-// report, so each figure counts exactly the rows its list shows. Over the aliases `p` (orders)
-// and `r` (receipts).
+// H4: the predicates of the Inventory home's purchasing figures, over the alias `p`. The orders
+// list on top of U2's screen reads `reorderAlert`; H4's purchase order report lists each figure's
+// rows by the same fragment (`?view=` reorder alerts, waiting for approval, overdue).
 
 /** The reorder alerts on top of the orders list: reorder drafts no person has edited. */
 export const reorderAlert: SQL = sql`(p.state = 'draft' and p.source = 'reorder' and p.drafted_by = p.created_by)`;
@@ -105,11 +105,6 @@ export function purchaseOrderOverdueSql(
   );
   return sql`(p.state in (${states}) and p.expected_at is not null
               and p.expected_at + ${days}::int < ${istCalendarDate(now)}::date)`;
-}
-
-/** Receipts made today in India, at the top of the receipts list (newest first). */
-export function receivedToday(now: Date): SQL {
-  return sql`r.received_at >= ${`${istCalendarDate(now)}T00:00:00+05:30`}::timestamptz`;
 }
 
 interface OrderRow extends Record<string, unknown> {

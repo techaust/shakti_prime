@@ -43,6 +43,24 @@ const thisMonth = () => {
   return { from: `${ist.slice(0, 8)}01`, to: ist };
 };
 
+/**
+ * A report's screen read whole, page after page to its end, as the one answer a download gives:
+ * every row, no next page.
+ */
+async function screenWhole<T extends { rows: unknown[]; nextCursor?: string | null }>(
+  read: (cursor: string | undefined) => Promise<T>,
+): Promise<T> {
+  const first = await read(undefined);
+  const rows = [...first.rows];
+  let next = first.nextCursor ?? null;
+  while (next !== null) {
+    const page = await read(next);
+    rows.push(...page.rows);
+    next = page.nextCursor ?? null;
+  }
+  return { ...first, rows, ...('nextCursor' in first ? { nextCursor: null } : {}) };
+}
+
 function run(who: Principal, input: unknown) {
   return asPrincipal(who, (context) =>
     runCommand(exportInventoryReport, { context, audit, outbox }, input),
@@ -115,10 +133,18 @@ describe('inventory.report.export', () => {
       filters: { ...period, reason: 'opening' },
     });
     expect('withValues' in valued && valued.withValues).toBe(true);
-    const screen = await asPrincipal(exec, (c) =>
-      readMovements(c, { entityId: E, ...period, reason: 'opening', limit: 100 }),
+    const screen = await screenWhole((cursor) =>
+      asPrincipal(exec, (c) =>
+        readMovements(c, {
+          entityId: E,
+          ...period,
+          reason: 'opening',
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      ),
     );
-    if ('nextCursor' in screen && screen.nextCursor === null) expect(valued).toEqual(screen);
+    expect(valued).toEqual(screen);
     const row = await lastExport(exec);
     expect(row?.after).toEqual({
       inventoryReport: 'movements',
@@ -156,10 +182,17 @@ describe('inventory.report.export', () => {
       entityId: E,
       filters: { ...period },
     });
-    const screenOrders = await asPrincipal(manager, (c) =>
-      readPurchaseOrderReport(c, { entityId: E, ...period, limit: 100 }),
+    const screenOrders = await screenWhole((cursor) =>
+      asPrincipal(manager, (c) =>
+        readPurchaseOrderReport(c, {
+          entityId: E,
+          ...period,
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      ),
     );
-    if (screenOrders.nextCursor === null) expect(orders).toEqual(screenOrders);
+    expect(orders).toEqual(screenOrders);
     expect('withValues' in orders && orders.withValues).toBe(true);
     expect((await lastExport(manager))?.after).toEqual({
       inventoryReport: 'purchase_orders',
@@ -168,6 +201,31 @@ describe('inventory.report.export', () => {
       ordersView: 'vendors',
       withValues: true,
       rowCount: orders.rows.length,
+    });
+    // A list the home opens downloads as its screen reads it, with no period and no value.
+    const waiting = await run(manager, {
+      report: 'purchase_orders',
+      entityId: E,
+      filters: { view: 'awaiting_approval' },
+    });
+    expect(waiting).toEqual(
+      await screenWhole((cursor) =>
+        asPrincipal(manager, (c) =>
+          readPurchaseOrderReport(c, {
+            entityId: E,
+            view: 'awaiting_approval',
+            limit: 100,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        ),
+      ),
+    );
+    expect(waiting.rows.map((r) => ('id' in r ? r.id : ''))).toContain(d.orders[1]);
+    expect((await lastExport(manager))?.after).toEqual({
+      inventoryReport: 'purchase_orders',
+      ordersView: 'awaiting_approval',
+      withValues: false,
+      rowCount: waiting.rows.length,
     });
     expect(
       await asPrincipal(gm, (c) => readStockAgeing(c, { entityId: E, limit: 1 })),

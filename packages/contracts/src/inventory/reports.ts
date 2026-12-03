@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { ItemCategorySchema, ItemUnitSchema, MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { PurchaseOrderStateSchema } from '../procurement/orders';
+import { GoodsReceiptStateSchema, PurchaseOrderStateSchema } from '../procurement/orders';
 import { SearchTextSchema } from '../dto/search-text';
+import type { StockCountState } from './counts';
 import { BinKindSchema, SerialStateSchema, StockReasonSchema } from './enums';
 import { StockQtySchema } from './stock';
+import type { WarrantyClaimState } from './warranty';
 
 /**
  * The Inventory home, the stock reports and their audited download, and serials in ⌘K (H4,
@@ -29,7 +31,11 @@ export const INVENTORY_REPORT_PERIOD_DAYS_MAX = 366;
 // The home
 // ---------------------------------------------------------------------------------------------
 
-/** The home's figures, each a count of the list it links to, in the order the home shows them. */
+/**
+ * The home's figures, each a count of the list it links to, in the order the home shows them. The
+ * stock counts and the warranty claims have one figure a state, since their lists filter by one
+ * state (`?state=`), so each figure's list shows exactly what it counts.
+ */
 export const INVENTORY_HOME_FIGURES = [
   'toPick',
   'ready',
@@ -38,8 +44,12 @@ export const INVENTORY_HOME_FIGURES = [
   'awaitingApproval',
   'overdueOrders',
   'receiptsToday',
-  'openCounts',
-  'openClaims',
+  'countsOpen',
+  'countsCounting',
+  'countsInReview',
+  'claimsRaised',
+  'claimsSerialIdentified',
+  'claimsReplacementIssued',
   'supplierClaims',
   'belowReorder',
   'noMovement',
@@ -47,6 +57,21 @@ export const INVENTORY_HOME_FIGURES = [
 ] as const;
 export const InventoryHomeFigureSchema = z.enum(INVENTORY_HOME_FIGURES);
 export type InventoryHomeFigure = z.infer<typeof InventoryHomeFigureSchema>;
+
+/** The state of the stock counts list each count figure counts and opens (`?state=`). */
+export const COUNT_FIGURE_STATES = {
+  countsOpen: 'open',
+  countsCounting: 'counting',
+  countsInReview: 'review',
+} as const satisfies Partial<Record<InventoryHomeFigure, StockCountState>>;
+
+/** The state of the warranty claims list each claim figure counts and opens (`?state=`). */
+export const CLAIM_FIGURE_STATES = {
+  claimsRaised: 'raised',
+  claimsSerialIdentified: 'serial_identified',
+  claimsReplacementIssued: 'replacement_issued',
+  supplierClaims: 'rma_raised',
+} as const satisfies Partial<Record<InventoryHomeFigure, WarrantyClaimState>>;
 
 /** One company's home: the figures asked for, those of the lists the viewer opens. */
 export const ReadInventoryHomeInput = z
@@ -343,14 +368,25 @@ export type BackordersDto = z.infer<typeof BackordersDto>;
 
 // 5. Purchase orders against receipts per vendor ---------------------------------------------
 
-export const PURCHASE_ORDER_REPORT_VIEWS = ['vendors', 'overdue'] as const;
+/**
+ * Per vendor for a period; or, with no period, one list the home's purchasing figures open: the
+ * orders overdue now, the reorder alerts, the other drafts waiting for approval, and the goods
+ * received today.
+ */
+export const PURCHASE_ORDER_REPORT_VIEWS = [
+  'vendors',
+  'overdue',
+  'reorder_alerts',
+  'awaiting_approval',
+  'received_today',
+] as const;
 export const PurchaseOrderReportViewSchema = z.enum(PURCHASE_ORDER_REPORT_VIEWS);
 export type PurchaseOrderReportView = z.infer<typeof PurchaseOrderReportViewSchema>;
 
 export const PurchaseOrderReportFilters = z
   .object({
     ...PeriodFilters,
-    /** Per vendor for orders made in the period, or every order overdue now (no period). */
+    /** Per vendor for orders made in the period, or one of the lists with no period. */
     view: PurchaseOrderReportViewSchema.default('vendors'),
   })
   .strict();
@@ -397,6 +433,36 @@ export const OverdueOrderRowDto = z
   .strict();
 export type OverdueOrderRowDto = z.infer<typeof OverdueOrderRowDto>;
 
+/** A draft order: a reorder alert, or a draft waiting for a person's approval. */
+export const DraftOrderRowDto = z
+  .object({
+    id: IdSchema,
+    poNo: z.string(),
+    vendorName: z.string(),
+    hubName: z.string(),
+    expectedAt: CalendarDate.nullable(),
+    lines: Count,
+    createdAt: z.string(),
+  })
+  .strict();
+export type DraftOrderRowDto = z.infer<typeof DraftOrderRowDto>;
+
+/** A receipt of goods made today in India. */
+export const ReceiptTodayRowDto = z
+  .object({
+    id: IdSchema,
+    grnNo: z.string(),
+    purchaseOrderId: IdSchema,
+    poNo: z.string(),
+    vendorName: z.string(),
+    hubName: z.string(),
+    state: GoodsReceiptStateSchema,
+    receivedAt: z.string(),
+    lines: Count,
+  })
+  .strict();
+export type ReceiptTodayRowDto = z.infer<typeof ReceiptTodayRowDto>;
+
 const OrdersAnswer = {
   report: z.literal('purchase_orders'),
   entityId: EntityIdSchema,
@@ -430,6 +496,22 @@ export const PurchaseOrderReportDto = z.union([
       view: z.literal('overdue'),
       withValues: z.literal(false),
       rows: z.array(OverdueOrderRowDto),
+    })
+    .strict(),
+  z
+    .object({
+      ...OrdersAnswer,
+      view: z.enum(['reorder_alerts', 'awaiting_approval']),
+      withValues: z.literal(false),
+      rows: z.array(DraftOrderRowDto),
+    })
+    .strict(),
+  z
+    .object({
+      ...OrdersAnswer,
+      view: z.literal('received_today'),
+      withValues: z.literal(false),
+      rows: z.array(ReceiptTodayRowDto),
     })
     .strict(),
 ]);

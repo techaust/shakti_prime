@@ -20,7 +20,7 @@ import {
   STOCK_REASONS,
 } from './contract-values';
 import { csvText } from './csv';
-import { formatDate, formatRupees } from './format';
+import { formatDate, formatDateTime, formatRupees } from './format';
 
 export type { InventoryReport };
 
@@ -117,7 +117,8 @@ export function reportFilters(key: InventoryReport, query: Query): ReportFilters
       return { report: key, filters: {} };
     case 'purchase_orders': {
       const view = pick(PURCHASE_ORDER_REPORT_VIEWS, one(query.view)) ?? 'vendors';
-      return { report: key, filters: view === 'overdue' ? { view } : { ...period(), view } };
+      // Only the vendors' view reads a period; the home's lists have none.
+      return { report: key, filters: view === 'vendors' ? { ...period(), view } : { view } };
     }
   }
 }
@@ -135,13 +136,18 @@ export interface ReportWords {
   units: Record<string, string>;
   reasons: Record<string, string>;
   orderStates: Record<string, string>;
+  receiptStates: Record<string, string>;
   yes: string;
 }
 
-/** A cell: its text, and the instant it names when it is a date. */
+/**
+ * A cell: its text, the instant it names when it is a date, and the page it opens on the screen
+ * (an order's number opens the order; the file holds the text alone).
+ */
 export interface ReportCell {
   text: string;
   time?: string;
+  href?: Route;
 }
 
 export interface ReportTable {
@@ -190,6 +196,9 @@ export const COLUMN_IDS = [
   'ordered',
   'received',
   'status',
+  'receipt',
+  'receivedAt',
+  'drafted',
 ] as const;
 export type ColumnId = (typeof COLUMN_IDS)[number];
 
@@ -230,6 +239,11 @@ const DASH = '–';
 const date = (iso: string | null): ReportCell =>
   iso === null ? text(DASH) : { text: formatDate(iso), time: iso };
 const word = (map: Record<string, string>, key: string) => map[key] ?? key;
+/** An order's number, opening the order's sheet. */
+const order = (poNo: string, id: string): ReportCell => ({
+  text: poNo,
+  href: `/procurement/orders/${id}` as Route,
+});
 
 /** A report's answer as the table its page shows and its file holds, in that order. */
 export function reportTable(report: InventoryReportExportDto, words: ReportWords): ReportTable {
@@ -370,6 +384,39 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
         })),
       };
     case 'purchase_orders':
+      if (report.view === 'reorder_alerts' || report.view === 'awaiting_approval') {
+        return {
+          columns: columns(['order', 'vendor', 'hub', 'expected', 'lines', 'drafted']),
+          rows: report.rows.map((r) => ({
+            key: r.id,
+            cells: [
+              order(r.poNo, r.id),
+              text(r.vendorName),
+              text(r.hubName),
+              date(r.expectedAt),
+              text(count(r.lines)),
+              date(r.createdAt),
+            ],
+          })),
+        };
+      }
+      if (report.view === 'received_today') {
+        return {
+          columns: columns(['receipt', 'order', 'vendor', 'hub', 'receivedAt', 'lines', 'status']),
+          rows: report.rows.map((r) => ({
+            key: r.id,
+            cells: [
+              text(r.grnNo),
+              order(r.poNo, r.purchaseOrderId),
+              text(r.vendorName),
+              text(r.hubName),
+              { text: formatDateTime(r.receivedAt), time: r.receivedAt },
+              text(count(r.lines)),
+              text(word(words.receiptStates, r.state)),
+            ],
+          })),
+        };
+      }
       if (report.view === 'overdue') {
         return {
           columns: columns([
@@ -384,7 +431,7 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
           rows: report.rows.map((r) => ({
             key: r.id,
             cells: [
-              text(r.poNo),
+              order(r.poNo, r.id),
               text(r.vendorName),
               text(r.hubName),
               text(word(words.orderStates, r.state)),
@@ -395,6 +442,7 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
           })),
         };
       }
+      if (report.view !== 'vendors') return assertNever(report);
       return {
         columns: columns([
           'vendor',
@@ -423,6 +471,10 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
         })),
       };
   }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`a report this page does not draw: ${JSON.stringify(value)}`);
 }
 
 /** A table as a CSV file's text: its headings, then its rows. */

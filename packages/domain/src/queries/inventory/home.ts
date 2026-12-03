@@ -2,6 +2,8 @@ import {
   InventoryHomeDto,
   ReadInventoryHomeInput,
   type InventoryHomeFigure,
+  CLAIM_FIGURE_STATES,
+  COUNT_FIGURE_STATES,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -11,13 +13,19 @@ import { parseQueryInput } from '../parse-input';
 import {
   awaitingApproval,
   purchaseOrderOverdueSql,
-  receivedToday,
   reorderAlert,
 } from '../procurement/order-queries';
-import { liveCount } from './counts';
+import { countInState } from './counts';
 import { dispatchSection, ewayLapsing } from './dispatch';
-import { balanceShown, belowReorder, heldItem, noMovementCutoff, noMovementSince } from './reports';
-import { claimInStates, OPEN_CLAIM_STATES, SUPPLIER_CLAIM_STATES } from './warranty';
+import {
+  balanceShown,
+  belowReorder,
+  heldItem,
+  noMovementCutoff,
+  noMovementSince,
+  receivedToday,
+} from './reports';
+import { claimInState } from './warranty';
 
 /**
  * The Inventory home (H4, docs/03-roadmap-appendix/phase3.md §8.2, PRD RPT-01, brief points 1 to
@@ -57,17 +65,20 @@ function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQ
       );
     case 'receiptsToday':
       return count(sql`goods_receipts r`, sql`r.entity_id = ${entityId} and ${receivedToday(now)}`);
-    case 'openCounts':
-      return count(sql`stock_counts c`, sql`c.entity_id = ${entityId} and ${liveCount}`);
-    case 'openClaims':
+    case 'countsOpen':
+    case 'countsCounting':
+    case 'countsInReview':
       return count(
-        sql`warranty_claims c`,
-        sql`c.entity_id = ${entityId} and ${claimInStates(OPEN_CLAIM_STATES)}`,
+        sql`stock_counts c`,
+        sql`c.entity_id = ${entityId} and ${countInState(COUNT_FIGURE_STATES[figure])}`,
       );
+    case 'claimsRaised':
+    case 'claimsSerialIdentified':
+    case 'claimsReplacementIssued':
     case 'supplierClaims':
       return count(
         sql`warranty_claims c`,
-        sql`c.entity_id = ${entityId} and ${claimInStates(SUPPLIER_CLAIM_STATES)}`,
+        sql`c.entity_id = ${entityId} and ${claimInState(CLAIM_FIGURE_STATES[figure])}`,
       );
     case 'belowReorder':
       return count(sql`reorder_rules rr`, sql`rr.entity_id = ${entityId} and ${belowReorder}`);

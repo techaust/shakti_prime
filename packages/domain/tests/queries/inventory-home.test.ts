@@ -1,8 +1,12 @@
 import {
+  CLAIM_FIGURE_STATES,
+  COUNT_FIGURE_STATES,
   INVENTORY_HOME_FIGURES,
-  LIVE_STOCK_COUNT_STATES,
   type InventoryHomeDto,
   type Principal,
+  type PurchaseOrderReportView,
+  type StockCountState,
+  type WarrantyClaimState,
 } from '@shakti/contracts';
 import { asPrincipal, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
@@ -21,7 +25,7 @@ import {
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
-import { listGoodsReceipts, listPurchaseOrders } from '../../src/queries/procurement/order-queries';
+import { listPurchaseOrders } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
   endInventoryHome,
@@ -71,7 +75,10 @@ async function countPages<T extends { nextCursor: string | null }>(
   }
 }
 
-/** The count of each figure's own list, read as the viewer, in one transaction. */
+/**
+ * The rows of the list each figure opens (`figureHref` in `apps/web/src/screens/inventory-home.ts`,
+ * with the same filters), paged to its end and read as the viewer, in one transaction.
+ */
 async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figures']> {
   const dispatchCount = async (view: 'to_pick' | 'ready') => {
     let n = 0;
@@ -87,24 +94,18 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
       after = page.next;
     }
   };
-  const drafts = await listPurchaseOrders(ctx, { entityId: E, state: 'draft', limit: 1 }, now);
-  const today = `${istCalendarDate(now)}T00:00:00+05:30`;
-  let receiptsToday = 0;
-  let cursor: string | undefined;
-  for (;;) {
-    const page = await listGoodsReceipts(ctx, {
-      entityId: E,
-      limit: 100,
-      ...(cursor === undefined ? {} : { cursor }),
-    });
-    const todays = page.items.filter((r) => Date.parse(r.receivedAt) >= Date.parse(today));
-    receiptsToday += todays.length;
-    if (page.nextCursor === null || todays.length < page.items.length) break;
-    cursor = page.nextCursor;
-  }
-  let openCounts = 0;
-  for (const state of LIVE_STOCK_COUNT_STATES) {
-    openCounts += await countPages(
+  const orders = (view: PurchaseOrderReportView) =>
+    countPages(
+      (c) =>
+        readPurchaseOrderReport(
+          ctx,
+          { entityId: E, view, limit: 100, ...(c === undefined ? {} : { cursor: c }) },
+          now,
+        ),
+      (p) => p.rows,
+    );
+  const counts = (state: StockCountState) =>
+    countPages(
       (c) =>
         listStockCounts(ctx, {
           entityId: E,
@@ -114,8 +115,17 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
         }),
       (p) => p.items,
     );
-  }
-  const claims = await listWarrantyClaims(ctx, { entityId: E, limit: 1 });
+  const claims = (state: WarrantyClaimState) =>
+    countPages(
+      (c) =>
+        listWarrantyClaims(ctx, {
+          entityId: E,
+          state,
+          limit: 100,
+          ...(c === undefined ? {} : { cursor: c }),
+        }),
+      (p) => p.items,
+    );
   const report = (filters: Record<string, unknown>) =>
     countPages(
       (c) =>
@@ -131,22 +141,17 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
     toPick: await dispatchCount('to_pick'),
     ready: await dispatchCount('ready'),
     ewayLapsing: (await listLapsingDispatches(ctx, { entityId: E }, now)).length,
-    reorderAlerts: drafts.reorderAlerts.length,
-    awaitingApproval: (drafts.counts.draft ?? 0) - drafts.reorderAlerts.length,
-    overdueOrders: await countPages(
-      (c) =>
-        readPurchaseOrderReport(
-          ctx,
-          { entityId: E, view: 'overdue', limit: 100, ...(c === undefined ? {} : { cursor: c }) },
-          now,
-        ),
-      (p) => p.rows,
-    ),
-    receiptsToday,
-    openCounts,
-    openClaims:
-      claims.counts.raised + claims.counts.serial_identified + claims.counts.replacement_issued,
-    supplierClaims: claims.counts.rma_raised,
+    reorderAlerts: await orders('reorder_alerts'),
+    awaitingApproval: await orders('awaiting_approval'),
+    overdueOrders: await orders('overdue'),
+    receiptsToday: await orders('received_today'),
+    countsOpen: await counts(COUNT_FIGURE_STATES.countsOpen),
+    countsCounting: await counts(COUNT_FIGURE_STATES.countsCounting),
+    countsInReview: await counts(COUNT_FIGURE_STATES.countsInReview),
+    claimsRaised: await claims(CLAIM_FIGURE_STATES.claimsRaised),
+    claimsSerialIdentified: await claims(CLAIM_FIGURE_STATES.claimsSerialIdentified),
+    claimsReplacementIssued: await claims(CLAIM_FIGURE_STATES.claimsReplacementIssued),
+    supplierClaims: await claims(CLAIM_FIGURE_STATES.supplierClaims),
     belowReorder: await report({ belowReorder: true }),
     noMovement: await countPages(
       (c) =>
@@ -189,7 +194,7 @@ describe('the Inventory home', () => {
           lists: await listCounts(ctx, now),
         }));
         expect(home.figures, `${who.roleKey} at ${now.toISOString()}`).toEqual(lists);
-        // The fixture's own rows are among them (the reorder alerts are listed 20 at most).
+        // The fixture's own rows are among them.
         expect(home.figures.toPick).toBeGreaterThanOrEqual(1);
         expect(home.figures.ready).toBeGreaterThanOrEqual(1);
         expect(home.figures.ewayLapsing).toBeGreaterThanOrEqual(1);
@@ -197,8 +202,8 @@ describe('the Inventory home', () => {
         expect(home.figures.awaitingApproval).toBeGreaterThanOrEqual(1);
         expect(home.figures.overdueOrders).toBeGreaterThanOrEqual(1);
         expect(home.figures.receiptsToday).toBeGreaterThanOrEqual(now === LATER ? 0 : 1);
-        expect(home.figures.openCounts).toBeGreaterThanOrEqual(1);
-        expect(home.figures.openClaims).toBeGreaterThanOrEqual(1);
+        expect(home.figures.countsOpen).toBeGreaterThanOrEqual(1);
+        expect(home.figures.claimsRaised).toBeGreaterThanOrEqual(1);
         expect(home.figures.supplierClaims).toBeGreaterThanOrEqual(1);
         expect(home.figures.belowReorder).toBeGreaterThanOrEqual(1);
         expect(home.figures.inQuarantine).toBeGreaterThanOrEqual(1);
@@ -206,6 +211,67 @@ describe('the Inventory home', () => {
         expect(home.hiddenByCount).toBe(false);
       }
     }
+  });
+
+  it('opens lists holding the fixture’s own rows, each in the one list its figure opens', async () => {
+    const [reorderDraft, draft, overdue] = d.orders;
+    // Pages to its end: the slot's database may hold more than a page of earlier runs' drafts.
+    const allOf = async (v: PurchaseOrderReportView) => {
+      const ids: string[] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const page = await asPrincipal(manager, (ctx) =>
+          readPurchaseOrderReport(ctx, {
+            entityId: E,
+            view: v,
+            limit: 100,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        );
+        ids.push(...page.rows.map((row) => ('id' in row ? row.id : '')));
+        if (page.nextCursor === null) return ids;
+        cursor = page.nextCursor;
+      }
+    };
+    const alerts = await allOf('reorder_alerts');
+    const waiting = await allOf('awaiting_approval');
+    expect(alerts).toContain(reorderDraft);
+    expect(alerts).not.toContain(draft);
+    expect(waiting).toContain(draft);
+    expect(waiting).not.toContain(reorderDraft);
+    expect(await allOf('overdue')).toContain(overdue);
+    const today = await asPrincipal(manager, (ctx) =>
+      readPurchaseOrderReport(ctx, { entityId: E, view: 'received_today', limit: 100 }),
+    );
+    expect(today.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          grnNo: `H${d.tag}/GRN/1`,
+          purchaseOrderId: overdue,
+          poNo: `H${d.tag}/PO/3`,
+          state: 'posted',
+          lines: 1,
+        }),
+      ]),
+    );
+    // U2's orders list puts the same reorder alerts on top, by the same fragment.
+    const u2 = await asPrincipal(manager, (ctx) =>
+      listPurchaseOrders(ctx, { entityId: E, state: 'draft', limit: 1 }),
+    );
+    expect(u2.reorderAlerts.map((o) => o.id)).toEqual(alerts.slice(0, 20));
+    // Each claim and count in the one state list its figure opens.
+    const claimIds = async (state: WarrantyClaimState) =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          listWarrantyClaims(ctx, { entityId: E, state, limit: 100 }),
+        )
+      ).items.map((c) => c.id);
+    expect(await claimIds(CLAIM_FIGURE_STATES.claimsRaised)).toContain(d.claims[0]);
+    expect(await claimIds(CLAIM_FIGURE_STATES.supplierClaims)).toContain(d.claims[1]);
+    const countIds = await asPrincipal(manager, (ctx) =>
+      listStockCounts(ctx, { entityId: E, state: COUNT_FIGURE_STATES.countsOpen, limit: 100 }),
+    );
+    expect(countIds.items.map((c) => c.id)).toContain(d.count);
   });
 
   it('agrees with the lists for the Store Manager during a live count, counted shelf left out', async () => {

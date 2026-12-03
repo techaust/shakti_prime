@@ -29,7 +29,11 @@ import { istCalendarDate } from '../../numbering/financial-year';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { purchaseOrderOverdueSql } from '../procurement/order-queries';
+import {
+  awaitingApproval,
+  purchaseOrderOverdueSql,
+  reorderAlert,
+} from '../procurement/order-queries';
 import { readsRates } from '../procurement/vendor-read';
 import { reportPeriod } from '../reports/shared';
 
@@ -589,6 +593,109 @@ export async function readBackorders(ctx: Ctx, rawInput: unknown): Promise<Backo
 
 const VendorCursor = z.tuple([z.string(), z.uuid()]);
 const OverdueCursor = z.tuple([z.iso.date(), z.uuid()]);
+const NewestCursor = z.tuple([CursorTimeSchema, z.uuid()]);
+
+/**
+ * Receipts made today in India, over `r` (goods_receipts): the home's figure and this report's
+ * view of them count the same rows.
+ */
+export function receivedToday(now: Date): SQL {
+  return sql`r.received_at >= ${`${istCalendarDate(now)}T00:00:00+05:30`}::timestamptz`;
+}
+
+/** The rows and the next page's cursor of a list read newest first, `limit + 1` rows asked for. */
+function newestPage<R extends { id: string; key: string; at: Date | string }>(
+  rows: R[],
+  limit: number,
+): { rows: (Omit<R, 'key' | 'at'> & { at: string })[]; nextCursor: string | null } {
+  const shown = rows.slice(0, limit);
+  const last = shown.at(-1);
+  return {
+    // The cursor's key stays out of the row; its time is sent as ISO text.
+    rows: shown.map(({ key: _key, at, ...row }) => ({ ...row, at: new Date(at).toISOString() })),
+    nextCursor:
+      rows.length > limit && last !== undefined ? encodeCursor([last.key, last.id]) : null,
+  };
+}
+
+/**
+ * The reorder alerts, or the other drafts waiting for approval, newest first by
+ * `(entity_id, state, created_at, id)` (`purchase_orders_entity_state_idx`), as the home's
+ * figures count them.
+ */
+async function draftOrderRows(
+  ctx: Ctx,
+  entityId: number,
+  view: 'reorder_alerts' | 'awaiting_approval',
+  page: Page,
+): Promise<PurchaseOrderReportDto> {
+  const after = page.cursor === undefined ? undefined : decodeCursor(NewestCursor, page.cursor);
+  const rows = (await ctx.tx.execute(sql`
+    select p.id, p.po_no as "poNo", v.name as "vendorName", w.name as "hubName",
+           p.expected_at::text as "expectedAt",
+           (select count(*)::int from po_lines l where l.po_id = p.id) as lines,
+           p.created_at as "at", ${microsecondText(sql`p.created_at`)} as "key"
+      from purchase_orders p
+      join vendors v on v.id = p.vendor_id
+      join warehouses w on w.id = p.deliver_to_warehouse_id
+     where p.entity_id = ${entityId}
+       and ${view === 'reorder_alerts' ? reorderAlert : awaitingApproval}
+       ${after === undefined ? sql`` : sql`and (p.created_at, p.id) < (${cursorTime(after[0])}, ${after[1]}::uuid)`}
+     order by p.created_at desc, p.id desc
+     limit ${page.limit + 1}`)) as unknown as (Record<string, unknown> & {
+    id: string;
+    key: string;
+    at: Date | string;
+  })[];
+  const { rows: shown, nextCursor } = newestPage(rows, page.limit);
+  return PurchaseOrderReportDto.parse({
+    report: 'purchase_orders',
+    entityId,
+    view,
+    withValues: false,
+    rows: shown.map(({ at, ...r }) => ({ ...r, createdAt: at })),
+    nextCursor,
+  });
+}
+
+/**
+ * The goods received today in India, newest first by `(entity_id, received_at, id)`
+ * (`goods_receipts_entity_received_idx`), as the home's figure counts them.
+ */
+async function receivedTodayRows(
+  ctx: Ctx,
+  entityId: number,
+  page: Page,
+  now: Date,
+): Promise<PurchaseOrderReportDto> {
+  const after = page.cursor === undefined ? undefined : decodeCursor(NewestCursor, page.cursor);
+  const rows = (await ctx.tx.execute(sql`
+    select r.id, r.grn_no as "grnNo", r.po_id as "purchaseOrderId", p.po_no as "poNo",
+           v.name as "vendorName", w.name as "hubName", r.state, r.received_at as "at",
+           (select count(*)::int from goods_receipt_lines l where l.receipt_id = r.id) as lines,
+           ${microsecondText(sql`r.received_at`)} as "key"
+      from goods_receipts r
+      join purchase_orders p on p.id = r.po_id
+      join vendors v on v.id = p.vendor_id
+      join warehouses w on w.id = r.warehouse_id
+     where r.entity_id = ${entityId} and ${receivedToday(now)}
+       ${after === undefined ? sql`` : sql`and (r.received_at, r.id) < (${cursorTime(after[0])}, ${after[1]}::uuid)`}
+     order by r.received_at desc, r.id desc
+     limit ${page.limit + 1}`)) as unknown as (Record<string, unknown> & {
+    id: string;
+    key: string;
+    at: Date | string;
+  })[];
+  const { rows: shown, nextCursor } = newestPage(rows, page.limit);
+  return PurchaseOrderReportDto.parse({
+    report: 'purchase_orders',
+    entityId,
+    view: 'received_today',
+    withValues: false,
+    rows: shown.map(({ at, ...r }) => ({ ...r, receivedAt: at })),
+    nextCursor,
+  });
+}
 
 /** The orders a vendor row counts: made in the period, neither a draft nor cancelled. */
 const PLACED = sql`p.state not in ('draft', 'cancelled')`;
@@ -600,6 +707,10 @@ async function purchaseOrderRows(
   page: Page,
   now: Date,
 ): Promise<PurchaseOrderReportDto> {
+  if (filters.view === 'reorder_alerts' || filters.view === 'awaiting_approval') {
+    return draftOrderRows(ctx, entityId, filters.view, page);
+  }
+  if (filters.view === 'received_today') return receivedTodayRows(ctx, entityId, page, now);
   if (filters.view === 'overdue') {
     const after = page.cursor === undefined ? undefined : decodeCursor(OverdueCursor, page.cursor);
     const rows = (await ctx.tx.execute(sql`
@@ -705,9 +816,11 @@ async function purchaseOrderRows(
 /**
  * Report 5: per vendor, the orders made in a period (neither drafts nor cancelled): orders, lines,
  * lines fully received, part received and open, and orders overdue now; the ordered and received
- * values at the orders' own rates only for a holder of `procurement.rate.read`. Or every order
- * overdue now, soonest expected first: the home's figure opens this view, since the orders list
- * has no such filter.
+ * values at the orders' own rates only for a holder of `procurement.rate.read`. Or, with no period,
+ * the list each of the home's purchasing figures opens, by the figure's own predicate: every order
+ * overdue now (soonest expected first), the reorder alerts and the other drafts waiting for
+ * approval (newest first), and the goods received today (newest first). U2's lists have no such
+ * filters.
  */
 export async function readPurchaseOrderReport(
   ctx: Ctx,

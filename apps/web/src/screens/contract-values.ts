@@ -1611,8 +1611,12 @@ export const INVENTORY_HOME_FIGURES = [
   'awaitingApproval',
   'overdueOrders',
   'receiptsToday',
-  'openCounts',
-  'openClaims',
+  'countsOpen',
+  'countsCounting',
+  'countsInReview',
+  'claimsRaised',
+  'claimsSerialIdentified',
+  'claimsReplacementIssued',
   'supplierClaims',
   'belowReorder',
   'noMovement',
@@ -1630,6 +1634,9 @@ export const INVENTORY_REPORTS = [
 export const PURCHASE_ORDER_REPORT_VIEWS = [
   'vendors',
   'overdue',
+  'reorder_alerts',
+  'awaiting_approval',
+  'received_today',
 ] as const satisfies readonly PurchaseOrderReportView[];
 /** The most rows one download carries (`INVENTORY_EXPORT_ROWS_MAX`). */
 export const INVENTORY_EXPORT_ROWS_MAX = 10_000;

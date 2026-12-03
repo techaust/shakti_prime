@@ -3,13 +3,13 @@ import {
   GetStockCountInput,
   hasGrant,
   ListStockCountsInput,
-  LIVE_STOCK_COUNT_STATES,
   StockCountPageDto,
   StockCountReviewDto,
   StockCountRowDto,
   StockCountSheetDto,
   type SerialState,
   type StockCountMovementDto,
+  type StockCountState,
   type ItemUnit,
   type StockCountReviewLineDto,
   type StockCountSheetRowDto,
@@ -105,12 +105,11 @@ async function readCountRow(ctx: Ctx, countId: string): Promise<StockCountRowDto
   return toRowDto(row);
 }
 
-// H4: the open counts the Inventory home counts, over the alias `c`: the list's counts in the
-// live states (`?state=` each of them).
-export const liveCount: SQL = sql`c.state in (${sql.join(
-  LIVE_STOCK_COUNT_STATES.map((st) => sql`${st}`),
-  sql`, `,
-)})`;
+// H4: the list's counts in one state (`?state=`), over the alias `c`, shared with the Inventory
+// home's figure for that state, so each figure counts exactly the rows the list shows.
+export function countInState(state: StockCountState): SQL {
+  return sql`c.state = ${state}`;
+}
 
 /**
  * `/inventory/counts`: one company's counts, by state when asked, newest first (keyset on the
@@ -123,7 +122,7 @@ export async function listStockCounts(ctx: Ctx, rawInput: unknown): Promise<Stoc
     checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   }
   const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(sql`c.state = ${input.state}`);
+  if (input.state !== undefined) where.push(countInState(input.state));
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(ListCursor, input.cursor);
     where.push(sql`(c.started_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);
