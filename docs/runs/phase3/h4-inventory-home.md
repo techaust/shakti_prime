@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the valuation report and every report's values behind `finance.cost.read` and `procurement.rate.read`, audited exports |
 | Usage | brief drafted in a brief lane (slot 2), Opus 5.5 at high, 01-12-2026 14:20 UTC; built by a build lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026 |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, except point 6's Export, below) |
+| State | built (done 03-12-2026); the lead integrates |
 | Next step | a build lane once the push's cap allows (8 built and unmerged); the screens wait for D2 |
 
 ## Brief
@@ -195,5 +195,36 @@ Shared registration points take one line or one block each, kept together under 
 6. Report 4's expected date: H2's availability answers none yet (null until U2), so the soonest expected date of an approved, sent or part-received order still bringing the item.
 7. Report 5 counts orders made in the period that are neither drafts nor cancelled; the home's overdue figure opens its overdue view (no period), read as "report 5" where the brief says report 4. Report 2's values: in is a movement into a bin, out a movement out of one, so a transfer is both.
 8. Audit keys `inventoryReport`, `movementReason`, `ordersView` (`report` is RP1a's, worded with its keys; no audit key is `reason`). The export's action will pass no idempotency key, so no answer with values is stored for a replay after a grant is withdrawn.
+
+### 03-12-2026, the lead's cloud VM: done
+The lead accepted the early check with decisions 2 to 5 as made; on 1, no generated column now.
+
+**The Store Manager's home during a count:** the three stock health figures (below reorder level, no movement, in quarantine) cost it: each balance and movement they read runs H3's per-row `app.stock_count_hidden()` for a counter (312, 502 and 89 ms at §5's volumes). No index of H4's or cheaper query of the same meaning avoids that call, so the stock health tile is read after the page (`HomeStockHealth`, a client fetch through `readInventoryHome` and `executeQuery()`, for every viewer). The ten figures read on the server cost 6 ms together for the Store Manager during a count and 4 ms for the Inventory Manager (the per-figure times of the spike's plans), so the home renders well inside 300 ms; the tile arrives in about 900 ms for a counter during a count and in about 240 ms for everyone else.
+
+**Built since the early check:**
+- Screens: `/inventory` (`app/(bos)/inventory/page.tsx`; menu entry Inventory › Inventory overview, first of the Inventory entries, `inventory.stock.read` for a company), `/inventory/reports` and `/inventory/reports/[report]` (filters as a form that reloads the page, fifty rows a page with Next page and First page, Download file for holders of `reports.export`); components `components/inventory/home.tsx` (the one server component), `home-stock-health.tsx`, `home-tile.tsx`, `home-tabs.tsx`, `reports-grid.tsx`, `reports-download.tsx`, `reports-words.ts`; screen helpers `screens/inventory-home.ts`, `screens/inventory-reports.ts`; actions `actions/inventory-reports.ts`.
+- `/home`: `HOME_SECTIONS` gains `inventory` (the Inventory Manager's section); the General Manager and the Executive get the views Overview and Inventory (`?view=inventory`), each reading only its own figures.
+- The palette: `canSearch()` also for `inventory.stock.read` at company scope, so the Inventory Manager and the Store Manager search serials.
+- Journeys `apps/web/e2e/inventory-home.spec.ts` (5 tests, with axe; the seed `e2e/setup/inventory-home.ts` and `INVENTORY_HOME_JOURNEY`), one picture `inventory-home` taken before a serial is typed; Linux baselines left to the lead's prep (host pictures not committed).
+- Documents: phase3 §8.2's Built (H4), SECURITY (beside RP1a's paragraph), DATABASE §6.5, `pnpm db:docs`, the workshop pack's STOCK-1 line for the 180 days.
+- `js-budget.json`: `/inventory` 197 (measured 187.5), `/inventory/reports` 195 (185.6), `/inventory/reports/[report]` 234 (222.7), each plus 5 %; `/home` stays inside its 195 (187.8); no shared page raised.
+
+**Tests added since:** web unit `screens/inventory-home.test.ts` 5, `screens/inventory-reports.test.ts` 6, `home.test.ts` +1 and one changed, `palette.test.ts` +2 assertions.
+
+**Checks (all through `heavy.sh`):**
+- `pnpm test:security`: db 90 files, 2,824 tests passed; domain 150 files, 2,225 passed; web 52 files, 595 passed, 2 skipped.
+- Journeys on a fresh slot database (`fresh-db.sh`, migrate, seed, `e2e:seed`), `playwright test e2e/inventory-home.spec.ts`: 34 passed (the 5 tests in three projects, with sign-in), axe clean in light, dark and phone.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page within budget once the three new ones were added. Web unit tests: 201 files, 1,479 passed, 1 skipped (before the last two unit files' changes; those files passed again alone).
+- `pnpm --filter web typecheck`, `pnpm --filter @shakti/domain typecheck`: clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. `pnpm lint` (the whole repository, last): clean.
+
+**Recorded, as the lead decided:** report 2 per reason over a year 324 ms (912 ms with values) and ageing about 400 ms a page are accepted for reports.
+
+**Follow-up:** the serial search for a counter during a live count takes 369 ms at 50,000 serials a company (each serial row runs the blind count's definer, and no index serves the match under row security). A stored generated column of the reversed lower-cased number with a `text_pattern_ops` index would serve it; not built (the lead, 03-12-2026).
+
+**Decisions since the early check:**
+1. The stock health tile is read after the page for every viewer, not only a counter, so the home has one shape and one picture.
+2. The stock reports open with `inventory.stock.read` (the Inventory overview's menu grant); they have no menu entry of their own: the overview links to them, and the index lists H1's stock value to holders of `finance.cost.read`.
+3. The report pages are server-drawn with plain links for paging; the words of a file come from the server as plain text, so the browser loads no new message group.
+4. The palette's serial hit uses the stock screen's menu icon from the sprite, so the shell's JavaScript does not grow.
 
 ## Review
