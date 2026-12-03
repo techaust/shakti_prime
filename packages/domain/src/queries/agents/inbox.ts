@@ -5,6 +5,7 @@ import {
   IdSchema,
   INBOX_COUNT_LIMIT,
   InboxItemDto,
+  ORCHESTRATOR_ACTION_TYPES,
   ListInboxInput,
   type InboxCountDto,
   type InboxPageDto,
@@ -47,6 +48,18 @@ export function inboxScope(ctx: Ctx): SQL | undefined {
   return hasGrant(perms, 'agents.inbox.act', 'team') && team !== undefined
     ? or(mine, eq(i.teamId, team))
     : mine;
+}
+
+/**
+ * AG2: the alert of a late step is never for the owner it is about (the run file's point 8), so
+ * an alert suggestion about a project the caller runs is left out of their inbox.
+ */
+export function notOwnAlert(ctx: Ctx): SQL {
+  const i = schema.inboxItems;
+  return sql`not (${i.subjectType} = 'project' and exists (
+    select 1 from agent_actions oa join projects op on op.id::text = oa.input_json ->> 'projectId'
+     where oa.id = ${i.agentActionId} and oa.action_type = ${ORCHESTRATOR_ACTION_TYPES.sla}
+       and op.owner_id = ${ctx.principal.id}::uuid))`;
 }
 
 const InboxCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
@@ -96,6 +109,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
+        notOwnAlert(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
         after === undefined
@@ -230,7 +244,14 @@ export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
   const open = ctx.tx
     .select({ one: sql`1` })
     .from(i)
-    .where(and(eq(i.state, 'open'), inArray(i.entityId, [...ctx.entityIds]), inboxScope(ctx)))
+    .where(
+      and(
+        eq(i.state, 'open'),
+        inArray(i.entityId, [...ctx.entityIds]),
+        inboxScope(ctx),
+        notOwnAlert(ctx),
+      ),
+    )
     .limit(INBOX_COUNT_LIMIT)
     .as('open_items');
   const [row] = await ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);

@@ -124,12 +124,11 @@ test.describe('as the Project Manager told', () => {
       await (await hydrated(bell)).click({ timeout: 2_000 });
       await expect(notice).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
-    await expect(
-      notice.getByRole('link', { name: 'A step of your project is late' }),
-    ).toBeVisible();
+    await expect(notice.getByRole('link', { name: 'A project step is late' })).toBeVisible();
     const notNeeded = notice.getByRole('group', { name: 'Not needed: tell us why' });
     await expect(notNeeded).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await snap(page, 'orchestrator-late-notice', { element: notice });
     await notNeeded.getByRole('button', { name: 'In hand' }).click();
     await expect(page.getByText('Marked not needed.')).toBeVisible();
     await expect(notNeeded).toHaveCount(0);

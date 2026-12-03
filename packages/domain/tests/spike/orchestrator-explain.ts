@@ -184,7 +184,9 @@ try {
             a.input_json ->> 'stepKey'
        from public.agent_actions a
       where (a.input_json ->> 'projectId') = any (select unnest('{${project}}'::uuid[])::text)
-        and a.state = 'proposed' and a.entity_id = 1 and a.agent = 'agent:orchestrator'`,
+        and a.state in ('proposed', 'rejected')
+        and (a.state = 'proposed' or a.decided_at > now() - make_interval(days => 7))
+        and a.entity_id = 1 and a.agent = 'agent:orchestrator'`,
   );
   await explainAs(
     orchestrator,

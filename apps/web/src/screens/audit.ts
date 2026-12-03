@@ -447,6 +447,9 @@ const ACTIONS = {
   'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
   'projects.subsidy.gate.approve': 'subsidyGateApprove',
   'projects.subsidy.gate.reject': 'subsidyGateReject',
+  // J10 DISCOM packs
+  'projects.subsidy.pack.prepare': 'discomPackPrepare',
+  'projects.subsidy.pack.attach': 'discomPackAttach',
   // J9 visit booking
   'projects.visit.bind': 'visitBind',
   'projects.visit.book': 'visitBook',
@@ -1455,6 +1458,7 @@ const FIELD_KINDS = [
   ['travelMin', 'number'],
   ['overrideReason', 'text'],
   ['conflicts', 'listCount'],
+  ['confirmedAt', 'time'],
   ['doneNote', 'text'],
   ['crewName', 'text'],
   ['memberIds', 'listCount'],

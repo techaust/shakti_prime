@@ -136,11 +136,13 @@ grant execute on function app.project_sla_alert_record(uuid, smallint, uuid, uui
 --> statement-breakpoint
 
 -- 4. The Orchestrator's own suggestions about the projects named that still wait for a person
---    (state `proposed`, under Suggest or Needs approval), so its next run proposes nothing more for
---    the same step. It answers only the Orchestrator (the request's role), in a company of the
---    request, and only of its own actions: the action type, and the step each names (a visit's or
---    an alert's step, or a documents request's step key). Nothing about who decides or when.
-create or replace function app.orchestrator_open_steps(p_entity smallint, p_projects uuid[])
+--    (state `proposed`, under Suggest or Needs approval) or that a person rejected within
+--    `p_rejected_days`, so its next run proposes nothing more for the same step meanwhile. It
+--    answers only the Orchestrator (the request's role), in a company of the request, and only of
+--    its own actions: the action type, and the step each names (a visit's or an alert's step, or a
+--    documents request's step key). Nothing about who decided or why.
+create or replace function app.orchestrator_open_steps(
+  p_entity smallint, p_projects uuid[], p_rejected_days integer)
   returns table (project_id uuid, action_type text, milestone_id text, step_key text)
   language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -157,15 +159,18 @@ begin
       from public.agent_actions a
      where (a.input_json ->> 'projectId') = any (
              select pg_catalog.unnest(coalesce(p_projects, '{}'::uuid[]))::text)
-       and a.state = 'proposed'
+       and a.state in ('proposed', 'rejected')
+       and (a.state = 'proposed'
+            or a.decided_at > pg_catalog.now()
+                              - pg_catalog.make_interval(days => greatest(p_rejected_days, 0)))
        and a.entity_id = p_entity
        and a.agent = 'agent:orchestrator';
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.orchestrator_open_steps(smallint, uuid[]) from public, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+revoke execute on function app.orchestrator_open_steps(smallint, uuid[], integer) from public, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
-grant execute on function app.orchestrator_open_steps(smallint, uuid[]) to app_user;
+grant execute on function app.orchestrator_open_steps(smallint, uuid[], integer) to app_user;
 --> statement-breakpoint
 
 -- 5. Who the notice of a late step is for, as the notify worker reads it (`notifications.send`):
@@ -206,9 +211,9 @@ grant execute on function app.notice_sla_people(smallint, uuid) to app_user;
 --> statement-breakpoint
 
 -- 6. AU1's reversal note (0321) with two more undoes, every earlier line kept: a visit the
---    Orchestrator proposed on its own that a person cancelled while it was still proposed (once a
---    person has confirmed it, the visit is theirs, and a later cancel undoes nothing of the
---    agent's), and the alert of a late step a person dismissed.
+--    Orchestrator proposed on its own that a person cancelled (the cancel notes it only while the
+--    visit was still proposed: once a person has confirmed it, the visit is theirs), and the alert
+--    of a late step a person dismissed.
 create or replace function app.agent_note_reversal(
   p_entity smallint, p_action_type text, p_result uuid, p_since timestamptz)
   returns table (action_id uuid, agent text, config_id uuid)
@@ -270,11 +275,11 @@ begin
                  then q.discom_consumer_no is distinct from (f.value #>> '{}')
                else false
              end)
-    -- AG2: a visit the Orchestrator proposed on its own, cancelled before anyone confirmed it.
+    -- AG2: a visit the Orchestrator proposed on its own, cancelled. `projects.slot.cancel` notes
+    -- the undo only for a visit cancelled while still proposed (a confirmed one is the person's).
     when 'projects.slot.propose' then exists (
       select 1 from public.schedule_slots s
-       where s.id = p_result and s.entity_id = p_entity and s.state = 'cancelled'
-         and s.confirmed_at is null)
+       where s.id = p_result and s.entity_id = p_entity and s.state = 'cancelled')
     -- AG2: the alert of a late step, dismissed.
     when 'projects.sla.alert' then exists (
       select 1 from public.project_sla_alerts a

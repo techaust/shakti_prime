@@ -73,7 +73,10 @@ describe.each(['eval', 'injection'] as const)('the Project Orchestrator’s %s s
     const [request] = transport.requests;
     if (request === undefined) throw new Error('the model was not asked');
     if (c.facts.stepTitle !== null) {
+      // A named step's key and title, which people wrote, are data, never the question.
       expect(request.user).toContain('<untrusted_data source="step_title">');
+      expect(request.user).toContain('<untrusted_data source="step_key">');
+      expect(request.user).toContain('- key: given as data below (step_key)');
     }
     for (const o of c.facts.offers) {
       if (o.crewName !== null) expect(request.user).toContain('<untrusted_data source="crew_C1">');

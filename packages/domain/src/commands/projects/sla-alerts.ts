@@ -211,6 +211,13 @@ export const dismissLateStep = defineCommand({
       .where(eq(a.id, row.id))
       .returning();
     if (written === undefined) {
+      // Another dismissal took it first, waited on here, or the alert is someone else's.
+      const now = await readAlert(ctx, input.entityId, input.alertId);
+      if (now.dismissedAt !== null) {
+        throw new DomainError('conflict', 'the alert was already dismissed', {
+          reason: 'sla_alert_dismissed',
+        });
+      }
       throw new DomainError('forbidden', 'the alert is someone else’s', {
         reason: 'sla_dismiss_not_allowed',
       });

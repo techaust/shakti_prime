@@ -325,6 +325,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J10: a pack is added only by app.request_discom_pack() and made ready only by
+    // app.attach_discom_pack() (discom-packs.test.ts).
+    discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
   };
@@ -656,6 +659,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J10: a pack for the electricity company, the render worker's print loader.
+      'app.discom_pack_for_print(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.

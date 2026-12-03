@@ -37,6 +37,8 @@ export interface OrchestratorTrigger {
   projectId: string;
   /** The outbox event that started the run; undefined for the daily scan. */
   eventId?: string;
+  /** The daily scan's day in India (`YYYY-MM-DD`) its steps are keyed by; today when left out. */
+  day?: string;
 }
 
 export interface OrchestratorResult {
@@ -44,8 +46,8 @@ export interface OrchestratorResult {
 }
 
 /** The step key's event part for the daily scan: one run a project a day in India. */
-export const scanEventId = (projectId: string, now: Date): string =>
-  `orchestrator-scan:${istDay(now)}:${projectId}`;
+export const scanEventId = (projectId: string, day: string): string =>
+  `orchestrator-scan:${day}:${projectId}`;
 
 /** The Orchestrator's own daily cap in the company, beside the settings' caps. */
 const ceilings = (entityId: number): SpendCap[] => [
@@ -79,7 +81,7 @@ export async function runOrchestrator(
   );
   const { candidates, offers, facts } = read;
   if (facts === undefined) return { runs: {} };
-  const eventId = trigger.eventId ?? scanEventId(trigger.projectId, now);
+  const eventId = trigger.eventId ?? scanEventId(trigger.projectId, trigger.day ?? istDay(now));
   const subject = { type: 'project' as const, id: trigger.projectId };
   const base = {
     agent: 'agent:orchestrator' as const,

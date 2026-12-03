@@ -49,7 +49,12 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
       return projectHref(notice.entityId, notice.subjectId);
-    // AG2: the project whose step is late.
+    // AG2: the project whose step is late, and the project an agent acted on.
+    case 'agent_acted':
+      if (notice.projectId !== undefined && notice.projectId !== null) {
+        return projectHref(notice.entityId, notice.projectId);
+      }
+      return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
     case 'project_step_late':
       return notice.projectId === undefined || notice.projectId === null
         ? '/projects'

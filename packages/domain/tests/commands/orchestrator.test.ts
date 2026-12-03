@@ -35,7 +35,8 @@ import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import { approveInboxItem } from '../../src/commands/agents/inbox';
+import { approveInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
+import { listInbox } from '../../src/queries/agents/inbox';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { requestDocuments } from '../../src/commands/documents/request';
 import { notifyEvent } from '../../src/commands/notifications/notify';
@@ -514,6 +515,38 @@ describe('the Orchestrator’s runs', () => {
     ]);
   });
 
+  it('holds a suggestion a person rejected, and never offers the alert to the owner it is about', async () => {
+    await clearSettings();
+    await allowSpending();
+    for (const type of [VISIT, DOCUMENTS, SLA]) await setAutonomy(type, 'needs_approval');
+    const project = await makeProject();
+    const answer = JSON.stringify({ visit: { choice: 'S1', reason: 'shortest_trip' } });
+    const { runs } = await runOrchestrator(
+      { entityId: E, projectId: project.projectId, eventId: newId() },
+      { provider: provider(answer) },
+    );
+    const alert = runs.sla?.inboxItemId ?? null;
+    expect(alert).not.toBeNull();
+    const listed = (who: Principal) =>
+      asPrincipal(who, (context) => listInbox(context, { limit: 100 })).then((page) =>
+        page.items.map((i) => i.id),
+      );
+    // The owner the alert is about neither sees it nor decides it; a General Manager does.
+    expect(await listed(manager)).not.toContain(alert);
+    expect(await listed(gm)).toContain(alert);
+    await expect(
+      run(manager, rejectInboxItem, { entityId: E, itemId: alert }),
+    ).rejects.toMatchObject(reason('sla_alert_own_project'));
+    await run(gm, rejectInboxItem, { entityId: E, itemId: alert });
+    // The next run, the next morning's included, files no alert for the step while the
+    // rejection holds.
+    const later = await runOrchestrator(
+      { entityId: E, projectId: project.projectId, eventId: newId() },
+      { provider: provider(answer) },
+    );
+    expect(later.runs.sla).toBeUndefined();
+  });
+
   it('never runs documents.request.create as the agent, even with Automatic stored', async () => {
     await clearSettings();
     await setAutonomy(DOCUMENTS, 'automatic');
@@ -577,17 +610,22 @@ describe('the Orchestrator’s runs', () => {
     });
   });
 
-  it('is demoted when a person cancels its proposed visit, not when a person confirms one', async () => {
+  it('is demoted when a person cancels its proposed visit, not one a person confirmed first', async () => {
     await clearSettings();
     await setAutonomy(VISIT, 'automatic');
     const confirmedFirst = await makeProject();
     const kept = await propose(VISIT, confirmedFirst, visitAt(confirmedFirst, '2096-06-01'));
     const keptSlot = (await actionOf(kept.actionId))?.result_id;
     await run(manager, confirmSlot, { entityId: E, slotId: keptSlot });
-    // Confirmed, the visit is the person's: no undo of the agent's work. (Cancelling a confirmed
-    // visit is J5's `projects.slot.cancel` too; `app.agent_note_reversal()` counts only a cancel
-    // of a visit never confirmed.)
+    // Confirmed, the visit is the person's: cancelling it later undoes nothing of the agent's.
+    await run(manager, cancelSlot, { entityId: E, slotId: keptSlot, reason: 'Customer away' });
     expect(await autonomyOf(VISIT)).toEqual({ autonomy: 'automatic', demotion_cause: null });
+    expect(
+      await asMigrator(
+        (m) => m<{ reversed: boolean }[]>`
+          select reversed_at is not null as reversed from agent_actions where id = ${kept.actionId}`,
+      ),
+    ).toEqual([{ reversed: false }]);
 
     const project = await makeProject();
     const r = await propose(VISIT, project, visitAt(project, '2096-06-02'));

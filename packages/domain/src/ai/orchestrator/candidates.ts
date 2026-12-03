@@ -31,7 +31,8 @@ import type { OfferedTime, OrchestratorVisitFacts } from './facts';
 //   answers `queued`), and no request for that step was made in the last `documentChaseDays`;
 // - its alert, when the step has run past its days (`stepClock()`) and was not alerted within
 //   `slaRepeatDays`.
-// For each, nothing of the agent's for the same step may still be open.
+// For each, nothing of the agent's for the same step may still be open, or rejected within
+// `rejectedHoldDays`, so a person's no holds for those days.
 
 export interface CandidateStep extends ClockStep {
   key: string;
@@ -49,7 +50,10 @@ export interface CandidateProject {
   steps: readonly CandidateStep[];
 }
 
-/** One suggestion of the agent's about the project that still waits for a person. */
+/**
+ * One suggestion of the agent's about the project that still waits for a person, or that a person
+ * rejected within `AGENT_DEFAULTS.orchestrator.rejectedHoldDays`.
+ */
 export interface OpenSuggestion {
   actionType: string;
   milestoneId: string | null;
@@ -184,7 +188,8 @@ export async function readCandidateFacts(
       .where(and(eq(s.projectId, row.id), ne(s.state, 'cancelled'))),
     ctx.tx.execute(
       sql`select action_type, milestone_id, step_key
-            from app.orchestrator_open_steps(${entityId}::smallint, ${`{${row.id}}`}::uuid[])`,
+            from app.orchestrator_open_steps(${entityId}::smallint, ${`{${row.id}}`}::uuid[],
+                                             ${AGENT_DEFAULTS.orchestrator.rejectedHoldDays}::integer)`,
     ) as unknown as Promise<unknown[]>,
     step === undefined ? Promise.resolve(undefined) : lastAlertAt(ctx.tx, step.id),
   ]);

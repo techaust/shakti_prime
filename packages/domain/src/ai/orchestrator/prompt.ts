@@ -4,8 +4,8 @@ import { peopleLabels, type OrchestratorVisitFacts } from './facts';
 // The Project Orchestrator's prompt (AG2), built from the facts alone, so the same facts always
 // make the same prompt (the eval and injection sets rely on it). The model is asked one thing:
 // whether the step needs a site visit, and which offered time fits. The system text is ours and
-// fixed; the question carries the step's key, its days waiting and the offered times as labels;
-// the step's title and a crew's name, which people wrote, go in `untrusted`, which the provider
+// fixed; the question carries a standard step's key, its days waiting and the offered times as
+// labels; a named step's key and title and a crew's name, which people wrote, go in `untrusted`, which the provider
 // wrapper masks and labels as data (SECURITY §6). Nothing of the customer and no amount is sent.
 
 /** The reasons the model may give, as codes; any other answer is refused by the filter. */
@@ -71,7 +71,13 @@ const dayWords = (at: Date) => DAY.format(at).replace(',', '');
 export function buildOrchestratorPrompt(facts: OrchestratorVisitFacts): OrchestratorPrompt {
   const labels = peopleLabels(facts.offers);
   const untrusted: { source: string; text: string }[] = [];
-  if (facts.stepTitle !== null) untrusted.push({ source: 'step_title', text: facts.stepTitle });
+  // A step an Executive named (it has a title of its own) has a key a person wrote too: both are
+  // data. A standard step's key is the business's own.
+  const named = facts.stepTitle !== null;
+  if (named) {
+    untrusted.push({ source: 'step_key', text: facts.stepKey });
+    untrusted.push({ source: 'step_title', text: facts.stepTitle ?? '' });
+  }
   for (const o of facts.offers) {
     const crew = o.crewId === null ? undefined : labels.get(o.crewId);
     if (
@@ -94,7 +100,7 @@ export function buildOrchestratorPrompt(facts: OrchestratorVisitFacts): Orchestr
     system: ORCHESTRATOR_SYSTEM,
     question: [
       'The step:',
-      `- key: ${facts.stepKey}`,
+      named ? '- key: given as data below (step_key)' : `- key: ${facts.stepKey}`,
       facts.stepTitle === null
         ? '- title: the standard one for its key'
         : '- title: given as data below (step_title)',

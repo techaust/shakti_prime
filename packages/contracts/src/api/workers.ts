@@ -144,11 +144,38 @@ export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResp
 // --- End of AU1 ---------------------------------------------------------------------------------
 
 // --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
+/** Where a scan stops in one company: the last project run, by its last change and id. */
+export const OrchestratorScanCursor = z
+  .object({
+    /** The project's `updated_at` as Postgres writes it, so no microsecond is lost. */
+    updatedAt: z
+      .string()
+      .max(40)
+      .regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/),
+    id: IdSchema,
+  })
+  .strict();
+export type OrchestratorScanCursor = z.infer<typeof OrchestratorScanCursor>;
+
 /**
- * The Orchestrator's daily scan, called by the QStash schedule `orchestrator-scan-<environment>`
- * with an empty body: every live company in turn, its projects in progress run as the agent.
+ * The Orchestrator's daily scan. The QStash schedule `orchestrator-scan-<environment>` sends `{}`:
+ * every live company from the first, its projects in progress run as the agent, the longest
+ * unchanged first. A call out of time hands on the rest through QStash: the company, the project
+ * it stopped after, how many of that company's projects the day has run, and the day in India the
+ * run belongs to, so its steps keep that day's keys.
  */
-export const OrchestratorScanWorkerBody = z.object({}).strict();
+export const OrchestratorScanWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    after: OrchestratorScanCursor.optional(),
+    scanned: Count.optional(),
+    day: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => (b.after === undefined && b.scanned === undefined) || b.entityId !== undefined, {
+    message: 'a project to start after belongs to a company',
+    path: ['after'],
+  });
 export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
 
 /** What one call did: the companies and projects looked at, the steps recorded. */

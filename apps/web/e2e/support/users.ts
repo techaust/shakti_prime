@@ -1193,6 +1193,29 @@ export const SUBSIDY_JOURNEY = {
 } as const;
 
 /**
+ * J10 DISCOM packs (discom-packs.spec.ts, setup/discom-packs.ts): per project, in company 1, a PM
+ * Surya Ghar project of its own at feasibility, the portal registration approved and the load
+ * letter filed, as J4's journey starts; the Project Manager prepares and sends its packs.
+ */
+export const DISCOM_PACK_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0151',
+    'desktop-dark': 'JRN/PRJ/2098-99/0152',
+    phone: 'JRN/PRJ/2098-99/0153',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2a10100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2a10101',
+    phone: '01990000-0000-7000-8000-0000e2a10102',
+  },
+  customer: 'Journey pack customer',
+  village: 'Journey pack village',
+  load: '5.00',
+  returnReason: 'The single-line diagram needs the inverter on the order',
+} as const;
+
+/**
  * J9 visit booking (visits.spec.ts, setup/visits.ts): per project, in company 1, a customer who
  * writes on WhatsApp and agreed to messages there, with a project waiting for a visit, which the
  * Project Manager books from the slot finder's free times, and a second project with a visit the

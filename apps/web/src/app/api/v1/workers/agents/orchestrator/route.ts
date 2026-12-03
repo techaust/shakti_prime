@@ -13,8 +13,9 @@ export const maxDuration = 60;
 /**
  * The Project Orchestrator's daily scan (AG2, docs/03-roadmap-appendix/phase6.md §5,
  * docs/06-api.md §3.6). Only QStash calls it, on the schedule `orchestrator-scan-<environment>`
- * each morning; the signature, the body and the answers are `nightlyWorkerRoute`'s. The body
- * carries nothing the run reads.
+ * each morning with `{}`, and a call out of time hands on the rest with the place it stopped
+ * (`OrchestratorScanWorkerBody`); the signature, the body and the answers are
+ * `nightlyWorkerRoute`'s.
  */
 export const POST = nightlyWorkerRoute({
   path: ORCHESTRATOR_SCAN_PATH,
@@ -22,5 +23,5 @@ export const POST = nightlyWorkerRoute({
   logPrefix: 'agents.orchestrator',
   body: OrchestratorScanWorkerBody,
   budgetMs: ORCHESTRATOR_SCAN_RUN_BUDGET_MS,
-  run: (_body, options) => runOrchestratorScan(options),
+  run: (body, options) => runOrchestratorScan(body, options),
 });

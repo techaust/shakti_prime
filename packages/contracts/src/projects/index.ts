@@ -12,3 +12,5 @@ export * from './subsidy';
 export * from './visits';
 // AG2 the Project Orchestrator
 export * from './orchestrator';
+// J10 DISCOM packs
+export * from './discom-packs';

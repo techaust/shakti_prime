@@ -323,8 +323,8 @@ export const AGENT_DEFAULTS = {
    *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-5 asks
    *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
    *   after these days;
-   * - `scanTimeBudgetMs`: how long one call of the daily scan's route works before it stops and
-   *   carries on from its cursor;
+   * - `rejectedHoldDays`: a suggestion a person rejected holds the same proposal for the same step
+   *   for these days, so it is not filed again every morning;
    * - `promptVersion`: named with every change of the prompt.
    */
   orchestrator: {
@@ -339,7 +339,7 @@ export const AGENT_DEFAULTS = {
     documentChaseDays: 3,
     stepSlaDays: 7,
     slaRepeatDays: 3,
-    scanTimeBudgetMs: 45_000,
+    rejectedHoldDays: 7,
     promptVersion: 'orchestrator-1',
   },
 

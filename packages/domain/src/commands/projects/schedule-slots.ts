@@ -221,7 +221,11 @@ export const moveSlot = defineCommand({
   },
 });
 
-/** `projects.slot.cancel`: a visit not done, with the person's reason. People only. */
+/**
+ * `projects.slot.cancel`: a visit not done, with the person's reason. People only. A cancelled
+ * visit holds no confirmation (`schedule_slots_confirmed_check`), so a confirmed one gives up who
+ * confirmed it and when, which its audit row keeps.
+ */
 export const cancelSlot = defineCommand({
   name: 'projects.slot.cancel',
   permission: 'projects.schedule.write',
@@ -242,14 +246,24 @@ export const cancelSlot = defineCommand({
       state: moved.to,
       stateChangedAt: ctx.now,
       cancelReason: input.reason,
+      confirmedAt: null,
+      confirmedBy: null,
     });
-    // AG2: a person cancelling a visit the Orchestrator proposed on its own demotes it (AU1).
-    await recordReversal(ctx, 'projects.slot.propose', written.entityId, written.id);
+    // AG2: a person cancelling a visit the Orchestrator proposed on its own, before anyone
+    // confirmed it, demotes it (AU1); a confirmed visit is the person's (no way back to proposed).
+    if (row.state === 'proposed') {
+      await recordReversal(ctx, 'projects.slot.propose', written.entityId, written.id);
+    }
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,
       entityId: row.entityId,
-      before: { slotState: row.state },
+      before: {
+        slotState: row.state,
+        ...(row.confirmedAt === null
+          ? {}
+          : { confirmedAt: row.confirmedAt.toISOString(), confirmedById: row.confirmedBy }),
+      },
       after: { slotState: written.state, cancelReason: written.cancelReason },
     });
     return slotDto(written);

@@ -1,6 +1,7 @@
 import {
   ErrorEnvelope,
   newId,
+  OrchestratorScanWorkerBody,
   OrchestratorScanWorkerResponse,
   type Principal,
 } from '@shakti/contracts';
@@ -123,6 +124,20 @@ beforeAll(async () => {
                 now() - interval '20 days', now() - interval '20 days', '2000-01-01', ${manager.id})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key)
         values (${newId()}, ${E}, ${projectId}, 1, 'survey')`;
+      // A second project, unchanged next longest, so a call cut short after the first has more.
+      const secondOrder = newId();
+      const second = newId();
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${secondOrder}, ${E}, ${`AG2W/SO/2098-99/${secondOrder.slice(-8)}`}, '2098-99', ${account},
+                'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
+                ${manager.id}, ${manager.id})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, owner_id, updated_at, created_by)
+        values (${second}, ${E}, ${`AG2W/PRJ/2098-99/${second.slice(-8)}`}, '2098-99', ${secondOrder},
+                ${account}, 'farmer_pumps', 'none', 'standard', ${manager.id}, '2000-01-02',
+                ${manager.id})`;
       await tx`delete from agent_configs where agent = 'agent:orchestrator' and entity_id = ${E}`;
       await tx`insert into agent_configs (id, agent, action_type, entity_id, daily_spend_cap_paise, enabled, created_by)
         values (${newId()}, 'agent:orchestrator', null, ${E}, 100000, true, ${executive.id})`;
@@ -157,8 +172,8 @@ describe('POST /api/v1/workers/agents/orchestrator', () => {
     expect(ErrorEnvelope.parse(await response.json()).error.code).toBe('unauthorized');
   });
 
-  it('refuses for good a body that is not empty', async () => {
-    const body = JSON.stringify({ entityId: 2 });
+  it('refuses for good a body that is not a scan’s', async () => {
+    const body = JSON.stringify({ after: { updatedAt: 'yesterday', id: 'x' } });
     const response = await call(body, sign(body));
     expect(response.status).toBe(400);
     expect(response.headers.get('upstash-nonretryable-error')).toBe('true');
@@ -177,14 +192,30 @@ describe('the scan', () => {
     }),
   });
 
-  it('stops starting projects when its time is spent', async () => {
-    const result = await runOrchestratorScan({ budgetMs: 0, deps: deps() });
+  /** A hand-over the test keeps instead of sending it through QStash. */
+  function keep() {
+    const sent: { next: OrchestratorScanWorkerBody; id: string }[] = [];
+    const handOn = (next: OrchestratorScanWorkerBody, id: string) => {
+      sent.push({ next, id });
+      return Promise.resolve();
+    };
+    return { sent, handOn };
+  }
+
+  it('hands on from the start when its time is spent before any project', async () => {
+    const { sent, handOn } = keep();
+    const result = await runOrchestratorScan({}, { budgetMs: 0, deps: deps(), handOn });
     expect(result).toMatchObject({ projects: 0, runs: 0, done: false });
+    const day = sent[0]?.next.day ?? '';
+    expect(sent).toEqual([
+      { next: { entityId: 1, scanned: 0, day }, id: `orchestrator-scan-${day}-1-start` },
+    ]);
+    expect(OrchestratorScanWorkerBody.safeParse(sent[0]?.next).success).toBe(true);
   });
 
   it('runs a project in progress as the agent, in Shadow, once a day', async () => {
     const first = OrchestratorScanWorkerResponse.parse(
-      await runOrchestratorScan({ budgetMs: 600_000, deps: deps() }),
+      await runOrchestratorScan({}, { budgetMs: 600_000, deps: deps() }),
     );
     expect(first.done).toBe(true);
     expect(first.companies).toBeGreaterThanOrEqual(E);
@@ -193,7 +224,32 @@ describe('the scan', () => {
     expect(recorded).toContainEqual({ action_type: 'projects.sla.alert', outcome: 'shadowed' });
     expect(recorded.every((r) => r.outcome === 'shadowed')).toBe(true);
     // The same day again: answered from the day's records, nothing more recorded.
-    await runOrchestratorScan({ budgetMs: 600_000, deps: deps() });
+    await runOrchestratorScan({}, { budgetMs: 600_000, deps: deps() });
     expect(await runsOf()).toEqual(recorded);
+    // A hand-over to company 2 goes on from there to the last company.
+    const fromTwo = await runOrchestratorScan({ entityId: 2 }, { budgetMs: 600_000, deps: deps() });
+    expect(fromTwo).toMatchObject({ companies: first.companies - 1, done: true });
+  }, 600_000);
+
+  it('hands a call cut short on from the project it stopped after, and the next call goes on', async () => {
+    const { sent, handOn } = keep();
+    // The clock reads the start, then the check before the first project of company 4 (this
+    // file's, unchanged longest), then is out of time before the second.
+    let reads = 0;
+    const now = () => (reads++ < 2 ? 0 : 1_000);
+    const cut = await runOrchestratorScan(
+      { entityId: E },
+      { budgetMs: 500, now, deps: deps(), handOn },
+    );
+    expect(cut).toMatchObject({ companies: 1, projects: 1, done: false });
+    const next = sent[0]?.next;
+    expect(next).toMatchObject({ entityId: E, scanned: 1, after: { id: projectId } });
+    expect(sent[0]?.id).toBe(`orchestrator-scan-${next?.day ?? ''}-${String(E)}-${projectId}`);
+    // The next call starts after that project, so it never runs it again, and finishes the run.
+    const before = await runsOf();
+    const rest = await runOrchestratorScan(next ?? {}, { budgetMs: 600_000, deps: deps(), handOn });
+    expect(rest.done).toBe(true);
+    expect(await runsOf()).toEqual(before);
+    expect(sent).toHaveLength(1);
   }, 600_000);
 });
