@@ -803,7 +803,7 @@ const eventCatalogue = {
       .object({
         agent: Code,
         actionType: Code,
-        subjectType: z.enum(['opportunity', 'account']),
+        subjectType: z.enum(['opportunity', 'account', 'project']),
         subjectId: IdSchema,
         assigneeId: IdSchema.nullable(),
       })
@@ -1246,6 +1246,16 @@ const eventCatalogue = {
     emittedBy: ['projects.project.cancel_for_order'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
+  // progress ran past its days and its alert was raised; the notify worker tells the project's
+  // owner, or the company's General Managers when it has none. The aggregate is the alert.
+  'projects.sla.alerted': {
+    meaning:
+      "A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told.",
+    emittedBy: ['projects.sla.alert'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
   // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit

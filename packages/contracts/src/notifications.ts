@@ -62,6 +62,8 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `project_step_late`: a step of a project you run has run past its days (AG2), raised by the
+ *   Project Orchestrator or a person; the company's General Managers when the project has no owner.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -96,6 +98,8 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // AG2: a project's step past its days.
+  'project_step_late',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -117,6 +121,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'agent_config',
   // D2.
   'dispatch',
+  // AG2: the alert of a late step, which Not needed dismisses.
+  'project_sla_alert',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -133,6 +139,8 @@ export const NoticePayloadSchema = z
     /** AU1 `agent_demoted`: the agent and its kind of action, as codes the screen names. */
     agent: AgentRoleKeySchema.optional(),
     actionType: AgentActionTypeSchema.optional(),
+    /** AG2 `project_step_late`: the project the late step belongs to. */
+    projectId: IdSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -533,9 +541,18 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       entityId: EntityIdSchema,
       eventId: IdSchema,
       actionId: IdSchema,
-      subjectType: z.enum(['opportunity', 'account']),
+      subjectType: z.enum(['opportunity', 'account', 'project']),
       subjectId: IdSchema,
       assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // AG2: a step past its days: the person the alert was raised to, else the General Managers.
+  z
+    .object({
+      event: z.literal('projects.sla.alerted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      alertId: IdSchema,
     })
     .strict(),
   // AU1: an action type went back from Automatic to Needs approval: every Executive is told.

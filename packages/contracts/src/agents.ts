@@ -95,6 +95,8 @@ export const AGENT_FILTER_REASONS = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG2: the Orchestrator's answer chose a time it was not offered.
+  'unknown_slot',
 ] as const;
 export const AgentFilterReasonSchema = z.enum(AGENT_FILTER_REASONS);
 export type AgentFilterReason = z.infer<typeof AgentFilterReasonSchema>;
@@ -109,8 +111,8 @@ export const INBOX_ITEM_STATES = ['open', 'done'] as const;
 export const InboxItemStateSchema = z.enum(INBOX_ITEM_STATES);
 export type InboxItemState = z.infer<typeof InboxItemStateSchema>;
 
-/** What an inbox item is about. */
-export const INBOX_SUBJECT_TYPES = ['opportunity', 'account'] as const;
+/** What an inbox item is about; AG2 adds a project (the Orchestrator's suggestions). */
+export const INBOX_SUBJECT_TYPES = ['opportunity', 'account', 'project'] as const;
 export const InboxSubjectTypeSchema = z.enum(INBOX_SUBJECT_TYPES);
 export type InboxSubjectType = z.infer<typeof InboxSubjectTypeSchema>;
 

@@ -114,7 +114,7 @@ export const agentRuns = pgTable(
     ),
     check(
       'agent_runs_filter_reason_check',
-      sql`${t.filterReason} in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours')`,
+      sql`${t.filterReason} in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours', 'unknown_slot')`,
     ),
     // A run the output filter stopped names its reason, and only such a run names one. Not-equal
     // tests only, so the enum pairing does not read them as value lists.
@@ -247,6 +247,11 @@ export const agentActions = pgTable(
     index('agent_actions_shadow_idx')
       .on(t.entityId, t.agent, t.createdAt.desc(), t.id.desc())
       .where(sql`${t.state} = 'shadowed'`),
+    // AG2: the Orchestrator's suggestions about one project still waiting for a person, which
+    // its next run leaves alone (`app.orchestrator_open_steps()`).
+    index('agent_actions_project_open_idx')
+      .using('btree', sql`(${t.inputJson} ->> 'projectId')`)
+      .where(sql`${t.state} = 'proposed'`),
     // The Concierge's shadow report (A3): one company's drafts of one agent and action type,
     // whatever became of them, newest first.
     index('agent_actions_type_created_idx').on(
@@ -316,7 +321,10 @@ export const inboxItems = pgTable(
       'inbox_items_consent_routed_check',
       sql`${t.kind} = 'routed_work' or ${t.consentChannel} is null`,
     ),
-    check('inbox_items_subject_type_check', sql`${t.subjectType} in ('opportunity', 'account')`),
+    check(
+      'inbox_items_subject_type_check',
+      sql`${t.subjectType} in ('opportunity', 'account', 'project')`,
+    ),
     check(
       'inbox_items_suggestion_check',
       sql`(${t.kind} <> 'agent_suggestion') = (${t.agentActionId} is null)`,
@@ -372,7 +380,7 @@ export const agentRunTraces = pgTable(
     check('agent_run_traces_agent_check', sql`${t.agent} like 'agent:%'`),
     check(
       'agent_run_traces_subject_type_check',
-      sql`${t.subjectType} in ('opportunity', 'account')`,
+      sql`${t.subjectType} in ('opportunity', 'account', 'project')`,
     ),
     check(
       'agent_run_traces_subject_check',
