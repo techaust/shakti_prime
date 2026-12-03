@@ -1,7 +1,7 @@
 seat: 2
 max_agents: 2
-updated: 02-12-2026 12:05 UTC
-note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes. The 06:24 reading is over 5 hours old (D6): at most 2 agents until the next reading; an agent running now finishes its lane, and no new one starts while 2 run.
+updated: 03-12-2026 09:05 UTC
+note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 03-12-2026 09:00 UTC: 44 of its weekly bar, at its line of 44 (reset Mon 07-12 15:00): 2 agents, no more until it falls under.
 
 lane: 273
 role: prep

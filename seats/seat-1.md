@@ -1,7 +1,7 @@
 seat: 1
-max_agents: 2
-updated: 02-12-2026 12:05 UTC
-note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
+max_agents: 4
+updated: 03-12-2026 09:05 UTC
+note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 03-12-2026 09:00 UTC: 89 of its weekly bar against a line of 104, resetting at 10:00 UTC today: 4 agents.
 
 lane: 272
 role: brief
