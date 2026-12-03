@@ -178,6 +178,11 @@ export const serials = pgTable(
     index('serials_bin_idx')
       .on(t.binId)
       .where(sql`${t.binId} is not null`),
+    // H4: serials in ⌘K by their last characters, a prefix of the reversed, lower-cased number.
+    index('serials_serial_tail_idx').on(
+      t.entityId,
+      sql`reverse(lower(${t.serialNo})) text_pattern_ops`,
+    ),
   ],
 );
 
@@ -260,6 +265,8 @@ export const stockMovements = pgTable(
       .on(t.refType, t.refId)
       .where(sql`${t.refId} is not null`),
     index('stock_movements_batch_idx').on(t.batchId),
+    // H4: the movements report reads a company's period, by reason.
+    index('stock_movements_entity_moved_idx').on(t.entityId, t.movedAt),
     index('stock_movements_opening_idx')
       .on(t.entityId)
       .where(sql`${t.reason} = 'opening'`),

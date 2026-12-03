@@ -213,6 +213,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// H4 the stock reports' audited download
+import { exportInventoryReport } from '../commands/inventory/report-export';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -568,6 +570,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // H4 the stock reports' audited download
+  [exportInventoryReport.name]: exportInventoryReport,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,

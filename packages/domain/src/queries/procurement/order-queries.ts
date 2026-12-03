@@ -21,7 +21,7 @@ import {
   type PurchaseOrderState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { purchaseOrderPdfFileId } from '../../procurement/po-pdf';
@@ -82,6 +82,34 @@ export function purchaseOrderOverdue(
   const [y = 0, m = 1, d = 1] = expectedAt.split('-').map(Number);
   const due = new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
   return istCalendarDate(now) > due;
+}
+
+// H4: the lists' predicates, shared with the Inventory home's figures and the purchase order
+// report, so each figure counts exactly the rows its list shows. Over the aliases `p` (orders)
+// and `r` (receipts).
+
+/** The reorder alerts on top of the orders list: reorder drafts no person has edited. */
+export const reorderAlert: SQL = sql`(p.state = 'draft' and p.source = 'reorder' and p.drafted_by = p.created_by)`;
+
+/** Every other draft, which waits for a person's approval. */
+export const awaitingApproval: SQL = sql`(p.state = 'draft' and not ${reorderAlert})`;
+
+/** `purchaseOrderOverdue()` in SQL: open, past its expected date by the workshop's days in India. */
+export function purchaseOrderOverdueSql(
+  now: Date,
+  days: number = WORKSHOP_DEFAULTS.procurement.overdueAfterDays,
+): SQL {
+  const states = sql.join(
+    OPEN_STATES.map((st) => sql`${st}`),
+    sql`, `,
+  );
+  return sql`(p.state in (${states}) and p.expected_at is not null
+              and p.expected_at + ${days}::int < ${istCalendarDate(now)}::date)`;
+}
+
+/** Receipts made today in India, at the top of the receipts list (newest first). */
+export function receivedToday(now: Date): SQL {
+  return sql`r.received_at >= ${`${istCalendarDate(now)}T00:00:00+05:30`}::timestamptz`;
 }
 
 interface OrderRow extends Record<string, unknown> {
@@ -146,8 +174,7 @@ export async function listPurchaseOrders(
      order by p.created_at desc, p.id desc
      limit ${input.limit + 1}`)) as unknown as OrderRow[];
   const alerts = (await ctx.tx.execute(sql`${ORDER_ROW}
-     where p.entity_id = ${input.entityId} and p.state = 'draft' and p.source = 'reorder'
-       and p.drafted_by = p.created_by
+     where p.entity_id = ${input.entityId} and ${reorderAlert}
      order by p.created_at desc, p.id desc
      limit 20`)) as unknown as OrderRow[];
   const counts = (await ctx.tx.execute(sql`

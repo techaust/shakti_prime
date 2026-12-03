@@ -1,0 +1,2 @@
+CREATE INDEX IF NOT EXISTS "serials_serial_tail_idx" ON "serials" USING btree ("entity_id",reverse(lower("serial_no")) text_pattern_ops);--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "stock_movements_entity_moved_idx" ON "stock_movements" USING btree ("entity_id","moved_at");

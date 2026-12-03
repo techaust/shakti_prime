@@ -37,6 +37,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// H4 the Inventory home, stock reports and serials in ⌘K
+export * from './inventory/reports';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

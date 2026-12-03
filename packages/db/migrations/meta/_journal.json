@@ -2472,6 +2472,13 @@
       "when": 1796215104589,
       "tag": "0352_vc1_voice_command_group_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796287155237,
+      "tag": "0353_h4_inventory_reports",
+      "breakpoints": true
     }
   ]
 }

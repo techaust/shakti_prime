@@ -3,6 +3,7 @@ import {
   GetStockCountInput,
   hasGrant,
   ListStockCountsInput,
+  LIVE_STOCK_COUNT_STATES,
   StockCountPageDto,
   StockCountReviewDto,
   StockCountRowDto,
@@ -103,6 +104,13 @@ async function readCountRow(ctx: Ctx, countId: string): Promise<StockCountRowDto
   assertEntityInScope(ctx.entityIds, row.entityId);
   return toRowDto(row);
 }
+
+// H4: the open counts the Inventory home counts, over the alias `c`: the list's counts in the
+// live states (`?state=` each of them).
+export const liveCount: SQL = sql`c.state in (${sql.join(
+  LIVE_STOCK_COUNT_STATES.map((st) => sql`${st}`),
+  sql`, `,
+)})`;
 
 /**
  * `/inventory/counts`: one company's counts, by state when asked, newest first (keyset on the

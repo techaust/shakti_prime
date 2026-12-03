@@ -126,6 +126,18 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
   });
 }
 
+// H4: the claims the Inventory home counts, over the alias `c`: open with the company (raised,
+// serial identified, replacement issued) and with the supplier (RMA raised), each the list's
+// claims in those states.
+export const OPEN_CLAIM_STATES = ['raised', 'serial_identified', 'replacement_issued'] as const;
+export const SUPPLIER_CLAIM_STATES = ['rma_raised'] as const;
+export function claimInStates(states: readonly WarrantyClaimState[]): SQL {
+  return sql`c.state in (${sql.join(
+    states.map((st) => sql`${st}`),
+    sql`, `,
+  )})`;
+}
+
 /**
  * `/inventory/warranty`: one company's claims, in one state or all, newest first (keyset on the
  * time raised and id, by `warranty_claims_list_idx`), with how many stand in each state.
