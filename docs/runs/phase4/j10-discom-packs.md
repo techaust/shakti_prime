@@ -420,3 +420,5 @@ Ahead-prep (slice-integration §5, D4): the scratch branch `prep/j10-discom-pack
   - web 597 passed, 2 skipped (53 files);
   - `db:verify`: "every migration is applied as it is on disk".
 - **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, rc=0: audit "5 ignored: 5 moderate" (all already accepted); build `Tasks: 2 successful, 2 total`; js-budget "Every page is within its budget (110 pages)", `js-budget.json` unchanged; gitleaks "54 commits scanned ... no leaks found".
+- **Journeys and Linux baselines** (owner, 28-11-2026, "seats baselines: yes"): each project on its own fresh database (`fresh-db.sh shakti-pg-j10-discom-packs 54331` before every run), through `heavy.sh`, `e2e:snap -- --project=<project>` first with `--update-snapshots=changed`, then again without it.
+  - desktop-light: update 334 passed, 1 skipped, one picture written (`subsidy.spec.ts/subsidy-tab.png`); verify 334 passed, 1 skipped, nothing written. The VM restarted during the next project's run; desktop-light's verify was run once more on a fresh database after it, with the same result (334 passed, 1 skipped, nothing written).
