@@ -57,6 +57,7 @@ const CONFLICTS: ReadonlySet<ReturnRefusal> = new Set<ReturnRefusal>([
   'surplus_reuse_exceeds',
   'surplus_dispatch_invalid',
   'surplus_serial_on_dispatch',
+  'surplus_serial_on_return',
 ]);
 
 /** The facts a refusal may carry to a screen: ids, codes and serial numbers, never a cost. */

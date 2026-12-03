@@ -16,7 +16,12 @@ import {
   startStockCount,
   submitStockCount,
 } from '../../src/commands/inventory/counts';
-import { cancelDispatch, pickDispatch } from '../../src/commands/inventory/dispatch';
+import {
+  cancelDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+} from '../../src/commands/inventory/dispatch';
 import { updateBin } from '../../src/commands/inventory/hubs';
 import {
   cancelReturn,
@@ -32,9 +37,11 @@ import {
   scrapSurplus,
   unholdSurplus,
 } from '../../src/commands/inventory/surplus';
+import { setSerialDcrCertificate } from '../../src/commands/inventory/serial-dcr';
 import { closePurchaseOrder } from '../../src/commands/procurement/orders';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { getStockCountReview } from '../../src/queries/inventory/counts';
+import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import {
   findDeliveredDispatch,
   listReturns,
@@ -44,6 +51,7 @@ import {
   readReturnSource,
 } from '../../src/queries/inventory/returns';
 import { stockMove } from '../../src/stock/move';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { balanceOf, reservationFixture, reservationsOf } from '../stock/reservation-fixture';
 import {
   averageOf,
@@ -1159,6 +1167,194 @@ function guardCases(): [AnyCommand, Record<string, unknown>][] {
     [scrapSurplus, { entityId: E, lotId: someone(), qty: '1', reason: 'Broken in the yard' }],
   ];
 }
+
+describe('a leftover solar module leaves through J8’s DCR check (fix round 2)', () => {
+  /** A DCR solar module of this run, tracked by serial, with its ALMM reference. */
+  async function dcrModule(): Promise<string> {
+    const id = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active,
+                                    is_stocked, warranty_months, is_dcr, almm_ref)
+          values (${id}, ${`RT-${w.f.tag}-DCR-${id.slice(-6)}`}, ${`Return panel ${w.f.tag}`},
+                  'solar_module', '8541', 'nos', true, true, true, 12, true, 'ALMM-R2-SUITE')`;
+        await tx`insert into tax_rates (id, item_id, rate_pct, effective_from)
+          values (${newId()}, ${id}, 12, '2020-01-01')`;
+      }),
+    );
+    return id;
+  }
+
+  /** A live project of the order under a DCR scheme, so its dispatches answer to the check. */
+  async function dcrProject(orderId: string): Promise<void> {
+    const scheme = WORKSHOP_DEFAULTS.sizing.dcrSchemes[0] ?? 'pm_surya_ghar';
+    await asMigrator(
+      (m) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
+                                     site_id, segment, scheme, flow, owner_id, created_by)
+        values (${newId()}, ${E}, ${`R${w.f.tag}/PRJ/${orderId.slice(-6)}`}, '2098-99', ${orderId},
+                ${w.f.account}, ${w.f.site}, 'residential_rooftop', ${scheme},
+                ${scheme === 'pm_surya_ghar' ? 'surya_ghar' : 'standard'}, ${w.exec.id},
+                ${w.exec.id})`,
+    );
+  }
+
+  async function validatedAt(serialId: string): Promise<string | null> {
+    const [row] = await asMigrator(
+      (m) => m<{ at: string | null }[]>`
+        select dcr_validated_at::text as at from serials where id = ${serialId}`,
+    );
+    return row?.at ?? null;
+  }
+
+  it('refuses a leftover DCR module without its certificate at Send off, by the command and by app.dispatch_depart(), and passes and stamps it with one', async () => {
+    const panel = await dcrModule();
+    const [left, stored] = [serialNo(), serialNo()];
+    // The leftover went out to the customer on an earlier order with no DCR scheme, and came back.
+    const { dispatchId: earlier } = await deliveredOrder(w, [
+      { itemId: panel, qty: '1', unitCost: '9000', serialNos: [left] },
+    ]);
+    await run(w.manager, logSurplus, {
+      entityId: E,
+      source: 'dispatch',
+      dispatchId: earlier,
+      lines: [{ itemId: panel, serialNos: [left] }],
+    });
+    // A DCR order of one panel, reserved from storage (a serial with its certificate), takes the
+    // leftover in its place.
+    await gain(w, w.s.binA, panel, '1', '9000', [stored]);
+    const storedId = (await serialOf(panel, stored)).id;
+    await run(w.manager, setSerialDcrCertificate, {
+      entityId: E,
+      serialIds: [storedId],
+      certificateNo: `DCR/R2/${w.f.tag}/1`,
+      reason: 'Number read from the certificate',
+    });
+    const { orderId } = await confirmedOrder(w, [{ itemId: panel, qty: '1', total: '9000.00' }]);
+    await dcrProject(orderId);
+    const dispatchId = await draftDispatch(w, orderId);
+    const [line] = await dispatchLinesOf(dispatchId);
+    const [lot] = await lotsOf(panel);
+    await run(w.manager, reuseSurplus, {
+      entityId: E,
+      dispatchId,
+      lineId: line?.id,
+      lots: [{ lotId: lot?.id, qty: '1' }],
+    });
+    await run(w.manager, readyDispatch, { entityId: E, dispatchId });
+    const leftId = (await serialOf(panel, left)).id;
+
+    // The sheet names the leftover serial, as it names a picked one.
+    const gates = await asPrincipal(w.manager, (ctx) =>
+      readDispatchGates(ctx, { entityId: E, dispatchId }),
+    );
+    expect(gates.dcr?.required).toBe(true);
+    expect(gates.dcr?.problems.map((p) => [p.reason, p.serialNo])).toEqual([
+      ['dcr_certificate_missing', left],
+    ]);
+    await expect(run(w.manager, departDispatch, { entityId: E, dispatchId })).rejects.toMatchObject(
+      {
+        code: 'conflict',
+        details: {
+          reason: 'dcr_serials_unvalidated',
+          problems: [{ reason: 'dcr_certificate_missing', itemId: panel, serialNo: left }],
+        },
+      },
+    );
+    expect(
+      await definerRefusal(
+        w.manager,
+        sql`select app.dispatch_depart(${dispatchId}::uuid, null, null, null)`,
+      ),
+    ).toBe('dcr_serials_unvalidated');
+    expect((await lotsOf(panel))[0]).toMatchObject({ state: 'held' });
+    expect(await validatedAt(leftId)).toBeNull();
+
+    // With its certificate the leftover passes, leaves at zero and is stamped.
+    await run(w.manager, setSerialDcrCertificate, {
+      entityId: E,
+      serialIds: [leftId],
+      certificateNo: `DCR/R2/${w.f.tag}/2`,
+      reason: 'Number read from the certificate',
+    });
+    const out = await run<{ state: string }>(w.manager, departDispatch, {
+      entityId: E,
+      dispatchId,
+    });
+    expect(out.state).toBe('in_transit');
+    expect(await validatedAt(leftId)).not.toBeNull();
+    expect((await serialOf(panel, left)).state).toBe('in_transit');
+    expect((await lotsOf(panel))[0]).toMatchObject({ state: 'reused' });
+    expect(
+      (await costsOf('dispatch', dispatchId))
+        .filter((c) => c.reason === 'surplus_out')
+        .map((c) => [c.qty, c.cost]),
+    ).toEqual([['1.000', '0.0000']]);
+    expect(await ledgerMismatches(E, panel)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+  });
+});
+
+describe('a serial on an open return is not logged as a leftover (fix round 2)', () => {
+  it('refuses a serial on a draft return by the command and by app.surplus_log(), then logs it once the return is cancelled; a serial logged is no longer returned', async () => {
+    const pump = await freshItem(w, true);
+    const serials = [serialNo(), serialNo()];
+    const { dispatchId } = await deliveredOrder(w, [
+      { itemId: pump, qty: '2', unitCost: '500', serialNos: serials },
+    ]);
+    const [line] = await dispatchLinesOf(dispatchId);
+    const draft = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId,
+      reason: 'Customer sent one back',
+      lines: [{ sourceLineId: line?.id, serialNos: [serials[0]] }],
+    });
+    const logOf = (serial: string | undefined) =>
+      run(w.manager, logSurplus, {
+        entityId: E,
+        source: 'dispatch',
+        dispatchId,
+        lines: [{ itemId: pump, serialNos: [serial] }],
+      });
+    await expect(logOf(serials[0])).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'surplus_serial_on_return', serialNo: serials[0] },
+    });
+    expect(
+      await definerRefusal(
+        w.manager,
+        sql`select app.surplus_log(${E}::smallint, 'dispatch', ${dispatchId}::uuid, null,
+                   ${JSON.stringify([{ item_id: pump, serial_nos: [serials[0]] }])}::jsonb, null)`,
+      ),
+    ).toBe('surplus_serial_on_return');
+    // The return is still received whole.
+    expect((await serialOf(pump, serials[0] ?? '')).state).toBe('with_customer');
+
+    // The other serial is logged; no return takes it after.
+    await logOf(serials[1]);
+    await expect(
+      run(w.manager, createReturn, {
+        entityId: E,
+        kind: 'customer',
+        dispatchId,
+        reason: 'Customer sent one back',
+        lines: [{ sourceLineId: line?.id, serialNos: [serials[1]] }],
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'return_serial_invalid' } });
+
+    // Cancelled, the return lets its serial go to leftover stock.
+    await run(w.manager, cancelReturn, {
+      entityId: E,
+      returnId: draft.returnId,
+      kind: 'customer',
+      reason: 'Customer kept it',
+    });
+    await logOf(serials[0]);
+    expect((await serialOf(pump, serials[0] ?? '')).state).toBe('in_stock');
+    expect(await ledgerMismatches(E, pump)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+  });
+});
 
 describe('the commands’ guards', () => {
   it('refuses every R2 command to a role without its grant', async () => {

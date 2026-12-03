@@ -923,6 +923,7 @@
     "surplus_reuse_exceeds": "That is more than this line still needs. Enter a smaller quantity.",
     "surplus_dispatch_invalid": "Leftover stock can be added only to a delivery or collection still being picked.",
     "surplus_serial_on_dispatch": "A serial number taken from leftover stock stays on the dispatch. Cancel the dispatch to put it back.",
+    "surplus_serial_on_return": "This serial number is on a return that is still open. Receive or cancel that return first.",
     "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
     "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this.",
     "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",

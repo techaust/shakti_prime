@@ -64,6 +64,7 @@ export const RETURN_REFUSALS = [
   'surplus_reuse_exceeds',
   'surplus_dispatch_invalid',
   'surplus_serial_on_dispatch',
+  'surplus_serial_on_return',
 ] as const;
 export type ReturnRefusal = (typeof RETURN_REFUSALS)[number];
 

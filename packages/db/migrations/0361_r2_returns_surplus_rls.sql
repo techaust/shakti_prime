@@ -1175,8 +1175,8 @@ $$;
 
 --    c. app.dispatch_depart() (J8's, the DCR and loan gates migration, D2's with J8's stamp): the
 --       leftover lots held for the dispatch's lines (app.surplus_reuse()) leave in the departure's
---       batch by `surplus_out` at zero, straight out of the hub's surplus bin, past the same gate,
---       and are `reused`.
+--       batch by `surplus_out` at zero, straight out of the hub's surplus bin, past the same gate
+--       (J8's DCR check and stamp read them too, section e), and are `reused`.
 create or replace function app.dispatch_depart(p_id uuid, p_vehicle text, p_driver text, p_phone text)
   returns uuid[]
   language plpgsql volatile security definer set search_path = '' as $$
@@ -1346,6 +1346,62 @@ begin
     perform 1 from app.stock_unreserve(v_back, 'released', 'order_cancelled', pg_catalog.btrim(p_reason));
   end if;
   return v_ids;
+end
+$$;
+--> statement-breakpoint
+
+--    e. J8's DCR check and stamp (the DCR and loan gates migration) also read the leftover lots
+--       held for or reused on a dispatch's lines, so a leftover solar module leaving on a dispatch
+--       meets the one rule every picked serial meets: app.dcr_pick_lines() (the dispatch's gate,
+--       its sheet and a project's `material.delivered` check) lists them beside the picks not put
+--       back, and app.dcr_dispatch_stamp() stamps their serials as it stamps the picked ones.
+create or replace function app.dcr_pick_lines(p_dispatches uuid[]) returns jsonb
+  language sql stable set search_path = '' as $$
+  select coalesce(pg_catalog.jsonb_agg(
+           pg_catalog.jsonb_build_object('itemId', i.id, 'category', i.category, 'isDcr', i.is_dcr,
+                                         'almmRef', i.almm_ref, 'serialTracked', i.is_serial_tracked,
+                                         'serials', x.serials)
+           order by i.id), '[]'::jsonb)
+    from (select p.item_id,
+                 coalesce(pg_catalog.jsonb_agg(
+                            pg_catalog.jsonb_build_object('serialId', s.id, 'serialNo', s.serial_no,
+                                                          'certificateNo', s.dcr_certificate_no)
+                            order by s.serial_no, s.id) filter (where s.id is not null),
+                          '[]'::jsonb) as serials
+            -- R2: the picks not put back, and the leftover lots held for or reused on the
+            -- dispatches' lines (app.surplus_reuse(), app.dispatch_depart()).
+            from (select k.item_id, k.serial_id
+                    from public.dispatch_picks k
+                   where k.dispatch_id = any (p_dispatches) and k.put_back_movement_id is null
+                  union all
+                  select l.item_id, l.serial_id
+                    from public.surplus_pool l
+                    join public.dispatch_lines dl on dl.id = l.dispatch_line_id
+                   where dl.dispatch_id = any (p_dispatches) and l.state in ('held', 'reused')) p
+            join public.items m on m.id = p.item_id and m.category = 'solar_module'
+            left join public.serials s on s.id = p.serial_id
+           group by p.item_id) as x
+    join public.items i on i.id = x.item_id
+$$;
+--> statement-breakpoint
+create or replace function app.dcr_dispatch_stamp(p_d public.dispatches) returns void
+  language plpgsql volatile set search_path = '' as $$
+begin
+  if not (app.dcr_dispatch_scheme(p_d) = any (app.dcr_schemes())) then
+    return;
+  end if;
+  update public.serials s
+     set dcr_validated_at = pg_catalog.now(), updated_by = app.user_id()
+    from public.dispatch_picks p
+    join public.items i on i.id = p.item_id and i.category = 'solar_module'
+   where p.dispatch_id = p_d.id and p.put_back_movement_id is null and s.id = p.serial_id;
+  -- R2: and each leftover solar module serial held for the dispatch's lines, leaving with it.
+  update public.serials s
+     set dcr_validated_at = pg_catalog.now(), updated_by = app.user_id()
+    from public.surplus_pool l
+    join public.dispatch_lines dl on dl.id = l.dispatch_line_id
+    join public.items i on i.id = l.item_id and i.category = 'solar_module'
+   where dl.dispatch_id = p_d.id and l.state in ('held', 'reused') and s.id = l.serial_id;
 end
 $$;
 --> statement-breakpoint
@@ -2207,8 +2263,11 @@ grant execute on function app.stock_return_send(uuid, text, text, timestamptz) t
 --     the order or its dispatches; for a dispatch also its own), into the hub's surplus bin
 --     (surplus_bin_missing) by `surplus_in` at zero; an order's leftovers name the hub they are
 --     brought to. The order's delivered quantity does not change: a leftover is material the job
---     did not use, not a return. A serial logged loses its customer, site and warranty dates.
---     Lines {item_id, qty | serial_nos}, one per item, at most 200. Answers the movements' ids.
+--     did not use, not a return. A serial logged loses its customer, site and warranty dates; one
+--     on an open (draft) customer return is refused (surplus_serial_on_return), so a return's
+--     serials stay with the customer until it is received or cancelled (a serial logged is no
+--     longer with the customer, so no return takes it after). Lines {item_id, qty | serial_nos},
+--     one per item, at most 200. Answers the movements' ids.
 create or replace function app.surplus_log(p_entity smallint, p_kind text, p_source uuid, p_hub uuid,
                                            p_lines jsonb, p_note text)
   returns uuid[]
@@ -2315,6 +2374,12 @@ begin
                                or (p_kind = 'order' and d.sales_order_id = p_source)));
         if v_sid is null then
           perform app.stock_refuse('surplus_serial_invalid',
+            pg_catalog.jsonb_build_object('serialNo', v_sno, 'sku', v_item.sku));
+        end if;
+        if exists (select 1 from public.stock_return_serials rs
+                     join public.stock_returns r on r.id = rs.return_id
+                    where rs.serial_id = v_sid and r.state = 'draft') then
+          perform app.stock_refuse('surplus_serial_on_return',
             pg_catalog.jsonb_build_object('serialNo', v_sno, 'sku', v_item.sku));
         end if;
         v_sids := v_sids || v_sid;
