@@ -61,6 +61,9 @@ export const FILE_PURPOSES = [
   // J10: a PM Surya Ghar gate's DISCOM pack the render worker printed, read only with its pack
   // (docs/03-roadmap-appendix/phase4.md §8.3).
   'discom_pack_pdf',
+  // HR4: a company's month of salary inputs for the CA, a workbook the BOS makes and records
+  // itself, read only with hr.export (docs/03-roadmap-appendix/phase5.md §9.1).
+  'salary_sheet',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;

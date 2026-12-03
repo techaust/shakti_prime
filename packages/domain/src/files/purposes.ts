@@ -106,6 +106,10 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // J10: a PM Surya Ghar gate's DISCOM pack, stored by the render worker alone and read with its
   // pack, by the project's readers (docs/03-roadmap-appendix/phase4.md §8.3).
   discom_pack_pdf: { write: needs('files.process', 'entity'), read: 'pack' },
+  // HR4: a company's month of salary inputs for the CA: made by the BOS and recorded through
+  // app.salary_sheet_attach_file() alone (no request uploads it), read only with hr.export
+  // (docs/03-roadmap-appendix/phase5.md §9.1).
+  salary_sheet: { write: null, read: 'hr.export' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

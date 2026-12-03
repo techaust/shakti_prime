@@ -1025,6 +1025,8 @@ export const FILE_PURPOSES = [
   'challan_pdf',
   // J10: a gate's DISCOM pack.
   'discom_pack_pdf',
+  // HR4: a month's salary sheet for the CA.
+  'salary_sheet',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
