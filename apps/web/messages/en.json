@@ -2650,7 +2650,17 @@
       "checkInReview": "Check-ins reviewed",
       "voiceCommandPropose": "Spoken task waiting to be confirmed",
       "voiceCommandConfirm": "Spoken task confirmed",
-      "voiceCommandDiscard": "Spoken task put aside"
+      "voiceCommandDiscard": "Spoken task put aside",
+      "returnCreate": "Return recorded",
+      "returnUpdate": "Return changed",
+      "returnReceive": "Return received",
+      "returnDispose": "Returned goods decided",
+      "returnSend": "Return sent to the supplier",
+      "returnCancel": "Return cancelled",
+      "surplusLog": "Leftover stock logged",
+      "surplusReuse": "Leftover stock added to a dispatch",
+      "surplusUnhold": "Leftover stock taken off a dispatch",
+      "surplusScrap": "Leftover stock written off"
     },
     "events": {
       "entityUpdated": "Company details changed",

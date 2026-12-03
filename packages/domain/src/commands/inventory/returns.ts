@@ -367,7 +367,7 @@ export const sendReturn = defineCommand({
     'returnState',
     'vehicleNo',
     'ewayBillNo',
-    'purchaseOrderState',
+    'state',
     'stockReason',
     'quantity',
     'serialNo',
@@ -409,8 +409,8 @@ export const sendReturn = defineCommand({
       aggregateType: 'purchase_order',
       aggregateId: result.poId,
       entityId: r.entityId,
-      before: { purchaseOrderState: result.poFrom },
-      after: { purchaseOrderState: poState },
+      before: { state: result.poFrom },
+      after: { state: poState },
     });
     ctx.audit({
       aggregateType: 'stock_return',

@@ -760,9 +760,10 @@ describe('reuse through the dispatch (point 7)', () => {
   });
 });
 
-describe('the commands’ guards', () => {
+/** A valid input of each R2 command, for the guards' cases: none of the rows exists. */
+function guardCases(): [AnyCommand, Record<string, unknown>][] {
   const someone = () => newId();
-  const inputs: [AnyCommand, Record<string, unknown>][] = [
+  return [
     [
       createReturn,
       {
@@ -805,17 +806,19 @@ describe('the commands’ guards', () => {
     [unholdSurplus, { entityId: E, dispatchId: someone() }],
     [scrapSurplus, { entityId: E, lotId: someone(), qty: '1', reason: 'Broken in the yard' }],
   ];
+}
 
+describe('the commands’ guards', () => {
   it('refuses every R2 command to a role without its grant', async () => {
-    for (const [command, input] of inputs) {
+    for (const [command, input] of guardCases()) {
       for (const who of [store, w.lc]) {
         await expect(run(who, command, input)).rejects.toMatchObject({ code: 'forbidden' });
       }
     }
   });
 
-  it('refuses every R2 command for a company outside the caller’s', async () => {
-    for (const [command, input] of inputs) {
+  it('refuses every R2 command for a company outside the request (company 2 to a manager of company 3)', async () => {
+    for (const [command, input] of guardCases()) {
       await expect(run(managerOther, command, input)).rejects.toMatchObject({ code: 'forbidden' });
     }
   });

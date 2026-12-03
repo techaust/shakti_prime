@@ -58,7 +58,9 @@ describe('the ERD and data dictionary (docs/data)', () => {
   });
 
   it('list the tables 05-database.md plans and no migration has built', () => {
-    expect(docs.dictionary).toContain('| `surplus_pool` |');
+    expect(docs.dictionary).toContain('| `org_locations` |');
+    // R2 built the surplus pool: no longer planned.
+    expect(docs.dictionary).not.toMatch(/^\| `surplus_pool` \|/m);
     expect(docs.dictionary).toContain('| `salary_sheets` |');
     expect(docs.dictionary).not.toMatch(/^\| `sales_orders` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `quotes` \|/m);
@@ -67,8 +69,9 @@ describe('the ERD and data dictionary (docs/data)', () => {
 
   it('draw the planned tables per section, related by their documented *_id columns', () => {
     const planned = docs.erd.slice(docs.erd.indexOf('## Planned tables'));
-    expect(planned).toContain('### Inventory and logistics');
-    expect(planned).toContain('  surplus_pool {');
+    expect(planned).toContain('### Org and identity');
+    expect(planned).toContain('  org_locations {');
+    expect(planned).not.toContain('  surplus_pool {');
     expect(planned).toContain('  survey_photos }o--|| surveys : "survey_id"');
     // A planned table points at a built one too (F3's surveys; J4 built subsidy_applications).
     expect(planned).toContain('  surveys }o--|| projects : "project_id"');

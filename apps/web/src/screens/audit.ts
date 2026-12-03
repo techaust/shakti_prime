@@ -174,6 +174,17 @@ const ACTIONS = {
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
+  // R2 returns and the surplus pool
+  'inventory.return.create': 'returnCreate',
+  'inventory.return.update': 'returnUpdate',
+  'inventory.return.receive': 'returnReceive',
+  'inventory.return.dispose': 'returnDispose',
+  'inventory.return.send': 'returnSend',
+  'inventory.return.cancel': 'returnCancel',
+  'inventory.surplus.log': 'surplusLog',
+  'inventory.surplus.reuse': 'surplusReuse',
+  'inventory.surplus.unhold': 'surplusUnhold',
+  'inventory.surplus.scrap': 'surplusScrap',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',

@@ -5,8 +5,8 @@
 | Branch | `feat/r2-returns-surplus` on GitHub, from `main` `31e56c06` (the brief only; the build takes `main` in once D2 has merged) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
-| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026 |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; the three questions of point 12 settled below) |
+| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 |
+| State | early check (03-12-2026): schema, ledger rule, registry rows, definers, machines, commands and their tests committed; screens, queries and journeys wait for the lead |
 | Next step | the build lane opens once D2 has merged and the cap allows; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -122,5 +122,36 @@ None of them redefines `app.stock_move()`, `app.line_availability()`, `app.bins_
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, the state machine registry, the ledger's reason registry (`OPEN_STOCK_REASONS` and the registry tests), the testing lists, `nav.ts`, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 03-12-2026, the lead's cloud VM: early check
+Taken `main` in twice by merge commits (VC1, then J10 #369); R2's migrations are `0356_r2_returns_surplus` (the four tables) and `0357_r2_returns_surplus_rls`, journal times after `main`'s. Skills loaded: `add-table`, `add-command`.
+
+**Built:**
+- Tables `stock_returns`, `stock_return_lines`, `stock_return_serials`, `surplus_pool` (`packages/db/src/schema/returns.ts`), row security forced, select only for `app_user` and `app_reader`, written by R2's definers alone.
+- `0357`: X4 rows (`surplus_in`, `surplus_out`; `return_customer` transfer and out from `faulty`; `return_supplier` transfer from `in_stock`); `app.stock_move()` from H2's body (0261) with the cost rule only; `app.bins_guard()` (0231) with the surplus rule; `app.line_availability()` (0304), `app.dispatch_deliver()` (0308), `app.dispatch_depart()` and `app.dispatch_cancel()` (0306), each main's latest body with only its point's change; the helper `app.order_line_delivered()`, the cancel guard `app.order_dispatch_active()`, the pool mirror trigger `app.surplus_pool_mirror()`, and the definers `app.stock_return_create/update/cancel/receive/dispose/send`, `app.surplus_log/scrap/reuse/unhold`.
+- Machine `stock_return` (`draft`, `received`, `closed`, `sent`, `cancelled`, as the brief); sales order `return` and `return_all`; purchase order `return_goods`; serial `return_customer`, `supplier_return` corrected, `leftover` and `reuse` added; `machines:docs` and `db:docs` regenerated.
+- Commands `inventory.return.create`, `.update`, `.receive`, `.dispose`, `.send`, `.cancel`, `inventory.surplus.log`, `.reuse`, `.unhold`, `.scrap` (people only; contracts in `packages/contracts/src/inventory/returns.ts`); seven events; `readStockValuation` counts no surplus bin; `sales.order.cancel` and `readSalesOrder()` read `app.order_dispatch_active()`.
+- Activity log names and values, error sentences (en.json), the agent refusal sweep's inputs, the testing lists, matrix fixture rows and rules, `NARROWER`, `enum-sync`, DATABASE §6.5 and its definer rows, and phase3 §9.1's Built record.
+
+**Tests added:** `packages/domain/tests/commands/returns.test.ts` (14: zero value by every path and the later receipt's average; the refused moves and bin kinds; a held lot not lost; a customer return's cost, order, need and dispatched column; each decision; its refusals; cancellation after dispatch; a supplier return, its refusals and the e-way bill gate; reuse to departure; a cancelled dispatch and a release; denied and wrong company for all ten), `tests/stock/returns-fixture.ts`; db `stock-reasons` (R2's grants), `stock-reason-moves` (R2's rows and two cases), `grants`, `enum-sync`, `role-entity-matrix`; the domain ledger test's refused list (now: every reason open).
+
+**Checks:** `pnpm typecheck` 0 errors (and `@shakti/domain`, `@shakti/db`, `web` again after the last edits); `pnpm exec eslint --max-warnings 0` over every folder touched, 0 problems; `pnpm copy-lint` clean; unit tests: contracts passed, domain 143 files / 3,765 tests, db 16 / 200, web 200 / 1,482 (1 skipped); `pnpm test:security` on the slot Postgres (54353, fresh, migrated to 0357): db 91 files, domain 150, web 53, all passed (run before the last unit-test-only fixes: the Activity log's field for the purchase order's state and the data-docs example; `returns.test.ts` re-run after them, 14 passed); `pnpm db:docs` and `machines:docs` regenerated. Not run yet (screens' stage): `pnpm build`, `js-budget`, journeys.
+
+**Decisions the brief did not settle:**
+1. The sales order's proposed events are two, `return` (to `partially_dispatched`) and `return_all` (to `confirmed`), since a machine has one target per event and state.
+2. The pool is kept by R2's definers under a transaction hold (`app.surplus_posting_scope`, as D2's posting scope) and, for any other line in a surplus bin, by the trigger `app.surplus_pool_mirror()`; an H1 adjustment's lot has source `adjustment` (a sixth source kind beside the brief's five); a loss that would take held lots is refused (`surplus_lot_held`); a reversal touching a surplus bin is refused (`stock_surplus_bin`).
+3. A held serial cannot be released by `inventory.surplus.unhold` (`surplus_serial_on_dispatch`): `dispatch_serials` is append-only (D2), so only the dispatch's cancellation frees it.
+4. A customer return is bounded by delivered less returns less leftovers logged from the dispatch (what is physically still with the customer).
+5. Leftovers from an order need the hub they come to and are bounded by the order's delivered-less-returned per item less leftovers already logged from it or its dispatches.
+6. A supplier return's gate value is its quantity in purchase units times the receipt's rate with the line's GST; the vehicle, e-way bill and validity are given with Send and kept on the return (`vehicle_no`, `ewb_no`, `ewb_valid_until`); refusals are D2's.
+7. A return is received only on an order partly or wholly dispatched (`return_order_state`; an invoiced order has no move back yet).
+8. The hub's quarantine and surplus bins are each the first in use by code.
+9. Reuse needs the line's active reservations in the hub to cover the lots; it releases the newest first, as H2's `moved` (queue place kept), then counts the leftovers on the need.
+10. `surplus_pool` also has `warehouse_id`, `parent_id`, `movement_id`, `out_movement_id`; `stock_return_serials` has `bin_id`.
+11. The illegal-move reason is the machine's `stock_return_transition_not_allowed`, used by the definers too; `update` and `cancel` take the return's `kind` (the permission by input) and refuse a mismatch.
+12. The valuation leaves out surplus bins by their current kind (a bin changes kind only while empty).
+
+**Not yet built (after the lead's answer):** the four queries with `EXPLAIN (ANALYZE)`, the screens and menu entries, the suggestions on the picking screen, dispatch sheet and order page, the journeys, js-budget, SECURITY and API documents.
+
 
 ## Review
