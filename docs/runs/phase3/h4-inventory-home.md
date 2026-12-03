@@ -5,8 +5,8 @@
 | Branch | `feat/h4-inventory-home` on GitHub, from `main` `31e56c06` (H2 #308, U2 #311, R3 #317 and H3 #343 merged) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the valuation report and every report's values behind `finance.cost.read` and `procurement.rate.read`, audited exports |
-| Usage | brief drafted in a brief lane (slot 2), Opus 5.5 at high, 01-12-2026 14:20 UTC; built by a build lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026 |
-| State | built (done 03-12-2026); the lead integrates |
+| Usage | brief drafted in a brief lane (slot 2), Opus 5.5 at high, 01-12-2026 14:20 UTC; built by a build lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026; fix round by a build lane in the lead's cloud VM, Opus 5.5 at high, 03-12-2026 |
+| State | fixes done (03-12-2026); the lead reads the diff and integrates |
 | Next step | a build lane once the push's cap allows (8 built and unmerged); the screens wait for D2 |
 
 ## Brief
@@ -226,6 +226,51 @@ The lead accepted the early check with decisions 2 to 5 as made; on 1, no genera
 2. The stock reports open with `inventory.stock.read` (the Inventory overview's menu grant); they have no menu entry of their own: the overview links to them, and the index lists H1's stock value to holders of `finance.cost.read`.
 3. The report pages are server-drawn with plain links for paging; the words of a file come from the server as plain text, so the browser loads no new message group.
 4. The palette's serial hit uses the stock screen's menu icon from the sprite, so the shell's JavaScript does not grow.
+
+### 03-12-2026, the lead's cloud VM: fixes
+Every finding of the review's eight, as the lead's note asked; `main` not merged. Skills loaded: none (no command or table added; the brief names none for a fix round).
+
+**1. Pictures of each new screen.** `apps/web/e2e/inventory-home.spec.ts` takes five, each in light, dark and the 400 px phone, masking only the figures' counts (`counts()`: the count `<span>` of each tile; every other word and box shows): `inventory-home-section` (the Inventory Manager's `/home` section, the element alone), `inventory-home` (`/inventory`), `inventory-home-gm-view` (the General Manager's `/home?view=inventory` with its tabs), `inventory-reports` (the index, the Executive's, with Stock value) and `inventory-report-stock-on-hand` (the filter form, Download file in the header and the grid, filtered to the project's own hub so it holds the seed's two rows alone). Host pictures were made by the journey run and two looked at (the dark home section and the phone's report page: masks on the counts only, the form and cards in line), then removed: the Linux baselines are the lead's prep.
+
+**2. Each figure opens exactly the list it counts.**
+- *Stock counts* and *warranty claims*, whose lists filter by one state (`?state=`), have one figure a state: counts not started, being counted, in review (H3); claims raised, with the serial identified, with a replacement given, with the supplier (R3). The home's groups are now Dispatch, Purchasing, Stock counts, Warranty claims, Stock health. The states live once in the contracts (`COUNT_FIGURE_STATES`, `CLAIM_FIGURE_STATES`), which the home's query reads and the screen's map is tested against.
+- *Purchasing:* U2's lists have no filter for them, and the brief keeps H4 off U2's screens, so the four figures open the purchase order report's views, as overdue already did: `reorder_alerts`, `awaiting_approval` (newest first, by `purchase_orders_entity_state_idx`), `overdue`, and `received_today` (newest first), each paged by keyset. Each order's number there links to the order's sheet (`ReportCell.href`; the file keeps the text). The download takes the new views (no period, no value), audited with `ordersView`.
+- Tests: `inventory-home.test.ts`'s equality now reads, for every figure, the list its link opens with the same filter, paged to its end (no arithmetic, no 20-row cap), for the Inventory Manager, the GM and the Executive now and 400 days on, and for the Store Manager during a live count; a new case checks each fixture row sits in the one list its figure opens (the reorder draft in reorder alerts only, the manual draft in waiting for approval only, the receipt in today's receipts, each claim and the count in its state's list, U2's alerts box equal to the report's first 20). The journey clicks every one of the 17 figures and compares its count with the rows its list shows (a page of 50 at most), read again until both agree since other journeys run beside it.
+
+**3. PRD trace:** RPT-01, RPT-02 and RPT-03 name H4 and its tests, journeys and spike.
+
+**4. The palette for stock readers:** SECURITY's H4 paragraph says the search now opens for every holder of `inventory.stock.read` for a company, that only the Inventory Manager gains by it, and what it gains (serials, and orders by number through its `crm.account.read`; no leads, quotes or people). `apps/web/tests/actions.test.ts` has the case: an Inventory Manager finds a serial by its last six characters and gets no lead, quote, order or person.
+
+**5. The accepted timings** (report 2 per reason over a year, ageing, and for a counter the stock health tile and the serial search) are in design §8.2's Built record, for STATUS's follow-ups.
+
+**6. Exact journey checks:** the Store Manager's row is read cell by cell (On hand 8, Free 5, In quarantine 3; `cellOf()` reads a table cell under its heading or a card's field on the phone), as are the Inventory Manager's below-reorder row (Reorder level 100, Free 30) and the Executive's hub row (On hand 33, In quarantine 3). The Executive now downloads ageing: the file's header ends in `Value`, the project's cable line ends in a rupee amount, and the audit sheet's change list says Values included, After Yes.
+
+**7. No silent assertion:** `inventory-report-export.test.ts` reads the screen whole (`screenWhole()` pages to the end) and compares the export with it unconditionally, for the valued movements and the purchase orders; a new export of `awaiting_approval` is compared the same way, with its audit row.
+
+**8. One fragment per figure, read by its list:** `countInState()` (H3's `listStockCounts`), `claimInState()` (R3's `listWarrantyClaims`) and `reorderAlert` (U2's alerts) are read by the merged lists; `awaitingApproval`, `purchaseOrderOverdueSql()` and `receivedToday()` (moved to H4's `reports.ts`) by the report's views the figures open; D2's two and the stock health ones as before. The Built record names them.
+
+**Files:** `packages/contracts/src/inventory/reports.ts`; `packages/domain/src/workshop-defaults.test.ts`, `docs/state-machines/readme.md` (the first build's gaps, below); `packages/domain/src/queries/inventory/{home,reports,counts,warranty}.ts`, `queries/procurement/order-queries.ts`; `apps/web/src/screens/{inventory-home,inventory-reports,contract-values}.ts`, `components/inventory/{reports-grid.tsx,reports-words.ts}`, `messages/en.json`; tests `packages/domain/tests/queries/inventory-home.test.ts`, `tests/commands/inventory-report-export.test.ts`, `apps/web/src/screens/inventory-home.test.ts`, `inventory-reports.test.ts`, `apps/web/tests/actions.test.ts`, `apps/web/e2e/inventory-home.spec.ts`; the spike; `docs/02-prd.md`, `docs/03-roadmap-appendix/phase3.md`, `docs/07-security.md`.
+
+**Tests added or changed:** domain `inventory-home.test.ts` 10 (one new), `inventory-report-export.test.ts` 6 (two made unconditional, one export added); web unit `inventory-home.test.ts` 6 (one new), `inventory-reports.test.ts` 7 (one new); web `actions.test.ts` +1; journeys 5 tests, now with 5 pictures each.
+
+**Checks (all through `heavy.sh`, the slot's database on 54331):**
+- `pnpm test:security` (the slot's database held no tables when this round began, so the suite migrated and seeded it afresh): db 90 files, 2,824 passed; domain 150 files, 2,226 passed; web 52 files, 596 passed, 2 skipped. `sync.test.ts` passed (14 tests) on the fresh database, as the review expected.
+- Typecheck of `@shakti/contracts`, `@shakti/domain` and `web`: clean. ESLint `--max-warnings 0` on every folder touched: clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. Web unit (the six screen files): 58 passed.
+- `pnpm build`: passed; `pnpm --filter web js-budget`: every page within its budget (113 pages); `/inventory/reports/[report]` 223.0 of 234 (222.7 before the order links), `/inventory` 187.5 of 197, `/inventory/reports` 185.6 of 195, `/home` 187.8 of 195.
+- Journeys (`e2e:seed`, then `playwright test e2e/inventory-home.spec.ts`, on the slot's database after the suite and the spike's `--clean`, not a fresh one): 31 of 34 passed on the first run; the Executive's three failed on the audit sheet (the change list is a list, not terms), fixed; the Executive's test again with its set-up: 22 passed.
+- Unit tests of the packages touched: contracts 29 files, 355 passed; web 201 files, 1,481 passed, 1 skipped; domain 143 files, 3 failed, all three from the first build and none run in its report: `workshop-defaults.test.ts` lacked the approved `stock.noMovementDays` 180, `docs/state-machines/readme.md` lacked its line (`machines:docs` run), and `refusal-coverage.test.ts` did not see the export's denied and wrong-company cases, whose helper reached the command through a second helper (the helper now names `exportInventoryReport`). Fixed; the three files then 42 passed, and the export's suite file again 6 passed.
+- `pnpm lint` (the whole repository, last): clean.
+
+**Plans (the spike at §5's volumes, warm, under row security; this run's VM was busier than the early check's, so every time is 10 to 30 % above it):**
+- The new views: reorder alerts 7.9 ms (next page 5.2), waiting for approval 2.4 (5.7), received today 0.9 (1.0), each by its index (`purchase_orders_entity_state_idx`; `goods_receipts_warehouse_idx` for 41 receipts of today); overdue 6.4 (3.9).
+- The home, one statement with all 17 figures: Inventory Manager 257 ms, as a whole through `executeQuery` 258 to 281 ms (359 cold), inside 300 ms; the seven count and claim figures under 0.5 ms each. Store Manager during a live count 1,076 ms (the stock health figures, read after the page, as decided).
+- The rest as before, slower with the VM: report 2 per reason over a year 432 ms (1,316 with values), ageing 528 and 487 ms a page, the counter's serial search 488 ms; reports 1, 4 and 5 and the downloads under 135 ms.
+
+**Decisions this round (lead to confirm):**
+1. The counts and claims are one figure a state rather than a filter added to H3's and R3's screens, so no merged screen changes; the home has 17 figures, not 13.
+2. The purchasing figures open H4's purchase order report, not U2's lists (the brief keeps H4 off U2's screens and set the precedent with overdue); the reorder alerts stay on top of U2's draft list as well. Each order's number in the report opens the order, for every reader (the order's sheet opens with `inventory.stock.read`, which every reader of the report holds).
+3. The e-way bills lapsing figure opens the dispatch page, whose lapsing table (50 at most, drawn on every view) shows exactly those dispatches.
+4. The journey compares a figure with its list up to one page (50) and reads the pair again until they agree, since journeys of other slices change company 1's lists while it runs.
 
 ## Review
 

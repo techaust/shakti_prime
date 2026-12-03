@@ -67,8 +67,11 @@ function run(who: Principal, input: unknown) {
   );
 }
 
+/** How `inventory.report.export` refuses `who`: its code, reason, permission and stage. */
 async function failure(who: Principal, input: unknown) {
-  const error: unknown = await run(who, input).then(
+  const error: unknown = await asPrincipal(who, (context) =>
+    runCommand(exportInventoryReport, { context, audit, outbox }, input),
+  ).then(
     () => undefined,
     (e: unknown) => e,
   );
