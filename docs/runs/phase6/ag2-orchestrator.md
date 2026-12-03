@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
 | Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high); built from 03-12-2026 by a builder agent in the lead's cloud VM (Opus 5.5 at high) |
-| State | early check reported 03-12-2026, waiting for the lead's continue; briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
+| State | done 03-12-2026 (early check accepted by the lead the same day); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 and J7 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -196,5 +196,37 @@ Opus 5.5 at high. `main` taken in by a merge commit (`48ea8bbf`, main at `d9fc9b
 9. A run with no candidate records nothing.
 
 **Found outside the slice:** J5's `schedule_slots_confirmed_check` requires `confirmed_at` to be null on a cancelled visit, so `projects.slot.cancel` of a confirmed visit fails with 23514 although the machine allows it. The reversal branch counts a cancel only while `confirmed_at` is null, so J5's fix should keep `confirmed_at` on cancel (the check as an implication); until then "a cancel after confirmation does not demote" cannot be tested end to end (the test checks a confirmation does not demote).
+
+### 03-12-2026, the lead's cloud VM (done)
+Opus 5.5 at high. The early check's decisions were accepted by the lead as made.
+
+**Built since the early check:**
+- Runs: `projects.project.drafted` and `projects.project.milestone_completed` subscribed (`apps/web/src/workers/orchestrator/orchestrator-event.ts`); the daily scan `apps/web/src/workers/orchestrator/scan.ts` through `nightlyWorkerRoute` at `apps/web/src/app/api/v1/workers/agents/orchestrator/route.ts`, `JOB_SCHEDULES['orchestrator-scan'] = '0 2 * * *'`, retries 3; the domain side `ai/orchestrator/scan.ts` (companies found as `system:workers`, projects run as `agent:orchestrator`, the longest unchanged first, at most `projectsPerScan`, a company with every action type switched off not read). **The QStash schedule `orchestrator-scan-<env>` is the owner's to make** (`pnpm --filter web qstash-schedule`).
+- Screens: the Agent Inbox cards of the three types (`InboxItemDto.project`, read under the viewer by `queries/agents/orchestrator-cards.ts`: project number and link, step, days late and owner, the papers missing in the catalogue's words, the trip from J5's check; the crew label); the `project_step_late` notice with its project line and Not needed (`projects.sla.dismiss`, Not late or In hand; `NoticeDto.projectId`, `projectNo`, `alertOpen`); the board's mark `byOrchestrator`; Admin › Agents lists the Orchestrator from `AGENT_ACTION_TYPES` (no screen of its own). No new page.
+- `projects.sla.alerted` joined `NOTICE_EVENT_TYPES`: the first journey run found the notify worker refusing it (`validation_failed`), so the notice never reached the owner; fixed.
+- The journey `apps/web/e2e/orchestrator.spec.ts` with its seed `e2e/setup/orchestrator.ts` (suggestions filed through `agents.run.record`, no model), with axe; the plans script `packages/domain/tests/spike/orchestrator-explain.ts`.
+- Documents: SECURITY §3.3 (`agent:orchestrator`), API §3.6 (the scan route), ARCHITECTURE §6 (the schedule), DATABASE §6.6, phase 6 §5 Built (AG2), `pnpm db:docs`.
+
+**Tests added (total):** domain unit 55 (clock 11, candidates 6, filter 7, sets 30 = 14 eval + 14 injection, run on the real prompt builder, provider wrapper and filter with `fakeModelTransport`; action types +1); `tests/commands/orchestrator.test.ts` 12; `db/tests/security/project-sla-alerts.test.ts` 6; the refusal sweep +3; `apps/web/tests/orchestrator-scan.test.ts` 6; the journey 4 tests on each of 3 projects.
+
+**Checks (lane b):**
+- `pnpm test:security` on the fresh database: db 2,834, domain 2,225, web 601 passed (2 skipped). The repeat after the journeys failed one db test (`alert-counts`, a duplicate `agent_configs` row the journey seed left in company 3, not this slice's); re-run on a fresh database last: db 2,834, domain 2,225, web 601 passed (2 skipped).
+- `pnpm build` passed; `pnpm --filter web js-budget`: every page within its budget (110 pages).
+- Journeys on a fresh database: `orchestrator.spec.ts` 31 passed on desktop-light, desktop-dark and phone (setup included), axe on each screen; the Linux pictures written by the run were removed, left to the lead's prep.
+- Whole-repository `pnpm lint` passed; `format:check` and copy-lint clean; every typecheck and unit suite of the touched packages green.
+
+**EXPLAIN (ANALYZE) under RLS, as the Orchestrator, 2,000 active projects of company 1** (10,000 steps, 3,000 visits, 2,000 requests, 4,000 alerts, 6,000 suggestions):
+- the scan's 200 projects: Index Scan `projects_entity_updated_idx`, 0.16 ms;
+- J5's queue: 0.67 ms (`projects_entity_updated_idx`, `project_milestones_position_unique`, `schedule_slots_milestone_idx`);
+- a project's steps 0.06 ms, its visits 0.09 ms (`schedule_slots_project_idx`), its requests 0.09 ms, its missing documents 2.4 ms;
+- its open suggestions (`app.orchestrator_open_steps()`'s body): Index Scan `agent_actions_project_open_idx`, 0.12 ms;
+- the step's latest alert: Index Scan `project_sla_alerts_milestone_created_idx`, 0.05 ms;
+- the alerts read: one alert as its notice reads it 0.05 ms (primary key); a Project Manager's newest 50 of the company 1.2 ms (a seq scan over 4,000 rows; no screen lists them, so no index added).
+
+**Not done or uncertain:**
+- No test cancels a confirmed visit (J5's `schedule_slots_confirmed_check` bug, the lead's fix): the orchestrator test checks that a confirmation does not demote, and no case was skipped.
+- The SLA card's days late are worked out at read time without confirmed visits; the command checks again on approval.
+- The live eval script has no `package.json` or workflow line (G6).
+- An executed alert sends `agent_acted` and `project_step_late` to the same owner.
 
 ## Review
