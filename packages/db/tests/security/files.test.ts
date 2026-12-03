@@ -88,7 +88,15 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   // D2: the arrival photo and the challan's PDF, read with the stock.
   arrival_photo: 'inventory.stock.read',
   challan_pdf: 'inventory.stock.read',
+  // HR4: the monthly sheet for the CA, read with hr.export for the company.
+  salary_sheet: 'hr.export',
 };
+
+/**
+ * HR4: the file checks never handle the sheet for the CA, which the BOS makes itself, so the
+ * worker's files.process reads every purpose but this one (files_salary_sheet_only).
+ */
+const NOT_THE_WORKER: ReadonlySet<FilePurpose> = new Set<FilePurpose>(['salary_sheet']);
 
 /** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
 const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
@@ -177,7 +185,7 @@ describe('a file is read by its purpose (0062)', () => {
       // The file checks' permission reads every file of the company, whatever its purpose.
       const worker = hasGrant(principal.permissions, 'files.process', 'entity');
       const expected = FILE_PURPOSES.filter((purpose) => {
-        if (worker) return true;
+        if (worker && !NOT_THE_WORKER.has(purpose)) return true;
         // F4: HR reads every selfie of its companies (files_attendance_selfie_hr_read).
         if (
           purpose === 'attendance_selfie' &&
@@ -224,9 +232,13 @@ describe('a file is read by its purpose (0062)', () => {
     expect(rows[0]?.n).toBe(0);
   });
 
-  it('lets the worker read every file of its companies, whatever the purpose', async () => {
+  it('lets the worker read every file of its companies, whatever the purpose but the CA sheet', async () => {
     const worker = principalFor('executive', [2], { permissions: WORKER_GRANTS });
-    expect(await visible(worker)).toEqual(FILE_PURPOSES.map((p) => `${p}@2`).sort());
+    expect(await visible(worker)).toEqual(
+      FILE_PURPOSES.filter((p) => !NOT_THE_WORKER.has(p))
+        .map((p) => `${p}@2`)
+        .sort(),
+    );
   });
 });
 
