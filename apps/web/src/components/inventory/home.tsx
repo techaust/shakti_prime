@@ -105,7 +105,7 @@ export async function InventoryHome({
             <p>
               <Link
                 href={`/inventory/reports?company=${String(company.entityId)}` as Route}
-                className="text-accent underline-offset-4 hover:underline"
+                className="text-accent-text underline-offset-4 hover:underline"
               >
                 {t('reportsLink')}
               </Link>

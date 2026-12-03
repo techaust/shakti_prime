@@ -97,6 +97,9 @@ describe('the palette search', () => {
     expect(canSearch([{ key: 'pricing.read', scope: 'entity' }])).toBe(false);
     expect(canSearch(TELE_CALLER)).toBe(true);
     expect(canSearch([{ key: 'admin.users.write', scope: 'all' }])).toBe(true);
+    // H4: serials, for whoever opens a serial's page.
+    expect(canSearch([{ key: 'inventory.stock.read', scope: 'entity' }])).toBe(true);
+    expect(canSearch([{ key: 'inventory.stock.read', scope: 'own' }])).toBe(false);
   });
 
   it('opens a lead on the board of its company and pipeline, at its status', () => {

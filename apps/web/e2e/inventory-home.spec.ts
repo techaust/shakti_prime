@@ -174,7 +174,7 @@ test.describe('the Inventory home', () => {
       expect(file.text.split('\r\n')[0]).toBe(
         'Code,Item,Category,Hub,Unit,On hand,Reserved,Free,In quarantine',
       );
-      expect(file.text).toContain(`${journey().cable.sku},${journey().cable.name},Cable,`);
+      expect(file.text).toContain(`${journey().cable.sku},"${journey().cable.name}",Cable,`);
       await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
 
       await page.goto('/admin/activity');
