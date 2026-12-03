@@ -419,3 +419,4 @@ Ahead-prep (slice-integration §5, D4): the scratch branch `prep/j10-discom-pack
   - domain 2,218 passed (149 files);
   - web 597 passed, 2 skipped (53 files);
   - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, rc=0: audit "5 ignored: 5 moderate" (all already accepted); build `Tasks: 2 successful, 2 total`; js-budget "Every page is within its budget (110 pages)", `js-budget.json` unchanged; gitleaks "54 commits scanned ... no leaks found".
