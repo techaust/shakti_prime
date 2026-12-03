@@ -953,6 +953,7 @@ export {
   ewayLapsingSql,
 } from './ai/chief/checks';
 export { readChiefFacts, briefingFacts, ageOf } from './ai/chief/facts';
+export { readBriefingCard } from './queries/agents/briefing-card';
 export { filterChiefNarrative, offerableName, type ChiefVerdict } from './ai/chief/filter';
 export { buildChiefPrompt, CHIEF_SYSTEM } from './ai/chief/prompt';
 export { evaluateChief, CHIEF_EVAL_PURPOSE } from './ai/chief/evaluate';

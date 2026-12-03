@@ -512,6 +512,7 @@
     "copilot_brief_recent": "This lead already has a brief from the last hour. Use that one, or ask again later.",
     "copilot_summary_recorded": "This call already has its summary.",
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
+    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "copilot_lead_closed": "This lead is closed, so the Co-pilot does not write a brief for it.",
     "call_recording_pending": "The call recording is not ready yet. The Co-pilot reads it again in a few minutes.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
@@ -6339,6 +6340,9 @@
       "unknown_directive": "It named a Playbook rule it was not given",
       "reply_not_fixed_form": "Its reply named no Playbook rule and was not one of the set replies",
       "callback_outside_hours": "It asked for a callback outside calling hours",
+      "amount_in_answer": "It named an amount, a sum of money or a share",
+      "cost_in_answer": "It named a cost, margin, rate or price",
+      "text_has_other_script": "It was written in another script",
       "fact_out_of_bounds": "It gave a lead detail outside the allowed range",
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
@@ -6713,7 +6717,8 @@
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
       "agent_acted": "An agent did something on its own for your lead",
-      "agent_demoted": "An agent went back to asking for approval"
+      "agent_demoted": "An agent went back to asking for approval",
+      "chief_briefing": "Your morning briefing is ready"
     },
     "settings": {
       "title": "Notification settings",
@@ -6951,6 +6956,10 @@
     "agent_demoted": {
       "title": "An agent needs approval again",
       "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
+    },
+    "chief_briefing": {
+      "title": "Your morning briefing is ready",
+      "body": "What is waiting on your team this morning. Tap to open your home page."
     }
   },
   "orders": {

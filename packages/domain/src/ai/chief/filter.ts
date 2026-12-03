@@ -43,10 +43,11 @@ const PLAIN_WORDS: ReadonlySet<string> = new Set(
     .split(' '),
 );
 
-/** The words of a name or a phrase, as the name check compares them. */
+/** The words of a name or a phrase, possessives dropped, as the name check compares them. */
 const wordsOf = (text: string): string[] =>
   text
     .normalize('NFKC')
+    .replace(/['’]s(?![\p{L}])/gu, '')
     .split(/[^\p{L}'-]+/u)
     .map((w) => w.replace(/^['-]+|['-]+$/g, ''))
     .filter((w) => w !== '');

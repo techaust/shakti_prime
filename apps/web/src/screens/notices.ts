@@ -50,6 +50,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
       return `/admin/agents?company=${String(notice.entityId)}` as Route;
+    // AG3: the home page, where the morning briefing's card is.
+    case 'chief_briefing':
+      return '/home';
     // D2: the dispatch whose e-way bill lapses on the road.
     case 'eway_bill_lapsing':
     case 'eway_bill_lapsed':
