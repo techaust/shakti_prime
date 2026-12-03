@@ -27,11 +27,19 @@ export const DUPLICATE_SCAN_PATH = '/api/v1/workers/crm/duplicates';
 export const QUOTE_EXPIRE_PATH = '/api/v1/workers/quotes/expire';
 /** U2: the daily reorder check (`procurement.reorder.draft`). */
 export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
+/** Where the hourly schedule calls the e-way bill watch (D2, docs/03-roadmap-appendix/phase3.md §8.1). */
+export const EWAY_WATCH_PATH = '/api/v1/workers/inventory/eway-watch';
 
 /** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
 export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
 /** Where the daily schedule calls the payment reminders (FN3, docs/03-roadmap-appendix/phase5.md §7.2). */
 export const PAYMENT_REMINDERS_PATH = '/api/v1/workers/finance/reminders';
+
+/** J9: where the daily schedule calls the visit reminders (docs/03-roadmap-appendix/phase4.md §8.2). */
+export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
+
+/** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
+export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
 
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
@@ -102,6 +110,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
   // U2 reorder drafts.
   'procurement.po.drafted': { path: NOTIFY_PATH, body: (event) => event },
+  // D2: an e-way bill on the road lapsing or lapsed.
+  'inventory.eway.alert': { path: NOTIFY_PATH, body: (event) => event },
   // U2: a purchase order sent is printed by the render route (ADR 0009), and mailed when sent by
   // email, so no other route runs Chromium (review R2).
   'procurement.po.sent': { path: PDF_RENDER_PATH, body: purchaseOrderSentJobOf },
@@ -113,6 +123,9 @@ export const EVENT_JOB_ROUTES: Readonly<
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // AU1
+  'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
+  'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

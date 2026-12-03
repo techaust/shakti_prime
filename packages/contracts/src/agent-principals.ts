@@ -35,6 +35,9 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'documents.write', scope: 'own' },
     // A3: an in-window reply it drafts; a person sends it (docs/03-roadmap-appendix/phase2.md §4).
     { key: 'messaging.send', scope: 'own' },
+    // J9: its visit tool, which offers free times and records the customer's pick as a proposed
+    // visit a person confirms (docs/03-roadmap-appendix/phase4.md §8.2).
+    { key: 'projects.visit.propose', scope: 'own' },
   ],
   'agent:copilot': [
     { key: 'crm.lead.read', scope: 'entity' },

@@ -53,10 +53,21 @@ export const CONCIERGE_HANDOFF_CAUSES = [
 ] as const;
 export type ConciergeHandoffCause = (typeof CONCIERGE_HANDOFF_CAUSES)[number];
 
+/**
+ * J9: what the Concierge's visit tool is asked to do: offer free times for a project the run read
+ * for the chat, or record the time the customer picked from the open offer, named by the offer's
+ * own id. Null when the answer asks neither, or asks for a project or a place the run did not
+ * offer (nothing of the customer's words is ever passed on).
+ */
+export type ConciergeVisitAsk =
+  { kind: 'offer'; projectId: string } | { kind: 'pick'; offerId: string } | null;
+
 export interface ConciergeVerdicts {
   reply: ConciergeDecision;
   qualification: ConciergeDecision;
   callback: ConciergeDecision;
+  /** J9: what the visit tool does; it is the run's own step, not a proposal for a person. */
+  visit: ConciergeVisitAsk;
   /** The model's handoff, or its low confidence: the worker hands the thread to people. */
   handoff: ConciergeHandoffCause | null;
 }
@@ -67,6 +78,8 @@ export const CONCIERGE_REPLY_FORMS = [
   'qualification_question',
   'booking_confirmation',
   'handoff',
+  // J9: thanks for a picked time, the team getting back to the customer, with no day or time.
+  'visit_pick',
 ] as const;
 export type ConciergeReplyForm = (typeof CONCIERGE_REPLY_FORMS)[number];
 
@@ -91,6 +104,10 @@ export interface ConciergeFilterFacts {
   /** The customer's name as recorded (untrusted): its number words, as that name, are no figure. */
   customerName: string | null;
   now: Date;
+  /** J9: the projects a site visit may be offered for, by the prompt's label. */
+  visitProjects: readonly { label: string; projectId: string }[];
+  /** J9: the open offer's times by place, which a pick names by its place alone. */
+  openOffer: readonly { offerId: string; position: number }[];
 }
 
 export interface ConciergeFilterRules {
@@ -105,7 +122,10 @@ export const DEFAULT_CONCIERGE_RULES: ConciergeFilterRules = {
   callbackDaysAhead: AGENT_DEFAULTS.concierge.callbackDaysAhead,
 };
 
-/** The answer's shape: strict, so a key the prompt does not ask for (a tool, a recipient) refuses it. */
+/**
+ * The answer's shape: strict, so a key the prompt does not ask for (a recipient, another tool)
+ * refuses it.
+ */
 const Answer = z
   .object({
     reply: z
@@ -125,6 +145,13 @@ const Answer = z
       .object({ reason: z.string().max(40) })
       .strict()
       .nullable(),
+    // J9: left out by an answer about no visit (the prompts before it asked for no such key).
+    visit: z
+      .union([
+        z.object({ offer: z.string().max(10) }).strict(),
+        z.object({ pick: z.number().int() }).strict(),
+      ])
+      .nullish(),
     confidence: z.enum(['high', 'low']),
   })
   .strict();
@@ -410,12 +437,31 @@ function qualification(answer: Answer, facts: ConciergeFilterFacts): ConciergeDe
   };
 }
 
+/**
+ * J9: the visit tool's step, held to what the run read: an offer for a project the run listed for
+ * the chat (by its label), or a pick of a place (1 to 3) of the chat's open offer, as that time's
+ * own id. Anything else asks nothing. The answer is ignored when the chat goes to people.
+ */
+function visit(answer: Answer, facts: ConciergeFilterFacts): ConciergeVisitAsk {
+  const v = answer.visit;
+  if (v === null || v === undefined || answer.handoff !== null || answer.confidence === 'low') {
+    return null;
+  }
+  if ('offer' in v) {
+    const project = facts.visitProjects.find((p) => p.label === v.offer);
+    return project === undefined ? null : { kind: 'offer', projectId: project.projectId };
+  }
+  const picked = facts.openOffer.find((o) => o.position === v.pick);
+  return picked === undefined ? null : { kind: 'pick', offerId: picked.offerId };
+}
+
 /** Whether an uncited reply is the fixed form it names: short, in a sentence or two. */
 function fixedForm(
   text: string,
   form: ConciergeReplyForm | null,
   answer: Answer,
   passedCallback: Date | null,
+  passedVisit: ConciergeVisitAsk = null,
 ): boolean {
   if (text.length > CONCIERGE_FIXED_FORM_MAX || sentencesOf(text).length > 2) return false;
   const questions = (text.match(/\?/g) ?? []).length;
@@ -428,6 +474,8 @@ function fixedForm(
       return questions === 0 && passedCallback !== null;
     case 'handoff':
       return questions === 0 && answer.handoff !== null;
+    case 'visit_pick':
+      return questions === 0 && passedVisit?.kind === 'pick';
     case null:
       return false;
   }
@@ -438,6 +486,7 @@ function reply(
   facts: ConciergeFilterFacts,
   rules: ConciergeFilterRules,
   passedCallback: Date | null,
+  passedVisit: ConciergeVisitAsk = null,
 ): ConciergeDecision {
   const r = answer.reply;
   if (r === null) return null;
@@ -454,7 +503,7 @@ function reply(
     rules,
   );
   if (problem !== undefined) return { filtered: problem };
-  if (cited.length === 0 && !fixedForm(text, r.form, answer, passedCallback)) {
+  if (cited.length === 0 && !fixedForm(text, r.form, answer, passedCallback, passedVisit)) {
     return { filtered: 'reply_not_fixed_form' };
   }
   return {
@@ -493,13 +542,21 @@ export function filterConciergeAnswer(
   const answer = parseConciergeAnswer(text);
   if (answer === undefined) {
     const unreadable = { filtered: 'unreadable_answer' } as const;
-    return { reply: unreadable, qualification: unreadable, callback: unreadable, handoff: null };
+    return {
+      reply: unreadable,
+      qualification: unreadable,
+      callback: unreadable,
+      handoff: null,
+      visit: null,
+    };
   }
   const at = callbackAt(answer, facts, rules);
+  const asked = visit(answer, facts);
   return {
-    reply: reply(answer, facts, rules, at instanceof Date ? at : null),
+    reply: reply(answer, facts, rules, at instanceof Date ? at : null, asked),
     qualification: qualification(answer, facts),
     callback: callback(at, facts),
     handoff: handoff(answer),
+    visit: asked,
   };
 }

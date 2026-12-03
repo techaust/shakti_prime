@@ -1,5 +1,7 @@
 import {
   SITE_EDIT_FIELDS,
+  SyncAttendanceSiteRecord,
+  SyncExpenseClaimRecord,
   SyncMilestoneRecord,
   SyncProjectRecord,
   SyncReferenceRecord,
@@ -7,10 +9,17 @@ import {
   type BuiltSyncCollection,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
+import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 import type { AnyCommand } from '../command/define-command';
 import { upsertSite } from '../commands/crm/customer';
+import {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from '../commands/finance/expenses';
+import { checkIn } from '../commands/hr/attendance';
 import { completeMilestone } from '../commands/projects/move-project';
 import type { ConflictRule } from './conflicts';
 import { isoText, memberProjects } from './source';
@@ -24,7 +33,8 @@ import { isoText, memberProjects } from './source';
  * - its conflict rule (`conflicts.ts`);
  * - the commands the app may push for it, each run through `executeCommand()` as the person.
  *
- * F2 registers `reference`, `projects`, `project_milestones` and `customer_sites`. A later slice
+ * F2 registers `reference`, `projects`, `project_milestones` and `customer_sites`; F4
+ * `attendance_sites` and `expense_claims`. A later slice
  * adds its collection with one entry here and its record in `@shakti/contracts`
  * (`sync-records.ts`). The order is the pull's: reference data first, then each record after the
  * one it hangs from. A `code` names the collection in the cursor; a new shape of the record takes
@@ -287,12 +297,113 @@ const customerSites: SyncCollectionSpec = {
   commands: [{ command: upsertSite, merge: siteMerge }],
 };
 
+// ---- attendance_sites (F4) --------------------------------------------------------------------
+
+/**
+ * The offices and hubs of the request's companies, archived ones marked, so the app measures a
+ * check-in offline. A check-in (`hr.attendance.check_in`) is pushed here: once recorded it is the
+ * server's, and a refusal goes to the Conflicts screen (rule `state`). The app keeps its own
+ * check-ins; none is pulled back.
+ */
+const attendanceSites: SyncCollectionSpec = {
+  collection: 'attendance_sites',
+  code: 'as1',
+  record: SyncAttendanceSiteRecord,
+  scope:
+    'The offices and hubs of the companies of the request, archived ones marked, under attendance_sites_read.',
+  source: () => sql`
+    select s.id, s.created_at as since, s.updated_at as changed_at, s.entity_id::int as entity_id,
+           s.name, s.kind, s.lat::float8 as lat, s.lng::float8 as lng, s.radius_m::int as radius_m,
+           s.archived_at is not null as archived
+      from public.attendance_sites s`,
+  toRecords: (_tx, rows) =>
+    Promise.resolve(
+      rows.map((r) => ({
+        entityId: r.entity_id,
+        name: r.name,
+        kind: r.kind,
+        lat: num(r.lat),
+        lng: num(r.lng),
+        radiusM: r.radius_m,
+        archived: r.archived === true,
+      })),
+    ),
+  conflict: 'state',
+  commands: [{ command: checkIn }],
+};
+
+// ---- expense_claims (F4) ----------------------------------------------------------------------
+
+/**
+ * The person's own claims, each with its lines: every draft, and the rest made within
+ * `syncCursorDays`. A submitted claim is the server's (rule `state`): a change or a second submit
+ * the claim's state no longer allows is `state_changed`, with the claim as it stands.
+ */
+const expenseClaims: SyncCollectionSpec = {
+  collection: 'expense_claims',
+  code: 'ec1',
+  record: SyncExpenseClaimRecord,
+  scope:
+    "The person's own expense claims with their lines, every draft and the rest made within the cursor's days, under expense_claims_read.",
+  source: () => sql`
+    select c.id, c.created_at as since, c.updated_at as changed_at, c.entity_id::int as entity_id,
+           c.state, c.total::text as total, ${isoText(sql`c.submitted_at`)} as submitted_at,
+           ${isoText(sql`c.created_at`)} as created_at
+      from public.expense_claims c
+      join public.employees e on e.id = c.employee_id and e.entity_id = c.entity_id
+     where e.user_id = (select app.user_id())
+       and (c.state = 'draft'
+            or c.created_at >= pg_catalog.now()
+                 - ${WORKSHOP_DEFAULTS.field.syncCursorDays} * interval '1 day')`,
+  async toRecords(tx, rows) {
+    const ids = rows.map((r) => String(r.id));
+    const l = schema.expenseLines;
+    const lines =
+      ids.length === 0
+        ? []
+        : await tx
+            .select()
+            .from(l)
+            .where(inArray(l.claimId, ids))
+            .orderBy(asc(l.spentOn), asc(l.id));
+    const byClaim = new Map<string, typeof lines>();
+    for (const line of lines)
+      byClaim.set(line.claimId, [...(byClaim.get(line.claimId) ?? []), line]);
+    return rows.map((r) => ({
+      entityId: r.entity_id,
+      state: r.state,
+      total: r.total,
+      submittedAt: text(r.submitted_at),
+      createdAt: r.created_at,
+      lines: (byClaim.get(String(r.id)) ?? []).map((line) => ({
+        id: line.id,
+        category: line.category,
+        spentOn: line.spentOn,
+        amount: line.amount,
+        description: line.description,
+        receiptFileId: line.receiptFileId,
+        projectId: line.projectId,
+        overLimit: line.overLimit,
+      })),
+    }));
+  },
+  conflict: 'state',
+  commands: [
+    { command: createExpenseClaim },
+    { command: updateExpenseClaim },
+    { command: submitExpenseClaim },
+  ],
+};
+
 /** The collections built, in the pull's order. */
 export const SYNC_REGISTRY: readonly SyncCollectionSpec[] = Object.freeze([
   reference,
   projects,
   projectMilestones,
   customerSites,
+  // F4 attendance and expense capture.
+  attendanceSites,
+  expenseClaims,
 ]);
 
 /** The collection and spec of a command the app may push, by the command's name. */

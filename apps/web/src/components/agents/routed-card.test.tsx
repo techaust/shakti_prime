@@ -27,6 +27,7 @@ function routed(consentChannel: InboxItemDto['consentChannel']): InboxItemDto {
     subjectName: 'Ramesh Patil',
     accountId: '01990000-0000-7000-8000-00000000c002',
     assigneeId: '01990000-0000-7000-8000-00000000c003',
+    refusalReason: null,
     summary: [],
     fields: [],
     segment: 'farmer_pumps',

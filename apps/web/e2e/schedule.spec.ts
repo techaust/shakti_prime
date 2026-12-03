@@ -57,12 +57,12 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(
       form.getByText(`${ENGINEER} already has a visit for ${booked} at this time.`),
     ).toBeVisible();
-    await form.getByRole('button', { name: 'Book anyway' }).click();
+    await form.getByRole('button', { name: 'Propose anyway' }).click();
     await expect(form.getByText('Give a reason to book over the clash')).toBeVisible();
     await form.getByLabel('Why book it anyway').fill('The customer can only meet in the morning');
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-visit-clash', { element: form });
-    await form.getByRole('button', { name: 'Book anyway' }).click();
+    await form.getByRole('button', { name: 'Propose anyway' }).click();
     await expect(page.getByText('Visit proposed. Confirm it to book it.')).toBeVisible();
 
     // The board of that day: both visits under the engineer, the new one proposed.
